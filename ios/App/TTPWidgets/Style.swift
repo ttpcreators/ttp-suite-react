@@ -8,11 +8,12 @@ import WidgetKit
 
 /// « Modifier le widget » : le fond. iOS ne laisse voir le fond d'écran à travers un widget que si
 /// l'écran d'accueil est en « Transparent » : « Verre » porte donc sa propre photo floue, comme les
-/// tuiles de l'accueil de l'app.
+/// tuiles de l'accueil de l'app. « D'origine » : du verre pour « Prochain » et « À traiter », clair ou
+/// sombre pour les autres (`Horloge.origine`).
 enum Fond: String, AppEnum {
-    case auto, noir, verre
+    case origine, auto, noir, verre
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Fond"
-    static let caseDisplayRepresentations: [Fond: DisplayRepresentation] = [.auto: "Clair ou sombre", .noir: "Noir", .verre: "Verre"]
+    static let caseDisplayRepresentations: [Fond: DisplayRepresentation] = [.origine: "D'origine", .auto: "Clair ou sombre", .noir: "Noir", .verre: "Verre"]
 }
 
 extension Color {
@@ -86,7 +87,7 @@ struct FondVue: View {
 
     var body: some View {
         switch fond {
-        case .auto: apparence == .dark ? Color(hex: 0x1C1C1E) : .white
+        case .origine, .auto: apparence == .dark ? Color(hex: 0x1C1C1E) : .white
         case .noir: Color(hex: 0x0E0E10)
         case .verre:
             // L'épaisseur du verre : la lumière entre par le haut, le bord accroche.

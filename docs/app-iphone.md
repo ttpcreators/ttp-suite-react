@@ -115,8 +115,12 @@ Planning. Rouge : l'argent en retard, et les rendez-vous « deadline », comme d
 rien à dire montre ce qui vient après, jamais une case vide. Un titre se lit en entier (jusqu'à trois
 lignes) : le widget montre une chose de moins plutôt qu'un nom coupé.
 
-- Réglage « Fond » (appui long sur le widget › Modifier le widget) : « Clair ou sombre » suit
-  l'iPhone, « Noir », « Verre » (une photo de verre dépoli).
+- Réglage « Fond » (appui long sur le widget › Modifier le widget) : « D'origine » (du verre pour
+  « Prochain » et « À traiter », clair ou sombre pour les autres), « Clair ou sombre » qui suit l'iPhone,
+  « Noir », « Verre » (une photo de verre dépoli). Jamais une carte noire à côté de cartes blanches sans
+  l'avoir choisi.
+- Ne jamais renommer `Reglage` ni un `kind` : iOS garde ces noms avec chaque widget posé, et un widget dont
+  le réglage a disparu reste figé sur sa dernière image (vu au simulateur le 30/12/2026).
 - Écran d'accueil « Teinté » ou « Transparent » : iOS impose une seule couleur, le dessin reste lisible
   (`Encre.uni`).
 - L'agence y voit ses tâches et les libres, jamais celles confiées à quelqu'un d'autre ni la liste

@@ -2,11 +2,14 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// Le réglage commun à tous les widgets de l'écran d'accueil.
+/// Le réglage commun à tous les widgets de l'écran d'accueil. Ne jamais changer son nom : iOS le garde avec
+/// chaque widget posé, et un widget dont le réglage a disparu reste figé sur sa dernière image.
+/// Dans la 1.0, le choix s'appelait `fond` et tout se posait en noir. Il a changé de nom exprès : un widget
+/// déjà en place oublie ce noir et prend le fond prévu pour lui.
 struct Reglage: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Apparence"
     static let isDiscoverable = false
-    @Parameter(title: "Fond", default: .auto) var fond: Fond
+    @Parameter(title: "Fond", default: .origine) var apparence: Fond
 }
 
 struct Instant: TimelineEntry {
@@ -49,9 +52,13 @@ struct Instant: TimelineEntry {
 /// minute ; à zéro, le widget ne change qu'à minuit.
 struct Horloge: AppIntentTimelineProvider {
     var rendezVous = 0
-    func placeholder(in context: Context) -> Instant { .exemple() }
-    func snapshot(for r: Reglage, in context: Context) async -> Instant { .present(galerie: context.isPreview, r.fond) }
-    func timeline(for r: Reglage, in context: Context) async -> Timeline<Instant> { Instant.suite(r.fond, rendezVous: rendezVous) }
+    /// Le fond prévu pour ce widget, tant qu'on n'en choisit pas un autre.
+    var origine: Fond = .auto
+
+    func placeholder(in context: Context) -> Instant { .exemple(origine) }
+    func snapshot(for r: Reglage, in context: Context) async -> Instant { .present(galerie: context.isPreview, fond(r)) }
+    func timeline(for r: Reglage, in context: Context) async -> Timeline<Instant> { Instant.suite(fond(r), rendezVous: rendezVous) }
+    private func fond(_ r: Reglage) -> Fond { r.apparence == .origine ? origine : r.apparence }
 }
 
 /// Ceux de l'écran verrouillé : iOS choisit leur apparence.
@@ -104,7 +111,7 @@ struct CadreVerrou<Contenu: View>: View {
 
 struct Prochain: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ttp.prochain", intent: Reglage.self, provider: Horloge(rendezVous: 2)) { i in
+        AppIntentConfiguration(kind: "ttp.prochain", intent: Reglage.self, provider: Horloge(rendezVous: 2, origine: .verre)) { i in
             Cadre(i: i, marge: 0) { e, encre in ProchainVue(p: e.prochaine(i.date, i.faites, compte: i.compte), encre: encre) }
         }
         .configurationDisplayName("Prochain").description("Ton prochain rendez-vous ou ta prochaine publication, et le temps qu'il reste.")
@@ -157,7 +164,7 @@ struct Semaine: Widget {
 
 struct Traiter: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ttp.traiter", intent: Reglage.self, provider: Horloge()) { i in
+        AppIntentConfiguration(kind: "ttp.traiter", intent: Reglage.self, provider: Horloge(origine: .verre)) { i in
             DeuxTailles { petit in
                 Cadre(i: i, marge: petit ? 10 : 15) { e, encre in TraiterVue(e: e, faites: i.faites, maintenant: i.date, encre: encre, petit: petit) }
             }
