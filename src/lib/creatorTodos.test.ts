@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clip45, ctDroits, ctGroups, ctKpis, ctLateDays, ctMatchFilter, ctPeutRetirer, ctPostpone, ctSorte, ctStatus, type CtTodo } from "./creatorTodos";
+import { clip45, ctDroits, ctGroups, ctKpis, ctLateDays, ctMatchFilter, ctPeutRetirer, ctPoint, ctPostpone, ctSorte, ctStatus, type CtTodo } from "./creatorTodos";
 
 const T = "2026-10-22";
 const td = (p: Partial<CtTodo>): CtTodo => ({ id: "x", text: "Tâche", due: null, priority: "moyenne", done: false, ...p });
@@ -60,5 +60,17 @@ describe("tâches de l'agence chez le créateur (vague 1)", () => {
     expect(ctPeutRetirer(demandee({}), agence, "creator-uploads/u1/")).toBe(false);
     expect(ctPeutRetirer(demandee({}), "creator-uploads/u2/todo-attachments/t1/b.pdf", "creator-uploads/u1/")).toBe(false);
     expect(ctPeutRetirer(suivie({}), mien, "creator-uploads/u1/")).toBe(false);
+  });
+});
+
+describe("la carte en haut de sa To-do", () => {
+  it("compte ce qui reste, et seulement ce qui a été fini cette semaine", () => {
+    const r = (id: string, x: object) => ({ id, text: id, due: null, priority: null, done: false, ...x });
+    const p = ctPoint([
+      r("a", { due: "2026-12-29" }), r("b", { due: "2026-12-20" }), r("c", {}),
+      r("d", { done: true, done_at: "2026-12-28T10:00:00Z" }), r("e", { done: true, done_at: "2026-11-01T10:00:00Z" }), r("f", { done: true }),
+    ], "2026-12-29");
+    expect(p).toEqual({ reste: 3, retard: 1, aujourdhui: 1, faites: 1, part: 0.25 });
+    expect(ctPoint([], "2026-12-29").part).toBe(0);
   });
 });

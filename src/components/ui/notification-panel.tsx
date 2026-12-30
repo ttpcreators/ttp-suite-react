@@ -61,7 +61,7 @@ export type NotificationPanelProps = {
   onSettings?: () => void;
   /** Bloc affiché sous l'en-tête (ex. activation des notifications sur ce téléphone). */
   top?: React.ReactNode;
-  maxHeight?: number;
+  maxHeight?: number | "none";
   className?: string;
 };
 
@@ -319,6 +319,8 @@ export function NotificationPanel({
   maxHeight = 420,
   className,
 }: NotificationPanelProps) {
+  // Dans une feuille (app iPhone), les lignes ne glissent pas : la feuille bouge déjà.
+  const feuille = maxHeight === "none";
   const reduced = useReducedMotion();
   const [tab, setTab] = React.useState<TabId>("unread");
   const [resolved, setResolved] = React.useState<Record<string, string>>({});
@@ -333,7 +335,7 @@ export function NotificationPanel({
   };
 
   return (
-    <div data-notification-panel="" className={cn("w-full overflow-hidden bg-background text-foreground", className)}>
+    <div data-notification-panel="" className={cn("w-full overflow-hidden text-foreground", !feuille && "bg-background", className)}>
       {/* En-tête style B : le nombre de non lues en grand chiffre fin, les gestes à droite. */}
       <div className="flex items-end justify-between gap-3 px-5 pb-1 pt-5">
         <div className="min-w-0">
@@ -395,15 +397,15 @@ export function NotificationPanel({
 
       {top}
 
-      <div data-notif-list="" style={{ maxHeight }} className="overflow-y-auto overscroll-contain px-3 pb-3 [scrollbar-width:thin]">
+      <div data-notif-list="" style={{ maxHeight }} className={cn("px-3 pb-3", feuille ? "min-h-[56dvh] px-4 pb-6" : "overflow-y-auto overscroll-contain [scrollbar-width:thin]")}>
         <div className="lignes flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">
         <AnimatePresence initial={false}>
           {shown.map((item) => (
             <motion.div
               key={item.id}
-              layout={!reduced}
+              layout={!reduced && !feuille}
               initial={false}
-              exit={reduced ? { opacity: 0 } : { opacity: 0, height: 0, transition: { duration: 0.18 } }}
+              exit={feuille ? { opacity: 0, transition: { duration: 0 } } : reduced ? { opacity: 0 } : { opacity: 0, height: 0, transition: { duration: 0.18 } }}
               transition={SPRING}
             >
               <Row

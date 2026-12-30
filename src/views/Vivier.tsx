@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { isAvatarImage } from "@/lib/safeUrl";
@@ -25,6 +26,7 @@ import { getCache, setCache } from "@/lib/viewCache";
 import { useAppStateKey, getAppStateKey, mergeAppStateKey } from "@/lib/appState";
 import CarteCourbe from "@/components/ui/carte-courbe";
 import { Mail, Pencil, Trash2, X, Send, PenLine, ArrowUpRight, Plus, Camera, Hash, Globe, Search, Check, ChevronDown, Copy } from "@/components/icons";
+import { InstagramGlyph, TikTokGlyph, YouTubeGlyph } from "@/components/ui/canal-icons";
 import { igWhyText, fmtEr, fmtPerWeek, noteQuota } from "@/lib/instagram";
 import { MetaQuotaBadge } from "@/components/MetaQuotaBadge";
 import { HashtagSearch } from "@/components/HashtagSearch";
@@ -601,7 +603,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
       </PageHeaderRow>
     ) : null;
 
-  if (missing && rows === null) return <>{header(false)}<div className="rounded-[24px] border border-dashed border-border bg-surface px-6 py-10 text-center text-sm text-muted-foreground">Le scouting des {K.many} n'est pas encore activé : une mise à jour est en attente.</div></>;
+  if (missing && rows === null) return <>{header(false)}<EmptyState icon={Search} title="Pas encore activé" text="Une mise à jour est en attente." /></>;
   if (error && rows === null) return <>{header(false)}<div className="rounded-[24px] bg-surface px-4 py-6 text-sm text-muted-foreground">Impossible de charger le Scouting.</div></>;
   if (rows === null) return <>{header(false)}<LoadingRows label="Chargement" /></>;
 
@@ -641,7 +643,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
   const menuFor = (r: Row) => [
     { key: "edit", label: "Modifier", icon: Pencil, onClick: () => fromSheet(() => openEdit(r)) },
     ...(r.email ? [{ key: "mail", label: "Écrire", icon: Send, onClick: () => fromSheet(() => openMail(r)) }] : []),
-    ...(igUrl(r.handle) ? [{ key: "open", label: isYtHandle(r.handle) ? "Ouvrir la chaîne YouTube" : isTtHandle(r.handle) ? "Ouvrir le profil TikTok" : "Ouvrir le profil Instagram", icon: ArrowUpRight, onClick: () => window.open(igUrl(r.handle), "_blank", "noopener,noreferrer") }] : []),
+    ...(igUrl(r.handle) ? [{ key: "open", label: isYtHandle(r.handle) ? "Ouvrir la chaîne YouTube" : isTtHandle(r.handle) ? "Ouvrir le profil TikTok" : "Ouvrir le profil Instagram", icon: isYtHandle(r.handle) ? YouTubeGlyph : isTtHandle(r.handle) ? TikTokGlyph : InstagramGlyph, onClick: () => window.open(igUrl(r.handle), "_blank", "noopener,noreferrer") }] : []),
     { key: "delete", label: "Supprimer", icon: Trash2, danger: true, onClick: () => remove(r) },
   ];
 
@@ -1088,7 +1090,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                         on ? "bg-primary/[0.06] ring-[1.5px] ring-primary" : "hover:bg-rowhover",
                       )}
                     >
-                      <ScoutAvatar name={r.name} photos={photosOf(r.id)} size={40} tint="bg-field text-muted-foreground" className="rounded-full text-[13px]" />
+                      <ScoutAvatar name={r.name} photos={photosOf(r.id)} size={40} tint="bg-field text-muted-foreground" className="rounded-[32%] text-[13px]" />
                       <div className="min-w-0 flex-1">
                         <div className="flex min-w-0 items-center gap-1.5">
                           <span className="truncate text-[14px] font-semibold text-foreground">{r.name}</span>

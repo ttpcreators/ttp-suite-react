@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Trash2, Check, Wallet, ChevronDown } from "@/components/icons";
 import { StatsBento } from "@/components/ui/stats-bento";
+import { StatusPill } from "@/components/ui/status-pill";
+import { TONE_PILL } from "@/lib/statusTone";
 import { supabase } from "@/lib/supabase";
 import { useAppState, mergeAppStateKey, getAppState, invalidateAppState, parseAmount, formatEuro, type AppState } from "@/lib/appState";
 import { useCreators } from "@/lib/useCreators";
@@ -346,6 +348,12 @@ export function Reversements() {
             }}
             small={{ value: formatEuro(totals.du), label: "Dû au total", caption: "Part créateurs des factures payées" }}
             accent={{ value: formatEuro(totals.reverse), label: "Déjà reversé", icon: Wallet }}
+            telephone={{
+              label: "Reste à reverser",
+              valeur: formatEuro(totals.reste),
+              note: `${nbAPayer} créateur${nbAPayer > 1 ? "s" : ""} à payer${totals.horsRoster ? `, dont ${totals.horsRoster} sorti${totals.horsRoster > 1 ? "s" : ""} du roster` : ""}`,
+              blocs: [{ label: "Dû au total", valeur: formatEuro(totals.du) }, { label: "Déjà reversé", valeur: formatEuro(totals.reverse) }],
+            }}
           />
         );
       })()}
@@ -374,8 +382,8 @@ export function Reversements() {
                         <div className="truncate text-[12px] text-faint">{meta(r)}</div>
                       </div>
                       <div className="shrink-0 text-right">
-                        <div className="text-[20px] font-semibold tabular-nums tracking-tight text-amber">{formatEuro(trop ? -r.reste : r.reste)}</div>
-                        <div className="text-[11.5px] text-faint">{trop ? "trop versé" : "à reverser"}</div>
+                        <div className="text-[20px] font-semibold tabular-nums tracking-tight text-foreground">{formatEuro(trop ? -r.reste : r.reste)}</div>
+                        <StatusPill tone={trop ? "closed" : "wait"} size="xs">{trop ? "Trop versé" : "À reverser"}</StatusPill>
                       </div>
                     </div>
 
@@ -425,9 +433,7 @@ export function Reversements() {
                           <div className="truncate text-[14px] font-medium text-foreground">{titleCase(r.creator)}</div>
                           <div className="truncate text-[12px] text-faint">{meta(r, `${formatEuro(r.reverse)} versés`)}</div>
                         </div>
-                        <span className="flex shrink-0 items-center gap-1 text-[12px] font-medium text-signaltext">
-                          <Check className="h-3.5 w-3.5" /> À jour
-                        </span>
+                        <StatusPill tone="ok" size="xs">À jour</StatusPill>
                         <ChevronDown className={cn("h-4 w-4 shrink-0 text-faint transition-transform", ouvert && "rotate-180")} />
                       </button>
                       {ouvert && (
@@ -524,11 +530,7 @@ function LigneFacture({ l, resteSeul = false }: { l: RevRow["lines"][number]; re
       </span>
       <span className="shrink-0 tabular-nums text-foreground">{formatEuro(l.du)}</span>
       {!(resteSeul && l.state !== "partiel") && <span
-        className={
-          l.state === "reverse"
-            ? "shrink-0 rounded-full bg-signal/15 px-2 py-0.5 text-[11px] font-semibold text-signaltext"
-            : "shrink-0 rounded-full bg-amber/15 px-2 py-0.5 text-[11px] font-semibold text-amber"
-        }
+        className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", TONE_PILL[l.state === "reverse" ? "ok" : "wait"])}
       >
         {l.state === "reverse" ? "Reversé" : l.state === "partiel" ? `Reste ${formatEuro(cents(l.du - l.covered))}` : "À reverser"}
       </span>}

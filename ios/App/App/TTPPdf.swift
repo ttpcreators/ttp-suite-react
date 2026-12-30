@@ -7,22 +7,24 @@ final class TTPPdf: NSObject, WKNavigationDelegate {
     private static var enCours: TTPPdf?
     private let page: WKWebView
     private let contrat: Bool
+    private let plein: Bool
     private let fini: (Data?) -> Void
     private var rendu = false
 
-    private init(contrat: Bool, fini: @escaping (Data?) -> Void) {
+    private init(contrat: Bool, plein: Bool, fini: @escaping (Data?) -> Void) {
         let reglages = WKWebViewConfiguration()
         // Un nom de marque ou un texte collé ne peut rien exécuter.
         reglages.defaultWebpagePreferences.allowsContentJavaScript = false
         page = WKWebView(frame: CGRect(x: 0, y: 0, width: 595, height: 842), configuration: reglages)
         self.contrat = contrat
+        self.plein = plein
         self.fini = fini
         super.init()
         page.navigationDelegate = self
     }
 
-    static func fabriquer(_ html: String, contrat: Bool, depuis hote: UIViewController, fini: @escaping (Data?) -> Void) {
-        let t = TTPPdf(contrat: contrat, fini: fini)
+    static func fabriquer(_ html: String, contrat: Bool, plein: Bool = false, depuis hote: UIViewController, fini: @escaping (Data?) -> Void) {
+        let t = TTPPdf(contrat: contrat, plein: plein, fini: fini)
         enCours = t
         TTPApercu.patienter(sur: hote.view)
         // Dans la fenêtre, derrière l'app : une page hors écran est mise en veille par iOS.
@@ -71,7 +73,7 @@ final class TTPPdf: NSObject, WKNavigationDelegate {
 
     private func imprimer() {
         guard !rendu else { return }
-        let feuille = Feuille(contrat: contrat)
+        let feuille = Feuille(contrat: contrat, plein: plein)
         let miseEnPage = page.viewPrintFormatter()
         miseEnPage.perPageContentInsets = .zero // les marges viennent de la feuille
         feuille.addPrintFormatter(miseEnPage, startingAtPageAt: 0)
@@ -89,22 +91,27 @@ final class TTPPdf: NSObject, WKNavigationDelegate {
     /// La page A4 : marges et bas de page des documents (`@page` de src/lib/pdfDoc.ts).
     private final class Feuille: UIPrintPageRenderer {
         private let contrat: Bool
+        /// Bord à bord : le document (le rapport du mois) porte ses propres marges et n'a pas de numéro.
+        private let plein: Bool
         private static let mm: CGFloat = 72 / 25.4
 
-        init(contrat: Bool) {
+        init(contrat: Bool, plein: Bool) {
             self.contrat = contrat
+            self.plein = plein
             super.init()
             footerHeight = 0
         }
 
         override var paperRect: CGRect { CGRect(x: 0, y: 0, width: 210 * Self.mm, height: 297 * Self.mm) }
         override var printableRect: CGRect {
+            if plein { return paperRect }
             let cote = (contrat ? 17 : 14) * Self.mm, haut = (contrat ? 16 : 14) * Self.mm, bas = (contrat ? 18 : 16) * Self.mm
             return CGRect(x: cote, y: haut, width: paperRect.width - 2 * cote, height: paperRect.height - haut - bas)
         }
 
         override func drawPage(at i: Int, in r: CGRect) {
             super.drawPage(at: i, in: r)
+            if plein { return }
             let gris = UIColor(white: 0.62, alpha: 1)
             let police = contrat ? UIFont(name: "IowanOldStyle-Roman", size: 7.5) ?? .systemFont(ofSize: 7.5) : .systemFont(ofSize: 7)
             let style: [NSAttributedString.Key: Any] = [.font: police, .foregroundColor: gris]

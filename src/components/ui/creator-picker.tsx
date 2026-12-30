@@ -154,7 +154,7 @@ export function CreatorPicker({
                 )}
                 <span className={cn("min-w-0 flex-1 truncate", c ? (bloque(c.name) ? "text-muted-foreground" : "text-foreground") : "text-muted-foreground")}>{c ? titleCase(c.name) : t(emptyLabel)}</span>
                 {c && why(c.name) && (
-                  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", bloque(c.name) ? "bg-wait-soft text-wait" : "bg-field text-muted-foreground")}>{why(c.name)}</span>
+                  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", bloque(c.name) ? "bg-pill-wait text-white" : "bg-field text-muted-foreground")}>{why(c.name)}</span>
                 )}
                 {on && <Check className="h-4 w-4 shrink-0 text-primary" />}
               </button>

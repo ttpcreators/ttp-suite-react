@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useAssistant } from "@/lib/useAssistant";
 import { Check, Plus, RotateCcw, Trash2 } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { fmtDay } from "@/lib/dates";
@@ -38,13 +39,14 @@ export function ContratsModeles() {
   const [type, setType] = useState<CtKind>("marque");
   const articles = useMemo(() => articlesModeles(type, reglages), [type, reglages]);
   const historique = reglages.historique.slice(0, 20);
+  const assistant = useAssistant();
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-3xl space-y-6 pb-10">
       <div>
         <h2 className="text-[18px] font-medium text-foreground">Modèles des contrats</h2>
         <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-          Ce que tu changes ici vaut pour tous les nouveaux contrats. Ceux déjà faits ne bougent pas. Tu peux aussi le demander à Alfred, par exemple « dans tous les contrats marque, réécris l'article sur la force majeure » : il te montre le texte avant de le changer.
+          Ce que tu changes ici vaut pour tous les nouveaux contrats. Ceux déjà faits ne bougent pas. Tu peux aussi le demander à {assistant.nom}, par exemple « dans tous les contrats marque, réécris l'article sur la force majeure » : il te montre le texte avant de le changer.
         </p>
       </div>
 

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { loadLang } from "./i18n";
-import { buildMonthlyReport, followersOver, monthLabel, shiftMonth, type ReportData } from "./monthlyReport";
+import { loadLang, translate } from "./i18n";
+import { buildMonthlyReport, followersOver, monthLabel, phraseDuMois, shiftMonth, type ReportData } from "./monthlyReport";
 
 // Les textes anglais se chargent à la demande (src/lib/i18n.tsx).
 beforeAll(() => loadLang("en"));
@@ -63,12 +63,17 @@ describe("rapport mensuel créateur", () => {
     expect(r.newCollabs).toEqual([{ brand: "Hoka", cachet: "1 500 €" }]);
     expect(r.published.map((p) => p.brand)).toEqual(["Hoka"]);
     expect(r.ongoing).toBe(2);
-    expect(r.stats).toEqual([{ label: "Instagram", start: 18000, end: 19500, delta: 1500, pct: (1500 / 18000) * 100 }]);
+    expect(r.stats).toMatchObject([{ label: "Instagram", start: 18000, end: 19500, delta: 1500, pct: (1500 / 18000) * 100 }]);
     expect(r.reach).toEqual({ reach: 240000, views: 610000 });
     expect(r.engagement).toEqual({ er: "3,80 %", prev: "3,10 %", label: "Instagram" });
     expect(r.gifts).toEqual({ count: 1, value: 180, brands: ["Hoka"] });
-    expect(r.agency[0]).toContain("1 nouvelle collab décrochée");
-    expect(r.agency.some((a) => a.includes("abonnés sur Instagram"))).toBe(true);
+    expect(r.apports[0].titre).toBe("1 collab négociée");
+    expect(r.apports.some((a) => a.texte.includes("abonnés sur Instagram"))).toBe(true);
+    // La courbe part du dernier relevé d'avant ; une marque signée et publiée ne compte qu'une fois.
+    expect(r.stats[0].points.map((x) => x.f)).toEqual([18000, 18400, 19500]);
+    expect(r.marques).toEqual([{ brand: "Hoka", detail: "1 500 €", signee: true, publiee: true }]);
+    expect(r.annee.filter((x) => x.share).map((x) => [x.month, x.share])).toEqual([["2026-03", 400], ["2026-10", 1925]]);
+    expect(phraseDuMois(r, (fr, v) => translate("fr", fr, v))).toEqual(["1 collab signée, 1 contenu publié.", "2 collabs en cours."]);
     expect(r.inProgress).toBe(false);
     expect(r.empty).toBe(false);
   });
@@ -81,11 +86,11 @@ describe("rapport mensuel créateur", () => {
     // Avant : « 800 € x 2 » lu 8002 → « 9 502 € de cachets ».
     const d: ReportData = { ...data, collabs: [...data.collabs, { id: "c4", brand: "Asics", cachet: "800 € x 2", step: 2, created_at: "2026-10-05T09:00:00Z" }] };
     const r = buildMonthlyReport(d, "2026-10", new Date("2026-11-03T12:00:00Z"));
-    expect(r.agency[0]).toMatch(/pour au moins 1\s500 € de cachets/);
-    expect(r.agency[0]).not.toContain("9");
+    expect(r.apports[0].texte).toMatch(/pour au moins 1\s500 € de cachets/);
+    expect(r.apports[0].texte).not.toContain("9");
     // Cachet en « k » : 1,5k€ + 1 500 € = 3 000 €
     const k: ReportData = { ...data, collabs: [...data.collabs, { id: "c5", brand: "Asics", cachet: "1,5k€", step: 2, created_at: "2026-10-05T09:00:00Z" }] };
-    expect(buildMonthlyReport(k, "2026-10").agency[0]).toMatch(/pour 3\s000 € de cachets/);
+    expect(buildMonthlyReport(k, "2026-10").apports[0].texte).toMatch(/pour 3\s000 € de cachets/);
   });
 
   it("en anglais : mois et phrases de l'agence traduits, chiffres identiques", () => {
@@ -94,12 +99,12 @@ describe("rapport mensuel créateur", () => {
     const en = buildMonthlyReport(data, "2026-10", new Date("2026-11-03T12:00:00Z"), "en");
     expect(en.label).toBe("October 2026");
     expect(en.earnings).toEqual(fr.earnings);
-    expect(en.agency).toHaveLength(fr.agency.length);
-    expect(en.agency[0]).toMatch(/^1 new collab landed and negotiated for you \(Hoka\), worth 1\s500 € in fees$/);
-    expect(en.agency).toContain("1 campaign published and followed through to the campaign report sent to the brand");
-    expect(en.agency.some((a) => a.startsWith("1 product delivery received (Hoka), worth 180"))).toBe(true);
-    expect(en.agency.some((a) => /^Your audience grew: \+1[.,]5K followers on Instagram$/.test(a))).toBe(true);
-    expect(en.agency.join(" ")).not.toMatch(/collab décrochée|abonnés|pour toi/);
+    expect(en.apports).toHaveLength(fr.apports.length);
+    expect(en.apports[0].titre).toBe("1 collab negotiated");
+    expect(en.apports[0].texte).toMatch(/^Hoka, worth 1\s500 € in fees\.$/);
+    expect(en.apports.map((a) => a.titre)).toContain("1 campaign followed through");
+    expect(en.apports.some((a) => /^\+1[.,]5K followers on Instagram\.$/.test(a.texte))).toBe(true);
+    expect(JSON.stringify(en.apports)).not.toMatch(/négociée|abonnés|pour toi/);
   });
 });
 

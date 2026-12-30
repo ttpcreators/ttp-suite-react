@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { supabase, SUPABASE_URL } from "@/lib/supabase";
 import { updateAppStateKey, useAppState, type AppState } from "@/lib/appState";
 import { syncVerreBar } from "@/lib/accent";
-import { CLE_FOND_VERRE, CLE_LOCALE_FOND, FLOU_MAX, barreDe, flouPourVerre, fondVerreValide, recadrage1610, type FondVerre } from "@/lib/fondVerre";
+import { CLE_FOND_VERRE, CLE_LOCALE_FOND, FLOU_MAX, VOILE_MAX, barreDe, flouPourVerre, fondVerreValide, recadrage1610, voilePhoto, type FondVerre } from "@/lib/fondVerre";
 
 /**
  * Photo de fond du thème Verre, côté app : lue dans le réglage d'équipe, posée sur la page,
@@ -31,9 +31,11 @@ export function poserFondVerre(fond: FondVerre | null): void {
   if (fond) {
     style.setProperty("--fond-net-choisi", `url("${fond.net}")`);
     style.setProperty("--fond-flou-choisi", `url("${fond.flou}")`);
+    style.setProperty("--voile-choisi", String(fond.voile ?? VOILE_MAX));
   } else {
     style.removeProperty("--fond-net-choisi");
     style.removeProperty("--fond-flou-choisi");
+    style.removeProperty("--voile-choisi");
   }
   try {
     if (fond) localStorage.setItem(CLE_LOCALE_FOND, texte);
@@ -108,7 +110,7 @@ function enTexte(c: HTMLCanvasElement): string {
   throw new Error("flou trop lourd");
 }
 
-type PhotoPrete = { net: Blob; ext: "webp" | "jpg"; flou: string; barre: string };
+type PhotoPrete = { net: Blob; ext: "webp" | "jpg"; flou: string; barre: string; voile: number };
 
 /**
  * Prépare une photo dans le navigateur : recadrée en 16:10, une copie nette (le fond de la
@@ -134,10 +136,11 @@ export async function preparerFondVerre(fichier: Blob): Promise<PhotoPrete> {
     const petite = toile(FLOU_L, FLOU_H);
     petite.ctx.drawImage(nette.toile, 0, 0, FLOU_L, FLOU_H);
     const image = petite.ctx.getImageData(0, 0, FLOU_L, FLOU_H);
+    const voile = voilePhoto(image.data);
     const { pixels } = flouPourVerre(image.data, FLOU_L, FLOU_H);
     image.data.set(pixels);
     petite.ctx.putImageData(image, 0, 0);
-    return { net, ext, flou: enTexte(petite.toile), barre: barreDe(pixels, FLOU_L, FLOU_H) };
+    return { net, ext, flou: enTexte(petite.toile), barre: barreDe(pixels, FLOU_L, FLOU_H), voile };
   } finally {
     URL.revokeObjectURL(img.src);
   }
@@ -175,7 +178,7 @@ export async function changerFondVerre(fichier: Blob): Promise<IssueFond> {
     return { etat: "envoi" };
   }
   const net = supabase.storage.from("avatars").getPublicUrl(chemin).data.publicUrl;
-  const fond = fondVerreValide({ v, net, flou: prete.flou, barre: prete.barre }, SUPABASE_URL);
+  const fond = fondVerreValide({ v, net, flou: prete.flou, barre: prete.barre, voile: prete.voile }, SUPABASE_URL);
   return fond ? enregistrer(fond) : { etat: "erreur" };
 }
 

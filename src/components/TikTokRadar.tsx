@@ -1,7 +1,8 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { fmtDay } from "@/lib/dates";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronUp, EyeOff, ExternalLink, Hourglass, Plus, RotateCcw } from "@/components/icons";
+import { ChevronDown, ChevronUp, EyeOff, ExternalLink, Hourglass, Plus, RotateCcw, Search } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
@@ -144,9 +145,7 @@ export function TikTokRadar({ platformTabs }: { platformTabs?: ReactNode } = {})
   if (rows === null) return <LoadingRows label="Chargement du radar TikTok" />;
   if (missing) {
     return (
-      <div className="rounded-[24px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
-        Pas encore disponible. Va dans Réglages › Diagnostic.
-      </div>
+      <EmptyState title="Pas encore disponible" text="Va dans Réglages › Diagnostic." />
     );
   }
   const problem = state?.data && !state.data.ok ? stateText(state.data) : "";
@@ -271,9 +270,7 @@ export function TikTokRadar({ platformTabs }: { platformTabs?: ReactNode } = {})
             })}
           </div>
         ) : (
-          <div className="px-6 py-10 text-center text-[13px] text-muted-foreground">
-            {rows.length ? "Aucune marque ne correspond à ces filtres." : problem ? "Les marques apparaîtront ici dès que TikTok aura ouvert l'accès." : "Rien pour l'instant : clique « Lancer le radar »."}
-          </div>
+          <EmptyState bare icon={Search} title={rows.length ? "Aucune marque pour ces filtres" : "Rien pour l'instant"} text={rows.length ? undefined : problem ? "TikTok doit d'abord ouvrir l'accès." : "Lance le radar."} />
         )}
       </div>
     </RadarFrame>

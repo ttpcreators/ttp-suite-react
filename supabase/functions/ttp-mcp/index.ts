@@ -11,7 +11,8 @@
 
 import { checkCronSecret, getServiceClient } from "../_shared/google.ts";
 import { traiterFile } from "./envois.ts";
-import { approve, asMetadata, authenticate, check, FN_URL, register, resourceMetadata, revoke, token } from "./oauth.ts";
+import { consignesACote, lireJeton } from "../_shared/cleAgent.ts";
+import { approve, asMetadata, authenticate, check, creerCle, FN_URL, register, resourceMetadata, revoke, token } from "./oauth.ts";
 import { callTool, toolList } from "./tools.ts";
 import { OUTILS_A_VALIDER, OUTILS_BROUILLONS } from "../_shared/verrouAgent.ts";
 
@@ -116,6 +117,13 @@ Deno.serve(async (req: Request) => {
     const r = await approve(sb, jwt, (await req.json().catch(() => ({}))) as Record<string, unknown>);
     return json(r.body, r.status);
   }
+  // Clé d'un second agent (Muse), depuis Paramètres › Assistants IA : fondateurs seulement (oauth.ts).
+  if (req.method === "POST" && path === "/cle") {
+    const jwt = lireJeton(req.headers.get("Authorization"));
+    if (!jwt) return json({ error: "access_denied", error_description: "Connecte-toi d'abord." }, 401);
+    const r = await creerCle(sb, jwt, (await req.json().catch(() => ({}))) as Record<string, unknown>);
+    return json(r.body, r.status);
+  }
   if (req.method === "POST" && (path === "/token" || path === "/revoke")) {
     const ct = req.headers.get("Content-Type") ?? "";
     let form: URLSearchParams;
@@ -136,8 +144,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "DELETE") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return json({ error: "methode" }, 405);
 
-  const authz = req.headers.get("Authorization") ?? "";
-  const bearer = authz.startsWith("Bearer ") ? authz.slice(7).trim() : "";
+  const bearer = lireJeton(req.headers.get("Authorization"));
   const ctx = bearer ? await authenticate(sb, bearer) : null;
   if (!ctx) return unauthorized();
 
@@ -160,7 +167,7 @@ Deno.serve(async (req: Request) => {
           protocolVersion: SUPPORTED.includes(asked) ? asked : "2025-06-18",
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "ttp-suite", title: "TTP Suite", version: "1.0.0" },
-          instructions: ctx.agent ? INSTRUCTIONS + INSTRUCTIONS_AGENT : INSTRUCTIONS,
+          instructions: INSTRUCTIONS + (ctx.agent ? INSTRUCTIONS_AGENT : "") + (ctx.nomAgent ? consignesACote(ctx.nomAgent) : ""),
         });
       }
       case "ping":

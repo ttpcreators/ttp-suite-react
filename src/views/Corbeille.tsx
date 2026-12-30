@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { EMPTY, fmtDay } from "@/lib/dates";
 import { useEffect, useRef, useState } from "react";
 import { RotateCcw, Trash2, Clock } from "@/components/icons";
@@ -107,13 +108,7 @@ export function Corbeille() {
       )}
 
       {bin.length === 0 ? (
-        <div className="rounded-[24px] bg-surface px-6 py-14 text-center">
-          <div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-rowhover text-faint">
-            <Trash2 className="size-5" />
-          </div>
-          <div className="text-sm font-medium text-foreground">Rien dans la corbeille</div>
-          <div className="mt-1 text-xs text-faint">Ce que tu supprimes arrive ici, sauf les documents et les modèles.</div>
-        </div>
+        <EmptyState icon={Trash2} title="Rien dans la corbeille" text="Ce que tu supprimes arrive ici, sauf les documents et les modèles." />
       ) : (
         <div className="lignes overflow-hidden rounded-[24px] bg-surface">
           {bin.map((e, i) => {

@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { fmtAgoDays, fmtAgoSince, fmtDay } from "@/lib/dates";
 import { useStickyState } from "@/lib/useStickyState";
 import { supabase } from "@/lib/supabase";
@@ -6,7 +7,8 @@ import { cn, initials, titleCase } from "@/lib/utils";
 import { MailAvatar } from "@/components/mail-avatar";
 import { brandDomainFrom } from "@/lib/mailAvatar";
 import {
-  MessageCircle, Mail, Phone, AtSign, Check, Clock, Send, ScrollText, ChevronDown, UserRound, CalendarClock, Plus,
+  MessageCircle, Mail, Phone, AtSign, Check, Clock, ScrollText, ChevronDown, UserRound, CalendarClock, Plus,
+  Search,
 } from "@/components/icons";
 import { useEffect, useState } from "react";
 import { toast } from "@/components/ui/toast";
@@ -24,7 +26,7 @@ import { MailComposer, type ComposerContact } from "@/components/mail-composer";
 import { updateTouches, applyTouchChange, type TouchChange } from "@/lib/touchesDb";
 import { HelpTip } from "@/components/ui/help-tip";
 import { haptic } from "@/lib/haptics";
-import { TONE_SOFT } from "@/lib/statusTone";
+import { TONE_PILL } from "@/lib/statusTone";
 import { claudeUrl } from "@/lib/mailThreadContext";
 import { etapeLabel, faitPossible, promptRelance, sequencesDuJour, type RelanceDue } from "@/lib/sequencesDuJour";
 import { marquerEtapeFaite } from "@/lib/sequenceDb";
@@ -356,7 +358,7 @@ export function WhatsappView() {
       <div className="flex w-full items-center gap-1.5 pl-12 sm:w-auto sm:shrink-0 sm:justify-end sm:pl-0">
         {x.partie ? (
           <>
-            <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-medium", TONE_SOFT.progress)}>Envoyé</span>
+            <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-medium", TONE_PILL.progress)}>Envoyé</span>
             {faitPossible(x, nowMs) && (
               <button
                 type="button"
@@ -420,7 +422,7 @@ export function WhatsappView() {
   return (
     <div>
       <PageHeaderRow>
-        <div className="text-sm text-muted-foreground">
+        <div className="text-sm text-muted-foreground iphone:hidden">
           {pool.length} contact{pool.length > 1 ? "s" : ""}
         </div>
         <PhoneMenu items={[{ key: "modeles", label: "Modèles de mails", onClick: () => { setComposeFor(null); setComposerOpen(true); } }]} />
@@ -440,7 +442,7 @@ export function WhatsappView() {
         <StatsBento phoneStrip
           className="mb-5"
           primary={{ eyebrow: "À relancer", value: String(aRelancer.length), caption: `${relanceDays} j sans échange` }}
-          bars={{ label: "Prises de contact cette semaine", value: String(faitsSemaine), series: parCanal }}
+          bars={{ label: "Contacts cette semaine", value: String(faitsSemaine), series: parCanal }}
           small={{ value: String(reponsesMois), label: "Réponses (30 j)" }}
           accent={{ value: String(jamais.length), label: "Jamais contactés", icon: UserRound }}
         />
@@ -487,18 +489,14 @@ export function WhatsappView() {
 
       {/* Aucun contact (carnet vide ou catégorie vide) : un seul message, pas de sections vides. */}
       {pool.length === 0 && (
-        <div className="mb-5 rounded-2xl border border-dashed border-border px-4 py-6 text-center text-[12px] text-faint">
-          {query.trim()
-            ? `Aucun résultat pour « ${query} »`
-            : "Aucune marque à contacter. Ajoute des contacts dans Contacts, ou trouve des marques dans Sourcing › Radar à marques."}
-        </div>
+        <EmptyState className="mb-5" icon={query.trim() ? Search : UserRound} title={query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune marque à contacter"} text={query.trim() ? undefined : "Ajoute un contact, ou trouve des marques dans Sourcing."} />
       )}
 
       {/* 0) Séquences du jour : relances J+5 et J+12 dues ou en retard */}
       {pool.length > 0 && ((view === "all" && seqDues.length > 0) || view === "sequences") && (
         <section className="mb-5">
-          <div className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
-            <CalendarClock className="h-3 w-3" /> Séquences du jour ({seqAFaire})
+          <div className="mb-2 flex items-center gap-1.5 px-1">
+            <h2 className="text-[17px] font-medium leading-tight text-foreground">Séquences du jour <span className="font-normal tabular-nums text-muted-foreground">{seqAFaire}</span></h2>
             <HelpTip title="Séquences du jour">
               <p>Les relances J+5 et J+12 des séquences de prospection prévues aujourd'hui ou en retard, avec le créateur proposé.</p>
               <p>« Préparer » demande à Claude d'écrire la relance en brouillon dans le fil du premier mail. Rien n'est envoyé.</p>
@@ -506,7 +504,7 @@ export function WhatsappView() {
             </HelpTip>
           </div>
           {seqDues.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-[12px] text-faint">Aucune</div>
+            <EmptyState icon={CalendarClock} title="Aucune relance aujourd'hui" />
           ) : (
             <div className="overflow-hidden rounded-[24px] bg-surface divide-y divide-border">{seqDues.map((x) => <SequenceRow key={x.r.id} x={x} />)}</div>
           )}
@@ -514,15 +512,14 @@ export function WhatsappView() {
       )}
 
       {/* 1) À relancer aujourd'hui */}
-      {pool.length > 0 && (view === "all" || view === "relance") && (
+      {pool.length > 0 && view === "all" && !seqDues.length && !aRelancer.length && !jamais.length && (
+        <EmptyState className="mb-5" icon={Check} title="Personne à relancer" text={`Tout le carnet a eu un message il y a moins de ${relanceDays} jours.`} />
+      )}
+      {pool.length > 0 && ((view === "all" && aRelancer.length > 0) || view === "relance") && (
         <section className="mb-5">
-          <div className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
-            <Send className="h-3 w-3" /> À relancer ({aRelancer.length})
-          </div>
+          <h2 className="mb-2 px-1 text-[17px] font-medium leading-tight text-foreground">À relancer <span className="font-normal tabular-nums text-muted-foreground">{aRelancer.length}</span></h2>
           {aRelancer.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-[12px] text-faint">
-              Personne à relancer. Tout ton carnet a été touché il y a moins de {relanceDays} jours.
-            </div>
+            <EmptyState icon={Check} title="Personne à relancer" text={`Tout le carnet a eu un message il y a moins de ${relanceDays} jours.`} />
           ) : (
             <div className="overflow-hidden rounded-[24px] bg-surface divide-y divide-border">{aRelancer.map((x) => <ContactRow key={x.r.id} x={x} showAgo />)}</div>
           )}
@@ -530,17 +527,11 @@ export function WhatsappView() {
       )}
 
       {/* 2) Jamais contactés */}
-      {pool.length > 0 && (view === "all" || view === "jamais") && (
+      {pool.length > 0 && ((view === "all" && jamais.length > 0) || view === "jamais") && (
         <section className="mb-5">
-          <div className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
-            <UserRound className="h-3 w-3" /> Jamais contactés ({jamais.length})
-          </div>
+          <h2 className="mb-2 px-1 text-[17px] font-medium leading-tight text-foreground">Jamais contactés <span className="font-normal tabular-nums text-muted-foreground">{jamais.length}</span></h2>
           {jamais.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-[12px] text-faint">
-              {jamaisSansCoord > 0
-                ? `Aucun contact jamais approché avec téléphone ou mail (${jamaisSansCoord} sans coordonnées).`
-                : "Tout le carnet a déjà été approché au moins une fois."}
-            </div>
+            <EmptyState icon={Check} title="Tout le carnet a été contacté" text={jamaisSansCoord > 0 ? `${jamaisSansCoord} contact${jamaisSansCoord > 1 ? "s" : ""} sans mail ni téléphone.` : undefined} />
           ) : (
             <div className="overflow-hidden rounded-[24px] bg-surface divide-y divide-border">{jamais.map((x) => <ContactRow key={x.r.id} x={x} />)}</div>
           )}
@@ -550,9 +541,7 @@ export function WhatsappView() {
       {/* 3) En cours (cycle pas encore écoulé) */}
       {(view === "all" || view === "encours") && enCours.length > 0 && (
         <section className="mb-5">
-          <div className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
-            <Clock className="h-3 w-3" /> En cours ({enCours.length})
-          </div>
+          <h2 className="mb-2 px-1 text-[17px] font-medium leading-tight text-foreground">En cours <span className="font-normal tabular-nums text-muted-foreground">{enCours.length}</span></h2>
           <div className="overflow-hidden rounded-[24px] bg-surface divide-y divide-border">
             {enCours
               .sort((a, b) => b.lastMs - a.lastMs)

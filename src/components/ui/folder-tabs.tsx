@@ -1,6 +1,18 @@
-import type { ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Tabs } from "@/components/ui/animated-tabs";
+import { EnTeteSurPlace } from "@/components/ui/page-header";
 import { useIsPhone } from "@/lib/iosUi";
+
+/** Téléphone : la place à droite du menu des sous-pages (4 et plus), pour la recherche de la page. */
+const PlaceContext = createContext<HTMLElement | null>(null);
+
+/** La recherche d'une page, sur la ligne du menu de ses sous-pages ; ailleurs, là où elle est écrite. */
+export function ACoteDesOnglets({ actif = true, children }: { actif?: boolean; children: ReactNode }) {
+  const place = useContext(PlaceContext);
+  if (!place) return <>{children}</>;
+  return actif ? createPortal(children, place) : null;
+}
 
 export type FolderTabItem = {
   value: string;
@@ -34,17 +46,25 @@ type FolderTabsProps = {
 
 export function FolderTabs({ items, value, onValueChange, label, phoneTabs = true, fullWidth, children }: FolderTabsProps) {
   const phone = useIsPhone();
+  const [place, setPlace] = useState<HTMLElement | null>(null);
+  const menu = phone && !fullWidth && items.length >= 4;
   if (phone && !phoneTabs) return <>{children}</>;
+  const barre = (
+    <Tabs
+      fullWidth={fullWidth}
+      label={label}
+      value={value}
+      onValueChange={onValueChange}
+      items={items.map((it) => ({ value: it.value, label: phone ? it.short ?? it.label : it.label, count: it.count || undefined }))}
+    />
+  );
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <Tabs
-        fullWidth={fullWidth}
-        label={label}
-        value={value}
-        onValueChange={onValueChange}
-        items={items.map((it) => ({ value: it.value, label: phone ? it.short ?? it.label : it.label, count: it.count || undefined }))}
-      />
-      <div className="min-w-0">{children}</div>
+      {menu ? <div className="flex items-center gap-2">{barre}<div ref={setPlace} className="min-w-0 flex-1 empty:hidden" /></div> : barre}
+      {/* Téléphone : l'en-tête de la sous-page passe sous les onglets, qui restent au même endroit quand on en change. */}
+      <PlaceContext.Provider value={menu ? place : null}>
+        <EnTeteSurPlace actif={phone}><div className="min-w-0">{children}</div></EnTeteSurPlace>
+      </PlaceContext.Provider>
     </div>
   );
 }

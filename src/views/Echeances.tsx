@@ -225,10 +225,10 @@ export function Echeances() {
 
   const badgeFor = (left: number | null) => {
     if (left == null) return { cls: "bg-rowhover text-muted-foreground", label: "Date invalide" };
-    if (left < 0) return { cls: "bg-closed-soft text-closed", label: `Expiré depuis ${-left} j` };
-    if (left <= 30) return { cls: "bg-wait-soft text-wait", label: `Expire dans ${left} j` };
-    if (left <= 60) return { cls: "bg-wait-soft text-wait", label: `Expire dans ${left} j` };
-    return { cls: "bg-ok-soft text-ok", label: `${left} j restants` };
+    if (left < 0) return { cls: "bg-pill-closed text-white", label: `Expiré depuis ${-left} j` };
+    if (left <= 30) return { cls: "bg-pill-wait text-white", label: `Expire dans ${left} j` };
+    if (left <= 60) return { cls: "bg-pill-wait text-white", label: `Expire dans ${left} j` };
+    return { cls: "bg-pill-ok text-white", label: `${left} j restants` };
   };
 
   return (
@@ -293,7 +293,7 @@ export function Echeances() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2 sm:shrink-0">
-                  <span className={"rounded-md px-3 py-1 text-[12px] font-medium " + badge.cls}>{badge.label}</span>
+                  <span className={"rounded-full px-2 py-0.5 text-[12px] font-medium " + badge.cls}>{badge.label}</span>
                   <button
                     type="button"
                     onClick={() => openEdit(d)}
