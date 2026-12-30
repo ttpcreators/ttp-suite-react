@@ -317,7 +317,7 @@ export function EditorialProfileCard({ name }: { name: string }) {
                 <div className="flex flex-col gap-4">
                   <div>
                     <label className={LBL}><TitreChamp>Objectifs 90 jours</TitreChamp></label>
-                    <textarea value={cur.objectifs90} onChange={(e) => set({ objectifs90: e.target.value })} rows={3} placeholder="Ex : Passer de 45K à 60K abonnés, stabiliser 3 %+ d'engagement, lancer une série signature…" className={cn(CHAMP, "resize-y leading-relaxed")} />
+                    <textarea value={cur.objectifs90} onChange={(e) => set({ objectifs90: e.target.value })} rows={3} placeholder="Ex : passer de 45K à 60K abonnés" className={cn(CHAMP, "resize-y leading-relaxed")} />
                   </div>
                   <div>
                     <div className="mb-1 flex items-baseline justify-between gap-3">
@@ -577,7 +577,7 @@ export function MonthlyTracking({ name }: { name: string }) {
               {/* Faits marquants */}
               <div className="mt-3">
                 <label className={LBL}><TitreChamp>Faits marquants du mois</TitreChamp></label>
-                <textarea value={m.faits} onChange={(e) => editMonth(m.month, { faits: e.target.value })} rows={2} placeholder="Ex : Reel viral 300K, collab Sephora signée, baisse de régularité mi-mois…" className={cn(CHAMP, "resize-y leading-relaxed")} />
+                <textarea value={m.faits} onChange={(e) => editMonth(m.month, { faits: e.target.value })} rows={2} placeholder="Ex : un Reel à 300K, une collab signée" className={cn(CHAMP, "resize-y leading-relaxed")} />
               </div>
 
               {/* Dérive éditoriale */}

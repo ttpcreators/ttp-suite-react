@@ -92,7 +92,7 @@ export function AlfredStatut({ alfred, children }: { alfred: AlfredRow | null; c
 }
 
 /** « Demander à Alfred » : la demande part à l'iMac dans la minute ; la réponse arrive sur Telegram et ici. */
-export function DemanderAlfred({ contexte, lien, titre = "Demander à Alfred", exemples, champId }: { contexte?: string; lien?: string; titre?: string; exemples?: string; /** id de la case, pour y mettre le curseur depuis la page. */ champId?: string }) {
+export function DemanderAlfred({ contexte, lien, titre = "Demander à Alfred", exemple, champId }: { contexte?: string; lien?: string; titre?: string; /** Une ligne, 30 caractères au plus : le champ est étroit sur iPhone. */ exemple?: string; /** id de la case, pour y mettre le curseur depuis la page. */ champId?: string }) {
   const [texte, setTexte] = useState("");
   const [envoi, setEnvoi] = useState(false);
   const [liste, setListe] = useState<Demande[] | null>(null);
@@ -145,7 +145,7 @@ export function DemanderAlfred({ contexte, lien, titre = "Demander à Alfred", e
               {d.reponse ? (
                 <p className="max-w-[92%] self-start whitespace-pre-wrap break-words rounded-[16px_16px_16px_4px] border border-border bg-background px-4 py-3 text-[15px] leading-[1.45] text-foreground">{d.reponse}</p>
               ) : (
-                <span className="self-start text-[13px] text-muted-foreground">{d.statut === "recue" ? "Alfred s'en occupe" : "En route vers l'iMac"}</span>
+                <span className="self-start text-[13px] text-muted-foreground">{d.statut === "recue" ? "Alfred s'en occupe" : "Envoyé à Alfred"}</span>
               )}
             </div>
           ))}
@@ -160,10 +160,10 @@ export function DemanderAlfred({ contexte, lien, titre = "Demander à Alfred", e
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void envoyer();
           }}
-          rows={2}
+          rows={1}
           maxLength={2000}
-          placeholder={exemples ?? (contexte ? `« Relance la marque », « prépare la facture »… (${contexte})` : "« Relance Fitaya », « prépare la facture Nova »…")}
-          className="min-h-11 w-full flex-1 resize-none bg-transparent py-2 text-[15px] leading-[1.4] text-foreground outline-none placeholder:text-muted-foreground"
+          placeholder={exemple ?? "Ex : prépare la facture"}
+          className="max-h-40 min-h-11 w-full min-w-0 flex-1 resize-none bg-transparent py-2.5 text-[15px] leading-[1.4] text-foreground outline-none [field-sizing:content] placeholder:text-muted-foreground"
         />
         <button
           type="button"
@@ -176,7 +176,7 @@ export function DemanderAlfred({ contexte, lien, titre = "Demander à Alfred", e
           <ArrowUp aria-hidden className="h-[18px] w-[18px]" />
         </button>
       </div>
-      <p className="px-1 text-[12px] text-muted-foreground">La demande part à l'iMac dans la minute ; Alfred répond sur Telegram et ici.</p>
+      <p className="px-1 text-[12px] text-muted-foreground">Alfred répond ici et sur Telegram.</p>
     </section>
   );
 }
@@ -306,10 +306,10 @@ export function AlfredSurCollab({ collab }: { collab: { id: string; brand: strin
  * fondateurs seulement (agent.demandes leur est réservée) : la demande part avec la fiche en
  * contexte et son lien, qui regroupe ici les demandes faites sur cette fiche.
  */
-export function AlfredSurFiche({ contexte, lien, exemples }: { contexte: string; lien: string; exemples: string }) {
+export function AlfredSurFiche({ contexte, lien, exemple }: { contexte: string; lien: string; exemple: string }) {
   const fondateur = useEstFondateur();
   if (!fondateur) return null;
-  return <DemanderAlfred contexte={contexte} lien={lien} exemples={exemples} />;
+  return <DemanderAlfred contexte={contexte} lien={lien} exemple={exemple} />;
 }
 
 export function DossierCollab({ collab }: { collab: { id: string; brand: string; creator: string | null; created_at?: string | null } }) {

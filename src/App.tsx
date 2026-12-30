@@ -52,6 +52,8 @@ import { setTeamSession } from "@/lib/team";
 import { seDeconnecter } from "@/lib/push";
 import { forgetStoredSession, isDataBlocked, setDataBlocked, storedSessionRaw, supabase } from "@/lib/supabase";
 import { compteHorsLigne, jetonExpire, lireSessionGardee } from "@/lib/sessionHorsLigne";
+import { DELAI_PROFIL_MS, sessionEnAttente } from "@/lib/demarrage";
+import { AttenteDemarrage } from "@/components/attente-demarrage";
 import { setReportRole } from "@/lib/errorReport";
 import { SearchContext } from "@/lib/search";
 import { ThemeContext } from "@/lib/theme";
@@ -515,6 +517,7 @@ export default function App() {
   // spinner infini). `profileReload` permet de relancer la tentative depuis l'UI.
   const [profileError, setProfileError] = useState(false);
   const [profileReload, setProfileReload] = useState(0);
+  const relancerSession = useRef<(() => void) | null>(null);
   // Niveau agence : 'founder' (Marc & Gianni, accès total) | 'member' (tout sauf
   // Finance & Accès). Défaut 'pending' (non fondateur) : les pages fondateur restent
   // masquées tant que le rôle n'est pas chargé, et aussi en cas d'erreur.
@@ -698,6 +701,8 @@ export default function App() {
     // authentification en attente (compteHorsLigne). Les requêtes de données sont coupées avant
     // l'affichage (rien ne part avec la clé publique, rien ne s'enregistre).
     let offlineTried = false;
+    // Session gardée sur l'appareil, réseau absent : on attend qu'elle revienne (src/lib/demarrage.ts).
+    let attendSession = false;
     const tryOffline = () => {
       if (offlineTried || hadSession) return;
       const gardee = lireSessionGardee(storedSessionRaw());
@@ -729,19 +734,27 @@ export default function App() {
         void wipeCopies();
         oublierEnvoi();
       }
+      // Session gardée mais pas rafraîchie faute de réseau : on l'attend, sans montrer la connexion.
+      if (sessionEnAttente(data.session, storedSessionRaw())) return void (attendSession = true);
       setSession(data.session);
     });
-    // Mode lecture : au retour du réseau, puis toutes les 20 s, on redemande la session
+    // Mode lecture, ou session attendue : au retour du réseau, puis toutes les 20 s, on redemande la session
     // (Supabase la rafraîchit ; TOKEN_REFRESHED arrive alors ici, plus bas).
     const retrySession = () => {
-      if (!isDataBlocked() || !navigator.onLine) return;
+      if ((!isDataBlocked() && !attendSession) || !navigator.onLine) return;
       void supabase.auth.getSession().then(({ data }) => {
-        if (alive && data.session) {
+        if (!alive) return;
+        if (data.session) {
           gotSession(data.session);
           setSession(data.session);
+        } else if (attendSession && !sessionEnAttente(null, storedSessionRaw())) {
+          // Le serveur a répondu et refuse la session gardée : là, il faut bien se reconnecter.
+          attendSession = false;
+          setSession(null);
         }
       });
     };
+    relancerSession.current = retrySession;
     window.addEventListener("online", retrySession);
     const sessionTimer = setInterval(retrySession, 20_000);
     const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
@@ -769,10 +782,12 @@ export default function App() {
         setTimeout(() => void couperMesConnexionsClaude(), 0);
       }
       gotSession(s);
+      if (e === "INITIAL_SESSION" && sessionEnAttente(s, storedSessionRaw())) return void (attendSession = true);
       setSession(s);
     });
     return () => {
       alive = false;
+      relancerSession.current = null;
       clearTimeout(offlineTimer);
       clearInterval(sessionTimer);
       window.removeEventListener("online", retrySession);
@@ -854,16 +869,23 @@ export default function App() {
     const watchdog = setTimeout(openOnRemembered, isDataBlocked() ? 0 : PROFILE_COPY_WAIT_MS);
     const load = () => {
       retry = null;
+      // Sans `retry(false)`, le client réessaie seul 3 fois par lecture : l'écran de secours
+      // n'arrivait qu'au bout de 35 s. Un serveur muet est coupé au bout de DELAI_PROFIL_MS.
+      const coupure = new AbortController();
+      const delai = setTimeout(() => coupure.abort(), DELAI_PROFIL_MS);
       supabase
         .from("profiles")
         .select("role,creator_name,agency_role")
         .eq("user_id", uid)
+        .abortSignal(coupure.signal)
         .maybeSingle()
+        .retry(false)
         .then(({ data, error }) => {
+          clearTimeout(delai);
           if (!alive) return;
           if (error) {
             console.error("Chargement du profil échoué:", error);
-            if (isNetworkFailure(error.message, navigator.onLine)) openOnRemembered();
+            if (coupure.signal.aborted || isNetworkFailure(error.message, navigator.onLine)) openOnRemembered();
             // Le serveur a répondu (droits, panne) : on n'ouvre pas la coque sur le rôle retenu.
             else clearTimeout(watchdog);
             // Réessais bornés. Sur échec réseau/RLS, NE PAS basculer en « agence » :
@@ -1236,14 +1258,27 @@ export default function App() {
     return onDeepLink(run);
   }, [isAgency, navigateCurrentTab]);
 
-  if (session === undefined && !offlineUid) {
-    if (BOOT_APP) return <BootSkeleton />;
-    return (
-      <div className="grid min-h-screen place-items-center bg-background">
-        <Loader variant="dot-matrix" size={26} className="text-muted-foreground" />
-      </div>
-    );
-  }
+  // Ouverture de l'app : blocs gris, puis un message si le réseau ne répond pas. Le même élément
+  // d'une étape à l'autre (session, code, profil) : son attente ne repart pas de zéro.
+  const attente = (echec = false) => (
+    <AttenteDemarrage
+      echec={echec}
+      onRetry={() => {
+        relancerSession.current?.();
+        setProfileReload((n) => n + 1);
+      }}
+      onLogout={logout}
+    >
+      {BOOT_APP || session ? (
+        <BootSkeleton />
+      ) : (
+        <div className="grid min-h-screen place-items-center bg-background">
+          <Loader variant="dot-matrix" size={26} className="text-muted-foreground" />
+        </div>
+      )}
+    </AttenteDemarrage>
+  );
+  if (session === undefined && !offlineUid) return attente();
   if (!session && !offlineUid)
     return (
       <Suspense
@@ -1258,39 +1293,10 @@ export default function App() {
     );
   // Session revenue sur une app ouverte en lecture : la coque reste affichée pendant la
   // vérification (un code demandé remplace bien la coque, plus bas).
-  if (session && codeDemande === undefined && !profileFromCopy) return <BootSkeleton />;
+  if (session && codeDemande === undefined && !profileFromCopy) return attente();
   if (session && codeDemande) return <DoubleAuthCodeScreen onDone={() => setCodeDemande(false)} onLogout={logout} />;
-  if (profile === undefined) {
-    // Session OK mais profil pas encore chargé. Si les réessais ont tous échoué, on
-    // propose une sortie (Réessayer / Se déconnecter) plutôt qu'un spinner sans fin.
-    if (profileError) {
-      return (
-        <div className="grid min-h-screen place-items-center bg-background px-6">
-          <div className="w-full max-w-sm rounded-2xl border border-border bg-surface p-6 text-center shadow-sm">
-            <p className="text-sm font-semibold text-foreground">Impossible de charger ton espace</p>
-            <p className="mt-1 text-xs text-muted-foreground">Vérifie ta connexion internet, puis réessaie.</p>
-            <div className="mt-4 flex items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => setProfileReload((n) => n + 1)}
-                className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
-              >
-                Réessayer
-              </button>
-              <button
-                type="button"
-                onClick={logout}
-                className="rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-rowhover"
-              >
-                Se déconnecter
-              </button>
-            </div>
-          </div>
-        </div>
-      );
-    }
-    return <BootSkeleton />;
-  }
+  // Session OK mais profil pas encore chargé ; réessais épuisés : une sortie (Réessayer / Se déconnecter).
+  if (profile === undefined) return attente(profileError);
 
   // Lien « Mot de passe oublié » : choisir le nouveau mot de passe avant d'entrer (agence ou créateur).
   if (recovery) return <PasswordRecoveryScreen creatorName={profile?.role === "creator" ? profile.creator_name : null} onDone={finishRecovery} />;

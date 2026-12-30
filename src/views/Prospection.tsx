@@ -961,7 +961,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                       key={`alfred-${sel.id}`}
                       contexte={`Marque ${sel.brand}${sel.creator ? ` × ${titleCase(sel.creator)}` : ""}`}
                       lien={buildDeepLink({ open: "view", view: "prospection", item: sel.id })}
-                      exemples={`« Relance la marque », « prépare un devis »… (${sel.brand})`}
+                      exemple="Ex : prépare un devis"
                     />
                   </div>
                 );

@@ -1147,6 +1147,18 @@ body {
   background: var(--surface);
 }
 /* Mail ou DM ouvert : le message bref passe sous l'en-tête pour ne pas couvrir le champ. */
+/* Champ d'une ligne : un exemple trop long (nom de marque) finit par « … », jamais coupé en deux. */
+textarea[rows="1"]::placeholder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Bandeau « Hors connexion » affiché (offline-banner.tsx) : les messages se posent au-dessus. */
+@media (max-width: 767px) {
+  body:has(.bandeau-reseau) .ios-toasts {
+    bottom: calc(8.5rem + env(safe-area-inset-bottom));
+  }
+}
 .ios-ui:has([data-mail-open]) .ios-toasts {
   top: calc(env(safe-area-inset-top) + 7.5rem);
   bottom: auto;
