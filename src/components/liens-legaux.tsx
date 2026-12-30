@@ -20,7 +20,7 @@ export function LiensLegaux({ className }: { className?: string }) {
       {LIENS.map((l, i) => (
         <Fragment key={l.url}>
           {i > 0 && <span aria-hidden>·</span>}
-          <a href={l.url} target="_blank" rel="noreferrer" className="whitespace-nowrap py-2 underline-offset-4 transition-colors hover:text-foreground hover:underline active:opacity-60">{t(l.label)}</a>
+          <a href={l.url} target="_blank" rel="noreferrer" className="whitespace-nowrap py-2 iphone:py-3 underline-offset-4 transition-colors hover:text-foreground hover:underline active:opacity-60">{t(l.label)}</a>
         </Fragment>
       ))}
     </p>

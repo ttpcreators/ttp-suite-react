@@ -13,7 +13,7 @@ import { useAppState, type AppState } from "@/lib/appState";
 import { useLiveKey } from "@/lib/useLive";
 import { openLater } from "@/lib/openLater";
 import { fmtDay } from "@/lib/dates";
-import { TONE_SOFT } from "@/lib/statusTone";
+import { TONE_PILL } from "@/lib/statusTone";
 import { cn } from "@/lib/utils";
 import { CLE_CONTENUS_TRANSMIS, contenusRecus, lireTransmis, type ContenuRecu, type DocDepot } from "@/lib/contenusRecus";
 
@@ -84,7 +84,7 @@ export function CollabContenus({
               <span className="ml-auto flex shrink-0 items-center gap-2">
               <span
                 title={fait && !c.transmis?.etape ? `Le ${fmtDay(c.transmis?.at)}` : undefined}
-                className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-medium", TONE_SOFT[fait ? "ok" : "wait"])}
+                className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-medium", TONE_PILL[fait ? "ok" : "wait"])}
               >
                 {fait ? "Transmis à la marque" : "Pas encore"}
               </span>

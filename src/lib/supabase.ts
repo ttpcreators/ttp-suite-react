@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
-import { requeteBloquee } from "./sessionHorsLigne";
+import { brancherAttente, fetchAttente } from "./attenteDb";
+import { lireSessionGardee, requeteBloquee } from "./sessionHorsLigne";
 
 // Nouveau projet Supabase (migration egress). La clé anon est publique par
 // design (sécurité via les policies RLS). Ne jamais mettre la clé service_role ici.
@@ -134,3 +135,39 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
     storageKey: AUTH_STORAGE_KEY,
   },
 });
+
+/*
+ * Travailler sans réseau (src/lib/attente.ts) : les requêtes de la base passent d'abord par la file
+ * de l'appareil. Placée AVANT la lecture de la session : sans réseau, un jeton expiré ferait attendre
+ * vingt-cinq secondes chaque écriture. Le reste (Auth, fichiers, fonctions) n'y passe pas.
+ */
+// Certains appareils se disent hors connexion à tort : on vérifie une fois par demi-minute, sinon
+// plus rien ne partirait.
+let hors: { menteur: boolean; vu: number } | null = null;
+function horsReseau(): boolean {
+  if (dataBlocked) return true;
+  if (typeof navigator === "undefined" || navigator.onLine !== false) {
+    hors = null;
+    return false;
+  }
+  hors ??= { menteur: false, vu: 0 };
+  const h = hors;
+  if (!h.menteur && Date.now() - h.vu > 30_000 && !localStorage.getItem("ttp:demo")) {
+    h.vu = Date.now();
+    void fetch(`${SUPABASE_URL}/auth/v1/health`, { headers: { apikey: SUPABASE_KEY }, cache: "no-store" }).then(
+      () => { h.menteur = true; },
+      () => {},
+    );
+  }
+  return !h.menteur;
+}
+const rest = (supabase as unknown as { rest: { fetch: typeof fetch } }).rest;
+brancherAttente({
+  envoyer: rest.fetch.bind(rest),
+  serveur: SUPABASE_URL,
+  uid: () => lireSessionGardee(storedSessionRaw())?.uid ?? null,
+  pret: async (uid) => (await supabase.auth.getSession()).data.session?.user.id === uid,
+  horsReseau,
+  stock: () => (typeof window === "undefined" ? null : window.localStorage),
+});
+rest.fetch = fetchAttente;

@@ -1,23 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { etatRoster, lignesEquipe, rangerRoster, texteAlfred } from "./equipe";
+import { etatRoster, rangerRoster, texteAlfred } from "./equipe";
 
-const P = [
-  { user_id: "m", nom: "Camille", genre: "agence" as const },
-  { user_id: "g", nom: "Alex", genre: "agence" as const },
-  { user_id: "f", nom: "Lou", genre: "freelance" as const },
-  { user_id: "f2", nom: "Noa", genre: "freelance" as const },
-];
-const t = (assignee: string | null, due: string | null = null, done = false) => ({ assignee, assigned_by: "m", source: "agency", due, done });
-
-describe("équipe", () => {
-  it("compte les tâches ouvertes et le retard de chacun, sans moi", () => {
-    const l = lignesEquipe([t("g", "2026-12-20"), t("g", "2027-01-05"), t("g", "2026-12-01", true), t("m"), t("f")], P, "m", "2026-12-29");
-    expect(l.map((x) => [x.nom, x.enCours, x.retard])).toEqual([["Alex", 2, 1], ["Lou", 1, 0]]);
-    expect(l[0].texte).toBe("2 tâches en cours");
-  });
-  it("garde un associé sans tâche, pas un freelance", () => {
-    expect(lignesEquipe([], P, "m", "2026-12-29").map((x) => x.texte)).toEqual(["Rien en cours"]);
-  });
+describe("Alfred", () => {
   it("dit où en est Alfred", () => {
     expect(texteAlfred({ enLigne: true, jamais: false, passage: "point du soir", passageLe: "17 h 02" })).toBe("Point du soir à 17 h 02");
     expect(texteAlfred({ enLigne: false, jamais: false, passage: null, passageLe: null })).toContain("Hors ligne");

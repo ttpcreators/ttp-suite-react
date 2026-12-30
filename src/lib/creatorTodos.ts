@@ -56,6 +56,25 @@ export function ctKpis(rows: readonly CtTodo[], today: string): Record<CtKpi, nu
   };
 }
 
+/**
+ * La carte en haut de sa To-do (téléphone) : ce qui reste, ce qui est pour aujourd'hui, et la part
+ * faite cette semaine. Une tâche finie il y a plus de sept jours ne compte plus : l'anneau repart.
+ */
+export function ctPoint(rows: readonly (CtTodo & { done_at?: string | null })[], today: string): { reste: number; retard: number; aujourdhui: number; faites: number; part: number } {
+  const mine = rows.filter(pourToi);
+  const ouvertes = mine.filter((r) => !r.done);
+  const limite = Date.parse(`${today}T12:00:00Z`) - 7 * 86_400_000;
+  const faites = mine.filter((r) => r.done && !!r.done_at && Date.parse(r.done_at) >= limite).length;
+  const total = ouvertes.length + faites;
+  return {
+    reste: ouvertes.length,
+    retard: ouvertes.filter((r) => ctLateDays(r, today) > 0).length,
+    aujourdhui: ouvertes.filter((r) => toISODate(r.due) === today).length,
+    faites,
+    part: total ? faites / total : 0,
+  };
+}
+
 /*
  * Ce que le créateur peut faire d'une tâche (vague 1). Trois sortes :
  *   « sienne »   : pas une tâche de l'agence, il fait tout ;

@@ -117,7 +117,7 @@ export function explainItem(it: ItemLike): Explain | null {
     case "tempsfort":
       return {
         meaning: "Les marques choisissent leurs créateurs 6 à 8 semaines avant.",
-        action: "Regarde les pistes d'Alfred, et ajoute les marques auxquelles tu penses.",
+        action: "Regarde les pistes de ton assistant, et ajoute les marques auxquelles tu penses.",
       };
     case "mails":
       return {

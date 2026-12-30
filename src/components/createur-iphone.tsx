@@ -3,8 +3,10 @@ import { motion, useReducedMotion } from "motion/react";
 import { ChevronRight } from "@/components/icons";
 import { CochonTirelire } from "@/components/cochon-tirelire";
 import { NewDot } from "@/components/ui/new-dot";
+import { StatusPill } from "@/components/ui/status-pill";
 import { useT } from "@/lib/i18n";
 import { hauteursBarres, type MoisTotal } from "@/lib/serieMois";
+import type { StatusTone } from "@/lib/statusTone";
 import { cn } from "@/lib/utils";
 
 /*
@@ -170,19 +172,6 @@ export function LigneCollab({ marque, initiales, phrase, etape, quand, late, nou
   );
 }
 
-/** Le montant en géant, posé sur le fond : la première chose qu'on voit dans Gains. */
-export function MontantGeant({ label, valeur, note, retard, aide }: { label: string; valeur: string; note?: string; retard?: string; aide?: ReactNode }) {
-  return (
-    <header className="px-1 pb-3 pt-2">
-      <div className="flex items-center gap-1 text-[15px] text-muted-foreground">{label}{aide}</div>
-      {/* Un très gros montant rétrécit au lieu d'être coupé. */}
-      <div className={cn("-ml-0.5 whitespace-nowrap font-normal tracking-[-0.035em] tabular-nums text-foreground", valeur.length > 10 ? "text-[36px]/[1.1]" : "text-[48px]/[1.1]")}>{valeur}</div>
-      {note && <p className="mt-1 text-[15px] leading-snug text-muted-foreground">{note}</p>}
-      {retard && <p className="mt-1 text-[15px] leading-snug text-late">{retard}</p>}
-    </header>
-  );
-}
-
 /** Les versements mois par mois. Toucher un mois affiche son montant ; la barre bleue est ce qui arrive. */
 export function GraphiqueMois({ titre, total, serie, aVenir, montant, court, long, pied }: {
   titre: string;
@@ -247,15 +236,19 @@ export function GraphiqueMois({ titre, total, serie, aVenir, montant, court, lon
   );
 }
 
-/** Un versement : la marque, sa date, le montant. */
-export function LigneVersement({ marque, detail, montant, retard, objet }: { marque: string; detail: string; montant: string; retard?: boolean; /** Collab visée par une notification. */ objet?: string }) {
+/** Un versement : la marque et sa date, le montant et où il en est. */
+export function LigneVersement({ marque, initiales, detail, montant, ton, statut, objet }: { marque: string; initiales: string; detail: string; montant: string; ton: StatusTone; statut: string; /** Collab visée par une notification. */ objet?: string }) {
   return (
-    <div data-objet={objet} className="flex min-h-16 items-center gap-3 px-4 py-3">
+    <div data-objet={objet} className="flex min-h-16 items-center gap-3 px-4 py-3 iphone:[--retrait:70px]">
+      <span aria-hidden className={cn("grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[13px] bg-field text-muted-foreground", PETIT)}>{initiales}</span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] leading-snug text-foreground">{marque}</span>
-        {detail && <span className={cn("block", PETIT, retard ? "text-late" : "text-muted-foreground")}>{detail}</span>}
+        {detail && <span className={cn("block text-muted-foreground", PETIT)}>{detail}</span>}
       </span>
-      <span className="shrink-0 text-[15px] tabular-nums text-foreground">{montant}</span>
+      <span className="flex shrink-0 flex-col items-end gap-1">
+        <span className="text-[15px] font-medium leading-snug tabular-nums text-foreground">{montant}</span>
+        <StatusPill tone={ton} size="xs">{statut}</StatusPill>
+      </span>
     </div>
   );
 }

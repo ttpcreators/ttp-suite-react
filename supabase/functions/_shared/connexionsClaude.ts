@@ -70,6 +70,15 @@ export function prenom(nom: string | null | undefined): string {
   return String(nom ?? "").trim().replace(/\.\w*$/, "").trim() || "compte sans nom";
 }
 
+/**
+ * Un second agent, entré avec une clé (Muse, _shared/cleAgent.ts) : sa connexion porte son propre
+ * nom, alors que Claude et ChatGPT se présentent toujours sous le leur (« Claude Code (ttp_alfred) »).
+ */
+export function secondAgent(c: { nom?: string | null; agent?: boolean | null }): boolean {
+  const nom = String(c.nom ?? "").trim();
+  return c.agent === true && !!nom && !/claude|chatgpt|alfred/i.test(nom);
+}
+
 /** Titre d'une connexion : « Claude de Gianni ». */
 export function titreConnexion(c: Pick<ConnexionClaude, "nom" | "compteNom">): string {
   return `${c.nom || "Claude"} de ${prenom(c.compteNom)}`;
@@ -97,7 +106,7 @@ export function origineProposition(
   if (g) {
     const qui = prenom(g.compteNom ?? noms.get(g.compte));
     return g.agent
-      ? { texte: `l'agent autonome de ${qui}`, agent: true, valideur: g.valideur }
+      ? { texte: secondAgent(g) ? `${g.nom}, l'agent de ${qui}` : `l'agent autonome de ${qui}`, agent: true, valideur: g.valideur }
       : { texte: `${g.nom || "Claude"} de ${qui}`, agent: false, valideur: null };
   }
   if (p.grant_id) return { texte: p.cree_par ? `Claude de ${prenom(noms.get(p.cree_par))}` : "Claude", agent: false, valideur: null };

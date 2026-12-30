@@ -35,6 +35,7 @@ export function FilterPanel({
   right,
   extra,
   className,
+  rond,
 }: {
   title?: string;
   groups: FilterGroup[];
@@ -46,6 +47,8 @@ export function FilterPanel({
   /** Contrôle libre sous les groupes (ex. sélecteur de créatrice). */
   extra?: ReactNode;
   className?: string;
+  /** Téléphone : un rond avec l'icône seule, posé sur une carte en verre. */
+  rond?: boolean;
 }) {
   const [sheet, setSheet] = useState(false);
   const ios = useIosPhone();
@@ -57,13 +60,15 @@ export function FilterPanel({
         <button
           type="button"
           onClick={() => setSheet(true)}
-          className={cn(
+          aria-label={rond ? title : undefined}
+          className={rond ? cn("grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors", activeCount > 0 ? "bg-primary text-primary-foreground" : "vitre text-foreground active:opacity-60") : cn(
             "inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-[15px] font-medium",
             activeCount > 0 ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface text-foreground",
           )}
         >
-          <SlidersHorizontal className="h-4 w-4" /> {title}
-          {activeCount > 0 && <span className="tabular-nums">· {activeCount}</span>}
+          <SlidersHorizontal className={rond ? "h-5 w-5" : "h-4 w-4"} />
+          {!rond && title}
+          {!rond && activeCount > 0 && <span className="tabular-nums">· {activeCount}</span>}
         </button>
         {right && <div className="shrink-0">{right}</div>}
         {sheet && (

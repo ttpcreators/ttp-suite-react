@@ -14,6 +14,7 @@ import { keyboardProps } from "@/lib/inputKeyboard";
 import { IgDmStart } from "@/components/ig-dm-start";
 import { TitreChamp } from "@/components/ui/titre-champ";
 import { sansFormule } from "@/lib/fichierSur";
+import { estMiseEnPageIphone } from "@/lib/appNative";
 
 /** Un post de collab (ig-sourcing mode « collabs ») et le résumé par marque. */
 type CollabPost = { id: string; url: string; at: string; kind: string; likes: number | null; comments: number; er: number | null; paid: boolean; brands: string[]; caption: string };
@@ -217,7 +218,7 @@ export function CreatorLookup({ inScouting, onAdd }: {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Analyser un créateur : tape son @ Instagram"
+          placeholder={estMiseEnPageIphone() ? "Analyser un @ Instagram" : "Analyser un créateur : tape son @ Instagram"}
           aria-label="@ Instagram d'un créateur"
           {...keyboardProps("handle")}
           className="h-10 min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-faint max-md:text-[16px]"

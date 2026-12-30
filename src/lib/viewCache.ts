@@ -14,6 +14,8 @@
  * Toutes les autres clés restent en mémoire seulement (perdues au rechargement).
  * Effacée à la déconnexion et au changement de compte (src/App.tsx).
  */
+import { superposer, type Ligne } from "./attente";
+import { fileAttente, retenirCopies } from "./attenteDb";
 import { effacerWidgets } from "./natif";
 import { retirerRaccourcis } from "./raccourcis";
 import { pageCopyAt, profileForCopy, type ProfileCopy } from "./viewCopy";
@@ -45,13 +47,30 @@ function changed() {
 // getCache est lu pendant le rendu des pages : on prévient les abonnés juste après.
 const changedSoon = () => queueMicrotask(changed);
 
+/** Les clés qui portent les lignes d'une table telles quelles : ce qui attend le réseau s'y ajoute (attente.ts). */
+const TABLE_DE: Readonly<Record<string, string>> = {
+  todos: "todos",
+  ideas: "ideas",
+  events: "events",
+  "aujourdhui:events": "events",
+  contacts: "contacts",
+  prospects: "prospects",
+  collabs: "collabs",
+  "aujourdhui:collabs": "collabs",
+  briefs: "briefs",
+  "aujourdhui:briefs": "briefs",
+  gifting: "gifting",
+};
+
 export function getCache<T>(key: string): T | null {
   if (!store.has(key)) return null;
   if (copies.has(key) && !copiesRead.has(key)) {
     copiesRead.add(key);
     changedSoon();
   }
-  return store.get(key) as T;
+  const v = store.get(key);
+  const table = TABLE_DE[key];
+  return (table && Array.isArray(v) ? superposer(table, v as Ligne[], fileAttente()) : v) as T;
 }
 
 export function setCache<T>(key: string, value: T): void {
@@ -96,6 +115,8 @@ export function applyCopies(uid: string, write = true): void {
   appliedUid = uid;
   const staged = disk.stagedFor(uid);
   if (staged?.entries.length) {
+    // Ce que la base disait à la dernière ouverture : sert à voir si un autre a changé la même chose.
+    retenirCopies(Object.fromEntries(staged.entries.filter((e) => TABLE_DE[e.key] === e.key && Array.isArray(e.value)).map((e) => [e.key, e.value as Ligne[]])));
     for (const e of staged.entries) {
       if (store.has(e.key)) continue;
       store.set(e.key, e.value);

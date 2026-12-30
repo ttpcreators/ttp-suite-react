@@ -11,7 +11,20 @@ export type StatusTone = "ok" | "progress" | "info" | "wait" | "late" | "closed"
 
 export const STATUS_TONES: StatusTone[] = ["ok", "progress", "info", "wait", "late", "closed"];
 
-/** Pastille douce : fond teinté + texte de la couleur du statut. */
+/**
+ * Petite pastille de statut (« Payée », « En attente »…) : pleine, texte blanc (Marc, 30 déc. 2026).
+ * « En attente » y est en ambre.
+ */
+export const TONE_PILL: Record<StatusTone, string> = {
+  ok: "bg-pill-ok text-white",
+  progress: "bg-pill-progress text-white",
+  info: "bg-pill-info text-white",
+  wait: "bg-pill-wait text-white",
+  late: "bg-pill-late text-white",
+  closed: "bg-pill-closed text-white",
+};
+
+/** Bloc doux (un message, une note) : fond teinté + texte de la couleur du statut. Pour un statut : TONE_PILL. */
 export const TONE_SOFT: Record<StatusTone, string> = {
   ok: "bg-ok-soft text-ok",
   progress: "bg-progress-soft text-progress",

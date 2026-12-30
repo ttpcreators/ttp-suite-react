@@ -14,7 +14,7 @@ import { dbTrash } from "@/lib/trash";
 import { useLiveKey } from "@/lib/useLive";
 import { myDisplayName } from "@/lib/team";
 import { doneThisWeek, nextDoneLog, weekStart, type Routine } from "@/lib/routines";
-import { TONE_SOFT, TONE_TEXT } from "@/lib/statusTone";
+import { TONE_PILL, TONE_TEXT } from "@/lib/statusTone";
 import { useStickyState } from "@/lib/useStickyState";
 import { EMPTY, fmtDay as fmtDayShared, fmtDayTime } from "@/lib/dates";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
@@ -264,7 +264,7 @@ export function WeeklyRoutines({ addSignal = 0 }: { addSignal?: number }) {
                               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                                 <span className={cn("text-[14px] font-medium [overflow-wrap:anywhere]", done ? "text-muted-foreground line-through decoration-faint" : "text-foreground")}>{r.text}</span>
                                 {r.weekday != null && (
-                                  <span className={cn("rounded-full px-2 py-px text-[11px] font-medium", late ? TONE_SOFT.wait : isToday ? "bg-primary/10 text-primary" : "bg-field text-muted-foreground")}>
+                                  <span className={cn("rounded-full px-2 py-px text-[11px] font-medium", late ? TONE_PILL.wait : isToday ? "bg-primary/10 text-primary" : "bg-field text-muted-foreground")}>
                                     {isToday ? "Aujourd'hui" : DAYS[r.weekday - 1]}
                                     {late ? " · en retard" : ""}
                                   </span>

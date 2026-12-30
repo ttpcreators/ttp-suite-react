@@ -26,6 +26,7 @@ import { refusCachetOutil } from "../_shared/cachet.ts";
 import { composer, detailTranches, grillePrix, lignesKit, prixPacks, texteDevis, texteGrille, type EntreeGrille } from "../_shared/prixGrille.ts";
 import { MEM_CATS, categorieMemoire, categorieRefusee, infoAffichee, repliAncien } from "../_shared/memoireCategories.ts";
 import { heureDeReport, reportEchu, reportPasEnPlace } from "../_shared/remisPlusTard.ts";
+import { autresAgents, nomSigne, SANS_CLE, type ConnexionAgent } from "../_shared/cleAgent.ts";
 import { OUTILS_EQUIPE, OUTILS_MAILS, argsDe, brouillonCompteEncore, doublonEquipe, doublonSoiMeme, etatFil, ligneActionEquipe, texteDoublon, type Doublon, type LigneMail } from "../_shared/equipeClaude.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { APP_TIMEZONE, CALENDAR_ID, gcalFetch, getServiceClientAvecEntetes, triggerSync } from "../_shared/google.ts";
@@ -1827,7 +1828,7 @@ const qualiteAgent: Tool = {
     const d14 = new Date(now - 14 * 86400000).toISOString();
     const d7 = new Date(now - 7 * 86400000).toISOString();
     // La connexion d'Alfred : celle qui appelle si c'est un agent, sinon toutes les connexions « agent ».
-    const { data: grants } = ctx.agent ? { data: [{ id: ctx.grantId }] } : await sb.from("mcp_grants").select("id").eq("agent", true).is("revoked_at", null);
+    const { data: grants } = ctx.agent ? { data: [{ id: ctx.grantId }] } : await sb.from("mcp_grants").select("id").eq("agent", true).is("revoked_at", null).or(SANS_CLE);
     const ids = ((grants as Json[] | null) ?? []).map((g) => String(g.id));
     if (!ids.length) return ok("Aucune connexion « agent autonome » active.");
     const [{ data: logs, error }, { data: act }] = await Promise.all([
@@ -1888,7 +1889,7 @@ const bilanAlfredTool: Tool = {
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
   founder: true,
   run: async (sb, ctx) => {
-    const { data: grants } = ctx.agent ? { data: [{ id: ctx.grantId }] } : await sb.from("mcp_grants").select("id").eq("agent", true).is("revoked_at", null);
+    const { data: grants } = ctx.agent ? { data: [{ id: ctx.grantId }] } : await sb.from("mcp_grants").select("id").eq("agent", true).is("revoked_at", null).or(SANS_CLE);
     const ids = ((grants as Json[] | null) ?? []).map((g) => String(g.id));
     if (!ids.length) return ok("Aucune connexion « agent autonome » active.");
     const d7 = new Date(Date.now() - 7 * 86400000).toISOString();
@@ -1915,7 +1916,7 @@ const permisAlfred: Tool = {
   founder: true,
   run: async (sb, ctx, a) => {
     const jours = int(a.jours, 30, 7, 90);
-    const { data: grants } = ctx.agent ? { data: [{ id: ctx.grantId }] } : await sb.from("mcp_grants").select("id").eq("agent", true).is("revoked_at", null);
+    const { data: grants } = ctx.agent ? { data: [{ id: ctx.grantId }] } : await sb.from("mcp_grants").select("id").eq("agent", true).is("revoked_at", null).or(SANS_CLE);
     const ids = ((grants as Json[] | null) ?? []).map((g) => String(g.id));
     if (!ids.length) return ok("Aucune connexion « agent autonome » active.");
     const depuis = new Date(Date.now() - jours * 86400000).toISOString();
@@ -2404,7 +2405,7 @@ const noterQuiEstCe: Tool = {
         /* registre en panne : l'activité est notée seule */
       }
     }
-    const fiche = { activite, ...(registre ?? {}), ...(site ? { site } : {}), maj: new Date().toISOString(), par: ctx.agent ? "Alfred" : "Claude" };
+    const fiche = { activite, ...(registre ?? {}), ...(site ? { site } : {}), maj: new Date().toISOString(), par: nomSigne(ctx) };
     const { error } = await sb.rpc("app_state_merge", { p_key: CLE_QUI_EST_CE, p_set: { [cle]: fiche }, p_remove: [] });
     if (error) return fail(`Fiche non enregistrée : ${error.message}`);
     const details = registre ? [registre.taille, registre.categorie, registre.creee ? `créée en ${registre.creee}` : null, registre.ville, registre.fermee ? "FERMÉE au registre" : null].filter(Boolean).join(" · ") : siren ? "registre injoignable, activité seule" : "sans SIREN, activité seule";
@@ -3800,7 +3801,7 @@ const brouillonMail: Tool = {
     // son Claude, ou Marc) a déjà écrit à ce destinataire depuis 15 jours, ou répondu dans ce fil
     // depuis 2 jours. Refus, sauf `forcer` sur la demande de Marc.
     if (a.forcer !== true) {
-      const d = await doublonDansEquipe(sb, ctx.userId, adressesDe(to), fil);
+      const d = await doublonDansEquipe(sb, ctx, adressesDe(to), fil);
       if (d) return fail(texteDoublon(d, adressesDe(to), fil));
       const moi = a.autre_sujet === true ? null : await doublonDeMoi(sb, ctx.userId, adressesDe(to), fil, str(a.objet, 300));
       if (moi) return fail(`Brouillon non créé : tu as déjà préparé un autre mail à ${adressesDe(to).join(", ")} aujourd'hui, le ${new Date(moi.at).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} (${ligneActionEquipe(moi.tool, moi.summary)}). Même sujet : reprends ce brouillon-là (même objet, même fil) au lieu d'en faire un second. Vraiment un autre sujet : rappelle avec autre_sujet: true.`);
@@ -4607,7 +4608,7 @@ const noterJournal: Tool = {
     additionalProperties: false,
   },
   run: async (sb, ctx, a) => {
-    const ag = await findAgent(sb, str(a.agent, 80));
+    const ag = await findAgent(sb, ctx.nomAgent || str(a.agent, 80));
     if (!ag) return fail(`Agent inconnu « ${str(a.agent, 80)} » (voir mes_agents).`);
     // La connexion qui écrit (SQL 2026-11-28-verrou-agents) : une entrée d'agent se distingue d'une entrée de l'app.
     const { error } = await insererAgent(sb, "journal", { action: str(a.action, 120), detail: str(a.detail, 4000) || null, agent_id: ag.id }, { grant_id: ctx.grantId });
@@ -4638,21 +4639,31 @@ async function doublonDeMoi(sb: SupabaseClient, userId: string, adresses: string
   return doublonSoiMeme((data as { tool: string; summary: string | null; at: string }[]).map((r) => ({ ...r, qui: "toi" })), adresses, fil, objet);
 }
 
+/** Les autres agents du même compte (_shared/cleAgent.ts). Lecture ratée : aucun, comme avant. */
+async function agentsACote(sb: SupabaseClient, ctx: Ctx): Promise<Map<string, string>> {
+  const { data } = await sb.from("mcp_grants").select("id, client_id, client_name").eq("user_id", ctx.userId).eq("agent", true).is("revoked_at", null);
+  return autresAgents(ctx, (data as ConnexionAgent[] | null) ?? []);
+}
+
 /** Le dernier mail qu'un autre membre de l'équipe a préparé ou envoyé au même destinataire (15 jours) ou dans le même fil (2 jours). */
-async function doublonDansEquipe(sb: SupabaseClient, userId: string, adresses: string[], fil: string): Promise<Doublon | null> {
+async function doublonDansEquipe(sb: SupabaseClient, ctx: Ctx, adresses: string[], fil: string): Promise<Doublon | null> {
+  const userId = ctx.userId;
   if (!userId || (!adresses.length && !fil)) return null;
   const depuis = new Date(Date.now() - (fil ? 2 : 15) * 86400000).toISOString();
-  let q = sb.from("mcp_log").select("user_id, tool, summary, at").eq("ok", true).neq("user_id", userId).in("tool", [...OUTILS_MAILS]).gte("at", depuis).order("at", { ascending: false }).limit(50);
+  // L'autre agent du même compte (Alfred et Muse) compte comme un autre membre de l'équipe.
+  const agents = await agentsACote(sb, ctx);
+  const base = sb.from("mcp_log").select("user_id, grant_id, tool, summary, at").eq("ok", true);
+  let q = (agents.size ? base.or(`user_id.neq.${userId},grant_id.in.(${[...agents.keys()].join(",")})`) : base.neq("user_id", userId)).in("tool", [...OUTILS_MAILS]).gte("at", depuis).order("at", { ascending: false }).limit(50);
   q = fil ? q.ilike("summary", `%${fil}%`) : q.or(adresses.slice(0, 5).map((x) => `summary.ilike.%${x.replace(/[%,()]/g, "")}%`).join(","));
   const { data, error } = await q;
   if (error || !data?.length) return null;
-  const rows = data as { user_id: string; tool: string; summary: string | null; at: string }[];
+  const rows = data as { user_id: string; grant_id: string | null; tool: string; summary: string | null; at: string }[];
   const { data: profs } = await sb.from("profiles").select("user_id, display_name, role").in("user_id", [...new Set(rows.map((r) => r.user_id))]);
   const nom = new Map(((profs as Json[] | null) ?? []).map((p) => [String(p.user_id), String(p.display_name || p.role || "Quelqu'un de l'équipe").replace(/\.\w*$/, "")]));
   // Un brouillon jeté sans être envoyé (cas du 8 décembre 2026), ou un mail parti auquel la
   // personne a répondu depuis (25 décembre 2026), ne bloque plus : on passe à la ligne suivante.
   // Dans le doute (boîte illisible), il compte encore.
-  let reste: LigneMail[] = rows.map((r) => ({ tool: r.tool, summary: r.summary, at: r.at, qui: nom.get(r.user_id) ?? "Quelqu'un de l'équipe" }));
+  let reste: LigneMail[] = rows.map((r) => ({ tool: r.tool, summary: r.summary, at: r.at, qui: agents.get(r.grant_id ?? "") ?? nom.get(r.user_id) ?? "Quelqu'un de l'équipe" }));
   for (let i = 0; i < 5; i++) {
     const d = doublonEquipe(reste, adresses, fil);
     if (!d) return null;
@@ -4731,6 +4742,17 @@ const journalAgents: Tool = {
         out.push(`\n## L'équipe par son propre Claude · ${l.length} action(s)`, ...l.map((x) => `- ${new Date(x.at).toLocaleString("fr-FR", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${nom.get(x.user_id) ?? "équipe"} · ${ligneActionEquipe(x.tool, x.summary)}`));
       }
     }
+    // L'autre agent du même compte : Alfred voit Muse, Muse voit Alfred.
+    const agents = agent ? new Map<string, string>() : await agentsACote(sb, ctx);
+    if (agents.size) {
+      const depuis = new Date(Date.now() - jours * 86400000).toISOString();
+      const { data: logs } = await sb.from("mcp_log").select("grant_id, tool, summary, at").eq("ok", true).in("grant_id", [...agents.keys()]).in("tool", [...OUTILS_EQUIPE]).gte("at", depuis).order("at", { ascending: false }).limit(80);
+      const l = (logs as { grant_id: string; tool: string; summary: string | null; at: string }[] | null) ?? [];
+      if (l.length) {
+        out.push(`\n## ${[...new Set(agents.values())].join(" et ")}, à côté de toi · ${l.length} action(s) · ne refais pas ce travail, et ses propositions ne sont pas à toi`,
+          ...l.map((x) => `- ${new Date(x.at).toLocaleString("fr-FR", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${agents.get(x.grant_id)} · ${ligneActionEquipe(x.tool, x.summary)}`));
+      }
+    }
     return ok(out.join("\n"));
   },
 };
@@ -4754,9 +4776,10 @@ const lireAgent: Tool = {
   description: "À appeler EN PREMIER quand tu joues un agent de TTP (ex. « Alfred ») : renvoie ses consignes à jour (rôle, ton, règles), ses routines et les leçons apprises (corrections de Marc). Applique-les pendant toute la conversation. Seulement pour jouer l'agent (l'appel est noté dans son journal) : pour savoir ce qu'il a fait, journal_agents.",
   inputSchema: { type: "object", properties: { agent: { type: "string", description: "Nom de l'agent (ex. Alfred)" } }, required: ["agent"], additionalProperties: false },
   founder: true,
-  run: async (sb, _c, a) => {
-    // Sans nom (3 appels vides en 14 jours), c'est Alfred, le seul agent joué par Claude.
-    const nomAgent = str(a.agent, 80) || "Alfred";
+  run: async (sb, ctx, a) => {
+    // Sans nom (3 appels vides en 14 jours), c'est Alfred, le seul agent joué par Claude. Un second
+    // agent (Muse) ne joue que lui même.
+    const nomAgent = ctx.nomAgent || str(a.agent, 80) || "Alfred";
     const ag = await findAgent(sb, nomAgent);
     if (!ag) return fail(`Agent « ${nomAgent} » introuvable (outil mes_agents pour la liste).`);
     if (!ag.actif) return ok(`${ag.emoji} ${ag.nom} est en pause dans l'app : préviens Marc avant d'agir en son nom.`);
@@ -4836,7 +4859,7 @@ const proposerAction: Tool = {
     additionalProperties: false,
   },
   run: async (sb, ctx, a) => {
-    const ag = await findAgent(sb, str(a.agent, 80));
+    const ag = await findAgent(sb, ctx.nomAgent || str(a.agent, 80));
     let type = ACTION_TYPES.includes(str(a.type)) ? str(a.type) : "alerte";
     let lien = /^https?:\/\//i.test(str(a.lien, 500)) ? str(a.lien, 500) : null;
     let cible = str(a.cible, 200) || null;
@@ -5003,6 +5026,7 @@ const proposerAction: Tool = {
     // L'identifiant du message, pour qu'il suive l'état partout (histoire 3) ; sans la colonne, rien.
     if (telegram) await noterMessage(sb, String((data as Json).id), telegram);
     const cciLu = outilBrouillon ? ` Cci lu dans Gmail : ${lireEntete(contexte)?.cci || "aucun"}.` : "";
+    if (telegram && ctx.nomAgent) return ok(`Déposé [proposition ${(data as Json)?.id}] dans la page Agents et dans le groupe Telegram : Marc le confirme d'un toucher. Sa validation ne t'est pas annoncée : relis a_valider plus tard, puis ${outilBrouillon ? "envoie le brouillon sans le modifier (envoyer_brouillon)" : "rappelle l'outil avec exactement les mêmes arguments, une seule fois"}.${remplace}${cciLu}`);
     if (telegram) return ok(`Déposé [proposition ${(data as Json)?.id}] et posté dans le groupe Telegram : Marc le confirme d'un toucher sous le message de TTP Validation. Ne lui renvoie ni le mail ni un bouton Envoyer : une ligne suffit (« Mail ${cible ? String(cible).slice(0, 60) : ""} prêt : à confirmer juste au-dessus »). Sa validation t'arrive comme une nouvelle de l'app : ${outilBrouillon ? "envoie alors le brouillon sans le modifier (envoyer_brouillon)" : "rappelle alors l'outil avec exactement les mêmes arguments, une seule fois"}.${remplace}${outilBrouillon ? ` Carte : « ${repere(contenu).texte} »${repere(contenu).aLire ? " (Marc le confirme seul)" : " (part avec Tout envoyer)"} : compte-le ainsi dans ta ligne des mails à confirmer (« 5 mails : 3 sans risque, 2 à lire »).` : ""}${cciLu}`);
     return ok(`Déposé dans « À valider » (${outilBrouillon ? `brouillon ${outilBrouillon.arguments.brouillon}` : outil ? `appel ${outil.nom}` : type === "alerte" && lien?.includes("avancer=1") ? "avancer_collab" : type}${cible ? ` pour ${cible.slice(0, 120)}` : ""}) [proposition ${(data as Json)?.id}]. Marc le verra dans l'app, section Agents, et dans la liste de 17 h.${outilBrouillon ? " La page Agents montre le brouillon tel que le serveur l'a lu. Après la validation, envoie-le sans le modifier (une modification demande une nouvelle proposition)." : outil ? " Après sa validation, rappelle l'outil avec exactement les mêmes arguments, une seule fois." : ""}${ag ? "" : ` Agent « ${str(a.agent, 80)} » inconnu (voir mes_agents) : proposition rangée sans agent.`}${remplace}${cciLu}`);
   },
@@ -5063,7 +5087,7 @@ const memoireCreateur: Tool = {
       const cat = categorieMemoire(str(a.categorie));
       const date = /^\d{4}-\d{2}-\d{2}$/.test(str(a.date)) ? str(a.date) : null;
       const info = str(a.info, 1000);
-      const source = couper([ctx.agent ? "Alfred" : "Claude", str(a.source, 80)].filter(Boolean).join(" · "), 100);
+      const source = couper([nomSigne(ctx), str(a.source, 80)].filter(Boolean).join(" · "), 100);
       // La même note deux fois ne sert à rien (la mémoire est relue à chaque passage).
       const { data: notes } = await db.from("memoire_createurs").select("info").ilike("creatrice", esc(who)).limit(300);
       if (((notes as Json[] | null) ?? []).some((n) => nk(String(n.info ?? "")) === nk(info))) return ok(`Déjà noté pour ${titleCase(who)} : rien à ajouter.`);
@@ -6284,7 +6308,7 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
       if ((count ?? 0) >= BOUCLE.essais) {
         sb.schema("agent").from("journal").insert({ action: "Boucle bloquée", detail: `${name} : ${String(resume ?? "").slice(0, 240)}` }).then(() => {}, () => {});
         if (count === BOUCLE.essais) {
-          sendTo(sb, { agency: true, audience: "founders" }, makePayload({ kind: "agency-activity", url: deepLinkUrl({ open: "view", view: "agent" }), title: "Alfred tourne en rond", body: `${name} refusé ${count} fois dans l'heure : bloqué.`, tag: `ttp-boucle-${name}` })).catch(() => {});
+          sendTo(sb, { agency: true, audience: "founders" }, makePayload({ kind: "agency-activity", url: deepLinkUrl({ open: "view", view: "agent" }), title: `${nomSigne(ctx)} tourne en rond`, body: `${name} refusé ${count} fois dans l'heure : bloqué.`, tag: `ttp-boucle-${name}` })).catch(() => {});
         }
         res = fail(texteBoucle(name));
         throw new Error("__boucle__");
@@ -6300,9 +6324,9 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
       // Un outil qui écrit signe ses requêtes (en-tête x-ttp-acteur) : la base note l'écriture dans
       // le journal de l'équipe (agency_activity) au nom d'Alfred ou du Claude du compte, et Alfred
       // l'apprend (SQL 2026-12-06-alfred-evenements.sql). Sans ce SQL, l'en-tête ne change rien.
-      // Alfred = la connexion « agent autonome » (seul agent de l'agence aujourd'hui ; pas encore
-      // de libellé de connexion, voir _shared/acteurConnecteur.ts).
-      const sbOutil = t.write ? getServiceClientAvecEntetes(entetesActeur({ libelle: ctx.agent ? "Alfred" : null, userId: ctx.userId })) : sb;
+      // Alfred = la connexion « agent autonome » sans clé ; un second agent (Muse) signe de son nom
+      // (_shared/acteurConnecteur.ts).
+      const sbOutil = t.write ? getServiceClientAvecEntetes(entetesActeur({ libelle: nomSigne(ctx), userId: ctx.userId, agent: ctx.nomAgent })) : sb;
       const ctxRun = v.validations ? { ...ctx, validations: v.validations, propositions: v.propositions, messages: v.messages } : ctx;
       res = await t.run(sbOutil, v.appelValide ? { ...ctxRun, appelValide: true, validePar: v.validePar } : ctxRun, lus);
       // Fait librement alors qu'une carte identique attendait : elle est soldée (verrou.ts).

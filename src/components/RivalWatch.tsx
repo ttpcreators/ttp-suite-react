@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { useEffect, useMemo, useState } from "react";
 import { Spin } from "@/components/ui/loader";
 import { Binoculars, Check, ExternalLink, Plus, RefreshCw, Trash2, TrendingDown, TrendingUp, Minus, Wallet, Users } from "@/components/icons";
@@ -179,9 +180,7 @@ export function RivalWatch() {
   if (rows === null) return <LoadingRows label="Chargement des agences" />;
   if (missing) {
     return (
-      <div className="rounded-[24px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
-        Pas encore disponible. Va dans Réglages › Diagnostic.
-      </div>
+      <EmptyState title="Pas encore disponible" text="Va dans Réglages › Diagnostic." />
     );
   }
 
@@ -235,11 +234,7 @@ export function RivalWatch() {
       )}
 
       {rivals.length === 0 ? (
-        <div className="rounded-[24px] bg-surface px-6 py-10 text-center">
-          <Binoculars className="mx-auto h-8 w-8 text-faint" />
-          <p className="mt-2 text-[14px] font-semibold text-foreground">Aucune agence suivie pour l'instant</p>
-          <p className="mx-auto mt-1 max-w-md text-[12px] text-muted-foreground">Ajoute le @ Instagram d'une agence concurrente : l'app suit sa croissance chaque jour, repère les créateurs qu'elle met en avant et les marques avec qui elle travaille.</p>
-        </div>
+        <EmptyState icon={Binoculars} title="Aucune agence suivie" text="Ajoute le @ Instagram d'une agence : l'app suit sa croissance, ses créateurs et ses marques." />
       ) : (
         rivals.map((r) => (
           <RivalCard

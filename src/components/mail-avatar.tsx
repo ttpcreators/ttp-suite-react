@@ -71,7 +71,7 @@ export function MailAvatar({
       ref={ref}
       aria-hidden
       className={cn(
-        "relative grid shrink-0 place-items-center overflow-hidden rounded-full",
+        "relative grid shrink-0 place-items-center overflow-hidden rounded-[32%]",
         SIZES[size],
         className,
         vue ? (image.kind === "logo" ? "bg-white ring-1 ring-black/[0.06]" : "bg-muted") : fallback !== undefined ? fallbackClassName : "bg-foreground/[0.07] font-medium uppercase text-muted-foreground",

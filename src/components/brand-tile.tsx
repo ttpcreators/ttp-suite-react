@@ -2,6 +2,7 @@ import { MailAvatar } from "@/components/mail-avatar";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { TitreChamp } from "@/components/ui/titre-champ";
 import { brandInitials } from "@/lib/mailAvatar";
+import { estMiseEnPageIphone } from "@/lib/appNative";
 import { cn } from "@/lib/utils";
 
 /**
@@ -50,13 +51,13 @@ export function MasterList<T extends { id: string }>({ groups, selectedId, onPic
   row: (item: T, on: boolean) => { tile: React.ReactNode; title: string; sub?: string; right?: string };
 }) {
   return (
-    <div className="flex flex-col gap-3 rounded-[24px] bg-surface p-3 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto">
+    <div className={estMiseEnPageIphone() ? "flex flex-col gap-6" : "flex flex-col gap-3 rounded-[24px] bg-surface p-3 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto"}>
       {groups.filter((g) => g.items.length).map((g) => (
         <section key={g.key}>
-          <h3 className="flex items-center justify-between px-2 pb-1 pt-1.5 text-[12px] font-semibold text-muted-foreground">
-            {g.label} <span className="tabular-nums">{g.items.length}</span>
+          <h3 className="flex items-center justify-between px-2 pb-1 pt-1.5 text-[12px] font-semibold text-muted-foreground iphone:justify-start iphone:gap-1.5 iphone:px-0.5 iphone:pb-2 iphone:pt-0 iphone:text-[18px]! iphone:font-medium iphone:text-foreground">
+            {g.label} <span className="tabular-nums iphone:font-normal iphone:text-muted-foreground">{g.items.length}</span>
           </h3>
-          <div className="flex flex-col gap-0.5">
+          <div className="lignes flex flex-col gap-0.5 iphone:gap-0 iphone:overflow-hidden iphone:rounded-[24px] iphone:bg-surface">
             {g.items.map((it) => {
               const on = selectedId === it.id;
               const r = row(it, on);
@@ -68,16 +69,16 @@ export function MasterList<T extends { id: string }>({ groups, selectedId, onPic
                   onClick={() => onPick(it.id)}
                   aria-current={on ? "true" : undefined}
                   className={cn(
-                    "flex min-h-11 w-full items-center gap-3 rounded-[20px] px-2.5 py-2 text-left transition-[background-color,transform] duration-[var(--dur-press)] active:scale-[0.99]",
+                    "flex min-h-11 w-full items-center gap-3 rounded-[20px] px-2.5 py-2 iphone:rounded-none iphone:px-4 iphone:py-3 text-left transition-[background-color,transform] duration-[var(--dur-press)] active:scale-[0.99]",
                     on ? "max-lg:hover:bg-rowhover lg:bg-primary lg:text-primary-foreground" : "hover:bg-rowhover",
                   )}
                 >
                   {r.tile}
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px] font-semibold" title={r.title}>{r.title}</span>
-                    {r.sub && <span className={cn("block truncate text-[12px]", "text-muted-foreground", on && "lg:text-primary-foreground/80")}>{r.sub}</span>}
+                    <span className="block truncate text-[14px] font-semibold iphone:font-normal iphone:text-[15px]" title={r.title}>{r.title}</span>
+                    {r.sub && <span className={cn("block truncate text-[12px] iphone:text-[13px]", "text-muted-foreground", on && "lg:text-primary-foreground/80")}>{r.sub}</span>}
                   </span>
-                  {r.right && <span className={cn("shrink-0 text-[12px] font-semibold tabular-nums", "text-muted-foreground", on && "lg:text-primary-foreground/90")}>{r.right}</span>}
+                  {r.right && <span className={cn("shrink-0 text-[12px] font-semibold tabular-nums iphone:text-[13px] iphone:font-normal", "text-muted-foreground", on && "lg:text-primary-foreground/90")}>{r.right}</span>}
                 </button>
               );
             })}

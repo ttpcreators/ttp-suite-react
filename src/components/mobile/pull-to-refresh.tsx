@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { RefreshCw } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { AnneauLueur } from "@/components/ui/anneau-lueur";
 import { refreshNow } from "@/lib/useLive";
 import { useT } from "@/lib/i18n";
 import { haptic } from "@/lib/haptics";
@@ -90,11 +89,9 @@ export function PullToRefresh({ scrollRef }: { scrollRef: RefObject<HTMLElement 
       className="pointer-events-none fixed inset-x-0 z-[45] flex justify-center md:hidden"
       style={{ top: `calc(env(safe-area-inset-top) + 50px + ${busy ? 6 : Math.min(pull, THRESHOLD) * 0.35}px)` }}
     >
-      <span
-        className={cn("grid h-9 w-9 place-items-center rounded-full border border-border bg-surface text-muted-foreground shadow-md transition-opacity", ready ? "opacity-100" : "opacity-70")}
-        style={{ transform: `scale(${busy ? 1 : 0.6 + Math.min(pull / THRESHOLD, 1) * 0.4})` }}
-      >
-        <RefreshCw className={cn("h-4 w-4", busy && "animate-spin")} style={busy ? undefined : { transform: `rotate(${pull * 4}deg)` }} />
+      {/* L'anneau se remplit sous le doigt, plein au point où on peut lâcher, puis il tourne. */}
+      <span className="rond-noir grid h-12 w-12 place-items-center rounded-full" style={{ transform: `scale(${busy ? 1 : 0.6 + Math.min(pull / THRESHOLD, 1) * 0.4})` }}>
+        <AnneauLueur ton={ready && !busy ? "ok" : "encours"} etat={busy ? "tourne" : Math.min(pull / THRESHOLD, 1)} taille={26} trait={4.5} className="[&_.anneau-part]:transition-none" />
         <span className="sr-only">{busy ? t("Actualisation…") : ready ? t("Relâcher pour actualiser") : t("Tirer pour actualiser")}</span>
       </span>
     </div>

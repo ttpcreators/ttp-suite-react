@@ -16,7 +16,7 @@ const enDonnees = async (chemin: string) => {
 };
 /** Les polices et le logo viennent de l'app, pas d'internet : le PDF s'ouvre vite, même sans réseau. */
 async function avecFichiersLocaux(html: string): Promise<string> {
-  const chemins = [...new Set([...html.matchAll(new RegExp(`${APP_ORIGIN}/((?:fonts/)?[\\w.-]+\\.(?:woff2?|ttf|png|svg))`, "g"))].map((m) => m[1]))];
+  const chemins = [...new Set([...html.matchAll(new RegExp(`${APP_ORIGIN}/((?:fonts/|proposition/)?[\\w.-]+\\.(?:woff2?|ttf|png|svg))`, "g"))].map((m) => m[1]))];
   for (const c of chemins) {
     if (!locaux.has(c)) locaux.set(c, enDonnees(c));
     try {
@@ -35,7 +35,7 @@ async function pdfIphone(html: string): Promise<void> {
   try {
     const doc = new DOMParser().parseFromString(html, "text/html");
     const complet = await avecFichiersLocaux(html);
-    const r = await natif((p) => p.pdf({ html: complet, nom: pdfAttachmentName(doc.title), contrat: !!doc.querySelector(".ct") }));
+    const r = await natif((p) => p.pdf({ html: complet, nom: pdfAttachmentName(doc.title), contrat: !!doc.querySelector(".ct"), plein: doc.body.classList.contains("plein") }));
     if (!r?.ouvert) toast("PDF non créé, réessaie");
   } finally {
     enCours = false;
