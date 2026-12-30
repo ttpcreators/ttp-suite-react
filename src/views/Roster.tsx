@@ -1,3 +1,6 @@
+import { estMiseEnPageIphone } from "@/lib/appNative";
+import { useIsPhone } from "@/lib/iosUi";
+import { useIntent } from "@/lib/openIntent";
 import { parseCommissionPct } from "@/lib/commission";
 import { useEffect, useState } from "react";
 import { typeHandle } from "@/lib/touches";
@@ -12,11 +15,11 @@ import { fmtCompact } from "@/lib/timeSeries";
 import { useSearch, matchQuery, matchWords } from "@/lib/search";
 import { PillSearch } from "@/components/ui/pill-search";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
 import { AddButton, InlineForm, TextField } from "@/components/ui/form";
+import { Groupe } from "@/components/ui/feuille-contexte";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Trash2, Check, RefreshCw, ChevronUp, ChevronDown } from "@/components/icons";
 import { useLiveKey } from "@/lib/useLive";
@@ -32,6 +35,8 @@ import { useStickyState } from "@/lib/useStickyState";
 import { etatIgRoster, type EtatIgRoster } from "@/lib/igIncitation";
 import { IgRelancePastille } from "@/components/ig-relance";
 import { FEATURES } from "@/lib/features";
+import { RosterIphone } from "@/components/roster-iphone";
+import { LoadingFigures, LoadingRows } from "@/components/ui/loading";
 
 /** Filtre « Instagram » du Roster (créateurs qui n'ont pas connecté leur compte). */
 const IG_FILTRES = ["tous", "a_connecter", "connecte"] as const;
@@ -100,7 +105,8 @@ function mapCreator(r: CreatorRow): Creator {
 }
 
 /** Créateur actif dont l'Instagram n'est pas (ou plus) connecté : à relancer. */
-const igARelancer = (c: Creator) => c.status !== "inactif" && (c.igEtat === "a_connecter" || c.igEtat === "a_reconnecter");
+/** Toujours faux depuis le 30 décembre 2026 : un créateur ne connecte plus son Instagram (features.ts). */
+const igARelancer = (c: Creator) => FEATURES.connect.instagram && c.status !== "inactif" && (c.igEtat === "a_connecter" || c.igEtat === "a_reconnecter");
 
 /** Mois courant "YYYY-MM" (fuseau local agence) + libellé "juillet 2026" + « de mars »
  *  mais « d'octobre » (élision devant une voyelle). Calculé au RENDU, pas au chargement
@@ -129,7 +135,9 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
   const [error, setError] = useState(false);
   const { query } = useSearch();
   const [pageQ, setPageQ] = useState("");
-  const [igFiltre, setIgFiltre] = useStickyState("roster:instagram", IG_FILTRES, "tous");
+  const [igFiltreGarde, setIgFiltre] = useStickyState("roster:instagram", IG_FILTRES, "tous");
+  // Le filtre gardé sur l'appareil ne compte plus quand le filtre n'est plus à l'écran.
+  const igFiltre = FEATURES.connect.instagram ? igFiltreGarde : "tous";
   const live = useLiveKey();
   const { NOW_MONTH, MONTH_LABEL, MONTH_PREP } = currentMonthInfo();
   // Point « nouveau » : le créateur a modifié ses infos (repère écrit par la base, vague 1),
@@ -137,10 +145,16 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
   const activity = useActivityEvents("agency");
 
   const [formOpen, setFormOpen] = useState(false);
+  const telephone = useIsPhone();
+  useIntent("roster:new", () => {
+    onShow?.();
+    setFormOpen(true);
+  });
   const [name, setName] = useState("");
   const [handle, setHandle] = useState("");
   const [niche, setNiche] = useState("");
   const [commission, setCommission] = useState("");
+  const [email, setEmail] = useState("");
 
   useEffect(() => {
     supabase
@@ -207,11 +221,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
 
   if (!rows) {
     return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <AnimatedBadge status="loading" size="sm">
-          Chargement du roster…
-        </AnimatedBadge>
-      </div>
+      <div className="flex flex-col gap-4"><LoadingFigures /><LoadingRows label="Chargement du roster" /></div>
     );
   }
 
@@ -223,6 +233,10 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
     // Commission obligatoire (audit du 2 nov., n° 58) : celle de son contrat de représentation.
     if (parseCommissionPct(commission) == null) {
       toast("Renseigne sa commission (%), celle de son contrat");
+      return;
+    }
+    if (email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) {
+      toast("Mail invalide");
       return;
     }
     // Tout est relié par le NOM du créateur : deux fiches au même nom partageraient leurs
@@ -237,6 +251,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
       handle: handle.trim() || null,
       niche: niche.trim() || null,
       commission: `${parseCommissionPct(commission)}`,
+      email: email.trim().toLowerCase() || null,
       sort_order: nextOrder(rows),
     };
     const created = await dbInsert("creators", row);
@@ -251,6 +266,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
     setHandle("");
     setNiche("");
     setCommission("");
+    setEmail("");
   };
 
   // Marque (ou annule) « données à jour ce mois » pour un créateur.
@@ -319,6 +335,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
   // (factures encore là) n'y entre pas.
   const totalCa = rows.reduce((a, c) => a + (caByCreator[c.name.trim().toLowerCase()] ?? 0), 0);
   const caOf = (name: string) => caByCreator[name.trim().toLowerCase()] ?? 0;
+  const iphone = estMiseEnPageIphone();
   const kpis = [
     { label: "Créateurs actifs", value: String(actives.length), foot: `sur ${rows.length} au roster` },
     { label: "Abonnés cumulés", value: totalFollowers ? fmtCompact(totalFollowers) : "—", foot: "tous réseaux, créateurs actifs" },
@@ -333,23 +350,28 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
 
   return (
     <>
-      <PageHeaderRow>
+      {/* App iPhone : les groupes disent déjà combien ils sont, la liste commence plus haut. */}
+      {!iphone && <PageHeaderRow>
         <div className="text-sm text-muted-foreground">
           {rows.length} créateur{rows.length > 1 ? "s" : ""} représenté
           {rows.length > 1 ? "s" : ""}
         </div>
-        <AddButton
-          label="Créateur"
-          onClick={() => {
-            onShow?.();
-            setFormOpen(true);
-          }}
-        />
-      </PageHeaderRow>
+        {/* Téléphone : « Créateur » est dans le « + » de la barre du bas. */}
+        {!telephone && (
+          <AddButton
+            label="Créateur"
+            onClick={() => {
+              onShow?.();
+              setFormOpen(true);
+            }}
+          />
+        )}
+      </PageHeaderRow>}
 
-      {/* Chiffres clés : une carte blanche, grands chiffres fins (style B) */}
-      {rows.length > 0 && (
-        <div className="mb-4 grid grid-cols-2 gap-x-4 gap-y-5 rounded-[22px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
+      {/* Chiffres clés : une carte blanche, grands chiffres fins (style B). App iPhone : la liste d'abord,
+          les chiffres dessous, en lignes. */}
+      {rows.length > 0 && !iphone && (
+        <div className="tuiles mb-4 grid grid-cols-2 gap-x-4 gap-y-5 rounded-[24px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
           {kpis.map((k) => (
             <div key={k.label} className="flex min-w-0 flex-col px-1 py-1">
               <span className="text-[12px] text-muted-foreground sm:text-[13px]">{k.label}</span>
@@ -361,7 +383,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
       )}
 
       {staleCount > 0 && (
-        <div className="mb-4 flex items-center gap-2.5 rounded-[18px] bg-surface px-5 py-3.5 text-[13px] text-muted-foreground max-md:hidden">
+        <div className="mb-4 flex items-center gap-2.5 rounded-[22px] bg-surface px-5 py-3.5 text-[13px] text-muted-foreground max-md:hidden">
           <RefreshCw className="h-4 w-4 shrink-0" />
           <span>
             <span className="font-semibold text-foreground">{staleCount} créateur{staleCount > 1 ? "s" : ""}</span>{" "}
@@ -378,38 +400,48 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
         onClose={() => setFormOpen(false)}
         onSubmit={submit}
       >
-        <TextField label="Nom" value={name} onChange={setName} />
-        <TextField
-          label="Handle"
-          value={handle}
-          onChange={(v) => setHandle(typeHandle(v))}
-          placeholder="@pseudo"
-          keyboard="handle"
-        />
-        <TextField label="Niche" value={niche} onChange={setNiche} />
-        <TextField label="Commission (%)" value={commission} onChange={setCommission} placeholder="20" keyboard="decimal" />
+        <Groupe>
+          <TextField label="Nom" value={name} onChange={setName} placeholder="Prénom Nom" />
+          <TextField
+            label="Pseudo"
+            value={handle}
+            onChange={(v) => setHandle(typeHandle(v))}
+            placeholder="@pseudo"
+            keyboard="handle"
+          />
+        </Groupe>
+        <Groupe>
+          <TextField label="Niche" value={niche} onChange={setNiche} placeholder="Sport, beauté" />
+          <TextField label="Commission (%)" value={commission} onChange={setCommission} placeholder="20" keyboard="decimal" />
+        </Groupe>
+        {/* Son adresse perso : Alfred crée son accès à l'espace créateur avec elle (26 déc. 2026). */}
+        <Groupe note="Elle sert à créer son espace.">
+          <TextField label="Mail perso" value={email} onChange={setEmail} placeholder="prenom@exemple.com" keyboard="email" />
+        </Groupe>
       </InlineForm>
 
       {rows.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <PillSearch value={pageQ} onChange={setPageQ} placeholder="Rechercher un créateur, un @…" />
-          <FilterPanel
-            groups={[
-              {
-                id: "instagram",
-                label: "Instagram",
-                value: igFiltre,
-                onChange: (v) => setIgFiltre(v as (typeof IG_FILTRES)[number]),
-                options: [
-                  { value: "tous", label: "Tous" },
-                  { value: "a_connecter", label: "À connecter", count: nbIgARelancer },
-                  { value: "connecte", label: "Connecté", count: nbIgConnectes },
-                ],
-              },
-            ]}
-            activeCount={igFiltre === "tous" ? 0 : 1}
-            onClear={() => setIgFiltre("tous")}
-          />
+          <PillSearch value={pageQ} onChange={setPageQ} placeholder="Rechercher" />
+          {FEATURES.connect.instagram && (
+            <FilterPanel
+              groups={[
+                {
+                  id: "instagram",
+                  label: "Instagram",
+                  value: igFiltre,
+                  onChange: (v) => setIgFiltre(v as (typeof IG_FILTRES)[number]),
+                  options: [
+                    { value: "tous", label: "Tous" },
+                    { value: "a_connecter", label: "À connecter", count: nbIgARelancer },
+                    { value: "connecte", label: "Connecté", count: nbIgConnectes },
+                  ],
+                },
+              ]}
+              activeCount={igFiltre === "tous" ? 0 : 1}
+              onClear={() => setIgFiltre("tous")}
+            />
+          )}
           {(pageQ.trim() || igFiltre !== "tous") && (
             <span className="ml-auto whitespace-nowrap text-[13px] tabular-nums text-muted-foreground">
               {filtered.length} créateur{filtered.length > 1 ? "s" : ""}<span className="text-faint"> / {rows.length}</span>
@@ -424,6 +456,11 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
             {pageQ.trim() || query.trim() ? `Aucun résultat pour « ${pageQ.trim() || query} »` : "Aucun"}
           </div>
         </div>
+      ) : iphone ? (
+        <RosterIphone
+          liste={filtered.map((c) => ({ id: c.id, name: c.name, photo: c.photo, status: c.status, nouveau: infosEvents(activity.events, c.name, c.id).length > 0 }))}
+          onOpen={onOpen}
+        />
       ) : (
         <div className="flex flex-col gap-2">
           {/* En-tête de tableau (desktop) */}
@@ -442,9 +479,10 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
             <span />
           </div>
 
-          {/* Ordinateur : un créateur = une carte. Téléphone (déc. 2026) : une seule carte blanche,
-              lignes séparées par un filet, sans pastilles ni boutons qui écrasent le nom. */}
-          <div className="flex flex-col max-md:divide-y max-md:divide-border max-md:overflow-hidden max-md:rounded-[22px] max-md:bg-surface md:gap-2">
+          {/* Ordinateur : un créateur = une carte. Téléphone (déc. 2026) : une seule carte blanche
+              (la carte commune : coins de 20 px et bord fin, en clair comme en sombre), lignes
+              séparées par un filet, sans pastilles ni boutons qui écrasent le nom. */}
+          <div className="lignes flex flex-col iphone:[--retrait:69px] max-md:divide-y max-md:divide-border max-md:overflow-hidden max-md:rounded-[20px] max-md:border max-md:border-border max-md:bg-surface max-md:shadow-card md:gap-2">
           {filtered.map((c) => {
             const label = STATUS_LABEL[c.status] ?? "ACTIF";
             const dot = statusDot(c.status);
@@ -476,12 +514,12 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
                       {c.handle}
                       {c.niche && <span className="md:hidden"> · {c.niche}</span>}
                       {(() => {
-                        // Fiche incomplète : « Fiche 57 % » (orange sous le seuil), détail dans la fiche.
+                        // Fiche incomplète : « Fiche 57 % » (orange sous le seuil), détail dans la fiche. App iPhone : la place manque, dans la fiche seulement.
                         if (!c.fiche) return null; // roster en cache d'une version précédente
                         const f = ficheCompletude(c.fiche, signes);
                         if (f.pct >= 100) return null;
                         return (
-                          <span className={cn("tabular-nums", f.pct < SEUIL_FICHE && TONE_TEXT.wait)} title={`Manque : ${f.manque.map((m) => m.label.toLowerCase()).join(", ")}`}>
+                          <span className={cn("tabular-nums iphone:hidden", f.pct < SEUIL_FICHE && TONE_TEXT.wait)} title={`Manque : ${f.manque.map((m) => m.label.toLowerCase()).join(", ")}`}>
                             {c.handle || c.niche ? " · " : ""}Fiche {f.pct} %
                           </span>
                         );
@@ -607,7 +645,7 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
                             toast("Déplacé dans la corbeille");
                           }
                         },
-                        confirm: { title: "Supprimer le créateur", message: `Supprimer « ${titleCase(c.name)} » du roster ? Tu pourras le restaurer depuis la corbeille.` },
+                        confirm: { title: "Supprimer le créateur", message: `Supprimer « ${titleCase(c.name)} » ? Tu pourras annuler depuis la corbeille.` },
                       },
                     ]}
                   />
@@ -617,6 +655,19 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
           })}
           </div>
         </div>
+      )}
+      {iphone && rows.length > 0 && (
+        <section aria-label="En chiffres" className="lignes mt-3 rounded-[20px] bg-surface">
+          <div data-titre className="px-4 pb-2.5 pt-3.5">
+            <h2 className="text-[17px] font-medium leading-tight text-foreground">En chiffres</h2>
+          </div>
+          {kpis.map((k) => (
+            <div key={k.label} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5">
+              <span className="text-[17px] text-foreground">{k.label}</span>
+              <span className="shrink-0 text-[17px] tabular-nums text-muted-foreground">{k.value}</span>
+            </div>
+          ))}
+        </section>
       )}
     </>
   );

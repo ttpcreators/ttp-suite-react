@@ -7,16 +7,17 @@ import { linkNewToCollab } from "@/components/collab-links";
 import { GoogleConnect } from "@/components/ui/google-connect";
 import { dbInsert, dbUpdate, dbDelete } from "@/lib/db";
 import { toast } from "@/components/ui/toast";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { useCreators } from "@/lib/useCreators";
 import { useLiveKey } from "@/lib/useLive";
 import { getCache, setCache } from "@/lib/viewCache";
 import { toISODate, todayISO } from "@/lib/dates";
 import { notifyCreator } from "@/lib/push";
+import { prevenirRdv } from "@/lib/rdvNotifDb";
 import { evenementInterne } from "@/lib/todoVisibility";
 import { FolderTabs, type FolderTabItem } from "@/components/ui/folder-tabs";
 import { useVisitedTabs } from "@/lib/useVisitedTabs";
 import { useNavSub, useSetNavSub } from "@/lib/navSub";
+import { useIntent } from "@/lib/openIntent";
 import { IgPlanner } from "@/components/IgPlanner";
 import { KIND_LABEL, type PlanKind } from "@/lib/igPlanner";
 import { useAppState, type AppState } from "@/lib/appState";
@@ -27,6 +28,7 @@ import { titleCase } from "@/lib/utils";
 import { fmtDay } from "@/lib/dates";
 import { useIsPhone } from "@/lib/iosUi";
 import { birthdayEcheances, contractEcheances, excluEcheances, type BirthCreator } from "@/lib/planningEcheances";
+import { LoadingRows } from "@/components/ui/loading";
 
 /**
  * PLANNING = 2 onglets : l'AGENDA (rendez-vous, échéances de briefs / to-do /
@@ -37,6 +39,7 @@ import { birthdayEcheances, contractEcheances, excluEcheances, type BirthCreator
 export function Planning() {
   const [tab, setTab] = useState<"agenda" | "instagram">("agenda");
   const [focus, setFocus] = useState<string | null>(null);
+  const [rdv, setRdv] = useState<string | null>(null);
   const sub = useNavSub();
   const setNavSub = useSetNavSub();
   useEffect(() => {
@@ -46,14 +49,21 @@ export function Planning() {
     setTab(v);
     setNavSub(v);
   };
+  useIntent("event:open", (id) => {
+    if (!id) return;
+    go("agenda");
+    setRdv(id);
+  });
   // Onglet ouvert une fois = gardé monté (masqué) : une légende de post en cours n'est pas perdue.
   const visited = useVisitedTabs(tab);
   return (
     // Sous-pages en onglets « dossier » (comme Agents), synchronisées avec la sidebar.
-    <FolderTabs label="Sous-pages Planning" orderKey="planning" items={PLANNING_TABS} value={tab} onValueChange={(v) => go(v === "instagram" ? "instagram" : "agenda")}>
+    <FolderTabs label="Sous-pages Planning" items={PLANNING_TABS} value={tab} onValueChange={(v) => go(v === "instagram" ? "instagram" : "agenda")}>
       {visited.includes("agenda") && (
         <div hidden={tab !== "agenda"}>
           <Agenda
+            rdv={rdv}
+            onRdvOuvert={() => setRdv(null)}
             onOpenPost={(id) => {
               setFocus(id);
               go("instagram");
@@ -86,7 +96,36 @@ function localDay(iso: string): { date: string; time: string } | null {
   return { date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, time: `${p(d.getHours())}:${p(d.getMinutes())}` };
 }
 
-function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
+/** « Lundi 22 décembre » (date du jour, en toutes lettres). */
+function dateDuJour(): string {
+  const s = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** « 2 rendez-vous, 1 échéance et 1 post Instagram aujourd'hui » à partir des puces du jour. */
+function resumeDuJour(evs: Ev[]): string {
+  let rdv = 0;
+  let ech = 0;
+  let posts = 0;
+  let anniv = 0;
+  for (const e of evs) {
+    if (!e.kind || e.kind === "event") rdv++;
+    else if (e.kind === "post") posts++;
+    else if (e.kind === "anniv") anniv++;
+    else ech++;
+  }
+  const parts = [
+    rdv && `${rdv} rendez-vous`,
+    ech && `${ech} échéance${ech > 1 ? "s" : ""}`,
+    posts && `${posts} post${posts > 1 ? "s" : ""} Instagram`,
+    anniv && `${anniv} anniversaire${anniv > 1 ? "s" : ""}`,
+  ].filter((p): p is string => !!p);
+  if (!parts.length) return "rien de prévu aujourd’hui";
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} et ${parts[parts.length - 1]}` : parts[0];
+  return `${list} aujourd’hui`;
+}
+
+function Agenda({ onOpenPost, rdv, onRdvOuvert }: { onOpenPost: (id: string) => void; rdv: string | null; onRdvOuvert: () => void }) {
   const phone = useIsPhone();
   const [rows, setRows] = useState<Ev[] | null>(() => getCache<Ev[]>("events"));
   // Échéances briefs + to-do datées, superposées en lecture seule.
@@ -117,11 +156,10 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
 
   useEffect(() => {
     let alive = true;
-    supabase
-      .from("events")
-      .select("id,day,date,time,title,type,who,description")
-      .or("deleted.is.null,deleted.eq.false")
-      .order("sort_order")
+    // idea_id (SQL 2026-12-18) : relu sans lui tant que le SQL n'est pas lancé.
+    const lire = (cols: string) => supabase.from("events").select(cols).or("deleted.is.null,deleted.eq.false").order("sort_order");
+    lire("id,day,date,time,title,type,who,description,idea_id")
+      .then((r) => (r.error && /idea_id/i.test(r.error.message) ? lire("id,day,date,time,title,type,who,description") : r))
       .then(({ data, error }) => {
         if (!alive) return;
         // Rafraîchissement raté : on garde les événements déjà affichés (l'erreur
@@ -131,7 +169,7 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
           return;
         }
         setError(false);
-        const list = ((data as Record<string, unknown>[]) ?? []).map((r) => ({
+        const list = ((data as unknown as Record<string, unknown>[]) ?? []).map((r) => ({
           id: String(r.id),
           date: ((r.date as string) && (r.date as string).trim()) ? (r.date as string) : todayISO(),
           time: (r.time as string) ?? "—",
@@ -139,6 +177,7 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
           type: (r.type as string) ?? guessEventKind(r.title as string),
           who: (r.who as string | null) ?? null,
           description: (r.description as string | null) ?? null,
+          ideaId: (r.idea_id as string | null) ?? null,
         })) as Ev[];
         setCache("events", list);
         setRows(list);
@@ -247,18 +286,19 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
     if (!filterName) return all;
     return all.filter((e) => (e.who ?? "").split(",").some((w) => sameName(w, filterName)));
   }, [rows, overlays, echeances, filterName]);
+  // Phrase du jour sous le titre : la date et ce qui est prévu aujourd'hui (filtre créatrice compris).
+  const today = todayISO();
+  const todayLine = useMemo(() => resumeDuJour(allEvents.filter((e) => e.date === today)), [allEvents, today]);
 
   if (error && !rows)
     return (
-      <div className="rounded-[22px] bg-surface p-6 text-sm text-muted-foreground">
+      <div className="rounded-[20px] border border-border bg-surface p-6 text-[14px] text-muted-foreground shadow-card">
         Impossible de charger le planning.
       </div>
     );
   if (!rows)
     return (
-      <AnimatedBadge status="loading" size="sm">
-        Chargement du planning…
-      </AnimatedBadge>
+      <LoadingRows label="Chargement du planning" />
     );
 
   // Les callbacks renvoient true en cas de succès : le calendrier ne ferme la modale qu'alors.
@@ -288,7 +328,7 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
     setRows((prev) => [{ ...e, collabId: undefined, date: dateVal, id: String((created as { id: string }).id) }, ...(prev ?? [])]);
     // Push à chaque créateur concerné (who peut être une liste "Nom A, Nom B"), sauf pour un
     // rendez-vous interne (« Tâche : … ») qu'il ne voit pas.
-    if (!evenementInterne(e)) (e.who ?? "").split(",").map((c) => c.trim()).filter(Boolean).forEach((c) => notifyCreator("event", c, e.title));
+    if (!evenementInterne(e)) (e.who ?? "").split(",").map((c) => c.trim()).filter(Boolean).forEach((c) => notifyCreator("event", c, e.title, String((created as { id: string }).id)));
     toast("Événement ajouté ✓");
     return true;
   };
@@ -296,7 +336,9 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
   const onUpdate = async (id: string, patch: Partial<Ev>): Promise<boolean> => {
     const dbPatch: Record<string, unknown> = { ...patch };
     if (patch.date) dbPatch.day = Number(patch.date.split("-")[2]) || 1;
+    const avant = rows?.find((r) => r.id === id);
     if (await dbUpdate("events", id, dbPatch)) {
+      if (avant) prevenirRdv(avant, { ...avant, ...patch });
       setRows((prev) => (prev ?? []).map((r) => (r.id === id ? { ...r, ...patch } : r)));
       toast("Événement modifié ✓");
       return true;
@@ -306,7 +348,9 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
   };
 
   const onDelete = async (id: string): Promise<boolean> => {
+    const avant = rows?.find((r) => r.id === id);
     if (await dbDelete("events", id)) {
+      prevenirRdv(avant, null);
       setRows((prev) => (prev ?? []).filter((r) => r.id !== id));
       toast("Supprimé définitivement");
       return true;
@@ -323,9 +367,13 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
 
   return (
     <div className="space-y-4">
+      <p className="text-[14px] leading-snug text-muted-foreground md:text-[15px]">
+        <span className="text-foreground">{dateDuJour()}</span> · {todayLine}
+      </p>
       {proches.length > 0 && (
-        <div role="note" className="rounded-2xl bg-wait-soft px-4 py-3 text-[13px] text-wait">
-          <div className="font-semibold">Sponsos trop rapprochés</div>
+        <div role="note" className="relative overflow-hidden rounded-[20px] border border-border bg-surface py-3 pl-5 pr-4 text-[13px] leading-relaxed text-muted-foreground shadow-card">
+          <span aria-hidden className="absolute inset-y-3 left-2 w-[3px] rounded-full bg-wait" />
+          <div className="mb-0.5 text-[14px] font-medium text-wait">Sponsos trop rapprochés</div>
           {proches.map((p) => (
             <div key={p.creator + p.days.join()}>
               {titleCase(p.creator)} : {p.brands.join(" et ")} ({p.days.map((d) => fmtDay(d)).join(" puis ")}). Espace-les d'au moins 2 jours pour que les deux marques aient leur visibilité.
@@ -347,25 +395,27 @@ function Agenda({ onOpenPost }: { onOpenPost: (id: string) => void }) {
           window.dispatchEvent(new CustomEvent("ttp-navigate", { detail }));
         }}
         creators={creators}
+        focusId={rdv}
+        onFocusDone={onRdvOuvert}
         navAdd
         collabLinks
         toolbarExtra={
           creatorNames.length > 1 && (
             <label className="relative mr-2 flex items-center">
-              <span className="sr-only">Créatrice affichée</span>
+              <span className="sr-only">Créateur affiché</span>
               <select
                 value={filterName}
                 onChange={(e) => setOnlyCreator(e.target.value)}
-                className={`h-7 appearance-none rounded-lg border bg-surface pl-2.5 pr-7 text-[12px] font-medium outline-none transition-colors hover:bg-rowhover focus:border-primary ${filterName ? "border-primary text-foreground" : "border-border text-foreground"}`}
+                className={`${phone ? "h-11 text-[14px]" : "h-9 text-[13px]"} appearance-none rounded-[14px] border bg-surface pl-3 pr-8 text-foreground outline-none transition-colors hover:bg-rowhover focus-visible:border-primary ${filterName ? "border-primary" : "border-input"}`}
               >
-                <option value="">Toutes les créatrices</option>
+                <option value="">Tous les créateurs</option>
                 {creatorNames.map((n) => (
                   <option key={n} value={n}>
                     {titleCase(n)}
                   </option>
                 ))}
               </select>
-              <ChevronDown aria-hidden className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-faint" />
+              <ChevronDown aria-hidden className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-muted-foreground" />
             </label>
           )
         }

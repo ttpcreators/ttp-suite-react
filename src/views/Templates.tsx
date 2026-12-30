@@ -5,13 +5,13 @@ import { useAppState, updateAppStateKey, type AppState } from "@/lib/appState";
 import { toast } from "@/components/ui/toast";
 import { AddButton, InlineForm, TextField, SelectField, AutoGrowTextField } from "@/components/ui/form";
 import { ActionMenu } from "@/components/ui/action-menu";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { cn } from "@/lib/utils";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { Overlay } from "@/components/mobile/ios-sheet";
 
 import { DEFAULT_TEMPLATES, type Template } from "@/lib/mailModels";
+import { LoadingRows } from "@/components/ui/loading";
 
 /** Même modèle perso : par id si les deux en ont un, sinon par contenu (anciens sans id). */
 function sameTpl(a: Template, b: Template): boolean {
@@ -255,7 +255,8 @@ export function Templates() {
             value={activeCategory}
             onValueChange={setActiveCategory}
           />
-          <div className="relative sm:w-64">
+          <div className="flex items-center gap-2 sm:contents">
+          <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
             <input
               type="text"
@@ -266,7 +267,7 @@ export function Templates() {
             />
           </div>
           <Tabs
-            className="shrink-0 self-start sm:self-auto"
+            className="shrink-0"
             label="Affichage"
             items={[
               { value: "cards", label: "Cartes", icon: <LayoutGrid className="h-4 w-4" />, hideLabel: "mobile" },
@@ -275,19 +276,16 @@ export function Templates() {
             value={viewT}
             onValueChange={(v) => setViewT(v as "cards" | "list")}
           />
+          </div>
         </div>
       )}
 
       {loading && (
-        <div className="rounded-[22px] bg-surface px-4 py-3">
-          <AnimatedBadge status="loading" size="sm">
-            Chargement…
-          </AnimatedBadge>
-        </div>
+        <LoadingRows label="Chargement" />
       )}
 
       {!loading && filtered.length === 0 && (
-        <div className="rounded-[22px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">
+        <div className="rounded-[24px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">
           {query.trim() || localQuery.trim() || activeCategory !== "Tous"
             ? "Aucun modèle ne correspond à ta recherche."
             : "Aucun modèle pour le moment."}
@@ -310,7 +308,7 @@ export function Templates() {
                   {items.map((t, i) => (
                     <article
                       key={cat + t.title + i}
-                      className="flex flex-col rounded-[22px] bg-surface p-4"
+                      className="flex flex-col rounded-[24px] bg-surface p-4"
                     >
                       <div className="flex items-start justify-between gap-2.5">
                         <h3 className="text-sm font-semibold text-foreground">{t.title}</h3>
@@ -350,7 +348,7 @@ export function Templates() {
                   ))}
                 </div>
               ) : (
-                <div className="overflow-hidden rounded-[22px] bg-surface">
+                <div className="lignes overflow-hidden rounded-[24px] bg-surface">
                   {items.map((t, i) => (
                     <div
                       key={cat + t.title + i}

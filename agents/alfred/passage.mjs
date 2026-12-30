@@ -11,6 +11,7 @@
 //   node passage.mjs conso <sortie.json> <mode> <modèle> <envois>   une ligne de plus dans etat/conso.log
 //   node passage.mjs conso-bilan [jours]          ce qui consomme, par sorte de passage (7 jours par défaut)
 //   node passage.mjs numeroter <recu>             numérote les messages de Marc du passage (n° 1, n° 2…)
+//   node passage.mjs a-juger <recu>               ce qui décide du modèle (sans la carte citée sous un simple accord)
 //   node passage.mjs manquants <recu> <traites>   les messages qu'Alfred n'a pas cochés comme traités
 // <origine> : « marc » (il vient d'écrire), « auto » (launchd, toutes les heures) ou « reprise »
 // (l'écoute relance une réponse remise à plus tard).
@@ -319,6 +320,24 @@ export function numeroter(texte) {
   return { texte: lignes.join("\n"), n };
 }
 
+const ACCORD = /^(oui|ok(ay)?|go+|yes|vas-y|envoie|envoyer|valide|validé|parfait|top|nickel|super|merci|fait|c'est (fait|bon|réglé|envoyé)|déjà (fait|envoyé|répondu)|plus tard|réglé|vu|d'accord)(?![\p{L}\p{N}])/iu;
+/**
+ * Le texte qui décide du modèle (30 décembre 2026). « Ok » ou « Déjà fait » sous une carte qui cite un prix
+ * n'est pas une négociation : la carte citée est retirée. Elle reste dès que Marc dit autre chose
+ * (« propose plutôt 700 »), un chiffre compris : là, il faut le modèle le plus fort.
+ */
+export function aJuger(recu) {
+  return String(recu ?? "")
+    .split(/^(?=\[[^\]\n]*\] )/m)
+    .map((bloc) => {
+      const m = /^(\[[^\]\n]*\] (?:\(message n° \d+\) )?)\(en réponse à [^\n]*\)\n([\s\S]*)$/.exec(bloc);
+      if (!m) return bloc;
+      const dit = m[2].replace(/\(bouton « [^\n]* »\)/g, "").replace(/’/g, "'").trim();
+      return dit.length <= 60 && ACCORD.test(dit) && !/\d|€/.test(dit) ? `${m[1]}${m[2]}` : bloc;
+    })
+    .join("");
+}
+
 /** Les messages non cochés dans `traites`, avec le début de leur texte pour la consigne de rattrapage. */
 export function manquants(recu, traites) {
   const faits = new Set([...String(traites ?? "").matchAll(/n°\s*(\d+)/g)].map((m) => Number(m[1])));
@@ -353,6 +372,7 @@ function main() {
     if (n) writeFileSync(args[0], texte);
     return console.log(n);
   }
+  if (cmd === "a-juger") return process.stdout.write(aJuger(lire(args[0])));
   if (cmd === "manquants") return console.log(manquants(lire(args[0]), lire(args[1])).map((x) => `n° ${x.n} « ${x.debut} »`).join(" ; "));
   if (cmd === "attente") {
     const [mode, origine] = args;

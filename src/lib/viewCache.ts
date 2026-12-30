@@ -14,6 +14,8 @@
  * Toutes les autres clés restent en mémoire seulement (perdues au rechargement).
  * Effacée à la déconnexion et au changement de compte (src/App.tsx).
  */
+import { effacerWidgets } from "./natif";
+import { retirerRaccourcis } from "./raccourcis";
 import { pageCopyAt, profileForCopy, type ProfileCopy } from "./viewCopy";
 import { CopyStore, browserOwner, clearBrowserStorageCopies, openCopyBackend } from "./viewCopyStore";
 
@@ -125,6 +127,8 @@ export function saveProfileCopy(uid: string, row: { role?: string | null; agency
 export function wipeCopies(maxMs = 1500): Promise<void> {
   liveUid = null;
   appliedUid = null;
+  retirerRaccourcis(); // app iPhone : le menu de l'icône
+  void effacerWidgets(); // app iPhone : l'écran d'accueil non plus ne garde rien
   for (const k of copies.keys()) store.delete(k);
   copies.clear();
   copiesRead.clear();

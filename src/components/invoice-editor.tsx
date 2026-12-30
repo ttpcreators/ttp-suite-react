@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { cn } from "@/lib/utils";
 
 /*
@@ -8,69 +9,12 @@ import { cn } from "@/lib/utils";
  * est donc exactement ce qui sortira en PDF.
  */
 
-/** Largeur d'une page A4 à l'écran (210 mm à 96 ppp) : la feuille est réduite depuis cette largeur. */
-const A4_PX = 794;
-
 /** La facture en direct : feuille A4 réduite à la largeur de la colonne, défilable. */
 export function InvoiceSheet({ html, title, className }: { html: string; title: string; className?: string }) {
-  const boxRef = useRef<HTMLDivElement>(null);
-  const frameRef = useRef<HTMLIFrameElement>(null);
-  const scrollY = useRef(0);
-  const [shown, setShown] = useState(html);
-  const [dim, setDim] = useState({ w: 0, h: 0 });
-
-  // Saisie : courte pause avant de redessiner la feuille (pas de clignotement à chaque
-  // lettre), et on garde l'endroit où l'on lisait au lieu de remonter en haut.
-  useEffect(() => {
-    if (html === shown) return;
-    const t = window.setTimeout(() => {
-      try {
-        scrollY.current = frameRef.current?.contentWindow?.scrollY ?? 0;
-      } catch {
-        scrollY.current = 0;
-      }
-      setShown(html);
-    }, 180);
-    return () => window.clearTimeout(t);
-  }, [html, shown]);
-
-  useEffect(() => {
-    const el = boxRef.current;
-    if (!el) return;
-    const update = () => setDim({ w: el.clientWidth, h: el.clientHeight });
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const scale = dim.w ? Math.min(1, dim.w / A4_PX) : 0;
-
   return (
-    // Le bureau (gris) et la feuille (toujours blanche, même en sombre : c'est le papier).
+    // Le bureau (gris) et la feuille.
     <div className={cn("rounded-2xl border border-border bg-panel p-3 sm:p-4", className)}>
-      <div
-        ref={boxRef}
-        className="relative mx-auto h-full w-full max-w-[794px] overflow-hidden rounded-[3px] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.06),0_14px_40px_-16px_rgba(0,0,0,0.28)]"
-      >
-        {scale > 0 && (
-          <iframe
-            ref={frameRef}
-            title={title}
-            srcDoc={shown}
-            // allow-same-origin : les polices du document (public/fonts) se chargent, et on
-            // peut relire la position de lecture. Aucun script n'est autorisé.
-            sandbox="allow-same-origin"
-            onLoad={() => {
-              try {
-                frameRef.current?.contentWindow?.scrollTo(0, scrollY.current);
-              } catch {
-                /* rien : on reste en haut */
-              }
-            }}
-            style={{ width: A4_PX, height: dim.h / scale, transform: `scale(${scale})`, transformOrigin: "top left", border: 0 }}
-          />
-        )}
-      </div>
+      <FeuilleA4 html={html} title={title} delai={180} className="h-full rounded-[3px] shadow-[0_1px_2px_rgba(0,0,0,0.06),0_14px_40px_-16px_rgba(0,0,0,0.28)]" />
     </div>
   );
 }
@@ -106,7 +50,7 @@ export function ClientChip({ name, email }: { name: string; email: string }) {
         <span className={cn("block truncate text-[13px] font-medium leading-tight", name.trim() ? "text-foreground" : "text-faint")}>
           {name.trim() || "Client à renseigner"}
         </span>
-        <span className="block truncate text-[11.5px] leading-tight text-muted-foreground">{email.trim() || "Email du client"}</span>
+        <span className="block truncate text-[11.5px] leading-tight text-muted-foreground">{email.trim() || "Mail du client"}</span>
       </span>
     </div>
   );

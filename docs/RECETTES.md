@@ -25,6 +25,7 @@ sur `main`.
 6. [Ajouter un document PDF](#6-ajouter-un-document-pdf)
 7. [Mettre en ligne et vérifier](#7-mettre-en-ligne-et-vérifier)
 8. [Revenir en arrière](#8-revenir-en-arrière)
+9. [La copie des fichiers dans Drive : un créateur part, tout recopier](#9-la-copie-des-fichiers-dans-drive--un-créateur-part-tout-recopier)
 
 ---
 
@@ -108,9 +109,14 @@ ou de Gianni pour ce SQL précis (`CLAUDE.md`, « Règle prod »). L'app doit ma
    - jamais de secret : mettre un marqueur (`<CRON_SECRET>`, `COLLE_ICI`) à remplacer dans le
      SQL Editor.
 2. **Le report dans `supabase/SETUP.sql`** : ajouter les mêmes lignes à leur place, avec un
-   commentaire qui renvoie au fichier daté.
+   commentaire qui renvoie au fichier daté. Un oubli fait échouer le build
+   (`src/lib/setupSql.test.ts` dit quoi recopier). Rien ne se place après le bloc « DROITS DE
+   L'API », le dernier du fichier. Une tâche planifiée (`cron.schedule`) n'y va jamais.
 3. **La sécurité** : nouvelle table = RLS activée, lecture large et écriture stricte
    (`is_agency() or creator = my_creator()`), jamais `creator is null` dans une écriture.
+   Nouvelle table = aussi ses droits écrits (`grant` ou `revoke` pour `authenticated`,
+   `grant all` pour `service_role`) et la règle `sans_freelance`, dans le fichier daté (modèle :
+   `supabase/sql/2026-12-29-signatures.sql`) : Supabase ne donne plus ces droits d'office.
    Nouvelle table = aussi la classer pour la sauvegarde mensuelle
    (`supabase/functions/_shared/backupTables.ts` : sauvegardée avec sa clé primaire si ce
    n'est pas `id`, ou exclue avec sa raison), sinon le build échoue.
@@ -221,12 +227,16 @@ Fichiers, dans `supabase/functions/ttp-mcp/` : `tools.ts` (outils pour tous), `a
    - S'il envoie ou agit sans retour possible : l'ajouter à `besoinValidation`
      (`supabase/functions/_shared/verrouAgent.ts`). S'il passe par un appel validé dans l'app,
      l'ajouter aussi à `OUTILS_A_VALIDER` et à la liste `valides_app` d'`alfred.sh`, à garder
-     identiques (aucun test ne les compare).
+     identiques. S'il est libre dans certains cas seulement (un brouillon, une étape, un chiffre
+     déjà relevé), `besoinValidation` rend `libreSi`, vérifié en base par `ttp-mcp/verrou.ts` ;
+     l'ajouter alors à `LIBRES_SELON_APPEL` et à `agir`.
    - Si Alfred doit s'en servir : le citer dans la fiche du sujet (`agents/alfred/fiches/`),
-     jamais dans son tronc `agents/alfred/CLAUDE.md`, limité à 40 000 caractères et déjà
+     jamais dans son tronc `agents/alfred/CLAUDE.md`, limité à 37 000 caractères et déjà
      presque plein (test `agents/alfred/tests/consignes.test.ts`, contrôle « build »). Pas de
      tiret long, et chaque renvoi « voir « … » » doit mener à une section qui existe (même
-     test).
+     test). Une nouvelle section doit être citée dans la liste « Tes fiches » du tronc, ou donnée
+     par un passage ou un kit de `agents/alfred/fiche.mjs` (test `fiche.test.ts`), sinon Alfred
+     ne la trouve pas.
    - Alfred reçoit `alfred.sh` et ses fiches après la fusion, à sa mise à jour de 4 h : rien à
      faire sur l'iMac. Quand Marc lui écrit, tous les outils lui sont ouverts dès le
      déploiement de `ttp-mcp`.
@@ -342,3 +352,34 @@ La base :
   « oui » comme tout SQL.
 - Le blob agence a une sauvegarde quotidienne de 30 jours (`app_state_backups`, cron
   `ttp-app-state-backup`, voir `supabase/sql/07-blob-atomique-et-backup.sql`).
+
+---
+
+## 9. La copie des fichiers dans Drive : un créateur part, tout recopier
+
+La fonction `copie-fichiers` garde chaque fichier, même supprimé dans l'app : c'est une
+sauvegarde. Effacer se fait donc à la main, dans cet ordre.
+
+Un créateur part et demande l'effacement de ses fichiers :
+
+1. **Ce qui doit rester.** Les factures se gardent dix ans : les laisser où elles sont. Pour un
+   contrat, demander au comptable.
+2. **Dans l'app** : supprimer ses fichiers (Documents, briefs, captures). Sinon la copie les remet
+   la nuit suivante.
+3. **Dans Drive** : « TTP Suite · Fichiers », supprimer son dossier, puis vider la corbeille.
+4. **Dans la base**, après le « oui » de Marc pour ce SQL : le registre garde le nom et l'objet de
+   chaque fichier. Le nom s'écrit comme au Roster.
+   ```sql
+   delete from public.fichiers_copies where createur = 'NOM DU ROSTER';
+   ```
+5. Ses mails restent dans Gmail. La copie ne relit que les trois derniers jours.
+
+Le dossier a été supprimé par erreur :
+
+- Depuis moins de 30 jours : le restaurer depuis la corbeille de Drive. Rien d'autre à faire.
+- Sinon, tout recopier depuis le début, après le « oui » de Marc pour ce SQL. Ce qui n'existe plus
+  ni dans l'app ni dans les mails ne revient pas.
+  ```sql
+  delete from public.fichiers_copies;
+  select public.app_state_set('copieFichiers', null);
+  ```

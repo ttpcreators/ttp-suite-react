@@ -22,6 +22,7 @@ import { corsHeaders, getServiceClient } from "../_shared/google.ts";
 import { genNonce, signState } from "../_shared/state.ts";
 import { authorizeUrl, loginReady } from "../_shared/instagram-login.ts";
 import { publicFeed } from "../_shared/igFeed.ts";
+import { creerLien } from "../_shared/lienCourtDb.ts";
 import { LIEN_IG_TTL_MS, signerLien, urlLien } from "../_shared/igConnexion.ts";
 
 function allowedOrigin(raw: string): boolean {
@@ -74,7 +75,8 @@ Deno.serve(async (req: Request) => {
   if (body.action === "lien") {
     if (prof?.role !== "agency" || prof.agency_role !== "founder") return res({ error: "fondateurs_seulement" }, 403);
     const jeton = await signerLien(Deno.env.get("STATE_SIGNING_SECRET") ?? "", creator.id);
-    return res({ url: urlLien(jeton), expires: new Date(Date.now() + LIEN_IG_TTL_MS).toISOString() });
+    const url = await creerLien(sb, { type: "instagram", titre: String(creator.name ?? ""), cible: jeton, jours: LIEN_IG_TTL_MS / 86_400_000, secours: urlLien(jeton) });
+    return res({ url, expires: new Date(Date.now() + LIEN_IG_TTL_MS).toISOString() });
   }
 
   const origin = String(body.origin ?? "");

@@ -1,23 +1,23 @@
 import { supabase } from "./supabase";
-import { rappelsActifs, rappelsColonneAbsente } from "./rappelsMatin";
+import { rappelsActifs, rappelsColonneAbsente, type ReglageCreateur } from "./rappelsMatin";
 
 /*
- * Accès base de l'interrupteur « Rappels du matin » (logique pure : rappelsMatin.ts).
- * Le créateur écrit `creators.rappels_matin` sur SA fiche (règle creators_creator_update) ;
- * avant le SQL 2026-11-30 la colonne manque : « absent », l'interrupteur reste caché.
+ * Accès base des interrupteurs « Rappels du matin » et « Mail du soir » (logique pure :
+ * rappelsMatin.ts). Le créateur écrit la colonne du réglage sur SA fiche (règle
+ * creators_creator_update) ; tant qu'elle manque : « absent », l'interrupteur reste caché.
  */
 
 export type EtatRappels = { etat: "ok"; actifs: boolean } | { etat: "absent" } | { etat: "erreur" };
 
-export async function lireRappelsMatin(creator: string): Promise<EtatRappels> {
-  const { data, error } = await supabase.from("creators").select("rappels_matin").eq("name", creator).maybeSingle();
-  if (error) return rappelsColonneAbsente(error) ? { etat: "absent" } : { etat: "erreur" };
+export async function lireRappelsMatin(creator: string, reglage: ReglageCreateur): Promise<EtatRappels> {
+  const { data, error } = await supabase.from("creators").select(reglage).eq("name", creator).maybeSingle();
+  if (error) return rappelsColonneAbsente(error, reglage) ? { etat: "absent" } : { etat: "erreur" };
   if (!data) return { etat: "erreur" };
-  return { etat: "ok", actifs: rappelsActifs((data as { rappels_matin?: boolean | null }).rappels_matin) };
+  return { etat: "ok", actifs: rappelsActifs((data as Partial<Record<ReglageCreateur, boolean | null>>)[reglage]) };
 }
 
 /** true = enregistré (une ligne modifiée, la sienne). */
-export async function ecrireRappelsMatin(creator: string, actifs: boolean): Promise<boolean> {
-  const { data, error } = await supabase.from("creators").update({ rappels_matin: actifs }).eq("name", creator).select("name");
+export async function ecrireRappelsMatin(creator: string, reglage: ReglageCreateur, actifs: boolean): Promise<boolean> {
+  const { data, error } = await supabase.from("creators").update({ [reglage]: actifs }).eq("name", creator).select("name");
   return !error && (data?.length ?? 0) > 0;
 }

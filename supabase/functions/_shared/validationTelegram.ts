@@ -15,6 +15,7 @@
 // contrôles (proposition encore à valider, moins de 7 jours, agent du compte de Marc).
 // Règles PURES, testées par validationTelegram.test.ts.
 // ============================================================================
+import { carteAction } from "./carteAction.ts";
 import { carteMail, sansRisque } from "./carteMail.ts";
 import { motifPerime } from "./cciLecture.ts";
 export { createurDuTitre, titreCarte } from "./carteMail.ts";
@@ -34,6 +35,9 @@ export function memeSecret(recu: string | null | undefined, attendu: string | nu
   for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i];
   return d === 0;
 }
+
+/** `style` : la couleur du bouton (Telegram, 2026) : success vert, danger rouge, primary bleu. */
+export type Bouton = { text: string; callback_data: string; style?: "success" | "danger" | "primary" };
 
 /** Les données d'un bouton : « v:<id> » (Confirmer) ou « r:<id> » (Refuser), 38 octets. */
 export const donneeBouton = (valider: boolean, id: string) => `${valider ? "v" : "r"}:${id}`;
@@ -75,20 +79,21 @@ export const donneeAnnuler = (id: string) => `x:${id}`;
 export const donneePrevenir = (id: string) => `l:${id}`;
 
 /** Le clavier « Plus… » : corrections, réponses toutes faites, envoi demain 9 h, retour. */
-export function clavierPlus(id: string): { text: string; callback_data: string }[][] {
+export function clavierPlus(id: string): Bouton[][] {
   const b = (code: string) => ({ text: CONSIGNES_RAPIDES[code].bouton, callback_data: donneeRapide(code, id) });
   return [
     [b("c"), b("h")],
     [b("v"), b("t")],
-    [b("d"), b("b"), b("p")],
-    [{ text: "Envoyer demain 9 h", callback_data: donneeDemain(id) }],
+    [b("d")],
+    [b("b"), b("p")],
+    [{ text: "Envoyer demain 9 h", callback_data: donneeDemain(id) }, { text: "Pas clair", callback_data: donneePasClair(id) }],
     [{ text: "‹ Retour", callback_data: donneeRetour(id) }],
   ];
 }
 
 /** Le clavier après Confirmer : annuler tant que rien n'est parti, et prévenir le créateur du titre. */
-export function clavierApres(id: string, createur: string | null): { text: string; callback_data: string }[][] {
-  return [[{ text: "Annuler l'envoi", callback_data: donneeAnnuler(id) }, ...(createur ? [{ text: `Prévenir ${createur}`.slice(0, 30), callback_data: donneePrevenir(id) }] : [])]];
+export function clavierApres(id: string, createur: string | null): Bouton[][] {
+  return [[{ text: "Annuler l'envoi", callback_data: donneeAnnuler(id), style: "danger" }, ...(createur ? [{ text: `Prévenir ${createur}`.slice(0, 30), callback_data: donneePrevenir(id) }] : [])]];
 }
 
 /** La demande qu'Alfred reçoit après « Envoyer demain 9 h » : le mail est validé, il attend 9 h. */
@@ -221,29 +226,31 @@ const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g,
  * (titre, deux lignes, citation, « À lire » ou « Sans risque », le mail replié). `enAttente` : les
  * mails SANS RISQUE encore à confirmer ; « Tout envoyer » n'est que sous une carte sans risque.
  */
-export function messageProposition(a: { id: string; type: string; cible?: string | null; contexte?: string | null; contenu?: string | null; lien_spark?: string | null }, enAttente = 0, { apres = false } = {}): { text: string; boutons: { text: string; callback_data: string }[][] } {
+export function messageProposition(a: { id: string; type: string; cible?: string | null; contexte?: string | null; contenu?: string | null; lien_spark?: string | null }, enAttente = 0, { apres = false } = {}): { text: string; boutons: Bouton[][] } {
   const mail = a.type === "brouillon_mail";
   const titre = mail ? "Mail à confirmer" : "Action à confirmer";
   const max = 3300; // Telegram : 4 096 caractères par message, balises comprises
   const contenu = String(a.contenu ?? "").trim();
   const corps = contenu.length > max ? `${contenu.slice(0, max)}…\n(suite dans la page Agents)` : contenu;
-  const carte = mail ? carteMail(a, 3000, { apres }) : null;
+  const carte = mail ? carteMail(a, 3000, { apres }) : carteAction(a);
   const text = carte ?? [
     `<b>${esc(titre)}</b>${a.cible ? ` · ${esc(a.cible)}` : ""}`,
     a.contexte ? `<i>${esc(String(a.contexte).slice(0, 400))}</i>` : "",
     corps ? `<blockquote expandable>${esc(corps)}</blockquote>` : "",
   ].filter(Boolean).join("\n\n");
-  const boutons = [[
-    { text: "Confirmer", callback_data: donneeBouton(true, a.id) },
-    ...(mail ? [{ text: "Modifier", callback_data: donneeModifier(a.id) }] : []),
-    { text: "Refuser", callback_data: donneeBouton(false, a.id) },
-  ]];
-  // Ne pas répondre (spam, arnaque, mail sans intérêt : histoire 5), Pas clair et Plus…, sur la deuxième ligne.
-  if (mail) boutons.push([{ text: "Ne pas répondre", callback_data: donneeNePasRepondre(a.id) }, { text: "Pas clair", callback_data: donneePasClair(a.id) }, { text: "Plus…", callback_data: donneePlus(a.id) }]);
+  // Le geste principal seul sur sa ligne et en vert, deux boutons au plus sur les autres (demande de Marc, 27 décembre 2026) : le pouce ne
+  // se trompe pas, et rien n'est coupé sur le téléphone. « Pas clair » est passé dans « Plus… ».
+  const refuser: Bouton = { text: "Refuser", callback_data: donneeBouton(false, a.id), style: "danger" };
+  const boutons: Bouton[][] = [[{ text: mail ? "Confirmer l'envoi" : "Confirmer", callback_data: donneeBouton(true, a.id), style: "success" }]];
+  if (mail) {
+    boutons.push([{ text: "Modifier", callback_data: donneeModifier(a.id) }, refuser]);
+    // Ne pas répondre : spam, arnaque, mail sans intérêt (histoire 5).
+    boutons.push([{ text: "Ne pas répondre", callback_data: donneeNePasRepondre(a.id) }, { text: "Plus…", callback_data: donneePlus(a.id) }]);
+  } else boutons.push([refuser]);
   // Voir le fil : ouvre la conversation d'origine dans Spark (lien écrit par le serveur).
-  if (mail && /^https:\/\/sparkmailapp\.com\//.test(String(a.lien_spark ?? ""))) boutons.push([{ text: "Voir le fil", url: String(a.lien_spark) } as unknown as { text: string; callback_data: string }]);
+  if (mail && /^https:\/\/sparkmailapp\.com\//.test(String(a.lien_spark ?? ""))) boutons.push([{ text: "Voir le fil", url: String(a.lien_spark) } as unknown as Bouton]);
   // Plusieurs mails sans risque à confirmer (celui ci compris) : un bouton pour les envoyer d'un toucher.
-  if (mail && enAttente >= 2 && sansRisque(a.contenu)) boutons.push([{ text: `Tout envoyer (${enAttente} sans risque)`, callback_data: DONNEE_TOUT }]);
+  if (mail && enAttente >= 2 && sansRisque(a.contenu)) boutons.push([{ text: `Tout envoyer (${enAttente} sans risque)`, callback_data: DONNEE_TOUT, style: "primary" }]);
   return { text, boutons };
 }
 
@@ -294,7 +301,7 @@ export function messageMaj(
  */
 export function alerteHtml(texte: string): string {
   const brut = String(texte ?? "")
-    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu, "")
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]|\u{FE0F}|\u{200D}/gu, "")
     .replace(/\s+/g, " ")
     .trim();
   const m = /^([^:]{3,60}?) : (.+)$/.exec(brut);

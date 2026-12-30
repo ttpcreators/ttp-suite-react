@@ -101,6 +101,9 @@ Contre tes lignes rouges (ce qui contredit la fiche, une ligne chacun : demandé
 À VÉRIFIER (seulement le douteux : mots mal entendus, montants ou dates pas sûrs, points restés flous)
 N'invente rien : ce qui n'a pas été dit n'existe pas. Dans « À faire », qui ou quand non dit : « à préciser ».`;
 
+/** Les noms des parties du compte rendu, en gras à l'affichage. */
+const titrer = (t) => t.replace(/^(En deux lignes|Décidé|À faire|Chiffres et dates entendus|Contre tes lignes rouges|À VÉRIFIER|Appel[^\n]*compte rendu)\s*:?\s*$/gm, "**$1**");
+
 /** La réponse de Claude → l'aide, ou null (rien à dire, trop longue, déjà dite, ou pas assez grave si peu après la dernière). */
 export function lireAide(sortie, deja = [], depuisDerniere = Infinity) {
   const m = /\{[\s\S]*\}/.exec(String(sortie ?? ""));
@@ -427,11 +430,11 @@ async function main() {
   }
   if (action !== "suivre" && action !== "verifier") throw new Error("Usage : node appel.mjs suivre [qui] | verifier | essai <audio>");
   if (appelEnCours(ICI)) throw new Error("Un appel est déjà suivi.");
-  const { send } = await import("./telegram.mjs");
+  const { enHtml, send } = await import("./telegram.mjs");
   const env = Object.fromEntries(
     readFileSync(join(ICI, "config.env"), "utf8").split("\n").map((l) => /^([A-Z_]+)=(.*)$/.exec(l.trim())).filter(Boolean).map((m) => [m[1], m[2].replace(/^["']|["']$/g, "")]),
   );
-  const dire = (text, boutons) => send(env.ALFRED_BOT_TOKEN, env.TELEGRAM_CHAT_ID, { text, plain: text, ...(boutons ? { boutons } : {}) });
+  const dire = (text, boutons) => send(env.ALFRED_BOT_TOKEN, env.TELEGRAM_CHAT_ID, { text: enHtml(titrer(text)), html: true, plain: text, ...(boutons ? { boutons } : {}) });
   try {
     if (action === "verifier") await verifier({ here: ICI, dire });
     else await suivre({ here: ICI, qui: arg, dire, model: env.WHISPER_MODEL || modelDefaut, modele: env.ALFRED_MODELE_APPEL || "sonnet", journal });

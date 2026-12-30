@@ -115,3 +115,45 @@ describe("un brouillon jeté ne bloque plus l'équipe", () => {
     expect(brouillonCompteEncore(ligne({ a: "julie@marque.fr" }, "envoyer_mail"), [], 0)).toBe(true);
   });
 });
+
+import { etatFil, texteDoublon } from "./equipeClaude.ts";
+
+describe("un mail parti ne bloque plus quand la personne a répondu (25 décembre 2026)", () => {
+  const ligne = (o: object, tool = "creer_brouillon_mail") => ({ tool, summary: JSON.stringify(o), at: "2026-12-22T19:00:00Z", qui: "Gianni" });
+  const m = (from: string, ts: number, sent = false, auto = false) => ({ from, ts, sent, auto });
+  const NOUS = "Agence <talent@agence.fr>";
+  const ELLE = "Zoé <zoe@exemple.fr>";
+  it("mail parti, puis une réponse : la conversation a avancé", () => {
+    expect(etatFil([m(ELLE, 5), m(NOUS, 20, true), m(ELLE, 30)], 10, "agence.fr")).toEqual({ parti: 20, repondu: true });
+    expect(brouillonCompteEncore(ligne({ a: "zoe@exemple.fr", fil: "f1" }), [{ to: "", threadId: "f1" }], 1, true)).toBe(false);
+    expect(brouillonCompteEncore(ligne({ a: "zoe@exemple.fr", fil: "f1" }, "envoyer_mail"), [], 1, true)).toBe(false);
+  });
+  it("mail parti sans réponse, ou l'agence a déjà répondu ensuite : bloque toujours", () => {
+    expect(etatFil([m(ELLE, 5), m(NOUS, 20, true)], 10, "agence.fr")).toEqual({ parti: 20, repondu: false });
+    expect(etatFil([m(NOUS, 20, true), m(ELLE, 30), m(NOUS, 40, true)], 10, "agence.fr")).toEqual({ parti: 40, repondu: false });
+    // Répondu depuis une autre boîte de l'agence, reçu en copie dans celle-ci.
+    expect(etatFil([m(NOUS, 20, true), m(ELLE, 30), m("Marc <Partnerships@Agence.fr>", 40)], 10, "agence.fr")).toEqual({ parti: 40, repondu: false });
+  });
+  it("une réponse automatique n'est pas une réponse", () => {
+    expect(etatFil([m(NOUS, 20, true), m(ELLE, 21, false, true)], 10, "agence.fr").repondu).toBe(false);
+  });
+  it("rien n'est parti depuis le brouillon : un message reçu ne le débloque pas", () => {
+    expect(etatFil([m(NOUS, 5, true), m(ELLE, 30)], 10, "agence.fr")).toEqual({ parti: null, repondu: false });
+    expect(brouillonCompteEncore(ligne({ a: "zoe@exemple.fr", fil: "f1" }), [{ to: "", threadId: "f1" }], 0, false)).toBe(true);
+  });
+  it("un brouillon Spark compte toujours (boîte illisible d'ici)", () => {
+    expect(brouillonCompteEncore(ligne({ a: "zoe@exemple.fr" }, "brouillon_spark"), [], 0, true)).toBe(true);
+  });
+  it("le refus dit si le mail est parti ou s'il attend encore", () => {
+    const l = ligne({ a: "zoe@exemple.fr", fil: "f1", boite: "talent" });
+    const parti = texteDoublon({ ...l, parti: Date.parse("2026-12-23T12:39:00Z") }, ["zoe@exemple.fr"], "f1");
+    expect(parti).toContain("PARTI : dernier envoi le 23 décembre à 13:39");
+    expect(parti).toContain("une réponse dans ce fil");
+    const attend = texteDoublon({ ...l, parti: null }, ["zoe@exemple.fr"], "");
+    expect(attend).toContain("attend encore dans la boîte, pas envoyé");
+    expect(attend).toContain("un mail à zoe@exemple.fr");
+    const inconnu = texteDoublon(l, ["zoe@exemple.fr"], "f1");
+    expect(inconnu).not.toMatch(/PARTI|pas envoyé/);
+    for (const t of [parti, attend, inconnu]) expect(t).toMatch(/^Brouillon non créé : doublon\. Gianni a déjà préparé/);
+  });
+});

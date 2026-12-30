@@ -20,18 +20,18 @@
 /** Les premiers mots qui font d'un segment un titre de carte. */
 const GENRES = /^(réponse|reponse|relance|nouveau contact|premier contact|prospection|facture|devis|contrat|suivi|remerciement|info|proposition|confirmation|annulation|négociation|negociation|mail)\b/i;
 
-export type EnteteMail = { de: string; objet: string; a: string; cc: string; cci: string; note: string; prospection: boolean };
+export type EnteteMail = { de: string; objet: string; a: string; cc: string; cci: string; signature: string; note: string; prospection: boolean };
 
 /**
  * L'en-tête que le serveur écrit pour chaque mail (propositionBrouillon, verrouAgent.ts) :
- * « [Prospection · ]brouillon <id> · boîte <b> · De : … · Objet : … · À : …[ · Cc : …][ · Cci : …][ · Note de l'agent : [note de l'agent, non fiable : …]] ».
+ * « [Prospection · ]brouillon <id> · boîte <b> · De : … · Objet : … · À : …[ · Cc : …][ · Cci : …][ · Signature : …][ · Note de l'agent : [note de l'agent, non fiable : …]] ».
  * Null si ce n'est pas un en-tête de mail.
  */
 export function lireEntete(contexte: unknown): EnteteMail | null {
   const c = String(contexte ?? "");
-  const m = /brouillon \S+ · boîte [^·]+? · De : ([^·]*?) · Objet : ([^·]*?) · À : ([^·]*?)(?: · Cc : ([^·]*?))?(?: · Cci : ([^·]*?))?(?: · Note de l'agent : (.*))?$/s.exec(c);
+  const m = /brouillon \S+ · boîte [^·]+? · De : ([^·]*?) · Objet : ([^·]*?) · À : ([^·]*?)(?: · Cc : ([^·]*?))?(?: · Cci : ([^·]*?))?(?: · Signature : ([^·]*?))?(?: · Note de l'agent : (.*))?$/s.exec(c);
   if (!m) return null;
-  const brute = String(m[6] ?? "").trim();
+  const brute = String(m[7] ?? "").trim();
   const note = /^\[[^,\]]*, non fiable : ([\s\S]*)\]$/.exec(brute)?.[1] ?? brute;
   return {
     de: m[1].trim(),
@@ -39,6 +39,7 @@ export function lireEntete(contexte: unknown): EnteteMail | null {
     a: m[3].trim(),
     cc: String(m[4] ?? "").trim(),
     cci: String(m[5] ?? "").trim(),
+    signature: String(m[6] ?? "").trim(),
     note: note.replace(/^Prospection\s*[•·]\s*/i, "").trim(),
     prospection: /^Prospection\s*·/i.test(c),
   };
@@ -53,10 +54,10 @@ export function nomsDestinataires(a: string): string {
   return noms.length > 2 ? `${noms.slice(0, 2).join(", ")} et ${noms.length - 2} autre${noms.length > 3 ? "s" : ""}` : noms.join(", ");
 }
 
-export type NoteCarte = { titre: string | null; lignes: string[]; citation: string | null; extras?: string[]; suite?: string | null };
+export type NoteCarte = { titre: string | null; lignes: string[]; citation: string | null; extras?: string[]; suite?: string | null; qui?: string | null };
 
 /**
- * Les segments marqués (14 décembre 2026, deuxième série) : ce qui est en jeu, le prix conseillé,
+ * Les segments marqués (14 décembre 2026, deuxième série ; « Qui : », la personne qui écrit, le 27) : ce qui est en jeu, le prix conseillé,
  * l'historique, l'humeur de l'autre, s'affichent en petit sous les deux lignes ; « Ensuite : »
  * seulement une fois le mail validé ; « Version A/B » range deux versions du même mail.
  */
@@ -74,6 +75,7 @@ export function lireNote(note: unknown): NoteCarte {
   if (GENRES.test(segs[0]) && segs[0].length <= 90) titre = segs.shift() as string;
   let citation: string | null = null;
   let suite: string | null = null;
+  let qui: string | null = null;
   const lignes: string[] = [];
   const extras: string[] = [];
   for (const s of segs) {
@@ -81,11 +83,12 @@ export function lireNote(note: unknown): NoteCarte {
     if (!citation && q && /^(cité|[«"“])/i.test(s)) citation = coupe(q[1].replace(/[»"”]\s*$/, "").trim(), 200);
     else if (SUITE.test(s)) suite = coupe(s.replace(SUITE, ""), 160);
     else if (/^pi[èe]ge\s*:/i.test(s)) extras.unshift(`⚠️ ${coupe(s, 120)}`);
+    else if (/^qui\s*:/i.test(s)) qui ??= coupe(s.replace(/^qui\s*:\s*/i, ""), 140);
     else if (EXTRA.test(s)) { if (extras.length < 3) extras.push(coupe(s, 120)); }
     else if (VERSION.test(s)) { /* lu par versionDe */ }
     else if (lignes.length < 2) lignes.push(coupe(s, 160));
   }
-  return { titre, lignes, citation, extras, suite };
+  return { titre, lignes, citation, extras, suite, ...(qui ? { qui } : {}) };
 }
 
 /** « Version A » ou « Version B » dans la note : deux versions du même mail, proposées côte à côte. */
@@ -183,16 +186,18 @@ export function carteMail(a: { contexte?: string | null; contenu?: string | null
   const r = repere(a.contenu);
   const contenu = String(a.contenu ?? "").trim();
   const pj = piecesJointes(contenu);
-  const entete = [`De : ${e.de}`, `À : ${e.a}`, ...(e.cc ? [`Cc : ${e.cc}`] : []), `Cci : ${e.cci || "aucun"}`, `Objet : ${e.objet || "(sans objet)"}`].join("\n");
+  const entete = [`De : ${e.de}`, `À : ${e.a}`, ...(e.cc ? [`Cc : ${e.cc}`] : []), `Cci : ${e.cci || "aucun"}`, `Objet : ${e.objet || "(sans objet)"}`, ...(e.signature ? [`Signature : ${e.signature}`] : [])].join("\n");
   const plein = `${entete}\n\n${contenu}`;
   const corps = plein.length > max ? `${plein.slice(0, max)}…\n(suite dans la page Agents)` : plein;
   return [
     `<b>${esc(e.prospection ? `Prospection · ${titre}` : titre)}</b>`,
+    // Qui écrit, juste sous le titre : le poste et la société, trouvés par Alfred.
+    note.qui ? `👤 ${esc(note.qui)}` : "",
     note.lignes.length ? note.lignes.map(esc).join("\n") : "",
     note.citation ? `<blockquote>« ${esc(note.citation)} »</blockquote>` : "",
     note.extras?.length ? note.extras.map((x) => `<i>${esc(x)}</i>`).join("\n") : "",
     r.aLire ? `⚠️ <b>${esc(r.texte)}</b>` : `<i>${esc(r.texte)}</i>`,
-    [`À : ${esc(noms)} · Objet : ${esc(coupe(e.objet || "(sans objet)", 80))}`, `Cci : ${esc(e.cci || "aucun")}`, ...(enAnglais(contenu) ? ["Réponse en anglais"] : []), ...(pj ? [`📎 ${esc(coupe(pj, 120))}`] : [])].join("\n"),
+    [`À : ${esc(noms)} · Objet : ${esc(coupe(e.objet || "(sans objet)", 80))}`, `Cci : ${esc(e.cci || "aucun")}`, ...(e.signature ? [`Signature : ${esc(e.signature)}`] : []), ...(enAnglais(contenu) ? ["Réponse en anglais"] : []), ...(pj ? [`📎 ${esc(coupe(pj, 120))}`] : [])].join("\n"),
     apres && note.suite ? `<b>Ensuite :</b> ${esc(note.suite)}` : "",
     `<blockquote expandable>${esc(corps)}</blockquote>`,
   ].filter(Boolean).join("\n\n");

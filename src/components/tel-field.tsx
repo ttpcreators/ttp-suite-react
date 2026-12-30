@@ -1,6 +1,8 @@
-import { Copy, MessageCircle, Phone } from "@/components/icons";
+import { WhatsAppGlyph } from "@/components/ui/canal-icons";
+import { Copy, Phone } from "@/components/icons";
 import { ActionMenu, type ActionItem } from "@/components/ui/action-menu";
 import { toast } from "@/components/ui/toast";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { EMPTY } from "@/lib/dates";
 import { filledValue, telHref, whatsappHref } from "@/lib/contactLinks";
 import { cn } from "@/lib/utils";
@@ -16,6 +18,7 @@ export function TelField({
   onCall,
   onWhatsApp,
   className,
+  labelClassName = "text-[11px] font-medium text-muted-foreground",
   valueClassName,
 }: {
   value: string | null | undefined;
@@ -25,6 +28,8 @@ export function TelField({
   /** Remplace l'ouverture de WhatsApp par défaut (ex. WhatsApp Web, touche notée). */
   onWhatsApp?: () => void;
   className?: string;
+  /** Classes du libellé (par défaut : 11 px, comme sur la fiche marque). */
+  labelClassName?: string;
   valueClassName?: string;
 }) {
   const v = filledValue(value);
@@ -32,7 +37,7 @@ export function TelField({
   const wa = whatsappHref(v);
   const text = (
     <div className="min-w-0">
-      <div className="text-[11px] font-medium text-muted-foreground">{label}</div>
+      <div className={labelClassName}><TitreChamp lecture>{label}</TitreChamp></div>
       <div className={cn("truncate", v ? "text-foreground" : "text-faint", valueClassName)}>{v || EMPTY}</div>
     </div>
   );
@@ -40,7 +45,7 @@ export function TelField({
 
   const items: ActionItem[] = [
     ...(tel ? [{ key: "tel", label: "Appeler", icon: Phone, onClick: () => (onCall ? onCall() : window.open(tel, "_self")) }] : []),
-    ...(wa ? [{ key: "wa", label: "Ouvrir WhatsApp", icon: MessageCircle, onClick: () => (onWhatsApp ? onWhatsApp() : window.open(wa, "_blank", "noopener")) }] : []),
+    ...(wa ? [{ key: "wa", label: "Ouvrir WhatsApp", icon: WhatsAppGlyph, onClick: () => (onWhatsApp ? onWhatsApp() : window.open(wa, "_blank", "noopener")) }] : []),
     {
       key: "copy",
       label: "Copier",

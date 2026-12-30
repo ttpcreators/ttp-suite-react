@@ -1,3 +1,4 @@
+import { estAppNative } from "@/lib/appNative";
 import {
   Smartphone,
   Laptop,
@@ -42,7 +43,7 @@ function InfoRow({ icon: Icon, title, children }: { icon: LucideIcon; title: str
         <Icon className="h-4 w-4 text-muted-foreground" />
       </span>
       <div className="min-w-0">
-        <div className="text-[13px] font-semibold text-foreground">{title}</div>
+        <div className="text-[13px] font-medium text-foreground">{title}</div>
         <div className="mt-0.5 text-[12px] leading-relaxed text-muted-foreground">{children}</div>
       </div>
     </div>
@@ -64,7 +65,7 @@ const PAGES: { icon: LucideIcon; label: string; desc: string }[] = [
   { icon: Mail, label: "Mail", desc: "Tes échanges avec les marques, quand ton agence a activé ta boîte." },
   { icon: UserRound, label: "Mes informations", desc: "Tes coordonnées et tes comptes (Instagram, TikTok)\u00A0: garde-les à jour, ton agence s'en sert." },
   { icon: Target, label: "Ma feuille de route", desc: "Ta stratégie (niche, piliers, objectifs) et ta cadence du mois." },
-  { icon: TrendingUp, label: "Mes stats", desc: "Tes réseaux (connecte ton TikTok, tes chiffres arrivent seuls), le rapport du mois et les bilans de tes campagnes." },
+  { icon: TrendingUp, label: "Mes stats", desc: "Tes réseaux, ton mois et les bilans de tes campagnes." },
   { icon: ImageIcon, label: "Media kit", desc: "Ta page pro à partager aux marques, mise à jour par l'agence." },
   { icon: Files, label: "Documents", desc: "Tes fichiers\u00A0: factures, media kits, briefs, stats." },
   { icon: Receipt, label: "Gains", desc: "Tes factures et leur statut ; dépose une facture si besoin." },
@@ -95,7 +96,7 @@ export function CreatorGuide({
           {/* Le réflexe n°1 : les tâches */}
           <DashPanel className="p-5">
             <DashSectionTitle icon={ListChecks}>{t("Le réflexe le plus important")}</DashSectionTitle>
-            <div className="text-[20px] font-semibold leading-tight tracking-tight text-foreground">{t("Note tout dans «\u00A0To-do\u00A0»")}</div>
+            <div className="text-[20px] font-medium leading-tight tracking-tight text-foreground">{t("Note tout dans «\u00A0To-do\u00A0»")}</div>
             <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-muted-foreground">
               <Rich text={t("Besoin de l'agence ? **Ajoute-le dans «\u00A0To-do\u00A0»**, pas par message.")} />
             </p>
@@ -118,10 +119,10 @@ export function CreatorGuide({
             </div>
             <div className="grid grid-cols-1 gap-2 p-4 pt-3 sm:grid-cols-2">
               {PAGES.map((p) => (
-                <div key={p.label} className="flex items-start gap-3 rounded-[16px] bg-field px-4 py-3.5">
+                <div key={p.label} className="flex items-start gap-3 rounded-[20px] bg-field px-4 py-3.5">
                   <p.icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                   <div className="min-w-0">
-                    <div className="text-[13px] font-semibold text-foreground">{t(p.label)}</div>
+                    <div className="text-[13px] font-medium text-foreground">{t(p.label)}</div>
                     <div className="mt-0.5 text-[12px] leading-relaxed text-muted-foreground">{t(p.desc)}</div>
                   </div>
                 </div>
@@ -132,7 +133,7 @@ export function CreatorGuide({
 
         {/* ── Colonne pratique ── */}
         <div className="flex min-w-0 flex-col gap-4 xl:col-span-4">
-          <DashPanel className="px-5 pt-5">
+          {!estAppNative() && <DashPanel className="px-5 pt-5">
             <DashSectionTitle icon={Smartphone}>{t("Installe l'app")}</DashSectionTitle>
             <div className="-mt-2 divide-y divide-border">
               <InfoRow icon={Smartphone} title="iPhone (Safari)">
@@ -145,7 +146,7 @@ export function CreatorGuide({
                 <Rich text={t("Va sur **app.ttpcreators.pro** et mets-la en favori.")} />
               </InfoRow>
             </div>
-          </DashPanel>
+          </DashPanel>}
 
           <DashPanel className="p-5">
             <DashSectionTitle icon={BarChart3}>{t("Tes stats, chaque début de mois")}</DashSectionTitle>
@@ -157,7 +158,7 @@ export function CreatorGuide({
                 <Rich key="3" text={t("Appuie sur **Partager** et envoie la capture depuis l'Accueil.")} />,
               ].map((step, i) => (
                 <li key={i} className="flex items-start gap-2.5 text-[13px] text-muted-foreground">
-                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-muted text-[11px] font-semibold tabular-nums text-foreground">{i + 1}</span>
+                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-muted text-[11px] font-medium tabular-nums text-foreground">{i + 1}</span>
                   <span>{step}</span>
                 </li>
               ))}
@@ -170,7 +171,7 @@ export function CreatorGuide({
           <DashPanel className="p-5">
             <DashSectionTitle icon={Bell}>{t("Active les notifications")}</DashSectionTitle>
             <p className="-mt-1 text-[12px] leading-relaxed text-muted-foreground">
-              <Rich text={t("Sur l'Accueil (ou dans Paramètres), touche **Activer**. Tu reçois une alerte quand ton agence te confie une tâche, ajoute un rendez-vous ou un document, et quand la marque a payé.")} />
+              <Rich text={t("Dans Paramètres, touche **Activer**. Tu es prévenu pour une tâche, un rendez-vous ou un paiement.")} />
             </p>
           </DashPanel>
 

@@ -54,7 +54,7 @@ describe("registre des contrats", () => {
   it("compte par statut et regroupe par type", () => {
     expect(countByStatus(rows)).toEqual({ signed: 2, pending: 2, changes: 1 });
     const cats = buildCategories(rows);
-    expect(cats.map((c) => [c.type, c.count])).toEqual([["marque", 2], ["repr", 2], ["ugc", 1]]);
+    expect(cats.map((c) => [c.type, c.count])).toEqual([["marque", 2], ["repr", 2], ["ugc", 1], ["apporteur", 0]]);
     expect(cats[0].brands).toEqual(["Nutripure", "Saucony"]);
     expect(cats[1].brands).toEqual([]);
     expect(cats[1].creators).toEqual(["Léa", "Margaux Petit"]);

@@ -20,7 +20,7 @@ export type SeqCanal = "email" | "linkedin" | "instagram" | "whatsapp";
 export type EtapeDef = { etape: string; jour: number; canal: SeqCanal; quoi: string };
 
 export const ETAPES: EtapeDef[] = [
-  { etape: "J0", jour: 0, canal: "email", quoi: "mail : une créatrice, une idée, une date, une preuve, une question" },
+  { etape: "J0", jour: 0, canal: "email", quoi: "mail : un créateur, une idée, une date, une preuve, une question" },
   { etape: "J+1", jour: 1, canal: "linkedin", quoi: "invitation LinkedIn sans pitch" },
   { etape: "J+3", jour: 3, canal: "instagram", quoi: "réaction à une story, puis DM court" },
   { etape: "J+5", jour: 5, canal: "email", quoi: "mail avec un nouvel angle (exemple de contenu ou résultat)" },
@@ -249,9 +249,13 @@ export function lireEmailCheck(v: unknown): EmailCheck | null {
 /** Réponse automatique (absence, accusé de réception) : n'arrête pas la séquence. */
 export function estReponseAuto(subject: string, from = "", snippet = ""): boolean {
   return /absence|absent|out of (the )?office|automatic reply|auto(matic)?[- ]?reply|r[ée]ponse automatique|accus[ée] de r[ée]ception|autoreply|en cong[ée]s?/i.test(subject) ||
+    // Les répondeurs d'ailleurs (26 décembre 2026 : un « Automatisch antwoord » classé « intéressé »).
+    /automatis(ch|che) (antwoord|antwort|reactie)|afwezig|abwesenheit|respuesta autom[áa]tica|risposta automatica|resposta autom[áa]tica|fuera de (la )?oficina|fuori (sede|ufficio)/i.test(subject) ||
     // Objet réécrit par un répondeur (« Merci pour votre message ! Re: … », Anatae le 25/11).
-    /^\s*(merci pour votre (message|mail|demande|e-?mail)|thank you for (your|contacting))/i.test(subject) ||
-    /nous avons bien (pris en compte|re[çc]u) votre (demande|message|mail|e-?mail)|we (have )?received your (message|email|request)|this is an automated|merci de ne pas r[ée]pondre/i.test(snippet) ||
+    /^\s*(merci pour (votre|ton) (message|mail|demande|e-?mail)|thank you for (your|contacting)|auto\s*:)|\booo\b/i.test(subject) ||
+    // Les accusés de réception d'un service client (vus la semaine du 26 décembre 2026).
+    /\bcurrently ooo\b|confirmons (la )?bonne r[ée]ception de votre|r[ée]ponse au-dessus de cette ligne|\bservice\b.{0,40} a bien re[çc]u votre (demande|message|mail|e-?mail)|votre (demande|message|mail|e-?mail)\b.{0,90} a (bien )?[ée]t[ée] (re[çc]ue?|rouverte?)\b|votre (demande|message|mail|e-?mail) a bien [ée]t[ée] transmise? au (service|d[ée]partement)/i.test(snippet) ||
+    /nous avons bien (pris en compte|re[çc]u) votre (demande|message|mail|e-?mail)|we (have )?received your (message|email|request)|this is an automated|(message|mail|r[ée]ponse) (g[ée]n[ée]r[ée]e? automatiquement|automatique)|votre (demande|message|mail|e-?mail) a bien [ée]t[ée] (re[çc]ue?|prise? en compte|enregistr[ée]e?)|merci de ne pas r[ée]pondre/i.test(snippet) ||
     /no-?reply|do-?not-?reply/i.test(from);
 }
 
@@ -293,7 +297,7 @@ export function tacheVisio(c: { brand?: unknown; person?: unknown; email?: unkno
     descr: [
       `${marque} a répondu à la prospection (séquence commencée le ${s.debut}, étapes faites : ${s.faites.join(", ") || "—"}).`,
       `Contact : ${String(c.person ?? "").trim() || "—"} · ${String(c.email ?? "")}`,
-      s.createur ? `Créatrice proposée : ${s.createur}` : "",
+      s.createur ? `Créateur proposé : ${s.createur}` : "",
       `Sa réponse : « ${couper(m.subject, 140)} » ${couper(m.snippet, 280)}`,
       hist.length ? `Historique :\n${hist.join("\n")}` : "",
       "Si c'est un non : noter la réponse négative (sequence_contact), puis supprimer cette tâche. Gifting ou affiliation seule : pas de visio, demander le budget par écrit.",

@@ -172,7 +172,7 @@ export function InstaPromenade() {
   const walking = shown < rows.length;
 
   return (
-    <div className="rounded-[22px] bg-surface p-3 sm:p-5">
+    <div className="rounded-[24px] bg-surface p-3 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="text-[15px] font-semibold text-foreground">Promenade Instagram</div>
@@ -195,7 +195,7 @@ export function InstaPromenade() {
             ["marque", "Qui bosse avec une marque"],
             ["liste", "Une liste de @"],
           ] as [Mode, string][]).map(([m, l]) => (
-            <button key={m} type="button" onClick={() => setMode(m)} className={cn("rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors", mode === m ? "bg-foreground text-background" : "bg-panel text-muted-foreground hover:text-foreground")}>
+            <button key={m} type="button" onClick={() => setMode(m)} className={cn("rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors", mode === m ? "bg-primary text-primary-foreground" : "bg-panel text-muted-foreground hover:text-foreground")}>
               {l}
             </button>
           ))}
@@ -206,9 +206,9 @@ export function InstaPromenade() {
             onChange={(e) => setInput(e.target.value)}
             placeholder={mode === "comme" ? "@ d'un créateur que tu aimes" : mode === "marque" ? "@ d'une marque (ex : @gymshark)" : "@lea, @nina, @sam… (30 max)"}
             aria-label="Point de départ"
-            className="h-10 min-w-0 flex-1 rounded-[12px] border border-border bg-surface px-3 text-[14px] outline-none focus:border-primary max-md:text-[16px]"
+            className="h-10 min-w-0 flex-1 rounded-[16px] border border-border bg-surface px-3 text-[14px] outline-none focus:border-primary max-md:text-[16px]"
           />
-          <button type="submit" disabled={!!busy || !input.trim()} className="flex h-10 items-center gap-1.5 rounded-[12px] px-4 text-[14px] font-semibold text-white disabled:opacity-40" style={{ background: K.ink }}>
+          <button type="submit" disabled={!!busy || !input.trim()} className="flex h-10 items-center gap-1.5 rounded-[16px] px-4 text-[14px] font-semibold text-white disabled:opacity-40" style={{ background: K.ink }}>
             {busy ? <Spin size={14} /> : null} Lâcher l'araignée
           </button>
         </div>
@@ -344,7 +344,7 @@ function Walk({
   const ink = "currentColor";
 
   return (
-    <div ref={box} className="relative mt-3 max-h-[560px] overflow-y-auto overflow-x-hidden rounded-[18px] bg-white pt-12 text-[#111] ring-1 ring-black/5 dark:bg-[#0E0E10] dark:text-[#F2F2F4] dark:ring-white/10">
+    <div ref={box} className="relative mt-3 max-h-[560px] overflow-y-auto overflow-x-hidden rounded-[22px] bg-white pt-12 text-[#111] ring-1 ring-black/5 dark:bg-[#0E0E10] dark:text-[#F2F2F4] dark:ring-white/10">
       {rows.map((r) => (
         <div key={r.username} className={cn("flex items-center gap-3 border-b border-black/5 px-4 py-3 dark:border-white/10", !r.keep && "opacity-60")}>
           {r.data?.picture ? <img src={r.data.picture} alt="" referrerPolicy="no-referrer" className="h-9 w-9 shrink-0 rounded-full object-cover" /> : <span className="h-9 w-9 shrink-0 rounded-full bg-black/10 dark:bg-white/15" />}
@@ -367,7 +367,7 @@ function Walk({
               {r.data && <span>{fmtCompact(r.data.followers ?? 0)} abonnés</span>}
               {r.data?.er != null && <span>{fmtEr(r.data.er)}</span>}
               {r.data?.lastPost && <span>post {fmtAgo(r.data.lastPost)}</span>}
-              {r.data?.email && <span>email trouvé</span>}
+              {r.data?.email && <span>mail trouvé</span>}
               {r.via?.length ? <span>via {r.via.slice(0, 3).map((v) => `@${v}`).join(" ")}</span> : null}
               {r.data?.deals?.length ? <span>payé par {r.data.deals.slice(0, 3).map((v) => `@${v}`).join(" ")}</span> : null}
             </div>

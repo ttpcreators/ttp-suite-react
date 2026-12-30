@@ -1,11 +1,14 @@
-import { useEffect, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ChevronLeft, ChevronRight, type LucideIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
+import { useBarreNative } from "@/lib/barreNative";
+import { IosActionSheet } from "@/components/mobile/ios-sheet";
+import { motion, useReducedMotion } from "motion/react";
 
 /*
  * Coque « app iPhone » (mode iPhone, téléphone seulement) :
- *   - IosTabBar  : barre d'onglets en bas (icône + libellé), capsule flottante en verre ;
+ *   - IosTabBar  : barre flottante en bas (capsule d'onglets + rond pour créer) ;
  *   - IosNavBar  : barre de titre du haut, transparente en haut de page puis
  *                  floutée avec le titre centré quand le grand titre a défilé ;
  *   - IosGroup / IosRow / IosSwitch : listes groupées façon Réglages d'iOS.
@@ -15,50 +18,110 @@ import { useT } from "@/lib/i18n";
 /** `dot` : simple point (total agrégé de plusieurs pages, un nombre ne voudrait rien dire). */
 export type IosTab = { id: string; label: string; icon: LucideIcon; badge?: number | null; dot?: boolean };
 
-/** Barre d'onglets du bas. Toucher l'onglet déjà ouvert remonte en haut de la page. */
-export function IosTabBar({ items, active, onSelect, onReselect }: {
-  items: IosTab[]; active: string; onSelect: (id: string) => void; onReselect?: (id: string) => void;
+/** Le rond à droite de la barre : un menu (« + » : créer), ou une page (`onTouche`). */
+export type IosRond = {
+  label: string;
+  icon: LucideIcon;
+  badge?: number | null;
+  actif?: boolean;
+  actions?: { id: string; label: string; icon: LucideIcon; onClick: () => void }[];
+  onTouche?: () => void;
+};
+
+const nombre = (n?: number | null) => (n ? (n > 99 ? "99+" : String(n)) : null);
+
+function Pastille({ n }: { n?: number | null }) {
+  if (!n) return null;
+  return <span className="absolute -right-3.5 -top-1.5 grid h-[17px] min-w-[17px] place-items-center rounded-full bg-badge px-1 text-[11px] font-medium leading-none tabular-nums text-on-badge">{nombre(n)}</span>;
+}
+
+/**
+ * Barre du bas (Marc, 29/12/2026, sur un modèle qu'il a choisi) : une capsule flottante avec les
+ * onglets, l'onglet ouvert dans sa propre capsule, et un rond à part pour créer. Toucher l'onglet
+ * déjà ouvert remonte en haut de la page.
+ */
+export function IosTabBar({ items, active, onSelect, onReselect, rond }: {
+  items: IosTab[]; active: string; onSelect: (id: string) => void; onReselect?: (id: string) => void; rond?: IosRond;
 }) {
   const tr = useT();
+  const nav = useRef<HTMLElement>(null);
+  const reduire = useReducedMotion();
+  const [menu, setMenu] = useState(false);
+  const toucher = (id: string) => (id === active ? onReselect?.(id) : onSelect(id));
+  const toucherRond = () => (rond?.actions?.length ? setMenu(true) : rond?.onTouche?.());
+  const place = items.findIndex((t) => t.id === active);
+  // App iPhone : la vraie barre d'iOS s'affiche par-dessus celle-ci, qui devient invisible.
+  const native = useBarreNative(
+    nav,
+    {
+      onglets: items.map((t) => ({ id: t.id, titre: t.label, pastille: nombre(t.badge) })),
+      actif: active,
+      rond: rond ? { titre: rond.label, pastille: nombre(rond.badge), actif: !!rond.actif, actions: (rond.actions ?? []).map((a) => ({ id: a.id, titre: a.label })) } : null,
+    },
+    { onglet: toucher, action: (id) => (id ? rond?.actions?.find((a) => a.id === id)?.onClick() : rond?.onTouche?.()) },
+  );
   return (
-    // Capsule flottante (TTP Suite 2.0) : verre dépoli, onglet actif dans une pastille.
-    <nav
-      aria-label={tr("Navigation principale")}
-      className="ios-chrome ios-tabbar-nav fixed inset-x-0 bottom-0 z-50 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden"
-    >
-      <div
-        className="ios-tabbar grid h-[62px] rounded-full p-1.5"
-        style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+    <>
+      <nav
+        ref={nav}
+        aria-label={tr("Navigation principale")}
+        aria-hidden={native || undefined}
+        className={cn("ios-chrome ios-tabbar-nav fixed inset-x-0 bottom-[max(0.75rem,calc(env(safe-area-inset-bottom)-0.625rem))] z-50 flex h-16 gap-2.5 px-4 md:hidden", native && "opacity-0")}
       >
-        {items.map((t) => {
-          const on = t.id === active;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              aria-current={on ? "page" : undefined}
-              onClick={() => (on ? onReselect?.(t.id) : onSelect(t.id))}
-              className={cn(
-                "relative flex min-w-0 flex-col items-center justify-center gap-[3px] rounded-full transition-colors duration-[var(--dur-press)]",
-                on ? "bg-field text-primary" : "text-foreground",
-              )}
-            >
-              <span className="relative">
-                <t.icon className="h-[22px] w-[22px]" strokeWidth={on ? 2.1 : 1.8} />
-                {t.badge ? (
-                  <span className="absolute -right-2.5 -top-1.5 grid h-[17px] min-w-[17px] place-items-center rounded-full bg-badge px-1 text-[10px] font-semibold tabular-nums text-white">
-                    {t.badge > 9 ? "9+" : t.badge}
-                  </span>
-                ) : t.dot ? (
-                  <span aria-hidden className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-badge ring-2 ring-surface" />
-                ) : null}
-              </span>
-              <span className="max-w-full truncate px-0.5 text-[10.5px] font-semibold leading-none">{t.label}</span>
-            </button>
-          );
-        })}
-      </div>
-    </nav>
+        <div className="ios-verre relative grid min-w-0 flex-1 rounded-full p-1" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+          {place >= 0 && (
+            <motion.span
+              aria-hidden
+              className="absolute inset-y-1 left-1 rounded-full bg-foreground/[0.08]"
+              style={{ width: `calc((100% - 0.5rem) / ${items.length})` }}
+              initial={false}
+              animate={{ x: `${place * 100}%` }}
+              transition={reduire ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 36 }}
+            />
+          )}
+          {items.map((t) => {
+            const on = t.id === active;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                data-onglet={t.id}
+                aria-current={on ? "page" : undefined}
+                onClick={() => toucher(t.id)}
+                className={cn("relative flex min-w-0 flex-col items-center justify-center gap-1 rounded-full transition-colors duration-[var(--dur-press)]", on ? "text-foreground" : "text-foreground/55")}
+              >
+                <span className="relative">
+                  <t.icon className="h-[22px] w-[22px]" />
+                  {t.badge ? <Pastille n={t.badge} /> : t.dot ? <span aria-hidden className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-badge" /> : null}
+                </span>
+                <span className="max-w-full truncate px-0.5 text-[11px] font-medium leading-[1.2]">{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        {rond && (
+          <button type="button" data-rond aria-label={rond.label} aria-haspopup={rond.actions?.length ? "menu" : undefined} onClick={toucherRond} className={cn("ios-verre grid h-16 w-16 shrink-0 place-items-center rounded-full", rond.actif || rond.actions ? "text-foreground" : "text-foreground/55")}>
+            <span className="relative">
+              <rond.icon className="h-[22px] w-[22px]" />
+              <Pastille n={rond.badge} />
+            </span>
+          </button>
+        )}
+        {/* Dessins des lignes du menu : lus par la barre d'iOS, jamais montrés ici. */}
+        {rond?.actions && (
+          <span hidden aria-hidden>
+            {rond.actions.map((a) => <span key={a.id} data-action={a.id}><a.icon /></span>)}
+          </span>
+        )}
+      </nav>
+      {menu && rond?.actions && (
+        <IosActionSheet
+          title={rond.label}
+          actions={rond.actions.map((a) => ({ key: a.id, label: a.label, icon: a.icon, onClick: () => { setMenu(false); a.onClick(); } }))}
+          onCancel={() => setMenu(false)}
+        />
+      )}
+    </>
   );
 }
 
@@ -81,35 +144,57 @@ function useScrolledPast(scrollRef: RefObject<HTMLElement | null>, threshold = 4
  * elle est transparente (le grand titre de la page est visible dessous) ; dès que
  * le grand titre a défilé, elle devient floutée et affiche le titre au centre.
  */
-export function IosNavBar({ scrollRef, title, left, right, className, actionSlotRef }: {
+export function IosNavBar({ scrollRef, title, left, right, className, actionSlotRef, titreEnLigne }: {
   scrollRef: RefObject<HTMLElement | null>; title: string; left?: ReactNode; right?: ReactNode; className?: string;
+  /** App iPhone, onglet principal : le grand titre de la page se pose à gauche des boutons. */
+  titreEnLigne?: boolean;
   /** Emplacement du « + » de la page (tout à droite), rempli par AddButton / AddMenuButton. */
   actionSlotRef?: (el: HTMLElement | null) => void;
 }) {
   const collapsed = useScrolledPast(scrollRef, 40);
+  // App iPhone : le grand titre partage la ligne des boutons, il s'arrête à leur gauche.
+  const droite = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = droite.current;
+    const page = scrollRef.current;
+    if (!el || !page || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => page.style.setProperty("--barre-droite", `${el.offsetWidth}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [scrollRef]);
   return (
     <div
+      data-seul={titreEnLigne || undefined}
       className={cn(
-        "ios-chrome sticky top-0 z-40 border-b transition-[background-color,border-color] duration-200 md:hidden",
-        collapsed ? "ios-bar border-border/70" : "border-transparent",
+        "barre-titre ios-chrome sticky top-0 z-40 border-b transition-[background-color,border-color] duration-200 md:hidden",
+        collapsed ? "ios-bar border-border/70 iphone:border-transparent" : "border-transparent",
         className,
       )}
     >
       <div className="h-[env(safe-area-inset-top)]" />
-      <div className="relative flex h-11 items-center px-1.5">
-        <div className="z-10 flex min-w-0 flex-1 items-center">{left}</div>
+      <div className="relative flex h-11 items-center px-1.5 iphone:h-12 iphone:px-4">
+        {/* Titre centré tant qu'il a la place ; avec 3 ou 4 icônes à droite, il glisse vers la
+            gauche puis se coupe, au lieu de passer sous les icônes. */}
+        <div className="z-10 flex min-w-fit max-w-[45%] flex-1 basis-0 items-center" data-gauche>
+          {left}
+          {/* Rempli par RetourFiche : le retour d'une fiche ouverte dans la page. */}
+          <div data-retour className="contents" />
+        </div>
         <div
           aria-hidden={!collapsed}
           className={cn(
-            "pointer-events-none absolute inset-x-20 truncate text-center text-[17px] font-semibold text-foreground transition-opacity duration-200",
+            "pointer-events-none min-w-0 truncate px-1 text-center text-[17px] font-semibold text-foreground transition-opacity duration-200",
             collapsed ? "opacity-100" : "opacity-0",
           )}
         >
           {title}
         </div>
-        <div className="z-10 flex shrink-0 items-center justify-end gap-0.5">
-          {right}
-          {actionSlotRef && <div ref={actionSlotRef} className="flex items-center empty:hidden" />}
+        <div className="z-10 flex min-w-fit flex-1 basis-0 items-center justify-end gap-0.5">
+          <div ref={droite} className="barre-groupe contents">
+            {right}
+            {actionSlotRef && <div ref={actionSlotRef} className="flex items-center empty:hidden" />}
+            <div data-actions className="flex items-center empty:hidden" />
+          </div>
         </div>
       </div>
     </div>
@@ -119,18 +204,19 @@ export function IosNavBar({ scrollRef, title, left, right, className, actionSlot
 /** Bouton « ‹ Retour » de la barre de titre. */
 export function IosBackButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} data-haptic="nav" className="flex h-11 min-w-0 items-center gap-0.5 pr-2 text-[17px] text-primary">
-      <ChevronLeft className="h-7 w-7 shrink-0" strokeWidth={2.2} />
-      <span className="truncate">{label}</span>
+    <button type="button" onClick={onClick} data-haptic="nav" className="barre-groupe flex h-11 min-w-0 items-center gap-0.5 pr-2 text-[17px] text-primary iphone:w-11 iphone:justify-center iphone:pr-0 iphone:text-foreground">
+      <ChevronLeft className="h-7 w-7 shrink-0 iphone:-ml-0.5" strokeWidth={2.2} />
+      <span className="truncate iphone:sr-only">{label}</span>
     </button>
   );
 }
 
 /** Bouton icône de la barre de titre (recherche, notifications…). */
-export function IosBarIcon({ icon: Icon, label, onClick }: { icon: LucideIcon; label: string; onClick: () => void }) {
+export function IosBarIcon({ icon: Icon, label, onClick, dot }: { icon: LucideIcon; label: string; onClick: () => void; dot?: boolean }) {
   return (
-    <button type="button" onClick={onClick} aria-label={label} className="grid h-11 w-11 place-items-center text-foreground">
-      <Icon className="h-[22px] w-[22px]" strokeWidth={1.9} />
+    <button type="button" onClick={onClick} aria-label={label} className="relative grid h-11 w-11 place-items-center text-foreground">
+      <Icon className="h-[22px] w-[22px]" strokeWidth={1.6} />
+      {dot && <span aria-hidden className="absolute right-[7px] top-[9px] h-2 w-2 rounded-full bg-badge ring-2 ring-background" />}
     </button>
   );
 }
@@ -139,7 +225,7 @@ export function IosBarIcon({ icon: Icon, label, onClick }: { icon: LucideIcon; l
 export function IosGroup({ title, footer, children, className }: { title?: string; footer?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={cn("flex flex-col", className)}>
-      {title && <h2 className="px-4 pb-1.5 text-[0.8125rem] font-normal uppercase tracking-[0.02em] text-muted-foreground">{title}</h2>}
+      {title && <h2 className="px-4 pb-1.5 text-[13px] font-normal text-muted-foreground">{title}</h2>}
       <div className="overflow-hidden rounded-xl border border-border/60 bg-surface">{children}</div>
       {footer && <p className="px-4 pt-1.5 text-[0.8125rem] leading-snug text-muted-foreground">{footer}</p>}
     </section>
@@ -154,7 +240,7 @@ export function IosRow({ icon: Icon, label, detail, onClick, chevron = true, des
   const body = (
     <>
       {leading ?? (Icon ? (
-        <span className={cn("grid h-[29px] w-[29px] shrink-0 place-items-center rounded-[8px]", destructive ? "bg-danger/10 text-dangertext" : "bg-muted text-foreground")}>
+        <span className={cn("grid h-[29px] w-[29px] shrink-0 place-items-center rounded-[12px]", destructive ? "bg-danger/10 text-dangertext" : "bg-muted text-foreground")}>
           <Icon className="h-[17px] w-[17px]" strokeWidth={1.9} />
         </span>
       ) : null)}
@@ -178,7 +264,7 @@ export function IosRow({ icon: Icon, label, detail, onClick, chevron = true, des
       <div className={cn(cls, "gap-0 py-0 pr-1.5")}>
         <button type="button" onClick={onClick} data-haptic={chevron ? "nav" : undefined} className="flex min-h-[46px] min-w-0 flex-1 items-center gap-3 py-2 text-left">
           {leading ?? (Icon ? (
-            <span className={cn("grid h-[29px] w-[29px] shrink-0 place-items-center rounded-[8px]", destructive ? "bg-danger/10 text-dangertext" : "bg-muted text-foreground")}>
+            <span className={cn("grid h-[29px] w-[29px] shrink-0 place-items-center rounded-[12px]", destructive ? "bg-danger/10 text-dangertext" : "bg-muted text-foreground")}>
               <Icon className="h-[17px] w-[17px]" strokeWidth={1.9} />
             </span>
           ) : null)}

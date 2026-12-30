@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link2, Mail, Plus, Sparkles } from "@/components/icons";
-import { SelectField, Picker } from "@/components/ui/form";
+import { Link2, Mail, Plus } from "@/components/icons";
+import { Field, SelectField, Picker } from "@/components/ui/form";
+import { useDansFeuille } from "@/components/ui/feuille-contexte";
 import { StatusPill } from "@/components/ui/status-pill";
 import { HelpTip } from "@/components/ui/help-tip";
 import { toast } from "@/components/ui/toast";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { cn } from "@/lib/utils";
 import { fmtDayAny } from "@/lib/dates";
 import { useLiveKey } from "@/lib/useLive";
@@ -14,6 +16,7 @@ import { collabIdReady, getCollabLink, loadCollabsLite, loadLinkData, openCollab
 import { requestIntent } from "@/lib/openIntent";
 import { lienDuFil, nomBoite, type CollabMail } from "@/lib/collabMails";
 import { loadCollabMails } from "@/lib/collabMailsDb";
+import { LoadingRows } from "@/components/ui/loading";
 
 /*
  * « La collab au centre » côté interface :
@@ -103,6 +106,7 @@ export function ObjectCollabLink({ table, id, creator, className, withLabel, asR
 }) {
   const ready = useCollabLinkReady();
   const collabs = useCollabsLite();
+  const feuille = useDansFeuille();
   const [collabId, setCollabId] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
@@ -135,15 +139,21 @@ export function ObjectCollabLink({ table, id, creator, className, withLabel, asR
   if (asRow) {
     return (
       <div className={cn("flex min-h-11 items-center justify-between gap-3 px-3.5 py-2", className)}>
-        <dt className="shrink-0 text-[13px] text-muted-foreground">Collab</dt>
+        <dt className="shrink-0 text-[13px] text-muted-foreground"><TitreChamp>Collab</TitreChamp></dt>
         <dd className="flex min-w-0 items-center justify-end gap-2 text-right text-[13px] text-foreground">{body}</dd>
       </div>
     );
   }
   if (!withLabel) return body;
+  if (feuille)
+    return (
+      <Field label="Collab" forme="ligne">
+        <Picker ariaLabel="Relier à une collab" value={collabId ?? ""} onChange={(v) => void change(v)} options={options} />
+      </Field>
+    );
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-      <span className="text-[12px] font-medium text-muted-foreground">Collab</span>
+      <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Collab</TitreChamp></span>
       {body}
     </div>
   );
@@ -224,12 +234,12 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
     window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "briefs" }));
   };
   return (
-    <div className="rounded-[20px] bg-panel p-4">
+    <div className="rounded-[20px] bg-surface p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h3 className="flex items-center gap-1.5 text-[17px] font-semibold text-foreground">
           Liés à la collab
           <HelpTip title="Liés à la collab">
-            <p>Tout ce qui concerne cette collab : brief, tâches, rendez-vous, factures, gifting et mails.</p>
+            <p>Tout ce qui concerne cette collab, au même endroit.</p>
             <p>« Suggéré » : même marque et même créateur, pas encore relié.</p>
           </HelpTip>
         </h3>
@@ -238,13 +248,13 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
           <button
             type="button"
             onClick={onPrepareRecap}
-            title="Bilan prérempli avec les livrables, les chiffres des posts et le montant, à envoyer à la marque"
+            title="Le bilan pour la marque, déjà rempli"
             className={cn(
               "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors",
               collab.step >= 11 ? "bg-primary text-primary-foreground hover:opacity-90" : "bg-field text-foreground hover:bg-rowhover",
             )}
           >
-            <Sparkles className="h-4 w-4" /> Préparer le bilan
+            <Plus className="h-4 w-4" /> Préparer le bilan
           </button>
         )}
         {showBrief && (
@@ -272,36 +282,38 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
         </div>
       </div>
       {!groups ? (
-        <p className="text-[13px] text-muted-foreground">Chargement…</p>
+        <LoadingRows bare rows={3} label="Chargement des éléments liés" />
       ) : (
         <div className="flex flex-col gap-3">
           {SECTIONS.filter((s) => money || s.table !== "invoices").map(({ table, label }) => {
             const g = groups[table];
             const total = g.linked.length + g.suggested.length;
+            // Rubrique vide : rien d'affiché (plus de liste de « Aucun ») ; les tâches gardent leur réglage.
+            if (total === 0 && table !== "todos") return null;
             return (
               <div key={table}>
-                <div className="mb-1 flex items-baseline justify-between text-[12px] font-medium text-muted-foreground">
-                  <span>{label}</span>
-                  {total > 0 && <span className="tabular-nums">{g.linked.length}</span>}
-                </div>
+                {total > 0 && (
+                  <div className="mb-1 flex items-baseline justify-between text-[12px] font-medium text-muted-foreground">
+                    <span>{label}</span>
+                    <span className="tabular-nums">{g.linked.length}</span>
+                  </div>
+                )}
                 {table === "todos" && (
-                  <label className="mb-1.5 flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-[12px] bg-surface px-3 py-1.5 text-[13px] text-foreground">
+                  <label className="mb-1.5 flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-[14px] bg-panel px-3 py-1.5 text-[13px] text-foreground">
                     <span className="flex items-center gap-1.5">
                       Tâche à chaque étape
                       <HelpTip title="Tâche à chaque étape">
-                        <p>Quand la collab avance, l'app crée la tâche suivante. Exemple : « Résumer le brief pour Léna », à faire le lendemain.</p>
+                        <p>Quand la collab avance, l'app crée la tâche suivante toute seule.</p>
                         <p>Réglage commun à toute l'équipe.</p>
                       </HelpTip>
                     </span>
                     <input type="checkbox" role="switch" checked={autoTasks} onChange={(e) => void setAutoTasks(e.target.checked)} className="h-5 w-5 accent-[var(--primary)]" />
                   </label>
                 )}
-                {total === 0 ? (
-                  <p className="text-[13px] text-faint">Aucun</p>
-                ) : (
+                {total === 0 ? null : (
                   <ul className="flex flex-col gap-1">
                     {[...g.linked.map((i) => ({ ...i, sug: false })), ...g.suggested.map((i) => ({ ...i, sug: true }))].map((i) => (
-                      <li key={`${i.table}:${i.id}`} className="flex min-h-11 items-center gap-2 rounded-[12px] bg-surface px-3 py-1.5">
+                      <li key={`${i.table}:${i.id}`} className="flex min-h-11 items-center gap-2 rounded-[14px] bg-panel px-3 py-1.5">
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-[13px] font-medium text-foreground" title={i.title}>{i.title}</div>
                           <div className="truncate text-[12px] text-muted-foreground">{i.meta}</div>
@@ -325,13 +337,16 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
               </div>
             );
           })}
+          {mails.length === 0 && SECTIONS.every(({ table }) => groups[table].linked.length + groups[table].suggested.length === 0) && (
+            <p className="text-[13px] text-muted-foreground">Rien de lié pour l'instant.</p>
+          )}
           {mails.length > 0 && (
             <div>
               <div className="mb-1 flex items-baseline justify-between text-[12px] font-medium text-muted-foreground">
                 <span className="flex items-center gap-1.5">
                   Mails
                   <HelpTip title="Mails">
-                    <p>Les fils de mail de cette collab (brief, validation, facture), reliés par Alfred ou l'équipe.</p>
+                    <p>Les mails de cette collab.</p>
                   </HelpTip>
                 </span>
                 <span className="tabular-nums">{mails.length}</span>
@@ -351,9 +366,9 @@ export function CollabLinkedPanel({ collab, onCreateInvoice, onPrepareRecap }: {
                   return (
                     <li key={m.id}>
                       {lien ? (
-                        <a href={lien} className="flex min-h-11 items-center gap-2 rounded-[12px] bg-surface px-3 py-1.5 transition-colors hover:bg-rowhover">{contenu}</a>
+                        <a href={lien} className="flex min-h-11 items-center gap-2 rounded-[14px] bg-panel px-3 py-1.5 transition-colors hover:bg-rowhover">{contenu}</a>
                       ) : (
-                        <div className="flex min-h-11 items-center gap-2 rounded-[12px] bg-surface px-3 py-1.5">{contenu}</div>
+                        <div className="flex min-h-11 items-center gap-2 rounded-[14px] bg-panel px-3 py-1.5">{contenu}</div>
                       )}
                     </li>
                   );

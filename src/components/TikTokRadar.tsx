@@ -8,10 +8,10 @@ import { toast } from "@/components/ui/toast";
 import { HelpTip } from "@/components/ui/help-tip";
 import { RadarFrame, RADAR_BTN } from "@/components/RadarFrame";
 import { Tabs } from "@/components/ui/animated-tabs";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { dbInsert } from "@/lib/db";
 import { fmtAgo } from "@/lib/instagram";
 import { brandKey, groupByBrand, tiktokUser, type TtBrand, type TtContent } from "@/lib/ttRadar";
+import { LoadingRows } from "@/components/ui/loading";
 
 /**
  * SOURCING → RADAR À MARQUES → TIKTOK : les vidéos marquées « partenariat rémunéré »
@@ -141,11 +141,11 @@ export function TikTokRadar({ platformTabs }: { platformTabs?: ReactNode } = {})
     toast(`@${u} ajouté au Scouting ✓`);
   };
 
-  if (rows === null) return <AnimatedBadge status="loading" size="sm">Chargement du radar TikTok…</AnimatedBadge>;
+  if (rows === null) return <LoadingRows label="Chargement du radar TikTok" />;
   if (missing) {
     return (
-      <div className="rounded-[22px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
-        Cette partie n'est pas encore activée : une mise à jour est en attente (voir Réglages › Diagnostic).
+      <div className="rounded-[24px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
+        Pas encore disponible. Va dans Réglages › Diagnostic.
       </div>
     );
   }
@@ -190,7 +190,7 @@ export function TikTokRadar({ platformTabs }: { platformTabs?: ReactNode } = {})
       notice={
         <>
           {problem ? (
-            <div className="mb-3 flex items-start gap-3 rounded-[16px] bg-wait-soft p-3.5 text-[12px] leading-relaxed text-foreground">
+            <div className="mb-3 flex items-start gap-3 rounded-[20px] bg-wait-soft p-3.5 text-[12px] leading-relaxed text-foreground">
               <Hourglass className="mt-0.5 h-4 w-4 shrink-0 text-wait" />
               <div>
                 <p className="font-semibold text-foreground">Radar TikTok pas encore allumé</p>
@@ -201,7 +201,7 @@ export function TikTokRadar({ platformTabs }: { platformTabs?: ReactNode } = {})
         </>
       }
     >
-      <div className="overflow-hidden rounded-[22px] bg-surface">
+      <div className="overflow-hidden rounded-[24px] bg-surface">
         {view_.length ? (
           <div className="divide-y divide-border">
             {view_.slice(0, 200).map((b) => {

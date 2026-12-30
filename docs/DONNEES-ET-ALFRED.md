@@ -113,6 +113,10 @@ demandes « Demander à Alfred », Siri et le bouton Modifier.
 
 ### 3.3 Le verrou bloque l'écriture des faits
 
+> **Réglé le 26 décembre 2026** : une note de mémoire sourcée et sans donnée sensible, et les étapes
+> 1 à 8 d'une collab, passent sans validation ; `OUTILS_A_VALIDER` et `valides_app` sont comparées
+> par un test. Ce qui suit décrit l'état du 5 décembre.
+
 Les consignes demandent à Alfred d'écrire tout de suite ce qu'il apprend sur un créateur
 (`agents/alfred/CLAUDE.md:54,158,182`, `fiches/whatsapp.md:9`). Mais le serveur exige une
 validation pour `memoire_createur`, `noter_lecon`, `avancer_collab`, `creer_element`

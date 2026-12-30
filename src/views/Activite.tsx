@@ -1,6 +1,5 @@
 import { useStickyState } from "@/lib/useStickyState";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader } from "@/components/ui/loader";
 import { History, RefreshCw } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { cn, titleCase } from "@/lib/utils";
@@ -12,6 +11,7 @@ import { useLiveKey } from "@/lib/useLive";
 import { letterColor } from "@/lib/mailAvatar";
 import { teamNames, type AgencyActivity } from "@/lib/team";
 import { activityText } from "../../supabase/functions/_shared/activityText";
+import { LoadingRows } from "@/components/ui/loading";
 
 /*
  * Page « Activité » : le journal de l'équipe agence (Marc, Gianni…), écrit par la
@@ -120,9 +120,7 @@ export function Activite() {
       </div>
 
       {rows === null ? (
-        <DashPanel className="flex items-center justify-center gap-2 p-10 text-[13px] text-muted-foreground">
-          <Loader variant="dots" size={16} /> Chargement…
-        </DashPanel>
+<LoadingRows label="Chargement de l'activité" rows={6} />
       ) : missing ? (
         <DashPanel className="px-6 py-10 text-center text-[13px] text-muted-foreground">
           Le journal de l'équipe n'est pas encore activé.
@@ -130,7 +128,7 @@ export function Activite() {
       ) : days.length === 0 ? (
         <DashPanel className="flex flex-col items-center gap-2 px-6 py-12 text-center">
           <History className="h-5 w-5 text-faint" />
-          <p className="text-[13px] text-muted-foreground">Aucune activité sur cette période. Essaie « 30 jours ».</p>
+          <p className="text-[13px] text-muted-foreground">Aucune activité sur cette période. Essaie « 30 jours ».</p>
         </DashPanel>
       ) : (
         <div className="flex flex-col gap-4">

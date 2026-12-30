@@ -88,7 +88,7 @@ describe("Alfred : discussions WhatsApp", () => {
 
 describe("WhatsApp : les pièces jointes", () => {
   it("donne le numéro de la pièce à ouvrir, ou dit pourquoi elle ne s'ouvre pas", async () => {
-    const { ligne, nomPiece, reperePiece } = await import("../whatsapp.mjs");
+    const { ligne, reperePiece } = await import("../whatsapp.mjs");
     const doc = { id: 123, type: 8, titre: "brief Nova.pdf", fichier: "Media/x/brief.pdf", date: 784_400_000, moi: 0 };
     expect(reperePiece(doc)).toBe(" · pièce 123");
     expect(ligne(doc, "Léa")).toMatch(/Léa : \[document : brief Nova\.pdf · pièce 123\]$/);

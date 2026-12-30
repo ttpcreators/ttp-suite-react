@@ -4,27 +4,21 @@
 @custom-variant dark (&:is(.dark *));
 /* `minuit:` : ancien nom du sombre, gardé comme alias de `dark:`. */
 @custom-variant minuit (&:is(.dark *));
-/* `verre:` = uniquement le thème Verre. */
-@custom-variant verre (&:is([data-theme="verre"] *));
+/* App iPhone seulement (classe posée par src/lib/appNative.ts) : jamais sur le site. */
+@custom-variant iphone (&:is(.app-iphone *));
 
 /* ═══════════════════════════════════════════════════════════════════════════
    JETONS TTP Suite 2.0 : SEUL endroit où vivent les couleurs, tailles, rayons et
-   durées. Trois thèmes via data-theme sur <html> : clair, verre, noir (« auto »
+   durées. Deux thèmes via data-theme sur <html> : clair (« studio »), noir (« auto »
    choisit clair ou noir selon l'appareil, voir lib/accent.ts).
-   Accent : UNE variable, --accent (+ --on-accent pour le texte posé dessus).
-   --primary, --ring… la relisent. Le sélecteur de Paramètres la remplace en ligne.
+   Accent : UNE variable, --accent (+ --on-accent pour le texte posé dessus, --accent-texte pour
+   un lien ou un trait de cette couleur). --primary, --ring… la relisent. Bleu par défaut (--bleu) ;
+   la couleur choisie dans Paramètres › Apparence la remplace en ligne sur <html> (lib/accent.ts).
    ═══════════════════════════════════════════════════════════════════════════ */
 
-/* Deux bouts de l'accent : égaux à l'accent, sauf accent EN DÉGRADÉ (Paramètres →
-   Couleur d'accent → Dégradés), où accent.ts les pose en ligne. */
 :root {
   --accent-a: var(--accent);
   --accent-b: var(--accent);
-}
-/* Accent en dégradé : chaque aplat primaire (boutons pleins, pastilles) devient
-   un dégradé ; les teintes légères (bg-primary/10…) restent unies. */
-.accent-grad .bg-primary {
-  background-image: linear-gradient(135deg, var(--accent-a), var(--accent-b));
 }
 
 /* Anneau de focus CLAVIER discret et neutre, à la place du contour bleu du
@@ -38,30 +32,54 @@
 
 /* ── Communs aux trois thèmes ─────────────────────────────────────────────── */
 :root {
-  /* Accent (bleu TTP, choix de Marc : les boutons restent bleus). */
-  --accent: #0069fe;
+  /* Accent : bleu (refonte, choix de Marc du 22 déc. 2026 : plus de bordeaux sur les boutons). */
+  --bleu: #2563eb;
+  --accent: var(--bleu);
+  --accent-texte: var(--accent);
+  /* Jauge de l'objectif : de l'ombre à la lumière (couleurPrincipale.ts la recalcule pour une autre couleur). */
+  --jauge-1: #351f9a;
+  --jauge-2: var(--bleu);
+  --jauge-3: #1bc4f3;
   --on-accent: #ffffff;
+  --on-badge: #ffffff; /* texte posé sur une pastille de nombre (--badge) */
   --primary: var(--accent);
   --primary-foreground: var(--on-accent);
   --accent-foreground: var(--on-accent);
   --ring: var(--accent);
   --burgundy: var(--accent);
 
-  /* Typographie : police actuelle (Inter), chiffres tabulaires partout. */
-  --font-app: "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --fs-title: 34px; /* grand titre, bold */
-  --fs-section: 22px; /* titre de section, bold */
-  --fs-row: 17px; /* titre de ligne, semibold */
+  /* Typographie (refonte 21 déc. 2026) : Neue Haas Grotesk, puis Helvetica Neue (Mac,
+     iPhone), puis Inter Tight (chargée dans index.html pour Windows et Android).
+     Jamais de graisse fine ni d'italique. Chiffres tabulaires partout. */
+  --font-app: "Neue Haas Grotesk Text Pro", "Neue Haas Grotesk Display Pro", "Helvetica Neue", Helvetica, "Inter Tight", Arial, sans-serif;
+  --fs-title: 40px; /* grand titre de page (34 px sur téléphone), regular */
+  --fs-section: 17px; /* titre de carte ou de section, medium */
+  --fs-row: 14px; /* titre de ligne, medium */
+
+  /* Espacement des lettres : rien sous 20 px ; −0,02em de 20 à 25 px ; −0,03em pour les
+     titres ; −0,04em pour les gros chiffres (classes tracking-mid, tracking-title,
+     tracking-num). */
+  --ls-mid: -0.02em;
+  --ls-title: -0.03em;
+  --ls-num: -0.04em;
+
+  /* Étapes d'une collab : une couleur chacune, partout (tableau, pastilles, fil). */
+  --stage-brief: #2563eb;
+  --stage-contrat: #0d9488;
+  --stage-contenu: #ea580c;
+  --stage-publication: #22c55e;
+  --stage-facture: #3a3a3f;
   --fs-body: 15px; /* texte courant */
   --fs-note: 13px; /* note de bas de ligne */
 
-  /* Rayons : panneaux 22, cartes 20 à 26, lignes 12, champs 10, boutons en capsule. */
-  --radius: 0.75rem;
-  --r-panel: 22px;
+  /* Rayons (refonte) : cartes et panneaux 14, boutons et champs 10, lignes 8. */
+  --radius: 0.875rem;
+  /* Coins plus arrondis partout (Marc, 22/12/2026). */
+  --r-panel: 20px;
   --r-card: 20px;
-  --r-card-lg: 26px;
+  --r-card-lg: 20px;
   --r-row: 12px;
-  --r-field: 10px;
+  --r-field: 14px;
 
   /* Mouvement : survol et pression 120 ms ; inspecteur et feuilles 280 ms, sans rebond. */
   --dur-press: 120ms;
@@ -69,33 +87,35 @@
   --ease-sheet: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* ── Clair : le jour, au bureau ───────────────────────────────────────────── */
+/* ── Clair : le jour, au bureau (refonte « menu à gauche », 21 déc. 2026) ───── */
 :root {
   color-scheme: light;
-  --background: #f5f5f7;
-  --foreground: #1d1d1f;
+  --background: #f4f5f7;
+  --foreground: #0b0b0d;
   --card: #ffffff;
-  --card-foreground: #1d1d1f;
+  --card-foreground: #0b0b0d;
   --popover: #ffffff;
-  --popover-foreground: #1d1d1f;
-  --secondary: #f5f5f7;
-  --secondary-foreground: #1d1d1f;
-  --muted: #f5f5f7;
-  --muted-foreground: #6e6e73;
+  --popover-foreground: #0b0b0d;
+  --secondary: #f4f5f7;
+  --secondary-foreground: #0b0b0d;
+  --muted: #f4f5f7;
+  --muted-foreground: #6b6b70;
   --destructive: #c4251c;
   --destructive-foreground: #ffffff;
-  --border: rgba(60, 60, 67, 0.13);
-  --input: rgba(60, 60, 67, 0.13);
-  --field: rgba(118, 118, 128, 0.12);
-  --panel: #f5f5f7; /* surface secondaire */
+  --border: #ecedf0; /* trait des cartes et du menu */
+  --input: #e3e4e8; /* contour des champs et boutons clairs */
+  --field: #f1f2f4; /* fond des champs (recherche) */
+  --panel: #f4f5f7; /* surface secondaire */
   --surface: #ffffff;
-  --faint: #6e6e73;
-  --rowhover: rgba(118, 118, 128, 0.08);
-  --shadow-float: 0 10px 40px rgba(30, 40, 80, 0.1);
+  --faint: #6b6b70;
+  --rowhover: #f4f5f7;
+  --shadow-card: 0 1px 3px rgba(16, 24, 40, 0.05); /* ombre des cartes blanches */
+  --shadow-float: 0 10px 40px rgba(16, 24, 40, 0.1);
   --segment: #ffffff; /* onglet choisi d'un contrôle segmenté */
-  --nav: #e9e9ec; /* menu de gauche (rail et panneau) : gris givré, monochrome */
-  --badge: #ff3b30; /* pastille de notification (compteur) */
+  --nav: #ffffff; /* menu de gauche : blanc, trait à droite */
+  --badge: #2563eb; /* pastille de notification : bleu */
   --brand: #49060e; /* bordeaux du logo TTP (fond derrière le monogramme) */
+  --brand-doux: #d9b3b8; /* texte secondaire posé sur ce bordeaux */
 
   /* Séries de graphiques (palette Apple) et couleurs des réseaux. */
   --chart-1: #0a84ff;
@@ -114,26 +134,27 @@
   /* Statuts : UN sens par couleur, partout. Direction « sobre » (choix de Marc) :
      aucun fond pastel, les fonds de statut prennent le gris neutre des champs et
      seul le texte (ou l'icône) porte la couleur du statut. */
-  --st-ok-bg: var(--field); /* payé, signé, à jour */
-  --st-ok: #1e7b34;
+  --st-ok-bg: #dcfce7; /* payé, signé, à jour : vert vif (Marc, 22/12 : « pas fade ») */
+  --st-ok: #16a34a;
   --st-progress-bg: var(--field); /* en cours, envoyé */
   --st-progress: #0a5fc2;
   --st-info-bg: var(--field); /* brief, idée, agent */
   --st-info: #0b6f7a;
   --st-wait-bg: var(--field); /* à relancer, en attente */
-  --st-wait: #9a5b00;
-  --st-late-bg: var(--field); /* argent en retard UNIQUEMENT */
-  --st-late: #c4251c;
+  --st-wait: #6b6b70; /* Marc, 22/12 : gris, le rouge reste au seul retard */
+  --st-late-bg: #fee4e2; /* retard (argent, échéance) : rouge */
+  --st-late: #d92d20;
   --st-closed-bg: var(--field); /* clôturé, écarté */
   --st-closed: #55555a;
 
   --on-status: #ffffff; /* texte posé sur un aplat de statut */
 
   /* Anciens noms, branchés sur les statuts. */
-  --signal: #248a3d;
+  --signal: #22c55e; /* vert des remplissages (barres, courbes), vif */
   --signaltext: var(--st-ok);
   --signalsoft: var(--st-ok-bg);
   --onsignal: #ffffff;
+  --signalsoft-mint: #dcfce7;
   --danger: var(--st-late);
   --dangertext: var(--st-late);
   --dangersoft: var(--st-late-bg);
@@ -143,112 +164,717 @@
   --cyan: var(--st-progress);
 }
 
-/* ── Verre : façon Liquid Glass ───────────────────────────────────────────── */
-[data-theme="verre"] {
-  color-scheme: light;
-  --background: #edf0f7;
-  --foreground: #1d1d1f;
-  --card-foreground: #1d1d1f;
-  --popover-foreground: #1d1d1f;
-  --secondary-foreground: #1d1d1f;
-  --muted-foreground: #4f4f55;
-  --faint: #4f4f55;
-  /* Matière : panneau de verre (flou posé par .shell-panel et les fenêtres, plus bas). */
-  --glass: rgba(255, 255, 255, 0.55);
-  --glass-border: rgba(255, 255, 255, 0.75);
-  --glass-blur: blur(30px) saturate(180%);
-  --glass-shadow: 0 10px 40px rgba(30, 40, 80, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  /* Cartes dans un panneau : blanc voilé, sans second flou. */
-  --card: rgba(255, 255, 255, 0.6);
-  --surface: rgba(255, 255, 255, 0.6);
-  --popover: rgba(255, 255, 255, 0.86);
-  --panel: rgba(118, 118, 128, 0.08);
-  --secondary: rgba(118, 118, 128, 0.08);
-  --muted: rgba(118, 118, 128, 0.08);
-  --border: rgba(60, 60, 67, 0.12);
-  --input: rgba(60, 60, 67, 0.12);
-  --field: rgba(118, 118, 128, 0.12);
-  --rowhover: rgba(255, 255, 255, 0.55);
-  --segment: rgba(255, 255, 255, 0.92);
-  --nav: rgba(255, 255, 255, 0.42);
-}
-
 /* ── Noir : le soir, écrans OLED ──────────────────────────────────────────── */
 [data-theme="noir"],
 .dark {
   color-scheme: dark;
-  /* Accent par défaut en Noir : blanc monochrome, comme l'ancien sombre Minuit. */
-  --accent: #fafafa;
-  --on-accent: #0a0a0a;
-  --background: #000000;
-  --foreground: #f5f5f7;
-  --card: #1c1c1e;
+  /* Sombre façon tableau de bord (Marc, 22/12/2026, capture de référence) : fond presque noir,
+     cartes gris très foncé à bord fin, chiffres blancs, vert et rouge vifs, sélection en bleu. */
+  --bleu: #3b82f6;
+  --accent: var(--bleu);
+  --jauge-1: #4131b4;
+  --jauge-3: #8fe0fe;
+  --on-accent: #ffffff;
+  --background: #0e0e10;
+  --foreground: #f4f4f5;
+  --card: #18181b;
   --card-foreground: #f5f5f7;
-  --popover: #2c2c2e;
+  --popover: #202023;
   --popover-foreground: #f5f5f7;
-  --secondary: #2c2c2e;
+  --secondary: #232326;
   --secondary-foreground: #f5f5f7;
-  --muted: #2c2c2e;
-  --muted-foreground: #98989d;
+  --muted: #232326;
+  --muted-foreground: #8e8e93;
   --destructive: #ff6961;
   --destructive-foreground: #000000;
-  --border: rgba(84, 84, 88, 0.5);
-  --input: rgba(84, 84, 88, 0.5);
-  --field: rgba(118, 118, 128, 0.24);
-  --panel: #2c2c2e; /* surface élevée (blocs dans une carte) */
-  --surface: #1c1c1e; /* cartes posées sur le noir */
-  --faint: #98989d;
-  --rowhover: rgba(118, 118, 128, 0.18);
+  --border: rgba(255, 255, 255, 0.07);
+  --input: rgba(255, 255, 255, 0.1);
+  --field: rgba(255, 255, 255, 0.06);
+  --panel: #131315; /* blocs dans une carte : plus sombres que la carte, avec un bord */
+  --surface: #18181b; /* cartes posées sur le fond */
+  --faint: #6e6e73;
+  --rowhover: rgba(255, 255, 255, 0.05);
   --shadow-float: 0 10px 40px rgba(0, 0, 0, 0.5);
+  /* Pas d'ombre portée en sombre. Une ombre vide, jamais « none » : shadow-card se combine aux
+     traits et aux anneaux (ring-1, anneau de focus) dans une même liste d'ombres, et « none » au
+     milieu d'une liste annule toute la déclaration, le trait avec. */
+  --shadow-card: 0 0 #0000;
+  --signalsoft-mint: rgba(43, 209, 126, 0.15);
   --segment: #636366;
-  --nav: #1c1c1e;
-  --badge: #ff453a;
+  --nav: #0a0a0b;
+  --badge: #3b82f6;
   --chart-2: #40c8e0;
   --chart-3: #30d158;
   --chart-5: #bf5af2;
   --chart-6: #98989d;
 
-  --st-ok-bg: var(--field);
-  --st-ok: #30d158;
-  --st-progress-bg: var(--field);
-  --st-progress: #64a8ff;
+  --st-ok-bg: rgba(43, 209, 126, 0.15);
+  --st-ok: #2bd17e;
+  --st-progress-bg: rgba(77, 148, 255, 0.15);
+  --st-progress: #4d94ff;
   --st-info-bg: var(--field);
   --st-info: #64d2ff;
   --st-wait-bg: var(--field);
-  --st-wait: #ffb340;
-  --st-late-bg: var(--field);
-  --st-late: #ff6961;
+  --st-wait: #a1a1aa;
+  --st-late-bg: rgba(255, 75, 75, 0.15);
+  --st-late: #ff4b4b;
   --st-closed-bg: var(--field);
   --st-closed: #aeaeb2;
 
   --on-status: #000000;
-  --signal: #30d158;
+  --signal: #2bd17e;
   --onsignal: #000000;
   --indigo: #e5e5ea;
 }
 
+/* App iPhone : San Francisco, la police d'iOS, comme la barre de menu, les feuilles et le clavier
+   qui l'entourent. Toujours deux graisses, jamais de gras. Le site garde sa police. */
+.app-iphone {
+  --font-app: -apple-system, system-ui, "Helvetica Neue", sans-serif;
+  --ls-mid: -0.012em;
+  --ls-title: -0.018em;
+  --ls-num: -0.022em;
+  /* Gris translucide des contrôles d'iOS (onglets, recherche, boutons gris) : il se voit autant
+     sur une carte blanche que sur le fond gris. */
+  --piste: rgba(118, 118, 128, 0.12);
+}
+.app-iphone:not(.dark) {
+  --field: var(--piste);
+  --bleu: #0071e3; /* bleu d'Apple, lisible avec un texte blanc */
+  --accent: var(--bleu);
+  --badge: #0071e3;
+  --stage-brief: #0071e3;
+  --shadow-card: 0 0 #0000; /* cartes blanches à plat sur le gris, comme Réglages */
+}
+.app-iphone[data-theme="noir"] {
+  --bleu: #0a84ff;
+  --accent: var(--bleu);
+  --badge: #0a84ff;
+  --stage-brief: #0a84ff;
+  --piste: rgba(118, 118, 128, 0.24);
+}
+/* ── Champs de saisie : on voit toujours où écrire (demande de Marc, 29 déc. 2026) ──
+   Partout, agence et créateur, app iPhone et webapp : un fond gris dans une carte blanche, et un
+   trait assez foncé pour se voir (le trait des cartes, --border, est trop pâle pour un champ).
+   Rien à écrire dans les pages : un champ avec `border`, ou un cadre `champ`, suffit. Un champ
+   transparent posé dans un cadre avec `border` donne son trait au cadre. */
+/* Le fond reste léger : un gris plus franc ferait croire à un champ désactivé. */
+:root {
+  --champ-fond: #f7f8fa;
+  --champ-trait: #c3c7cf;
+}
+.dark {
+  --champ-fond: rgba(255, 255, 255, 0.05);
+  --champ-trait: rgba(255, 255, 255, 0.24);
+}
+.app-iphone:not(.dark) {
+  --champ-fond: rgba(118, 118, 128, 0.06);
+  --champ-trait: rgba(60, 60, 67, 0.28);
+}
+:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), textarea, select, [role="combobox"]).border:is(.border-border, .border-input, .bg-surface, .bg-panel, .bg-field):not(:focus, .border-primary, .border-transparent, .border-destructive, .border-amber, .border-late),
+.champ.champ.champ.champ:not(:focus-within, .border-destructive, .border-amber, .border-late),
+.border:is(.border-border, .border-input):has(> :is(input, textarea).bg-transparent):not(:focus-within) {
+  border-color: var(--champ-trait);
+}
+/* `.champ` répété : l'app iPhone efface le trait des cartes, plus bas ; un cadre de champ (une date,
+   par exemple) garde le sien, et il prend la couleur principale quand on écrit dedans. */
+.champ.champ.champ.champ:focus-within {
+  border-color: var(--accent-texte);
+}
+:is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select).bg-field:not(.border, :focus) {
+  box-shadow: inset 0 0 0 1px var(--champ-trait);
+}
+html:not([data-theme="verre"]) :is(.bg-surface, .bg-card) :is(input, textarea, select).border:is(.bg-surface, .bg-panel),
+html:not([data-theme="verre"]) :is(.bg-surface, .bg-card) .champ,
+html:not([data-theme="verre"]) :is(.bg-surface, .bg-card) .border:is(.border-border, .border-input):has(> :is(input, textarea).bg-transparent) {
+  background: var(--champ-fond);
+}
+/* ── Le style de l'app iPhone (maquette « claire façon Apple », choisie par Marc le 29 déc. 2026) ──
+   Fond gris clair, cartes blanches sans trait. Une liste = UNE carte, avec un filet fin entre deux
+   lignes ; son titre se pose sur le fond, au-dessus. Toutes les commandes sont en gélule, comme la
+   barre du bas.
+   Tout passe par ces règles : une page n'a rien à écrire si elle suit les briques habituelles
+   (`divide-y` ou `lignes` pour une liste, `tuiles` pour des chiffres, `data-titre` pour un groupe). */
+.app-iphone {
+  --tuile: 24px;
+  --joint: 10px;
+  --font-weight-medium: 400;
+  --font-weight-semibold: 500;
+  --filet: rgba(60, 60, 67, 0.18);
+}
+.app-iphone:not(.dark) {
+  --background: #f2f2f7;
+  --muted-foreground: #6e6e73;
+  --faint: #6e6e73;
+}
+.app-iphone[data-theme="noir"] {
+  --background: #000000;
+  --surface: #1c1c1e;
+  --card: #1c1c1e;
+  --muted-foreground: #98989f;
+  --filet: rgba(120, 120, 128, 0.36);
+}
+.app-iphone :is(.text-\[11px\], .text-\[11\.5px\], .text-\[12px\], .text-\[12\.5px\], .text-xs) { font-size: var(--t-legende); }
+.app-iphone :is(.text-\[13px\], .text-\[13\.5px\]) { font-size: var(--t-detail); }
+.app-iphone :is(.text-\[14px\], .text-\[14\.5px\]) { font-size: var(--t-texte); }
+.app-iphone :is(.text-\[15px\], .text-\[16px\], .text-sm, .text-\[17px\]) { font-size: var(--t-ligne); }
+.app-iphone :is(h1, h2, h3):is(.font-medium, .font-semibold) { font-weight: 500; }
+/* Le même arrondi pour toutes les cartes. */
+.app-iphone :is(.bg-surface, .bg-card):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-2xl) {
+  border-radius: var(--tuile);
+}
+/* Deux cartes qui se suivent : 10 px. */
+.app-iphone :is(.bg-surface, .bg-card, .tuiles):is(.mb-4, .mb-5, .mb-6, .mb-7) {
+  margin-bottom: var(--joint);
+}
+.app-iphone :is(.gap-2, .gap-2\.5, .gap-3, .gap-3\.5, .gap-4, .gap-5, .gap-6, .gap-7, .gap-8):has(> :is(.bg-surface, .bg-card):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-2xl), > .tuiles) {
+  gap: var(--joint);
+}
+.app-iphone :is(.mb-4, .mb-5, .mb-6, .mb-7):has(> :is(.bg-surface, .bg-card):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-2xl)) {
+  margin-bottom: var(--joint);
+}
+.app-iphone :is(.space-y-2, .space-y-2\.5, .space-y-3, .space-y-4, .space-y-5, .space-y-6) > :is(.bg-surface, .bg-card):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-2xl):not(:last-child) {
+  margin-block-end: var(--joint);
+}
+/* Listes : une seule carte, un filet entre deux lignes. Rien ne change dans une fenêtre, une fiche
+   de détail (`dl`) ou une carte qui a déjà sa marge (`p-4`…) : le fond y est déjà une carte.
+   Le filet part du texte : `iphone:[--retrait:52px]` quand la ligne commence par une icône. */
+.app-iphone :is(.divide-y, .lignes):not(dl, tbody, .bg-panel, .bg-field, [role="dialog"] *, [data-plat] *, :is(.bg-surface, .bg-card):is(.p-3, .p-3\.5, .p-4, .p-5, .p-6) *) {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+
+  &:not([class*="iphone:px"]) {
+    padding: 0;
+  }
+  & > * {
+    position: relative;
+    overflow: hidden;
+    border: 0;
+    border-radius: 0;
+    background-color: var(--surface);
+  }
+  & > :nth-child(1 of :not(.hidden)),
+  & > [data-titre] + * {
+    border-top-left-radius: var(--tuile);
+    border-top-right-radius: var(--tuile);
+  }
+  & > :nth-last-child(1 of :not(.hidden)),
+  & > :has(+ [data-titre]) {
+    border-bottom-left-radius: var(--tuile);
+    border-bottom-right-radius: var(--tuile);
+  }
+  & > :not(:nth-child(1 of :not(.hidden)), [data-titre], [data-titre] + *)::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    right: 1rem;
+    left: var(--retrait, 1rem);
+    height: 0.5px;
+    background: var(--filet);
+    pointer-events: none;
+  }
+  & :is(.text-\[12px\], .text-\[12\.5px\]):not(.rounded-full, .rounded-full *, button) {
+    font-size: var(--t-detail);
+  }
+  & :is(.text-\[14px\], .text-\[14\.5px\]):not(button) {
+    font-size: var(--t-ligne);
+  }
+  /* Un titre de groupe parmi les lignes (« Hier », « Brief ») : posé sur le fond, entre deux cartes. */
+  & > [data-titre] {
+    position: static;
+    border-radius: 0;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    padding: 1.5rem 0.25rem 0.5rem;
+  }
+  & > [data-titre]:first-child {
+    padding-top: 0.875rem;
+  }
+  & > [data-titre] h2 {
+    font-size: var(--t-section);
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+}
+/* Une carte faite d'un titre et d'une liste s'efface : le titre se pose sur le fond, au-dessus de la liste. */
+.app-iphone :is(.bg-surface, .bg-card):has(> :is(.divide-y, .lignes):not(dl, tbody, .bg-panel, .bg-field)):not(.p-3, .p-3\.5, .p-4, .p-5, .p-6, [role="dialog"], [role="dialog"] *, [data-plat] *) {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+
+  & > :first-child:not(.divide-y, .lignes) {
+    border: 0;
+    padding: 1.125rem 0.125rem 0.6875rem;
+  }
+  & > :first-child :is(h2, h3) {
+    font-size: var(--t-section);
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+}
+/* Un titre de section : 28 px au-dessus, puis sa carte. */
+.app-iphone section:not(.bg-surface, .bg-card, [role="dialog"] *) > :is(h2, h3, div:has(> :is(h2, h3))):first-child {
+  padding: 1.125rem 0.125rem 0.6875rem;
+}
+/* Le nombre à côté d'un titre : même taille, en gris (« À faire 5 »). */
+.app-iphone :is(section, .lignes, .divide-y) :is(h2, h3):is(section > div > *, [data-titre] > *) + span.tabular-nums:last-child {
+  margin-left: 0;
+  font-size: var(--t-section);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--muted-foreground);
+}
+.app-iphone section :is(h2, h3) > span.tabular-nums:last-child {
+  font-size: var(--t-section);
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.app-iphone :is(section > div, [data-titre]):has(> :is(h2, h3) + span.tabular-nums:last-child) {
+  justify-content: flex-start;
+  gap: 0.375rem;
+}
+.app-iphone section:not(.bg-surface, .bg-card, [role="dialog"] *) > :is(h2, h3):first-child,
+.app-iphone section:not(.bg-surface, .bg-card, [role="dialog"] *) > div:first-child:not(.bg-surface, .bg-card, .bg-panel, .bg-field) > :is(:is(h2, h3):first-child, [aria-hidden]:first-child + :is(h2, h3)) {
+  font-size: var(--t-section);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+/* Page en chargement : les mêmes cartes, pour que rien ne saute quand elle arrive. */
+html.app-iphone .boot-main {
+  gap: var(--joint);
+}
+html.app-iphone:not([data-theme="verre"]) .boot-card {
+  border: 0;
+  border-radius: var(--tuile);
+  background: var(--surface);
+  box-shadow: none;
+}
+/* Chiffres clés : une carte par chiffre, son nom au-dessus. */
+.app-iphone .tuiles {
+  gap: var(--joint);
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+}
+.app-iphone .tuiles > :is(div, button) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  border: 0;
+  border-radius: var(--tuile);
+  background: var(--surface);
+  padding: 0.9375rem 1.125rem;
+}
+.app-iphone .tuiles > :is(div, button) > :nth-child(2) {
+  margin-top: 0; /* la valeur suit son nom : deux cases côte à côte restent sur la même ligne */
+  padding-top: 0.25rem;
+  font-weight: 500;
+}
+/* Quatre petites cases sur une ligne : une seule carte, la valeur puis son nom. */
+.app-iphone .tuiles.quatre {
+  align-items: stretch;
+  gap: 0;
+  overflow: hidden;
+  border-radius: var(--tuile);
+  background: var(--surface);
+  padding: 0 0.375rem;
+}
+.app-iphone .tuiles.quatre > :is(div, button, span) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.875rem 0.625rem;
+}
+.app-iphone .tuiles > [aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--accent-texte);
+}
+/* Commandes : en gélule, comme la barre du bas. */
+.app-iphone :is(button, a, [role="combobox"]):is(.bg-surface, .bg-primary, .bg-field, .bg-muted, .border):is(.h-8, .h-9, .h-10, .h-11, .h-12):not([role="option"], [role="menuitem"]) {
+  border-radius: 999px;
+}
+/* Onglets segmentés d'iOS : piste grise, onglet choisi en blanc. */
+.app-iphone [data-piste] {
+  border-radius: 999px;
+  background: var(--piste);
+  box-shadow: none;
+}
+.app-iphone [data-pouce] {
+  border-radius: 999px;
+  background: var(--segment);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+/* Petits choix faits à la main (« Agence encaisse / Créateur encaisse ») : la même piste que les onglets. */
+.app-iphone [role="group"].bg-field:has(> button[aria-pressed]) {
+  border-radius: 999px;
+  background: var(--piste);
+  padding: 3px;
+
+  & > button {
+    border-radius: 999px;
+  }
+  /* Choix empilés (libellés longs) : une carte arrondie, pas une gélule. */
+  &.flex-col {
+    border-radius: 21px;
+  }
+  &.flex-col > button {
+    border-radius: 18px;
+  }
+  & > button[aria-pressed="true"] {
+    background: var(--segment);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 2px 8px rgba(0, 0, 0, 0.08);
+  }
+}
+/* L'emoji à la fin d'un titre d'accueil (src/lib/salut.ts) : un peu plus petit, posé sur la ligne. */
+.emoji-titre {
+  margin-left: 0.28em;
+  font-size: 0.82em;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+/* Puces de filtre du téléphone : une rangée qui défile, la choisie en bleu. */
+.puce {
+  display: inline-flex;
+  height: 2.25rem;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 999px;
+  background: var(--surface);
+  padding-inline: 0.875rem;
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 0.15s;
+}
+.puce-on {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+/* La ligne d'une carte à courbe se dessine de gauche à droite (components/ui/carte-courbe.tsx). */
+.courbe-trace {
+  stroke-dasharray: 1;
+  animation: courbe-trace 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes courbe-trace {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .courbe-trace {
+    animation: none;
+  }
+}
+
+/* Recherche : un champ gris en gélule, sans trait. */
+.app-iphone input:is([type="search"], [placeholder^="Rechercher"], [placeholder^="Search"]) {
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--piste);
+}
+.app-iphone label:has(> input:is([type="search"], [placeholder^="Rechercher"], [placeholder^="Search"])) {
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--piste);
+
+  & > input {
+    background: transparent;
+  }
+}
+/* Cartes sans trait, et boutons d'une carte blanche en gris (blanc sur blanc, ils disparaîtraient). */
+.app-iphone:not([data-theme="verre"]) .bg-surface.border-border,
+.app-iphone:not([data-theme="verre"]) button.bg-surface.border-input {
+  border-color: transparent;
+}
+/* La poignée d'agrandissement d'une zone de texte n'existe pas sur iPhone. */
+.app-iphone textarea {
+  resize: none;
+}
+/* Feuille de formulaire du téléphone (components/ui/feuille-contexte.tsx) : des lignes dans une carte
+   blanche, rangées par groupes, comme dans Rappels et Calendrier. Deux lignes qui se suivent
+   partagent la même carte ; tout autre élément entre elles la coupe. */
+.feuille-champs {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.feuille-champs > * + * {
+  margin-top: 1.125rem;
+}
+.feuille-champs .ligne-champ + .ligne-champ {
+  margin-top: 0;
+}
+.ligne-champ {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 52px;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--surface);
+  padding-inline: 1rem;
+}
+.ligne-champ:not(.ligne-champ + .ligne-champ) {
+  border-top-left-radius: 24px;
+  border-top-right-radius: 24px;
+}
+.ligne-champ:not(:has(+ .ligne-champ)) {
+  border-bottom-left-radius: 24px;
+  border-bottom-right-radius: 24px;
+}
+/* Le filet part du texte, pas de l'icône. */
+.ligne-champ + .ligne-champ::before {
+  position: absolute;
+  top: 0;
+  right: 1rem;
+  left: 3rem;
+  height: 0.5px;
+  background: var(--border);
+  content: "";
+}
+.ligne-champ[data-forme="nu"] + .ligne-champ[data-forme="nu"]::before {
+  left: 1rem;
+}
+.ligne-titre {
+  max-width: 62%;
+  flex-shrink: 0;
+  color: var(--foreground);
+  font-size: 16px;
+  line-height: 1.25;
+}
+.ligne-titre > span {
+  align-items: center;
+  gap: 0.75rem;
+}
+.ligne-titre > span > :first-child:not(:only-child) {
+  width: 20px;
+  height: 20px;
+  margin-top: 0;
+  color: var(--muted-foreground);
+}
+.ligne-valeur {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  justify-content: flex-end;
+}
+.ligne-champ[data-forme="pile"] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.375rem;
+  padding-block: 0.875rem;
+}
+.ligne-champ[data-forme="pile"] > .ligne-titre {
+  max-width: none;
+}
+.ligne-champ[data-forme="pile"] > .ligne-valeur {
+  justify-content: flex-start;
+  padding-left: 2rem;
+}
+/* Tous les autres champs d'une feuille en blanc sur le fond gris, comme dans Contacts. */
+.app-iphone:not([data-theme="verre"]) .feuille-form :is(.champ, input, textarea, button).bg-surface:not(.bg-surface *, .bg-card *),
+.app-iphone:not([data-theme="verre"]) .feuille-form .champ:not(.bg-surface *, .bg-card *) {
+  background: var(--surface);
+}
+.app-iphone:not([data-theme="verre"]) .bg-surface :is(button, a, select, span).border.bg-surface:not(.rounded-\[20px\]) {
+  border-color: transparent;
+  background: var(--field);
+  box-shadow: none;
+}
+.app-iphone:not([data-theme="verre"]) .shell-panel :is(.bg-surface, .bg-card):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-\[26px\], .rounded-3xl):not(.border) {
+  border-radius: var(--tuile);
+  box-shadow: none;
+}
+/* Aperçu d'un espace créateur par l'agence : la barre d'aperçu porte déjà la marge du haut. */
+.app-iphone [data-apercu] .barre-titre > :first-child {
+  display: none;
+}
+/* Une feuille ou une liste défile vers le bas, jamais sur le côté ; un lien trop long passe à la ligne. */
+.app-iphone body {
+  overflow-wrap: break-word;
+  /* La dernière ligne d'un texte ne se réduit pas à un mot. */
+  text-wrap: pretty;
+}
+/* Une rangée qui défile sur le côté ne bouge jamais de haut en bas (Marc, 29 déc. 2026). */
+@media (max-width: 767px) {
+  .overflow-x-auto:not(.overflow-y-auto) {
+    overflow-y: hidden;
+  }
+}
+.app-iphone .overflow-y-auto:not(.overflow-x-auto),
+.app-iphone .ios-sheet-panel > :not([aria-hidden]) {
+  overflow-x: hidden;
+}
+/* Barre du haut : un rond blanc par bouton, comme le « + » de la barre du bas. Sur un
+   onglet principal (data-seul), le grand titre se pose sur la même ligne. */
+.app-iphone div.barre-groupe,
+.app-iphone div.barre-groupe > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.app-iphone .barre-groupe :is(button, a),
+.app-iphone button.barre-groupe {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+}
+.app-iphone div.barre-groupe > div:empty {
+  display: none;
+}
+.app-iphone div.barre-groupe:not(:has(button)) {
+  display: none;
+}
+.app-iphone:not([data-theme="verre"]) .ios-bar {
+  background: color-mix(in srgb, var(--background) 82%, transparent);
+}
+.app-iphone .barre-titre:not([data-seul]) {
+  margin-bottom: 0.375rem;
+}
+.app-iphone .barre-titre[data-seul] {
+  margin-bottom: -3rem;
+  pointer-events: none;
+}
+.app-iphone .barre-titre[data-seul] button {
+  pointer-events: auto;
+}
+.app-iphone .barre-titre[data-seul] ~ .page-head > :first-child,
+.app-iphone .barre-titre[data-seul] ~ * .page-head > :first-child,
+.app-iphone .barre-titre[data-seul] ~ .tete-accueil {
+  display: flex;
+  min-height: 3rem;
+  align-items: center;
+  padding-right: calc(var(--barre-droite, 0px) + 0.5rem);
+}
+.app-iphone .barre-titre[data-seul] ~ * .page-head > :has(> .surtitre) {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+.app-iphone.ios-ui main .page-title:not(.text-\[28px\]) {
+  font-size: var(--t-page);
+}
+.app-iphone.ios-ui main .montant {
+  font-size: var(--t-montant);
+}
+/* La date au-dessus du grand titre d'un accueil. */
+.app-iphone .surtitre {
+  margin-bottom: 2px;
+  font-size: var(--t-detail);
+  line-height: 1.2;
+  color: var(--muted-foreground);
+}
+/* Clavier ouvert : toucher un mail affiché (un cadre à part) ferme le clavier, comme le reste. */
+.app-iphone.kb-open iframe {
+  pointer-events: none;
+}
+/* Les petits titres en capitales espacées : en minuscules, comme les titres de liste d'iOS. */
+.app-iphone .uppercase[class*="tracking-"] {
+  text-transform: none;
+  letter-spacing: 0;
+}
+/* Une fiche est ouverte dans la page (RetourFiche) : son retour prend la place du grand titre, et
+   ses actions celle des boutons de droite. */
+.app-iphone .barre-titre[data-fiche] {
+  margin-bottom: 0.375rem;
+}
+.app-iphone .barre-titre[data-fiche] ~ .page-head,
+.app-iphone .barre-titre[data-fiche] ~ * .page-head,
+.app-iphone .barre-titre[data-fiche] [data-gauche] > :not([data-retour]),
+.app-iphone .barre-titre[data-fiche="actions"] div.barre-groupe > :not([data-actions]) {
+  display: none;
+}
+.app-iphone [data-actions] button:not(:disabled) {
+  color: var(--foreground);
+}
+/* L'en-tête d'une feuille a la couleur de la feuille (sinon une bande noire en mode sombre). */
+.app-iphone:not([data-theme="verre"]) .ios-sheet .bg-panel > .ios-bar {
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+}
+/* Une carte de la fiche créateur ouverte dans sa feuille (FeuilleFiche) : le titre est déjà dans la
+   barre, et ses chiffres se posent sur la carte sans boîte grise. */
+.app-iphone .fiche-feuille > div > section:first-child > div:first-child > h2 {
+  display: none;
+}
+.app-iphone .fiche-feuille section :is(div, dl).bg-field {
+  padding-inline: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.app-iphone .fiche-feuille section :is(div, dl).bg-field.text-center {
+  padding-block: 0.5rem;
+}
+/* Mail ouvert : il n'y a plus de grand titre, la page repasse sous la barre. */
+.app-iphone .barre-titre[data-seul]:has(~ [data-mail-open], ~ * [data-mail-open]) {
+  margin-bottom: 0;
+}
+
 @theme inline {
   /* Formes : champs 10, lignes 12, éléments internes 14, cartes 20 et 24, panneaux 22. */
-  --radius-sm: 8px;
+  --radius-sm: 6px;
   --radius-md: var(--r-field);
   --radius-lg: var(--r-row);
-  --radius-xl: 14px;
+  --radius-xl: 16px;
   --radius-2xl: var(--r-card);
-  --radius-3xl: 24px;
+  --radius-3xl: 22px;
   --radius-panel: var(--r-panel);
   --font-sans: var(--font-app);
   /* Échelle de texte : text-title, text-section, text-row, text-body, text-note. */
   --text-title: var(--fs-title);
-  --text-title--line-height: 1.1;
-  --text-title--font-weight: 700;
-  --text-title--letter-spacing: -0.025em;
+  --text-title--line-height: 1.05;
+  --text-title--font-weight: 400;
+  --text-title--letter-spacing: var(--ls-title);
   --text-section: var(--fs-section);
   --text-section--line-height: 1.2;
-  --text-section--font-weight: 700;
-  --text-section--letter-spacing: -0.015em;
+  --text-section--font-weight: 500;
+  --text-section--letter-spacing: 0;
   --text-row: var(--fs-row);
-  --text-row--line-height: 1.3;
-  --text-row--font-weight: 600;
+  --text-row--line-height: 1.35;
+  --text-row--font-weight: 500;
+  /* Espacement des lettres : tracking-mid, tracking-title, tracking-num. */
+  --tracking-mid: var(--ls-mid);
+  --tracking-title: var(--ls-title);
+  --tracking-num: var(--ls-num);
+  /* Pas de graisse fine (refusée par Marc) : light et extralight passent en regular. */
+  --font-weight-thin: 400;
+  --font-weight-extralight: 400;
+  --font-weight-light: 400;
+  /* Refonte (22 déc. 2026, Marc : « c'est moche en gras ») : deux graisses seulement, 400 et 500.
+     Les anciens font-semibold / font-bold de toute l'app tombent sur le medium. */
+  --font-weight-semibold: 500;
+  --font-weight-bold: 500;
+  --font-weight-extrabold: 500;
+  --font-weight-black: 500;
+  /* Étapes de collab : bg-stage-brief, text-stage-contenu… */
+  --color-stage-brief: var(--stage-brief);
+  --color-stage-contrat: var(--stage-contrat);
+  --color-stage-contenu: var(--stage-contenu);
+  --color-stage-publication: var(--stage-publication);
+  --color-stage-facture: var(--stage-facture);
+  --color-mint: var(--signal);
+  --color-mint-soft: var(--signalsoft-mint);
+  --shadow-card: var(--shadow-card);
   --text-body: var(--fs-body);
   --text-body--line-height: 1.45;
   --text-note: var(--fs-note);
@@ -260,6 +886,11 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  /* La couleur principale en texte et en trait : foncée ou éclaircie si besoin pour rester lisible. */
+  --text-color-primary: var(--accent-texte);
+  --border-color-primary: var(--accent-texte);
+  --ring-color-primary: var(--accent-texte);
+  --outline-color-primary: var(--accent-texte);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -276,7 +907,9 @@
   --color-segment: var(--segment);
   --color-nav: var(--nav);
   --color-badge: var(--badge);
+  --color-on-badge: var(--on-badge);
   --color-brand: var(--brand);
+  --color-tuile-mois: var(--brand-doux);
   /* Priorité haute (tâches) : rouge vif, demandé par Marc. Même rouge que les pastilles de nombre. */
   --color-priority: var(--badge);
   --color-ring: var(--ring);
@@ -310,79 +943,6 @@
   --color-onsignal: var(--onsignal);
 }
 
-/* ── Matière Verre ────────────────────────────────────────────────────────── */
-/* Fond : quatre halos de couleur douce, fixés à la fenêtre. */
-[data-theme="verre"] body {
-  background:
-    radial-gradient(60% 55% at 0% 0%, #b9d3ff 0%, transparent 70%),
-    radial-gradient(55% 50% at 100% 0%, #bfebd3 0%, transparent 70%),
-    radial-gradient(60% 55% at 70% 100%, #ffd9bf 0%, transparent 70%),
-    radial-gradient(55% 50% at 0% 100%, #d7e4ff 0%, transparent 70%),
-    #edf0f7;
-  background-attachment: fixed;
-}
-/* Le cadre de l'app laisse voir les halos. */
-[data-theme="verre"] .app-frame {
-  background: transparent;
-}
-/* Panneaux de verre : zone de contenu, fenêtres et menus flottants. */
-[data-theme="verre"] :is(.glass, [role="dialog"] > :is(.bg-surface, .bg-card), :is(.bg-surface, .bg-card):is(.shadow-lg, .shadow-xl, .shadow-2xl), .bg-popover, .ios-sheet-panel > :not([aria-hidden])) {
-  background: var(--glass);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
-}
-/* Zone de contenu : le verre est posé sur un calque de fond (::before). Un flou posé
-   directement sur le panneau piégerait les fenêtres (position: fixed) à l'intérieur. */
-[data-theme="verre"] .shell-panel {
-  position: relative;
-  isolation: isolate;
-  background: transparent;
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
-}
-[data-theme="verre"] .shell-panel::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: var(--glass);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  pointer-events: none;
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  [data-theme="verre"] .shell-panel::before {
-    background: rgba(255, 255, 255, 0.92);
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  [data-theme="verre"] .shell-panel::before {
-    background: rgba(255, 255, 255, 0.92);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-/* Fenêtres et menus : un voile plus opaque, le texte reste net sur le contenu. */
-[data-theme="verre"] :is([role="dialog"] > :is(.bg-surface, .bg-card), :is(.bg-surface, .bg-card):is(.shadow-lg, .shadow-xl, .shadow-2xl), .bg-popover, .ios-sheet-panel > :not([aria-hidden])) {
-  background: rgba(255, 255, 255, 0.86);
-}
-/* Repli sans flou (navigateur qui ne sait pas faire) ou transparence réduite demandée. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  [data-theme="verre"] :is(.glass, [role="dialog"] > :is(.bg-surface, .bg-card), :is(.bg-surface, .bg-card):is(.shadow-lg, .shadow-xl, .shadow-2xl), .bg-popover, .ios-sheet-panel > :not([aria-hidden])) {
-    background: rgba(255, 255, 255, 0.92);
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  [data-theme="verre"] :is(.glass, [role="dialog"] > :is(.bg-surface, .bg-card), :is(.bg-surface, .bg-card):is(.shadow-lg, .shadow-xl, .shadow-2xl), .bg-popover, .ios-sheet-panel > :not([aria-hidden])) {
-    background: rgba(255, 255, 255, 0.92);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-
 /* Moins d'animations demandées : tout devient instantané. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -394,17 +954,15 @@
   }
 }
 
-/* Icônes (direction « BlackYak », choix de Marc) : trait fin et régulier, bouts
-   carrés, angles vifs. Appliqué à toutes les icônes lucide, sans toucher aux
-   icônes pleines (étoile des favoris, logos). */
+/* Icônes (Marc, 29 déc. 2026) : au trait fin et arrondi (components/icons/ttp-icons.tsx) ; dans
+   l'app iPhone, les symboles d'Apple. Cette règle ne règle que les dessins au trait. */
 svg.lucide {
   stroke-width: var(--icon-stroke);
-  stroke-linecap: square;
-  stroke-linejoin: miter;
-  stroke-miterlimit: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 :root {
-  --icon-stroke: 1.5px;
+  --icon-stroke: 2px;
 }
 
 /* Couleur de bordure PAR DÉFAUT. En @layer base pour que les utilitaires
@@ -432,32 +990,43 @@ body {
 }
 
 /* La zone de contenu prend le fond de page : les cartes (--surface) s'y posent
-   directement. En Verre, elle devient un panneau de verre (règle plus haut). */
+   directement. */
 .shell-panel {
   background: var(--background);
 }
 
-/* Règle 1 de la DA : cartes blanches posées sur le gris, sans bordure ni ombre lourde.
-   (Les bordures colorées d'état — sélection, erreur — restent.) */
-.rounded-2xl.border-border:is(.bg-surface, .bg-card),
-.rounded-3xl.border-border:is(.bg-surface, .bg-card),
-.rounded-\[20px\].border-border:is(.bg-surface, .bg-card),
-.rounded-\[22px\].border-border:is(.bg-surface, .bg-card),
-.rounded-\[24px\].border-border:is(.bg-surface, .bg-card),
-.rounded-\[26px\].border-border:is(.bg-surface, .bg-card) {
-  border-color: transparent;
+/* Cartes (refonte 21 déc. 2026) : blanches sur le gris, trait #ECEDF0 et ombre légère,
+   arrondi 14. Les petites ombres (shadow-sm) deviennent celle des cartes ; les menus et
+   fenêtres gardent leurs ombres fortes (shadow-lg/xl) pour flotter au-dessus. */
+:is(.rounded-2xl, .rounded-3xl).border-border:is(.bg-surface, .bg-card) {
+  box-shadow: var(--shadow-card);
+}
+.shadow-sm {
+  box-shadow: var(--shadow-card);
+}
+/* Anciennes cartes très arrondies (20 à 26 px) des pages pas encore refaites : arrondi 20 (22/12) et
+   trait fin dessiné par l'ombre (pas de bordure : rien ne bouge d'un pixel). Dans tous les thèmes :
+   en sombre aussi, les cartes ont un bord fin (référence du 22/12), comme celles d'Aujourd'hui. */
+.shell-panel
+  :is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-\[26px\], .rounded-3xl):is(.bg-surface, .bg-card):not(.border) {
+  border-radius: 20px;
+  box-shadow: 0 0 0 1px var(--border), var(--shadow-card);
 }
 /* Grilles de chiffres (cellules séparées par des filets fins) : plus de contour
    extérieur, seuls les filets intérieurs restent. */
 :is(.rounded-2xl, .rounded-3xl).border-border.bg-border {
   border-width: 0;
 }
+/* Pas d'italique dans l'interface (l'ancien Playfair). Le contenu des mails n'est pas touché. */
+.italic:not(.font-serif) {
+  font-style: normal;
+}
 
-/* Langage de l'Aperçu : panneaux PLATS, dessinés par leur seule bordure. Les
-   petites ombres des cartes sont coupées partout (les menus et fenêtres gardent
-   leurs ombres fortes, shadow-lg/xl, pour flotter au-dessus du contenu). */
-.shadow-sm {
-  box-shadow: none;
+/* Grands titres de page : regular, resserrés (−0,03em) ; 34 px sur téléphone. */
+@media (max-width: 767px) {
+  :root {
+    --fs-title: 34px;
+  }
 }
 
 /* Pastille pulsante des items de nav actifs (comme l'app d'origine) */
@@ -512,6 +1081,12 @@ body {
   /* Champs en 16 px : taille de lecture iOS, et iOS ne zoome jamais dessus. */
   /* !important : les tailles de texte réduites des pages (.text-[12.5px]…) ne doivent
      jamais repasser un champ sous 16 px. */
+  .ios-ui input::placeholder {
+    text-overflow: ellipsis;
+  }
+  .ios-ui input:placeholder-shown {
+    text-overflow: ellipsis;
+  }
   .ios-ui input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
   .ios-ui textarea,
   .ios-ui select,
@@ -537,6 +1112,80 @@ body {
   .ios-ui.kb-open .ios-tabbar-nav {
     display: none;
   }
+  /* La barre flottante du bas : verre dépoli, bord fin, ombre courte. */
+  .ios-verre {
+    background-color: color-mix(in srgb, var(--surface) 78%, transparent);
+    -webkit-backdrop-filter: blur(22px) saturate(170%);
+    backdrop-filter: blur(22px) saturate(170%);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent), 0 6px 24px rgba(16, 24, 40, 0.1);
+  }
+}
+
+/* Clavier ouvert : la feuille tient dans la zone encore visible (lib/iosUi.ts), son en-tête
+   (« Annuler », « Ajouter ») ne sort plus de l'écran. Le fond gris déborde sous le clavier. */
+.ios-ui.kb-sheet .ios-sheet {
+  top: var(--kb-top);
+  bottom: auto;
+  height: var(--kb-h);
+}
+.ios-ui.kb-sheet .ios-sheet > :first-child {
+  inset: -100vh 0;
+}
+.ios-ui.kb-sheet .ios-sheet-panel > :not([aria-hidden]) {
+  max-height: calc(var(--kb-h) - 0.75rem - env(safe-area-inset-top)) !important;
+  padding-bottom: 1.25rem !important;
+}
+/* Conversation (DM) pendant qu'on écrit : elle occupe toute la zone visible, le nom reste en
+   haut et le champ se pose sur le clavier, comme dans Messages. */
+.ios-ui.kb-sheet .ios-chat {
+  position: fixed;
+  inset: var(--kb-top) 0 auto;
+  z-index: 60;
+  height: var(--kb-h) !important;
+  min-height: 0 !important;
+  padding-top: env(safe-area-inset-top);
+  background: var(--surface);
+}
+/* Mail ou DM ouvert : le message bref passe sous l'en-tête pour ne pas couvrir le champ. */
+/* Champ d'une ligne : un exemple trop long (nom de marque) finit par « … », jamais coupé en deux. */
+textarea[rows="1"]::placeholder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Bandeau « Hors connexion » affiché (offline-banner.tsx) : les messages se posent au-dessus. */
+@media (max-width: 767px) {
+  body:has(.bandeau-reseau) .ios-toasts {
+    bottom: calc(8.5rem + env(safe-area-inset-bottom));
+  }
+}
+.ios-ui:has([data-mail-open]) .ios-toasts {
+  top: calc(env(safe-area-inset-top) + 7.5rem);
+  bottom: auto;
+}
+/* Message bref (« DM envoyé », erreur…) : sous l'en-tête, sinon il s'affiche derrière le clavier. */
+.ios-ui.kb-sheet .ios-toasts.ios-toasts {
+  top: calc(var(--kb-top) + env(safe-area-inset-top) + 4.5rem);
+  bottom: auto;
+}
+/* Même chose pour une bulle avec un champ (« Nouveau titre… ») : posée sur le clavier. */
+.ios-ui.kb-sheet [data-radix-popper-content-wrapper] {
+  bottom: calc(100% - var(--kb-top) - var(--kb-h)) !important;
+}
+.ios-ui.kb-sheet [data-radix-popper-content-wrapper] > * {
+  max-height: calc(var(--kb-h) - 0.75rem - env(safe-area-inset-top)) !important;
+  padding-bottom: 0 !important;
+}
+/* Le fond de la feuille continue sous le clavier : la page ne se voit plus entre les deux. */
+.ios-ui.kb-sheet .ios-sheet-panel::after {
+  content: "";
+  position: absolute;
+  inset: calc(100% - 1px) 0 auto;
+  height: 100vh;
+  background: var(--panel);
+}
+.ios-ui.kb-sheet .ios-sheet-panel:has(> :is(.bg-surface, .bg-card))::after {
+  background: var(--surface);
 }
 
 /* Matière translucide des barres iOS (onglets, titre replié) : fond de page flouté. */
@@ -545,29 +1194,37 @@ body {
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   backdrop-filter: saturate(180%) blur(20px);
 }
-/* Barre d'onglets en capsule flottante (mobile). */
-.ios-tabbar {
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
-  backdrop-filter: saturate(180%) blur(24px);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-float);
-}
-[data-theme="verre"] .ios-tabbar {
-  background: var(--glass);
-  border-color: var(--glass-border);
-  box-shadow: var(--glass-shadow);
-}
 .dark .ios-bar {
   background: color-mix(in srgb, var(--surface) 78%, transparent);
 }
 @media (max-width: 767px) {
-  /* Grand titre iOS (34 pt) en tête de chaque page. */
+  /* Grand titre en tête de chaque page. */
   .ios-ui .page-title {
-    font-size: 26px;
-    font-weight: 600;
-    letter-spacing: -0.025em;
-    line-height: 1.1;
+    font-size: var(--t-page);
+    font-weight: 400;
+    letter-spacing: var(--ls-title);
+    line-height: 1.05;
+  }
+  .app-iphone.ios-ui .page-title {
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  /* La phrase du haut (accueil, collabs, fiche marque) : une taille sous le grand titre. */
+  /* Jauge de l'objectif (src/components/jauge-objectif.tsx) : chaque trait grandit et s'allume à son tour. */
+  .trait-jauge {
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scaleY(0.3);
+    opacity: 0;
+    transition: opacity 0.28s ease-out, transform 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  }
+  .trait-jauge[data-allume="true"] {
+    transform: none;
+    opacity: 1;
+  }
+  .ios-ui .page-phrase {
+    font-size: var(--t-phrase);
+    line-height: 1.25;
   }
   /* Doublons de la barre de titre (ex. « Retour au roster » : la barre a déjà « ‹ Roster »). */
   .ios-ui .ios-phone-hide {
@@ -579,6 +1236,32 @@ body {
   }
 }
 
+/* Champ « Heure » : sur iPhone, il est plus haut que les autres et n'affiche rien quand il est vide.
+   Ailleurs, le navigateur écrit déjà « --:-- ». */
+.champ-heure-vide {
+  display: none;
+}
+@supports (-webkit-touch-callout: none) {
+  .champ-heure {
+    -webkit-appearance: none;
+    appearance: none;
+    min-height: 1.25rem;
+    line-height: 1.25rem;
+    text-align: left;
+  }
+  .champ-heure::-webkit-date-and-time-value {
+    text-align: left;
+    min-height: 1.25rem;
+  }
+  .ligne-champ .champ-heure,
+  .ligne-champ .champ-heure::-webkit-date-and-time-value {
+    text-align: right;
+  }
+  .champ-heure-vide {
+    display: block;
+  }
+}
+
 /* ── Feuilles iOS (mode iPhone) ─────────────────────────────────────────── */
 /* Le panneau d'une fenêtre devient une feuille du bas : pleine largeur, coins hauts
    arrondis, hauteur bornée (défile à l'intérieur), marge du bas de l'iPhone. */
@@ -586,19 +1269,13 @@ body {
   width: 100% !important;
   max-width: none !important;
   margin: 0 !important;
-  border-radius: 14px 14px 0 0 !important;
+  border-radius: 20px 20px 0 0 !important;
   border-bottom-width: 0 !important;
   max-height: calc(100dvh - 2.5rem - env(safe-area-inset-top)) !important;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-bottom: max(1.25rem, calc(env(safe-area-inset-bottom) + 0.75rem)) !important;
   box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.12) !important;
-}
-/* Matière des feuilles d'actions (menus ⋯, confirmations). */
-.ios-actions {
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
-  backdrop-filter: saturate(180%) blur(24px);
 }
 @media (max-width: 767px) {
   /* Bulles flottantes (notifications, calendriers) → feuille du bas, fond assombri. */
@@ -614,13 +1291,14 @@ body {
     width: 100% !important;
     max-width: none !important;
     max-height: 82dvh !important;
-    border-radius: 14px 14px 0 0 !important;
+    border-radius: 20px 20px 0 0 !important;
     border-bottom-width: 0 !important;
     padding-bottom: env(safe-area-inset-bottom);
     box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.4) !important;
     animation: ios-sheet-up 0.32s cubic-bezier(0.2, 0.9, 0.25, 1) !important;
   }
-  .ios-ui [data-radix-popper-content-wrapper] > * > * {
+  /* Le champ « Rechercher » a des marges : à 100 % il dépassait à droite. */
+  .ios-ui [data-radix-popper-content-wrapper] > * > :not(label) {
     width: 100% !important;
   }
 }
@@ -638,30 +1316,29 @@ body {
   }
 }
 
-/* Mode iPhone : échelle de texte façon app iOS, compacte et lisible (retour de Marc :
-   « légèrement trop gros »). Texte courant 14 px, détails 12 à 13 px, rien sous 11 px ;
-   les titres et gros chiffres descendent d'un cran. Pages et feuilles seulement. */
+/* Téléphone (app et site) : une seule échelle de texte, réglée ici et nulle part ailleurs. Un cran sous
+   celle d'iOS, sa taille « petite » (Marc, 30/12/2026 : les textes étaient « vachement grands »).
+   Rien sous 12 px (Marc, 22/12/2026). Un champ où l'on écrit reste à 16 px : en dessous, l'iPhone
+   agrandit la page quand on le touche. */
+:is(.ios-ui, .app-iphone) {
+  --t-page: 28px; /* le titre de la page */
+  --t-montant: 30px; /* le chiffre du mois */
+  --t-chiffre: 24px; /* un gros chiffre */
+  --t-phrase: 20px; /* un chiffre dans une carte, la phrase du haut */
+  --t-section: 18px; /* le titre d'une liste */
+  --t-ligne: 15px; /* une ligne, un titre de carte */
+  --t-texte: 14px; /* un texte */
+  --t-detail: 13px; /* un détail */
+  --t-legende: 12px; /* un compteur, une légende */
+}
 @media (max-width: 767px) {
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[8px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\]) { font-size: 11px; }
-  .ios-ui :is(main, .ios-sheet) .text-\[11px\] { font-size: 11.5px; }
-  .ios-ui :is(main, .ios-sheet) .text-\[11\.5px\] { font-size: 12px; }
-  .ios-ui :is(main, .ios-sheet) .text-\[12px\] { font-size: 12.5px; }
-  .ios-ui :is(main, .ios-sheet) .text-\[12\.5px\] { font-size: 13px; }
-  .ios-ui :is(main, .ios-sheet) .text-\[13px\] { font-size: 13.5px; }
-  .ios-ui :is(main, .ios-sheet) .text-\[13\.5px\] { font-size: 13.5px; }
-  .ios-ui :is(main, .ios-sheet) .text-\[14px\] { font-size: 14px; }
-  .ios-ui :is(main, .ios-sheet) .text-\[14\.5px\] { font-size: 14px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[15px\], .text-body) { font-size: 14.5px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[16px\], .text-base) { font-size: 15px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[17px\], .text-row, .text-lg) { font-size: 16px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[18px\], .text-\[19px\]) { font-size: 17px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[20px\], .text-xl) { font-size: 18px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[22px\], .text-section, .text-2xl) { font-size: 19px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[24px\], .text-\[26px\]) { font-size: 21px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[28px\], .text-3xl) { font-size: 24px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[30px\], .text-\[32px\], .text-\[34px\], .text-\[36px\], .text-\[40px\], .text-4xl) { font-size: 28px; }
-  .ios-ui :is(main, .ios-sheet) .text-xs { font-size: 12.5px; }
-  .ios-ui :is(main, .ios-sheet) .text-sm { font-size: 14px; }
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[8px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\], .text-\[12px\], .text-\[12\.5px\], .text-xs) { font-size: var(--t-legende); }
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[13px\], .text-\[13\.5px\]) { font-size: var(--t-detail); }
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[14px\], .text-\[14\.5px\], .text-sm) { font-size: var(--t-texte); }
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[15px\], .text-body, .text-\[16px\], .text-base, .text-\[17px\], .text-row, .text-lg) { font-size: var(--t-ligne); }
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[18px\], .text-\[19px\], .text-\[20px\], .text-xl, .text-section) { font-size: var(--t-section); }
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[22px\], .text-2xl, .text-\[24px\]) { font-size: var(--t-phrase); }
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[26px\], .text-\[28px\], .text-3xl, .text-\[30px\], .text-\[32px\], .text-\[34px\], .text-\[36px\], .text-\[40px\], .text-4xl) { font-size: var(--t-chiffre); }
 }
 
 /* Mode iPhone : tout ce qui se touche fait au moins 44 px sous le doigt (règle Apple).
@@ -670,7 +1347,13 @@ body {
 @media (max-width: 767px) {
   /* Sélecteurs segmentés, champs, menus et boutons de 36 à 42 px : 44 px pleins. */
   .ios-ui :is(main, .ios-sheet) [role="tab"] {
-    min-height: 44px;
+    min-height: 40px;
+  }
+  /* 40 px de dessin, 44 sous le doigt : la zone de toucher prend aussi le bord de la barre. */
+  .ios-ui :is(main, .ios-sheet) [role="tab"]::after {
+    content: "";
+    position: absolute;
+    inset: -3px 0;
   }
   /* Onglet réduit à son icône sur téléphone (libellé en aria-label) : 44 px de large.
      Pas de min-width sur les autres : il écraserait la largeur de leur texte. */
@@ -683,9 +1366,11 @@ body {
   .ios-ui :is(main, .ios-sheet) :is(button, a[href], [role="button"]):is(.h-9, .h-10, .size-9, .size-10, [class*="h-[36px]"], [class*="h-[38px]"], [class*="h-[40px]"], [class*="h-[42px]"]):not(.absolute):not(.fixed):not(.sticky) {
     min-height: 44px;
   }
-  .ios-ui :is(main, .ios-sheet) :is(button, a[href], [role="button"]):is(.size-9, .size-10, .w-9, .w-10):not(.absolute):not(.fixed):not(.sticky) {
+  .ios-ui :is(main, .ios-sheet) :is(button, a[href], [role="button"]):is(.size-9, .size-10, .w-9, .w-10):not(.absolute):not(.fixed):not(.sticky):not([role="switch"]) {
     min-width: 44px;
   }
+  /* Un interrupteur (role="switch") garde son dessin : l'élargir décale son rond. Sa zone de
+     toucher vient des petits boutons-icônes, plus bas. */
   /* Boutons fins sans hauteur fixée mais avec un padding vertical (py-1.5, py-2) : 44 px. */
   .ios-ui :is(main, .ios-sheet) :is(button, [role="button"]):is([class*="py-1.5"], [class*="py-2"]):not([class*="h-"]):not(.absolute):not(.fixed):not(.sticky):not([role="tab"]) {
     min-height: 44px;
@@ -702,20 +1387,26 @@ body {
     position: absolute;
     inset: -13px -7px;
   }
-  /* Liens et boutons texte sans hauteur fixée (« Voir tout », « Ouvrir ») : un peu d'air. */
-  .ios-ui :is(main, .ios-sheet) button:not([class^="h-"]):not([class*=" h-"]):not([class*="py-"]):not([class^="p-"]):not([class*=" p-"]):not([role="tab"]):not([role="switch"]) {
+  /* Liens et boutons texte sans hauteur fixée (« Voir tout », « Ouvrir ») : un peu d'air.
+     Pas ceux en `size-N` (ronds de couleur) : la hauteur minimale en ferait des ovales. */
+  .ios-ui :is(main, .ios-sheet) button:not([class^="h-"]):not([class*=" h-"]):not([class^="size-"]):not([class*=" size-"]):not([class*="py-"]):not([class^="p-"]):not([class*=" p-"]):not([role="tab"]):not([role="switch"]) {
     padding-block: 10px;
     min-height: 44px;
   }
   /* Mot court (« Voir ») : zone invisible sur les côtés plutôt qu'une largeur minimale,
      qui écraserait les boutons texte d'une rangée. */
-  .ios-ui :is(main, .ios-sheet) button:not([class^="h-"]):not([class*=" h-"]):not([class*="py-"]):not([class^="p-"]):not([class*=" p-"]):not([role="tab"]):not([role="switch"]):not(.absolute):not(.fixed):not(.sticky):not([class*="after:"]) {
+  .ios-ui :is(main, .ios-sheet) button:not([class^="h-"]):not([class*=" h-"]):not([class^="size-"]):not([class*=" size-"]):not([class*="py-"]):not([class^="p-"]):not([class*=" p-"]):not([role="tab"]):not([role="switch"]):not(.absolute):not(.fixed):not(.sticky):not([class*="after:"]) {
     position: relative;
   }
-  .ios-ui :is(main, .ios-sheet) button:not([class^="h-"]):not([class*=" h-"]):not([class*="py-"]):not([class^="p-"]):not([class*=" p-"]):not([role="tab"]):not([role="switch"]):not([class*="after:"])::after {
+  .ios-ui :is(main, .ios-sheet) button:not([class^="h-"]):not([class*=" h-"]):not([class^="size-"]):not([class*=" size-"]):not([class*="py-"]):not([class^="p-"]):not([class*=" p-"]):not([role="tab"]):not([role="switch"]):not([class*="after:"])::after {
     content: "";
     position: absolute;
     inset: 0 -10px;
+  }
+  /* Le texte cliquable d'une ligne qui a déjà ses marges : la zone de toucher les recouvre au lieu
+     de s'y ajouter (les lignes faisaient 87 px de haut pour deux lignes de texte). */
+  .ios-ui :is(main, .ios-sheet) :is([class*="py-2"], [class*="py-3"], [class*="py-4"], [class^="p-3"], [class*=" p-3"], [class^="p-4"], [class*=" p-4"], [class^="p-5"], [class*=" p-5"]) > button.flex-1:not([class^="h-"]):not([class*=" h-"]):not([class*="py-"]):not([class^="p-"]):not([class*=" p-"]):not([role="tab"]):not([role="switch"]) {
+    margin-block: -10px;
   }
   .ios-ui :is(main, .ios-sheet) summary {
     min-height: 44px;
@@ -753,7 +1444,7 @@ body {
     border-left: 1px solid var(--border);
   }
   .ios-ui .ios-kpis .ios-kpi-value {
-    font-size: 19px;
+    font-size: var(--t-section);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -772,213 +1463,352 @@ body {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   STUDIO : thème par défaut depuis la refonte du 2026-10-30 (Clair, Verre et Noir restent
-   au choix dans Paramètres). Inspirations : Tasklify, Orvion CRM, Keel. Gris neutre, menu
-   posé sur le fond, contenu dans un grand panneau clair, cartes blanches très arrondies,
-   chiffres fins, statuts en pastilles teintées, une touche de citron pour « payé » et les
-   hausses. L'accent reste le bleu TTP (et le choix de Paramètres, posé en ligne, passe devant).
-   Règles hors couche Tailwind : elles passent devant les utilitaires, d'où des cibles nettes.
+   STUDIO : thème par défaut. Depuis la refonte du 21 déc. 2026 (« menu à gauche », toile
+   Design validée par Marc), il prend les jetons du Clair (haut du fichier) : fond #F4F5F7,
+   cartes blanches bordées, accent bleu, menu blanc collé à gauche. Les anciennes règles
+   Studio (panneau blanc arrondi, capsules, chiffres fins, rouge fluo) sont retirées.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-[data-theme="studio"] {
-  color-scheme: light;
-  --background: #f1f1f3;
-  --foreground: #111113;
-  --card: #ffffff;
-  --card-foreground: #111113;
-  --popover: #ffffff;
-  --popover-foreground: #111113;
-  /* Blocs internes en BLANC (demande de Marc, 2026-10-30 : « trop gris ») : un liseré fin les
-     sépare (règle plus bas). Seuls les champs et les contrôles segmentés gardent un gris léger. */
-  --secondary: #ffffff;
-  --secondary-foreground: #111113;
-  --muted: #ffffff;
-  --muted-foreground: #74747a;
-  --faint: #86868c;
-  --panel: #ffffff;
-  --surface: #ffffff;
-  --field: #f3f3f5;
-  --border: rgba(17, 17, 19, 0.07);
-  --input: rgba(17, 17, 19, 0.09);
-  --rowhover: rgba(17, 17, 19, 0.035);
-  --segment: #ffffff;
-  --nav: #e9e9ec;
-  --shadow-float: 0 18px 50px rgba(17, 17, 19, 0.1);
-  --badge: #ff2d55;
-
-  --r-panel: 28px;
-  --r-card: 24px;
-  --r-card-lg: 30px;
-  --r-row: 14px;
-  --r-field: 12px;
-
-  /* Statuts. Orange et rouge en FLUO (demande de Marc, 2026-10-30) : la pastille prend la
-     couleur pleine avec un texte foncé (blanc sur le rouge) ; le texte seul (montants, jours de
-     retard) garde une version vive mais lisible sur le blanc. Le vert est redevenu doux
-     (Marc, 2026-12-08 : « trop fluo ») : fond vert pâle, texte vert foncé. Bleu, cyan et gris
-     restent doux. */
-  --st-ok-bg: #e1f4e6;
-  --st-ok: #1e7b34;
-  --st-progress-bg: #e5ecfd;
-  --st-progress: #2649b8;
-  --st-info-bg: #dff1f2;
-  --st-info: #0d5f68;
-  --st-wait-bg: #ff9f0a;
-  --st-wait: #f27200;
-  --st-late-bg: #ff2d55;
-  --st-late: #f2133c;
-  /* Aplats pleins (boutons « payé », points « actif ») : vert franc mais pas fluo, texte foncé dessus. */
-  --signal: #4cc76a;
-  --onsignal: #03381a;
-  --st-closed-bg: #ececee;
-  --st-closed: #56565c;
-
-  /* Graphiques : noir, citron, puis des gris. */
-  --chart-1: #111113;
-  --chart-2: #b7dd3f;
-  --chart-3: #8e8e93;
-  --chart-4: #c7c7cc;
-  --chart-5: #48484d;
-  --chart-6: #d8d8dc;
-  --chart-7: #6e6e73;
+/* Téléphone et tablette : un mail ouvert occupe tout l'écran (façon app Mail),
+   le titre de la page et ses onglets s'effacent le temps de la lecture. */
+@media (max-width: 1023.98px) {
+  .page-head:has(~ * [data-mail-open], ~ [data-mail-open]) {
+    display: none;
+  }
 }
 
-[data-theme="studio"] body {
-  background: var(--background);
-  -webkit-font-smoothing: antialiased;
-  font-feature-settings: "cv11", "ss01", "tnum";
+
+/* ══════════════════════════════════════════════════════════════════════════
+   VERRE : thème au choix (Réglages › Apparence), jamais par défaut. Un verre dépoli fumé
+   posé sur une photo (Marc, 26 déc. 2026, d'après une barre latérale en verre) : texte
+   blanc, page active en pastille blanche, le paysage se devine à travers toute l'app.
+
+   C'est un thème sombre : applyTheme (lib/accent.ts) pose aussi la classe .dark, donc les
+   jetons du Noir et les variantes « dark: » valent ici. Ce bloc ne change que la matière.
+
+   Comment le verre est fait. La photo (src/assets/verre/fond.webp, dessinée par
+   scripts/fond-verre.html) est le fond de la fenêtre. Les deux vitres, le menu de gauche et
+   la zone de contenu, portent la MÊME photo floutée d'avance (fond-flou.webp), calée sur la
+   fenêtre par les jetons --fond-*, sous une teinte fumée. Pas de backdrop-filter sur les
+   vitres : rien à recalculer quand on défile, et pas de repère créé pour les fenêtres
+   ouvertes depuis l'intérieur.
+
+   La photo de l'équipe. L'agence peut choisir sa photo (Paramètres → Apparence) : l'app pose
+   alors --fond-net-choisi et --fond-flou-choisi sur <html> (lib/fondVerreEquipe.ts, et
+   index.html dès le lancement), qui passent devant les deux images d'origine.
+
+   Deux règles de prudence, à garder si on y retouche :
+   1. Le vrai flou (backdrop-filter) ne va QUE sur ce qui n'a rien d'autre dedans : menus,
+      bulles, barre d'onglets du téléphone, voile sombre derrière une fenêtre. Un flou crée
+      un repère pour les enfants en « position: fixed » : posé sur une carte ou une fenêtre,
+      il y enfermerait les fenêtres ouvertes depuis l'intérieur.
+   2. Tout ce qui passe AU-DESSUS du contenu (barre collante, fenêtre, feuille du téléphone)
+      est presque opaque : on ne doit jamais lire le texte recouvert à travers.
+
+   Lisibilité : le menu ne porte que du texte blanc, son verre peut rester clair. La zone de
+   contenu porte des chiffres et des couleurs d'état : sa teinte est plus dense, et les
+   cartes y sont des creux un peu plus sombres. Tout est réglé pour tenir 4,5:1 au point le
+   plus clair de la photo d'origine ; une photo choisie par l'équipe est assombrie d'office
+   derrière le verre pour tenir la même règle (lib/fondVerre.ts, qui reprend --glass-page,
+   --glass-menu et les textes les plus faibles : un test compare les deux). Changer la photo
+   d'origine demande de refaire la mesure.
+   Retirer ce bloc (et « verre » dans applyTheme) rend l'app au Noir.
+   ══════════════════════════════════════════════════════════════════════════ */
+[data-theme="verre"] {
+  color-scheme: dark;
+  /* La photo en « cover » sur la fenêtre (elle est en 16:10), et son coin haut gauche. */
+  --fond-w: max(100vw, 160dvh);
+  --fond-h: max(62.5vw, 100dvh);
+  --fond-x: calc((100vw - var(--fond-w)) / 2);
+  --fond-y: calc((100dvh - var(--fond-h)) / 2);
+  --vitre-marge: 0px; /* écart entre le bord de la fenêtre et une vitre */
+  /* La photo vue à travers le verre : celle de l'équipe, sinon celle d'origine. */
+  --fond-flou: var(--fond-flou-choisi, url("./assets/verre/fond-flou.webp"));
+
+  /* La matière : un verre fumé, gris neutre. */
+  --glass-rim: rgba(255, 255, 255, 0.16); /* bord clair d'une vitre ou d'une carte */
+  --glass-menu: rgba(20, 23, 25, 0.44); /* teinte du menu de gauche : le verre le plus clair */
+  --glass-page: rgba(13, 15, 17, 0.7); /* teinte de la zone de contenu : plus dense */
+  --glass-float: rgba(32, 35, 38, 0.72); /* menus et bulles, avec flou */
+  --glass-thick: rgba(27, 30, 32, 0.96); /* fenêtres, feuilles, barres collantes, sans flou */
+  --glass-blur: blur(28px) saturate(160%);
+  --glass-veil: blur(14px) saturate(150%); /* la page, derrière une fenêtre ouverte */
+  --glass-solid: #25282b; /* la teinte d'une carte, en opaque (anneau autour d'un avatar) */
+
+  /* Le bleu et les couleurs d'état, un ton plus clair que dans le Noir : sur un verre gris,
+     ceux du Noir passeraient sous 4,5:1 pour un petit texte. Le bleu étant clair, le texte
+     posé dessus (boutons) est sombre. */
+  --bleu: #6aa3ff;
+  --accent: var(--bleu);
+  --on-accent: #0a1222;
+  --st-late: #ff7a70;
+  --st-progress: #6aa3ff;
+  --destructive: #ff7a70;
+
+  --background: #1a1c1e; /* opaque : creux dans une carte, texte des boutons blancs */
+  --card: rgba(0, 0, 0, 0.22);
+  --surface: rgba(0, 0, 0, 0.22);
+  --popover: var(--glass-float);
+  --secondary: rgba(255, 255, 255, 0.09);
+  --muted: rgba(255, 255, 255, 0.09);
+  --panel: rgba(0, 0, 0, 0.2);
+  --field: rgba(255, 255, 255, 0.08);
+  --muted-foreground: #a9adb4; /* plus clair que dans le Noir : lisible sur le verre */
+  --faint: #9da1a8;
+  --border: rgba(255, 255, 255, 0.1);
+  --input: rgba(255, 255, 255, 0.18);
+  --rowhover: rgba(255, 255, 255, 0.07);
+  --segment: rgba(255, 255, 255, 0.18);
+  --nav: #2a2d30; /* la teinte du menu, en opaque (anneau d'une pastille) */
+  /* Ombre d'une carte : une ombre courte dessous, puis un reflet clair en haut, à l'intérieur.
+     Les décalages d'abord, « inset » en dernier : cartesBordFin.test.ts. */
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 24px 60px -18px rgba(0, 0, 0, 0.7);
 }
 
-/* ── Typo : titres plus fins et serrés, chiffres légers (Keel, Orvion) ── */
-[data-theme="studio"] h1,
-[data-theme="studio"] .text-title {
-  font-weight: 500 !important;
-  letter-spacing: -0.035em !important;
+/* Le fond : la photo, fixe (elle ne bouge pas quand on défile). La couleur sert le temps
+   du chargement. */
+html.boot-verre,
+html[data-theme="verre"] {
+  background-color: #1d2123;
+  background-image: var(--fond-net-choisi, url("./assets/verre/fond.webp"));
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
 }
-[data-theme="studio"] h2,
-[data-theme="studio"] .text-section {
-  font-weight: 500 !important;
-  letter-spacing: -0.02em !important;
+[data-theme="verre"] body,
+[data-theme="verre"] .app-frame {
+  background: transparent;
 }
-[data-theme="studio"] :is(.text-2xl, .text-3xl, .text-4xl, .text-5xl, [class*="text-[22"], [class*="text-[24"], [class*="text-[26"], [class*="text-[28"], [class*="text-[3"], [class*="text-[4"], [class*="text-[5"], [class*="text-[6"]) {
-  font-weight: 450 !important;
-  letter-spacing: -0.035em !important;
-  font-variant-numeric: tabular-nums;
+/* Une page entière hors de l'app (connexion, mot de passe, double authentification, page
+   d'erreur ou publique) : une seule grande vitre, la même que la zone de contenu. Le texte
+   n'est jamais posé sur la photo nette. */
+[data-theme="verre"] :is(.min-h-screen, .min-h-dvh, .min-h-\[100dvh\]):is(.bg-background, .bg-surface) {
+  background:
+    linear-gradient(var(--glass-page), var(--glass-page)),
+    var(--fond-flou) center / cover no-repeat fixed,
+    #15181a;
 }
 
-/* ── Cadre (Tasklify) : le menu se pose sur le gris, le contenu vit dans un grand panneau clair ── */
+/* Les deux vitres : la photo floutée d'avance, calée sur la fenêtre, sous la teinte fumée.
+   Le menu est ancré à gauche, la zone de contenu à droite : leur largeur peut changer (menu
+   replié, vue partagée) sans que la photo glisse. */
+[data-theme="verre"] aside.bg-nav,
+[data-theme="verre"] .shell-panel {
+  background-color: #1b1e20;
+  background-repeat: no-repeat;
+  background-size: auto, var(--fond-w) var(--fond-h);
+}
+[data-theme="verre"] aside.bg-nav {
+  border: 1px solid var(--glass-rim);
+  background-image: linear-gradient(var(--glass-menu), var(--glass-menu)), var(--fond-flou);
+  background-position: 0 0, calc(var(--fond-x) - var(--vitre-marge)) calc(var(--fond-y) - var(--vitre-marge));
+  box-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  /* Dans le menu, tout le texte est blanc : les notes y sont plus claires qu'ailleurs. */
+  --muted-foreground: #d2d5d9;
+  --border: rgba(255, 255, 255, 0.14);
+  --rowhover: rgba(255, 255, 255, 0.1);
+  --field: rgba(0, 0, 0, 0.2);
+}
+[data-theme="verre"] .shell-panel {
+  background-image: linear-gradient(var(--glass-page), var(--glass-page)), var(--fond-flou);
+  background-position: 0 0, right calc(var(--fond-x) - var(--vitre-marge)) top calc(var(--fond-y) - var(--vitre-marge));
+}
 @media (min-width: 768px) {
-  [data-theme="studio"] aside:is(.glass, .bg-surface) {
-    background: transparent !important;
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-    box-shadow: none !important;
-    border-color: transparent !important;
+  [data-theme="verre"] {
+    --vitre-marge: 10px;
   }
-  [data-theme="studio"] .shell-panel {
-    background: #ffffff !important;
-    border-radius: var(--r-panel) !important;
-    box-shadow: 0 0 0 1px rgba(17, 17, 19, 0.04) !important;
+  /* Détachées des bords de la fenêtre : la photo, nette, passe entre les deux. */
+  [data-theme="verre"] aside.bg-nav {
+    height: calc(100% - 20px);
+    margin: 10px 0 10px 10px;
+    border-radius: 24px;
   }
-}
-
-/* ── Sélection : plus de contour noir, une carte blanche qui se soulève ── */
-[data-theme="studio"] .ring-primary {
-  --tw-ring-color: rgba(17, 17, 19, 0.1) !important;
-}
-[data-theme="studio"] .ring-primary:is([class*="bg-primary/"]) {
-  background: var(--surface) !important;
-  box-shadow: 0 0 0 1px rgba(17, 17, 19, 0.08), 0 8px 24px rgba(17, 17, 19, 0.07) !important;
-}
-
-/* ── Cartes dans le panneau clair : un liseré fin pour les détacher (Tasklify) ── */
-@media (min-width: 768px) {
-  [data-theme="studio"] .shell-panel :is(.bg-surface, .bg-card):is(.rounded-2xl, .rounded-3xl, .rounded-xl, [class*="rounded-[1"], [class*="rounded-[2"]) {
-    box-shadow: 0 0 0 1px rgba(17, 17, 19, 0.06) !important;
+  [data-theme="verre"] .shell-panel {
+    margin: 10px;
+    border: 1px solid var(--glass-rim);
+    border-radius: 24px;
+    box-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.55);
   }
 }
 
-/* ── Classeur à onglets (Collabs, Contrats…) : intercalaires gris clair au lieu du noir ── */
-[data-theme="studio"] .bg-\[\#292929\] {
-  background: #ececef !important;
-  color: var(--foreground) !important;
+/* Menu de gauche : la page active est une pastille blanche, texte sombre (classes posées
+   par ui/dashboard-sidebar.tsx : sb-on = le fond actif, sb-actif = la ligne active). */
+[data-theme="verre"] .sb-on {
+  border-color: transparent;
+  background-color: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 18px -10px rgba(0, 0, 0, 0.6);
 }
-[data-theme="studio"] .bg-\[\#292929\] :is([class~="text-white/70"], [class~="text-white/60"], [class~="text-white/50"]) {
-  color: rgba(17, 17, 19, 0.5) !important;
+[data-theme="verre"] .sb-actif {
+  color: #101214;
 }
-[data-theme="studio"] .bg-\[\#292929\] [aria-selected="true"] {
-  color: var(--foreground) !important;
+[data-theme="verre"] .sb-actif > svg {
+  color: rgba(16, 18, 20, 0.78);
 }
-[data-theme="studio"] .bg-\[\#292929\] :is([class*="text-white"]):hover {
-  color: var(--foreground) !important;
+/* Sous-pages et icônes : un blanc un peu plus franc que l'atténué du Clair, pour le haut du menu
+   (là où le verre est le plus clair). */
+[data-theme="verre"] aside.bg-nav :is(.text-foreground\/70, .text-foreground\/65, .text-foreground\/60):not(:hover, .sb-actif, .sb-actif > *) {
+  color: rgba(244, 244, 245, 0.82);
 }
-
-/* ── Blocs internes blancs : un liseré fin à la place du fond gris ── */
-[data-theme="studio"] :is(.bg-panel, .bg-secondary, .bg-muted) {
-  box-shadow: inset 0 0 0 1px var(--border);
+/* Les petits boutons posés sur la pastille (chevron, étoile, « à côté »). */
+[data-theme="verre"] .sb-actif ~ button {
+  color: rgba(16, 18, 20, 0.5);
 }
-/* Dans le panneau blanc, ce qui reprenait le fond de page (barres collantes, fil des DM) passe
-   en blanc aussi : le gris ne sert plus qu'au cadre autour de l'app. */
-[data-theme="studio"] .shell-panel :is(.bg-background, .bg-background\/95, .bg-background\/40) {
-  background-color: #ffffff !important;
+[data-theme="verre"] .sb-actif ~ button:hover {
+  background-color: rgba(16, 18, 20, 0.08);
+  color: #101214;
 }
-
-/* ── Recherche du menu : un champ blanc posé sur le gris, comme les cartes ── */
-[data-theme="studio"] aside .bg-field.h-9.rounded-\[10px\] {
-  background: #ffffff !important;
-  box-shadow: 0 0 0 1px var(--border) !important;
+/* Nombres du menu : une petite pastille translucide, chiffres blancs. */
+[data-theme="verre"] .sb-count {
+  background-color: rgba(255, 255, 255, 0.16);
+  box-shadow: none;
+  color: #fff;
 }
-
-/* ── Pastilles fluo : texte foncé sur le vert et l'orange, blanc sur le rouge ── */
-[data-theme="studio"] .bg-ok-soft,
-[data-theme="studio"] .bg-ok-soft :is(.text-ok, .text-signaltext) {
-  color: #03381a !important;
+[data-theme="verre"] .sb-count.text-late {
+  background-color: rgba(255, 92, 80, 0.4);
 }
-[data-theme="studio"] .bg-wait-soft,
-[data-theme="studio"] .bg-wait-soft :is(.text-wait, .text-amber) {
-  color: #3a1e00 !important;
+[data-theme="verre"] .sb-actif .sb-count {
+  background-color: rgba(16, 18, 20, 0.1);
+  color: #101214;
 }
-[data-theme="studio"] :is(.bg-late-soft, .bg-dangersoft),
-[data-theme="studio"] :is(.bg-late-soft, .bg-dangersoft) :is(.text-late, .text-dangertext) {
-  color: #ffffff !important;
-}
-[data-theme="studio"] .bg-ok.text-on-status,
-[data-theme="studio"] .bg-wait.text-on-status {
-  color: #111113 !important;
+[data-theme="verre"] .sb-actif .sb-count.text-late {
+  background-color: rgba(217, 45, 32, 0.14);
+  color: #ad2015;
 }
 
-/* ── Cartes : blanches, très arrondies, bord à peine visible, pas d'ombre ── */
-[data-theme="studio"] :is(.bg-surface, .bg-card):is(.rounded-2xl, .rounded-3xl, .rounded-xl, .rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-\[18px\], .rounded-\[16px\]) {
-  border-radius: var(--r-card) !important;
+/* Cartes : le bord devient le reflet clair du verre (les filets intérieurs restent fins). */
+[data-theme="verre"] :is(.bg-surface, .bg-card).border.border-border {
+  border-color: var(--glass-rim);
 }
-[data-theme="studio"] :is(.bg-surface, .bg-card):is(.shadow-sm, .shadow) {
-  box-shadow: 0 0 0 1px var(--border) !important;
+/* Anneau de la couleur d'une carte (avatars qui se chevauchent, pastilles) : opaque. */
+[data-theme="verre"] :is(.ring-surface, .ring-card) {
+  --tw-ring-color: var(--glass-solid);
 }
-
-/* ── Boutons et onglets : capsules. Le bouton plein garde l'accent, l'actif d'un segment est blanc. ── */
-[data-theme="studio"] :is(button, a).bg-primary {
-  border-radius: 999px !important;
-}
-[data-theme="studio"] .bg-segment {
-  border-radius: 999px !important;
-  box-shadow: 0 1px 2px rgba(17, 17, 19, 0.08) !important;
-}
-[data-theme="studio"] :has(> .bg-segment):is(.bg-field, .bg-secondary, .bg-muted) {
-  border-radius: 999px !important;
+[data-theme="verre"] :is(.border-surface, .border-card) {
+  border-color: var(--glass-solid);
 }
 
-/* ── Menu latéral : élément actif en pilule de l'accent ── */
-[data-theme="studio"] aside :is(button, a).bg-primary,
-[data-theme="studio"] nav :is(button, a).bg-primary {
-  border-radius: 12px !important;
+/* Règle 2 : au-dessus du contenu, verre épais. */
+[data-theme="verre"] :is(.fixed, .sticky, .absolute, [class*=":fixed"], [class*=":sticky"], [class*=":absolute"]):is(.bg-surface, .bg-card):not(.shadow-card),
+[data-theme="verre"] :is(.fixed, .sticky, [class*=":fixed"], [class*=":sticky"]):is(.bg-panel, .bg-background, .bg-panel\/95, .bg-background\/95, .bg-background\/90),
+[data-theme="verre"] :is(.bg-surface, .bg-card):is(.shadow-lg, .shadow-xl, .shadow-2xl),
+[data-theme="verre"] .ios-sheet-panel > :not([aria-hidden]),
+[data-theme="verre"].ios-ui.kb-sheet .ios-chat,
+[data-theme="verre"].ios-ui.kb-sheet .ios-sheet-panel::after,
+[data-theme="verre"].ios-ui.kb-sheet .ios-sheet-panel:has(> :is(.bg-surface, .bg-card))::after {
+  background-color: var(--glass-thick);
+}
+/* Règle 1 : le flou, seulement sur ce qui n'a rien d'autre dedans. */
+[data-theme="verre"] .bg-popover,
+[data-theme="verre"] .fixed:is(.bg-surface, .bg-card):is(.shadow-lg, .shadow-xl),
+[data-theme="verre"] .ios-verre {
+  background-color: var(--glass-float);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+[data-theme="verre"] .ios-bar {
+  background: var(--glass-float);
+}
+/* Voile sombre derrière une fenêtre : il floute la page. Sur le voile lui-même quand il est
+   vide ; par un calque à part quand la fenêtre est dedans (voir la règle 1). */
+[data-theme="verre"] .absolute.inset-0:is(.bg-black\/30, .bg-black\/40, .bg-black\/50) {
+  -webkit-backdrop-filter: var(--glass-veil);
+  backdrop-filter: var(--glass-veil);
+}
+[data-theme="verre"] .fixed.inset-0:is(.bg-black\/30, .bg-black\/40, .bg-black\/50, .bg-black\/60)::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  -webkit-backdrop-filter: var(--glass-veil);
+  backdrop-filter: var(--glass-veil);
 }
 
-/* ── Champs ── */
-[data-theme="studio"] :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) {
-  border-radius: var(--r-field);
+/* Appareil sans flou, ou réglage « réduire la transparence » : tout redevient plein. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-theme="verre"] {
+    --glass-float: #25282b;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  [data-theme="verre"] {
+    --glass-float: #25282b;
+    --glass-thick: #1f2224;
+    --glass-blur: none;
+    --glass-veil: none;
+    --card: #17191b;
+    --surface: #17191b;
+    --rowhover: #2c2f32;
+  }
+  html[data-theme="verre"],
+  [data-theme="verre"] aside.bg-nav,
+  [data-theme="verre"] .shell-panel {
+    background-image: none;
+  }
+  [data-theme="verre"] aside.bg-nav {
+    background-color: #2a2d30;
+  }
+  [data-theme="verre"] :is(.min-h-screen, .min-h-dvh, .min-h-\[100dvh\]):is(.bg-background, .bg-surface) {
+    background: #1b1e20;
+  }
+}
+/* Impression : jamais de photo, de fond sombre ni de translucide sur le papier. */
+@media print {
+  html[data-theme="verre"] {
+    background: #fff;
+    --card: #fff;
+    --surface: #fff;
+    --background: #fff;
+    --glass-float: #fff;
+    --glass-thick: #fff;
+    --foreground: #0b0b0d;
+    --card-foreground: #0b0b0d;
+    --popover-foreground: #0b0b0d;
+    --muted-foreground: #55555a;
+    --faint: #55555a;
+    --border: #d9dade;
+  }
+  [data-theme="verre"] aside.bg-nav,
+  [data-theme="verre"] .shell-panel,
+  [data-theme="verre"] :is(.min-h-screen, .min-h-dvh, .min-h-\[100dvh\]):is(.bg-background, .bg-surface) {
+    background: #fff;
+    box-shadow: none;
+  }
+  /* Le menu a ses propres teintes claires (texte blanc sur verre) : sur le papier, il reprend
+     celles de la page. */
+  [data-theme="verre"] aside.bg-nav {
+    --muted-foreground: #55555a;
+    --border: #d9dade;
+    --field: #f1f2f4;
+  }
+  [data-theme="verre"] aside.bg-nav :is(.text-foreground\/70, .text-foreground\/65, .text-foreground\/60):not(:hover, .sb-actif, .sb-actif > *) {
+    color: #55555a;
+  }
+  [data-theme="verre"] .sb-count,
+  [data-theme="verre"] .sb-count.text-late {
+    background-color: #eceef1;
+    color: #0b0b0d;
+  }
 }
 
-/* ── Pastilles de compteur ── */
-[data-theme="studio"] .bg-badge {
-  box-shadow: 0 0 0 2px var(--surface);
+/* Une notification touchée : l'objet annoncé se teinte un instant (src/lib/viser.ts). */
+.objet-vise {
+  position: relative;
+}
+.objet-vise::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  pointer-events: none;
+  animation: objet-vise 2.2s ease-out both;
+}
+@keyframes objet-vise {
+  0% { opacity: 0; }
+  12%, 55% { opacity: 1; }
+  100% { opacity: 0; }
 }

@@ -12,7 +12,7 @@ import { buildRows } from "./contractRegistry";
 export type ChampFiche = "email" | "phone" | "photo" | "platform" | "commission" | "contrat" | "mediakit";
 
 export const CHAMPS_FICHE: { key: ChampFiche; label: string }[] = [
-  { key: "email", label: "Email" },
+  { key: "email", label: "Mail" },
   { key: "phone", label: "Téléphone" },
   { key: "photo", label: "Photo" },
   { key: "platform", label: "Plateforme" },

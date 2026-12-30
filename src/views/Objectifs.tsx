@@ -33,6 +33,7 @@ import { PointLundi } from "@/components/point-lundi";
 import { ResultatsCommerciaux } from "@/components/resultats-commerciaux";
 import { PilotageArgent } from "@/components/pilotage-argent";
 import { useIsFounder } from "@/lib/useFounder";
+import { LoadingRows } from "@/components/ui/loading";
 
 /** Un objectif du mois : intitulé, CA réalisé, cible, progression (%) et ton. */
 type Objective = {
@@ -375,8 +376,8 @@ export function Objectifs() {
     if (next <= MAX_KEY) setSelectedMonth(next);
   };
   const stepBtn =
-    "grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent";
-  const card = "rounded-[22px] bg-surface p-5";
+    "relative grid before:absolute before:-inset-2 before:content-[''] h-7 w-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent";
+  const card = "rounded-[24px] bg-surface p-5";
   const today = new Date();
 
   return (
@@ -447,9 +448,7 @@ export function Objectifs() {
       {/* Contenu */}
       {loading ? (
         <div className={card}>
-          <AnimatedBadge status="loading" size="sm">
-            Chargement…
-          </AnimatedBadge>
+          <LoadingRows label="Chargement" />
         </div>
       ) : error ? (
         <div className={card}>
@@ -475,7 +474,7 @@ export function Objectifs() {
             {TEMPLATES.map((t) => {
               const Icon = t.icon;
               return (
-                <div key={t.key} className="flex min-w-0 flex-col rounded-[18px] border border-border p-4">
+                <div key={t.key} className="flex min-w-0 flex-col rounded-[22px] border border-border p-4">
                   <IconTile tone={t.tone} size="sm">
                     <Icon />
                   </IconTile>
@@ -508,7 +507,7 @@ export function Objectifs() {
               const pct = clampPct(o.pct);
               const st = STATUS_PILL[objectiveStatus(pct, selectedMonth, today)];
               return (
-                <li key={o.id ?? `${o.name}-${index}`} className="flex min-w-0 flex-col rounded-[18px] border border-border p-4">
+                <li key={o.id ?? `${o.name}-${index}`} className="flex min-w-0 flex-col rounded-[22px] border border-border p-4">
                   <div className="flex min-w-0 items-center gap-3">
                     <ProgressRing pct={pct} reached={pct >= 100} />
                     <div className="min-w-0 flex-1">

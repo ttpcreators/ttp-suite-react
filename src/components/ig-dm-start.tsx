@@ -88,7 +88,7 @@ export function IgDmStart({ username, onClose, onLeave }: {
           <div className="flex justify-center py-8"><Spin size={18} /></div>
         ) : thread ? (
           <div className="mt-4 flex flex-col gap-3">
-            <div className="rounded-[16px] bg-panel p-3.5">
+            <div className="rounded-[20px] bg-panel p-3.5">
               <div className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
                 <MessagesSquare className="h-3.5 w-3.5" /> Conversation en cours{thread.updated_at ? ` · ${fmtDay(thread.updated_at)}` : ""}
               </div>
@@ -117,10 +117,10 @@ export function IgDmStart({ username, onClose, onLeave }: {
               onChange={(e) => setText(e.target.value)}
               rows={4}
               placeholder={`Ton premier message à @${u}`}
-              className="w-full resize-none rounded-[16px] border border-border bg-field px-3.5 py-3 text-[16px] leading-snug text-foreground outline-none placeholder:text-faint focus:border-primary"
+              className="w-full resize-none rounded-[20px] border border-border bg-field px-3.5 py-3 text-[16px] leading-snug text-foreground outline-none placeholder:text-faint focus:border-primary"
             />
             {opened ? (
-              <div className="flex items-center gap-2 rounded-[16px] bg-panel px-3.5 py-3 text-[13px] text-muted-foreground">
+              <div className="flex items-center gap-2 rounded-[20px] bg-panel px-3.5 py-3 text-[13px] text-muted-foreground">
                 <Check className="h-4 w-4 shrink-0 text-signaltext" /> Sa réponse arrivera dans DM Instagram.
               </div>
             ) : null}

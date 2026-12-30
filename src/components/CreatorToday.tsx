@@ -6,6 +6,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { ProgressRing } from "@/components/ui/progress-ring";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { toast } from "@/components/ui/toast";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { cn } from "@/lib/utils";
 import { EMPTY, fmtAgoDays, fmtDay } from "@/lib/dates";
 import { useLang, useLocale, useT } from "@/lib/i18n";
@@ -249,10 +250,10 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer, apercu,
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0">
           {/* État de la journée */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[20px] bg-surface p-5 shadow-sm">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[20px] border border-border bg-surface p-5 shadow-card">
             <ProgressRing value={done.length + pendingNow ? done.length / (done.length + pendingNow) : 1} />
             <div className="min-w-0 flex-1">
-              <div className="text-[16px] font-semibold leading-snug text-foreground">
+              <div className="text-[16px] font-medium leading-snug text-foreground">
                 {pendingNow ? plural(pendingNow, "{n} action à traiter", "{n} actions à traiter") : t("Tout est traité")}
               </div>
               {done.length > 0 && (
@@ -268,7 +269,7 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer, apercu,
               <button
                 type="button"
                 onClick={() => select(items[0].id, true)}
-                className="h-10 shrink-0 rounded-full bg-field px-4 text-[14px] font-semibold text-foreground transition-colors hover:bg-rowhover max-sm:basis-full"
+                className="h-10 shrink-0 rounded-full bg-field px-4 text-[14px] font-medium text-foreground transition-colors hover:bg-rowhover max-sm:basis-full"
               >
                 {t("Tout parcourir")}
               </button>
@@ -278,17 +279,17 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer, apercu,
           {/* Actions par moment */}
           <div role="listbox" aria-label={t("Actions à traiter")} className="mt-5">
             {sections.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 rounded-[20px] bg-surface px-6 py-12 text-center">
+              <div className="flex flex-col items-center gap-3 rounded-[20px] border border-border bg-surface shadow-card px-6 py-12 text-center">
                 <IconTile tone="ok" size="lg">
                   <Check />
                 </IconTile>
-                <p className="text-[15px] font-semibold text-foreground">{t("Rien à traiter. Belle journée.")}</p>
+                <p className="text-[15px] font-medium text-foreground">{t("Rien à traiter. Belle journée.")}</p>
               </div>
             ) : (
               sections.map((s) => (
                 <section key={s.id} className="mb-4">
                   <div className="flex items-baseline justify-between gap-3 px-1 pb-1.5">
-                    <h2 className="text-[14px] font-semibold text-muted-foreground">{t(s.title)}</h2>
+                    <h2 className="text-[14px] font-medium text-muted-foreground">{t(s.title)}</h2>
                     <span className="shrink-0 text-[14px] tabular-nums text-muted-foreground">{sectionRight(s.from, s.to, s.items.length)}</span>
                   </div>
                   <div className="space-y-1">
@@ -305,7 +306,7 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer, apercu,
                           data-ct-id={it.id}
                           onClick={() => select(it.id, true)}
                           className={cn(
-                            "flex cursor-pointer items-center gap-3 rounded-[14px] px-3 py-2.5 transition-colors",
+                            "flex cursor-pointer items-center gap-3 rounded-[20px] px-3 py-2.5 transition-colors",
                             on ? "bg-primary/[0.06] ring-[1.5px] ring-primary" : "hover:bg-rowhover",
                           )}
                         >
@@ -315,14 +316,14 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer, apercu,
                           <div className="min-w-0 flex-1">
                             <div className="flex min-w-0 items-center gap-1.5">
                               {high && <span aria-label={t("Priorité haute")} title={t("Priorité haute")} className="h-2 w-2 shrink-0 rounded-full bg-priority" />}
-                              <span className="min-w-0 truncate text-[15px] font-semibold leading-snug text-foreground" title={label(it)}>{label(it)}</span>
+                              <span className="min-w-0 truncate text-[15px] font-medium leading-snug text-foreground" title={label(it)}>{label(it)}</span>
                             </div>
                             <div className="truncate text-[13px] leading-snug text-muted-foreground">{subLine(it)}</div>
                           </div>
                           {it.due && (
                             <div className="shrink-0 text-right">
-                              <div className="text-[15px] font-semibold leading-snug tabular-nums text-foreground">{fmtDay(it.due, locale)}</div>
-                              {sub && <div className={cn("text-[12.5px] font-semibold leading-snug tabular-nums", sub.tone ? TONE_TEXT[sub.tone] : "text-muted-foreground")}>{sub.text}</div>}
+                              <div className="text-[15px] font-medium leading-snug tabular-nums text-foreground">{fmtDay(it.due, locale)}</div>
+                              {sub && <div className={cn("text-[12.5px] font-medium leading-snug tabular-nums", sub.tone ? TONE_TEXT[sub.tone] : "text-muted-foreground")}>{sub.text}</div>}
                             </div>
                           )}
                           {/* Le verbe (ordinateur) ; sur téléphone, l'action est dans la feuille, sous le pouce. */}
@@ -335,7 +336,7 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer, apercu,
                             }}
                             disabled={busy && it.target.tab === "todo"}
                             className={cn(
-                              "hidden h-9 shrink-0 items-center rounded-full px-3.5 text-[13px] font-semibold transition-colors disabled:opacity-60 sm:inline-flex",
+                              "hidden h-9 shrink-0 items-center rounded-full px-3.5 text-[13px] font-medium transition-colors disabled:opacity-60 sm:inline-flex",
                               on ? "bg-primary text-primary-foreground hover:opacity-90" : "bg-field text-foreground hover:bg-rowhover",
                             )}
                           >
@@ -363,7 +364,7 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer, apercu,
                 {doneOpen && (
                   <ul className="mt-1 space-y-1 pl-1">
                     {done.map((d) => (
-                      <li key={d.id} className="flex items-center gap-3 rounded-[14px] px-2 py-1.5">
+                      <li key={d.id} className="flex items-center gap-3 rounded-[20px] px-2 py-1.5">
                         <IconTile tone="ok" size="sm">
                           <Check />
                         </IconTile>
@@ -400,7 +401,7 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer, apercu,
         {/* Détail : à droite sur grand écran */}
         {isLg && (
           <aside className="min-w-0">
-            <div className="sticky top-4 flex h-[calc(100dvh-9rem)] min-h-[440px] flex-col rounded-[22px] bg-surface p-5 shadow-sm">
+            <div className="sticky top-4 flex h-[calc(100dvh-9rem)] min-h-[440px] flex-col rounded-[20px] border border-border bg-surface p-5 shadow-card">
               {inspector ?? (
                 <div className="grid flex-1 place-items-center text-center text-[14px] text-muted-foreground">{t("Choisis une ligne pour voir le détail.")}</div>
               )}
@@ -419,7 +420,7 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer, apercu,
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[88dvh] w-full flex-col rounded-t-[22px] bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-7 sm:max-w-[480px] sm:rounded-[22px] sm:pt-5"
+              className="flex max-h-[88dvh] w-full flex-col rounded-t-[24px] bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-7 sm:max-w-[480px] sm:rounded-[24px] sm:pt-5"
             >
               {inspector}
             </div>
@@ -430,7 +431,7 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer, apercu,
   );
 }
 
-const secondaryBtn = "flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-field px-3 text-[14px] font-semibold text-foreground transition-colors hover:bg-rowhover disabled:opacity-60";
+const secondaryBtn = "flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-field px-3 text-[14px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-60";
 
 /** Le bouton à côté de « Demain » : son nom, son infobulle, la coche, son geste. */
 type Secondary = { label: string; title?: string; check?: boolean; onClick: () => void };
@@ -464,11 +465,11 @@ function Inspector({ it, title, kind, rows, verb, busy, onPrimary, secondary, on
             <X className="h-4 w-4" />
           </button>
         </div>
-        <h2 className="mt-3 text-[24px] font-bold leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]">{title}</h2>
-        <dl className="mt-5 divide-y divide-border overflow-hidden rounded-[16px] bg-panel">
+        <h2 className="mt-3 text-[24px] font-medium leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]">{title}</h2>
+        <dl className="mt-5 divide-y divide-border overflow-hidden rounded-[20px] bg-panel">
           {rows.map(([k, v]) => (
             <div key={k} className="flex items-center justify-between gap-3 px-4 py-3 text-[14px]">
-              <dt className="shrink-0 text-muted-foreground">{k}</dt>
+              <dt className="shrink-0 text-muted-foreground"><TitreChamp lecture>{k}</TitreChamp></dt>
               <dd className="min-w-0 truncate text-right font-medium tabular-nums text-foreground" title={typeof v === "string" ? v : undefined}>{v}</dd>
             </div>
           ))}
@@ -480,7 +481,7 @@ function Inspector({ it, title, kind, rows, verb, busy, onPrimary, secondary, on
             type="button"
             onClick={onPrimary}
             disabled={busy && it.target.tab === "todo"}
-            className="flex h-12 w-full items-center justify-center rounded-full bg-primary px-4 text-[15px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+            className="flex h-12 w-full items-center justify-center rounded-full bg-primary px-4 text-[15px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
           >
             {verb}
           </button>
@@ -526,7 +527,7 @@ function ContentSentForm({ busy, onSend, onCancel }: { busy: boolean; onSend: (e
       }}
     >
       <div className="flex items-center justify-between gap-3">
-        <span className="text-[15px] font-semibold text-foreground">{t("Comment l'as-tu envoyé ?")}</span>
+        <span className="text-[15px] font-medium text-foreground">{t("Comment l'as-tu envoyé ?")}</span>
         <button type="button" onClick={onCancel} className="-mr-2 h-11 shrink-0 rounded-full px-3 text-[14px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
           {t("Annuler")}
         </button>
@@ -546,7 +547,7 @@ function ContentSentForm({ busy, onSend, onCancel }: { busy: boolean; onSend: (e
         aria-label={t("Colle le lien WeTransfer ou Drive")}
         aria-invalid={bad || undefined}
         className={cn(
-          "h-12 w-full rounded-[14px] bg-field px-4 text-[16px] text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring",
+          "h-12 w-full rounded-[20px] bg-field px-4 text-[16px] text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring",
           bad && "ring-2 ring-wait",
         )}
       />
@@ -554,7 +555,7 @@ function ContentSentForm({ busy, onSend, onCancel }: { busy: boolean; onSend: (e
       <button
         type="submit"
         disabled={busy || !raw.trim()}
-        className="flex h-12 w-full items-center justify-center rounded-full bg-primary px-4 text-[15px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+        className="flex h-12 w-full items-center justify-center rounded-full bg-primary px-4 text-[15px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
       >
         {t("Envoyer")}
       </button>

@@ -1,9 +1,10 @@
 import { supabase } from "./supabase";
 import { getAppState } from "./appState";
-import { invoiceHT, type InvoiceDetailLike } from "./invoice";
+import { foreignAmountLabel, invoiceHT, type InvoiceDetailLike } from "./invoice";
 import { parseAmount } from "./money";
 import { collabIdMissing } from "./collabLinks";
-import type { ActivityRow, BrandCollab, BrandGift, BrandInvoice } from "./brandRecord";
+import type { ActivityRow, BrandGift } from "./brandRecord";
+import type { FicheCollab, FicheFacture } from "./ficheMarque";
 
 /*
  * Lectures de la fiche marque (logique pure : brandRecord.ts). Tout est lu une fois par
@@ -12,7 +13,9 @@ import type { ActivityRow, BrandCollab, BrandGift, BrandInvoice } from "./brandR
  * membre, `invoices` vaut null et la fiche n'affiche pas de chiffre d'affaires.
  */
 
-export type BrandData = { collabs: BrandCollab[]; invoices: BrandInvoice[] | null; gifting: BrandGift[] };
+/** `amountLabel` : montant dans sa devise, si elle n'est pas en euros. */
+export type BrandFacture = FicheFacture & { amountLabel?: string };
+export type BrandData = { collabs: FicheCollab[]; invoices: BrandFacture[] | null; gifting: BrandGift[] };
 
 async function isFounder(): Promise<boolean> {
   const { data } = await supabase.auth.getSession();
@@ -23,34 +26,37 @@ async function isFounder(): Promise<boolean> {
 }
 
 /** Montant HT de chaque facture (lignes du blob agence) : le CA s'affiche hors taxes. */
-async function withHT(list: BrandInvoice[]): Promise<BrandInvoice[]> {
+async function withHT(list: BrandFacture[]): Promise<BrandFacture[]> {
   const app = await getAppState().catch(() => null);
-  const details = (app?.invoiceDetails as Record<string, InvoiceDetailLike> | undefined) ?? {};
-  return list.map((iv) => ({ ...iv, ht: invoiceHT(parseAmount(iv.amount), details[iv.id]) }));
+  const details = (app?.invoiceDetails as Record<string, InvoiceDetailLike & { kind?: string }> | undefined) ?? {};
+  return list.map((iv) => {
+    const label = foreignAmountLabel(details[iv.id]);
+    return { ...iv, ht: invoiceHT(parseAmount(iv.amount), details[iv.id]), commission: details[iv.id]?.kind === "commission", ...(label ? { amountLabel: label } : {}) };
+  });
 }
 
-async function loadInvoices(): Promise<BrandInvoice[] | null> {
+async function loadInvoices(): Promise<BrandFacture[] | null> {
   const list = await loadInvoicesRaw();
   return list ? withHT(list) : null;
 }
 
-async function loadInvoicesRaw(): Promise<BrandInvoice[] | null> {
+async function loadInvoicesRaw(): Promise<BrandFacture[] | null> {
   if (!(await isFounder())) return null;
-  const withLink = await supabase.from("invoices").select("id,party,amount,status,date,collab_id");
-  if (!withLink.error) return (withLink.data as BrandInvoice[]) ?? [];
+  const withLink = await supabase.from("invoices").select("id,ref,party,creator,amount,status,date,created_at,collab_id");
+  if (!withLink.error) return (withLink.data as BrandFacture[]) ?? [];
   if (!collabIdMissing(withLink.error)) return null;
-  const plain = await supabase.from("invoices").select("id,party,amount,status,date");
-  return plain.error ? null : ((plain.data as BrandInvoice[]) ?? []);
+  const plain = await supabase.from("invoices").select("id,ref,party,creator,amount,status,date,created_at");
+  return plain.error ? null : ((plain.data as BrandFacture[]) ?? []);
 }
 
 export async function loadBrandData(): Promise<BrandData> {
   const [col, gif, invoices] = await Promise.all([
-    supabase.from("collabs").select("id,brand,creator,step,status,cachet,created_at"),
+    supabase.from("collabs").select("id,brand,creator,step,status,cachet,created_at,deliverables,brief_id"),
     supabase.from("gifting").select("id,brand,creator,product,value,received_on"),
     loadInvoices(),
   ]);
   return {
-    collabs: col.error ? [] : ((col.data as BrandCollab[]) ?? []),
+    collabs: col.error ? [] : ((col.data as FicheCollab[]) ?? []),
     invoices,
     gifting: gif.error ? [] : ((gif.data as BrandGift[]) ?? []),
   };

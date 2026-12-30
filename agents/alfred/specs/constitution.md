@@ -26,7 +26,7 @@ Le dépôt est public : aucun secret, aucun vrai nom, @, e-mail, numéro ou mont
 
 ## Contraintes
 
-- **Le tronc d'Alfred** (`agents/alfred/CLAUDE.md`) reste sous 40 000 caractères. Le détail va dans les fiches (`fiches/*.md`).
+- **Le tronc d'Alfred** (`agents/alfred/CLAUDE.md`) reste sous 37 000 caractères. Le détail va dans les fiches (`fiches/*.md`).
 - **Les textes pour les destinataires** suivent `REDACTION.md` : pas de tiret long, rien qui trahisse l'IA, et toujours « créateurs », jamais « créatrices ».
 - **Le serveur** : les droits sont vérifiés dans la base (fonctions SQL), jamais seulement dans le code d'Alfred. Le bot TTP Validation n'accepte que les touchers de Marc, dans son groupe.
 - **Chaque règle pure a son test** (vitest) : boutons, lecture WhatsApp, validation.

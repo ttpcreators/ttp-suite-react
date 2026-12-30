@@ -14,6 +14,7 @@ import { useAppState, type AppState } from "@/lib/appState";
 import { useCreators } from "@/lib/useCreators";
 import { fmtDay } from "@/lib/dates";
 import { cn, titleCase } from "@/lib/utils";
+import { TONE_SOFT } from "@/lib/statusTone";
 import { openLater } from "@/lib/openLater";
 import { requestIntent } from "@/lib/openIntent";
 import { pdfText } from "@/lib/pdfText";
@@ -42,6 +43,118 @@ const EMPTY_DRAFT: Draft = { id: null, creator: "", brand: "", scope: "", compet
 type AppContract = { id: string; ts: number; ctType: string; ctName: string; brand: string; ref: string; status?: string; form?: { exclScope?: string; excl?: boolean; duration?: string; deliverables?: string; value?: string; rights?: string; rightsDuration?: string } };
 
 const STATE_LABEL: Record<ExcluState, string> = { en_cours: "En cours", a_venir: "À venir", terminee: "Terminée" };
+/** Concurrents montrés avant « + N autres ». */
+const CONCURRENTS_MONTRES = 12;
+
+const initiales = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((m) => m[0]?.toUpperCase() ?? "").join("") || "?";
+
+/** « Montant : Article 6 … » → libellé en avant, texte en gris (2 lignes, la suite au toucher). */
+function PointCle({ texte }: { texte: string }) {
+  const [ouvert, setOuvert] = useState(false);
+  const m = texte.match(/^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’ -]{1,22})\s?:\s?(.+)$/s);
+  const [label, corps] = m ? [m[1].trim(), m[2].trim()] : [null, texte];
+  return (
+    <li>
+      <button type="button" onClick={() => setOuvert((v) => !v)} className="w-full text-left">
+        {label && <span className="block text-[13px] font-medium text-foreground">{label}</span>}
+        <span className={cn("block text-[13px] leading-snug text-muted-foreground", !ouvert && "line-clamp-2")}>{corps}</span>
+      </button>
+    </li>
+  );
+}
+
+/**
+ * Une exclusivité (refaite le 22/12/2026, Marc : « faut que ce soit plus beau ») : en-tête avec
+ * initiales, état et temps restant sur une barre ; concurrents repliés ; points clés lisibles.
+ */
+function CarteExclu({ e, today, onEdit, onDelete, onPdf }: { e: Exclusivite; today: string; onEdit: () => void; onDelete: () => void; onPdf: (path: string) => void }) {
+  const [tousConcurrents, setTousConcurrents] = useState(false);
+  const st = excluState(e, today);
+  const left = daysLeft(e, today);
+  const debut = Date.parse(e.start);
+  const fin = e.end ? Date.parse(e.end) : NaN;
+  const auj = Date.parse(today);
+  const avance = st === "en_cours" && Number.isFinite(debut) && Number.isFinite(fin) && fin > debut ? Math.min(1, Math.max(0, (auj - debut) / (fin - debut))) : null;
+  const bientot = st === "en_cours" && left !== null && left <= 14;
+  const concurrents = tousConcurrents ? e.competitors : e.competitors.slice(0, CONCURRENTS_MONTRES);
+  const reste = e.competitors.length - concurrents.length;
+  return (
+    <article className={cn("overflow-hidden rounded-[20px] border border-border bg-surface shadow-card", st === "terminee" && "opacity-70")}>
+      <div className="flex items-start gap-3 p-4 sm:p-5">
+        <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-field text-[13px] font-medium text-muted-foreground">{initiales(e.creator || "?")}</span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h4 className="min-w-0 truncate text-[16px] font-medium text-foreground">
+              {titleCase(e.creator)} <span className="text-faint">×</span> {e.brand}
+            </h4>
+            <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-medium", st === "en_cours" ? (bientot ? TONE_SOFT.late : TONE_SOFT.ok) : st === "a_venir" ? TONE_SOFT.progress : "bg-field text-muted-foreground")}>
+              {STATE_LABEL[st]}
+            </span>
+          </div>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">
+            {fmtDay(e.start)} → {e.end ? fmtDay(e.end) : "sans fin connue"}
+            {e.scope ? <> · <span className="text-foreground/80">{e.scope}</span></> : null}
+          </p>
+        </div>
+        <div className="-mr-2 -mt-1 flex shrink-0 items-center">
+          <button type="button" onClick={onEdit} title="Modifier" aria-label="Modifier" className="grid h-10 w-10 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground">
+            <Pencil className="h-4 w-4" />
+          </button>
+          <DeleteButton onClick={onDelete} />
+        </div>
+      </div>
+
+      {avance !== null && (
+        <div className="-mt-1 flex items-center gap-3 px-4 pb-4 sm:px-5">
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-field">
+            <div className={cn("h-full rounded-full", bientot ? "bg-late" : "bg-primary")} style={{ width: `${Math.round(avance * 100)}%` }} />
+          </div>
+          <span className={cn("shrink-0 text-[12.5px] font-medium tabular-nums", bientot ? "text-late" : "text-muted-foreground")}>
+            {left === 0 ? "Dernier jour" : `${left} j restant${(left ?? 0) > 1 ? "s" : ""}`}
+          </span>
+        </div>
+      )}
+
+      {e.competitors.length > 0 && (
+        <div className="border-t border-border px-4 py-3.5 sm:px-5">
+          <div className="mb-2 text-[12.5px] text-muted-foreground">Marques concurrentes · {e.competitors.length}</div>
+          <div className="flex flex-wrap gap-1.5">
+            {concurrents.map((c) => (
+              <span key={c} className="rounded-[10px] border border-border bg-surface px-2.5 py-1 text-[12.5px] text-foreground">{c}</span>
+            ))}
+            {reste > 0 && (
+              <button type="button" onClick={() => setTousConcurrents(true)} className="rounded-[10px] bg-field px-2.5 py-1 text-[12.5px] font-medium text-primary transition-colors hover:bg-rowhover">
+                + {reste} autre{reste > 1 ? "s" : ""}
+              </button>
+            )}
+            {tousConcurrents && e.competitors.length > CONCURRENTS_MONTRES && (
+              <button type="button" onClick={() => setTousConcurrents(false)} className="rounded-[10px] px-2.5 py-1 text-[12.5px] text-muted-foreground hover:text-foreground">
+                Réduire
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {e.points.length > 0 && (
+        <div className="border-t border-border px-4 py-3.5 sm:px-5">
+          <div className="mb-2 text-[12.5px] text-muted-foreground">Points clés</div>
+          <ul className="flex flex-col gap-2.5">
+            {e.points.map((p, i) => <PointCle key={i} texte={p} />)}
+          </ul>
+        </div>
+      )}
+
+      {e.docPath && (
+        <div className="border-t border-border px-4 py-3 sm:px-5">
+          <button type="button" onClick={() => onPdf(e.docPath as string)} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-[13px] font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-colors hover:bg-rowhover">
+            <FileText className="h-4 w-4 text-muted-foreground" /> Voir le contrat
+          </button>
+        </div>
+      )}
+    </article>
+  );
+}
 const uid = () => `ex${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const splitList = (s: string) => s.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
 
@@ -90,7 +203,7 @@ export function Exclusivites() {
   const fromContracts = useMemo(() => {
     const tracked = new Set(list.map((e) => e.contractRef).filter(Boolean));
     return (contracts ?? [])
-      .filter((c) => c.ctType !== "repr" && c.ref && !tracked.has(c.ref) && c.status !== "changes")
+      .filter((c) => c.ctType !== "repr" && c.ctType !== "apporteur" && c.ref && !tracked.has(c.ref) && c.status !== "changes")
       .map((c) => ({ c, d: fromAppContract(c, durationToMonths(c.form?.duration ?? "")) }))
       .filter((x): x is { c: AppContract; d: NonNullable<typeof x.d> } => !!x.d && excluState(x.d, today) !== "terminee");
   }, [contracts, list, today]);
@@ -105,7 +218,7 @@ export function Exclusivites() {
     // La phrase lue dit le contraire (« licence non exclusive », « exclusivement ») : on le dit avant.
     if (!sur && e.quote?.trim() && phraseDouteuse(e.quote, e.brand)) return setDoute({ quote: e.quote, suite: () => void confirm(e, true) });
     if (await persist([{ ...e, pending: false }])) {
-      toast(e.competitors.length ? `Exclusivité ${e.brand} confirmée ✓` : `Exclusivité ${e.brand} confirmée ✓ · sans concurrents, elle sera « à vérifier » pour les autres marques`);
+      toast(e.competitors.length ? `Exclusivité ${e.brand} confirmée` : `Exclusivité ${e.brand} confirmée · sans concurrents, elle sera « à vérifier » pour les autres marques`);
     }
   };
   const openMail = (m: NonNullable<Exclusivite["mail"]>) => {
@@ -163,7 +276,7 @@ export function Exclusivites() {
       ...(prev?.mail ? { mail: prev.mail } : {}),
     };
     if (await persist([row])) {
-      toast(`${prev?.pending ? "Exclusivité confirmée ✓" : prev ? "Exclusivité enregistrée ✓" : "Exclusivité suivie ✓"}${row.competitors.length ? "" : " · sans concurrents, elle sera « à vérifier » pour les autres marques"}`);
+      toast(`${prev?.pending ? "Exclusivité confirmée" : prev ? "Exclusivité enregistrée" : "Exclusivité suivie"}${row.competitors.length ? "" : " · sans concurrents, elle sera « à vérifier » pour les autres marques"}`);
       setFormOpen(false);
       // Le contrat PDF rejoint Documents (agence + espace de la créatrice).
       if (!(await fileContractDoc(row))) toast("Le contrat n'a pas pu être rangé dans Documents, réessaie");
@@ -172,7 +285,7 @@ export function Exclusivites() {
 
   const follow = async (c: AppContract, d: Omit<Exclusivite, "id" | "createdAt">) => {
     if (await persist([{ ...d, id: uid(), createdAt: Date.now() }])) {
-      toast(`Exclusivité ${c.brand} suivie ✓`);
+      toast(`Exclusivité ${c.brand} suivie`);
       if (!(await fileContractDoc(d))) toast("Le contrat n'a pas pu être rangé dans Documents, réessaie");
     }
   };
@@ -222,51 +335,14 @@ export function Exclusivites() {
     if (await persist([], [e.id])) toast("Exclusivité retirée");
   };
 
-  const card = (e: Exclusivite) => {
-    const st = excluState(e, today);
-    const left = daysLeft(e, today);
-    return (
-      <div key={e.id} className={cn("flex flex-col gap-3 rounded-[22px] bg-surface p-4 sm:p-5", st === "terminee" && "opacity-70")}>
-        <div className="flex items-start gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="truncate text-[15px] font-semibold text-foreground">{titleCase(e.creator)} × {e.brand}</span>
-              <span className={cn("rounded-full px-2 py-0.5 text-[11.5px] font-medium", st === "en_cours" ? "bg-wait-soft text-wait" : "bg-field text-muted-foreground")}>
-                {STATE_LABEL[st]}{st === "en_cours" && left !== null ? ` · ${left} j` : ""}
-              </span>
-            </div>
-            <div className="mt-1 text-[12.5px] text-muted-foreground">
-              {fmtDay(e.start)} → {e.end ? fmtDay(e.end) : "sans fin connue"}{e.scope ? ` · ${e.scope}` : ""}
-            </div>
-          </div>
-          <button type="button" onClick={() => openEdit(e)} title="Modifier" aria-label="Modifier" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground">
-            <Pencil className="h-4 w-4" />
-          </button>
-          <DeleteButton onClick={() => setConfirmDel(e)} />
-        </div>
-        {e.competitors.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {e.competitors.map((c) => <span key={c} className="rounded-full bg-field px-2.5 py-1 text-[12px] font-medium text-foreground">{c}</span>)}
-          </div>
-        )}
-        {e.points.length > 0 && (
-          <ul className="flex flex-col gap-1 rounded-[14px] bg-panel px-3.5 py-2.5 text-[13px] text-muted-foreground">
-            {e.points.map((p, i) => <li key={i} className="leading-snug">{p}</li>)}
-          </ul>
-        )}
-        {e.docPath && (
-          <button type="button" onClick={() => openPdf(e.docPath as string)} className="flex w-fit items-center gap-1.5 text-[12.5px] font-medium text-primary hover:underline">
-            <FileText className="h-3.5 w-3.5" /> Voir le contrat
-          </button>
-        )}
-      </div>
-    );
-  };
+  const card = (e: Exclusivite) => (
+    <CarteExclu key={e.id} e={e} today={today} onEdit={() => openEdit(e)} onDelete={() => setConfirmDel(e)} onPdf={openPdf} />
+  );
 
   const section = (title: string, items: Exclusivite[]) =>
     items.length > 0 && (
-      <section className="flex flex-col gap-2.5">
-        <h3 className="px-1 text-[13px] font-semibold text-muted-foreground">{title} · {items.length}</h3>
+      <section className="flex flex-col gap-3">
+        <h3 className="px-1 text-[13px] font-medium text-muted-foreground">{title} · {items.length}</h3>
         {items.map(card)}
       </section>
     );
@@ -276,7 +352,7 @@ export function Exclusivites() {
       <PageHeaderRow>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <ShieldAlert className="h-4 w-4 text-faint" />
-          <span className="font-semibold text-foreground">{groups.en_cours.length}</span>
+          <span className="font-medium text-foreground">{groups.en_cours.length}</span>
           <span>en cours</span>
         </div>
         <div className="flex items-center gap-2">
@@ -286,7 +362,7 @@ export function Exclusivites() {
             type="button"
             onClick={() => fileRef.current?.click()}
             disabled={reading}
-            className="ios-phone-hide flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50"
+            className="ios-phone-hide flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50"
           >
             {reading ? <Spin size={14} /> : <FileText className="h-3.5 w-3.5" />} <span>{reading ? "Lecture…" : "Lire un contrat"}</span>
           </button>
@@ -295,7 +371,7 @@ export function Exclusivites() {
       </PageHeaderRow>
 
       {/* Vérifier une marque avant de proposer un créateur */}
-      <label className="flex items-center gap-2 rounded-[16px] bg-surface px-4 py-1.5 ring-1 ring-transparent focus-within:ring-primary/40">
+      <label className="flex items-center gap-2 rounded-[16px] border border-border bg-surface px-4 py-1.5 shadow-card ring-1 ring-transparent focus-within:ring-primary/40">
         <Search className="h-4 w-4 shrink-0 text-faint" />
         <input
           value={check}
@@ -306,7 +382,7 @@ export function Exclusivites() {
         />
       </label>
       {checkResult && (
-        <div className={cn("flex flex-col gap-1 rounded-[16px] px-4 py-3 text-[13px]", checkResult.bloques.length || checkResult.aVerifier.length ? "bg-wait-soft text-wait" : "bg-panel text-muted-foreground")}>
+        <div className={cn("flex flex-col gap-1 rounded-[20px] px-4 py-3 text-[13px]", checkResult.bloques.length || checkResult.aVerifier.length ? "bg-wait-soft text-wait" : "bg-panel text-muted-foreground")}>
           {checkResult.bloques.length > 0 && <span>Ne pas proposer : {checkResult.bloques.join(", ")}</span>}
           {checkResult.aVerifier.length > 0 && <span>À vérifier avant : {checkResult.aVerifier.join(", ")}</span>}
           {!checkResult.bloques.length && !checkResult.aVerifier.length && <span>Aucun créateur en exclusivité contre {check.trim()}.</span>}
@@ -315,7 +391,7 @@ export function Exclusivites() {
 
       <InlineForm open={formOpen} title={draft.id ? "Modifier l'exclusivité" : "Nouvelle exclusivité"} onClose={() => setFormOpen(false)} onSubmit={() => submit()} submitLabel={draft.id ? "Enregistrer" : "Suivre"}>
         {draft.quote && (
-          <p className="rounded-[14px] bg-panel px-3.5 py-2.5 text-[12.5px] leading-snug text-muted-foreground sm:basis-full">
+          <p className="rounded-[20px] bg-panel px-3.5 py-2.5 text-[12.5px] leading-snug text-muted-foreground sm:basis-full">
             Lu dans le contrat : « {draft.quote} »
           </p>
         )}
@@ -330,17 +406,17 @@ export function Exclusivites() {
 
       {toConfirm.length > 0 && (
         <section className="flex flex-col gap-2.5">
-          <h3 className="flex items-center gap-1.5 px-1 text-[13px] font-semibold text-muted-foreground">
+          <h3 className="flex items-center gap-1.5 px-1 text-[13px] font-medium text-muted-foreground">
             À vérifier · {toConfirm.length}
             <HelpTip title="À vérifier">
-              <p>Lues toutes seules dans des contrats reçus par mail, jamais confirmées : souvent une erreur de lecture (licence non exclusive, « exclusivement »…).</p>
-              <p>En attendant, l'app et Claude les signalent « à vérifier » avant de proposer le créateur, sans le bloquer. Ouvre le contrat, puis confirme ou écarte.</p>
+              <p>Lues toutes seules dans tes contrats. Elles sont souvent fausses.</p>
+              <p>Ouvre le contrat, puis confirme ou écarte.</p>
             </HelpTip>
           </h3>
           {toConfirm.map((e) => (
-            <div key={e.id} className="flex flex-col gap-3 rounded-2xl border border-dashed border-border bg-surface p-4 sm:p-5">
+            <div key={e.id} className="flex flex-col gap-3 rounded-[20px] border border-dashed border-border bg-surface p-4 sm:p-5">
               <div className="min-w-0">
-                <div className="truncate text-[15px] font-semibold text-foreground">
+                <div className="truncate text-[16px] font-medium text-foreground">
                   {e.creator ? titleCase(e.creator) : "Créateur à préciser"} × {e.brand || "marque à préciser"}
                 </div>
                 <div className="mt-1 text-[12.5px] text-muted-foreground">
@@ -348,7 +424,7 @@ export function Exclusivites() {
                   {e.competitors.length > 0 ? ` · ${e.competitors.join(", ")}` : ""}
                 </div>
               </div>
-              {e.quote && <p className="rounded-[14px] bg-panel px-3.5 py-2.5 text-[12.5px] leading-snug text-muted-foreground">« {e.quote} »</p>}
+              {e.quote && <p className="rounded-[20px] bg-panel px-3.5 py-2.5 text-[12.5px] leading-snug text-muted-foreground">« {e.quote} »</p>}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 {e.mail && (
                   <button type="button" onClick={() => openMail(e.mail!)} className="flex items-center gap-1.5 text-[12.5px] font-medium text-primary hover:underline">
@@ -361,13 +437,13 @@ export function Exclusivites() {
                   </button>
                 )}
                 <span className="flex-1" />
-                <button type="button" onClick={() => setConfirmDel(e)} className="h-9 rounded-full px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+                <button type="button" onClick={() => setConfirmDel(e)} className="h-9 rounded-lg px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
                   Écarter
                 </button>
-                <button type="button" onClick={() => openEdit(e)} className="h-9 rounded-full border border-border bg-surface px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover">
+                <button type="button" onClick={() => openEdit(e)} className="h-9 rounded-lg border border-border bg-surface px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover">
                   Modifier
                 </button>
-                <button type="button" onClick={() => void confirm(e)} className="h-9 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90">
+                <button type="button" onClick={() => void confirm(e)} className="h-9 rounded-lg bg-primary px-4 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
                   Confirmer
                 </button>
               </div>
@@ -378,14 +454,14 @@ export function Exclusivites() {
 
       {fromContracts.length > 0 && (
         <section className="flex flex-col gap-2.5">
-          <h3 className="px-1 text-[13px] font-semibold text-muted-foreground">Dans tes contrats · {fromContracts.length}</h3>
+          <h3 className="px-1 text-[13px] font-medium text-muted-foreground">Dans tes contrats · {fromContracts.length}</h3>
           {fromContracts.map(({ c, d }) => (
-            <div key={c.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-border bg-surface px-4 py-3">
+            <div key={c.id} className="flex flex-wrap items-center gap-3 rounded-[20px] border border-dashed border-border bg-surface px-4 py-3">
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[14px] font-semibold text-foreground">{titleCase(c.ctName)} × {c.brand}</div>
+                <div className="truncate text-[14px] font-medium text-foreground">{titleCase(c.ctName)} × {c.brand}</div>
                 <div className="text-[12px] text-muted-foreground">{d.scope} · {fmtDay(d.start)} → {d.end ? fmtDay(d.end) : "durée du contrat"}</div>
               </div>
-              <button type="button" onClick={() => void follow(c, d)} className="h-10 shrink-0 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90">
+              <button type="button" onClick={() => void follow(c, d)} className="h-10 shrink-0 rounded-lg bg-primary px-4 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
                 Suivre
               </button>
             </div>
@@ -396,7 +472,7 @@ export function Exclusivites() {
       {loading && !list.length ? (
         <div className="flex justify-center py-10"><Spin size={18} /></div>
       ) : list.length === toConfirm.length && !toConfirm.length ? (
-        <div className="rounded-[22px] bg-surface p-8 text-center text-sm text-muted-foreground">Aucune exclusivité suivie.</div>
+        <div className="rounded-[20px] border border-border bg-surface p-8 text-center text-sm text-muted-foreground shadow-card">Aucune exclusivité suivie.</div>
       ) : (
         <>
           {section("En cours", groups.en_cours)}
@@ -423,7 +499,7 @@ export function Exclusivites() {
       {doute && (
         <ConfirmDialog
           title="La phrase lue ne prouve pas l'exclusivité"
-          message={`« ${doute.quote} » : cette phrase ne parle pas d'une exclusivité du créateur (licence non exclusive, « exclusivement » au sens de « seulement »…). Confirme seulement si le contrat en prévoit vraiment une ailleurs.`}
+          message={`« ${doute.quote} » : cette phrase ne parle pas d'exclusivité. Confirme seulement si le contrat en prévoit vraiment une.`}
           confirmLabel="Confirmer"
           onConfirm={() => {
             const { suite } = doute;

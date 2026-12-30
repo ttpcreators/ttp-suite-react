@@ -130,7 +130,7 @@ Deno.serve(async (req: Request) => {
         url: deepLinkUrl({ open: "cs-tab", tab: "accueil" }),
         tag: `ttp-vendredi-${carte.du}`,
         lang,
-      }, { capitalize: true }));
+      }, { capitalize: true }), { secours: false }); // un résumé : son mail du soir a déjà dit chaque nouvelle
       createurs++;
       envoyes += r.sent;
     }

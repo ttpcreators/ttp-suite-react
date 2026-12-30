@@ -43,6 +43,14 @@ export const TABLES_SAUVEES: readonly TableSauvee[] = [
   pub("creator_mail_threads", { cle: ["creator", "thread_id"] }),
   pub("email_sequences"), pub("sequence_enrollments"), pub("email_activity"), pub("mail_reply_drafts"),
   pub("envoi_file"), pub("ne_plus_contacter"),
+  // Favoris des contacts (2026-12-21) : qui a mis quel contact en favori, type et note
+  pub("contact_favoris"),
+  // Pages de vente par marque (2026-12-28) : les pages, leur suivi et le dossier de vente des créateurs
+  pub("propositions"), pub("propositions_suivi"), pub("fiches_vente", { cle: ["creator_id"] }),
+  // Mémoire de travail des sessions Claude (2026-12-17) : règles de l'agence, DM à envoyer
+  pub("regles_agence"), pub("dm_a_envoyer"),
+  // Accès freelance (2026-12-20) : qui suit quels créateurs, brouillons, journal
+  pub("freelance_createurs", { cle: ["user_id", "creator"] }), pub("freelance_brouillons"), pub("freelance_journal"),
   // Instagram, TikTok, YouTube : conversations, publications prévues, tris de l'agence
   pub("ig_threads"), pub("ig_messages"), pub("ig_planned"), pub("ig_profile_history", { cle: ["username", "d"] }),
   pub("ig_rivals", { cle: ["username"] }),
@@ -71,14 +79,16 @@ export type RaisonExclusion = keyof typeof RAISONS_EXCLUSION;
 /** Tables exclues exprès (« schéma.table » hors du schéma public). */
 export const TABLES_EXCLUES: Readonly<Record<string, RaisonExclusion>> = {
   google_tokens: "jetons", ig_accounts: "jetons", tt_accounts: "jetons", yt_accounts: "jetons",
-  creator_mail_boxes: "jetons", mcp_tokens: "jetons", mcp_codes: "jetons", mcp_clients: "jetons",
+  creator_mail_boxes: "jetons", mcp_tokens: "jetons", liens_courts: "jetons", mcp_codes: "jetons", mcp_clients: "jetons",
   mcp_grants: "jetons", push_subscriptions: "jetons", sync_state: "jetons",
   ig_quota: "technique", yt_quota: "technique", ig_sync_state: "technique", nav_seen: "technique", today_marks: "technique",
   activity_events: "technique",
-  error_log: "journaux", mcp_log: "journaux", agency_activity: "journaux", ig_connexions: "journaux",
+  error_log: "journaux", mcp_log: "journaux", agency_activity: "journaux", todo_designations: "journaux", ig_connexions: "journaux",
   rdv_journal: "journaux", "agent.journal": "journaux", "agent.evenements": "journaux", "agent.cockpits": "journaux",
   "agent.alertes_telegram": "journaux", rappels_createurs: "journaux",
+  nouvelles_createurs: "journaux", mails_du_soir: "journaux",
   mediakit_ouvertures: "technique",
+  signatures: "jetons",
   module_rows: "reglages",
   app_state_backups: "copies", ig_radar_sauvegarde_20261125: "copies",
   // Choix soumis à Marc (27/11) : pas un simple cache, c'est aussi la base de créateurs.
@@ -87,6 +97,8 @@ export const TABLES_EXCLUES: Readonly<Record<string, RaisonExclusion>> = {
   public_mediakit: "vues", public_agency_mediakit: "vues", public_roster: "vues", public_creator_lists: "vues",
   // Copie des fichiers de l'iMac d'Alfred (lot 4), renvoyée toute seule à son passage suivant.
   "agent.rappels": "technique",
+  // Le registre de la copie des fichiers : les fichiers sont dans Drive, il se refait tout seul.
+  fichiers_copies: "copies",
 };
 
 /** Nom affiché : « contacts », « agent.lecons ». */
@@ -175,6 +187,7 @@ export function texteExclusions(): string {
     if (tables?.length) lignes.push(`- ${RAISONS_EXCLUSION[r]} : ${[...tables].sort().join(", ")}.`);
   }
   for (const t of TABLES_SAUVEES) if (t.note) lignes.push(`- ${fichierCsv(t)} : ${t.note}.`);
-  lignes.push("- les fichiers déposés dans l'app (Storage : documents, captures, photos) et les comptes de connexion (profiles.csv dit seulement qui a quel rôle).");
+  lignes.push("- les fichiers eux-mêmes (contrats, factures, captures) : copiés chaque nuit dans Google Drive, « TTP Suite · Fichiers », sauf les vidéos et les photos de profil.");
+  lignes.push("- les comptes de connexion (profiles.csv dit seulement qui a quel rôle).");
   return lignes.join("\r\n");
 }

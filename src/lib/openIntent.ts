@@ -6,11 +6,19 @@ import { useEffect, useRef } from "react";
  * d'une collab bloquée, fil de mail d'une notification (« mail:open », données
  * `{"thread","box"}` en JSON), conversation Instagram (« dm:open », id du fil), « Créer le brief »
  * d'une collab (« brief:new », `{"collabId","brand","creator"}` en JSON), modifier un brief (« brief:open », son id), fiche d'une facture
- * (« facture:open », id de la facture : lien du contrôle sur un brouillon échu). On pose l'intention (avec, au besoin, l'id visé), puis on
+ * (« facture:open », id de la facture : lien du contrôle sur un brouillon échu), fiche d'une marque
+ * (« contacts:marque », son nom), page de vente (« page-vente:open », son id) ou celle d'une négociation
+ * (« page-vente:deal », id du prospect : ouverte, ou à créer). On pose l'intention (avec, au besoin, l'id visé), puis on
  * navigue : la page la consomme à son montage, ou tout de suite si elle est déjà montée
  * (onglets gardés en vie). Une intention ne sert qu'une fois.
  */
-export type OpenIntent = "todo:new" | "todo:open" | "cs-todo:open" | "collab:new" | "collab:open" | "collab:recap" | "mail:open" | "collabs:tab" | "cs-missions:tab" | "dm:open" | "brief:new" | "brief:open" | "facture:open" | "contacts:chercher";
+export type OpenIntent = "todo:new" | "todo:open" | "cs-todo:open" | "collab:new" | "collab:open" | "collab:recap" | "mail:open" | "collabs:tab" | "cs-missions:tab" | "dm:open" | "brief:new" | "brief:open" | "facture:open" | "contacts:chercher" | "contacts:marque" | "proposition:open" | "page-vente:open" | "page-vente:deal"
+  // Le « + » de la barre du bas (téléphone) : ouvre le formulaire vide de la page.
+  | "todo:qui" | "agents:valider" | "nouvelles:donner" | "mail:new" | "contact:new" | "event:new" | "roster:new"
+  // Un rendez-vous précis (widget de l'iPhone) : l'agenda se place sur son jour et ouvre sa fiche.
+  | "event:open"
+  // Notification touchée : la page montre cet objet (src/lib/viser.ts).
+  | "idea:voir" | "brief:voir" | "document:voir" | "gift:voir" | "prospect:voir" | "contact:voir" | "mail:createur";
 
 const EVENT = "ttp-intent";
 let pending: OpenIntent | null = null;

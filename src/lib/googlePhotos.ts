@@ -4,17 +4,23 @@ import { supabase } from "./supabase";
  * Photo de profil Google d'un correspondant (fonction mail-photos : « Autres contacts »
  * des boîtes partnerships@ et talent@). Les adresses demandées au même moment partent
  * ensemble (une requête par paquet de 100) ; réponses gardées 3 jours sur l'appareil
- * (« rien » : 1 jour, et seulement si les deux boîtes ont répondu : tant qu'un droit
- * Google manque, un « rien » n'est pas retenu). Hors agence, fonction absente ou droit Google manquant → null,
- * sans erreur : l'avatar passe à la source suivante (Gravatar, logo, initiale).
+ * (« rien » : 1 jour, et seulement s'il est sûr). Hors agence, fonction absente ou droit Google
+ * manquant → pas de photo, sans erreur : l'avatar passe à la source suivante (Gravatar, logo, initiale).
+ *
+ * `sur` : la réponse peut être retenue. Faux tant que la fonction en ligne est l'ancienne, qui ne
+ * demandait pas les photos de profil (elle ne renvoie pas `profils`), qu'une boîte n'a pas répondu ou
+ * que le réseau a manqué : l'app redemandera à la prochaine visite.
  */
-const STORE = "ttp:google-photos:v2"; // v2 : oublie les « rien » gardés avant les droits Google
+export type PhotoGoogle = { url: string | null; sur: boolean };
+const STORE = "ttp:google-photos:v3"; // v3 : oublie les « rien » d'avant les photos de profil (30/12/2026)
+const ANCIENS = ["ttp:google-photos:v2"];
 const DAY = 86_400_000;
 type Stored = Record<string, [string, number]>;
-const memory = new Map<string, string | null>();
-let pending = new Map<string, ((url: string | null) => void)[]>();
+const memory = new Map<string, PhotoGoogle>();
+let pending = new Map<string, ((p: PhotoGoogle) => void)[]>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let disabled = false; // fonction absente ou pas agence : on n'insiste pas pendant la visite
+let refuse = false; // pas agence (401) : il n'y aura jamais de photo ici, « rien » est sûr
 
 function read(): Stored {
   try {
@@ -31,9 +37,15 @@ function save(results: Record<string, string | null>) {
     const keys = Object.keys(s);
     if (keys.length > 1500) for (const k of keys.slice(0, keys.length - 1500)) delete s[k];
     localStorage.setItem(STORE, JSON.stringify(s));
+    for (const k of ANCIENS) localStorage.removeItem(k);
   } catch {
     /* stockage indisponible */
   }
+}
+
+/** Un « rien » de cette réponse est-il sûr ? (nouvelle fonction, et les deux boîtes lues) */
+export function reponseSure(res: { boxes?: Record<string, string>; profils?: boolean }): boolean {
+  return res.profils === true && Object.values(res.boxes ?? {}).every((st) => st === "ok" || st === "non_configure");
 }
 
 async function flush() {
@@ -48,11 +60,13 @@ async function flush() {
     if (!disabled) {
       try {
         const { data, error } = await supabase.functions.invoke("mail-photos", { body: { emails: part } });
-        if (error) disabled = true;
-        else {
-          const res = (data ?? {}) as { photos?: Record<string, string>; boxes?: Record<string, string> };
+        if (error) {
+          disabled = true;
+          refuse = (error as { context?: { status?: number } }).context?.status === 401;
+        } else {
+          const res = (data ?? {}) as { photos?: Record<string, string>; boxes?: Record<string, string>; profils?: boolean };
           photos = res.photos ?? {};
-          complete = Object.values(res.boxes ?? {}).every((st) => st === "ok" || st === "non_configure");
+          complete = reponseSure(res);
         }
       } catch {
         disabled = true;
@@ -62,21 +76,24 @@ async function flush() {
     for (const e of part) {
       const url = photos[e] ?? null;
       results[e] = url;
-      memory.set(e, url);
-      for (const fn of batch.get(e) ?? []) fn(url);
+      const p = { url, sur: !!url || complete || refuse };
+      memory.set(e, p);
+      for (const fn of batch.get(e) ?? []) fn(p);
     }
     if (!disabled) save(complete ? results : Object.fromEntries(Object.entries(results).filter(([, url]) => url)));
   }
 }
 
-export function googlePhoto(email: string): Promise<string | null> {
+export function googlePhoto(email: string): Promise<PhotoGoogle> {
   const e = email.trim().toLowerCase();
-  if (!e || disabled) return Promise.resolve(null);
-  if (memory.has(e)) return Promise.resolve(memory.get(e) ?? null);
+  const connue = memory.get(e);
+  if (connue) return Promise.resolve(connue);
+  if (!e || disabled) return Promise.resolve({ url: null, sur: !e || refuse });
   const hit = read()[e];
   if (hit && Date.now() - hit[1] < (hit[0] ? 3 : 1) * DAY) {
-    memory.set(e, hit[0] || null);
-    return Promise.resolve(hit[0] || null);
+    const p = { url: hit[0] || null, sur: true };
+    memory.set(e, p);
+    return Promise.resolve(p);
   }
   return new Promise((resolve) => {
     const list = pending.get(e) ?? [];

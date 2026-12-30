@@ -111,8 +111,10 @@ export function mimeMessage(o: {
   from: string; to: string[]; subject: string; html: string;
   attachments?: { filename: string; mimeType: string; bytes: Uint8Array }[];
   boundary?: string;
+  /** En-têtes en plus, écrits dans le code seulement (jamais une valeur venue de l'extérieur). */
+  entetes?: Record<string, string>;
 }): string {
-  const head = [`From: ${o.from}`, `To: ${o.to.join(", ")}`, `Subject: ${encHeader(o.subject)}`, "MIME-Version: 1.0"];
+  const head = [`From: ${o.from}`, `To: ${o.to.join(", ")}`, `Subject: ${encHeader(o.subject)}`, ...Object.entries(o.entetes ?? {}).map(([k, v]) => `${k}: ${v}`), "MIME-Version: 1.0"];
   const body = lines76(b64Utf8(o.html));
   const files = o.attachments ?? [];
   if (!files.length) return [...head, 'Content-Type: text/html; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", body].join("\r\n");

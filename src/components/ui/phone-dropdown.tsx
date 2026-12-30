@@ -1,3 +1,5 @@
+import { CarteAction, ListeActions } from "@/components/ui/carte-action";
+import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { useState, type ReactNode } from "react";
 import { Check, ChevronDown } from "@/components/icons";
 import { cn } from "@/lib/utils";
@@ -13,6 +15,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 export type DropItem = {
   value: string;
   label: string;
+  /** Libellé du bouton quand cette ligne est choisie, s'il faut plus court. */
+  court?: string;
   count?: number;
   /** Petit carré ou point de couleur (classe Tailwind). */
   dot?: string;
@@ -21,6 +25,8 @@ export type DropItem = {
   disabled?: boolean;
   /** Trait de séparation avant cette ligne. */
   section?: boolean;
+  /** Coché en plus du choix principal (second réglage rangé dans la même liste). */
+  coche?: boolean;
 };
 
 export function PhoneDropdown({ items, value, onChange, label, className, dark = false }: {
@@ -37,29 +43,52 @@ export function PhoneDropdown({ items, value, onChange, label, className, dark =
   const cur = items.find((it) => it.value === value);
   const dot = (it: DropItem, cls: string) =>
     it.dot || it.dotColor ? <span aria-hidden className={cn(cls, it.dot)} style={it.dotColor ? { background: it.dotColor } : undefined} /> : null;
+  const ios = useIosPhone();
+  const bouton = (
+    <button
+      type="button"
+      {...(ios ? { onClick: () => setOpen(true), "aria-haspopup": "dialog" as const } : {})}
+      aria-label={cur ? `${label} : ${cur.label}` : label}
+      className={cn(
+        "flex h-9 min-w-0 max-w-full items-center gap-1.5 rounded-full px-3.5 text-[14px] font-medium transition-colors",
+        dark ? "bg-primary text-primary-foreground iphone:bg-surface iphone:text-foreground" : "bg-surface text-foreground",
+        className,
+      )}
+    >
+      {cur && dot(cur, "size-2 shrink-0 rounded-full")}
+      {cur?.icon}
+      <span className="truncate">{cur?.court ?? cur?.label ?? label}</span>
+      {cur?.count != null && <span className="tabular-nums opacity-60">{cur.count}</span>}
+      <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-60" />
+    </button>
+  );
+  // iPhone : la même carte que les menus et les confirmations.
+  if (ios)
+    return (
+      <>
+        {bouton}
+        {open && (
+          <CarteAction onClose={() => setOpen(false)} label={label}>
+            <ListeActions
+              title={label}
+              onClose={() => setOpen(false)}
+              actions={items.map((it) => ({
+                key: it.value, label: it.label, note: it.count, visuel: it.icon, dot: it.dot, dotColor: it.dotColor, section: it.section, disabled: it.disabled,
+                selected: it.value === value || !!it.coche,
+                onClick: () => { setOpen(false); onChange(it.value); },
+              }))}
+            />
+          </CarteAction>
+        )}
+      </>
+    );
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={cur ? `${label} : ${cur.label}` : label}
-          className={cn(
-            "flex h-9 min-w-0 max-w-full items-center gap-1.5 rounded-full px-3.5 text-[14px] font-medium transition-colors",
-            dark ? "bg-foreground text-background" : "bg-surface text-foreground",
-            className,
-          )}
-        >
-          {cur && dot(cur, "size-2 shrink-0 rounded-full")}
-          {cur?.icon}
-          <span className="truncate">{cur?.label ?? label}</span>
-          {cur?.count != null && <span className="tabular-nums opacity-60">{cur.count}</span>}
-          <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-60" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="max-h-[60vh] w-64 overflow-y-auto rounded-[18px] p-1.5">
+      <PopoverTrigger asChild>{bouton}</PopoverTrigger>
+      <PopoverContent align="start" className="max-h-[60vh] w-64 overflow-y-auto rounded-[22px] p-1.5">
         <div role="listbox" aria-label={label}>
           {items.map((it) => {
-            const on = it.value === value;
+            const on = it.value === value || !!it.coche;
             return (
               <div key={it.value}>
                 {it.section && <div aria-hidden className="mx-2 my-1 h-px bg-border" />}
@@ -70,7 +99,7 @@ export function PhoneDropdown({ items, value, onChange, label, className, dark =
                   disabled={it.disabled}
                   onClick={() => { onChange(it.value); setOpen(false); }}
                   className={cn(
-                    "flex h-11 w-full items-center gap-2.5 rounded-[12px] px-3 text-left text-[15px] transition-colors hover:bg-rowhover disabled:text-faint",
+                    "flex h-11 w-full items-center gap-2.5 rounded-[16px] px-3 text-left text-[15px] transition-colors hover:bg-rowhover disabled:text-faint",
                     on ? "font-semibold text-foreground" : "text-foreground",
                   )}
                 >

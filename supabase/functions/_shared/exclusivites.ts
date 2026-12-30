@@ -57,7 +57,8 @@ export type Exclusivite = {
 export const foldName = (s: string | null | undefined) =>
   String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’‘]/g, "'").toLowerCase().replace(/[^a-z0-9']+/g, " ").trim();
 
-const sameBrand = (a: string, b: string) => {
+/** Même marque (« Nutripure » = « Nutripure France »). */
+export const sameBrand = (a: string, b: string) => {
   const x = foldName(a).replace(/ /g, "");
   const y = foldName(b).replace(/ /g, "");
   return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 4 && (x.startsWith(y) || y.startsWith(x))));

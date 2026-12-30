@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Spin } from "@/components/ui/loader";
-import { PlatformIcon } from "@/components/ui/platform-icon";
+import { InstagramIcon } from "@/components/ui/canal-icons";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { toast } from "@/components/ui/toast";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { igLien } from "@/lib/instagram";
 import { messageRelanceIg, type EtatIgRoster } from "@/lib/igIncitation";
 import { cn } from "@/lib/utils";
@@ -47,15 +48,14 @@ export function IgRelancePastille({ nom, lang, etat, founder }: {
   const [busy, setBusy] = useState(false);
   const [texte, setTexte] = useState<string | null>(null);
   const info = etat === "a_reconnecter" ? "Instagram à reconnecter (lien expiré)" : "Instagram non connecté";
-  // Gris comme les autres boutons de la ligne : seul le petit point orange dit « à relancer ».
-  // Rond gris, icône seule (la colonne est étroite) : seul le petit point orange dit « à relancer ».
+    // Rond gris avec le vrai logo Instagram (Marc, 22/12) ; le petit point rouge dit « à relancer ».
   const pill = "relative grid size-8 shrink-0 place-items-center rounded-full bg-foreground/[0.05] text-foreground";
   const dot = <span aria-hidden className="absolute right-0.5 top-0.5 size-2 rounded-full bg-wait ring-2 ring-card" />;
 
   if (!founder) {
     return (
       <span title={info} aria-label={info} className={pill}>
-        <PlatformIcon platform="instagram" className="h-3.5 w-3.5 text-muted-foreground" />
+        <InstagramIcon className="h-[18px] w-[18px]" />
         {dot}
       </span>
     );
@@ -95,12 +95,12 @@ export function IgRelancePastille({ nom, lang, etat, founder }: {
           aria-label={`${info} : copier la relance`}
           className={cn(pill, "transition-colors hover:bg-foreground/[0.09] disabled:opacity-50")}
         >
-          {busy ? <Spin size={12} /> : <PlatformIcon platform="instagram" className="h-3.5 w-3.5 text-muted-foreground" />}
+          {busy ? <Spin size={12} /> : <InstagramIcon className="h-[18px] w-[18px]" />}
           {dot}
         </button>
       </PopoverAnchor>
       <PopoverContent align="end" className="w-[min(22rem,calc(100vw-2rem))] p-3" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-1.5 text-[12px] font-medium text-muted-foreground">Message de relance</div>
+        <div className="mb-1.5 text-[12px] font-medium text-muted-foreground"><TitreChamp>Message de relance</TitreChamp></div>
         <textarea
           readOnly
           value={texte ?? ""}

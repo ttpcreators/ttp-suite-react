@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { TtpCollabs, TtpInvoice, TtpMail, TtpRepeat, TtpSpark, TtpToday, TtpTodo } from "@/components/icons/ttp-icons";
+import { TtpAgent, TtpCollabs, TtpInvoice, TtpMail, TtpRepeat, TtpToday, TtpTodo } from "@/components/icons/ttp-icons";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowRight, Search, type LucideIcon } from "@/components/icons";
@@ -219,7 +219,7 @@ export function CommandPalette({
 
     // ── Alfred ──
     if (canAgent && query) {
-      out.push({ key: "agent", group: "agent", label: `« ${query} »`, meta: "⌘ J", icon: TtpSpark, tone: "info", run: () => go("agent") });
+      out.push({ key: "agent", group: "agent", label: `« ${query} »`, meta: "⌘ J", icon: TtpAgent, tone: "info", run: () => go("agent") });
     }
     return out;
   }, [q, invoices, money, canAgent, hidden, rawHits, liveRem, localRem, onSelect, onGoto, onOpenCreator, setQuery]);
@@ -265,7 +265,7 @@ export function CommandPalette({
         >
           <motion.div
             aria-hidden
-            className="absolute inset-0 bg-black/30 backdrop-blur-[6px]"
+            className="absolute inset-0 bg-black/30"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -317,7 +317,7 @@ export function CommandPalette({
                         data-index={i}
                         onMouseMove={() => i !== safeIndex && setIndex(i)}
                         onClick={(ev) => choose(e, ev.metaKey || ev.ctrlKey)}
-                        className={cn("flex cursor-pointer items-center gap-3 rounded-[14px] px-3 py-2.5", sel ? "bg-primary text-primary-foreground" : "text-foreground")}
+                        className={cn("flex cursor-pointer items-center gap-3 rounded-[20px] px-3 py-2.5", sel ? "bg-primary text-primary-foreground" : "text-foreground")}
                       >
                         <IconTile tone={sel ? undefined : e.tone} size="sm" className={sel ? "bg-primary-foreground/20 text-primary-foreground" : undefined}>
                           <e.icon />

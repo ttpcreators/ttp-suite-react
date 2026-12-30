@@ -12,6 +12,7 @@ import {
 } from "@/lib/mailSend";
 import { useAttachments } from "@/lib/useAttachments";
 import { useMailSettings } from "@/lib/useMailSettings";
+import { ApercuSignature } from "@/components/mail-signature";
 import { AttachButton, AttachChips } from "@/components/mail-attach";
 import { BoxPicker } from "@/components/mail-box-chip";
 import {
@@ -94,6 +95,19 @@ export function MailComposer({ open, contact, onClose, onSent, defaultBox = "par
   const [saving, setSaving] = useState(false);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
 
+  const applyTemplate = (tpl: MailTemplate | null) => {
+    setTplId(tpl?.id ?? null);
+    if (!tpl || !contact) {
+      if (!tpl) {
+        setSubject("");
+        setBody("");
+      }
+      return;
+    }
+    setSubject(renderTemplate(tpl.subject, contact));
+    setBody(renderTemplate(tpl.body, contact));
+  };
+
   // À l'ouverture : présélectionne le modèle suggéré (relance si déjà touché).
   useEffect(() => {
     if (!open) return;
@@ -112,19 +126,6 @@ export function MailComposer({ open, contact, onClose, onSent, defaultBox = "par
     applyTemplate(tpl);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
-
-  const applyTemplate = (tpl: MailTemplate | null) => {
-    setTplId(tpl?.id ?? null);
-    if (!tpl || !contact) {
-      if (!tpl) {
-        setSubject("");
-        setBody("");
-      }
-      return;
-    }
-    setSubject(renderTemplate(tpl.subject, contact));
-    setBody(renderTemplate(tpl.body, contact));
-  };
 
   const send = () => {
     if (!contact || sending) return;
@@ -356,7 +357,8 @@ export function MailComposer({ open, contact, onClose, onSent, defaultBox = "par
                 placeholder="Ton message…"
                 className="w-full resize-y rounded-md border border-border bg-surface px-3 py-2.5 text-[13px] leading-relaxed outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
               />
-              <AttachChips files={att.files} onRemove={att.remove} />
+              <ApercuSignature html={withSig ? mailSettings.signatureHtml : ""} />
+              <AttachChips files={att.files} onRemove={att.remove} onRename={att.rename} />
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3">

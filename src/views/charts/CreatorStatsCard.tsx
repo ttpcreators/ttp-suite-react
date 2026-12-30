@@ -1,24 +1,24 @@
 import { useMemo, useState } from "react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
+import { Courbe } from "@/components/ui/carte-courbe";
+import { HelpTip } from "@/components/ui/help-tip";
 import { cn } from "@/lib/utils";
 import { fmtCompact } from "@/lib/timeSeries";
-import { useLang, useT, type Lang } from "@/lib/i18n";
+import { fmtDayAny } from "@/lib/dates";
+import { localeOf, useLang, useT, type Lang } from "@/lib/i18n";
 
 /**
- * Carte de stats INTERACTIVE (inspirée du bar-chart shadcn) : on bascule entre
- * Abonnés / Engagement / Interactions via des onglets qui affichent le dernier
- * total, et le graphe (barres) montre la métrique choisie dans le temps.
- * LAZY-chargé (recharts hors du 1er écran créateur). Piloté par les mesures agence.
+ * « Mes statistiques » : quatre chiffres (le dernier total), et la courbe de celui qu'on touche.
+ * Mesures de l'agence, tous réseaux confondus.
  */
 
 type Entry = { date: string; platform?: string; followers?: string; er?: string; vals?: Record<string, string> };
 type MetricKey = "vues" | "abonnes" | "engagement" | "interactions";
 
-const METRICS: { key: MetricKey; label: string; color: string; pct?: boolean }[] = [
-  { key: "vues", label: "Vues (30 j)", color: "var(--chart-5)" },
-  { key: "abonnes", label: "Abonnés", color: "var(--foreground)" },
-  { key: "engagement", label: "Engagement", color: "var(--chart-3)", pct: true },
-  { key: "interactions", label: "Interactions", color: "var(--chart-4)" },
+const METRICS: { key: MetricKey; label: string; pct?: boolean }[] = [
+  { key: "vues", label: "Vues (30 j)" },
+  { key: "abonnes", label: "Abonnés" },
+  { key: "engagement", label: "Engagement", pct: true },
+  { key: "interactions", label: "Interactions" },
 ];
 
 const num = (v?: string) => {
@@ -47,6 +47,7 @@ export default function CreatorStatsCard({ entries }: { entries: Entry[] }) {
   const t = useT();
   const lang = useLang();
   const [active, setActive] = useState<MetricKey>("vues");
+  const [doigt, setDoigt] = useState<number | null>(null);
 
   // Agrégation par date, tous réseaux confondus. Vues (30 j) = base du calculateur
   // d'engagement : `vals.views` (repli `reach`). Engagement = moyenne, interactions = somme.
@@ -59,7 +60,7 @@ export default function CreatorStatsCard({ entries }: { entries: Entry[] }) {
     for (const e of entries) {
       const ts = frTime(e.date);
       if (!ts) continue;
-      const rec = byDate.get(ts) ?? { label: (e.date || "").slice(0, 5), byPlat: new Map<string, Entry>() };
+      const rec = byDate.get(ts) ?? { label: fmtDayAny(e.date, localeOf(lang)) || (e.date || "").slice(0, 5), byPlat: new Map<string, Entry>() };
       rec.byPlat.set(e.platform ?? "", e);
       byDate.set(ts, rec);
     }
@@ -79,7 +80,7 @@ export default function CreatorStatsCard({ entries }: { entries: Entry[] }) {
         const foll = [...lastFoll.values()].reduce((a, v) => a + v, 0);
         return { label: r.label, vues: vue, abonnes: foll, engagement: erN ? Math.round((erSum / erN) * 100) / 100 : 0, interactions: inter };
       });
-  }, [entries]);
+  }, [entries, lang]);
 
   const last = points[points.length - 1];
   const totals: Record<MetricKey, number> = {
@@ -89,64 +90,51 @@ export default function CreatorStatsCard({ entries }: { entries: Entry[] }) {
     interactions: last?.interactions ?? 0,
   };
   const meta = METRICS.find((m) => m.key === active) ?? METRICS[0];
+  // Un relevé sans ce chiffre n'est pas un zéro : il ne fait pas plonger la courbe.
+  const courbe = points.map((p) => ({ label: p.label, value: p[active] })).filter((p) => p.value > 0);
 
   return (
-    <div className="overflow-hidden rounded-[22px] bg-surface">
-      {/* En-tête : titre + onglets de métriques (dernier total) */}
-      <div className="flex flex-col items-stretch sm:flex-row">
-        <div className="flex flex-1 flex-col justify-center gap-0.5 px-5 py-4">
-          <div className="text-sm font-semibold text-foreground">{t("Mes statistiques")}</div>
-          <div className="text-[11px] text-faint">{t("D'après les mesures de ton agence")}</div>
-        </div>
-        <div className="grid grid-cols-2 gap-1 px-3 pb-3 sm:flex sm:overflow-x-auto sm:p-3">
-          {METRICS.map((m) => (
-            <button
-              key={m.key}
-              type="button"
-              onClick={() => setActive(m.key)}
-              className={cn(
-                "flex min-w-0 flex-col justify-center gap-0.5 rounded-[14px] px-3 py-2.5 text-left transition-colors sm:min-w-[6.5rem] sm:flex-1",
-                active === m.key ? "bg-field" : "hover:bg-rowhover",
-              )}
-            >
-              <span className="flex items-center gap-1.5 whitespace-nowrap text-[12px] font-medium text-muted-foreground">
-                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: m.color }} /> {t(m.label)}
-              </span>
-              <span className="text-[22px] font-extralight leading-tight tracking-[-0.03em] tabular-nums text-foreground">{fmtVal(totals[m.key], m.pct, lang)}</span>
-            </button>
-          ))}
-        </div>
+    <section aria-label={t("Mes statistiques")} className="min-w-0 rounded-[24px] bg-surface pb-4 pt-[18px]">
+      <h3 className="flex items-center gap-2 px-5 text-[15px] font-normal text-muted-foreground">
+        {t("Mes statistiques")}
+        <HelpTip title={t("Mes statistiques")}>{t("D'après les mesures de ton agence")}</HelpTip>
+      </h3>
+      <div role="tablist" aria-label={t("Mes statistiques")} className="mt-2 grid grid-cols-2 gap-1.5 px-3 sm:grid-cols-4">
+        {METRICS.map((m) => (
+          <button
+            key={m.key}
+            type="button"
+            role="tab"
+            aria-selected={active === m.key}
+            data-haptic="nav"
+            onClick={() => {
+              setActive(m.key);
+              setDoigt(null);
+            }}
+            className={cn("min-w-0 rounded-2xl px-3 py-2.5 text-left transition-colors", active === m.key ? "bg-field" : "hover:bg-rowhover")}
+          >
+            <span className={cn("block truncate text-[13px]", active === m.key ? "text-foreground" : "text-muted-foreground")}>{t(m.label)}</span>
+            <span className="mt-0.5 block text-[22px] font-medium leading-tight tracking-[-0.03em] tabular-nums text-foreground">{fmtVal(totals[m.key], m.pct, lang)}</span>
+          </button>
+        ))}
       </div>
-
-      {/* Graphe de la métrique active */}
-      <div className="px-2 py-4 sm:px-4">
-        {points.length === 0 || points.every((p) => !Number(p[active as keyof typeof p])) ? (
-          <div className="grid h-[180px] place-items-center px-4 text-center text-xs text-muted-foreground">
-            {points.length === 0 ? t("Pas encore de mesures. Elles apparaîtront ici dès que ton agence en enregistre.") : t("Pas encore de données pour cet indicateur.")}
-          </div>
+      <div className="mt-6 px-3">
+        {courbe.length < 2 ? (
+          <p className="grid h-24 place-items-center px-6 text-center text-[14px] text-muted-foreground">
+            {courbe.length ? t("La courbe apparaît au deuxième relevé.") : points.length === 0 ? t("Pas encore de mesures. Elles apparaîtront ici dès que ton agence en enregistre.") : t("Pas encore de données pour cet indicateur.")}
+          </p>
         ) : (
-          <div className="h-[220px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={points} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="4 10" stroke="var(--color-border)" strokeOpacity={0.6} vertical={false} />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: "var(--faint)" }} tickMargin={8} interval="preserveStartEnd" minTickGap={16} />
-                <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: "var(--faint)" }} width={40} tickFormatter={(v) => fmtVal(Number(v), meta.pct, lang)} />
-                <Tooltip
-                  cursor={{ fill: "var(--color-border)", fillOpacity: 0.25 }}
-                  contentStyle={{ borderRadius: 12, border: "1px solid var(--border)", background: "var(--surface)", fontSize: 12, boxShadow: "0 4px 16px rgba(0,0,0,.06)" }}
-                  labelStyle={{ color: "var(--muted-foreground)", marginBottom: 2 }}
-                  formatter={(value) => [fmtVal(Number(value), meta.pct, lang), t(meta.label)]}
-                />
-                <Bar dataKey={active} radius={[4, 4, 0, 0]} maxBarSize={44}>
-                  {points.map((_, i) => (
-                    <Cell key={i} fill={meta.color} fillOpacity={i === points.length - 1 ? 1 : 0.55} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <Courbe
+            points={courbe}
+            couleur={courbe[courbe.length - 1].value < courbe[0].value ? "var(--danger)" : undefined}
+            hauteur={160}
+            actif={doigt}
+            onActif={setDoigt}
+            bulle={(i) => `${courbe[i].label} · ${fmtVal(courbe[i].value, meta.pct, lang)}`}
+            label={`${t(meta.label)} : ${fmtVal(totals[active], meta.pct, lang)}`}
+          />
         )}
       </div>
-    </div>
+    </section>
   );
 }

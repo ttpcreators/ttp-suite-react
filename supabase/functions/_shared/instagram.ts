@@ -37,6 +37,8 @@ export type IgPost = {
   type: string; // IMAGE | VIDEO | CAROUSEL_ALBUM
   product: string; // FEED | REELS | …
   url: string; // lien public du post
+  /** Vues d'un reel (Business Discovery, champ view_count) ; null si Meta ne la donne pas. */
+  views?: number | null;
 };
 export type IgProfile = {
   username: string;
@@ -168,17 +170,34 @@ export function toPost(m: Record<string, unknown>): IgPost {
     type: String(m.media_type ?? ""),
     product: String(m.media_product_type ?? ""),
     url: String(m.permalink ?? ""),
+    views: typeof m.view_count === "number" ? m.view_count : null,
   };
 }
+
+/**
+ * Champs des posts pour Business Discovery : ceux d'avant plus `view_count` (vues des reels,
+ * permis par Meta seulement dans Business Discovery ; jamais pour les hashtags). Si Meta refuse
+ * le champ (code 100), on relit sans lui et on ne le redemande plus jusqu'au prochain démarrage.
+ */
+const DISCOVER_POST_FIELDS = `${POST_FIELDS},view_count`;
+let vuesRefusees = false;
+export const champRefuse = (e: GraphError | undefined): boolean => !!e && e.code === 100 && /view_count/i.test(e.message ?? "");
 
 /** Profil + derniers posts d'un compte pro (mediaLimit = 0 : profil seul). */
 export async function discover(handle: string, mediaLimit = 12): Promise<IgResult> {
   if (!metaReady()) return { ok: false, why: "meta_non_configure", stop: true };
   const user = igUser(handle);
   if (!user) return { ok: false, why: "nom_invalide" };
-  const media = mediaLimit > 0 ? `,media.limit(${mediaLimit}){${POST_FIELDS}}` : "";
-  const fields = `business_discovery.username(${user}){username,name,biography,website,profile_picture_url,followers_count,follows_count,media_count${media}}`;
-  const body = await getJson(`${GRAPH}/${META_IG_ID}?fields=${encodeURIComponent(fields)}&access_token=${encodeURIComponent(META_TOKEN)}`);
+  const champs = (postFields: string) => {
+    const media = mediaLimit > 0 ? `,media.limit(${mediaLimit}){${postFields}}` : "";
+    return `business_discovery.username(${user}){username,name,biography,website,profile_picture_url,followers_count,follows_count,media_count${media}}`;
+  };
+  const lire = (postFields: string) => getJson(`${GRAPH}/${META_IG_ID}?fields=${encodeURIComponent(champs(postFields))}&access_token=${encodeURIComponent(META_TOKEN)}`);
+  let body = await lire(mediaLimit > 0 && !vuesRefusees ? DISCOVER_POST_FIELDS : POST_FIELDS);
+  if (body.error && mediaLimit > 0 && !vuesRefusees && champRefuse(body.error as GraphError)) {
+    vuesRefusees = true;
+    body = await lire(POST_FIELDS);
+  }
   if (body.error) {
     const e = body.error as GraphError;
     return e.message === "reseau" ? { ok: false, why: "reseau" } : { ok: false, ...graphWhy(e) };

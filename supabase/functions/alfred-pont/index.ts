@@ -3,7 +3,9 @@
 // 17 novembre 2026). L'iMac n'a pas les clés de la base : il passe par ici, avec son secret.
 // ----------------------------------------------------------------------------
 // POST, Authorization: Bearer ALFRED_PONT_SECRET, corps JSON :
-//   { action: "pouls", commandes?: { texte, maj_le }, whatsapp?: { faits, suivis } }
+//   { action: "pouls", commandes?: { texte, maj_le }, whatsapp?: { faits, suivis }, whatsapp_attente?: [{ nom, depuis }] }
+//       (whatsapp_attente, 18 décembre 2026 : les discussions où la balle est chez Marc, rangées dans
+//        le blob, clé whatsappAttente, pour « Qui attend une réponse » de l'accueil)
 //       → { evenements, demandes, reglages, commandes, etait_hors_ligne, skills?, skills_version, whatsapp? }
 //       (whatsapp, idée 9 du 13 décembre 2026 : les textes WhatsApp reliés à une proposition d'Alfred.
 //        faits : [{ ref, statut }] ce que Marc en a fait sur Telegram, appliqué à la file de l'app ;
@@ -22,10 +24,14 @@
 //   { action: "piece_mail", boite, fil, nom } → une pièce jointe d'un mail des boîtes reliées à l'app
 //       (partnerships, talent, boîte d'un créateur) : { nom, type, contenu } en base64, 25 Mo au plus,
 //       pour qu'Alfred la lise sur l'iMac (PDF, vidéo, image) quand Marc le lui demande
+//   { action: "capture", id }              → une capture de stats déposée par un créateur dans son
+//       espace (documents, type stats) : { nom, type, contenu, createur } en base64, pour qu'Alfred
+//       la lise (captures_stats, _shared/capturesStats.ts) ; aucun autre document ne sort par là
 //   { action: "lien_depot", nom, taille }  → une adresse d'envoi signée (stockage « documents »,
 //       25 Mo au plus) : l'iMac y envoie le fichier lui même, sans passer par cette fonction
 //   { action: "lien_partage", path, nom }  → un lien de téléchargement valable 30 jours, à mettre
 //       dans un mail (vidéo trop lourde pour une pièce jointe, demande de Marc du 29 novembre 2026)
+//   { action: "media_page", nom, taille } → où envoyer une image ou une vidéo d'une page de vente ;
 //   { action: "photo", nom, contenu, cible? } → une photo téléversée sur l'app (bucket public avatars),
 //       rangée selon la cible (cibleDePhoto) : photo de profil d'un créateur ou photo de son media kit ;
 //       renvoie { url, avant } (avant : l'ancienne adresse, pour le bouton Annuler) ; 10 Mo au plus ;
@@ -34,6 +40,13 @@
 //       etat/delegations.md), remplacés en bloc dans agent.rappels (page Agents, lecture) ; envoyés
 //       par l'iMac quand ils changent (lot 4 de docs/DONNEES-ET-ALFRED.md). Table absente (SQL
 //       2026-12-06 pas lancé) : { ok: false, absente: true }, rien ne casse
+//   { action: "rdv" }                     → les rendez-vous d'aujourd'hui où Marc est attendu
+//       ({ jour, rdv: [{ heure, titre, lien? }] }), pour l'alarme de l'iMac 10 minutes avant (23
+//       décembre 2026) ; le lien Meet, lu dans Google Agenda, seulement pour ceux qui approchent.
+//       Vers 19 h, en plus : aDebriefer [{ id, jour, heure, titre }], les visios finies dont le
+//       résultat n'est pas noté, à redemander à Marc (27 décembre 2026, _shared/apresVisio.ts)
+//       En journée, en plus : aCaler, les dates proposées par mail ou repérées par Alfred
+//       ({ reperees: [lignes de etat/dates-a-caler.txt] }) absentes de l'agenda (_shared/dateProposee.ts)
 //   { action: "noter_envoi", canal, … }   → un envoi fait hors du connecteur (WhatsApp parti par le
 //       pont de l'iMac, brouillon fait par spark.mjs dans une boîte) noté dans mcp_log au nom de la
 //       connexion d'Alfred, même format que le connecteur : l'anti-doublon d'équipe le voit
@@ -42,12 +55,19 @@
 // (ALFRED_BOT_TOKEN), le même est posé côté Supabase ; le jeton lui-même ne circule jamais.
 // ============================================================================
 
-import { getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
-import { LIEN_JOURS, STATUTS_OUVERTS, TYPES_A_COPIER, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lireSuiviWhatsApp, propositionDeRef, rappelsPropres, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
+import { CALENDAR_ID, gcalFetch, getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
+import { meetLinkOf } from "../_shared/meetEvent.ts";
+import { paris } from "../_shared/rdv.ts";
+import { capturesDuKit, createurNomme, nouvellesCaptures, CLE_WHATSAPP_ATTENTE, LIEN_JOURS, STATUTS_OUVERTS, attenteWhatsApp, TYPES_A_COPIER, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lienVisio, lireSuiviWhatsApp, minutesEntre, placeCapture, poserCapture, propositionDeRef, rappelsPropres, rdvDuJour, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
+import { ACTION_VISIO, aRedemander, visiosSansSuite } from "../_shared/apresVisio.ts";
+import { ACTION_DATE, datesACaler, datesDuJournal, datesReperees } from "../_shared/dateProposee.ts";
+import { capturable } from "../_shared/capturesStats.ts";
+import { creerLien } from "../_shared/lienCourtDb.ts";
 import { ligneJournal } from "../_shared/mcpJournal.ts";
 import { attachmentFromThread } from "../ttp-mcp/gmail.ts";
-import { nomPropre, tailleBase64, typeAccepte, typeDuNom } from "../_shared/piecesJointes.ts";
+import { enBase64, nomPropre, tailleBase64, typeAccepte, typeDuNom } from "../_shared/piecesJointes.ts";
 import { couper, texteSur } from "../_shared/texteSur.ts";
+import { BUCKET_PAGES } from "../_shared/pageVente.ts";
 
 const SECRET = Deno.env.get("ALFRED_PONT_SECRET") ?? "";
 const BOT = Deno.env.get("ALFRED_BOT_TOKEN") ?? "";
@@ -119,6 +139,19 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  // Une capture de stats déposée par un créateur dans son espace, lue sur l'iMac (27 décembre 2026).
+  if (body.action === "capture") {
+    const id = String(body.id ?? "").trim();
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "id de la capture attendu (captures_stats)" }, 400);
+    const sb = getServiceClient();
+    const { data: d } = await sb.from("documents").select("creator, type, path").eq("id", id).maybeSingle();
+    if (!d || d.type !== "stats" || !capturable(d.path)) return json({ error: "ce n'est pas une capture de stats déposée par un créateur" }, 404);
+    const { data: f, error } = await sb.storage.from("documents").download(String(d.path));
+    if (error || !f) return json({ error: "fichier introuvable dans le stockage" }, 404);
+    if (f.size > 15 * 1024 * 1024) return json({ error: "capture de plus de 15 Mo" }, 400);
+    return json({ ok: true, nom: String(d.path).split("/").pop(), type: f.type, createur: d.creator, contenu: enBase64(await f.arrayBuffer()) });
+  }
+
   // Une photo téléversée sur l'app, sur demande de Marc (demande du 24 novembre 2026).
   if (body.action === "photo") {
     const nom = nomPropre(String(body.nom ?? ""));
@@ -127,13 +160,22 @@ Deno.serve(async (req: Request) => {
     const cible = cibleDePhoto(body.cible);
     // « remettre » (bouton Annuler) : l'ancienne adresse remise telle quelle, sans téléverser.
     const remettre = "remettre" in body;
-    if (!cible) return json({ error: "cible illisible : createur:<id> ou mediakit:<id>:<cle>" }, 400);
+    if (!cible) return json({ error: "cible illisible : createur:<prénom ou id> ou mediakit:<prénom ou id>:<emplacement> (hero la couverture, contact, instagram, tiktok, youtube, capture-1 à capture-6)" }, 400);
     if (remettre && cible.kind === "aucune") return json({ error: "remettre demande une cible" }, 400);
+    // Un HEIC (iPhone) reste invisible dans Chrome : l'iMac le convertit avant l'envoi (photo.mjs).
+    if (!remettre && cible.kind !== "aucune" && type === "image/heic") return json({ error: "photo HEIC : à convertir en JPEG avant (mets l'iMac à jour, /maj)" }, 400);
     if (!remettre && !type) return json({ error: "une photo seulement (jpg, png, webp, heic)" }, 400);
     if (!remettre && (!contenu || tailleBase64(contenu) > 10 * 1024 * 1024)) return json({ error: "photo vide ou de plus de 10 Mo" }, 400);
     const sb = getServiceClient();
     let createur: Record<string, any> | null = null;
     if (cible.kind !== "aucune") {
+      if (cible.nom) {
+        const { data: roster, error: er } = await sb.from("creators").select("id, name");
+        if (er) return json({ error: er.message }, 500);
+        const vu = createurNomme((roster ?? []) as { id: string; name: string }[], cible.nom);
+        if ("erreur" in vu) return json({ error: vu.erreur }, 404);
+        cible.id = vu.id;
+      }
       const { data } = await sb.from("creators").select("id, name, photo_url, mediakit").eq("id", cible.id).maybeSingle();
       if (!data) return json({ error: "créateur introuvable" }, 404);
       createur = data as Record<string, any>;
@@ -157,6 +199,13 @@ Deno.serve(async (req: Request) => {
       if (e) return json({ error: e.message }, 500);
     } else if (cible.kind === "mediakit") {
       const mk = createur!.mediakit && typeof createur!.mediakit === "object" && !Array.isArray(createur!.mediakit) ? createur!.mediakit : {};
+      const n = placeCapture(cible.cle);
+      if (n !== null) {
+        // Les captures affichées sur la page publique (« En capture ») : une place, 1 à 6.
+        const r = poserCapture(mk.statsShots, n, url);
+        const { error: e } = await sb.from("creators").update({ mediakit: { ...mk, statsShots: r.liste } }).eq("id", cible.id);
+        return e ? json({ error: e.message }, 500) : json({ ok: true, url, avant: r.avant, createur: createur!.name ?? null, id: cible.id, slug: mk.slug ?? null });
+      }
       const photos = mk.photos && typeof mk.photos === "object" ? mk.photos : {};
       avant = photos[cible.cle] ?? null;
       const nouvelles = { ...photos, [cible.cle]: url };
@@ -164,7 +213,31 @@ Deno.serve(async (req: Request) => {
       const { error: e } = await sb.from("creators").update({ mediakit: { ...mk, photos: nouvelles } }).eq("id", cible.id);
       if (e) return json({ error: e.message }, 500);
     }
-    return json({ ok: true, url, avant, createur: createur?.name ?? null });
+    return json({ ok: true, url, avant, createur: createur?.name ?? null, id: createur?.id ?? null, slug: createur?.mediakit?.slug ?? null });
+  }
+
+  // Les captures de stats de la page publique, lues ou remplacées d'un coup (27 décembre 2026). Les
+  // images sont déjà téléversées par « photo », sans cible. Sans `liste` : lecture seule.
+  if (body.action === "captures") {
+    const cible = cibleDePhoto(`mediakit:${String(body.createur ?? "")}:capture-1`);
+    if (!cible || cible.kind !== "mediakit") return json({ error: "créateur attendu : son prénom, son nom ou son id" }, 400);
+    const sb = getServiceClient();
+    const { data: roster, error: er } = await sb.from("creators").select("id, name");
+    if (er) return json({ error: er.message }, 500);
+    const tous = (roster ?? []) as { id: string; name: string }[];
+    const vu = cible.nom ? createurNomme(tous, cible.nom) : (tous.find((x) => x.id === cible.id) ?? { erreur: "créateur introuvable" });
+    if ("erreur" in vu) return json({ error: vu.erreur }, 404);
+    const { data, error } = await sb.from("creators").select("mediakit").eq("id", vu.id).maybeSingle();
+    if (error || !data) return json({ error: error?.message ?? "créateur introuvable" }, 500);
+    const mk = data.mediakit && typeof data.mediakit === "object" && !Array.isArray(data.mediakit) ? data.mediakit : {};
+    const actuelles = capturesDuKit(mk.statsShots);
+    const infos = { ok: true, id: vu.id, createur: vu.name, slug: mk.slug ?? null };
+    if (!("liste" in body)) return json({ ...infos, liste: actuelles });
+    const r = nouvellesCaptures(actuelles, body.attendu, body.liste, Deno.env.get("SUPABASE_URL") ?? "");
+    if ("erreur" in r) return json({ error: r.erreur }, 409);
+    const { data: ecrit, error: e } = await sb.from("creators").update({ mediakit: { ...mk, statsShots: r.liste } }).eq("id", vu.id).select("id");
+    if (e || !ecrit?.length) return json({ error: e?.message ?? "rien n'a été écrit" }, 500);
+    return json({ ...infos, liste: r.liste, avant: actuelles });
   }
 
   // Un fichier trop lourd pour un mail : l'iMac le dépose lui même, puis demande le lien.
@@ -181,14 +254,27 @@ Deno.serve(async (req: Request) => {
     if (error || !data) return json({ error: error?.message ?? "adresse d'envoi refusée" }, 500);
     return json({ ok: true, path, url: data.signedUrl, type });
   }
+  // Une image ou une vidéo pour une page de vente (28 décembre 2026) : l'iMac l'envoie lui même dans
+  // « pages-vente » (public, 50 Mo), puis modifier_page_vente la pose dans la page.
+  if (body.action === "media_page") {
+    const ext = /\.(jpg|mp4)$/.exec(String(body.nom ?? "").toLowerCase())?.[1];
+    if (!ext) return json({ error: "une image JPEG ou une vidéo MP4 seulement" }, 400);
+    if (!(Number(body.taille) > 0) || Number(body.taille) > 50 * 1024 * 1024) return json({ error: "50 Mo au plus" }, 400);
+    const depot = getServiceClient().storage.from(BUCKET_PAGES);
+    const path = `${maintenant.slice(0, 7)}/${crypto.randomUUID()}.${ext}`;
+    const { data, error } = await depot.createSignedUploadUrl(path);
+    if (error || !data) return json({ error: error?.message ?? "adresse d'envoi refusée" }, 500);
+    return json({ ok: true, envoi: data.signedUrl, type: ext === "mp4" ? "video/mp4" : "image/jpeg", url: depot.getPublicUrl(path).data.publicUrl });
+  }
   if (body.action === "lien_partage") {
     const path = String(body.path ?? "");
     const bucket = bucketDuChemin(path);
     if (!bucket) return json({ error: "chemin refusé" }, 400);
     const nom = nomPropre(String(body.nom ?? path.split("/").pop()));
-    const { data, error } = await getServiceClient().storage.from(bucket).createSignedUrl(path, LIEN_JOURS * 86400, { download: nom });
+    const sb = getServiceClient();
+    const { data, error } = await sb.storage.from(bucket).createSignedUrl(path, LIEN_JOURS * 86400, { download: nom });
     if (error || !data?.signedUrl) return json({ error: error?.message ?? "lien refusé (fichier pas encore arrivé ?)" }, 400);
-    return json({ ok: true, url: data.signedUrl, jours: LIEN_JOURS });
+    return json({ ok: true, url: await creerLien(sb, { type: "fichier", titre: nom, cible: path, bucket, jours: LIEN_JOURS, secours: data.signedUrl }), jours: LIEN_JOURS });
   }
 
   // Rappels et délégations d'Alfred, visibles dans la page Agents (lot 4, 6 décembre 2026).
@@ -207,6 +293,50 @@ Deno.serve(async (req: Request) => {
       if (error) return json({ error: error.message }, 500);
     }
     return json({ ok: true, n: lignes.length });
+  }
+
+  // Les rendez-vous du jour, pour l'alarme de l'iMac (lecture seule).
+  if (body.action === "rdv") {
+    const sb = getServiceClient();
+    const { jour, heure } = paris(new Date());
+    const { data, error } = await sb.from("events").select("time, title, type, google_event_id").eq("date", jour).eq("deleted", false).not("time", "is", null).limit(100);
+    if (error) return json({ error: error.message }, 500);
+    const rdv = await Promise.all(rdvDuJour((data as Record<string, unknown>[] | null) ?? []).map(async ({ heure: h, titre, googleId }) => {
+      const dans = minutesEntre(heure, h);
+      // Le lien ne sert qu'au moment de sonner : Google n'est pas relu toute la journée.
+      if (!googleId || dans < -10 || dans > 25) return { heure: h, titre };
+      try {
+        const res = await gcalFetch(sb, `/calendars/${encodeURIComponent(CALENDAR_ID)}/events/${encodeURIComponent(googleId)}`, {}, { maxRetries: 1 });
+        const ev = res.ok ? await res.json() : null;
+        const lien = ev ? lienVisio(meetLinkOf(ev), ev.location, ev.description) : "";
+        return { heure: h, titre, ...(lien ? { lien } : {}) };
+      } catch {
+        return { heure: h, titre }; // sans lien : l'alarme sonne quand même
+      }
+    }));
+    // Autour de 19 h seulement : le reste du temps, l'iMac n'en a pas besoin.
+    let aDebriefer: ReturnType<typeof aRedemander> | undefined;
+    if (heure >= "18:50" && heure < "20:00") {
+      const il_y_a = (jours: number) => new Date(Date.now() - jours * 86_400_000);
+      const [passes, notes] = await Promise.all([
+        sb.from("events").select("id, date, time, title, type, deleted").gte("date", paris(il_y_a(6)).jour).lte("date", jour).in("type", ["call", "reunion"]).eq("deleted", false).limit(300),
+        db.from("journal").select("action, detail, cree_le").eq("action", ACTION_VISIO).gte("cree_le", il_y_a(7).toISOString()).limit(500),
+      ]);
+      // Une lecture ratée : rien à redemander, plutôt qu'une question sur une visio déjà racontée.
+      if (!passes.error && !notes.error) aDebriefer = aRedemander(visiosSansSuite((passes.data as Record<string, unknown>[] | null) ?? [], (notes.data as Record<string, unknown>[] | null) ?? [], { jour, heure }), jour);
+    }
+    // Les dates proposées par mail (ou repérées par Alfred) qui ne sont pas à l'agenda : l'iMac le redit.
+    let aCaler: ReturnType<typeof datesACaler> = [];
+    if (heure >= "08:00" && heure < "21:00") {
+      const [agenda, proposees] = await Promise.all([
+        sb.from("events").select("date, time, title, type, who, description, deleted, created_at").gte("date", jour).eq("deleted", false).order("date").limit(1000),
+        db.from("journal").select("action, detail, cree_le").eq("action", ACTION_DATE).gte("cree_le", new Date(Date.now() - 120 * 86_400_000).toISOString()).order("cree_le", { ascending: false }).limit(500),
+      ]);
+      // Agenda illisible : on se tait, plutôt que de réclamer un rendez-vous déjà noté.
+      if (agenda.error || proposees.error) console.warn("alfred-pont dates à caler", agenda.error?.message ?? proposees.error?.message);
+      else aCaler = datesACaler([...datesDuJournal((proposees.data as Record<string, unknown>[] | null) ?? []), ...datesReperees(body.reperees)], (agenda.data as Record<string, unknown>[] | null) ?? [], { jour, heure });
+    }
+    return json({ ok: true, jour, rdv, ...(aDebriefer?.length ? { aDebriefer } : {}), ...(aCaler.length ? { aCaler } : {}) });
   }
 
   // Un envoi hors connecteur, noté dans mcp_log comme une ligne du connecteur d'Alfred (lot 4).
@@ -286,6 +416,14 @@ Deno.serve(async (req: Request) => {
       }
       whatsapp = { faits_ok: faitsOk, etats: Object.fromEntries(wa.suivis.map((ref) => [ref, propositionDeRef(rows, ref)?.statut ?? "absente"])) };
     }
+  }
+
+  // « Qui attend une réponse » (18/12) : la liste WhatsApp de l'iMac va dans le blob agence (l'iMac
+  // ne l'envoie que quand elle change, ou une fois par heure). Une écriture ratée ne bloque rien.
+  const attente = attenteWhatsApp(body.whatsapp_attente, maintenant);
+  if (attente) {
+    const { error: eAtt } = await getServiceClient().rpc("app_state_set", { p_key: CLE_WHATSAPP_ATTENTE, p_value: attente });
+    if (eAtt) erreurs.push(`whatsappAttente : ${eAtt.message}`);
   }
 
   // Les skills privées (hooks-viraux, structure-script, conseil) : seulement si elles ont changé.

@@ -71,7 +71,7 @@ export function PointLundi() {
   const jourDuPoint = fmtDay(`${lundi}T12:00:00`);
   const depuis = fmtDay(`${point.depuis}T12:00:00`);
   return (
-    <section className="rounded-[22px] bg-surface p-5">
+    <section className="rounded-[24px] bg-surface p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <h2 className="text-[17px] font-semibold text-foreground">Point du lundi</h2>
@@ -81,7 +81,7 @@ export function PointLundi() {
         </div>
         <span className="text-[12px] text-muted-foreground">Lundi {jourDuPoint}</span>
       </div>
-      <div className="mt-4 rounded-[18px] border border-border p-4">
+      <div className="mt-4 rounded-[22px] border border-border p-4">
         <div className="text-[13px] font-semibold text-foreground">Préparé par Alfred</div>
         {note === undefined ? (
           <p className="mt-1 text-[12px] text-muted-foreground">Chargement…</p>
@@ -95,7 +95,7 @@ export function PointLundi() {
         )}
       </div>
       <div className="mt-3 grid grid-cols-1 items-start gap-3 md:grid-cols-2">
-        <div className="rounded-[18px] border border-border p-4">
+        <div className="rounded-[22px] border border-border p-4">
           <div className="text-[13px] font-semibold text-foreground">À se dire</div>
           <Bloc
             titre="À closer"

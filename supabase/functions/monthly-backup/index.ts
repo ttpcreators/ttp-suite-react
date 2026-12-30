@@ -38,6 +38,7 @@ import { CRON_SECRET, corsHeaders, getAccessToken, getServiceClient, timingSafeE
 import { readAppState } from "../_shared/appState.ts";
 import { backupMonth, destinatairesSauvegarde, mediakitPages, mediakitSlug, mimeMessage, pdfLinksIn, safeAppState, toCsv } from "../_shared/backup.ts";
 import { DriveFail, ensureFolder, putFile, type DriveError } from "../_shared/drive.ts";
+import { envoyerMime } from "../_shared/gmailBox.ts";
 import { BACKUP_STATUS_KEY, statusFromResult, type BackupResult, type BackupStatus } from "../_shared/backupStatus.ts";
 import { fichierCsv, type Ligne, lireTable, nomTable, type Schema, TABLES_SAUVEES, tablesDeLApi, tablesNonClassees, type TableSauvee, texteExclusions } from "../_shared/backupTables.ts";
 
@@ -316,13 +317,7 @@ async function runBackup(sb: Sb, now: Date): Promise<Out> {
     attachments: attach ? [{ filename: name, mimeType: "application/zip", bytes: zip }] : [],
   });
   if (!token) return { status: 409, body: { error: "google_non_connecte", stored, link: Boolean(link), drive } };
-  // Envoi « media » : accepte un mail jusqu'à 35 Mo (le format JSON raw s'arrête à 5 Mo).
-  const sent = await fetch("https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "message/rfc822" },
-    body: raw,
-    signal: AbortSignal.timeout(60_000),
-  });
+  const sent = await envoyerMime(token, raw, 60_000);
   if (!sent.ok) {
     console.error("monthly-backup send", sent.status, (await sent.text()).slice(0, 300));
     return { status: 502, body: { error: "envoi_echoue", stored, link: Boolean(link), drive } };

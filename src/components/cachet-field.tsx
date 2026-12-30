@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Picker } from "@/components/ui/form";
+import { Field, Picker } from "@/components/ui/form";
+import { useDansFeuille } from "@/components/ui/feuille-contexte";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { cn } from "@/lib/utils";
 import { TONE_TEXT } from "@/lib/statusTone";
 import {
@@ -68,13 +70,45 @@ export function CachetField({ value, onChange, onInvalid, label = "Cachet", clas
   // L'erreur s'affiche dès qu'un montant est tapé ; un montant encore vide attend l'enregistrement.
   const erreur = "erreur" in r && st.amount.trim() ? r.erreur : null;
   const withAmount = natureAvecMontant(st.nature);
+  // Feuille du téléphone : une ligne pour la nature, une pour le montant, une pour la devise.
+  const feuille = useDansFeuille();
+  if (feuille)
+    return (
+      <>
+        <Field label={label} forme="ligne">
+          <Picker ariaLabel={`${label} : nature`} placeholder="Choisir" value={st.nature} onChange={(v) => update({ nature: v as NatureCachet | "" })} options={NATURE_OPTIONS} />
+        </Field>
+        {withAmount && (
+          <>
+            <Field label="Montant HT" forme="ligne">
+              <input
+                inputMode="decimal"
+                aria-label={`${label} : montant HT`}
+                value={st.amount}
+                onChange={(e) => update({ amount: e.target.value.replace(/[^\d\s.,]/g, "") })}
+                placeholder="1 500"
+                className="w-full min-w-0 bg-transparent py-3.5 text-right text-[17px] tabular-nums text-foreground outline-none placeholder:text-faint"
+              />
+            </Field>
+            <Field label="Devise" forme="ligne">
+              <Picker ariaLabel={`${label} : devise`} value={st.devise} onChange={(v) => update({ devise: v as CachetDevise })} options={DEVISE_OPTIONS} />
+            </Field>
+          </>
+        )}
+        {(erreur || st.legacy) && (
+          <p className={cn("px-4 pt-2 text-[13px] [overflow-wrap:anywhere]", erreur ? TONE_TEXT.wait : "text-muted-foreground")}>
+            {erreur ?? `Avant : « ${st.legacy} »${st.nature ? " · remplacé à l'enregistrement" : ""}`}
+          </p>
+        )}
+      </>
+    );
   return (
     <div className={cn("flex min-w-0 flex-1 flex-col gap-1.5 sm:min-w-[260px]", className)}>
-      <span className="text-[12px] font-medium text-muted-foreground">{label}</span>
+      <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>{label}</TitreChamp></span>
       <Picker ariaLabel={`${label} : nature`} placeholder="Nature" value={st.nature} onChange={(v) => update({ nature: v as NatureCachet | "" })} options={NATURE_OPTIONS} />
       {withAmount && (
         <div className="flex items-center gap-2">
-          <div className="flex h-[42px] min-w-0 flex-1 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm text-foreground transition-shadow focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
+          <div className="champ flex h-[42px] min-w-0 flex-1 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm text-foreground transition-shadow focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
             <input
               inputMode="decimal"
               aria-label={`${label} : montant HT`}

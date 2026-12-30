@@ -99,14 +99,14 @@ export function CollabTakeCard({ collab }: { collab: { id: string; brand: string
   const pct = (n: number) => `${String(Math.round(n * 10) / 10).replace(".", ",")} %`;
 
   return (
-    <div className="rounded-[20px] bg-panel p-4">
+    <div className="rounded-[20px] bg-surface p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h3 className="flex items-center gap-1.5 text-[17px] font-semibold text-foreground">
           Ce que je prends
           <HelpTip title="Ce que je prends">
             <p>Ta commission HT sur cette collab, les cotisations URSSAF de la micro-entreprise ({pct(socialRate(settings))}, réglage de la page Compta) et ce qu'il te reste.</p>
-            <p>« Agence encaisse » : la marque paie l'agence, qui reverse la part du créateur. « Créateur encaisse » : la marque paie le créateur, et « Créer la facture » prépare la facture de ta commission au créateur.</p>
-            <p>Quand l'agence encaisse, la facture à la marque est faite au nom de l'agence (tout le HT compte dans ton chiffre d'affaires) ou au nom du créateur, en mandat (seule ta commission compte, la facture porte son nom et la mention du mandat).</p>
+            <p>« Agence » : la marque paie l'agence, qui paie le créateur. « Créateur » : la marque paie le créateur, et tu lui factures ta commission.</p>
+            <p>La facture peut être au nom de l'agence (tout compte dans ton chiffre d'affaires) ou au nom du créateur (seule ta commission compte).</p>
             {take.estimated ? <p>Pas encore de facture reliée : estimation sur le cachet.</p> : null}
           </HelpTip>
         </h3>
@@ -114,9 +114,9 @@ export function CollabTakeCard({ collab }: { collab: { id: string; brand: string
       </div>
       <div className="mb-3 flex flex-col gap-1.5">
         <span className="px-1 text-[12px] text-muted-foreground">Origine du deal{hasContract ? " (taux du contrat)" : " (pas de contrat : taux de la fiche)"}</span>
-        <div role="group" aria-label="Origine du deal" className="flex flex-col gap-0.5 rounded-[20px] bg-field p-0.5 sm:flex-row">
+        <div role="group" aria-label="Origine du deal" className="flex flex-col gap-0.5 rounded-[24px] bg-field p-0.5 sm:flex-row">
           {DEAL_ORIGINS.map((o) => (
-            <button key={o.value} type="button" aria-pressed={origin === o.value} disabled={saving} onClick={() => void saveOrigin(o.value)} className={seg(origin === o.value)}>{o.label}</button>
+            <button key={o.value} type="button" aria-pressed={origin === o.value} disabled={saving} onClick={() => void saveOrigin(o.value)} className={cn(seg(origin === o.value), "h-auto min-h-9 py-1.5 leading-tight")}>{o.label}</button>
           ))}
         </div>
       </div>

@@ -20,6 +20,9 @@ export type KindMsg = {
 /** En-têtes à demander à Gmail (format=metadata) pour pouvoir classer. */
 export const KIND_HEADERS = ["Auto-Submitted", "X-Autoreply", "X-Autorespond", "Precedence", "List-Id", "List-Unsubscribe"];
 
+/** En-tête d'un mail que l'app écrit seule à un créateur (mail du soir, gmail-poll/soir.ts). */
+export const EN_TETE_APP = "X-TTP-Auto";
+
 const h = (m: KindMsg, n: string) => m.headers.find((x) => x.name.toLowerCase() === n.toLowerCase())?.value ?? "";
 const email = (v: string) => (v.match(/[^\s<>"]+@[^\s<>"]+/)?.[0] ?? "").toLowerCase();
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();

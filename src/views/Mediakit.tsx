@@ -11,6 +11,7 @@ import { useCreators } from "@/lib/useCreators";
 import { useAppState, updateAppStateKey, type AppState } from "@/lib/appState";
 import { titleCase } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
+import { lienPartage } from "@/lib/lienPartage";
 import { openLater, viewableUrl } from "@/lib/openLater";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { RecipientPicker } from "@/components/ui/recipient-picker";
@@ -22,6 +23,8 @@ import { AgencyTab } from "@/views/MediakitAgence";
 import { useNavSub, useSetNavSub } from "@/lib/navSub";
 import { FolderTabs, type FolderTabItem } from "@/components/ui/folder-tabs";
 import { Overlay } from "@/components/mobile/ios-sheet";
+import { LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /**
  * Media kit = bibliothèque de fichiers. L'agence dépose les media kits qu'elle a
@@ -258,7 +261,7 @@ function MediakitFiles() {
       return false;
     }
     setArchives((prev) => [created as unknown as ArchiveRow, ...(prev ?? [])]);
-    if (selected) notifyCreator("mediakit", selected, row.name); // push au créateur
+    if (selected) notifyCreator("mediakit", selected, row.name, (created as { id: string }).id); // push au créateur
     toast("Media kit ajouté, visible par le créateur");
     return true;
   };
@@ -298,12 +301,12 @@ function MediakitFiles() {
     if (!sendRow || sending) return;
     const recipients = [...new Set(sendRecipients.map((e) => e.trim().toLowerCase()).filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)))];
     if (recipients.length === 0) return toast("Ajoute au moins un destinataire");
-    if (!activeTpl) return toast("Choisis un modèle d'e-mail");
+    if (!activeTpl) return toast("Choisis un modèle de mail");
     const subject = sendSubject.trim();
     if (!subject) return toast("Ajoute un objet");
     setSending(true);
     try {
-      const link = await resolveUrl(sendRow, 60 * 60 * 24 * 7); // lien valable 7 jours
+      const link = isLink(sendRow.path) ? sendRow.path : await lienPartage(sendRow.path, sendRow.name); // lien valable 7 jours
       if (!link) return toast("Lien indisponible, réessaie");
       const who = titleCase(sendRow.creator ?? "");
       const { html } = renderTemplate(activeTpl, { creator: who, lien: link, message: sendMsg.trim() });
@@ -315,7 +318,7 @@ function MediakitFiles() {
       if (!res?.ok) {
         const d = (res?.detail ?? "").toLowerCase();
         if (d.includes("domain") || d.includes("verif") || d.includes("testing"))
-          toast("L'envoi d'e-mails n'est pas encore activé : pour l'instant, seule ton adresse peut recevoir.");
+          toast("L'envoi de mails n'est pas encore activé : pour l'instant, seule ton adresse peut recevoir.");
         else toast(res?.detail ? `Échec : ${res.detail}` : "Envoi échoué, réessaie");
         return;
       }
@@ -410,13 +413,13 @@ function MediakitFiles() {
 
       {/* Liste */}
       {archivesError ? (
-        <div className="rounded-[22px] bg-surface px-5 py-6 text-[13px] text-destructive">
+        <div className="rounded-[24px] bg-surface px-5 py-6 text-[13px] text-destructive">
           Impossible de charger les media kits. Vérifie ta connexion puis recharge la page.
         </div>
       ) : archives === null ? (
-        <div className="rounded-[22px] bg-surface px-5 py-6 text-[13px] text-muted-foreground">Chargement…</div>
+        <LoadingRows label="Chargement" />
       ) : shown.length === 0 ? (
-        <div className="rounded-[22px] bg-surface p-10 text-center">
+        <div className="rounded-[24px] bg-surface p-10 text-center">
           <ImageIcon className="mx-auto h-8 w-8 text-faint" />
           <div className="mt-3 text-sm font-medium text-foreground">Aucun media kit{selected ? ` pour ${titleCase(selected)}` : ""}</div>
           <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
@@ -426,7 +429,7 @@ function MediakitFiles() {
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {shown.map((row) => (
-            <div key={row.id} className="flex flex-col rounded-[22px] bg-surface p-5">
+            <div key={row.id} className="flex flex-col rounded-[24px] bg-surface p-5">
               <div className="flex items-start gap-3">
                 <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-indigo/15 text-indigo">
                   {isLink(row.path) ? <Link2 className="h-5 w-5" /> : <FileText className="h-5 w-5" />}
@@ -472,7 +475,7 @@ function MediakitFiles() {
       {/* Modale : ajout par lien */}
       {linkOpen && (
         <Overlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClose={() => setLinkOpen(false)}>
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-[22px] bg-surface p-5">
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-[24px] bg-surface p-5">
             <div className="mb-4 flex items-center justify-between">
               <div className="text-sm font-semibold">Ajouter un media kit par lien</div>
               <button type="button" onClick={() => setLinkOpen(false)} className="grid h-9 w-9 place-items-center rounded-full text-faint hover:bg-rowhover hover:text-foreground">
@@ -509,7 +512,7 @@ function MediakitFiles() {
       {/* Modale : envoi par mail (multi-destinataires + template) */}
       {sendRow && (
         <Overlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClose={() => setSendRow(null)}>
-          <div onClick={(e) => e.stopPropagation()} className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-[22px] bg-surface p-5">
+          <div onClick={(e) => e.stopPropagation()} className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-[24px] bg-surface p-5">
             <div className="mb-4 flex items-center justify-between">
               <div className="text-sm font-semibold">Envoyer le media kit de {titleCase(sendRow.creator ?? "")}</div>
               <button type="button" onClick={() => setSendRow(null)} className="grid h-9 w-9 place-items-center rounded-full text-faint hover:bg-rowhover hover:text-foreground">
@@ -519,7 +522,7 @@ function MediakitFiles() {
             <div className="flex flex-col gap-3">
               {/* Destinataires : recherche dans les contacts + « tout le monde » + emails libres */}
               <div>
-                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Destinataires</div>
+                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground"><TitreChamp>Destinataires</TitreChamp></div>
                 <RecipientPicker value={sendRecipients} onChange={setSendRecipients} contacts={contacts} />
                 {contactsError && (
                   <p className="mt-1.5 text-[11px] text-destructive">Contacts indisponibles (erreur de chargement). Tu peux saisir les adresses à la main.</p>
@@ -529,7 +532,7 @@ function MediakitFiles() {
               {/* Template */}
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <span className="text-[11px] font-medium text-muted-foreground">Modèle d'e-mail</span>
+                  <span className="text-[11px] font-medium text-muted-foreground">Modèle de mail</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -538,7 +541,7 @@ function MediakitFiles() {
                     }}
                     className="flex items-center gap-1 text-[10px] font-semibold text-primary transition-opacity hover:opacity-80"
                   >
-                    <Pencil className="h-3 w-3" /> Gérer les modèles d'e-mail
+                    <Pencil className="h-3 w-3" /> Gérer les modèles de mail
                   </button>
                 </div>
                 <Select
@@ -562,18 +565,18 @@ function MediakitFiles() {
 
               {/* Objet (éditable, pré-rempli depuis le template) */}
               <div>
-                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Objet</div>
+                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground"><TitreChamp>Objet</TitreChamp></div>
                 <input
                   value={sendSubject}
                   onChange={(e) => setSendSubject(e.target.value)}
-                  placeholder="Objet de l'email"
+                  placeholder="Objet du mail"
                   className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
                 />
               </div>
 
               {/* Message perso ({{message}}) */}
               <div>
-                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Mot personnalisé (optionnel)</div>
+                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground"><TitreChamp>Mot personnalisé (optionnel)</TitreChamp></div>
                 <textarea
                   value={sendMsg}
                   onChange={(e) => setSendMsg(e.target.value)}
@@ -585,7 +588,7 @@ function MediakitFiles() {
 
               {/* Signature image (optionnelle) */}
               <div>
-                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Signature</div>
+                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground"><TitreChamp>Signature</TitreChamp></div>
                 <SignaturePicker key={sendRow.id} value={sendSig} onChange={setSendSig} />
               </div>
             </div>
@@ -609,9 +612,9 @@ function MediakitFiles() {
       {/* Modale : gérer les templates de mail */}
       {tplMgr && (
         <Overlay className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" onClose={() => setTplMgr(false)}>
-          <div onClick={(e) => e.stopPropagation()} className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-[22px] bg-surface p-5">
+          <div onClick={(e) => e.stopPropagation()} className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-[24px] bg-surface p-5">
             <div className="mb-4 flex items-center justify-between">
-              <div className="text-sm font-semibold">Modèles d'e-mail</div>
+              <div className="text-sm font-semibold">Modèles de mail</div>
               <button type="button" onClick={() => setTplMgr(false)} className="grid h-9 w-9 place-items-center rounded-full text-faint hover:bg-rowhover hover:text-foreground">
                 <X className="h-4 w-4" />
               </button>
@@ -620,15 +623,15 @@ function MediakitFiles() {
             {tplDraft ? (
               <div className="flex flex-col gap-3">
                 <div>
-                  <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Nom</div>
+                  <div className="mb-1.5 text-[11px] font-medium text-muted-foreground"><TitreChamp>Nom</TitreChamp></div>
                   <input value={tplDraft.name} onChange={(e) => setTplDraft({ ...tplDraft, name: e.target.value })} className="w-full rounded-md border border-border bg-surface px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" />
                 </div>
                 <div>
-                  <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Objet</div>
+                  <div className="mb-1.5 text-[11px] font-medium text-muted-foreground"><TitreChamp>Objet</TitreChamp></div>
                   <input value={tplDraft.subject} onChange={(e) => setTplDraft({ ...tplDraft, subject: e.target.value })} className="w-full rounded-md border border-border bg-surface px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" />
                 </div>
                 <div>
-                  <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Corps</div>
+                  <div className="mb-1.5 text-[11px] font-medium text-muted-foreground"><TitreChamp>Corps</TitreChamp></div>
                   <textarea value={tplDraft.body} onChange={(e) => setTplDraft({ ...tplDraft, body: e.target.value })} rows={7} className="w-full resize-y rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" />
                   <p className="mt-1 text-[10px] text-faint">Variables : <code>{"{{creator}}"}</code> (nom), <code>{"{{message}}"}</code> (ton mot), <code>{"{{lien}}"}</code> (bouton du media kit, ajouté auto en bas si absent).</p>
                 </div>
@@ -745,7 +748,7 @@ export function Mediakit() {
     // Sous-pages en onglets « dossier » (comme Agents) ; le choix est remonté à la sidebar.
     <FolderTabs
       label="Sous-pages Media kit"
-      orderKey="mediakit"
+     
       items={MK_TABS}
       value={tab}
       onValueChange={(v) => {

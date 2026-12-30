@@ -48,6 +48,19 @@ export async function posterProposition(a: { id: string; type: string; cible?: s
 // toutes ces fonctions ne font rien et ne cassent rien.
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * Remontre une carte qui attend toujours : le nouveau message d'abord, puis l'ancien effacé (deux
+ * messages pour une même carte, c'est un bouton de trop ; Telegram refuse au delà de 48 h : l'ancien
+ * reste, et son bouton marche encore). Vrai si la carte est repartie.
+ */
+export async function remontrerCarte(sb: Sb, a: { id: string; type: string; cible?: string | null; contexte?: string | null; contenu?: string | null; lien_spark?: string | null; telegram_message_id?: number | null }, enAttente = 0): Promise<boolean> {
+  const nouveau = await posterProposition(a, enAttente);
+  if (!nouveau) return false;
+  await noterMessage(sb, a.id, nouveau);
+  if (a.telegram_message_id) await apiValidation("deleteMessage", { chat_id: groupeValidation(), message_id: a.telegram_message_id });
+  return true;
+}
+
 /** Garde l'identifiant du message posté pour une proposition. */
 export async function noterMessage(sb: Sb, action: string, messageId: number | null): Promise<void> {
   if (!messageId) return;

@@ -1,8 +1,8 @@
+import { useViser } from "@/lib/viser";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { supabase } from "@/lib/supabase";
 import { titleCase } from "@/lib/utils";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { SubtaskChecklist, type Subtask } from "@/components/ui/subtask-checklist";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
@@ -13,14 +13,16 @@ import {
   InlineForm,
   TextField,
   AutoGrowTextField,
-  } from "@/components/ui/form";
+  Field,
+  Picker,
+} from "@/components/ui/form";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { FilterPanel, type FilterGroup } from "@/components/ui/filter-panel";
 import { useCreators } from "@/lib/useCreators";
 import { notifyCreator, notifyCreatorsChange } from "@/lib/push";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { NewDot } from "@/components/ui/new-dot";
-import { Trash2, MessageSquarePlus, Check, X, Pencil, UserRound, Sparkles } from "@/components/icons";
+import { Trash2, MessageSquarePlus, Check, X, Pencil, Sparkles } from "@/components/icons";
 import { StatsBento } from "@/components/ui/stats-bento";
 import { StatusSelect, type StatusOption } from "@/components/ui/status-select";
 import { useEffect, useRef, useState } from "react";
@@ -28,8 +30,12 @@ import { useLiveKey } from "@/lib/useLive";
 import { useAppState, mergeAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { getCache, setCache } from "@/lib/viewCache";
 import { PageHeaderRow } from "@/components/ui/page-header";
-import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { CreatorPickerField } from "@/components/ui/creator-picker";
+import { fmtDay, todayISO } from "@/lib/dates";
+import { dateIdeeAuPlanning } from "@/lib/ideesPlanningDb";
+import { ORIGINE_LABEL, etatEcheance, lireOrigine } from "../../supabase/functions/_shared/idees.ts";
+import { LoadingBar, LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 type Row = {
   id: string;
@@ -39,7 +45,14 @@ type Row = {
   source: string | null;
   sort_order: number | null;
   subtasks?: Subtask[] | null;
+  /** SQL 2026-12-18 : d'où vient l'idée, sa date (AAAA-MM-JJ) et sa collab. */
+  origine?: string | null;
+  echeance?: string | null;
+  collab_id?: string | null;
 };
+
+const COLS = "id, text, creator, status, source, sort_order, subtasks, origine, echeance, collab_id";
+const COLS_AVANT = "id, text, creator, status, source, sort_order, subtasks";
 
 const STATUS_OPTS: StatusOption[] = [
   { value: "À explorer", label: "À explorer", dot: "bg-info" },
@@ -70,6 +83,10 @@ export function Idees() {
   // Édition inline du texte d'une idée.
   const [editId, setEditId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
+  useViser("idea:voir", () => {
+    setStatusFilter(ALL_STATUS);
+    setCreatorFilter("");
+  });
 
   // Commentaires (agence) stockés dans le blob __app_state__, indexés par id d'idée.
   const { data: notesData } = useAppState<Record<string, string>>(
@@ -106,12 +123,19 @@ export function Idees() {
     return false;
   };
 
+  // Avant le SQL du 18/12 (origine, echeance, collab_id) : lecture sans ces colonnes, pas de date.
+  const [avecDates, setAvecDates] = useState(true);
   useEffect(() => {
     let active = true;
-    supabase
-      .from("ideas")
-      .select("id, text, creator, status, source, sort_order, subtasks")
-      .order("sort_order")
+    const lire = (cols: string) => supabase.from("ideas").select(cols).order("sort_order");
+    lire(COLS)
+      .then(async (r) => {
+        if (r.error && /origine|echeance|collab_id/i.test(r.error.message)) {
+          if (active) setAvecDates(false);
+          return lire(COLS_AVANT);
+        }
+        return r;
+      })
       .then(({ data, error }) => {
         if (!active) return;
         if (error) {
@@ -119,7 +143,7 @@ export function Idees() {
           setRows([]);
           return;
         }
-        const list = (data ?? []) as Row[];
+        const list = (data ?? []) as unknown as Row[];
         setCache("ideas", list);
         setRows(list);
       });
@@ -150,7 +174,7 @@ export function Idees() {
     setRows(nextRows);
     setCache("ideas", nextRows);
     if (note.trim()) await saveNote(createdRow.id, note);
-    if (formCreator) notifyCreator("idea", formCreator, `Nouvelle idée : ${row.text.slice(0, 80)}`);
+    if (formCreator) notifyCreator("idea", formCreator, `Nouvelle idée : ${row.text.slice(0, 80)}`, createdRow.id);
     toast(formCreator ? `Idée envoyée à ${titleCase(formCreator)} ✓` : "Idée ajoutée ✓");
     setFormOpen(false);
     setText("");
@@ -196,7 +220,30 @@ export function Idees() {
       setRows(prev);
       if (prev) setCache("ideas", prev);
       toast("Erreur, réessaie");
+      return;
     }
+    // En cours sans date : la date choisie ira au Planning (demande de Marc, 18/12/2026).
+    const r = (prev ?? []).find((x) => x.id === id);
+    if (status === "En cours" && avecDates && r && !r.echeance) toast("Choisis une date : elle ira au Planning");
+  };
+
+  // Date d'une idée : enregistrée sur l'idée, puis deadline « Idée : … » dans le Planning.
+  const updateEcheance = async (id: string, jour: string) => {
+    const prev = rows;
+    const cur = (prev ?? []).find((r) => r.id === id);
+    if (!cur) return;
+    const echeance = jour || null;
+    const next = (prev ?? []).map((r) => (r.id === id ? { ...r, echeance } : r));
+    setRows(next);
+    setCache("ideas", next);
+    if (!(await dbUpdate("ideas", id, { echeance }))) {
+      setRows(prev);
+      if (prev) setCache("ideas", prev);
+      toast("Erreur, réessaie");
+      return;
+    }
+    const planning = await dateIdeeAuPlanning(cur, echeance);
+    toast(!planning ? "Date enregistrée, Planning pas mis à jour" : echeance ? `Au Planning le ${fmtDay(echeance)} ✓` : "Date retirée du Planning ✓");
   };
 
   // Sous-tâches (checklist interne à l'idée) — persiste base + cache.
@@ -268,7 +315,7 @@ export function Idees() {
       <PageHeaderRow>
         <div className="text-sm text-muted-foreground">
           {rows === null
-            ? "Chargement…"
+            ? <LoadingBar className="inline-block h-3 w-24 align-middle" />
             : `${rows.length} idée${rows.length > 1 ? "s" : ""}`}
         </div>
         <AddButton label="Idée" onClick={() => setFormOpen(true)} />
@@ -316,19 +363,10 @@ export function Idees() {
             groups={groups}
             onClear={() => { setStatusFilter(ALL_STATUS); setCreatorFilter(""); }}
             extra={creators.length > 0 ? (
-              <div className="flex flex-col gap-2">
-                <span className="text-[12px] font-medium text-muted-foreground">Créateur</span>
-                <Select value={creatorFilter} onValueChange={setCreatorFilter}>
-                  <SelectTrigger icon={UserRound} className="h-10 w-full min-w-[220px] rounded-xl bg-surface sm:w-auto" placeholder="Tous les créateurs" />
-                  <SelectContent>
-                    <SelectItem index={0} value="">Tous les créateurs</SelectItem>
-                    <SelectItem index={1} value="__general__">Idées générales (non assignées)</SelectItem>
-                    {creatorOptions.map((o, i) => (
-                      <SelectItem key={o.value} index={i + 2} value={o.value} img={o.img}>{o.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              <Field label="Créateur" forme="ligne">
+                <Picker ariaLabel="Filtrer par créateur" value={creatorFilter} onChange={setCreatorFilter} className="min-w-[220px]"
+                  options={[{ value: "", label: "Tous" }, { value: "__general__", label: "Idées générales" }, ...creatorOptions]} />
+              </Field>
             ) : undefined}
           />
         );
@@ -340,17 +378,15 @@ export function Idees() {
         onClose={() => setFormOpen(false)}
         onSubmit={submit}
       >
-        <AutoGrowTextField label="Idée" value={text} onChange={setText} placeholder="Décris ton idée, le champ s'agrandit tout seul…" className="min-w-full" mentions={creators} />
+        <AutoGrowTextField nu label="Idée" value={text} onChange={setText} placeholder="Décris ton idée" className="min-w-full" mentions={creators} />
         <CreatorPickerField label="Créateur" value={formCreator} onChange={setFormCreator} creators={creators} emptyLabel="Idée générale" />
-        <TextField label="Commentaire (optionnel)" value={note} onChange={setNote} placeholder="Infos, rappel, lien…" />
+        <TextField label="Commentaire" value={note} onChange={setNote} placeholder="Infos, lien" />
       </InlineForm>
 
       {rows === null ? (
-        <div className="rounded-[22px] bg-card px-4 py-3">
-          <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
-        </div>
+        <LoadingRows label="Chargement" />
       ) : filtered !== null && filtered.length === 0 ? (
-        <div className="rounded-[22px] bg-card px-4 py-6 text-sm text-muted-foreground">
+        <div className="rounded-[24px] bg-card px-4 py-6 text-sm text-muted-foreground">
           {error
             ? "Impossible de charger les idées."
             : rows.length > 0
@@ -360,15 +396,16 @@ export function Idees() {
       ) : (
         <div className="flex flex-col gap-3">
           {(filtered ?? []).map((row) => (
-            <SwipeRow key={row.id} className="rounded-[22px]" actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void removeRow(row.id) }]}>
+            <SwipeRow key={row.id} className="rounded-[24px]" actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void removeRow(row.id) }]}>
               <div
+                data-objet={row.id}
                 // Un clic sur l'idée efface son repère « nouveau ».
                 onClickCapture={() => activity.keys.has(`idea:${row.id}`) && void markActivityRead("idea", row.id)}
-                className="relative overflow-hidden rounded-[22px] bg-card p-4 pl-5 transition-colors hover:bg-rowhover"
+                className="relative overflow-hidden rounded-[24px] bg-card p-4 pl-5 transition-colors hover:bg-rowhover"
               >
                 {editId === row.id ? (
                   <div className="flex flex-col gap-2">
-                    <span className="text-[11px] font-medium text-muted-foreground">Modifier l'idée</span>
+                    <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Modifier l'idée</TitreChamp></span>
                     <textarea
                       value={editText}
                       onChange={(e) => setEditText(e.target.value)}
@@ -405,9 +442,31 @@ export function Idees() {
                       <div className="mt-0.5 text-xs text-muted-foreground">
                         {row.creator ? titleCase(row.creator) : "Idée générale"} ·{" "}
                         {row.source === "creator" ? "Proposée par le créateur" : "Ajoutée par l'agence"}
+                        {(() => {
+                          const o = lireOrigine(row.origine);
+                          return o && o !== "agence" ? ` · ${ORIGINE_LABEL[o]}` : "";
+                        })()}
                       </div>
                     </div>
                     <div className="flex items-center gap-2 sm:shrink-0">
+                      {avecDates && (row.echeance || row.status === "En cours") && (() => {
+                        const e = etatEcheance(row, todayISO());
+                        return (
+                          <label
+                            className={`relative flex h-9 shrink-0 cursor-pointer items-center rounded-full border border-border bg-surface px-3 text-[12px] font-medium transition-colors hover:bg-rowhover ${e?.retard ? "text-wait" : row.echeance ? "text-foreground" : "text-faint"}`}
+                            title={e ? `Date de l'idée, ${e.texte}` : "Date de l'idée, ajoutée au Planning"}
+                          >
+                            {row.echeance ? fmtDay(row.echeance) : "Date"}
+                            <input
+                              type="date"
+                              aria-label="Date de l'idée"
+                              value={row.echeance ?? ""}
+                              onChange={(ev) => void updateEcheance(row.id, ev.target.value)}
+                              className="absolute inset-0 cursor-pointer opacity-0"
+                            />
+                          </label>
+                        );
+                      })()}
                       <div className="flex-1 sm:w-[160px] sm:flex-none">
                         <StatusSelect
                           value={row.status ?? "À faire"}
@@ -439,7 +498,7 @@ export function Idees() {
                 {/* Commentaire (agence) */}
                 {editNoteId === row.id ? (
                   <div className="mt-3 flex flex-col gap-2 rounded-xl border border-border bg-panel p-3">
-                    <span className="text-[11px] font-medium text-muted-foreground">Commentaire</span>
+                    <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Commentaire</TitreChamp></span>
                     <textarea
                       value={editNoteText}
                       onChange={(e) => setEditNoteText(e.target.value)}

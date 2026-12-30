@@ -8,7 +8,7 @@
 import { ChevronLeft, ChevronRight } from "@/components/icons";
 import { cancelFrame, frame, motion, MotionConfig, useReducedMotion, useSpring, type MotionValue, type Transition } from "motion/react";
 import { createContext, useCallback, useContext, useId, useLayoutEffect, useRef, useMemo, useState, type ButtonHTMLAttributes, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
-import { EASE_OUT, SPRING_SWAP } from "@/lib/ease";
+import { SPRING_SWAP } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
 type Variant = "pill" | "underline" | "segment";
@@ -480,36 +480,5 @@ export function MotionTabsTrigger({
         </span>
       </button>
     </div>
-  );
-}
-
-export function MotionTabsContent({ value, children, className }: { value: string; children: ReactNode; className?: string }) {
-  const { value: current, registerPanel, unregisterPanel, tabId, panelId } = useTabs();
-  const reduce = useReducedMotion();
-  const active = current === value;
-  useLayoutEffect(() => {
-    registerPanel(value);
-    return () => unregisterPanel(value);
-  }, [registerPanel, unregisterPanel, value]);
-  const a11y = { id: panelId(value), role: "tabpanel", "aria-labelledby": tabId(value) } as const;
-  if (!active) {
-    return (
-      <div {...a11y} hidden className={className}>
-        {children}
-      </div>
-    );
-  }
-  return (
-    <motion.div
-      {...a11y}
-      tabIndex={0}
-      key={value}
-      initial={{ opacity: 0, y: reduce ? 0 : 4 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.18, ease: EASE_OUT }}
-      className={cn("mt-4 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/40", className)}
-    >
-      {children}
-    </motion.div>
   );
 }

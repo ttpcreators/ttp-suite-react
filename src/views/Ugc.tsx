@@ -153,19 +153,19 @@ export function Ugc() {
         <TextField label="Niche" value={draft.niche} onChange={(v) => set("niche", v)} />
         <TextField label="Tarif" value={draft.rate} onChange={(v) => set("rate", v)} placeholder="ex 150 € / vidéo" />
         <SelectField label="Statut" value={draft.status} onChange={(v) => set("status", v)} options={STATUSES} />
-        <TextField label="Email" value={draft.email} onChange={(v) => set("email", v)} type="email" />
+        <TextField label="Mail" value={draft.email} onChange={(v) => set("email", v)} type="email" />
         <TextField label="Téléphone" value={draft.phone} onChange={(v) => set("phone", v)} type="tel" />
         <TextField label="Ville" value={draft.city} onChange={(v) => set("city", v)} />
         <TextField label="Notes" value={draft.notes} onChange={(v) => set("notes", v)} />
       </InlineForm>
 
       {filtered.length === 0 ? (
-        <div className="rounded-[22px] bg-surface p-6 text-[13px] text-muted-foreground">
+        <div className="rounded-[24px] bg-surface p-6 text-[13px] text-muted-foreground">
           {list.length === 0 ? "Aucun créateur UGC pour l'instant. Ajoute le premier avec le bouton « Créateur UGC »." : "Aucun résultat pour ces filtres."}
         </div>
       ) : (
         /* Liste dans UN panneau, lignes séparées par des filets (langage Aperçu) */
-        <div className="divide-y divide-border overflow-hidden rounded-[22px] bg-surface">
+        <div className="divide-y divide-border overflow-hidden rounded-[24px] bg-surface">
           {filtered.map((u) => {
             const b = statusMeta(u.status);
             const contact = [u.email, u.phone].filter(Boolean).join(" · ");

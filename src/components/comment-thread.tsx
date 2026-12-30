@@ -118,7 +118,7 @@ export function FilCommentaires({
   }
 
   return (
-    <div className={cn("rounded-[18px] border border-border p-4", className)}>
+    <div className={cn("rounded-[22px] border border-border p-4", className)}>
       <div className="flex items-center gap-1.5">
         <span className="text-[13px] font-semibold text-foreground">{label}</span>
         {fil.length > 0 && <span className="text-[11px] font-semibold text-muted-foreground">{fil.length}</span>}

@@ -20,24 +20,33 @@ const Aide = ({ className }: { className?: string }) => (
   </HelpTip>
 );
 
+/* Variante `ligne` (fiche créateur) : une rangée sobre au bas d'une carte qui existe déjà, sans
+   fond ni cadre à elle, avec un bouton clair (le bouton bleu de la carte reste le seul). */
+const BOITE = "flex flex-wrap items-start gap-x-3 gap-y-2 rounded-2xl bg-wait-soft px-4 py-3 text-[13px] text-wait";
+const LIGNE = "flex flex-wrap items-start gap-x-3 gap-y-2 border-t border-border px-4 py-3 text-[13px] text-muted-foreground md:items-center md:px-6";
+const BTN = "flex shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50";
+const BTN_LIGNE = "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[12px] border border-input bg-surface px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-50";
+const TITRE_LIGNE = "font-medium text-foreground";
+
 /**
  * « Chiffres à mettre à jour : Instagram : kit 210 K, réel 5,9 K », avec le bouton qui met
  * les chiffres réels dans le kit. Rien si le kit est juste. `verifier` : affiche aussi les
  * chiffres sans relevé récent (page Media kit).
  */
-export function KitCheckAlert({ controle, onUpdate, busy, verifier, className }: {
+export function KitCheckAlert({ controle, onUpdate, busy, verifier, ligne, className }: {
   controle: Controle;
   onUpdate?: () => void;
   busy?: boolean;
   verifier?: boolean;
+  ligne?: boolean;
   className?: string;
 }) {
   if (controle.aCorriger.length) {
     return (
-      <div role="alert" className={cn("flex flex-wrap items-start gap-x-3 gap-y-2 rounded-2xl bg-wait-soft px-4 py-3 text-[13px] text-wait", className)}>
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+      <div role="alert" className={cn(ligne ? LIGNE : BOITE, className)}>
+        <AlertTriangle className={cn("mt-0.5 h-4 w-4 shrink-0", ligne && "md:mt-0")} />
         <div className="min-w-0 flex-1 leading-relaxed">
-          <span className="font-semibold">Chiffres à mettre à jour : </span>
+          <span className={ligne ? TITRE_LIGNE : "font-semibold"}>Chiffres à mettre à jour : </span>
           {controle.aCorriger.map((l) => l.texte).join(" · ")}
           <Aide className="ml-1.5 align-[-2px]" />
         </div>
@@ -46,7 +55,7 @@ export function KitCheckAlert({ controle, onUpdate, busy, verifier, className }:
             type="button"
             onClick={onUpdate}
             disabled={busy}
-            className="flex shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+            className={ligne ? BTN_LIGNE : BTN}
           >
             <RefreshCw className="h-3.5 w-3.5" /> {busy ? "Mise à jour…" : "Mettre à jour"}
           </button>
@@ -85,24 +94,25 @@ const AideBio = ({ className }: { className?: string }) => (
  * nouveau nombre dans la bio (`onFix`, page Media kit) ou qui ouvre la page (`onOpen`, fiche
  * roster). Signale aussi une bio anglaise manquante. Rien si tout est juste.
  */
-export function BioCheckAlert({ controle, onFix, onOpen, className }: {
+export function BioCheckAlert({ controle, onFix, onOpen, ligne, className }: {
   controle: ControleBio;
   onFix?: (b: BioPerimee) => void;
   onOpen?: () => void;
+  ligne?: boolean;
   className?: string;
 }) {
   const { perimes, anglaiseManquante } = controle;
   const ouvrir = onOpen && (
-    <button type="button" onClick={onOpen} className="shrink-0 rounded-full bg-primary px-3 py-1.5 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
+    <button type="button" onClick={onOpen} className={ligne ? BTN_LIGNE : "shrink-0 rounded-full bg-primary px-3 py-1.5 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90"}>
       Ouvrir le kit
     </button>
   );
   if (perimes.length) {
     return (
-      <div role="alert" className={cn("flex flex-wrap items-start gap-x-3 gap-y-2 rounded-2xl bg-wait-soft px-4 py-3 text-[13px] text-wait", className)}>
+      <div role="alert" className={cn(ligne ? cn(LIGNE, "md:items-start") : BOITE, className)}>
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
         <div className="min-w-0 flex-1 leading-relaxed">
-          <span className="font-semibold">Abonnés à revoir dans la bio</span>
+          <span className={ligne ? TITRE_LIGNE : "font-semibold"}>Abonnés à revoir dans la bio</span>
           <AideBio className="ml-1.5 align-[-2px]" />
           <ul className="mt-1 space-y-1.5">
             {perimes.map((b) => (
@@ -125,6 +135,18 @@ export function BioCheckAlert({ controle, onFix, onOpen, className }: {
             {anglaiseManquante && <li>Bio anglaise manquante.</li>}
           </ul>
         </div>
+        {ouvrir}
+      </div>
+    );
+  }
+  if (anglaiseManquante && ligne) {
+    return (
+      <div role="note" className={cn(LIGNE, "items-center", className)}>
+        <AlertTriangle className="h-4 w-4 shrink-0" />
+        <span className="min-w-0 flex-1 leading-relaxed">
+          <span className={TITRE_LIGNE}>Bio anglaise manquante</span>
+          <AideBio className="ml-1.5 align-[-2px]" />
+        </span>
         {ouvrir}
       </div>
     );

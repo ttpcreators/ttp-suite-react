@@ -19,8 +19,8 @@ Chaque lot : une PR, des captures téléphone et ordinateur, puis le « oui » d
 | 1. Aujourd'hui | Marques à relancer en premier, « Du contact au paiement », signé du mois face à la cible | Fait, PR du 16 décembre 2026 |
 | 2. Accueil créateur | La prochaine étape en bordeaux, ses collabs, ses gains ; To-do une seule fois | Fait, PR du 16 décembre 2026 |
 | 3. Arrivée d'un créateur | Une liste de départ : informations, Instagram, notifications, media kit, puis « Ta première collab » | Fait, PR du 16 décembre 2026 |
-| 4. Collabs | Le gros bouton fait l'action (créer la facture, envoyer le brief) au lieu de cocher l'étape ; la liste remonte sur téléphone | Codé, à mettre en ligne |
-| 5. Fiche marque | Toute l'histoire d'une marque sur une page (contact, mails, devis, contrats, collabs, factures) | À faire |
+| 4. Collabs | Le gros bouton fait l'action (créer la facture, envoyer le brief) au lieu de cocher l'étape ; la liste remonte sur téléphone | Fait, PR du 16 décembre 2026 |
+| 5. Fiche marque | Toute l'histoire d'une marque sur une page (contact, mails, devis, contrats, collabs, factures) | Fait, PR du 16 décembre 2026 |
 
 Décidé par Marc le 16 décembre 2026 : le créateur voit **sa part** (commission déduite) d'une collab
 signée, avant la facture. Jamais le cachet brut, jamais pendant une négociation.
@@ -38,6 +38,14 @@ signée, avant la facture. Jamais le cachet brut, jamais pendant une négociatio
 - Un membre qui n'est pas fondateur ne voit ni les devis ni les montants de factures.
 - Retirés de la page : les trois grands chiffres, les filtres, les icônes de ligne, « Tout
   parcourir » et les cartes Collabs, Argent et Alfred.
+- Ajouté le 17 décembre 2026, après une relecture avec les vraies données :
+  - « Plus tard » remplace « Demain » : demain, dans une semaine, dans un mois ou un jour au choix
+    (une marque qui demande de revenir en janvier ne ressort plus avant) ;
+  - 3 mails partis sans réponse depuis la dernière réponse (un par jour) : le bouton devient
+    « Classer », qui passe la marque en Perdue dans le pipeline, avec « Annuler ». Sur les autres
+    marques, « Classer » est dans la fiche. Règle : `mailsSansReponse` (`marquesDuJour.ts`).
+    Captures : [ordinateur](captures/aujourdhui-plus-tard-ordinateur.png),
+    [téléphone](captures/aujourdhui-classer-telephone.png).
 
 Captures avant et après (noms et montants inventés) : [téléphone](captures/parcours-lot1-telephone.png),
 [ordinateur](captures/parcours-lot1-ordinateur.png).
@@ -100,9 +108,32 @@ Captures (données inventées) : [téléphone](captures/parcours-lot3-telephone.
 - Relancer un créateur : message prêt dans la langue de son espace, ouvert dans WhatsApp ; sans numéro, à copier.
 - L'étape avance quand c'est fait : brief envoyé, concept validé, mail parti. Pour le reste, « C'est déjà
   fait » garde l'ancien geste. Les onze étapes s'ouvrent d'un clic, pour revoir les dates ou corriger.
-- Produits offerts, ou marque qui paie le créateur : rien à facturer ou à verser, « Continuer ».
+- Produits offerts : rien à facturer ni à verser, « Continuer ».
+- Créateur encaisse (la marque le paie directement) : rien à lui verser. La facture est la commission de
+  l'agence ; elle reste en brouillon, et la page ne propose de l'envoyer qu'une fois le créateur payé.
 - Un membre qui n'est pas fondateur ne lit aucune facture et n'a ni bouton facture ni versement.
 - Le code de facturation n'est pas modifié. Aucun SQL, aucun droit changé.
 
 Captures (données inventées) : [téléphone](captures/parcours-lot4-telephone.png),
 [ordinateur](captures/parcours-lot4-ordinateur.png).
+
+## Lot 5 : comment ça marche
+
+- Règles : `src/lib/ficheMarque.ts` (pur, testé). Mails : `src/lib/ficheMarqueDb.ts`. Écran :
+  `src/components/fiche-marque.tsx`, affiché dans `src/views/Contacts.tsx` à la place de la liste.
+- On y arrive par le nom de la marque dans Contacts, « Voir (marque) » sur la fiche d'une personne,
+  et le nom de la marque ou le menu d'une collab (intention `contacts:marque`).
+- Une seule action, dans cet ordre : facture en retard, mail de la marque sans réponse (30 jours),
+  devis à relancer, action à faire sur une collab, contact à relancer. Rien à faire : pas de bouton.
+  Le bouton ouvre un mail à relire ou le vrai document. La fiche n'écrit rien en base.
+- Une facture de commission est due par le créateur : elle est dans la liste, jamais dans « te doit ».
+- Même marque : même nom, sans tenir compte des accents ni de la casse (`sameBrand`). Une facture
+  ou une collab reliée compte aussi.
+- Mails : fils Gmail avec les adresses des contacts de la marque, par `gmail-history` (inchangée). La
+  recherche tient en 200 caractères : au-delà de trois adresses environ, les suivantes ne sont pas lues.
+- Un membre qui n'est pas fondateur ne voit ni devis, ni facture, ni encaissé. Aucun droit changé.
+- Retiré : le bloc « Avec cette marque » de la fiche d'une personne (propositions et cadeaux sont en
+  bas de la fiche marque).
+
+Captures avant et après (noms et montants inventés) : [téléphone](captures/parcours-lot5-telephone.png),
+[ordinateur](captures/parcours-lot5-ordinateur.png).

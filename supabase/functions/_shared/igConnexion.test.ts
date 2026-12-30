@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  comptePages,
+  notePages,
+  precisionSansCompte,
   comptesDesPages,
   typeJeton,
   idUtilisateurDebug,
@@ -10,6 +13,8 @@ import {
   choisirCompte,
   codeDejaUtilise,
   handleIg,
+  lienDuCompte,
+  ligneConnexionIg,
   JOUR_MS,
   LIEN_IG_TTL_MS,
   MESSAGES_RAISON,
@@ -254,5 +259,68 @@ describe("idUtilisateurDebug (identifiant Facebook pour les rappels de Meta)", (
     expect(idUtilisateurDebug({ data: { user_id: "12 OR 1=1" } })).toBe("");
     expect(idUtilisateurDebug(null)).toBe("");
     expect(idUtilisateurDebug({ error: { message: "x" } })).toBe("");
+  });
+});
+
+describe("ligneConnexionIg : l'état lu dans fiche_createur, sans créer de lien", () => {
+  const now = Date.parse("2026-12-21T12:00:00Z");
+  const link = { username: "exemple", expires: "2027-02-15T00:00:00Z" };
+  it("dit connecté, pas connecté, expiré, bientôt expiré ou refusé par Meta", () => {
+    expect(ligneConnexionIg({ link, insightsWhy: null }, now)).toBe("Connexion Instagram : connecté");
+    expect(ligneConnexionIg({ link: null }, now)).toBe("Connexion Instagram : pas connecté");
+    expect(ligneConnexionIg(null, now)).toBe("Connexion Instagram : pas connecté");
+    expect(ligneConnexionIg({ link, insightsWhy: "jeton" }, now)).toContain("expirée");
+    expect(ligneConnexionIg({ link: { expires: "2026-12-24T12:00:00Z" } }, now)).toContain("expire dans 3 j");
+    expect(ligneConnexionIg({ link, insightsWhy: "insights" }, now)).toContain("Meta refuse les statistiques");
+  });
+  it("dit pourquoi le dernier essai a raté et quoi faire, seulement si le compte n'est pas relié", () => {
+    const rate = { at: "2026-12-22T11:23:26Z", ok: false, raison: "sans_compte", message: "pages vues : 0, avec Instagram : 0" };
+    const l = ligneConnexionIg({ link: null }, now, rate);
+    expect(l).toContain("pas connecté, dernier essai raté le 22/12/2026");
+    expect(l).toContain("12:23");
+    expect(l).toContain("aucune page Facebook partagée");
+    expect(ligneConnexionIg({ link, insightsWhy: null }, now, rate)).toBe("Connexion Instagram : connecté");
+    expect(ligneConnexionIg(null, now, { at: rate.at, ok: true })).toBe("Connexion Instagram : pas connecté");
+  });
+});
+
+describe("lienDuCompte : creators.ig.link suit ig_accounts", () => {
+  const compte = { username: "exemple", connected_at: "2026-11-26T17:42:00Z", expires_at: null };
+  it("remet le lien effacé d'un compte relié, et la fiche dit de reconnecter si Meta refuse", () => {
+    const link = lienDuCompte(null, compte);
+    expect(link).toEqual({ username: "exemple", at: "2026-11-26T17:42:00Z", expires: null });
+    expect(ligneConnexionIg({ link, insightsWhy: "insights" })).toContain("à reconnecter avec un lien neuf");
+  });
+  it("garde le reste du lien et prend la date du jeton", () => {
+    expect(lienDuCompte({ username: "avant", note: 1 }, { ...compte, expires_at: "2027-02-01T00:00:00Z" })).toEqual({ username: "exemple", note: 1, at: compte.connected_at, expires: "2027-02-01T00:00:00Z" });
+  });
+  it("plus de compte : plus de lien", () => {
+    expect(lienDuCompte({ username: "avant" }, null)).toBeNull();
+  });
+});
+
+describe("sans_compte : pages vues au retour (22/12/2026)", () => {
+  const base = "aucun compte Instagram professionnel relié à une Page partagée pendant la connexion";
+  it("compte les pages et celles qui ont un Instagram pro", () => {
+    expect(comptePages({ data: [] })).toEqual({ pages: 0, avecIg: 0 });
+    expect(comptePages(null)).toEqual({ pages: 0, avecIg: 0 });
+    expect(comptePages({ data: [{ access_token: "x" }, { access_token: "y", instagram_business_account: { id: "17" } }] })).toEqual({ pages: 2, avecIg: 1 });
+  });
+  it("garde la raison sans_compte avec la note des pages", () => {
+    expect(raisonEchec("profil", `${base} · ${notePages({ pages: 0, avecIg: 0 })} · jeton USER valide`)).toBe("sans_compte");
+  });
+  it("dit ce qui manque : aucune page, ou page sans Instagram", () => {
+    expect(precisionSansCompte(`${base} · ${notePages({ pages: 0, avecIg: 0 })}`)).toContain("aucune page Facebook partagée");
+    expect(precisionSansCompte(`${base} · ${notePages({ pages: 2, avecIg: 0 })}`)).toContain("2 pages Facebook partagées, mais aucune reliée");
+    expect(precisionSansCompte(`${base} · ${notePages({ pages: 1, avecIg: 0 })}`)).toContain("1 page Facebook partagée, mais");
+    expect(precisionSansCompte(base)).toBeNull();
+    expect(precisionSansCompte(null)).toBeNull();
+  });
+  it("l'action de l'agence suit la précision, sans testeur (accès avancé validé)", () => {
+    const a = actionAgence("sans_compte", "@compte_test", `${base} · ${notePages({ pages: 0, avecIg: 0 })}`);
+    expect(a).toContain("aucune page Facebook partagée");
+    expect(a).toContain("renvoie-lui le lien");
+    expect(a).not.toContain("testeur");
+    expect(actionAgence("sans_compte")).not.toContain("testeur");
   });
 });

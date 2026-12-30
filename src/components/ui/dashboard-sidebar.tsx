@@ -1,7 +1,8 @@
 import { useRef, useEffect, useState, type ReactNode, type MouseEvent as ReactMouseEvent } from "react";
 import { LayoutGroup, Reorder, motion, useReducedMotion } from "motion/react";
-import { Check, ChevronsUpDown, Columns2, Minus, PanelLeftClose, Plus, Star, type LucideIcon } from "@/components/icons";
+import { Check, ChevronDown, ChevronRight, ChevronsUpDown, Columns2, PanelLeftClose, Star, type LucideIcon } from "@/components/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { LOGO_T } from "@/lib/logo";
 import { cn } from "@/lib/utils";
 import { VIEW_HINTS } from "@/lib/viewHints";
 import { useLang, useT } from "@/lib/i18n";
@@ -9,7 +10,6 @@ import { useLang, useT } from "@/lib/i18n";
 /** À quoi sert la page (bulle au survol du menu). */
 const hintOf = (id: string) => (VIEW_HINTS as Record<string, string | undefined>)[id];
 
-const BASE = import.meta.env.BASE_URL;
 
 /** Sous-page ; `pinnable` = aussi une vraie page, à mettre en favoris (étoile, clic droit). */
 export type SbChild = { id: string; label: string; pinnable?: boolean; badge?: number };
@@ -20,37 +20,39 @@ export type SbItem = { id: string; label: string; icon: LucideIcon; badge?: numb
 export type SbGroup = { id: string; label: string; icon: LucideIcon; fixed?: boolean; items: SbItem[] };
 
 /*
- * Langage visuel (menu monochrome, décembre 2026, maquette choisie par Marc) : un rail
- * d'icônes en pilule et un panneau gris givré aux coins très arrondis. Icônes au trait,
- * page active sur une pilule pleine (noire en clair, blanche en noir) qui GLISSE d'une
- * ligne à l'autre ; sous-page choisie sur une pilule claire (jeton `segment`) ; « + » et
- * « − » pour déplier et replier. Pastilles de nombre dans un petit rond plein, rouges
- * seulement pour l'argent en retard. Partagé agence et créateurs.
+ * Langage visuel (refonte « menu à gauche », 21 déc. 2026, toile Design validée par Marc) :
+ * UN panneau blanc collé à gauche, trait fin à droite. En tête, la carte de l'espace (logo,
+ * nom) bordée d'un trait ; la recherche en champ gris ; puis les sections. Page active sur
+ * un fond gris clair bordé d'un trait (#F4F5F7 / #ECEDF0), qui GLISSE d'une ligne à l'autre ;
+ * sections repliables par un chevron à gauche ; nombres en texte gris, bordeaux pour les
+ * retards. Pas de rail, pas de pilule noire. Partagé agence, créateurs et freelances.
+ * Thème Verre : la page active devient une pastille blanche à texte sombre. Le bloc VERRE de
+ * index.css s'accroche à trois classes sans style propre : `sb-on` (le fond actif), `sb-actif`
+ * (la ligne active) et `sb-count` (une pastille de nombre).
  */
-const ACTIVE_BG = "bg-foreground";
-const ACTIVE_TEXT = "text-background";
-const HOVER_BG = "hover:bg-foreground/[0.05]";
-/** Fond du rail et du panneau (jeton `--nav`, défini pour chaque thème). */
-export const sbShellCls = "glass bg-nav";
-/** Rail replié (icônes seules) : pilule verticale. */
-export const sbRailShellCls = cn("flex h-full w-[60px] shrink-0 flex-col items-center rounded-[30px] px-2 py-3", sbShellCls);
-/** Ressort de la pastille active (glisse, sans rebond visible). */
+const ACTIVE_BG = "sb-on border-border bg-background shadow-[0_1px_2px_rgba(11,11,13,0.05)]";
+const ACTIVE_TEXT = "text-foreground";
+const HOVER_BG = "hover:bg-rowhover";
+/** Fond du menu (jeton `--nav`, blanc en clair). */
+export const sbShellCls = "bg-nav";
+/** Rail replié (icônes seules) : bande blanche, trait à droite. */
+export const sbRailShellCls = cn("flex h-full w-[60px] shrink-0 flex-col items-center border-r border-border px-2 py-4", sbShellCls);
+/** Ressort de la page active (glisse, sans rebond visible). */
 const PILL_SPRING = { type: "spring", stiffness: 520, damping: 44, mass: 0.7 } as const;
 
-/** Ligne de menu (pleine largeur). `pill` : le fond actif est la pastille animée (ActivePill). */
+/** Ligne de menu (pleine largeur, 34 px). `pill` : le fond actif est le repère animé (ActivePill). */
 export const sbItemCls = (active: boolean, pill = false) =>
   cn(
-    "relative isolate flex w-full select-none items-center gap-2.5 rounded-full px-3 py-[7px] text-left text-[13px] transition-[color,background-color,transform] duration-[var(--dur-press)] active:scale-[0.98] focus-visible:outline-offset-[-2px] motion-reduce:active:scale-100",
-    active ? cn(!pill && ACTIVE_BG, "font-medium", ACTIVE_TEXT) : cn("text-foreground/80 hover:text-foreground", HOVER_BG),
+    "relative isolate flex h-[34px] w-full select-none items-center gap-[11px] rounded-[12px] border px-2 text-left text-[14px] text-foreground transition-[background-color] duration-[var(--dur-press)] focus-visible:outline-offset-[-2px]",
+    active ? cn("sb-actif", pill ? "border-transparent" : ACTIVE_BG) : cn("border-transparent", HOVER_BG),
   );
-/** Icône d'une ligne de menu. */
-export const sbIconCls = (active: boolean) =>
-  cn("h-4 w-4 shrink-0 transition-colors", active ? ACTIVE_TEXT : "text-foreground/60");
+/** Icône d'une ligne de menu (gris foncé, même actif). */
+export const sbIconCls = (_active: boolean) => "h-4 w-4 shrink-0 text-foreground/65 transition-colors";
 /** Bouton carré du rail replié (icône seule). */
 export const sbRailCls = (active: boolean) =>
   cn(
-    "grid h-10 w-10 shrink-0 place-items-center rounded-full transition-[color,background-color,transform,box-shadow] duration-[var(--dur-press)] active:scale-95",
-    active ? "bg-segment text-foreground shadow-[0_1px_3px_rgba(0,0,0,0.08)]" : cn("text-foreground/55 hover:text-foreground", HOVER_BG),
+    "grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border transition-[color,background-color] duration-[var(--dur-press)]",
+    active ? cn("sb-actif", ACTIVE_BG, ACTIVE_TEXT) : cn("border-transparent text-foreground/60 hover:text-foreground", HOVER_BG),
   );
 const rowKey = (groupId: string, itemId: string) => `r:${groupId}/${itemId}`;
 const childKey = (itemId: string, childId: string) => `c:${itemId}/${childId}`;
@@ -76,7 +78,7 @@ function ActivePill({ sub = false }: { sub?: boolean }) {
     <motion.span
       layoutId="sb-active-pill"
       aria-hidden
-      className={cn("absolute inset-0 -z-10 rounded-full", sub ? "bg-segment shadow-[0_1px_3px_rgba(0,0,0,0.06)]" : ACTIVE_BG)}
+      className={cn("absolute -inset-px -z-10 rounded-[12px] border", ACTIVE_BG, sub && "shadow-none")}
       transition={reduce ? { duration: 0 } : PILL_SPRING}
     />
   );
@@ -96,7 +98,7 @@ function AccentGradientDef() {
   );
 }
 /** Pastille de nombre (notifications) à droite d'une ligne du menu. */
-export function SbCount({ n, className, tone, onActive }: { n: number; className?: string; tone?: "late"; onActive?: boolean }) {
+export function SbCount({ n, className, tone }: { n: number; className?: string; tone?: "late"; onActive?: boolean }) {
   // Ce que compte la pastille (audit du 2 nov., n° 44) : les nouveautés depuis la dernière visite
   // de la page, pas le nombre d'éléments de la page.
   const what = `${n} nouveauté${n > 1 ? "s" : ""} depuis ta dernière visite`;
@@ -105,8 +107,10 @@ export function SbCount({ n, className, tone, onActive }: { n: number; className
       title={what}
       aria-label={what}
       className={cn(
-        "grid h-[20px] min-w-[20px] shrink-0 place-items-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums",
-        onActive ? "bg-background text-foreground" : tone === "late" ? "bg-late-soft text-late" : "bg-foreground text-background",
+        // Dans un rond blanc en relief (Marc, 22/12).
+        "sb-count grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-surface px-1.5 text-[12px] leading-none tabular-nums shadow-[0_1px_2px_rgba(0,0,0,0.08),0_0_0_1px_rgba(0,0,0,0.04)]",
+        // Chiffres en bleu (Marc, 22/12) ; les retards restent en rouge.
+        tone === "late" ? "font-medium text-late" : "font-medium text-primary",
         className,
       )}
     >
@@ -120,7 +124,7 @@ export const sbBadgeTotal = (item: SbItem) =>
 /** Petit bouton d'action révélé dans une ligne (chevron, vue partagée, étoile). */
 const ghostBtn = "grid h-6 w-6 place-items-center rounded-md text-foreground/40 transition-colors hover:bg-foreground/[0.06] hover:text-foreground";
 /** Les mêmes, posés sur la pastille d'accent de la ligne active. */
-const ON_PILL_BTN = "text-background/70 hover:bg-background/15 hover:text-background";
+const ON_PILL_BTN = "";
 
 function Row({
   item,
@@ -179,7 +183,7 @@ function Row({
           aria-expanded={open}
           className={cn("absolute right-1.5", ghostBtn, active && ON_PILL_BTN)}
         >
-          {open ? <Minus className="h-3.5 w-3.5" strokeWidth={2} /> : <Plus className="h-3.5 w-3.5" strokeWidth={2} />}
+          {open ? <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.8} /> : <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.8} />}
         </button>
       ) : (
         onSplit && (
@@ -217,7 +221,7 @@ function Row({
           )}
         >
           {/* Épinglée : étoile à la couleur d'accent (dégradé compris, cf. ACCENT_GRAD_ID) */}
-          <Star className="h-3.5 w-3.5" style={pinned ? { stroke: `url(#${ACCENT_GRAD_ID})`, fill: `url(#${ACCENT_GRAD_ID})` } : undefined} />
+          <Star className="h-3.5 w-3.5" fill={pinned ? undefined : "none"} style={pinned ? { fill: `url(#${ACCENT_GRAD_ID})` } : undefined} />
         </button>
       )}
     </div>
@@ -305,7 +309,7 @@ function ItemBlock({
         >
           <div className="min-h-0 overflow-hidden">
             {/* Arbre : trait vertical aligné sur le centre de l'icône parente */}
-            <div className="my-1 ml-[19px] flex flex-col gap-0.5 border-l border-foreground/15 pl-2.5">
+            <div className="my-0.5 ml-4 flex flex-col gap-0.5 border-l border-border pl-2">
               {item.children!.map((c) => {
                 const on = pillKey === childKey(item.id, c.id);
                 const pin = c.pinnable && onTogglePin ? () => onTogglePin(c.id) : null;
@@ -318,8 +322,8 @@ function ItemBlock({
                       onContextMenu={c.pinnable && onItemContext ? (e) => onItemContext(c.id, e) : undefined}
                       aria-current={on ? "page" : undefined}
                       className={cn(
-                        "relative isolate flex w-full select-none items-center gap-2.5 rounded-full px-3 py-[6px] text-left text-[12.5px] transition-[color,background-color,transform] duration-[var(--dur-press)] active:scale-[0.98] focus-visible:outline-offset-[-2px] motion-reduce:active:scale-100",
-                        on ? "font-medium text-foreground" : cn("text-foreground/70 hover:text-foreground", HOVER_BG),
+                        "relative isolate flex h-[30px] w-full select-none items-center gap-2.5 rounded-[12px] px-2 text-left text-[13px] transition-[color,background-color] duration-[var(--dur-press)] focus-visible:outline-offset-[-2px]",
+                        on ? "sb-actif text-foreground" : cn("text-foreground/70 hover:text-foreground", HOVER_BG),
                         pin && "pr-9",
                       )}
                     >
@@ -339,7 +343,7 @@ function ItemBlock({
                         aria-pressed={pinnedChild}
                         className={cn("absolute right-1.5 opacity-0 focus-visible:opacity-100 group-hover:opacity-100", ghostBtn)}
                       >
-                        <Star className="h-3.5 w-3.5" style={pinnedChild ? { stroke: `url(#${ACCENT_GRAD_ID})`, fill: `url(#${ACCENT_GRAD_ID})` } : undefined} />
+                        <Star className="h-3.5 w-3.5" fill={pinnedChild ? undefined : "none"} style={pinnedChild ? { fill: `url(#${ACCENT_GRAD_ID})` } : undefined} />
                       </button>
                     )}
                   </div>
@@ -447,7 +451,7 @@ function Group({
     return (
       <div data-sb-group={group.id} className="flex flex-col">
         <div
-          className="flex h-8 select-none items-center px-3 text-[12px] font-medium text-foreground/50"
+          className="flex h-7 select-none items-center px-2 text-[13px] text-muted-foreground"
           title={onReorder ? "Fais glisser une page pour changer l'ordre" : undefined}
         >
           {group.label}
@@ -464,31 +468,25 @@ function Group({
             onTogglePin={onTogglePin}
           />
         )} /> : items}
+        <div className="mb-3 h-px bg-border" aria-hidden />
       </div>
     );
   }
   return (
-    <div data-sb-group={group.id} className="flex flex-col border-t border-foreground/[0.07] pt-1.5 first:border-t-0 first:pt-0">
+    <div data-sb-group={group.id} className="flex flex-col">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className={cn(
-          "group/h flex h-8 select-none items-center gap-1.5 rounded-full px-3 text-left text-[12px] font-medium transition-colors hover:text-foreground",
-          open || containsActive ? "text-foreground/70" : "text-foreground/50",
-        )}
+        className="flex h-8 select-none items-center gap-2 rounded-[12px] px-2 text-left text-[13px] text-muted-foreground transition-colors hover:text-foreground"
       >
+        {open ? <ChevronDown className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} /> : <ChevronRight className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />}
         <span className="min-w-0 flex-1 truncate">{group.label}</span>
-        {/* Section repliée : total de ses pastilles (sinon le point « page active ici »). */}
+        {/* Section repliée : total de ses nombres (sinon le point « page active ici »). */}
         {!open && total > 0 ? (
           <SbCount n={total} />
         ) : (
           !open && containsActive && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-foreground" aria-hidden />
-        )}
-        {open ? (
-          <Minus className="h-3.5 w-3.5 shrink-0 text-foreground/35 transition-colors group-hover/h:text-foreground/70" strokeWidth={2} />
-        ) : (
-          <Plus className="h-3.5 w-3.5 shrink-0 text-foreground/35 transition-colors group-hover/h:text-foreground/70" strokeWidth={2} />
         )}
       </button>
       <div
@@ -503,11 +501,11 @@ function Group({
   );
 }
 
-/** Logo carré TTP : monogramme blanc sur le bordeaux de la marque. */
+/** Le T de TTP, blanc sur le bordeaux de la marque. */
 export function SidebarLogo({ className = "h-8 w-8" }: { className?: string }) {
   return (
-    <div className={cn("shrink-0 overflow-hidden rounded-[8px] bg-brand", className)}>
-      <img src={`${BASE}cover.png?v=3`} alt="TTP" className="h-full w-full object-cover" />
+    <div className={cn("shrink-0 overflow-hidden rounded-[12px] bg-brand", className)}>
+      <img src={LOGO_T} alt="TTP" className="h-full w-full object-cover" />
     </div>
   );
 }
@@ -531,18 +529,18 @@ export function SidebarBrand({
 }) {
   const [open, setOpen] = useState(false);
   const t = useT();
-  const card = "flex min-w-0 flex-1 items-center gap-2.5 rounded-[12px] p-1.5 pr-2 text-left";
+  const card = "flex min-w-0 flex-1 items-center gap-3 rounded-[14px] p-0.5 pr-1 text-left";
   const inner = (
     <>
       <SidebarLogo />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-semibold leading-tight text-foreground">{title}</span>
+        <span className="block truncate text-[14px] font-medium leading-tight text-foreground">{title}</span>
         <span className="mt-0.5 block truncate text-[12px] leading-tight text-muted-foreground">{sub}</span>
       </span>
     </>
   );
   return (
-    <div className="mb-3 flex items-center gap-1">
+    <div className="mb-4 flex items-center gap-1 rounded-[20px] border border-border p-2 shadow-[0_1px_2px_rgba(11,11,13,0.04)]">
       {options ? (
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
@@ -561,7 +559,7 @@ export function SidebarBrand({
                   o.onSelect();
                   setOpen(false);
                 }}
-                className="flex w-full items-center gap-2.5 rounded-[8px] px-2 py-1.5 text-left transition-colors hover:bg-rowhover"
+                className="flex w-full items-center gap-2.5 rounded-[12px] px-2 py-1.5 text-left transition-colors hover:bg-rowhover"
               >
                 <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border text-foreground/70">
                   <o.icon className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -582,7 +580,7 @@ export function SidebarBrand({
         <button
           type="button"
           onClick={onCollapse}
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-foreground/40 transition-colors hover:bg-rowhover hover:text-foreground"
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-[12px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
           title={t("Replier le menu")}
           aria-label={t("Replier le menu")}
         >
@@ -619,7 +617,7 @@ export function SidebarUser({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className={cn("flex w-full min-w-0 items-center gap-2.5 rounded-[12px] p-1.5 pr-2 text-left transition-colors", HOVER_BG, "data-[state=open]:bg-rowhover")}
+          className={cn("flex w-full min-w-0 items-center gap-2.5 rounded-[16px] p-1.5 pr-2 text-left transition-colors", HOVER_BG, "data-[state=open]:bg-rowhover")}
         >
           {avatar}
           <span className="min-w-0 flex-1">
@@ -646,7 +644,7 @@ export function SidebarUser({
               setOpen(false);
               a.onClick();
             }}
-            className="flex w-full items-center gap-2.5 rounded-[8px] px-2 py-1.5 text-left text-[13px] text-foreground/80 transition-colors hover:bg-rowhover hover:text-foreground"
+            className="flex w-full items-center gap-2.5 rounded-[12px] px-2 py-1.5 text-left text-[13px] text-foreground/80 transition-colors hover:bg-rowhover hover:text-foreground"
           >
             <a.icon className="h-4 w-4 shrink-0 text-foreground/50" strokeWidth={1.75} />
             {a.label}
@@ -698,54 +696,12 @@ export function SidebarNav({
     if (activeGroupId) setOpenGroup(activeGroupId);
   }, [activeGroupId]);
   const navRef = useRef<HTMLElement>(null);
-  const t = useT();
-  // Section de la page affichée (Favoris compris) : son icône est cerclée dans le rail.
-  const railActive =
-    groups.find((g) => g.items.some((i) => pillKey === rowKey(g.id, i.id) || (i.children ?? []).some((c) => pillKey === childKey(i.id, c.id))))?.id ?? null;
-  const goGroup = (g: SbGroup) => {
-    if (!g.fixed) setOpenGroup(g.id);
-    // Remonte la section au début du panneau (après l'animation d'ouverture).
-    window.setTimeout(() => {
-      const el = navRef.current?.querySelector<HTMLElement>(`[data-sb-group="${g.id}"]`);
-      el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    }, 320);
-  };
 
   return (
-    <div className="flex h-full shrink-0 gap-2">
-      {/* Rail : une icône par section ; un clic ouvre la section dans le panneau. */}
-      <div className={sbRailShellCls}>
-        <SidebarLogo className="h-9 w-9 rounded-full" />
-        <div className="my-3 h-px w-6 bg-foreground/10" />
-        <div className="flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {groups.map((g) => {
-            const n = g.items.reduce((sum, i) => sum + sbBadgeTotal(i), 0);
-            return (
-              <button
-                key={g.id}
-                type="button"
-                onClick={() => goGroup(g)}
-                title={n ? `${t(g.label)} · ${n}` : t(g.label)}
-                aria-label={t(g.label)}
-                aria-current={railActive === g.id ? "true" : undefined}
-                className={cn(
-                  "relative",
-                  sbRailCls(railActive === g.id),
-                  railActive !== g.id && openGroup === g.id && "bg-foreground/[0.05] text-foreground",
-                )}
-              >
-                <g.icon className="h-[18px] w-[18px]" strokeWidth={1.6} />
-                {n > 0 && <span aria-hidden className="absolute right-1.5 top-1.5 size-2 rounded-full bg-foreground ring-2 ring-nav" />}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    {/* Panneau : carte gris givré aux coins très arrondis. */}
-    <aside className={cn("flex h-full w-[248px] shrink-0 flex-col rounded-[24px] p-3", sbShellCls)}>
+    <aside className={cn("flex h-full w-[256px] shrink-0 flex-col border-r border-border px-3 pb-4 pt-4", sbShellCls)}>
       <AccentGradientDef />
       {header}
-      <nav ref={navRef} className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <nav ref={navRef} aria-label="Menu principal" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto [--icon-stroke:2.1px] pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <LayoutGroup id="sidebar-nav">
         {groups.map((g) => (
           <Group
@@ -766,6 +722,5 @@ export function SidebarNav({
       </nav>
       {footer && <div className="mt-auto flex flex-col gap-1 pt-2">{footer}</div>}
     </aside>
-    </div>
   );
 }

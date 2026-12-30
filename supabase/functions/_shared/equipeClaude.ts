@@ -163,16 +163,59 @@ export function doublonSoiMeme(lignes: LigneMail[], adresses: string[], fil: str
  * sans être envoyé. Un envoi compte toujours. Un brouillon compte s'il est encore dans la boîte
  * (même fil, ou un de ses destinataires), ou s'il est parti (un message envoyé après lui dans le
  * fil, ou à ces adresses). Sinon il a été jeté : il ne bloque plus personne.
+ * `repondu` (etatFil) : le mail est parti ET la personne a répondu depuis. La conversation a
+ * avancé, lui répondre n'est pas un doublon (25 décembre 2026 : en une semaine, une trentaine de
+ * réponses d'Alfred refusées à cause d'un mail de Gianni déjà parti, donc des mails laissés sans réponse).
  */
 export function brouillonCompteEncore(
   l: LigneMail,
   brouillons: { to: string; threadId: string }[],
   envoyesApres: number,
+  repondu = false,
 ): boolean {
+  if (repondu && l.tool !== "brouillon_spark") return false;
   if (l.tool !== "creer_brouillon_mail") return true;
   if (envoyesApres > 0) return true;
   const a = argsDe(l.summary);
   const fil = String(a.fil ?? "");
   const leurs = String(a.a ?? "").toLowerCase().split(/[,;\s]+/).filter((x) => x.includes("@"));
   return brouillons.some((b) => (fil && b.threadId === fil) || leurs.some((x) => b.to.toLowerCase().includes(x)));
+}
+
+export type MessageFil = { from: string; ts: number; sent: boolean; auto?: boolean };
+
+/**
+ * Où en est un fil depuis `apres` : la date du dernier mail de l'agence parti après lui (null si
+ * aucun), et si quelqu'un d'autre a répondu APRÈS ce dernier mail. Une réponse automatique
+ * (absence, accusé de réception) n'est pas une réponse. Un message venu d'une autre boîte de
+ * l'agence compte comme un mail de l'agence.
+ */
+export function etatFil(messages: MessageFil[], apres: number, domaineAgence: string): { parti: number | null; repondu: boolean } {
+  const agence = `@${domaineAgence.trim().toLowerCase()}`;
+  const deNous = (m: MessageFil) => m.sent || (/[^\s<>"]+@[^\s<>"]+/.exec(m.from)?.[0] ?? "").toLowerCase().endsWith(agence);
+  const envois = messages.filter((m) => deNous(m) && m.ts > apres).map((m) => m.ts);
+  if (!envois.length) return { parti: null, repondu: false };
+  const parti = Math.max(...envois);
+  return { parti, repondu: messages.some((m) => !deNous(m) && !m.auto && m.ts > parti) };
+}
+
+/** Un doublon trouvé, avec l'état du mail : parti (date), encore en brouillon (null), ou inconnu (undefined). */
+export type Doublon = LigneMail & { parti?: number | null };
+
+const leJour = (t: string | number) => new Date(t).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+
+/**
+ * Le refus d'un doublon, en disant si le mail de l'autre est PARTI ou attend encore. Cas du
+ * 24 décembre 2026 : « Gianni a déjà préparé une réponse » a fait dire à Alfred que des mails
+ * partis la veille n'étaient « jamais envoyés ».
+ */
+export function texteDoublon(d: Doublon, adresses: string[], fil: string): string {
+  const quoi = fil ? "une réponse dans ce fil" : `un mail à ${adresses.join(", ")}`;
+  const debut = `Brouillon non créé : doublon. ${d.qui} a déjà ${d.tool === "envoyer_mail" ? "envoyé" : "préparé"} ${quoi} le ${leJour(d.at)} (${ligneActionEquipe(d.tool, d.summary)}).`;
+  const etat = typeof d.parti === "number"
+    ? ` Ce mail est PARTI : dernier envoi le ${leJour(d.parti)}, pas de réponse depuis. Rien à préparer tant que la personne n'a pas répondu, et ne dis jamais à Marc qu'il n'est pas parti.`
+    : d.parti === null
+      ? " Son brouillon attend encore dans la boîte, pas envoyé (peut-être programmé, voir file_envoi) : ne prépare rien de plus, dis le à Marc."
+      : " Ne prépare rien de plus : dis le à Marc.";
+  return `${debut}${etat} forcer: true seulement s'il le demande pour ce mail.`;
 }

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n";
 
 /**
  * Petit « ? » qui ouvre une explication au clic (et pas au survol : marche aussi
@@ -12,15 +13,17 @@ export function HelpTip({ title, children, className, align = "start" }: {
   className?: string;
   align?: "start" | "center" | "end";
 }) {
+  const t = useT();
   return (
     <Popover>
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label={`Aide : ${title}`}
+          aria-label={t("Aide : {titre}", { titre: title })}
           onClick={(e) => e.stopPropagation()}
           className={cn(
-            "help-tip relative inline-grid h-4 w-4 shrink-0 place-items-center rounded-full border border-border bg-surface text-[10px] font-semibold leading-none text-muted-foreground transition-colors hover:border-primary hover:text-primary",
+            // Zone de toucher de 44 px (invisible), le « ? » garde sa taille.
+            "help-tip relative inline-grid h-4 w-4 before:absolute before:-inset-3.5 before:content-[''] shrink-0 place-items-center rounded-full border border-border bg-surface text-[10px] font-semibold leading-none text-muted-foreground transition-colors hover:border-primary hover:text-primary",
             className,
           )}
         >

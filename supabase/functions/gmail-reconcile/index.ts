@@ -33,6 +33,7 @@
 import { getServiceClient, getAccessToken, corsHeaders, timingSafeEqualStr } from "../_shared/google.ts";
 import { boxToken, talentAddress } from "../_shared/gmailBox.ts";
 import { gfetch, mapPool } from "../_shared/gfetch.ts";
+import { EN_TETE_APP } from "../_shared/mailKind.ts";
 import { avancerParJournal, lireSequence } from "../_shared/sequence.ts";
 
 const CRON_SECRET = Deno.env.get("CRON_SECRET") ?? "";
@@ -183,7 +184,7 @@ Deno.serve(async (req: Request) => {
     }
     const metas = await mapPool(ids, 8, async (id): Promise<Sent | null> => {
       try {
-        const mr = await gfetch(`${GMAIL}/messages/${id}?format=metadata&metadataHeaders=To&metadataHeaders=Cc`, auth);
+        const mr = await gfetch(`${GMAIL}/messages/${id}?format=metadata&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=${EN_TETE_APP}`, auth);
         if (mr.status === 404) return null; // supprimé entre-temps
         const m = mr.ok ? await mr.json().catch(() => null) : null;
         if (!m) {
@@ -194,6 +195,7 @@ Deno.serve(async (req: Request) => {
         if (!ts || ts <= lastTs) return null;
         const headers: Header[] = m.payload?.headers ?? [];
         const h = (n: string) => headers.find((x) => x.name.toLowerCase() === n)?.value ?? "";
+        if (h(EN_TETE_APP.toLowerCase())) return null; // écrit par l'app (mail du soir) : personne n'a relancé ce contact
         const direct = parseEmails(h("to"));
         const to = [...direct, ...parseEmails(h("cc"))];
         return to.length ? { id: String(m.id), ts, to, direct } : null;

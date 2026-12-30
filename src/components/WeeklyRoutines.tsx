@@ -1,3 +1,4 @@
+import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Picker } from "@/components/ui/form";
 import { Check, ChevronRight, Pencil, Plus, Trash2, X } from "@/components/icons";
@@ -45,6 +46,7 @@ export function WeeklyRoutines({ addSignal = 0 }: { addSignal?: number }) {
   // Bloc déplié ou replié : retenu sur l'appareil.
   const [openState, setOpenState] = useStickyState("todo:routines", ["ouvert", "replie"] as const, "ouvert");
   const open = openState === "ouvert";
+  const iosPhone = useIosPhone();
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState("");
   const [day, setDay] = useState<number | null>(null);
@@ -136,10 +138,12 @@ export function WeeklyRoutines({ addSignal = 0 }: { addSignal?: number }) {
   const allDone = list.length > 0 && doneCount === list.length;
   const today = todayIndex();
   const since = weekStart();
+  // Téléphone, aucune routine : pas de carte vide au-dessus des tâches (« Nouvelle routine » est dans le menu de la page).
+  if (iosPhone && list.length === 0 && !adding) return null;
 
   return (
     <div ref={ref} className="mb-5 scroll-mt-4">
-      <section className="overflow-hidden rounded-[20px] bg-surface">
+      <section className="overflow-hidden rounded-[24px] bg-surface">
         <div className="flex items-center gap-2 py-1.5 pl-4 pr-2 sm:pl-5">
           <button type="button" onClick={() => setOpenState(open ? "replie" : "ouvert")} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left" aria-expanded={open}>
             {/* Petit rond : vide tant qu'il reste des routines, coché quand tout est fait */}
@@ -171,7 +175,7 @@ export function WeeklyRoutines({ addSignal = 0 }: { addSignal?: number }) {
                 setAdding((v) => !v);
               }}
               aria-label="Ajouter une routine"
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-field px-2.5 text-[12px] font-semibold text-foreground transition-colors hover:bg-rowhover"
+              className="relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-field px-2.5 text-[12px] font-semibold before:absolute before:-inset-1.5 before:content-[''] text-foreground transition-colors hover:bg-rowhover"
             >
               <Plus className="h-3.5 w-3.5" /> <span className="max-sm:hidden">Ajouter</span>
             </button>
@@ -185,7 +189,7 @@ export function WeeklyRoutines({ addSignal = 0 }: { addSignal?: number }) {
             ) : (
               <>
                 {adding && (
-                  <div className="mb-2 flex flex-col gap-2 rounded-[14px] bg-panel p-3 sm:flex-row sm:items-center">
+                  <div className="mb-2 flex flex-col gap-2 rounded-[20px] bg-panel p-3 sm:flex-row sm:items-center">
                     <input
                       autoFocus
                       value={text}
@@ -221,7 +225,7 @@ export function WeeklyRoutines({ addSignal = 0 }: { addSignal?: number }) {
                       const isToday = !done && r.weekday === today;
                       if (editId === r.id) {
                         return (
-                          <li key={r.id} className="flex flex-col gap-2 rounded-[14px] bg-panel p-3 sm:flex-row sm:items-center md:col-span-2">
+                          <li key={r.id} className="flex flex-col gap-2 rounded-[20px] bg-panel p-3 sm:flex-row sm:items-center md:col-span-2">
                             <input
                               value={editText}
                               onChange={(e) => setEditText(couper(e.target.value, 300))}
@@ -241,7 +245,7 @@ export function WeeklyRoutines({ addSignal = 0 }: { addSignal?: number }) {
                         );
                       }
                       return (
-                        <li key={r.id} className={cn("min-w-0 rounded-[14px] bg-panel py-2.5 pl-3 pr-1.5", history === r.id && "md:col-span-2")}>
+                        <li key={r.id} className={cn("min-w-0 rounded-[20px] bg-panel py-2.5 pl-3 pr-1.5", history === r.id && "md:col-span-2")}>
                           <div className="flex items-start gap-3">
                             {/* Case carrée : « Fait » cette semaine (date + prénom), ou annulation */}
                             <button

@@ -6,6 +6,7 @@ import { PageHeaderRow } from "@/components/ui/page-header";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { toast } from "@/components/ui/toast";
+import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { formatEuro } from "@/lib/money";
 import { periodName, socialRate, type ComptaDetail, type ComptaInvoice, type ComptaSettings, type InvoiceLine } from "@/lib/compta";
 import {
@@ -74,14 +75,7 @@ export function ComptaAnnee({ lines, invoices, details, payouts, settings, regle
         await navigator.share({ files: [file] });
         return;
       }
-      const url = URL.createObjectURL(file);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = file.name;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      telechargerFichier(file);
       toast("Dossier téléchargé ✓");
     } catch (e) {
       if ((e as Error)?.name === "AbortError") return; // partage fermé
@@ -106,7 +100,7 @@ export function ComptaAnnee({ lines, invoices, details, payouts, settings, regle
 
       {annees.length > 1 && <Tabs label="Année" size="sm" items={annees.map((y) => ({ value: y, label: y }))} value={annee} onValueChange={setChoix} />}
 
-      <section className="grid grid-cols-2 gap-x-4 gap-y-6 rounded-[22px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
+      <section className="tuiles grid grid-cols-2 gap-x-4 gap-y-6 rounded-[24px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
         <Chiffre titre="Encaissé" valeur={a.total.encaisse} note={a.total.tva ? `dont TVA ${formatEuro(a.total.tva)}` : undefined} />
         <Chiffre titre="Part des créateurs" valeur={a.total.createurs} note={`Versé ${formatEuro(a.total.verse)}`} />
         <Chiffre titre="Part de l'agence" valeur={a.total.agence} />
@@ -123,7 +117,7 @@ export function ComptaAnnee({ lines, invoices, details, payouts, settings, regle
         {recettes.length === 0 ? (
           <div className="rounded-2xl bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Aucune</div>
         ) : (
-          <div className="overflow-hidden rounded-[22px] bg-surface">
+          <div className="overflow-hidden rounded-[24px] bg-surface">
             {recettes.map((r) => (
               <div key={r.id} className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-0">
                 <div className="min-w-0 flex-1">
@@ -154,8 +148,10 @@ function Chiffre({ titre, valeur, note }: { titre: string; valeur: number; note?
 
 function TableauMois({ mois, total, annee, settings, today }: { mois: Mois[]; total: Montants; annee: string; settings: ComptaSettings; today: string }) {
   const [ouvert, setOuvert] = useState<string | null>(null);
-  // Les mois à venir ne disent rien : masqués, sauf s'ils portent déjà un montant.
-  const visibles = mois.filter((m) => m.mois <= today.slice(0, 7) || m.encaisse || m.verse);
+  // Les mois à venir ne disent rien : masqués, sauf s'ils portent déjà un montant. Les mois vides
+  // d'avant le premier mouvement de l'année aussi (sinon une colonne de tirets en haut du tableau).
+  const premier = mois.findIndex((m) => m.encaisse || m.verse);
+  const visibles = premier < 0 ? [] : mois.slice(premier).filter((m) => m.mois <= today.slice(0, 7) || m.encaisse || m.verse);
   const avecTva = total.tva > 0;
   const colonnes = COLONNES.filter((c) => c.cle !== "tva" || avecTva);
   return (
@@ -169,11 +165,11 @@ function TableauMois({ mois, total, annee, settings, today }: { mois: Mois[]; to
         </HelpTip>
       </h3>
       {visibles.length === 0 ? (
-        <div className="rounded-2xl bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Aucun</div>
+        <div className="rounded-2xl bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Rien d'encaissé ni de versé cette année</div>
       ) : (
         <>
           {/* Ordinateur : tableau complet */}
-          <div className="hidden overflow-x-auto rounded-[22px] bg-surface lg:block">
+          <div className="hidden overflow-x-auto rounded-[24px] bg-surface lg:block">
             <table className="w-full text-[13px] tabular-nums">
               <thead>
                 <tr className="border-b border-border text-muted-foreground">
@@ -184,7 +180,7 @@ function TableauMois({ mois, total, annee, settings, today }: { mois: Mois[]; to
               <tbody>
                 {visibles.map((m) => (
                   <tr key={m.mois} className="border-b border-border">
-                    <th scope="row" className="px-5 py-2.5 text-left font-medium text-foreground">{nomMois(m.mois)}</th>
+                    <th scope="row" className={cn("px-5 py-2.5 text-left font-medium", m.encaisse || m.verse ? "text-foreground" : "text-faint")}>{nomMois(m.mois)}</th>
                     {colonnes.map((c) => (
                       <td key={c.cle} className={cn("whitespace-nowrap px-3 py-2.5 text-right last:pr-5", !m[c.cle] ? "text-faint" : m[c.cle] < 0 ? "text-dangertext" : c.fort ? "font-medium text-foreground" : "text-muted-foreground")}>{montant(m[c.cle])}</td>
                     ))}
@@ -200,7 +196,7 @@ function TableauMois({ mois, total, annee, settings, today }: { mois: Mois[]; to
             </table>
           </div>
           {/* Téléphone et tablette : une ligne par mois, le détail au toucher */}
-          <div className="overflow-hidden rounded-[22px] bg-surface lg:hidden">
+          <div className="overflow-hidden rounded-[24px] bg-surface lg:hidden">
             {visibles.map((m) => {
               const vide = !m.encaisse && !m.verse;
               const open = ouvert === m.mois && !vide;
@@ -252,7 +248,7 @@ function SeuilsSection({ seuils: s, annee, franchise }: { seuils: Seuils; annee:
           <p>L'année de création de l'activité, les seuils se réduisent au prorata des jours : l'app n'en tient pas compte.</p>
         </HelpTip>
       </h3>
-      <div className="flex flex-col gap-4 rounded-[22px] bg-surface p-5 sm:p-6">
+      <div className="flex flex-col gap-4 rounded-[24px] bg-surface p-5 sm:p-6">
         <div className="text-[13px] text-muted-foreground">
           Chiffre d'affaires {annee} : <b className="font-semibold tabular-nums text-foreground">{formatEuro(s.ca)}</b>
         </div>
@@ -290,7 +286,7 @@ function TvaSection({ rows, busy, onTva }: { rows: TvaAVerifier[]; busy: string 
           <p>Ne modifie pas ces factures : vois avec un comptable s'il faut la déclarer ou envoyer une facture rectificative. Touche « Réglée » quand c'est fait : le montant sort de « À mettre de côté ». La facture ne change pas.</p>
         </HelpTip>
       </h3>
-      <div className="overflow-hidden rounded-[22px] bg-surface">
+      <div className="overflow-hidden rounded-[24px] bg-surface">
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 text-[13px]">
           <span className="text-muted-foreground">{reste.length ? `${reste.length} facture${reste.length > 1 ? "s" : ""}, toutes années` : "Tout est réglé"}</span>
           <span className="font-semibold tabular-nums text-foreground">{formatEuro(total)}</span>
@@ -325,7 +321,7 @@ function PointsSection({ points, annee }: { points: Point[]; annee: string }) {
       {points.length === 0 ? (
         <div className="rounded-2xl bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Aucun</div>
       ) : (
-        <div className="overflow-hidden rounded-[22px] bg-surface">
+        <div className="overflow-hidden rounded-[24px] bg-surface">
           {points.map((p) => {
             const open = ouvert === p.cle;
             return (

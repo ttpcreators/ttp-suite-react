@@ -1,15 +1,19 @@
+import { emojiDuJour } from "@/lib/salut";
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback, type ComponentType, type MouseEvent as ReactMouseEvent } from "react";
 import { oublierEnvoi } from "@/lib/envoiInterrompu";
-import { lazyImport } from "@/lib/appUpdate";
+import { estAppNative, estMiseEnPageIphone } from "@/lib/appNative";
+import { ParlerAlfredHost, parlerAlfred } from "@/components/parler-alfred";
+import { lazyImport, preparerPage } from "@/lib/appUpdate";
 import { PageActiveContext } from "@/lib/useLive";
 import { SIGNATURE_KEY, setCurrentSignature, validSig } from "@/lib/agencySignature";
 import { Loader } from "@/components/ui/loader";
-import { Moon, Sun, X, Columns2, SquareArrowRight, Plus, LogOut, Star, StarOff, Trash2, Eye } from "@/components/icons";
+import { Bot, FileSignature, Moon, Sun, X, Columns2, SquareArrowRight, Plus, LogOut, Star, StarOff, Trash2, Eye } from "@/components/icons";
 import { cn, titleCase } from "@/lib/utils";
 import { restoreTabs, navigateTab, addTab, closeTab as closeTabState } from "@/lib/tabs";
+import { prechargerPages } from "@/lib/prechargePages";
 import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 import { GlobalSearch } from "@/components/GlobalSearch";
-import { TtpHome, TtpMore, TtpSearch, TtpStar } from "@/components/icons/ttp-icons";
+import { TtpBrief, TtpCollabs, TtpContacts, TtpHome, TtpMail, TtpMore, TtpPerson, TtpPlanning, TtpSearch, TtpTodo } from "@/components/icons/ttp-icons";
 import { CommandPalette } from "@/components/CommandPalette";
 import { openCommandPalette } from "@/lib/commandPalette";
 import { RestrictedViewsContext } from "@/lib/restrictedViews";
@@ -17,7 +21,10 @@ import { Toaster, toast } from "@/components/ui/toast";
 import { ConfirmHost } from "@/components/ui/action-menu";
 import { UndoSendBar } from "@/components/ui/undo-send";
 import { FactureRelanceHost } from "@/components/facture-relance";
+import { PrevenirCreateurHost } from "@/components/prevenir-createur";
 import { Notifications } from "@/components/ui/notifications";
+import { BoutonLogo } from "@/components/mobile/bouton-logo";
+import { fmtDayTitle } from "@/lib/dates";
 import { useNotifications } from "@/lib/useNotifications";
 import { useNavBadges } from "@/lib/useNavBadges";
 import { useActivityEvents } from "@/lib/useActivityEvents";
@@ -25,11 +32,13 @@ import { markNavSeen } from "@/lib/navSeen";
 import { creatorNameById, useCreators } from "@/lib/useCreators";
 import { useAppState, saveAppStateKeyIf, updateAppStateKey, type AppState } from "@/lib/appState";
 import { DEFAULT_HIDDEN_PAGES, HIDDEN_PAGES_EVENT, hiddenPagesOf } from "@/lib/hiddenPages";
+import { useFondVerre } from "@/lib/fondVerreEquipe";
 import { maybeAutoRun } from "@/lib/diagnostics";
 import { applyTheme, getThemeChoice, resolveTheme, setThemeChoice, type ResolvedTheme, type ThemeChoice } from "@/lib/accent";
 import { Sidebar } from "@/components/Sidebar";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { PageFrame } from "@/components/ui/page-header";
+import { PastilleMiseAJour } from "@/components/pastille-maj";
 import { VIEW_HINTS } from "@/lib/viewHints";
 import { PasswordRecoveryScreen } from "@/components/password-form";
 import { retourDuLien } from "@/lib/passwordRecovery";
@@ -38,16 +47,22 @@ import { DoubleAuthCodeScreen } from "@/components/double-auth";
 import { codeAttendu } from "@/lib/doubleAuth";
 import { FAVORIS_BASE, FAVORIS_ID, MAX_PINS, NAV, findItem, findPinnable, viewTitle, withFavorites, type NavFamily, type NavItem, type ViewId } from "@/lib/nav";
 import { NavSubContext, NavSubSetContext } from "@/lib/navSub";
+import { choisirASigner } from "@/lib/docASigner";
 import { setTeamSession } from "@/lib/team";
+import { seDeconnecter } from "@/lib/push";
 import { forgetStoredSession, isDataBlocked, setDataBlocked, storedSessionRaw, supabase } from "@/lib/supabase";
 import { compteHorsLigne, jetonExpire, lireSessionGardee } from "@/lib/sessionHorsLigne";
+import { DELAI_DECONNEXION_MS, DELAI_PROFIL_MS, sessionEnAttente } from "@/lib/demarrage";
+import { AttenteDemarrage } from "@/components/attente-demarrage";
 import { setReportRole } from "@/lib/errorReport";
 import { SearchContext } from "@/lib/search";
 import { ThemeContext } from "@/lib/theme";
 import { AgencyAvatar, MyName } from "@/components/ui/agency-avatar";
 import { useIsPhone } from "@/lib/iosUi";
 import { NavActionSlotContext } from "@/lib/navAction";
-import { IosBackButton, IosBarIcon, IosGroup, IosNavBar, IosRow, IosTabBar, type IosTab } from "@/components/mobile/ios-shell";
+import { useActionPage } from "@/lib/actionPage";
+import { poserRaccourcis } from "@/lib/raccourcis";
+import { IosBackButton, IosBarIcon, IosNavBar, IosTabBar, type IosTab } from "@/components/mobile/ios-shell";
 import { MoreScreen } from "@/components/mobile/more-screen";
 import { PullToRefresh } from "@/components/mobile/pull-to-refresh";
 import { OfflineBanner } from "@/components/mobile/offline-banner";
@@ -58,51 +73,60 @@ import { KeptPage } from "@/components/mobile/kept-page";
 import { keptPages, subToRestore, touchRecent } from "@/lib/keptPages";
 import { creatorIdOf, onDeepLink, setCurrentPlace, takeDeepLink } from "@/lib/deepLink";
 import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
-import { requestIntent } from "@/lib/openIntent";
+import { requestIntent, type OpenIntent } from "@/lib/openIntent";
 import { collabTabRedirect } from "@/lib/collabTabs";
 import { PAGE_MERGES, pageMerge } from "@/lib/pageMerges";
 import { MergedPage } from "@/components/ui/merged-page";
 import { useAppBadge, useCloseMailNotifications } from "@/lib/appBadge";
 import { unreadCount, useNotifLocal } from "@/lib/notifLocal";
+import { BootSkeleton, PageSkeleton } from "@/components/boot-skeleton";
 
 // Lien du mail « Mot de passe oublié » : lu au chargement, avant que Supabase ne retire le
 // jeton de l'adresse (l'évènement PASSWORD_RECOVERY peut partir avant l'abonnement plus bas).
 const RETOUR_LIEN = typeof window !== "undefined" ? retourDuLien(window.location.hash, window.location.search) : null;
 
 // Vues chargées à la demande (code-splitting → démarrage plus léger, mobile compris).
-const RosterTabs = lazy(lazyImport(() => import("@/views/RosterTabs").then((m) => ({ default: m.RosterTabs }))));
+const RosterTabs = lazy(lazyImport(() => import("@/views/RosterTabs").then((m) => ({ default: m.RosterTabs })), "RosterTabs"));
 // Écran de connexion : chargé seulement sans session (un compte déjà connecté ne le télécharge plus).
 const Login = lazy(lazyImport(() => import("@/components/Login").then((m) => ({ default: m.Login }))));
-const Aujourdhui = lazy(lazyImport(() => import("@/views/Aujourdhui").then((m) => ({ default: m.Aujourdhui }))));
+const WidgetsAgence = lazy(lazyImport(() => import("@/components/widgets-iphone").then((m) => ({ default: m.WidgetsAgence }))));
+const Aujourdhui = lazy(lazyImport(() => import("@/views/Aujourdhui").then((m) => ({ default: m.Aujourdhui })), "Aujourdhui"));
+/** Session gardée sur l'appareil (classe posée par index.html) : l'app va s'ouvrir, pas la connexion. */
+const BOOT_APP = typeof document !== "undefined" && document.documentElement.classList.contains("boot-app");
+// L'accueil se télécharge pendant la vérification de la session et du profil, au lieu d'après
+// (gain d'un aller-retour au lancement, 22/12/2026).
+if (BOOT_APP) void preparerPage("Aujourdhui").catch(() => {});
 const Stats = lazy(lazyImport(() => import("@/views/Stats").then((m) => ({ default: m.Stats }))));
-const Facturation = lazy(lazyImport(() => import("@/views/Facturation").then((m) => ({ default: m.Facturation }))));
+const Facturation = lazy(lazyImport(() => import("@/views/Facturation").then((m) => ({ default: m.Facturation })), "Facturation"));
 const Devis = lazy(lazyImport(() => import("@/views/Facturation").then((m) => ({ default: m.Devis }))));
 const Briefs = lazy(lazyImport(() => import("@/views/Briefs").then((m) => ({ default: m.Briefs }))));
-const Collabs = lazy(lazyImport(() => import("@/views/Collabs").then((m) => ({ default: m.Collabs }))));
+const Collabs = lazy(lazyImport(() => import("@/views/Collabs").then((m) => ({ default: m.Collabs })), "Collabs"));
 const AgentView = lazy(lazyImport(() => import("@/views/Agent").then((m) => ({ default: m.AgentView }))));
 const WhatsappView = lazy(lazyImport(() => import("@/views/Whatsapp").then((m) => ({ default: m.WhatsappView }))));
 const Gifting = lazy(lazyImport(() => import("@/views/Gifting").then((m) => ({ default: m.Gifting }))));
 const Idees = lazy(lazyImport(() => import("@/views/Idees").then((m) => ({ default: m.Idees }))));
-const Todo = lazy(lazyImport(() => import("@/views/Todo").then((m) => ({ default: m.Todo }))));
-const Planning = lazy(lazyImport(() => import("@/views/Planning").then((m) => ({ default: m.Planning }))));
+const Todo = lazy(lazyImport(() => import("@/views/Todo").then((m) => ({ default: m.Todo })), "Todo"));
+const Planning = lazy(lazyImport(() => import("@/views/Planning").then((m) => ({ default: m.Planning })), "Planning"));
 const Documents = lazy(lazyImport(() => import("@/views/Documents").then((m) => ({ default: m.Documents }))));
-const Contacts = lazy(lazyImport(() => import("@/views/Contacts").then((m) => ({ default: m.Contacts }))));
-const Mails = lazy(lazyImport(() => import("@/views/Mails").then((m) => ({ default: m.Mails }))));
+const Contacts = lazy(lazyImport(() => import("@/views/Contacts").then((m) => ({ default: m.Contacts })), "Contacts"));
+const Mails = lazy(lazyImport(() => import("@/views/Mails").then((m) => ({ default: m.Mails })), "Mails"));
 const Contrats = lazy(lazyImport(() => import("@/views/Contrats").then((m) => ({ default: m.Contrats }))));
 const Prospection = lazy(lazyImport(() => import("@/views/Prospection").then((m) => ({ default: m.Prospection }))));
+const PagesVente = lazy(lazyImport(() => import("@/views/PagesVente").then((m) => ({ default: m.PagesVente }))));
 const Vivier = lazy(lazyImport(() => import("@/views/Vivier").then((m) => ({ default: m.Vivier }))));
 const Sourcing = lazy(lazyImport(() => import("@/views/Sourcing").then((m) => ({ default: m.Sourcing }))));
 const BaseCreateurs = lazy(lazyImport(() => import("@/views/BaseCreateurs").then((m) => ({ default: m.BaseCreateurs }))));
-const Araignee = lazy(lazyImport(() => import("@/views/Araignee").then((m) => ({ default: m.Araignee }))));
-const Messages = lazy(lazyImport(() => import("@/views/Messages").then((m) => ({ default: m.Messages }))));
+const Messages = lazy(lazyImport(() => import("@/views/Messages").then((m) => ({ default: m.Messages })), "Messages"));
 const Acces = lazy(lazyImport(() => import("@/views/Acces").then((m) => ({ default: m.Acces }))));
 const Objectifs = lazy(lazyImport(() => import("@/views/Objectifs").then((m) => ({ default: m.Objectifs }))));
 const Debrief = lazy(lazyImport(() => import("@/views/Debrief").then((m) => ({ default: m.Debrief }))));
 const Checklist = lazy(lazyImport(() => import("@/views/Checklist").then((m) => ({ default: m.Checklist }))));
 const Mediakit = lazy(lazyImport(() => import("@/views/Mediakit").then((m) => ({ default: m.Mediakit }))));
 const Templates = lazy(lazyImport(() => import("@/views/Templates").then((m) => ({ default: m.Templates }))));
-const CreatorDetail = lazy(lazyImport(() => import("@/views/CreatorDetail").then((m) => ({ default: m.CreatorDetail }))));
+const CreatorDetail = lazy(lazyImport(() => import("@/views/CreatorDetail").then((m) => ({ default: m.CreatorDetail })), "CreatorDetail"));
+const DocumentsRecus = lazy(lazyImport(() => import("@/components/documents-recus")));
 const CreatorSpace = lazy(lazyImport(() => import("@/views/CreatorSpace").then((m) => ({ default: m.CreatorSpace }))));
+const FreelanceSpace = lazy(lazyImport(() => import("@/views/FreelanceSpace").then((m) => ({ default: m.FreelanceSpace }))));
 const Corbeille = lazy(lazyImport(() => import("@/views/Corbeille").then((m) => ({ default: m.Corbeille }))));
 const Activite = lazy(lazyImport(() => import("@/views/Activite").then((m) => ({ default: m.Activite }))));
 const Reversements = lazy(lazyImport(() => import("@/views/Reversements").then((m) => ({ default: m.Reversements }))));
@@ -119,16 +143,16 @@ const Pricing = lazy(lazyImport(() => import("@/views/Pricing").then((m) => ({ d
 
 // Pages regroupées en onglets (refonte du menu) : l'onglet suit la sous-page de la sidebar.
 const FacturationPage = () => (
-  <MergedPage label="Sous-pages Facturation" orderKey="facturation" tabs={[{ value: "factures", label: "Factures", View: Facturation }, { value: "devis", label: "Devis", View: Devis }, { value: "relances", label: "Relances", View: Relances }]} />
+  <MergedPage label="Sous-pages Facturation" tabs={[{ value: "factures", label: "Factures", View: Facturation }, { value: "devis", label: "Devis", View: Devis }, { value: "relances", label: "Relances", View: Relances }]} />
 );
 const StatsPage = () => (
-  <MergedPage label="Sous-pages Stats" orderKey="stats" tabs={[{ value: "chiffres", label: "Chiffres", View: Stats }, { value: "objectifs", label: "Objectifs", View: Objectifs }]} />
+  <MergedPage label="Sous-pages Stats" tabs={[{ value: "chiffres", label: "Chiffres", View: Stats }, { value: "objectifs", label: "Objectifs", View: Objectifs }]} />
 );
 const ContactsPage = () => (
-  <MergedPage label="Sous-pages Contacts" orderKey="contacts" tabs={[{ value: "repertoire", label: "Répertoire", View: Contacts }, { value: "whatsapp", label: "À contacter", View: WhatsappView }]} />
+  <MergedPage label="Sous-pages Contacts" tabs={[{ value: "repertoire", label: "Répertoire", View: Contacts }, { value: "whatsapp", label: "À contacter", View: WhatsappView }]} />
 );
 const MessagesPage = () => (
-  <MergedPage variant="pills" label="Messagerie" orderKey="mails" tabs={[{ value: "boite", label: "Mails", View: Mails }, { value: "messages", label: "DM Instagram", View: Messages }]} />
+  <MergedPage variant="pills" label="Messagerie" tabs={[{ value: "boite", label: "Mails", View: Mails }, { value: "messages", label: "DM Instagram", View: Messages }]} />
 );
 
 const VIEWS: Partial<Record<ViewId, ComponentType>> = {
@@ -153,9 +177,9 @@ const VIEWS: Partial<Record<ViewId, ComponentType>> = {
   mails: MessagesPage,
   contrats: Contrats,
   prospection: Prospection,
+  pagesvente: PagesVente,
   vivier: Vivier,
   sourcing: Sourcing,
-  araignee: Araignee,
   base: BaseCreateurs,
   messages: Messages,
   acces: Acces,
@@ -171,6 +195,23 @@ const VIEWS: Partial<Record<ViewId, ComponentType>> = {
   pricing: Pricing,
   corbeille: Corbeille,
   activite: Activite,
+};
+
+/** Ce qu'une notification touchée ouvre dans la page visée, à partir de l'identifiant qu'elle porte. */
+const OUVRIR_OBJET: Partial<Record<string, OpenIntent>> = {
+  todo: "todo:open",
+  collabs: "collab:open",
+  facturation: "facture:open",
+  planning: "event:open",
+  agent: "proposition:open",
+  pagesvente: "page-vente:open",
+  ideas: "idea:voir",
+  briefs: "brief:voir",
+  documents: "document:voir",
+  contacts: "contact:voir",
+  messages: "dm:open",
+  // Avis ou remarque d'un créateur sur un mail : sa boîte, sur cet échange.
+  mails: "mail:createur",
 };
 
 // `roster` est une vue valide gérée à part (pas dans VIEWS). hasOwn : `in`
@@ -213,13 +254,31 @@ const FOUNDER_ONLY: ViewId[] = ["facturation", "reversements", "compta", "relanc
 const NO_HIDDEN_IDS: ViewId[] = [];
 
 /** Vues sans en-tête de page posé par App (elles affichent leur propre titre, ou aucun). */
-const NO_PAGE_HEADER: ViewId[] = ["mails", "parametres"];
+const NO_PAGE_HEADER: ViewId[] = ["parametres"];
 
-const PANE_FALLBACK = (
-  <div className="grid min-h-[50vh] place-items-center">
-    <Loader variant="dot-matrix" size={26} className="text-muted-foreground" />
-  </div>
-);
+/** Onglets du bas sur téléphone (refonte du 21 déc. 2026, toile Design validée par Marc). */
+type PhoneTab = { id: ViewId; label: string; icon: IosTab["icon"] };
+// Quatre onglets et un rond « + » (Marc, 29/12/2026, sur un modèle qu'il a choisi). La To-do est sur
+// l'Accueil (« Mes tâches »), dans le menu, et s'ouvre par « + » › « Tâche » ; Alfred est dans le menu.
+const PHONE_TABS: PhoneTab[] = [
+  { id: "aujourdhui", label: "Accueil", icon: TtpHome },
+  { id: "collabs", label: "Collabs", icon: TtpCollabs },
+  { id: "roster", label: "Roster", icon: TtpPerson },
+  { id: "mails", label: "Messages", icon: TtpMail },
+];
+/** Le « + » : ce qu'on crée, dans la page qui le range. Le plus courant d'abord, près du pouce. */
+const PHONE_CREER: { id: OpenIntent; label: string; view: ViewId; icon: IosTab["icon"] }[] = [
+  { id: "todo:new", label: "Tâche", view: "todo", icon: TtpTodo },
+  { id: "mail:new", label: "Mail", view: "mails", icon: TtpMail },
+  { id: "event:new", label: "Rendez-vous", view: "planning", icon: TtpPlanning },
+  { id: "collab:new", label: "Collab", view: "collabs", icon: TtpCollabs },
+  { id: "brief:new", label: "Brief", view: "briefs", icon: TtpBrief },
+  { id: "contact:new", label: "Contact", view: "contacts", icon: TtpContacts },
+  { id: "roster:new", label: "Créateur", view: "roster", icon: TtpPerson },
+];
+
+// Écran en cours de téléchargement : la forme de la page, pas un point qui tourne (22/12/2026).
+const PANE_FALLBACK = <PageSkeleton />;
 
 // En-tête d'un volet en mode split (titre + fermeture pour le volet de droite).
 function PaneHeader({ title, onClose }: { title: string; onClose?: () => void }) {
@@ -385,13 +444,15 @@ export default function App() {
   // Thème mémorisé PAR APPAREIL (Clair, Verre, Noir ou Auto), déjà posé par initAccent().
   const [theme, setTheme] = useState<ThemeChoice>(() => getThemeChoice());
   const [resolved, setResolved] = useState<ResolvedTheme>(() => resolveTheme(getThemeChoice()));
-  const dark = resolved === "noir";
-  // Dernier thème clair choisi (Clair ou Verre) : le bouton soleil y revient depuis Noir.
-  const lastLight = useRef<"studio" | "clair" | "verre">(theme === "verre" || theme === "clair" ? theme : "studio");
+  // Noir et Verre sont les deux thèmes sombres.
+  const dark = resolved !== "studio";
+  // Dernier thème sombre choisi (Noir ou Verre) : le bouton lune y revient depuis le Clair.
+  const lastDark = useRef<"noir" | "verre">(theme === "verre" ? "verre" : "noir");
   // Mode iPhone : écran « Plus » ou « Rechercher » affiché par-dessus la page courante.
   const [phoneScreen, setPhoneScreen] = useState<null | "more" | "search">(null);
   // Emplacement du « + » de la page dans la barre de titre (iPhone).
   const [navSlot, setNavSlot] = useState<HTMLElement | null>(null);
+  const actionPage = useActionPage();
   const [query, setQuery] = useState("");
   const [detailCreator, setDetailCreator] = useState<string | null>(null);
   // Cache keep-alive : les vues déjà visitées restent MONTÉES (masquées) pour
@@ -449,10 +510,14 @@ export default function App() {
   const [profile, setProfile] = useState<
     { role: string; creator_name: string | null } | null | undefined
   >(undefined);
+  // Photo de fond du Verre choisie par l'équipe (Paramètres → Apparence) : posée sur ce poste
+  // dès que le réglage est lu, et quand un collègue la change.
+  useFondVerre(profile?.role === "agency");
   // Chargement du profil : échec persistant après réessais → écran de secours (pas de
   // spinner infini). `profileReload` permet de relancer la tentative depuis l'UI.
   const [profileError, setProfileError] = useState(false);
   const [profileReload, setProfileReload] = useState(0);
+  const relancerSession = useRef<(() => void) | null>(null);
   // Niveau agence : 'founder' (Marc & Gianni, accès total) | 'member' (tout sauf
   // Finance & Accès). Défaut 'pending' (non fondateur) : les pages fondateur restent
   // masquées tant que le rôle n'est pas chargé, et aussi en cas d'erreur.
@@ -473,7 +538,7 @@ export default function App() {
 
   useEffect(() => {
     setThemeChoice(theme);
-    if (theme === "studio" || theme === "clair" || theme === "verre") lastLight.current = theme;
+    if (theme === "noir" || theme === "verre") lastDark.current = theme;
     const sync = () => {
       const r = resolveTheme(theme);
       setResolved(r);
@@ -636,6 +701,8 @@ export default function App() {
     // authentification en attente (compteHorsLigne). Les requêtes de données sont coupées avant
     // l'affichage (rien ne part avec la clé publique, rien ne s'enregistre).
     let offlineTried = false;
+    // Session gardée sur l'appareil, réseau absent : on attend qu'elle revienne (src/lib/demarrage.ts).
+    let attendSession = false;
     const tryOffline = () => {
       if (offlineTried || hadSession) return;
       const gardee = lireSessionGardee(storedSessionRaw());
@@ -667,19 +734,27 @@ export default function App() {
         void wipeCopies();
         oublierEnvoi();
       }
+      // Session gardée mais pas rafraîchie faute de réseau : on l'attend, sans montrer la connexion.
+      if (sessionEnAttente(data.session, storedSessionRaw())) return void (attendSession = true);
       setSession(data.session);
     });
-    // Mode lecture : au retour du réseau, puis toutes les 20 s, on redemande la session
+    // Mode lecture, ou session attendue : au retour du réseau, puis toutes les 20 s, on redemande la session
     // (Supabase la rafraîchit ; TOKEN_REFRESHED arrive alors ici, plus bas).
     const retrySession = () => {
-      if (!isDataBlocked() || !navigator.onLine) return;
+      if ((!isDataBlocked() && !attendSession) || !navigator.onLine) return;
       void supabase.auth.getSession().then(({ data }) => {
-        if (alive && data.session) {
+        if (!alive) return;
+        if (data.session) {
           gotSession(data.session);
           setSession(data.session);
+        } else if (attendSession && !sessionEnAttente(null, storedSessionRaw())) {
+          // Le serveur a répondu et refuse la session gardée : là, il faut bien se reconnecter.
+          attendSession = false;
+          setSession(null);
         }
       });
     };
+    relancerSession.current = retrySession;
     window.addEventListener("online", retrySession);
     const sessionTimer = setInterval(retrySession, 20_000);
     const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
@@ -707,10 +782,12 @@ export default function App() {
         setTimeout(() => void couperMesConnexionsClaude(), 0);
       }
       gotSession(s);
+      if (e === "INITIAL_SESSION" && sessionEnAttente(s, storedSessionRaw())) return void (attendSession = true);
       setSession(s);
     });
     return () => {
       alive = false;
+      relancerSession.current = null;
       clearTimeout(offlineTimer);
       clearInterval(sessionTimer);
       window.removeEventListener("online", retrySession);
@@ -792,16 +869,23 @@ export default function App() {
     const watchdog = setTimeout(openOnRemembered, isDataBlocked() ? 0 : PROFILE_COPY_WAIT_MS);
     const load = () => {
       retry = null;
+      // Sans `retry(false)`, le client réessaie seul 3 fois par lecture : l'écran de secours
+      // n'arrivait qu'au bout de 35 s. Un serveur muet est coupé au bout de DELAI_PROFIL_MS.
+      const coupure = new AbortController();
+      const delai = setTimeout(() => coupure.abort(), DELAI_PROFIL_MS);
       supabase
         .from("profiles")
         .select("role,creator_name,agency_role")
         .eq("user_id", uid)
+        .abortSignal(coupure.signal)
         .maybeSingle()
+        .retry(false)
         .then(({ data, error }) => {
+          clearTimeout(delai);
           if (!alive) return;
           if (error) {
             console.error("Chargement du profil échoué:", error);
-            if (isNetworkFailure(error.message, navigator.onLine)) openOnRemembered();
+            if (coupure.signal.aborted || isNetworkFailure(error.message, navigator.onLine)) openOnRemembered();
             // Le serveur a répondu (droits, panne) : on n'ouvre pas la coque sur le rôle retenu.
             else clearTimeout(watchdog);
             // Réessais bornés. Sur échec réseau/RLS, NE PAS basculer en « agence » :
@@ -868,6 +952,10 @@ export default function App() {
   useEffect(() => {
     if (hasSession) reloadProfileFromCopy.current?.();
   }, [hasSession]);
+
+  // Accueil de l'agence ouvert : les autres pages principales se préparent en silence.
+  const agenceOuverte = profile?.role === "agency";
+  useEffect(() => (agenceOuverte ? prechargerPages() : undefined), [agenceOuverte]);
 
   // Copie des écrans de l'appareil : lue avant d'afficher la coque agence (au plus
   // COPY_READ_WAIT_MS ; plus lente, elle n'est pas attendue et les pages chargent comme avant),
@@ -946,7 +1034,7 @@ export default function App() {
     const y = Math.min(e.clientY, window.innerHeight - 150);
     setCtxMenu({ id, x, y });
   };
-  const toggleTheme = () => setTheme(dark ? lastLight.current : "noir");
+  const toggleTheme = () => setTheme(dark ? "studio" : lastDark.current);
   // Ouverte en lecture sans session (hors connexion) : signOut() échouerait sans rien effacer.
   // La copie de l'appareil et la session gardée partent ici, puis l'app repart de zéro.
   const logout = () => {
@@ -958,7 +1046,15 @@ export default function App() {
       });
       return;
     }
-    void supabase.auth.signOut();
+    // Serveur muet ou en panne : signOut() n'efface rien et le bouton semblait mort. Passé un délai,
+    // l'appareil oublie la session lui-même.
+    void Promise.race([seDeconnecter().catch(() => {}), new Promise((r) => setTimeout(r, DELAI_DECONNEXION_MS))]).then(() => {
+      if (!storedSessionRaw()) return;
+      void wipeCopies().finally(() => {
+        forgetStoredSession();
+        window.location.reload();
+      });
+    });
   };
   // Stable : les pages gardées ouvertes sur iPhone (PhoneKeptView) ne se redessinent pas pour elle.
   const openDetail = useCallback((name: string) => {
@@ -1048,18 +1144,14 @@ export default function App() {
   // ── Affichage iPhone (téléphone) ──
   const iosPhone = useIsPhone();
   const scrollRef = useRef<HTMLDivElement>(null);
-  // Onglets du bas : Accueil (Aujourd'hui) + 3 pages (les favoris ajoutés d'abord, sinon ceux de Favoris : To-do, Mails, Collabs) + Plus.
-  const tabIds = [...new Set<ViewId>([
-    "aujourdhui",
-    ...pinned.filter((id) => inNav(id) && !!findPinnable(id)),
-    ...(["todo", "mails", "collabs", "planning", "contacts"] as ViewId[]).filter(inNav),
-  ])].slice(0, 4);
-  const iosTabs: IosTab[] = [
-    ...tabIds.map((id) => ({ id, label: id === "aujourdhui" ? "Accueil" : findPinnable(id)?.label ?? viewTitle(id), icon: id === "aujourdhui" ? TtpHome : findPinnable(id)?.icon ?? TtpStar, badge: tabBadge(id) })),
-    // « Plus » : les notifications des pages qui n'ont pas leur onglet.
-    { id: "__more", label: "Plus", icon: TtpMore, dot: Object.entries(navBadges).some(([id, c]) => c > 0 && !tabIds.includes(pageMerge(id)?.view ?? (id as ViewId)) && inNav(id as ViewId)) },
-  ];
-  const iosActive = phoneScreen === "more" ? "__more" : phoneScreen === "search" ? "" : tabIds.includes(active) ? active : "__more";
+  // Onglets du bas (refonte du 21 déc. 2026) : Accueil, Collabs, Alfred, Messages, Créateurs.
+  // Un membre sans accès aux agents a sa To-do à la place d'Alfred. Le reste de l'app est dans
+  // « Menu » (bouton en haut à gauche), qui porte un point quand une autre page a du nouveau.
+  const phoneTabs = PHONE_TABS.filter((t) => inNav(t.id));
+  const tabIds = phoneTabs.map((t) => t.id);
+  const iosTabs: IosTab[] = phoneTabs.map((t) => ({ id: t.id, label: t.label, icon: t.icon, badge: tabBadge(t.id) }));
+  const menuDot = Object.entries(navBadges).some(([id, c]) => c > 0 && !tabIds.includes(pageMerge(id)?.view ?? (id as ViewId)) && inNav(id as ViewId));
+  const iosActive = phoneScreen ? "" : tabIds.includes(active) ? active : "";
   // Pages gardées ouvertes (cachées) sur iPhone : au plus 5, jamais une page réservée aux fondateurs pour un membre.
   const phoneKept = iosPhone ? keptPages({ recent: phoneRecent, active, tabs: tabIds, allowed: canSee }) : [];
   // Page affichée : celle en cours, sauf quand « Plus », « Rechercher » ou une fiche créateur passe par-dessus.
@@ -1106,6 +1198,11 @@ export default function App() {
   // (le service worker l'augmente à chaque push reçu app fermée). Côté créateur, c'est
   // l'espace créateur qui la tient.
   const isAgency = profile?.role === "agency";
+  // App iPhone : les actions de l'appui long sur l'icône.
+  useEffect(() => {
+    if (estAppNative() && isAgency) poserRaccourcis("agence");
+  }, [isAgency]);
+
   const notifLocal = useNotifLocal();
   useAppBadge(unreadCount(notifs.filter((n) => !n.read).map((n) => n.id), notifLocal.read, notifLocal.archived), isAgency);
 
@@ -1122,7 +1219,8 @@ export default function App() {
   useEffect(() => {
     if (!isAgency) return;
     const run = () => {
-      const l = takeDeepLink((x) => x.open === "mails" || (x.open === "view" && isNavView(x.view)));
+      const lu = takeDeepLink((x) => x.open === "mails" || x.open === "accueil" || (x.open === "view" && isNavView(x.view)));
+      const l = lu?.open === "accueil" ? { open: "view" as const, view: "aujourdhui" } : lu;
       if (!l || (l.open !== "mails" && l.open !== "view")) return;
       // Lien d'une fiche créateur (« Partager le lien », cloche) : sa fiche, par-dessus le Roster
       // (Retour y revient). Créateur introuvable (supprimé) : le Roster seul.
@@ -1143,20 +1241,23 @@ export default function App() {
       }
       creatorLinkReq.current++;
       if (l.open === "view") {
-        // Du nouveau d'un créateur (tâche, idée, brief) : la page, sur l'objet si possible.
-        if (l.view === "todo" && l.item) requestIntent("todo:open", l.item);
-        // Un lien d'Alfred (« Ouvrir dans l'app ») sur une collab : la fiche de la collab.
-        if (l.view === "collabs" && l.item) requestIntent("collab:open", l.item);
-        // Lien du contrôle sur une facture (brouillon échu) : la fiche de la facture.
-        if (l.view === "facturation" && l.item) requestIntent("facture:open", l.item);
         // Une marque proposée par Alfred : « Trouver des contacts » s'ouvre sur elle.
         if (l.view === "contacts" && l.chercher) requestIntent("contacts:chercher", l.chercher);
-        navigateCurrentTab(l.view as ViewId);
+        // Une page devenue l'onglet d'une autre (DM Instagram dans Messagerie) : l'hôte, sur cet onglet.
+        const hote = pageMerge(l.view);
+        navigateCurrentTab((hote?.view ?? l.view) as ViewId);
+        setSub(hote?.sub ?? null);
+        // Puis l'objet visé : la tâche, la collab, la facture, la conversation… Demandé après la page :
+        // Gifting et Négociations sont des onglets de Collabs, qui passe l'objet à l'onglet ouvert.
+        const onglet = collabTabRedirect(l.view);
+        const intention = OUVRIR_OBJET[l.view];
+        if (l.item && onglet) requestIntent("collabs:tab", `${onglet.tab}@${l.item}`);
+        else if (l.item && intention) requestIntent(intention, l.item);
       } else {
         requestIntent("mail:open", JSON.stringify({ thread: l.thread, box: l.box }));
         navigateCurrentTab("mails");
+        setSub(null);
       }
-      setSub(null);
       setDetailCreator(null);
       setSpace("agency");
       setPhoneScreen(null);
@@ -1165,13 +1266,27 @@ export default function App() {
     return onDeepLink(run);
   }, [isAgency, navigateCurrentTab]);
 
-  if (session === undefined && !offlineUid) {
-    return (
-      <div className="grid min-h-screen place-items-center bg-background">
-        <Loader variant="dot-matrix" size={26} className="text-muted-foreground" />
-      </div>
-    );
-  }
+  // Ouverture de l'app : blocs gris, puis un message si le réseau ne répond pas. Le même élément
+  // d'une étape à l'autre (session, code, profil) : son attente ne repart pas de zéro.
+  const attente = (echec = false) => (
+    <AttenteDemarrage
+      echec={echec}
+      onRetry={() => {
+        relancerSession.current?.();
+        setProfileReload((n) => n + 1);
+      }}
+      onLogout={logout}
+    >
+      {BOOT_APP || session ? (
+        <BootSkeleton />
+      ) : (
+        <div className="grid min-h-screen place-items-center bg-background">
+          <Loader variant="dot-matrix" size={26} className="text-muted-foreground" />
+        </div>
+      )}
+    </AttenteDemarrage>
+  );
+  if (session === undefined && !offlineUid) return attente();
   if (!session && !offlineUid)
     return (
       <Suspense
@@ -1186,49 +1301,10 @@ export default function App() {
     );
   // Session revenue sur une app ouverte en lecture : la coque reste affichée pendant la
   // vérification (un code demandé remplace bien la coque, plus bas).
-  if (session && codeDemande === undefined && !profileFromCopy) {
-    return (
-      <div className="grid min-h-screen place-items-center bg-background">
-        <Loader variant="dot-matrix" size={26} className="text-muted-foreground" />
-      </div>
-    );
-  }
+  if (session && codeDemande === undefined && !profileFromCopy) return attente();
   if (session && codeDemande) return <DoubleAuthCodeScreen onDone={() => setCodeDemande(false)} onLogout={logout} />;
-  if (profile === undefined) {
-    // Session OK mais profil pas encore chargé. Si les réessais ont tous échoué, on
-    // propose une sortie (Réessayer / Se déconnecter) plutôt qu'un spinner sans fin.
-    if (profileError) {
-      return (
-        <div className="grid min-h-screen place-items-center bg-background px-6">
-          <div className="w-full max-w-sm rounded-2xl border border-border bg-surface p-6 text-center shadow-sm">
-            <p className="text-sm font-semibold text-foreground">Impossible de charger ton espace</p>
-            <p className="mt-1 text-xs text-muted-foreground">Vérifie ta connexion internet, puis réessaie.</p>
-            <div className="mt-4 flex items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => setProfileReload((n) => n + 1)}
-                className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
-              >
-                Réessayer
-              </button>
-              <button
-                type="button"
-                onClick={logout}
-                className="rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-rowhover"
-              >
-                Se déconnecter
-              </button>
-            </div>
-          </div>
-        </div>
-      );
-    }
-    return (
-      <div className="grid min-h-screen place-items-center bg-background">
-        <Loader variant="dot-matrix" size={26} className="text-muted-foreground" />
-      </div>
-    );
-  }
+  // Session OK mais profil pas encore chargé ; réessais épuisés : une sortie (Réessayer / Se déconnecter).
+  if (profile === undefined) return attente(profileError);
 
   // Lien « Mot de passe oublié » : choisir le nouveau mot de passe avant d'entrer (agence ou créateur).
   if (recovery) return <PasswordRecoveryScreen creatorName={profile?.role === "creator" ? profile.creator_name : null} onDone={finishRecovery} />;
@@ -1236,9 +1312,9 @@ export default function App() {
   // Espace CRÉATEUR : vue dédiée quand un créateur se connecte
   if (profile?.role === "creator" && profile.creator_name) {
     return (
-      // Thème partagé (Profil → Thème : Clair, Verre, Noir, Auto), comme côté agence.
+      // Thème partagé (Profil → Thème : Clair, Noir, Auto), comme côté agence.
       <ThemeContext.Provider value={{ dark, toggle: toggleTheme, theme, setTheme }}>
-      <Suspense fallback={<div className="grid min-h-screen place-items-center bg-background"><Loader variant="dot-matrix" size={26} className="text-muted-foreground" /></div>}>
+      <Suspense fallback={<BootSkeleton />}>
         <CreatorSpace
           name={profile.creator_name}
           dark={dark}
@@ -1247,6 +1323,21 @@ export default function App() {
         />
       </Suspense>
       {/* Notifications et questions de l'espace créateur (la coque agence n'est pas montée ici). */}
+      <Suspense fallback={null}><DocumentsRecus role="createur" nom={profile.creator_name} /></Suspense>
+      <Toaster />
+      <ConfirmHost />
+      </ThemeContext.Provider>
+    );
+  }
+
+  // Espace FREELANCE (talent manager externe, 20/12) : ses créateurs seulement, par les
+  // fonctions SQL fl_* ; la base lui refuse tout le reste (voir views/FreelanceSpace.tsx).
+  if (profile?.role === "freelance") {
+    return (
+      <ThemeContext.Provider value={{ dark, toggle: toggleTheme, theme, setTheme }}>
+      <Suspense fallback={<BootSkeleton />}>
+        <FreelanceSpace dark={dark} onToggleTheme={toggleTheme} onLogout={logout} />
+      </Suspense>
       <Toaster />
       <ConfirmHost />
       </ThemeContext.Provider>
@@ -1285,13 +1376,7 @@ export default function App() {
 
   // Copie des écrans pas encore lue : on attend (un instant, voir COPY_READ_WAIT_MS) pour que
   // chaque page la trouve à son premier rendu.
-  if (!copiesUid) {
-    return (
-      <div className="grid min-h-screen place-items-center bg-background">
-        <Loader variant="dot-matrix" size={26} className="text-muted-foreground" />
-      </div>
-    );
-  }
+  if (!copiesUid) return <BootSkeleton />;
 
   // Portail créateur (mode agence) : on rend le VRAI espace créateur en PLEIN ÉCRAN
   // (mêmes onglets/données via RLS agence) avec une bannière de sortie + un sélecteur.
@@ -1312,7 +1397,7 @@ export default function App() {
     }
     return (
       <ThemeContext.Provider value={{ dark, toggle: toggleTheme, theme, setTheme }}>
-      <Suspense fallback={<div className="grid min-h-screen place-items-center bg-background"><Loader variant="dot-matrix" size={26} className="text-muted-foreground" /></div>}>
+      <Suspense fallback={<BootSkeleton />}>
         {/* key : changer de créateur repart d'un espace neuf (formulaires, listes,
             infos) au lieu d'enregistrer les données du précédent sur le suivant. */}
         <CreatorSpace
@@ -1376,8 +1461,13 @@ export default function App() {
     );
   // (Le mode portail a déjà fait un return anticipé plus haut : ici space === "agency".)
   const primaryTitle = detailCreator ? titleCase(detailCreator) : canSee(active) ? title : "Accès réservé";
-  // Accueil, Mails et Paramètres n'ont pas d'en-tête de page (Mails : client plein écran avec son
-  // propre en-tête ; Paramètres : le titre vit en tête de sa colonne de réglages).
+  // Paramètres n'a pas d'en-tête de page (le titre vit en tête de sa colonne de réglages).
+  // App iPhone : sur un onglet du bas, le Menu rejoint la recherche et les notifications à droite,
+  // et le grand titre de la page prend sa place à gauche.
+  const ongletPrincipal = estMiseEnPageIphone() && !phoneScreen && !detailCreator && tabIds.includes(active) && !NO_PAGE_HEADER.includes(active);
+  // App iPhone, page ouverte depuis le Menu : la barre garde le retour et les boutons de la page.
+  // La recherche et les notifications restent dans le Menu.
+  const pageSecondaire = estMiseEnPageIphone() && !phoneScreen && (!!detailCreator || !tabIds.includes(active));
   const showPrimaryH1 = !detailCreator && !NO_PAGE_HEADER.includes(active);
   // Multi-pages actif dès qu'il y a ≥ 2 onglets ou un volet latéral.
   // (Mode iPhone : une seule page affichée à la fois, comme une app ; les onglets du bas déjà
@@ -1395,8 +1485,9 @@ export default function App() {
     <RestrictedViewsContext.Provider value={hiddenIds}>
     <SearchContext.Provider value={searchValue}>
     <NavSubSetContext.Provider value={setSub}>
-      <div className={iosPhone ? "app-frame h-[100dvh] bg-background" : "app-frame h-[100dvh] bg-background p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] md:p-[14px] md:pt-[14px] md:pb-[14px]"}>
-        <div className={cn("flex h-full overflow-hidden", !iosPhone && "md:gap-3.5")}>
+      {/* Refonte (21 déc. 2026) : menu blanc collé à gauche, contenu sur le gris, sans marge autour. */}
+      <div className={iosPhone ? "app-frame h-[100dvh] bg-background" : "app-frame h-[100dvh] bg-background p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] md:p-0"}>
+        <div className="flex h-full overflow-hidden">
           {/* Desktop sidebar */}
           <div className="hidden h-full md:block">
             <Sidebar
@@ -1422,8 +1513,8 @@ export default function App() {
                     type="button"
                     onClick={toggleTheme}
                     className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-foreground/60 transition-colors hover:bg-rowhover hover:text-foreground"
-                    aria-label={dark ? "Passer en clair" : "Passer en noir"}
-                    title={dark ? "Passer en clair" : "Passer en noir"}
+                    aria-label={dark ? "Passer en clair" : "Passer en sombre"}
+                    title={dark ? "Passer en clair" : "Passer en sombre"}
                   >
                     {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
                   </button>
@@ -1436,7 +1527,7 @@ export default function App() {
           </div>
 
           {/* Main panel */}
-          <div className={cn("shell-panel flex min-w-0 flex-1 flex-col overflow-hidden bg-panel", !iosPhone && "rounded-[22px]")}>
+          <div className={cn("shell-panel flex min-w-0 flex-1 flex-col overflow-hidden bg-panel", !iosPhone && "rounded-[20px] md:rounded-none")}>
             {!multi ? (
               /* Une seule page : mise en page d'origine (l'en-tête défile avec le contenu). */
               <div
@@ -1448,20 +1539,30 @@ export default function App() {
                   <IosNavBar
                     scrollRef={scrollRef}
                     actionSlotRef={setNavSlot}
-                    title={phoneScreen === "more" ? "Plus" : phoneScreen === "search" ? "Rechercher" : primaryTitle}
+                    title={phoneScreen === "more" ? "Menu" : phoneScreen === "search" ? "Rechercher" : primaryTitle}
                     left={
                       phoneScreen ? null
                         : detailCreator ? <IosBackButton label={title} onClick={() => setDetailCreator(null)} />
-                        : !tabIds.includes(active) ? <IosBackButton label="Plus" onClick={() => setPhoneScreen("more")} />
-                        : null
+                        : !tabIds.includes(active) ? <IosBackButton label="Menu" onClick={() => setPhoneScreen("more")} />
+                        : ongletPrincipal ? null
+                        : <IosBarIcon icon={TtpMore} label="Menu" dot={menuDot} onClick={() => setPhoneScreen("more")} />
                     }
+                    titreEnLigne={ongletPrincipal || phoneScreen === "more"}
                     right={
                       phoneScreen === "search" ? (
                         <button type="button" onClick={() => { setPhoneScreen(null); setQuery(""); }} className="h-11 px-3 text-[17px] text-primary">Annuler</button>
                       ) : (
                         <>
-                          <IosBarIcon icon={TtpSearch} label="Rechercher" onClick={() => setPhoneScreen("search")} />
-                          <Notifications items={notifs} onDismiss={dismissNotifs} onOpenPage={(p) => select(p as ViewId)} variant="bar" />
+                          {/* App iPhone : sur un onglet du bas, un seul bouton, le logo. Il ouvre le Menu, où
+                              vivent la recherche et les notifications (leur nombre est sur le logo). */}
+                          {ongletPrincipal ? (
+                            <BoutonLogo items={notifs} onClick={() => setPhoneScreen("more")} />
+                          ) : pageSecondaire ? null : (
+                            <>
+                              <IosBarIcon icon={TtpSearch} label="Rechercher" onClick={() => setPhoneScreen("search")} />
+                              <Notifications items={notifs} onDismiss={dismissNotifs} onOpenPage={(p) => select(p as ViewId)} variant="bar" />
+                            </>
+                          )}
                         </>
                       )
                     }
@@ -1469,7 +1570,7 @@ export default function App() {
                 ) : (
                   topBar
                 )}
-                <main className={cn("px-4 md:px-8", iosPhone ? "pt-1" : "pt-5 md:pt-8")}>
+                <main className={cn("px-4 md:px-8", iosPhone ? "pt-1 iphone:pt-0" : "pt-5 md:pt-6")}>
                   {/* iPhone : les pages des onglets du bas déjà vues (et la dernière ouverte depuis « Plus »)
                       restent ouvertes et cachées ; une seule est affichée (src/lib/keptPages.ts). « Plus »,
                       « Rechercher » et la fiche créateur passent par-dessus sans les démonter. */}
@@ -1478,6 +1579,7 @@ export default function App() {
                     const current = id === active;
                     return (
                       <KeptPage key={id} shown={shown} navSlot={navSlot}>
+                        {id === "aujourdhui" && <PastilleMiseAJour />}
                         <ErrorBoundary variant="inline" label="Cette page" resetKey={shown ? `tab:${id}` : `tab:${id}:cachée`}>
                           <Suspense fallback={PANE_FALLBACK}>
                             <NavSubSetContext.Provider value={current ? setSub : subSetterFor(id)}>
@@ -1485,7 +1587,7 @@ export default function App() {
                                 {NO_PAGE_HEADER.includes(id) ? (
                                   <PhoneKeptView active={id} onOpenCreator={openDetail} />
                                 ) : (
-                                  <PageFrame title={viewTitle(id)} hint={VIEW_HINTS[id]}>
+                                  <PageFrame title={viewTitle(id)} {...(id === "aujourdhui" && estMiseEnPageIphone() ? { surtitre: fmtDayTitle(), emoji: emojiDuJour() } : { hint: VIEW_HINTS[id] })}>
                                     <PhoneKeptView active={id} onOpenCreator={openDetail} />
                                   </PageFrame>
                                 )}
@@ -1501,7 +1603,7 @@ export default function App() {
                   <ErrorBoundary variant="inline" label="Cette page" resetKey={`${space}:${detailCreator ?? ""}:${active}:${phoneScreen ?? ""}`}>
                     <Suspense fallback={PANE_FALLBACK}>
                       {iosPhone && phoneScreen === "more" ? (
-                        <PageFrame title="Plus">
+                        <PageFrame title="Menu">
                           <MoreScreen
                             profile={{
                               avatar: <AgencyAvatar userId={uid!} readOnly className="h-[54px] w-[54px]" rounded="rounded-full" />,
@@ -1509,8 +1611,9 @@ export default function App() {
                               sub: isFounder ? "Direction · TTP" : "Équipe · TTP",
                               onClick: () => select("parametres"),
                             }}
+                            favorites={navFiltered.find((f) => f.id === FAVORIS_ID)?.items ?? []}
                             sections={[
-                              ...navFiltered.map((f) => ({ id: f.id, label: f.label, items: f.items })),
+                              ...navFiltered.filter((f) => f.id !== FAVORIS_ID).map((f) => ({ id: f.id, label: f.label, items: f.items })),
                               { id: "autres", label: "Autres", items: [{ id: "corbeille", label: "Corbeille", icon: Trash2 }] },
                             ]}
                             onSelect={(id, subId) => phoneSelect(id as ViewId, subId)}
@@ -1518,11 +1621,7 @@ export default function App() {
                             onToggleTheme={toggleTheme}
                             onExit={logout}
                             badges={navBadges}
-                            before={
-                              <IosGroup>
-                                <IosRow icon={Eye} label="Espace créateurs" detail="Aperçu" onClick={() => changeSpace("portal")} />
-                              </IosGroup>
-                            }
+                            links={[{ icon: Eye, label: "Espace créateurs", onClick: () => changeSpace("portal") }]}
                           />
                         </PageFrame>
                       ) : iosPhone && phoneScreen === "search" ? (
@@ -1625,11 +1724,21 @@ export default function App() {
           <IosTabBar
             items={iosTabs}
             active={iosActive}
-            onSelect={(id) => (id === "__more" ? setPhoneScreen("more") : phoneSelect(id as ViewId))}
-            onReselect={(id) => {
+            rond={{
+              label: "Créer",
+              icon: Plus,
+              actions: [
+                ...(actionPage && !phoneScreen ? [{ id: "page", label: actionPage.label, icon: Plus, onClick: actionPage.onClick }] : []),
+                // Sur sa propre page, l'action de la page remplace le raccourci (pas deux fois « Tâche »).
+                ...PHONE_CREER.filter((c) => inNav(c.view) && !(actionPage && !phoneScreen && c.view === active)).map((c) => ({ id: c.id as string, label: c.label, icon: c.icon, onClick: () => { requestIntent(c.id); phoneSelect(c.view); } })),
+                { id: "signer", label: "Signer un document", icon: FileSignature, onClick: choisirASigner },
+                ...(estMiseEnPageIphone() && canSee("agent") && inNav("agent") ? [{ id: "alfred", label: "Demander à Alfred", icon: Bot, onClick: () => parlerAlfred() }] : []),
+              ],
+            }}
+            onSelect={(id) => phoneSelect(id as ViewId)}
+            onReselect={() => {
               // Comme iOS : retoucher l'onglet ouvert revient à sa racine, puis en haut.
-              if (id === "__more" && phoneScreen !== "more") setPhoneScreen("more");
-              else if (detailCreator) setDetailCreator(null);
+              if (detailCreator) setDetailCreator(null);
               else scrollTop();
             }}
           />
@@ -1717,9 +1826,16 @@ export default function App() {
       <Toaster />
       <ConfirmHost />
       <AgencySignatureSync />
+      {/* Un document glissé dans l'app, partagé depuis l'iPhone, ou à signer. */}
+      {isAgency && <Suspense fallback={null}><DocumentsRecus role="agence" fondateur={isFounder} /></Suspense>}
+      {/* App iPhone : les données de ses widgets. */}
+      {estAppNative() && isAgency && <Suspense fallback={null}><WidgetsAgence fondateur={isFounder} /></Suspense>}
       <UndoSendBar />
       {/* Relance d'une facture envoyée depuis l'app (Aujourd'hui, Relances, palette ⌘K). */}
       <FactureRelanceHost />
+      {isAgency && isFounder && <ParlerAlfredHost versApp={() => phoneSelect("agent")} />}
+      {/* « Contacter Nova pour Léa » cochée : le message pour Léa (To-do, Aujourd'hui). */}
+      <PrevenirCreateurHost />
       {/* Palette ⌘K : actions, pages, recherche et Alfred, depuis n'importe quelle page. */}
       <CommandPalette hidden={navHidden} restricted={hiddenIds} onSelect={select} onGoto={gotoSearch} onOpenCreator={openDetail} setQuery={setQuery} />
     </NavSubSetContext.Provider>

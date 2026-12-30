@@ -10,6 +10,7 @@
 // Dans un fil, la créatrice ne voit que les messages qui la concernent (concernedMessages).
 // ============================================================================
 
+import { EN_TETE_APP } from "../_shared/mailKind.ts";
 import { texteSur } from "../_shared/texteSur.ts";
 
 export type GHeader = { name: string; value: string };
@@ -49,9 +50,13 @@ export function addressesIn(value: string): string[] {
   return out;
 }
 
-/** Message visible ? (on ignore les brouillons, la corbeille et le spam). */
+/**
+ * Message visible ? On ignore les brouillons, la corbeille, le spam, et le mail du soir : il invite
+ * le créateur à ouvrir son espace, il n'a rien à faire dedans (il y serait quand son adresse perso
+ * est aussi une de ses adresses).
+ */
 export function isVisibleMessage(m: GMessageLite): boolean {
-  return !(m.labelIds ?? []).some((l) => HIDDEN_LABELS.includes(l));
+  return !(m.labelIds ?? []).some((l) => HIDDEN_LABELS.includes(l)) && !header(m.headers, EN_TETE_APP);
 }
 
 /** Le message concerne-t-il cette créatrice (une de ses adresses dans un en-tête OU libellé) ? */
@@ -198,6 +203,37 @@ export function aliasQuery(alias: Addresses): string {
   const list = addressList(alias);
   if (!list.length) return "";
   return `{${list.map((a) => `to:${a} from:${a} cc:${a} deliveredto:${a}`).join(" ")}}`;
+}
+
+/**
+ * Texte cherché, prêt pour Gmail : des mots simples, jamais un opérateur (« from: », « OR »,
+ * accolades, guillemets). La recherche s'ajoute au filtre de ses adresses sans pouvoir l'élargir.
+ * Vide s'il n'y a rien à chercher.
+ */
+export function motsCherches(raw: unknown): string {
+  const mots: string[] = [];
+  // En minuscules : Gmail ne lit « OR », « AND » et « AROUND » qu'en majuscules.
+  for (const brut of String(raw ?? "").normalize("NFC").slice(0, 100).toLowerCase().split(/\s+/)) {
+    const mot = brut.replace(/["“”«»{}()|\\]/g, "").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+    if (!mot) continue;
+    // Une adresse, un mot avec un tiret ou deux-points : entre guillemets, donc pris à la lettre.
+    mots.push(/^[\p{L}\p{N}]+$/u.test(mot) ? mot : `"${mot}"`);
+    if (mots.length === 8) break;
+  }
+  return mots.join(" ");
+}
+
+/** Page suivante de chaque source (ses adresses, son libellé) ; une source finie n'y est plus. */
+export type PagesMail = { adresses?: string; libelle?: string };
+/** Pages demandées par l'app ; null = première page. Un jeton qui n'en est pas un est ignoré. */
+export function pagesDemandees(raw: unknown): PagesMail | null {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const pages: PagesMail = {};
+  for (const source of ["adresses", "libelle"] as const) {
+    const v = r[source];
+    if (typeof v === "string" && /^[A-Za-z0-9_\-.~]{1,256}$/.test(v)) pages[source] = v;
+  }
+  return Object.keys(pages).length ? pages : null;
 }
 
 /** Valeur d'un en-tête (insensible à la casse). */

@@ -6,8 +6,8 @@ import { titleCase } from "@/lib/utils";
 import { overdueInvoices, parseDueDate, relanceEmail, type RelanceInvoice, type Reminders } from "@/lib/relance";
 import { recordReminder, useRelanceInvoices } from "@/lib/useRelanceInvoices";
 import { ecouterRelanceNotee, ouvrirRelanceFacture } from "@/lib/factureRelance";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { toast } from "@/components/ui/toast";
+import { LoadingRows } from "@/components/ui/loading";
 
 /**
  * Relances de factures impayées : liste des factures « en retard » (+ « en attente »
@@ -57,7 +57,7 @@ export function Relances() {
     const { subject, body } = relanceEmail(inv, reminders[inv.id]?.count ?? 0);
     try {
       await navigator.clipboard.writeText(`Objet : ${subject}\n\n${body}`);
-      toast("Email de relance copié ✓");
+      toast("Mail de relance copié ✓");
     } catch {
       toast("Copie impossible, réessaie");
     }
@@ -72,22 +72,18 @@ export function Relances() {
   // Erreur affichée seulement s'il n'y a rien à montrer (sinon on garde les données en place)
   if (error && !invoices)
     return (
-      <div className="rounded-[22px] bg-surface p-6 text-sm text-muted-foreground">
+      <div className="rounded-[24px] bg-surface p-6 text-sm text-muted-foreground">
         Impossible de charger les factures.
       </div>
     );
   if (!invoices)
     return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <AnimatedBadge status="loading" size="sm">
-          Chargement…
-        </AnimatedBadge>
-      </div>
+      <LoadingRows label="Chargement" />
     );
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-x-4 rounded-[22px] bg-surface p-5 sm:p-6">
+      <div className="tuiles grid grid-cols-2 gap-x-4 rounded-[24px] bg-surface p-5 sm:p-6">
         <div className="min-w-0 px-1 py-1">
           <div className="text-[13px] text-muted-foreground">Total en retard</div>
           <div className="mt-1.5 truncate text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-dangertext sm:text-[36px]">{formatEuro(totalDue)}</div>
@@ -99,7 +95,7 @@ export function Relances() {
       </div>
 
       {overdue.length === 0 ? (
-        <div className="rounded-[22px] bg-surface p-8 text-center text-sm text-muted-foreground">
+        <div className="rounded-[24px] bg-surface p-8 text-center text-sm text-muted-foreground">
           Aucune facture en retard. Tout est encaissé ou dans les délais.
         </div>
       ) : (
@@ -107,7 +103,7 @@ export function Relances() {
           {overdue.map(({ iv, late }) => {
             const rem = reminders[iv.id];
             return (
-              <div key={iv.id} className="rounded-[22px] bg-surface p-5">
+              <div key={iv.id} className="rounded-[24px] bg-surface p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     {/* Réf. toujours sur sa propre ligne sous le titre : mise en page identique quelle que soit la longueur du nom */}
@@ -138,21 +134,21 @@ export function Relances() {
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <button type="button" onClick={() => copyEmail(iv)} className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-semibold max-sm:h-11 text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
-                    <Copy className="h-3.5 w-3.5" /> Copier l'email
+                  <button type="button" onClick={() => copyEmail(iv)} className="flex items-center justify-center max-sm:flex-1 gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-semibold max-sm:h-11 text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+                    <Copy className="h-3.5 w-3.5" /> Copier le mail
                   </button>
-                  <button type="button" onClick={() => markReminded(iv.id)} className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-semibold max-sm:h-11 text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+                  <button type="button" onClick={() => markReminded(iv.id)} className="flex items-center justify-center max-sm:flex-1 gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-semibold max-sm:h-11 text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
                     <BellRing className="h-3.5 w-3.5" /> Marquer relancé
                   </button>
-                  <button type="button" onClick={() => openRelance(iv)} className="flex items-center gap-1.5 rounded-full bg-primary px-3 py-2 text-[12px] font-semibold max-sm:h-11 text-primary-foreground transition-opacity hover:opacity-90">
+                  <button type="button" onClick={() => openRelance(iv)} className="flex items-center max-sm:order-first max-sm:w-full max-sm:justify-center gap-1.5 rounded-full bg-primary px-3 py-2 text-[12px] font-semibold max-sm:h-11 text-primary-foreground transition-opacity hover:opacity-90">
                     <Send className="h-3.5 w-3.5" /> Relancer
                   </button>
                   {rem ? (
-                    <span className="flex items-center gap-1 text-[11px] text-faint">
+                    <span className="flex items-center gap-1 text-[11px] text-faint max-sm:w-full">
                       <Check className="h-3.5 w-3.5 text-signaltext" /> Relancé le {frDate(parseDueDate(rem.last) ?? new Date())} · {rem.count}×
                     </span>
                   ) : (
-                    <span className="text-[11px] text-faint">Jamais relancé</span>
+                    <span className="text-[11px] text-faint max-sm:w-full">Jamais relancé</span>
                   )}
                 </div>
               </div>

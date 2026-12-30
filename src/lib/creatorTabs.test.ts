@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { CS_ALL_TABS, CS_BAR_TABS, csFavoritesShown, normalizeCsTab, ownerTab, parseCsFavorites, toggleCsFavorite } from "./creatorTabs";
+import { CS_ALL_TABS, CS_MAIN_TABS, csFavoritesShown, normalizeCsTab, ownerTab, parseCsFavorites, toggleCsFavorite } from "./creatorTabs";
 
 describe("onglets de l'espace créateur", () => {
   it("barre du bas : Accueil, Missions, À faire, Mail, Plus", () => {
-    expect([...CS_BAR_TABS]).toEqual(["accueil", "missions", "todo", "mails", "profil"]);
+    expect([...CS_MAIN_TABS]).toEqual(["accueil", "missions", "todo", "mails"]);
     expect(new Set(CS_ALL_TABS).size).toBe(CS_ALL_TABS.length);
     expect(CS_ALL_TABS).toContain("gains");
     expect(CS_ALL_TABS).toContain("profil"); // le Menu (avatar)

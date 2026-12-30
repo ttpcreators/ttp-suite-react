@@ -12,6 +12,7 @@ import {
   mailMinutes,
   parseSnooze,
   parseTime,
+  pointItems,
   relativeIn,
   sectionsOf,
   snooze,
@@ -20,6 +21,7 @@ import {
   type TodayInput,
 } from "./aujourdhui";
 import { overdueInvoices, relanceEmail } from "./relance";
+import type { JournalEntry } from "./creatorTracking";
 
 // Mardi 20 octobre 2026, 9 h 30 (heure locale).
 const NOW = new Date(2026, 9, 20, 9, 30);
@@ -289,5 +291,47 @@ describe("« Les créateurs attendent » (constat W5)", () => {
     expect(explainDepot(groupe).action).toContain("Validation marque");
     expect(explainDepot({ ...groupe, type: "facture" }).action).toContain("Reversements");
     expect(explainDepot({ ...groupe, type: "stats", brand: null }).meaning).toContain("Créatrice");
+  });
+});
+
+describe("pointItems : le point prévu avec un créateur se rappelle tout seul", () => {
+  const roster = [{ name: "Créatrice A", status: "actif" }, { name: "Créateur B", status: "actif" }, { name: "Créatrice C", status: "inactif" }];
+  const note = (date: string, prochainPoint = ""): JournalEntry => ({ id: date, date, type: "appel", resume: "", decisions: "", actions: "", prochainPoint });
+
+  it("point prévu aujourd'hui : une ligne dans « Aujourd'hui », qui mène à sa fiche", () => {
+    const items = pointItems(roster, { "créatrice a": [note("2026-10-01", "2026-10-20")] }, {}, NOW);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ id: "point:créatrice a:2026-10-20", kind: "point", section: "today", title: "Point avec Créatrice A", meta: "Aujourd'hui", verb: "Voir", lateDays: 0, creatorName: "Créatrice A" });
+    expect(needsAction(items[0])).toBe(true);
+    expect(sectionsOf(items, NOW).map((s) => [s.id, s.right])).toEqual([["today", "1"]]);
+  });
+  it("point passé et pas noté : il reste, avec son retard", () => {
+    const [it] = pointItems(roster, { "créateur b": [note("2026-10-01", "2026-10-16")] }, {}, NOW);
+    expect(it).toMatchObject({ id: "point:créateur b:2026-10-16", title: "Point avec Créateur B", sub: "Prévu le 16 oct., pas encore noté au journal", meta: "4 j de retard", lateDays: 4 });
+  });
+  it("échange noté depuis, point à venir, créateur sorti du roster ou ligne reportée à demain : rien", () => {
+    expect(pointItems(roster, { "créatrice a": [note("2026-10-01", "2026-10-16"), note("2026-10-17")] }, {}, NOW)).toEqual([]);
+    expect(pointItems(roster, { "créatrice a": [note("2026-10-01", "2026-10-25")] }, {}, NOW)).toEqual([]);
+    expect(pointItems(roster, { "créatrice c": [note("2026-10-01", "2026-10-16")] }, {}, NOW)).toEqual([]);
+    expect(pointItems(roster, { "créatrice a": [note("2026-10-01", "2026-10-20")] }, { "point:créatrice a:2026-10-20": "2026-10-21" }, NOW)).toEqual([]);
+  });
+  it("« Plus tard » ne vaut que pour ce point : le suivant, fixé ensuite, se rappelle le jour dit", () => {
+    // Le 10 oct., le point du jour est reporté d'un mois.
+    const le10 = new Date(2026, 9, 10, 9, 30);
+    const [reporte] = pointItems(roster, { "créatrice a": [note("2026-10-01", "2026-10-10")] }, {}, le10);
+    const reports = { [reporte.id]: "2026-11-09" };
+    // Il a lieu le 12, et le suivant est fixé au 20 : ce jour-là, la ligne est là.
+    const items = pointItems(roster, { "créatrice a": [note("2026-10-01", "2026-10-10"), note("2026-10-12", "2026-10-20")] }, reports, NOW);
+    expect(items.map((i) => [i.title, i.dateISO, i.meta])).toEqual([["Point avec Créatrice A", "2026-10-20", "Aujourd'hui"]]);
+    // Le point reporté, lui, reste caché tant qu'il n'est pas tenu.
+    expect(pointItems(roster, { "créatrice a": [note("2026-10-01", "2026-10-10")] }, reports, NOW)).toEqual([]);
+  });
+  it("au-delà de 30 jours de retard, le rappel s'arrête (l'alerte « aucun échange noté » prend le relais)", () => {
+    expect(pointItems(roster, { "créatrice a": [note("2026-08-01", "2026-09-20")] }, {}, NOW)).toHaveLength(1); // 30 jours
+    expect(pointItems(roster, { "créatrice a": [note("2026-08-01", "2026-09-19")] }, {}, NOW)).toEqual([]); // 31 jours
+  });
+  it("les plus en retard d'abord", () => {
+    const items = pointItems(roster, { "créatrice a": [note("2026-10-01", "2026-10-20")], "créateur b": [note("2026-10-01", "2026-10-12")] }, {}, NOW);
+    expect(items.map((i) => i.id)).toEqual(["point:créateur b:2026-10-12", "point:créatrice a:2026-10-20"]);
   });
 });

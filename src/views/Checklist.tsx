@@ -1,9 +1,9 @@
+import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Pencil, LayoutGrid, List, Table2 } from "@/components/icons";
 import { Progress } from "@/components/ui/progress";
 import { useAppState, updateAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { AddButton, InlineForm, TextField, DeleteButton } from "@/components/ui/form";
 import { ConfirmDialog } from "@/components/ui/action-menu";
 import { toast } from "@/components/ui/toast";
@@ -14,6 +14,7 @@ import { supabase } from "@/lib/supabase";
 import { useLiveKey } from "@/lib/useLive";
 import { stepDef } from "@/lib/collabs";
 import { isChecked, mergeChecklists, toSaved, type CollabLite, type ShownChecklist } from "@/lib/checklistCollab";
+import { LoadingRows } from "@/components/ui/loading";
 
 /**
  * Une checklist nommée : `done` mappe { stepId: true } pour les étapes cochées à la main ;
@@ -248,11 +249,7 @@ export function Checklist() {
 
   if (loading) {
     return (
-      <div className="rounded-xl border border-border bg-panel shadow-sm px-4 py-3">
-        <AnimatedBadge status="loading" size="sm">
-          Chargement…
-        </AnimatedBadge>
-      </div>
+      <LoadingRows label="Chargement" />
     );
   }
 
@@ -330,9 +327,9 @@ export function Checklist() {
               return (
                 <div
                   key={ck.id}
-                  className="group flex flex-col gap-3 rounded-[22px] bg-surface p-5 transition-colors hover:bg-rowhover"
+                  className="group flex flex-col gap-3 rounded-[24px] bg-surface p-5 transition-colors hover:bg-rowhover"
                 >
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start justify-between gap-3 max-md:-my-2.5 max-md:items-center">
                     <button
                       type="button"
                       onClick={() => setSelectedId(ck.id)}
@@ -360,7 +357,7 @@ export function Checklist() {
             })}
           </div>
         ) : view === "list" ? (
-          <div className="overflow-hidden rounded-[22px] bg-surface">
+          <div className="overflow-hidden rounded-[24px] bg-surface">
             {shown.map((ck) => {
               const dc = doneCountOf(ck);
               const pct = TOTAL_STEPS ? Math.round((dc / TOTAL_STEPS) * 100) : 0;
@@ -383,7 +380,7 @@ export function Checklist() {
             })}
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-[22px] bg-surface">
+          <div className="overflow-x-auto rounded-[24px] bg-surface">
             <table className="w-full min-w-[480px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-border text-[12px] font-medium text-muted-foreground">
@@ -433,7 +430,7 @@ export function Checklist() {
               Terminées ({finished.length})
             </button>
             {doneOpen === "1" && (
-              <div className="mt-2 overflow-hidden rounded-[22px] bg-surface">
+              <div className="mt-2 overflow-hidden rounded-[24px] bg-surface">
                 {finished.map((ck) => (
                   <div key={ck.id} className="flex items-center gap-3 border-b border-border px-4 py-2.5 last:border-b-0 hover:bg-rowhover">
                     <Check className="h-4 w-4 shrink-0 text-[var(--st-ok)]" />
@@ -457,16 +454,16 @@ export function Checklist() {
 
   return (
     <div>
-      <button
+      <RetourFiche label="Toutes les checklists" onClick={() => setSelectedId(null)}><button
         type="button"
         onClick={() => setSelectedId(null)}
         className="mb-4 inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
       >
         <ChevronLeft className="h-3.5 w-3.5" /> Toutes les checklists
-      </button>
+      </button></RetourFiche>
 
       {/* Barre d'avancement globale */}
-      <div className="mb-5 rounded-[22px] bg-surface p-5">
+      <div className="mb-5 rounded-[24px] bg-surface p-5">
         <div className="mb-3 flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
             {editingId === selected.id ? (
@@ -526,7 +523,7 @@ export function Checklist() {
           return (
             <div
               key={phase.title}
-              className="rounded-[22px] bg-surface p-5"
+              className="rounded-[24px] bg-surface p-5"
             >
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div className="text-sm font-semibold text-foreground">

@@ -11,6 +11,7 @@
 //                                          dès qu'il est écrit (3 s sans changement), tant que Claude
 //                                          (le processus <pid>) travaille ; le reste part avec « dossier »
 //   node telegram.mjs texte "…"            envoie un seul message simple (alerte du lanceur)
+//   node telegram.mjs voix-test            envoie un audio d'essai avec la voix clonée (ALFRED_VOIX)
 //   node telegram.mjs recevoir             range les nouveaux messages de Marc dans etat/file-recue.txt
 //                                          et affiche leur nombre (0 : rien de nouveau)
 //   node telegram.mjs ecoute               écoute en continu et lance alfred.sh --reponse dès que Marc écrit
@@ -42,10 +43,12 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { appelEnCours, boutonAppel, demandeAppel, demandeFiche, demandeRanger, finirAppel, messageAccord, viderAppel } from "./appel.mjs";
+import { boutonAlarme, boutonDate, boutonVisio, creerAlarmes, demandeRetard, lireFaits, lireReperees, noterFait } from "./alarmes.mjs";
 import { pieceAutorisee } from "./spark.mjs";
 import { noterEnvoi, noterGeste } from "./tri.mjs";
-import { lirePontLog } from "./whatsapp.mjs";
+import { discussionsEnAttente, lirePontLog } from "./whatsapp.mjs";
 import { oublierRepriseSi, repriseDue } from "./passage.mjs";
+import { avisPhoto, ciblePhoto, lireCoupe, preparerPhoto, rangerCaptures, RESEAUX_CAPTURE, reseauDe } from "./photo.mjs";
 import { sansCuisine, sansRemplissage, separerNotes, tonAReprendre } from "./texte.mjs";
 
 const LIMIT = 4000; // Telegram plafonne à 4096 caractères par message.
@@ -99,19 +102,64 @@ export function texteParle(texte) {
     .join("\n");
 }
 
-/** Fabrique le fichier audio (m4a) d'un texte avec la voix française de macOS. Renvoie son chemin, ou null. */
-async function enAudio(texte, nom) {
+/**
+ * La voix des audios : ALFRED_VOIX dans config.env (choix de Marc, 28 décembre 2026). Un nom en minuscules
+ * (« marc ») est une voix clonée, installée sur l'iMac par voix/installer-voix.sh ; un nom avec une
+ * majuscule (« Thomas ») est une voix du Mac. Clonée mais pas installée ici : la voix du Mac.
+ */
+export function choisirVoix(reglage, dossier) {
+  const nom = String(reglage ?? "").trim() || "Thomas";
+  if (!/^[a-z][a-z0-9-]*$/.test(nom)) return { mac: nom };
+  const pret = [`${nom}.wav`, `${nom}.txt`, "moteur/bin/python", "modele/model.safetensors"].every((f) => existsSync(join(dossier, f)));
+  return pret ? { clonee: nom, mac: "Thomas" } : { mac: "Thomas" };
+}
+const DOSSIER_VOIX = process.env.ALFRED_VOIX_DOSSIER || join(homedir(), "Library/Application Support/Alfred voix");
+const voixReglee = (here) => {
+  const env = readEnv(join(here, "config.env"));
+  return { env, ...choisirVoix(process.env.ALFRED_VOIX || env.ALFRED_VOIX, DOSSIER_VOIX) };
+};
+
+/** Avec une voix clonée, un audio prend plusieurs minutes à fabriquer : il part après les autres messages. */
+export const audiosALaFin = (names) => [...names.filter((n) => !n.endsWith("-audio.txt")), ...names.filter((n) => n.endsWith("-audio.txt"))];
+
+/** Le texte lu par la voix clonée (voix/dire.py, sans internet), chaque passage relu par whisper. */
+async function direClone(here, { clonee, env }, texte, base) {
+  const run = promisify(execFile);
+  const model = env.WHISPER_MODEL || join(homedir(), ".cache/whisper-cpp/ggml-large-v3-turbo-q5_0.bin");
+  writeFileSync(`${base}.txt`, texteParle(texte));
+  const options = { timeout: 20 * 60_000, maxBuffer: 10 * 1024 * 1024, env: { ...process.env, HF_HUB_OFFLINE: "1", PYTHONDONTWRITEBYTECODE: "1" } };
+  await run(join(DOSSIER_VOIX, "moteur/bin/python"), [join(here, "voix/dire.py"), DOSSIER_VOIX, clonee, `${base}.txt`, `${base}.wav`, model], options);
+  // 10 % plus vite, sans changer la hauteur de la voix : le rythme choisi par Marc (28 décembre 2026).
+  await run("ffmpeg", ["-y", "-loglevel", "error", "-i", `${base}.wav`, "-af", "atempo=1.1,loudnorm=I=-17:TP=-1.5", "-ar", "48000", "-c:a", "aac", "-b:a", "96k", `${base}.m4a`], { timeout: 120000 });
+}
+
+/**
+ * Fabrique le fichier audio (m4a) d'un texte. Renvoie son chemin, ou null. La voix clonée qui échoue
+ * laisse la place à la voix du Mac, sauf pour l'essai (`strict`) : Marc doit savoir qu'elle a raté.
+ */
+async function enAudio(here, texte, nom, { strict = false } = {}) {
   const base = join(tmpdir(), `alfred-${process.pid}-${Date.now()}`);
+  const voix = voixReglee(here);
+  const noter = (e) => console.error(`${new Date().toISOString()} audio ${nom} : ${String(e.stderr || e.message).trim().split("\n").slice(-3).join(" / ")}`);
   try {
-    const voix = process.env.ALFRED_VOIX || "Thomas";
-    await promisify(execFile)("say", ["-v", voix, "-r", "185", "-o", `${base}.aiff`, texteParle(texte)], { timeout: 120000 });
+    if (voix.clonee) {
+      try {
+        await direClone(here, voix, texte, base);
+        return `${base}.m4a`;
+      } catch (e) {
+        noter(e);
+        rmSync(`${base}.m4a`, { force: true });
+        if (strict) return null;
+      }
+    }
+    await promisify(execFile)("say", ["-v", voix.mac, "-r", "185", "-o", `${base}.aiff`, texteParle(texte)], { timeout: 120000 });
     await promisify(execFile)("afconvert", ["-f", "m4af", "-d", "aac", `${base}.aiff`, `${base}.m4a`], { timeout: 120000 });
-    rmSync(`${base}.aiff`, { force: true });
     return existsSync(`${base}.m4a`) ? `${base}.m4a` : null;
   } catch (e) {
-    console.error(`${new Date().toISOString()} audio ${nom} : ${e.message}`);
-    rmSync(`${base}.aiff`, { force: true });
+    noter(e);
     return null;
+  } finally {
+    for (const ext of ["txt", "wav", "aiff"]) rmSync(`${base}.${ext}`, { force: true });
   }
 }
 
@@ -129,9 +177,10 @@ async function sendAudio(token, chatId, path, titre) {
 export const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** Un lien seul sur sa ligne (« Ouvrir dans Spark : https://… ») : devient un bouton. */
-const LIGNE_LIEN = /^\s*(Ouvrir dans [^:\n]{2,30}) : (https?:\/\/\S+)\s*$/;
+// « Confirmer l'envoi : <lien de l'app> » (18 décembre 2026) : la page Agents, sur ce mail, en un toucher.
+const LIGNE_LIEN = /^\s*(Ouvrir dans [^:\n]{2,30}|Confirmer l'envoi(?: [^:\n]{1,24})?) : (https?:\/\/\S+)\s*$/;
 /** Rubriques mises en gras toutes seules en début de ligne. */
-const RUBRIQUE = /^(VIGILANCE|URGENT|ARGENT|À VALIDER|DANS L'APP|À VÉRIFIER|COUP D'AVANCE|TECHNIQUE|CÔTÉ GIANNI|POUR INFO)\b/;
+const RUBRIQUE = /^(À L'AGENDA|VIGILANCE|URGENT|ARGENT|À VALIDER|DANS L'APP|À VÉRIFIER|COUP D'AVANCE|TECHNIQUE|CÔTÉ GIANNI|POUR INFO)\b/;
 /** « Détail : » seul sur sa ligne : la suite du message se replie. */
 const DETAIL = /^\s*\**\s*détails?\s*\**\s*:?\s*\**\s*$/i;
 /** callback_data de Telegram : 64 octets au plus. */
@@ -171,12 +220,135 @@ export function clavier(premiere, actions = []) {
 }
 
 /**
+ * L'air entre les sujets (demande de Marc, 17 décembre 2026 : « que ça saute une ligne si ça parle
+ * d'autre chose, sympa et agréable à l'œil »). Fait ici, pour chaque message, sans compter sur Alfred :
+ * une ligne vide entre deux affaires, le nom de l'affaire en gras, la suite sur sa propre ligne.
+ */
+const PUCE = /^\s*[-•]\s+/;
+/** Ce qui prolonge la ligne du dessus : la suite, une citation, une précision en italique, une phrase qui continue. */
+const PROLONGE = /^(→|«|\(|\*[^*]|Ensuite\b|Contre :|[a-zà-ÿ])/;
+/** Une question posée à Marc : seule sur sa ligne, finit par « ? », pas une citation ni un lien, 160 caractères au plus. */
+const QUESTION = /^(?!\s*[«>"(]|.*https?:\/\/)(?=.{4,160}$)(?!.*» *\?$).*\?\s*$/;
+const TITRE_SEUL = /^\*\*[^*]+\*\*\s*:?\s*$/;
+/** « Nova : … », « Nova × Léa : … » : l'affaire en tête de ligne, 34 caractères au plus, jamais une heure ni un lien. */
+const AFFAIRE = /^((?:[-•]\s+)?)([A-ZÀ-Ý0-9@][^:*«»\n.!?]{1,33}) : (?=\S)/;
+
+/**
+ * Jamais un pavé (demande de Marc, 27 décembre 2026 : « joli, pas forcément des grands pavés ») : un
+ * paragraphe de plus de 260 caractères garde ses premières phrases, la suite se déplie dessous d'un
+ * toucher. Une alerte, une question à Marc et ce qui suit « Ensuite : » restent toujours visibles.
+ */
+const PAVE = 260;
+const PHRASES = /(?<=[.!?»])(?<!\b(?:M|Mme|Mlle|Dr|St|Ste|env|av|art|etc|p|n°)\.)\s+(?=[A-ZÀ-Ý«0-9])/u;
+export function alleger(texte) {
+  const out = [];
+  let replie = false;
+  for (const l of String(texte ?? "").split("\n")) {
+    if (DETAIL.test(l)) replie = true;
+    if (replie || l.length <= PAVE || /^(>|\*{0,2}(VIGILANCE|URGENT))/.test(l) || /https?:/.test(l)) {
+      out.push(l);
+      continue;
+    }
+    const phrases = l.split(PHRASES);
+    let n = 1;
+    while (n < phrases.length && phrases.slice(0, n + 1).join(" ").length <= 180) n++;
+    const visible = phrases.slice(0, n);
+    const suite = [];
+    for (const p of phrases.slice(n)) (/\?\s*$|^Ensuite\b/.test(p) ? visible : suite).push(p);
+    const [haut, bas] = [visible.join(" "), suite.join(" ")];
+    // Une mise en forme coupée en deux, ou presque rien à replier : la ligne reste entière.
+    if (bas.length < 60 || haut.split("**").length % 2 === 0) out.push(l);
+    else out.push(haut, `>> ${bas}`);
+  }
+  return out.join("\n");
+}
+
+export function aerer(texte) {
+  const entree = [];
+  for (const l of String(texte ?? "").split("\n")) {
+    if (DETAIL.test(l) || /^>/.test(l)) {
+      entree.push(l);
+      continue;
+    }
+    // « … Ensuite : … » au milieu d'une ligne : la prochaine étape se voit d'un coup d'œil.
+    const [avant, suite] = l.split(/(?<=[.!?»])\s+(?=Ensuite : )/);
+    entree.push(avant);
+    if (suite) entree.push(`→ ${suite}`);
+  }
+  const out = [];
+  let replie = false;
+  for (const brut of entree) {
+    if (DETAIL.test(brut)) replie = true;
+    if (replie || /^>/.test(brut)) {
+      out.push(brut);
+      continue;
+    }
+    // Une question à Marc, seule sur sa ligne (demande de Marc, 18 décembre 2026) : en gras, il la voit d'un coup d'œil.
+    if (QUESTION.test(brut)) {
+      const [, puce, corps] = /^(\s*(?:[-•]\s+)?)(.*)$/.exec(brut);
+      if (out.at(-1)?.trim()) out.push("");
+      out.push(`${puce ? "• " : ""}**${corps.replace(/\*\*/g, "").trim()}**`);
+      continue;
+    }
+    const l = brut.replace(/^Ensuite : /, "→ Ensuite : ").replace(AFFAIRE, (_, p, nom) => (RUBRIQUE.test(nom) ? `${p}${nom} : ` : `${p}**${nom}** : `)).replace(PUCE, "• ");
+    const prec = out.at(-1) ?? "";
+    if (prec.trim() && l.trim() && !PROLONGE.test(l) && !TITRE_SEUL.test(prec) && !/^>/.test(prec)) {
+      // Une autre affaire, la fin d'une liste ou un pavé : une ligne vide. Une liste courte, ou deux
+      // phrases courtes qui se suivent sur le même sujet, restent ensemble.
+      const puces = PUCE.test(prec) && PUCE.test(l);
+      const separer = puces
+        ? Math.max(prec.length, l.length) >= 60
+        : /^(•\s+)?\*\*/.test(l) || RUBRIQUE.test(l) || /^→/.test(prec) || PUCE.test(prec) !== PUCE.test(l) || Math.max(prec.length, l.length) >= 90;
+      if (separer) out.push("");
+    }
+    out.push(l);
+  }
+  return out.join("\n");
+}
+
+/**
+ * Un repère par rubrique, toujours le même. « tous » : une icône par rubrique (choix de Marc sur image,
+ * 17 décembre 2026) ; « sobre » : le point rouge d'une VIGILANCE ou d'un URGENT seulement.
+ */
+export const STYLE_REPERES = "tous";
+export const REPERES = [
+  [/^(VIGILANCE|URGENT)\b/i, "🔴"],
+  [/^Tes [1-3] priorités?/i, "🎯"],
+  [/^À toi\b/i, "👉"],
+  [/^(ARGENT|Les 5 qui rapportent)/i, "💰"],
+  [/^Ce qui avance\b/i, "📈"],
+  [/^(Fait sans toi|Fait seul)/i, "✅"],
+  [/^À VALIDER\b/i, "✍️"],
+  [/^Demain\b/i, "📅"],
+  [/^(À l['’]agenda|Agenda|Calendrier)(?![\p{L}])/iu, "📅"],
+  [/^Pour info\b/i, "ℹ️"],
+  [/^(TECHNIQUE)\b/i, "🔧"],
+];
+/**
+ * Les titres en capitales (demande de Marc, 22 décembre 2026) : une ligne en gras seule. Une question, une phrase
+ * entière (finie par un point, ou plus de 60 caractères) et un lien gardent leur écriture ; un @compte aussi.
+ */
+export const enCapitales = (t) => String(t).replace(/@[\w.]+|[^@]+|@/g, (m) => (/^@./.test(m) ? m : m.toUpperCase()));
+const titreEnCapitales = (l) => {
+  const nu = l.replace(/\*\*/g, "").trim();
+  return TITRE_SEUL.test(l) && nu.length <= 60 && !/[.!?…]$|https?:|\]\(/.test(nu) ? enCapitales(l) : l;
+};
+const avecRepere = (l, reperes) => {
+  const t = /^(\*\*)?(.*)$/s.exec(l);
+  // Un titre : en gras, ou une rubrique en capitales. Une phrase qui commence par « Demain » n'en est pas un.
+  if (!t[1] && !RUBRIQUE.test(l)) return l;
+  const titre = titreEnCapitales(l);
+  const r = (reperes === "tous" ? REPERES : REPERES.slice(0, 1)).find(([re]) => re.test(t[2]));
+  return r ? `${r[1]} ${titre}` : titre;
+};
+
+/**
  * Mise en forme légère d'Alfred → HTML de Telegram : **gras**, rubriques en gras, lignes « > » en
  * citation (repliable au delà de 6 lignes), [texte](lien), les longues adresses raccourcies, et une
  * ligne vide avant chaque rubrique ou titre pour que le message respire.
  */
-export function enHtml(text) {
-  const lignes = text.split("\n");
+export function enHtml(text, { serre = false, reperes = STYLE_REPERES } = {}) {
+  const lignes = (serre ? text : aerer(alleger(text))).split("\n");
   const out = [];
   let cite = [];
   const fermer = () => {
@@ -191,10 +363,11 @@ export function enHtml(text) {
       .replace(/(^|[\s(«])\*([^*\s][^*\n]*?)\*(?=$|[\s).,;:!?»])/g, "$1<i>$2</i>")
       .replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, t, u) => `<a href="${u.replace(/"/g, "%22")}">${t}</a>`)
       .replace(/(^|[\s(])(https?:\/\/[^\s<]{50,})/g, (_, a, u) => `${a}<a href="${u.replace(/"/g, "%22")}">lien</a>`)
-      .replace(RUBRIQUE, "<b>$1</b>");
+      .replace(/^((?:\S{1,3} )?)(.*)$/s, (tout, icone, reste) => (RUBRIQUE.test(reste) ? `${icone}${reste.replace(RUBRIQUE, "<b>$1</b>")}` : tout.replace(RUBRIQUE, "<b>$1</b>")));
   // « Détail : » seul sur sa ligne (demande de Marc, 17 novembre 2026) : tout ce qui suit part
   // dans un bloc replié, ouvert d'un toucher. La réponse reste au dessus, en une ou deux lignes.
   let detail = null;
+  let titreAvant = false;
   for (const l of lignes) {
     if (detail) {
       detail.push(enLigne(l.replace(/^>\s?/, "")));
@@ -205,20 +378,65 @@ export function enHtml(text) {
       detail = [];
       continue;
     }
+    // « >> » : la suite d'un pavé, repliée (alleger).
+    if (/^>> /.test(l)) {
+      fermer();
+      out.push(`<blockquote expandable>${enLigne(l.slice(3))}</blockquote>`);
+      continue;
+    }
     if (/^>\s?/.test(l)) {
       cite.push(enLigne(l.replace(/^>\s?/, "")));
       continue;
     }
     fermer();
     // Aéré (demande de Marc) : une ligne vide avant chaque rubrique ou titre en gras.
-    const debut = RUBRIQUE.test(l) || /^\*\*[^*]+\*\*/.test(l);
-    if (debut && out.length && out[out.length - 1].trim()) out.push("");
-    out.push(enLigne(l));
+    const debut = RUBRIQUE.test(l) || (serre ? /^\*\*[^*]+\*\*/ : TITRE_SEUL).test(l);
+    if (debut && out.length && out[out.length - 1].trim() && (serre || !titreAvant)) out.push("");
+    titreAvant = TITRE_SEUL.test(l) && REPERES.some(([re]) => re.test(l.replace(/^\*\*/, "")));
+    out.push(enLigne(serre ? titreEnCapitales(l) : avecRepere(l, reperes)));
   }
   fermer();
   const corps = detail?.join("\n").trim();
-  if (corps) out.push("", `<b>Détail</b>\n<blockquote expandable>${corps}</blockquote>`);
+  if (corps) out.push("", `<b>DÉTAIL</b>\n<blockquote expandable>${corps}</blockquote>`);
   return out.join("\n").replace(/\n{3,}/g, "\n\n");
+}
+
+/**
+ * 📅 en tête de ce qui touche au calendrier (demande de Marc, 21 décembre 2026) : la ligne qui l'annonce
+ * (« Ajouté au calendrier : … », « À l'agenda : … »), et la première ligne d'un message dont tous les
+ * boutons sont des boutons de calendrier. Posé sur le HTML fini ; jamais deux icônes sur une ligne.
+ */
+const LIGNE_CALENDRIER =
+  /^(?:<b>)?(?:(?:Ajoutée?s?|Déplacée?s?|Modifiée?s?|Retirée?s?|Notée?s?|Mis|À ajouter|Déjà) (?:au|du|dans le|dans l['’]|à l['’]|de l['’]) ?(?:calendrier|agenda|planning)|(?:À l['’]|Au )?(?:agenda|calendrier) ?(?:<\/b>)? ?:(?!\s*(?:<\/b>)?\s*$)|Invitation envoyée)/iu;
+const BOUTON_CALENDRIER = /^(?:agenda|meet|invite) :|^retire évènement /i;
+/**
+ * La couleur à côté du 📅 (demande de Marc, 21 décembre 2026 : « je sais que c'est le calendrier et si c'est bon
+ * ou pas ») : 🔴 ça coince ou la date ne tient plus, 🟠 rien n'est encore calé. C'est fait : le 📅 seul, sans vert
+ * (choix de Marc, même jour). Le pire l'emporte.
+ */
+const DATE_ROUGE = /conflit|même créneau|déjà pris|annul|refus|retirée?s?(?!\p{L})|supprim|impossible|échou|échec|pas pu|n['’]a pas marché/iu;
+const DATE_ORANGE = /à (?:re)?(?:confirmer|valider|caler|vérifier|ajouter)|en attente|attend|pas encore|peut[ -]être|incertain|proposée?s?(?!\p{L})|\?/iu;
+const DATE_FAITE = /^(?:<b>)?(?:Ajout|Déplac|Modifi|Not|Mis |Déjà|Invitation envoyée)/iu;
+export function couleurDate(ligne) {
+  const l = String(ligne).replace(/(?:pas de|sans|aucun) conflit/giu, "");
+  if (DATE_ROUGE.test(l)) return "🔴";
+  return !DATE_ORANGE.test(l) && DATE_FAITE.test(l) ? "" : "🟠";
+}
+export function avecCalendrier(html, actions = []) {
+  const lignes = String(html).split("\n");
+  const messages = actions.flat().map((a) => String(a?.callback_data ?? ""));
+  const tout = messages.length > 0 && messages.every((m) => BOUTON_CALENDRIER.test(m));
+  const premiere = tout ? lignes.findIndex((l) => l.trim()) : -1;
+  return lignes
+    .map((l, i) => {
+      // Dans une liste, l'icône remplace la puce ; une ligne déjà marquée par enHtml n'en reçoit pas deux.
+      const nu = l.replace(/^(?:• |📅 )/u, "");
+      // La suite, passée à la ligne avec « → », compte aussi (« → Conflit avec Nova »).
+      const repere = () => ["📅", couleurDate(`${nu}${/^→/.test(lignes[i + 1] ?? "") ? ` ${lignes[i + 1]}` : ""}`), nu].filter(Boolean).join(" ");
+      if (LIGNE_CALENDRIER.test(nu)) return repere();
+      return i === premiere && !/^(?:<[^>]+>)*\p{Extended_Pictographic}/u.test(l) ? repere() : l;
+    })
+    .join("\n");
 }
 
 /** Les liens vers TTP Suite s'ouvrent dans Telegram (Mini App, choix de Marc le 2026-11-11) ; les autres dans le navigateur. */
@@ -232,10 +450,59 @@ export const estGroupe = (chatId) => String(chatId ?? "").trim().startsWith("-")
  * Telegram n'accepte les boutons web_app (Mini App) qu'en discussion privée : dans un groupe, il
  * refuse tout le message (BUTTON_TYPE_INVALID). Là, le lien devient un bouton url classique.
  */
-export const clavierPourChat = (boutons, chatId) =>
-  !Array.isArray(boutons) || !estGroupe(chatId)
-    ? boutons
-    : boutons.map((ligne) => ligne.map(({ web_app, ...b }) => (web_app ? { ...b, url: web_app.url } : b)));
+/**
+ * Des boutons lisibles sur un téléphone (demande de Marc, 21 décembre 2026 : « des fois les boutons
+ * sont beaucoup trop longs et je peux pas lire ce qu'il me dit »). Telegram coupe un libellé trop long
+ * pour sa case, sans prévenir. Ici, juste avant l'envoi :
+ * - un libellé de plus de 30 caractères est raccourci au dernier mot entier, avec « … » ;
+ * - deux boutons côte à côte seulement s'ils tiennent tous deux en 18 caractères (trois : 11) ;
+ *   sinon chacun a sa propre ligne, sur toute la largeur.
+ * Ce que le toucher envoie à Alfred (callback_data, lien) ne change pas.
+ */
+const LIBELLE_MAX = 30;
+const COTE_A_COTE = { 2: 18, 3: 11 };
+export function libelleCourt(texte) {
+  const t = String(texte ?? "").replace(/\s+/g, " ").trim();
+  if ([...t].length <= LIBELLE_MAX) return t;
+  const coupe = [...t].slice(0, LIBELLE_MAX - 1).join("");
+  const mot = coupe.replace(/\s+\S*$/, "");
+  return `${(mot.length >= 12 ? mot : coupe).replace(/[\s,;:·–-]+$/, "")}…`;
+}
+export function rangerBoutons(boutons) {
+  if (!Array.isArray(boutons)) return boutons;
+  const out = [];
+  for (const ligne of boutons) {
+    if (!Array.isArray(ligne)) continue;
+    const courts = ligne.map((b) => ({ ...b, text: libelleCourt(b.text) }));
+    const max = COTE_A_COTE[courts.length] ?? 0;
+    if (courts.length <= 1 || courts.every((b) => [...b.text].length <= max)) out.push(courts);
+    else for (const b of courts) out.push([b]);
+  }
+  return out;
+}
+/**
+ * La couleur des boutons (demande de Marc, 27 décembre 2026) : vert pour LE geste attendu, rouge pour
+ * ce qui refuse ou retire, bleu pour « Tout envoyer ». Une couleur seulement si elle guide l'œil :
+ * plusieurs boutons du même genre (une liste de « Fait ») restent neutres.
+ */
+const COULEURS = [
+  ["primary", /^Tout envoyer/i],
+  ["success", /^(?:Envoyer|Confirmer|Valider|Oui|C['’]est fait|Fait$|J['’]ai |Créer|Prépare)/i],
+  ["danger", /^(?:Refuser|Supprimer|Non(?![\p{L}])|Annuler l['’]envoi|Pas utile)/iu],
+];
+export function colorer(rangees) {
+  if (!Array.isArray(rangees)) return rangees;
+  const de = (b) => COULEURS.find(([, re]) => re.test(String(b.text ?? "")))?.[0] ?? null;
+  const n = {};
+  for (const b of rangees.flat()) if (de(b)) n[de(b)] = (n[de(b)] ?? 0) + 1;
+  return rangees.map((l) => l.map(({ style: _avant, ...b }) => (n[de(b)] === 1 ? { ...b, style: de(b) } : b)));
+}
+export const clavierPourChat = (boutons, chatId) => {
+  const ranges = colorer(rangerBoutons(boutons));
+  return !Array.isArray(ranges) || !estGroupe(chatId)
+    ? ranges
+    : ranges.map((ligne) => ligne.map(({ web_app, ...b }) => (web_app ? { ...b, url: web_app.url } : b)));
+};
 
 /**
  * Un mail à valider (…-mail.txt) : titre en gras, le texte du mail en citation repliable,
@@ -261,9 +528,9 @@ export function messageMail(text) {
     ? `<blockquote${mail.split("\n").length > 6 ? " expandable" : ""}>${escapeHtml(mail)}</blockquote>`
     : `<pre>${escapeHtml(mail)}</pre>`;
   const html = [
-    `<b>${escapeHtml(titre)}</b>${meta ? `\n${escapeHtml(meta)}` : ""}${pj ? `\n📎 ${escapeHtml(pj.replace(/^pi[eè]ces? jointes?\s*:\s*/i, ""))}` : ""}`,
+    `<b>${escapeHtml(enCapitales(titre))}</b>${meta ? `\n${escapeHtml(meta)}` : ""}${pj ? `\n📎 ${escapeHtml(pj.replace(/^pi[eè]ces? jointes?\s*:\s*/i, ""))}` : ""}`,
     mail ? blocMail : null,
-    ...verifier.map((v) => escapeHtml(v.trim()).replace(/^À VÉRIFIER/i, "<b>À vérifier</b>")),
+    ...verifier.map((v) => escapeHtml(v.trim()).replace(/^À VÉRIFIER/i, "<b>À VÉRIFIER</b>")),
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -396,9 +663,51 @@ export function aEnvoyerWhatsApp(name, content) {
 
 /** Messages à envoyer pour un fichier déposé par Alfred. `waEnvoi` : id du texte que le bouton
  * « Envoyer » fait partir sur WhatsApp (« oui whatsapp <id> »). */
+/**
+ * Une urgence, seule dans son message (demande de Marc, 18 décembre 2026 : « pas ce genre d'infos
+ * dans un message avec plusieurs infos »). Chaque bloc qui commence par URGENT ou VIGILANCE (sa
+ * ligne, puis le « Pourquoi », la suite et ses boutons, jusqu'à une ligne vide, un titre ou une autre
+ * affaire) devient un message à part, envoyé en premier ; le reste suit. Un message qui n'est
+ * qu'une urgence ne bouge pas.
+ */
+const TETE_URGENCE = /^(?:\S{1,3} )?\**\s*(VIGILANCE|URGENT)\b/;
+const SUITE_URGENCE = /^(Pourquoi|Si on attend|Si on ne fait rien|Ce qui est en jeu|À faire|Échéance|Ensuite|Bouton|Confirmer l'envoi|Ouvrir dans)\b/i;
+export function separerUrgences(texte) {
+  const lignes = String(texte ?? "").split("\n");
+  const urgences = [];
+  const reste = [];
+  let bloc = null;
+  for (const l of lignes) {
+    const t = l.trim();
+    if (TETE_URGENCE.test(t)) {
+      if (bloc) urgences.push(bloc);
+      bloc = [l];
+      continue;
+    }
+    const fin = !t || DETAIL.test(t) || TITRE_SEUL.test(t) || RUBRIQUE.test(t) || (AFFAIRE.test(t) && !SUITE_URGENCE.test(t));
+    if (bloc && !fin) {
+      bloc.push(l);
+      continue;
+    }
+    if (bloc) urgences.push(bloc);
+    bloc = null;
+    reste.push(l);
+  }
+  if (bloc) urgences.push(bloc);
+  const corps = reste.join("\n").trim();
+  // Des titres de rubrique restés vides (« **À toi** » sans rien dessous) ne font pas un message.
+  const vide = !corps.split("\n").some((l) => l.trim() && !TITRE_SEUL.test(l.trim()));
+  if (!urgences.length || (urgences.length === 1 && vide)) return [String(texte ?? "")];
+  return [...urgences.map((b) => b.join("\n").trim()), ...(vide ? [] : [corps])];
+}
+
 export function messagesFor(name, content, { waEnvoi = null, lot = null } = {}) {
   const text = content.replace(/\r\n/g, "\n").trim();
   if (!text) return [];
+  if (!/-(whatsapp|copier|mail|carte|epingle|valider|audio)\.txt$/.test(name) && name.endsWith(".txt")) {
+    const parts = separerUrgences(text);
+    if (parts.length > 1) return parts.flatMap((p) => messagesFor(`${name}.part`, p, { waEnvoi, lot }));
+  }
   if (name.endsWith("-whatsapp.txt") || name.endsWith("-copier.txt")) {
     const [premiere, ...avec] = text.split("\n");
     // « Contexte : … » sous l'intitulé : pour Marc seulement, en italique, jamais dans le texte.
@@ -447,9 +756,21 @@ export function messagesFor(name, content, { waEnvoi = null, lot = null } = {}) 
   // Sans les lignes de remplissage (« Bien reçu ! », « N'hésite pas… »).
   if (text.length < LIMIT - 300) {
     const { liens, actions, texte } = extraireLiens(sansCuisine(sansRemplissage(text)));
-    return [{ text: enHtml(texte), html: true, plain: text, ...clavier(boutonsLiens(liens), actions) }];
+    return [{ text: avecCalendrier(enHtml(texte), actions), html: true, plain: text, ...clavier(boutonsLiens(liens), actions) }];
   }
-  return chunks(text).map((t) => ({ text: t, md: false }));
+  return longMessage(text);
+}
+
+/** Un message trop long pour Telegram : coupé entre deux paragraphes, chaque morceau garde sa mise en forme, les boutons sous le dernier. */
+function longMessage(text) {
+  const { liens, actions, texte } = extraireLiens(sansCuisine(sansRemplissage(text)));
+  const morceaux = [];
+  let replie = false;
+  for (const bloc of chunks(texte, LIMIT - 700)) {
+    morceaux.push(replie ? `Détail :\n${bloc}` : bloc);
+    replie ||= bloc.split("\n").some((l) => DETAIL.test(l));
+  }
+  return morceaux.map((t, i) => ({ text: avecCalendrier(enHtml(t)), html: true, plain: t, ...(i === morceaux.length - 1 ? clavier(boutonsLiens(liens), actions) : {}) }));
 }
 
 // ── Présentation des messages (demande de Marc, 17 novembre 2026) ─────────────
@@ -496,6 +817,22 @@ export function extraireSujet(texte) {
   return { sujet, texte: reste };
 }
 
+/**
+ * Le sujet d'un message sans ligne « Sujet : » (demande de Marc, 18 décembre 2026 : « simple de
+ * retrouver le fil ») : l'affaire qui ouvre le message (« **Nova × Léa** · … », « Nova : … »), quand
+ * c'est la seule du message. Un point à plusieurs affaires, une rubrique ou un texte à envoyer : null.
+ */
+const AFFAIRE_TETE = /^(?:\S{1,3} )?(?:[-•]\s+)?\**([A-ZÀ-Ý0-9@][^:*«»\n.!?·]{1,40}?)\**\s*(?:·|:)\s/;
+export function sujetAuto(name, texte) {
+  if (!/\.txt$/.test(name) || /-(whatsapp|copier|mail|carte|epingle|valider|audio|technique)\.txt$/.test(name)) return null;
+  const lignes = String(texte ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+  const tete = AFFAIRE_TETE.exec(lignes[0] ?? "");
+  if (!tete || RUBRIQUE.test(tete[1]) || /^(Ensuite|Contexte|Détail|Bouton|Pour info|À toi|Demain)$/i.test(tete[1].trim())) return null;
+  const autres = new Set(lignes.slice(1).map((l) => AFFAIRE_TETE.exec(l)?.[1]?.trim()).filter((n) => n && !/^(Ensuite|Contexte|Bouton|Ouvrir dans|Confirmer)/i.test(n)));
+  autres.delete(tete[1].trim());
+  return autres.size ? null : tete[1].trim();
+}
+
 /** Clé d'un sujet : sans accents, casse ni ponctuation (« Prison Island » = « prison-island »). */
 export const cleSujet = (s) =>
   String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -514,7 +851,7 @@ export function doitSonner({ texte = "", nom = "", mode = "", premier = false, s
   // Réglages d'Alfred dans l'app (page Agents) : Marc peut couper la sonnerie de la liste ou des points.
   if (/-valider\.txt$/.test(nom)) return sonner.valider !== false;
   // Un message à part (panne d'outil, côté Gianni) ne prend jamais la sonnerie du début d'un point.
-  if (premier && !A_PART.test(nom) && /^le point du (matin|soir)$/.test(mode)) return sonner.points !== false;
+  if (premier && !A_PART.test(nom) && /^(le point du (matin|soir)|le tour de minuit)$/.test(mode)) return sonner.points !== false;
   return false;
 }
 
@@ -539,6 +876,8 @@ export const COMMANDES_AJOUTEES = [
   "/appel = Suis mon appel en direct et souffle-moi des aides (ex. /appel Nova ; /appel test pour vérifier le son)",
   "/raccroche = L'appel est fini : arrête d'écouter et fais le compte rendu",
   "/tri = Le grand tri : quels messages me servent, lesquels couper",
+  // Demande de Marc du 18 décembre 2026 : le tour complet, quand il veut.
+  "/tour = Le tour complet : messages sans réponse, mails pas partis ou sans réponse, tâches faites à cocher",
 ];
 /**
  * Commandes dont le texte de base a changé (« /whatsapp » prépare les réponses, demande de Marc du
@@ -1114,6 +1453,42 @@ export function dueReminders(text, now = new Date()) {
   return { due, text: lines.join("\n") };
 }
 
+/** Une ligne « - [x] » dont l'envoi a raté redevient « - [ ] » (la première qui correspond). */
+export function remettreRappel(text, rappel) {
+  let fait = false;
+  return text.split("\n").map((l) => {
+    if (fait || !/^\s*-\s*\[x\]/.test(l) || !l.trim().endsWith(rappel)) return l;
+    fait = true;
+    return l.replace("[x]", "[ ]");
+  }).join("\n");
+}
+
+/**
+ * Envoie les rappels arrivés à leur heure. L'écoute le fait chaque minute (23 décembre 2026 : avant,
+ * seul le passage de l'heure pile les envoyait, un rappel de 15 h 45 sonnait à 16 h). Cochés AVANT
+ * l'envoi : l'écoute et le passage de l'heure ne peuvent pas envoyer deux fois le même.
+ */
+async function envoyerRappels({ env, token, chatId, here, fil, now = new Date() }) {
+  const file = join(here, "etat/rappels.md");
+  if (!existsSync(file)) return 0;
+  const { due, text } = dueReminders(readFileSync(file, "utf8"), now);
+  if (!due.length) return 0;
+  writeFileSync(file, text);
+  let n = 0;
+  for (const r of due) {
+    try {
+      await send(token, chatId, { text: `Rappel : ${r}`, md: false });
+      appendFileSync(fil, `\n### ${stamp()} · Alfred\nRappel : ${r}\n`);
+      n++;
+    } catch (e) {
+      console.error(`${new Date().toISOString()} rappel pas parti, remis : ${e.message}`);
+      writeFileSync(file, remettreRappel(readFileSync(file, "utf8"), r));
+    }
+  }
+  await envoyerEtatRappels(env, here);
+  return n;
+}
+
 /** « 2026-12-08 », 15 h 00 à Paris → date ISO (UTC), heure d'été comprise. */
 export function parisVersIso(jour, h = 9, m = 0) {
   const [y, mo, d] = String(jour).split("-").map(Number);
@@ -1198,7 +1573,24 @@ function api(token, method, body) {
  * Vocal de Marc → texte, sur le Mac (whisper.cpp, gratuit, sans internet) : téléchargé depuis
  * Telegram, converti en WAV 16 kHz par ffmpeg, transcrit en français. null si ça échoue.
  */
-async function transcrire(token, fileId, model) {
+/**
+ * Les noms que Marc dit le plus (créateurs, marques, interlocuteurs), donnés à whisper pour qu'il les
+ * écrive juste (demande de Marc, 21 décembre 2026 : « si je lui fais un vocal, qu'il comprenne tout
+ * correctement »). Alfred tient etat/vocabulaire.txt à jour ; un nom par ligne ou séparés par des
+ * virgules. Whisper n'en lit qu'environ 200 mots : 600 caractères au plus.
+ */
+export function promptVocabulaire(texte) {
+  const noms = [...new Set(String(texte ?? "").split(/[\n,;]+/).map((n) => n.replace(/^[-•*\s]+/, "").trim()).filter((n) => n && !n.startsWith("#") && n.length <= 40))];
+  let out = "";
+  for (const n of noms) {
+    const suivant = out ? `${out}, ${n}` : n;
+    if (suivant.length > 600) break;
+    out = suivant;
+  }
+  return out ? `Agence TTP Creators. Noms : ${out}.` : "";
+}
+
+async function transcrire(token, fileId, model, vocabulaire = "") {
   const run = promisify(execFile);
   try {
     const f = await api(token, "getFile", { file_id: fileId });
@@ -1208,7 +1600,8 @@ async function transcrire(token, fileId, model) {
     const base = join(tmpdir(), `alfred-vocal-${Date.now()}`);
     writeFileSync(`${base}.oga`, Buffer.from(await res.arrayBuffer()));
     await run("ffmpeg", ["-y", "-loglevel", "error", "-i", `${base}.oga`, "-ar", "16000", "-ac", "1", `${base}.wav`]);
-    const { stdout } = await run("whisper-cli", ["-m", model, "-f", `${base}.wav`, "-l", "fr", "-nt", "-np"], { maxBuffer: 10 * 1024 * 1024 });
+    const indice = promptVocabulaire(vocabulaire);
+    const { stdout } = await run("whisper-cli", ["-m", model, "-f", `${base}.wav`, "-l", "fr", "-nt", "-np", ...(indice ? ["--prompt", indice] : [])], { maxBuffer: 10 * 1024 * 1024 });
     for (const ext of ["oga", "wav"]) rmSync(`${base}.${ext}`, { force: true });
     const text = stdout.replace(/\s+/g, " ").trim();
     return text || null;
@@ -1366,7 +1759,7 @@ export function debitVideo(duree, octetsMax = 22 * 1024 * 1024) {
 /** Nom d'une pièce jointe de mail copiée sur l'iMac : « 20261124-153000-Brief Nova.pdf ». */
 export function nomPieceMail(nom, quand = new Date()) {
   const id = quand.toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-");
-  const propre = String(nom ?? "").replace(/[\/\\:*?"<>|\u0000-\u001f]/g, "_").replace(/^\.+/, "").trim().slice(0, 120) || "piece";
+  const propre = String(nom ?? "").replace(/[/\\:*?"<>|\u0000-\u001f]/g, "_").replace(/^\.+/, "").trim().slice(0, 120) || "piece";
   return `${id}-${propre}`;
 }
 
@@ -1673,7 +2066,7 @@ export function retenuEnSilence(name, contenu) {
  * écrit dans ce passage. Jamais dans un point, le bilan du soir ou une réponse à Marc, ni pour un
  * message qui porte une alerte. Sinon le message part tout de suite, en silence : rien ne se perd.
  */
-const JAMAIS_GARDE = ["la réponse à Marc", "le point du matin", "le point du soir", "le bilan du soir", "la préparation des rendez-vous"];
+const JAMAIS_GARDE = ["le ménage des tâches", "le tour de minuit", "la réponse à Marc", "le point du matin", "le point du soir", "le bilan du soir", "la préparation des rendez-vous"];
 export function gardePourLeSoir(name, contenu, { mode = "", soirAVenir = false, marcAEcrit = false } = {}) {
   if (!soirAVenir || marcAEcrit || JAMAIS_GARDE.includes(mode)) return false;
   if (!name.endsWith(".txt") || /-(whatsapp|copier|mail|carte|epingle|valider)\.txt$/.test(name)) return false;
@@ -1783,7 +2176,7 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
   let aPart = 0;
   // La dernière carte envoyée (histoire 4) : ses fichiers 07a, 07b… partent en réponse à elle.
   let carte = null;
-  for (const name of names) {
+  for (const name of voixReglee(here).clonee ? audiosALaFin(names) : names) {
     const chemin = join(dir, name);
     const sousCarte = citeCarte(name, carte);
     if (muet && retenuEnSilence(name, name.endsWith(".txt") ? readFileSync(chemin, "utf8") : "")) {
@@ -1824,7 +2217,7 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
     try {
       if (name.endsWith("-audio.txt")) {
         const parle = readFileSync(chemin, "utf8");
-        const audio = await enAudio(parle, name);
+        const audio = await enAudio(here, parle, name);
         try {
           if (audio) {
             await sendAudio(token, chatId, audio, `Point du ${new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}`);
@@ -1840,7 +2233,7 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
         }
       }
       const { sujet, texte: brut } = name.endsWith(".txt") ? extraireSujet(readFileSync(chemin, "utf8")) : { sujet: null, texte: "" };
-      const cle = sujet ? cleSujet(sujet) : "";
+      const cle = cleSujet(sujet ?? sujetAuto(name, brut) ?? "");
       let garde = waActif ? aEnvoyerWhatsApp(name, brut) : null;
       // Ton trop familier (règle de Marc, 1er décembre 2026) ou tic d'écriture IA (10 décembre 2026) :
       // pas de bouton Envoyer, et Marc voit pourquoi.
@@ -1928,7 +2321,7 @@ async function envoyerSpecial({ token, chatId, here, chemin, name, fil }) {
   const brut = readFileSync(chemin, "utf8");
   if (name.endsWith("-epingle.txt")) {
     const { liens, actions, texte } = extraireLiens(brut.trim());
-    const msg = { text: enHtml(texte), html: true, plain: texte, ...clavier(boutonsLiens(liens), actions) };
+    const msg = { text: enHtml(texte, { serre: true }), html: true, plain: texte, ...clavier(boutonsLiens(liens), actions) };
     await epingler(token, chatId, here, msg);
     appendFileSync(fil, `\n### ${stamp()} · Alfred (épinglé)\n${texte}\n`);
     return;
@@ -1937,7 +2330,7 @@ async function envoyerSpecial({ token, chatId, here, chemin, name, fil }) {
     const { photo, texte: corps } = carteDepuis(brut);
     const { liens, actions, texte } = extraireLiens(corps);
     const boutons = clavier(boutonsLiens(liens), actions).boutons ?? null;
-    const html = enHtml(texte);
+    const html = enHtml(texte, { serre: true });
     let id = null;
     try {
       if (!photo || html.length > 1000) throw new Error("sans photo");
@@ -2093,6 +2486,7 @@ export function ligneEvenement(e) {
     action_equipe: "action dans l'app",
     // Lot 3 (6 déc. 2026, SQL 2026-12-06-alfred-evenements.sql).
     mail_recu: "nouveau mail",
+    page_vente: "page de vente",
     dm_recu: "nouveau DM",
     proposition_ecartee: "proposition écartée",
     texte_modifie: "texte modifié avant validation",
@@ -2100,6 +2494,8 @@ export function ligneEvenement(e) {
     lecon_supprimee: "leçon supprimée",
     memoire_supprimee: "info de la mémoire supprimée",
     geste_marc: "geste de Marc dans l'app",
+    // 26 déc. 2026 (SQL 2026-12-26-alfred-nouveau-createur.sql) : réveille Alfred, même ajouté par Marc.
+    createur_ajoute: "créateur ajouté au roster",
   }[e.type] ?? e.type;
   // Tout ce qui vient de l'app tient sur UNE ligne : un retour à la ligne dans un nom ou une tâche
   // ne peut pas fabriquer une fausse nouvelle (alfred.sh lit le type en tête de ligne).
@@ -2118,6 +2514,30 @@ export function trierEvenements(evenements) {
   const discrets = [];
   for (const e of Array.isArray(evenements) ? evenements : []) (e?.silencieux === true ? discrets : reveil).push(e);
   return { reveil, discrets };
+}
+
+/**
+ * Le passage des nouvelles de l'app, SANS bloquer l'écoute (30 décembre 2026). Avant, l'écoute attendait
+ * sa fin : un message de Marc arrivé pendant ce temps restait sans 👀, jusqu'à plusieurs minutes (46 s
+ * d'attente en moyenne avant qu'Alfred commence). Il a déjà son verrou et ses dossiers (alfred.sh). Un
+ * seul à la fois ; raté, les nouvelles reviennent dans la file. Renvoie la promesse du passage, ou null.
+ */
+export function passageDesNouvelles({ fichierEv, lu, lancer }) {
+  let enCours = null;
+  return () => {
+    if (enCours || !existsSync(fichierEv) || !readFileSync(fichierEv, "utf8").trim()) return null;
+    writeFileSync(lu, readFileSync(fichierEv, "utf8"));
+    rmSync(fichierEv, { force: true });
+    enCours = Promise.resolve(lancer())
+      .catch(() => 1)
+      .then((c) => {
+        if (c !== 0) appendFileSync(fichierEv, readFileSync(lu, "utf8"));
+      })
+      .finally(() => {
+        enCours = null;
+      });
+    return enCours;
+  };
 }
 
 // ── L'alerte LinkedIn (demande de Marc, 15 décembre 2026) ───────────────────
@@ -2297,6 +2717,12 @@ export function ecrireSkill(here, sk) {
   return true;
 }
 
+/** Dernière lecture des discussions WhatsApp en attente (pouls), et l'écart entre deux lectures. */
+let attenteWaLue = 0;
+let attenteWaEnvoyee = "";
+let attenteWaEnvoyeeLe = 0;
+const ATTENTE_WA_MS = 10 * 60_000;
+
 /** Le pouls : signe de vie, nouvelles de l'app, demandes, réglages et commandes. Renvoie { demandes, evenements }. */
 async function prendrePouls(env, token, chatId, here, fil) {
   const fichierCommandes = join(here, "etat/commandes.txt");
@@ -2312,7 +2738,25 @@ async function prendrePouls(env, token, chatId, here, fil) {
   }
   const parPont = (wa) => /^[a-z0-9]{6,12}$/.test(String(wa)) && existsSync(join(here, "etat/whatsapp-envoyes", `${wa}.txt`));
   const whatsapp = suivisWa.length ? suiviPourPouls(suivisWa, parPont) : undefined;
-  const r = await pont(env, { action: "pouls", commandes: local, skills_version: skillsVersion, ...(whatsapp ? { whatsapp } : {}) });
+  // « Qui attend une réponse » (accueil de l'app, 18/12) : les discussions où la balle est chez
+  // Marc, toutes les 10 minutes (copie de la base WhatsApp), nom et heure seulement.
+  // Envoyée seulement quand elle change, ou une fois par heure (l'app sait ainsi que l'iMac la tient à jour).
+  let whatsappAttente;
+  if (Date.now() - attenteWaLue > ATTENTE_WA_MS) {
+    attenteWaLue = Date.now();
+    try {
+      const liste = discussionsEnAttente({ jours: 7 });
+      const cle = JSON.stringify(liste);
+      if (cle !== attenteWaEnvoyee || Date.now() - attenteWaEnvoyeeLe > 3_600_000) {
+        whatsappAttente = liste;
+        attenteWaEnvoyee = cle;
+        attenteWaEnvoyeeLe = Date.now();
+      }
+    } catch (e) {
+      console.error(`${new Date().toISOString()} WhatsApp en attente : ${e.message}`);
+    }
+  }
+  const r = await pont(env, { action: "pouls", commandes: local, skills_version: skillsVersion, ...(whatsapp ? { whatsapp } : {}), ...(whatsappAttente ? { whatsapp_attente: whatsappAttente } : {}) });
   if (!r) return { demandes: [], evenements: [] };
   if (suivisWa.length && r.whatsapp) await appliquerSuiviWa(token, here, suivisWa, r.whatsapp).catch((e) => console.error(`${new Date().toISOString()} suivi WhatsApp : ${e.message}`));
   // Le serveur n'a pas pu lire une table (droits, panne) : noté, et Marc prévenu une fois par jour.
@@ -2501,6 +2945,19 @@ async function main() {
     return;
   }
 
+  // Une capture de stats déposée par un créateur dans son espace (captures_stats donne l'id) :
+  //   node telegram.mjs capture <id>
+  if (mode === "capture") {
+    const r = await pont(env, { action: "capture", id: String(arg ?? "") }, { attente: 60_000, erreurs: true });
+    if (!r?.contenu) return console.log(`Capture pas récupérée : ${r?.error ?? "réponse vide"}.`);
+    const dir = join(here, "etat", "pieces");
+    mkdirSync(dir, { recursive: true });
+    const dest = join(dir, nomPieceMail(r.nom));
+    writeFileSync(dest, Buffer.from(r.contenu, "base64"));
+    console.log(`Capture de ${r.createur ?? "?"} prête : ${dest.replace(join(here, ""), "")}. Lis la avec Read.`);
+    return;
+  }
+
   // Un fichier trop lourd pour un mail (VF d'une vidéo, demande de Marc du 29 novembre 2026) : déposé
   // dans le stockage de l'app, et un lien de téléchargement valable 30 jours à mettre dans le mail.
   //   node telegram.mjs lien <etat/…>
@@ -2544,8 +3001,84 @@ async function main() {
     return;
   }
 
+  // Les captures de stats que Marc envoie vont d'office sur le media kit (demande du 27 décembre 2026) :
+  //   node telegram.mjs captures <prénom ou id>                                      (celles de la page, à regarder)
+  //   node telegram.mjs captures <prénom ou id> <réseau> <etat/…>[@haut-bas] … [--retire 1,3 | --retire aucune] [--essai]
+  //   node telegram.mjs captures --remettre <code>                                   (bouton Annuler)
+  if (mode === "captures") {
+    const memoire = join(here, "etat", "captures-avant.json");
+    const lireMemoire = () => { try { return JSON.parse(readFileSync(memoire, "utf8")); } catch { return {}; } };
+    const page = (r) => (r.slug ? ` Page : https://ttpcreators.pro/mediakit/${r.slug}/` : "");
+    if (arg === "--remettre") {
+      const m = lireMemoire()[String(process.argv[4] ?? "")];
+      if (!m) return console.log("Code inconnu : rien n'a changé.");
+      const r = await pont(env, { action: "captures", createur: m.id, attendu: m.apres, liste: m.avant }, { erreurs: true });
+      return console.log(r?.ok ? `Captures remises comme avant pour ${r.createur}.` : `Pas remises : ${r?.error}.`);
+    }
+    const mots = process.argv.slice(4);
+    const option = (nom) => { const i = mots.indexOf(nom); return i < 0 ? null : mots.splice(i, 2)[1] ?? ""; };
+    const drapeau = (nom) => { const i = mots.indexOf(nom); return i >= 0 && !!mots.splice(i, 1); };
+    const [essai, quandMeme, choix] = [drapeau("--essai"), drapeau("--quand-meme"), option("--retire")];
+    const [reseau, ...fichiers] = mots.map((x, i) => (i ? x : x.toLowerCase()));
+    if (choix !== null && !/^(aucune|[1-6](,[1-6])*)$/.test(choix)) return console.log("--retire : les numéros des captures à enlever (« 1,3 »), ou « aucune ».");
+    const retire = choix === null ? null : choix === "aucune" ? [] : choix.split(",").map(Number);
+    const vu = await pont(env, { action: "captures", createur: arg }, { erreurs: true });
+    if (!vu?.ok) return console.log(`Captures illisibles : ${vu?.error ?? "réponse vide"}. Rien n'a changé.`);
+    const dossier = join(here, "etat", "previews", "captures");
+    const montrer = async (nums) => {
+      mkdirSync(dossier, { recursive: true });
+      const out = [];
+      for (const n of nums) {
+        const url = vu.liste[n - 1];
+        const f = join(dossier, `page-${vu.id.slice(0, 8)}-${n}.jpg`);
+        const ok = await fetch(url, { signal: AbortSignal.timeout(20_000) }).then(async (x) => x.ok && (writeFileSync(f, Buffer.from(await x.arrayBuffer())), true)).catch(() => false);
+        out.push(`${n}. ${reseauDe(url) ?? "réseau pas noté"} : ${ok ? relative(here, f) : "image illisible"}`);
+      }
+      return out;
+    };
+    if (!reseau) return console.log([`${vu.createur} : ${vu.liste.length} capture(s) sur la page.${page(vu)}`, ...(await montrer(vu.liste.map((_, i) => i + 1)))].join("\n"));
+    if (!RESEAUX_CAPTURE.includes(reseau) || !fichiers.length) return console.log(`Donne le réseau (${RESEAUX_CAPTURE.join(", ")}), puis les captures de etat/.`);
+    // Rien ne part avant de savoir ce qu'on remplace.
+    const essaiListe = rangerCaptures(vu.liste, fichiers.map((_, i) => `nouvelle-${i}`), reseau, retire);
+    if (essaiListe.erreur) return console.log(`${essaiListe.erreur} Rien n'a changé.`);
+    if (essaiListe.aRegarder) return console.log([`Rien n'a changé. ${vu.createur} a déjà des captures sans réseau noté : regarde les avec Read, puis la même commande avec --retire et les numéros de celles de ${reseau} ou périmées (« --retire 1,2 », ou « --retire aucune »).`, ...(await montrer(essaiListe.aRegarder))].join("\n"));
+    const prets = [];
+    for (const mot of fichiers) {
+      const c = lireCoupe(mot);
+      if (c.erreur) return console.log(c.erreur);
+      const src = resolve(here, c.fichier);
+      if (!src.startsWith(join(here, "etat") + sep) || !existsSync(src)) return console.log(`Pas trouvée dans etat/ : ${c.fichier}. Rien n'a changé.`);
+      try {
+        const p = preparerPhoto(src, dossier, "capture-1", { haut: c.haut, bas: c.bas, nom: `stats-${reseau}-${prets.length + 1}` });
+        const avis = avisPhoto(p, "capture-1");
+        if (avis && !quandMeme) return console.log(`Rien n'a changé : ${avis} (${c.fichier}). Demande l'original à Marc, ou ajoute --quand-meme s'il la veut.`);
+        prets.push(p.fichier);
+      } catch (e) {
+        return console.log(`Capture illisible : ${c.fichier} (${String(e?.message ?? e).split("\n")[0].slice(0, 120)}). Rien n'a changé.`);
+      }
+    }
+    if (essai) return console.log([`Rien n'a changé (essai). ${prets.length} capture(s) prêtes, ${essaiListe.retirees} ancienne(s) à remplacer. Regarde les avec Read, telles que la page les montrera :`, ...prets.map((f) => relative(here, f))].join("\n"));
+    const urls = [];
+    for (const f of prets) {
+      const r = await pont(env, { action: "photo", nom: f.split(sep).pop(), contenu: readFileSync(f).toString("base64"), cible: "" }, { attente: 60_000, erreurs: true });
+      const visible = r?.url && (await fetch(r.url, { signal: AbortSignal.timeout(20_000) }).then((x) => x.ok && /^image\//.test(x.headers.get("content-type") ?? "")).catch(() => false));
+      if (!visible) return console.log(`Capture pas téléversée : ${r?.error ?? "elle ne s'affiche pas"}. La page n'a pas changé.`);
+      urls.push(r.url);
+    }
+    const finale = rangerCaptures(vu.liste, urls, reseau, retire);
+    const r = await pont(env, { action: "captures", createur: vu.id, attendu: vu.liste, liste: finale.liste }, { erreurs: true });
+    if (!r?.ok) return console.log(`La page n'a pas changé : ${r?.error ?? "réponse vide"}.`);
+    const code = `cap${Date.now().toString(36)}`;
+    writeFileSync(memoire, JSON.stringify(Object.fromEntries([...Object.entries(lireMemoire()).slice(-29), [code, { id: r.id, avant: r.avant, apres: r.liste }]])));
+    console.log([
+      `En ligne sur le media kit de ${r.createur} : ${urls.length} capture(s) ${reseau}, ${finale.retirees} ancienne(s) remplacée(s), ${r.liste.length} sur la page.${page(r)}`,
+      `Pour Annuler : node telegram.mjs captures --remettre ${code}`,
+    ].join("\n"));
+    return;
+  }
+
   // Une photo téléversée sur l'app, seulement quand Marc le demande (24 novembre 2026) :
-  //   node telegram.mjs photo <etat/…> [createur:<id> | mediakit:<id>:<cle>]
+  //   node telegram.mjs photo <etat/…> [createur:<prénom ou id> | mediakit:<prénom ou id>:<couverture, contact, instagram, capture-1…>] [--essai | --quand-meme]
   //   node telegram.mjs photo --remettre "<ancienne adresse ou vide>" <cible>   (bouton Annuler)
   if (mode === "photo") {
     if (arg === "--remettre") {
@@ -2556,11 +3089,59 @@ async function main() {
     const src = resolve(here, String(arg ?? ""));
     if (!src.startsWith(join(here, "etat") + sep) || !existsSync(src)) return console.log("Donne une photo de etat/ (etat/previews/… pour une photo que Marc t'a envoyée, etat/pieces/… pour une pièce jointe).");
     if (statSync(src).size > 10 * 1024 * 1024) return console.log("Photo de plus de 10 Mo : demande à Marc une version plus légère.");
-    const cible = process.argv[4] ?? "";
-    const r = await pont(env, { action: "photo", nom: src.split(sep).pop(), contenu: readFileSync(src).toString("base64"), cible }, { attente: 60_000, erreurs: true });
-    if (!r?.url) return console.log(`Photo pas téléversée : ${r?.error ?? "réponse vide"}.`);
-    const ou = cible.startsWith("createur:") ? `photo de profil de ${r.createur}` : cible.startsWith("mediakit:") ? `media kit de ${r.createur} (${cible.split(":")[2]})` : "stockage de l'app (rien d'autre n'a changé)";
-    console.log(`Photo en ligne : ${r.url}\nRangée : ${ou}.${cible ? `\nPour Annuler : node telegram.mjs photo --remettre "${r.avant ?? ""}" ${cible}` : ""}`);
+    const v = ciblePhoto(process.argv[4]);
+    if (v.erreur) return console.log(v.erreur);
+    const { cible } = v;
+    // Convertie, remise droite, sans ses données cachées (photo.mjs) ; sans cible, telle quelle.
+    let pret = { fichier: src, apercu: null };
+    if (cible) {
+      try {
+        pret = preparerPhoto(src, join(here, "etat", "previews", "photos"), v.cle);
+      } catch (e) {
+        return console.log(`Photo illisible (${String(e?.message ?? e).split("\n")[0].slice(0, 120)}) : rien n'a changé. Demande à Marc de la renvoyer.`);
+      }
+      const avis = avisPhoto(pret, v.cle);
+      const vue = pret.apercu ? ` Regarde le cadrage avec Read : ${relative(here, pret.apercu)}.` : "";
+      // Un défaut visible : rien ne part tant que Marc n'a pas dit « mets la quand même ».
+      if (avis && !process.argv.includes("--quand-meme")) return console.log(`Pas mise : ${avis}.${vue} Dis le à Marc en une ligne ; s'il la veut quand même : la même commande avec --quand-meme à la fin.`);
+      if (process.argv.includes("--essai")) return console.log(`Rien n'a changé (essai). ${pret.largeur} × ${pret.hauteur}, pour ${v.nom}.${vue}`);
+    }
+    const r = await pont(env, { action: "photo", nom: pret.fichier.split(sep).pop(), contenu: readFileSync(pret.fichier).toString("base64"), cible }, { attente: 60_000, erreurs: true });
+    if (!r?.url) return console.log(`Photo pas téléversée : ${r?.error ?? "réponse vide"}. Rien n'a changé.`);
+    // Relue en ligne, comme un visiteur : « c'est fait » seulement si elle s'affiche vraiment.
+    const vue = await fetch(r.url, { signal: AbortSignal.timeout(20_000) }).then((x) => x.ok && /^image\/(jpeg|png|webp)/.test(x.headers.get("content-type") ?? "")).catch(() => false);
+    const retour = r.id ? cible.replace(/^(createur|mediakit):[^:]+/, (_, g) => `${g}:${r.id}`) : cible;
+    console.log([
+      `Photo en ligne : ${r.url}`,
+      cible ? `Rangée : ${v.nom} de ${r.createur}.${cible.startsWith("mediakit:") && r.slug ? ` Page : https://ttpcreators.pro/mediakit/${r.slug}/` : ""}` : "Rangée : stockage de l'app (rien d'autre n'a changé).",
+      vue ? "Vérifiée : elle s'affiche." : "ATTENTION : elle ne s'affiche pas en ligne. Ne dis pas que c'est fait, réessaie une fois, sinon dis le à Marc.",
+      ...(pret.apercu ? [`Cadrage sur la page, à regarder avec Read : ${relative(here, pret.apercu)}`] : []),
+      ...(cible ? [`Pour Annuler : node telegram.mjs photo --remettre "${r.avant ?? ""}" ${retour}`] : []),
+    ].join("\n"));
+    return;
+  }
+
+  // Une image ou une vidéo pour une page de vente (28 décembre 2026). Sans ses données cachées (lieu,
+  // appareil) : la page est publique. Rien n'est posé dans une page : modifier_page_vente s'en charge.
+  //   node telegram.mjs media-page <etat/…>
+  if (mode === "media-page") {
+    const src = resolve(here, String(arg ?? ""));
+    if (!src.startsWith(join(here, "etat") + sep) || !existsSync(src)) return console.log("Donne une image ou une vidéo de etat/ (etat/previews/… pour ce que Marc t'a envoyé).");
+    const dossier = join(here, "etat", "previews", "photos");
+    let fichier;
+    try {
+      if (/\.(mp4|mov|m4v)$/i.test(src)) {
+        mkdirSync(dossier, { recursive: true });
+        fichier = join(dossier, `page-${Date.now()}.mp4`);
+        await promisify(execFile)("ffmpeg", ["-v", "error", "-y", "-i", src, "-map_metadata", "-1", "-vf", "scale='min(1080,iw)':-2", "-c:v", "libx264", "-crf", "23", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", fichier], { timeout: 900_000 });
+      } else fichier = preparerPhoto(src, dossier, "capture-1", { nom: "page" }).fichier;
+    } catch (e) {
+      return console.log(`Fichier illisible (${String(e?.message ?? e).split("\n")[0].slice(0, 120)}) : rien n'est envoyé.`);
+    }
+    const r = await pont(env, { action: "media_page", nom: fichier.split(sep).pop(), taille: statSync(fichier).size }, { erreurs: true });
+    if (!r?.envoi) return console.log(`Pas envoyé : ${r?.error ?? "réponse vide"}.`);
+    const mis = await fetch(r.envoi, { method: "PUT", headers: { "content-type": r.type, "cache-control": "max-age=31536000" }, body: readFileSync(fichier), signal: AbortSignal.timeout(300_000) }).then((x) => x.ok, () => false);
+    console.log(mis ? `Prêt : ${r.url}\nÀ poser avec modifier_page_vente (createurs.1.photo, ouverture.image, ouverture.video, idee.temps.2.image…).` : "L'envoi a échoué : réessaie une fois, sinon dis le à Marc.");
     return;
   }
 
@@ -2605,18 +3186,10 @@ async function main() {
   }
 
   if (mode === "rappels") {
-    const file = join(here, "etat/rappels.md");
-    if (!existsSync(file)) return console.log(0);
-    const { due, text } = dueReminders(readFileSync(file, "utf8"));
-    for (const r of due) {
-      await send(token, chatId, { text: `Rappel : ${r}`, md: false });
-      appendFileSync(fil, `\n### ${stamp()} · Alfred\nRappel : ${r}\n`);
-    }
-    if (due.length) {
-      writeFileSync(file, text);
-      await envoyerEtatRappels(env, here);
-    }
-    console.log(due.length);
+    // L'écoute est vivante : elle s'occupe des rappels à la minute, ce passage ramasse les oubliés.
+    const vuF = join(here, "etat/ecoute-vu");
+    const ecouteVivante = existsSync(vuF) && Date.now() - Number(readFileSync(vuF, "utf8")) < 3 * 60_000;
+    console.log(await envoyerRappels({ env, token, chatId, here, fil, now: new Date(Date.now() - (ecouteVivante ? 2 * 60_000 : 0)) }));
     return;
   }
 
@@ -2690,6 +3263,37 @@ async function main() {
       }
       if (t.data === "deja-envoye") {
         await repondre(t, "Déjà noté.");
+        continue;
+      }
+      // Une alarme de rendez-vous (alarmes.mjs) : « J'y suis » ne réveille pas Alfred, « En retard »
+      // lui demande le mot à envoyer. Les deux arrêtent la 2e sonnerie.
+      const alarme = boutonAlarme(t.data);
+      if (alarme) {
+        noterFait(here, alarme.cle, "la");
+        const liens = t.clavier.filter((l) => l.every((b) => b.url));
+        await clavierDe(t, [...liens, [{ text: alarme.tard ? "✅ Demandé" : "✅ Vu", callback_data: "deja-envoye" }]]);
+        await repondre(t, alarme.tard ? "Alfred prépare le mot." : "");
+        if (alarme.tard) kept.push({ ...m, text: demandeRetard(alarme.cle) });
+        continue;
+      }
+      // La question du soir (alarmes.mjs) : « Pas eu lieu » ou « Rien à suivre » ; les boutons des
+      // autres visios du même message restent.
+      const visio = boutonVisio(t.data);
+      if (visio) {
+        await clavierDe(t, t.clavier.map((l) => (l.some((b) => b.callback_data === t.data) ? [{ text: "✅ Noté", callback_data: "deja-envoye" }] : l)));
+        await repondre(t);
+        kept.push({ ...m, text: visio });
+        continue;
+      }
+      // Une date absente de l'agenda (alarmes.mjs) : « C'est réglé » ne réveille pas Alfred ; un créneau
+      // touché est le « oui » de Marc pour l'ajouter. Pas ajouté : le rappel revient le lendemain.
+      const date = boutonDate(t.data, lireFaits(here));
+      if (date) {
+        if (date.regle) noterFait(here, date.cle, "regle");
+        const liens = t.clavier.map((l) => l.filter((b) => b.url)).filter((l) => l.length);
+        await clavierDe(t, [...liens, [{ text: date.regle ? "✅ Réglé" : date.demande ? "✅ Demandé" : "Date passée", callback_data: "deja-envoye" }]]);
+        await repondre(t, date.demande ? "Alfred l'ajoute à ton agenda." : date.perdu ? "Ce rappel est trop vieux." : "Je ne te le redemande plus.");
+        if (date.demande) kept.push({ ...m, text: date.demande });
         continue;
       }
       // Modifier sous un texte WhatsApp : Alfred demande les consignes en réponse ; le texte d'origine
@@ -2800,9 +3404,13 @@ async function main() {
     }
     if (change) writeFileSync(attenteFile, JSON.stringify(attente));
     const model = env.WHISPER_MODEL || join(homedir(), ".cache/whisper-cpp/ggml-large-v3-turbo-q5_0.bin");
+    let vocabulaire = "";
+    try {
+      vocabulaire = readFileSync(join(here, "etat/vocabulaire.txt"), "utf8");
+    } catch {}
     for (const m of kept) {
       if (!m.voice) continue;
-      const dit = await transcrire(token, m.voice, model);
+      const dit = await transcrire(token, m.voice, model, vocabulaire);
       m.text = dit ? `(vocal) ${dit}${m.text ? `\n${m.text}` : ""}` : `(vocal que je n'ai pas réussi à transcrire)${m.text ? `\n${m.text}` : ""}`;
     }
     // Les consignes de Marc en réponse à « Tes consignes pour le WhatsApp à … ? » (après la
@@ -2941,6 +3549,7 @@ async function main() {
     // Pendant un passage, l'écoute attend : un signe de vie par minute, pour que l'app ne le croie pas tombé.
     const vivant = () => pont(env, { action: "vivant" });
     const fichierEv = join(here, "etat/evenements.txt");
+    const nouvelles = passageDesNouvelles({ fichierEv, lu: join(here, "etat/evenements-lus.txt"), lancer: () => lancer(["--evenements"]) });
     // Stabilité (coupure du 20 novembre 2026, 4 h à 10 h, après la mise à jour de nuit) :
     // 1. une seule écoute à la fois : deux écoutes qui lisent Telegram en même temps se font
     //    refuser toutes les deux (erreur 409), et plus rien ne passe ;
@@ -2949,9 +3558,25 @@ async function main() {
     //    lecture réussie de Telegram, et se taisait alors que l'iMac était allumé) ;
     // 3. Telegram en échec depuis 10 minutes : l'écoute s'arrête, launchd la relance à neuf (30 s).
     let telegramOkLe = Date.now();
+    // 4. les alarmes de rendez-vous et les rappels sonnent à la minute, même pendant un passage.
+    const alarmes = creerAlarmes({
+      here,
+      lireApp: () => pont(env, { action: "rdv", reperees: lireReperees(here) }),
+      absent: (jour) => existsSync(join(here, "etat/vacances.txt")) && enVacances(readFileSync(join(here, "etat/vacances.txt"), "utf8"), jour),
+      envoyer: async (msg) => {
+        await send(token, chatId, msg);
+        appendFileSync(fil, `\n### ${stamp()} · Alfred\n${msg.plain ?? msg.text}\n`);
+      },
+    });
+    const sonner = async () => {
+      await alarmes().catch((e) => console.error(`${new Date().toISOString()} alarmes : ${e.message}`));
+      await envoyerRappels({ env, token, chatId, here, fil }).catch((e) => console.error(`${new Date().toISOString()} rappels : ${e.message}`));
+    };
+    sonner();
     const coeurPermanent = setInterval(() => {
       writeFileSync(join(here, "etat/ecoute-vu"), String(Date.now()));
       vivant().catch(() => {});
+      sonner();
       if (Date.now() - telegramOkLe > 10 * 60_000) {
         console.error(`${new Date().toISOString()} Telegram en échec depuis 10 min : l'écoute redémarre.`);
         clearInterval(coeurPermanent);
@@ -3000,17 +3625,9 @@ async function main() {
       // toute seule à l'heure prévue, tant que des messages de Marc attendent (passage.mjs).
       const reprise = n ? null : repriseDue(here);
       if (!n && !reprise) {
-        // Seulement des nouvelles de l'app : un passage court et silencieux (rien à dire, rien n'arrive à Marc).
-        if (existsSync(fichierEv) && readFileSync(fichierEv, "utf8").trim()) {
-          const lu = join(here, "etat/evenements-lus.txt");
-          writeFileSync(lu, readFileSync(fichierEv, "utf8"));
-          rmSync(fichierEv, { force: true });
-          const coeur = setInterval(vivant, 60_000);
-          const c = await lancer(["--evenements"]);
-          clearInterval(coeur);
-          // Raté : les nouvelles reviennent dans la file pour le prochain essai.
-          if (c !== 0) appendFileSync(fichierEv, readFileSync(lu, "utf8"));
-        }
+        // Seulement des nouvelles de l'app : un passage court et silencieux (rien à dire, rien n'arrive à
+        // Marc), à côté de l'écoute.
+        nouvelles();
         continue;
       }
       const debutFil = existsSync(fil) ? readFileSync(fil, "utf8").length : 0;
@@ -3099,6 +3716,19 @@ async function main() {
       appendFileSync(fil, `\n### ${stamp()} · Alfred\n${m.plain ?? m.text}\n`);
     }
     return console.log("Message envoyé à Marc sur Telegram.");
+  }
+  if (mode === "voix-test") {
+    const essai = "Bonjour Marc. Voici la voix choisie pour tes points du matin. Trois mails attendent ta validation, et tu as une visio à quinze heures. Pour le reste, rien d'urgent. Très bonne journée.";
+    if (!voixReglee(here).clonee) throw new Error("Aucune voix clonée réglée ou installée sur ce Mac (ALFRED_VOIX).");
+    const audio = await enAudio(here, essai, "voix-test", { strict: true });
+    if (!audio) throw new Error("La voix n'a pas pu être fabriquée.");
+    try {
+      await sendAudio(token, chatId, audio, "Essai de la voix d'Alfred");
+      appendFileSync(fil, `\n### ${stamp()} · Alfred\n(audio envoyé : essai de la voix)\n`);
+    } finally {
+      rmSync(audio, { force: true });
+    }
+    return console.log("Essai de la voix envoyé à Marc sur Telegram.");
   }
   if (mode !== "dossier") throw new Error("Usage : node telegram.mjs dossier <chemin> | texte <message> | recevoir | rappels | ecoute | joindre <id> [ordre] | suivre <dossier> <pid>");
   const dir = arg ?? "etat/envoi";

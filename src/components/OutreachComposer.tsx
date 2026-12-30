@@ -6,6 +6,7 @@ import { Tabs } from "@/components/ui/animated-tabs";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { toast } from "@/components/ui/toast";
 import { useAppState, type AppState } from "@/lib/appState";
+import { ApercuSignature } from "@/components/mail-signature";
 import { BOX_LABEL, BOX_STYLE, buildHtml, parseEmails, readMailSettings, sendErrorText, sendGmail, type MailBox } from "@/lib/mailSend";
 import { cn } from "@/lib/utils";
 
@@ -41,7 +42,7 @@ export function OutreachComposer({ title, to: toInit, subject: subjectInit, body
 
   const send = async () => {
     const { ok, bad } = parseEmails(to);
-    if (ok.length !== 1 || bad.length) return toast("Une seule adresse email valide");
+    if (ok.length !== 1 || bad.length) return toast("Une seule adresse mail valide");
     if (!subject.trim() || !body.trim()) return toast("Renseigne l'objet et le message");
     setSending(true);
     const r = await sendGmail({ to: ok[0], subject: subject.trim(), html: buildHtml(body, { signature: signature || undefined }), box, source: "sourcing", contactName });
@@ -99,10 +100,10 @@ export function OutreachComposer({ title, to: toInit, subject: subjectInit, body
                 </button>
               ))}
             </div>
-            <input aria-label="Destinataire" value={to} onChange={(e) => setTo(e.target.value)} placeholder="Email (absent de sa bio et de son lien : à trouver)" className={IN} />
+            <input aria-label="Destinataire" value={to} onChange={(e) => setTo(e.target.value)} placeholder="Mail (absent de sa bio et de son lien : à trouver)" className={IN} />
             <input aria-label="Objet" value={subject} onChange={(e) => setSubject(e.target.value)} className={IN} />
             <textarea aria-label="Message" value={body} onChange={(e) => setBody(e.target.value)} rows={10} className={cn(IN, "resize-y text-[13px] leading-relaxed")} />
-            <div className="text-[11px] text-faint">{signature ? "Ta signature mail sera ajoutée en dessous." : "Pas de signature enregistrée (Mails → réglages)."} Le mail part de ta vraie boîte Gmail.</div>
+            <ApercuSignature html={signature} />
             <div className="mt-1 flex flex-wrap items-center justify-end gap-2">
               <button type="button" onClick={() => { void navigator.clipboard?.writeText(`${subject}\n\n${body}`); toast("Mail copié ✓"); }} className="flex items-center gap-1.5 rounded-full border border-border px-3 py-2 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover">
                 <Copy className="h-3.5 w-3.5" /> Copier

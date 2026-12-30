@@ -217,7 +217,7 @@ async function noterBrouillon(info) {
   }
 }
 
-const nomSur = (n) => String(n).normalize("NFC").replace(/[\/\\:\0]/g, "-").replace(/^[.\s]+/, "").slice(0, 120) || "fichier";
+const nomSur = (n) => String(n).normalize("NFC").replace(/[/\\:\0]/g, "-").replace(/^[.\s]+/, "").slice(0, 120) || "fichier";
 
 async function main() {
   const [cmd, ...args] = process.argv.slice(2);

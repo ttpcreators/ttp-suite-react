@@ -16,6 +16,7 @@ import { useLiveKey } from "@/lib/useLive";
 import { useIsFounder } from "@/lib/useFounder";
 import { toast } from "@/components/ui/toast";
 import { HelpTip } from "@/components/ui/help-tip";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { commission, lireTaux, relaisDuMois, tauxCommission } from "@/lib/tableauGianni";
 import type { Semaine } from "../../supabase/functions/_shared/tableauLundi.ts";
 
@@ -86,7 +87,7 @@ export function TableauGianni({ acquisition }: { acquisition: Semaine["gianni"] 
   }
 
   return (
-    <section className="rounded-[22px] bg-surface p-5">
+    <section className="rounded-[24px] bg-surface p-5">
       <div className="flex items-center gap-1.5">
         <h2 className="text-[17px] font-semibold text-foreground">Tableau de Gianni</h2>
         <HelpTip title="Tableau de Gianni">
@@ -110,7 +111,7 @@ export function TableauGianni({ acquisition }: { acquisition: Semaine["gianni"] 
       <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-muted-foreground">
         {saisie !== null ? (
           <>
-            <span>Taux de commission de Gianni</span>
+            <span><TitreChamp>Taux de commission de Gianni</TitreChamp></span>
             <input
               autoFocus
               value={saisie}

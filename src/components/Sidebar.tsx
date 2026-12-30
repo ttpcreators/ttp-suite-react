@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
-import { Building2, LogOut, Moon, PanelLeftOpen, Settings, Sparkles, Star, Sun } from "@/components/icons";
+import { Building2, LogOut, Moon, PanelLeftOpen, Settings, Star, Sun } from "@/components/icons";
+import { UsersRound } from "@/components/icons";
 import { NAV, findPinnable, orderByIds, type ViewId, FAVORIS_BASE, FAVORIS_ID, withFavorites } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { TtpSearch, TtpTrash } from "@/components/icons/ttp-icons";
@@ -139,7 +140,7 @@ export function Sidebar({
             <TtpSearch className="h-4 w-4" strokeWidth={1.75} />
           </button>
         )}
-        <nav className="mt-3 flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <nav className="mt-3 [--icon-stroke:2.1px] flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {GROUPS.map((g, gi) => (
             <div key={g.id} className="flex w-full flex-col items-center gap-1">
               {gi > 0 && <div className="my-1 h-px w-6 bg-foreground/10" />}
@@ -156,7 +157,7 @@ export function Sidebar({
                   >
                     <it.icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
                     {n > 0 && (
-                      <span aria-hidden className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-foreground px-1 text-[9.5px] font-semibold tabular-nums text-background ring-2 ring-nav">
+                      <span aria-hidden className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9.5px] font-medium tabular-nums text-primary-foreground ring-2 ring-nav">
                         {n > 99 ? "99+" : n}
                       </span>
                     )}
@@ -181,12 +182,12 @@ export function Sidebar({
   const header = (
     <>
     <SidebarBrand
-      title="TTP Suite"
+      title="TTP Creators"
       sub={space === "agency" ? "Espace agence" : "Espace créateurs"}
       onCollapse={() => setCollapsed(true)}
       options={[
         { id: "agency", label: "Agence", hint: "Gestion de l'agence", icon: Building2, active: space === "agency", onSelect: () => onSpaceChange("agency") },
-        { id: "portal", label: "Créateurs", hint: "Espaces des créateurs", icon: Sparkles, active: space === "portal", onSelect: () => onSpaceChange("portal") },
+        { id: "portal", label: "Créateurs", hint: "Espaces des créateurs", icon: UsersRound, active: space === "portal", onSelect: () => onSpaceChange("portal") },
       ]}
     />
     {search && <div className="mb-3">{search}</div>}

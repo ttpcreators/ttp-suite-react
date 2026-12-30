@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Trash2, Copy, Users, Sparkles, SlidersHorizontal, RotateCcw, Minus, Search, Check, FileText, Handshake, ChevronDown, PenLine, Send, X, Image as ImageIcon, LayoutGrid } from "@/components/icons";
+import { Plus, Trash2, Copy, Users, SlidersHorizontal, RotateCcw, Minus, Search, Check, FileText, Handshake, ChevronDown, PenLine, Send, X, Image as ImageIcon, LayoutGrid } from "@/components/icons";
+import { Clapperboard } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { useCreators, type CreatorLite } from "@/lib/useCreators";
 import { formatEuro, getAppState, invalidateAppState, mergeAppStateDiff, parseAmount, useAppState } from "@/lib/appState";
@@ -31,6 +32,7 @@ import { loadInvoiceHistory, saveCreatorFloor, type InvoiceHistory } from "@/lib
 import { putInvoicePrefill } from "@/lib/invoicePrefill";
 import { saveProposal } from "@/lib/prospectsDb";
 import { Overlay } from "@/components/mobile/ios-sheet";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { audienceForAll, creatorAudience, NO_AUD, type Aud, type AudienceRow } from "@/lib/creatorAudience";
 import { CheckRow, QualityBlock, Stepper, T_INPUT, TarifDetail, TarifGridEditor, TarifPrice, TarifWarnings, type Justifs } from "./PricingTarif";
 import { PricingGrille } from "./PricingGrille";
@@ -44,7 +46,7 @@ let _rid = 0;
 const rid = () => `p${Date.now().toString(36)}${(_rid += 1)}`;
 
 const LBL = "text-[12px] font-medium text-muted-foreground";
-const BLOCK = "rounded-[22px] bg-surface p-5";
+const BLOCK = "rounded-[24px] bg-surface p-5";
 const BLOCK_TITLE = "mb-4 flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-foreground";
 
 /** Numéro d'étape devant le titre d'un bloc : la page se lit de haut en bas, 1, 2, 3… */
@@ -302,7 +304,7 @@ export function Pricing() {
       const [platform, format] = key.split(".") as [PlatKey, string];
       return { key, label: lineLabel(platform, format), qty: 1, views: parseFollowers(tarifViews(format, audOf(platform))) };
     });
-    if (opts.length < 2) return toast("Pas assez de chiffres pour 3 options : il manque les vues des stories ou du TikTok de ce créateur");
+    if (opts.length < 2) return toast("Il manque ses vues en story ou sur TikTok");
     const ok = putInvoicePrefill({
       creator: selName ?? "", brand: deal.brand.trim(), lines: tarifQuoteLines(opts[0].result), doc: "devis",
       options: opts.map((o) => ({ titre: o.titre, resume: o.resume, lines: tarifQuoteLines(o.result) })),
@@ -438,7 +440,7 @@ export function Pricing() {
         items={[
           { value: "grille", label: "Grille", icon: <LayoutGrid className="h-3.5 w-3.5" /> },
           { value: "influence", label: "Influence", icon: <Users className="h-3.5 w-3.5" /> },
-          { value: "ugc", label: "UGC", icon: <Sparkles className="h-3.5 w-3.5" /> },
+          { value: "ugc", label: "UGC", icon: <Clapperboard className="h-3.5 w-3.5" /> },
         ]}
         value={vue}
         onValueChange={(v) => setVue(v as (typeof VUES)[number])}
@@ -461,12 +463,12 @@ export function Pricing() {
               </div>
               {mode === "influence" ? (
                 <div className="flex flex-col gap-1.5">
-                  <span className={LBL}>Crédibilité</span>
+                  <span className={LBL}><TitreChamp>Crédibilité</TitreChamp></span>
                   <Picker ariaLabel="Crédibilité" value={credibility} onChange={(v) => setCredibility(v as Credibility)} placeholder="À choisir" options={CREDIBILITY.map((c) => ({ value: c.value, label: c.label }))} />
                 </div>
               ) : (
                 <div className="flex flex-col gap-1.5">
-                  <span className={LBL}>Niveau</span>
+                  <span className={LBL}><TitreChamp>Niveau</TitreChamp></span>
                   <Picker ariaLabel="Niveau UGC" value={level} onChange={setLevel} options={UGC_LEVELS.map((l) => ({ value: l.value, label: `${l.label} ×${String(l.m).replace(".", ",")}` }))} />
                 </div>
               )}
@@ -475,7 +477,7 @@ export function Pricing() {
               <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1.5">
                   <span className={cn(LBL, "flex items-center gap-1.5")}>
-                    Plancher par contenu
+                    <TitreChamp>Plancher par contenu</TitreChamp>
                     <HelpTip title="Plancher">
                       <p>Prix minimum d'un contenu pour ce créateur : la base n'est jamais en dessous.</p>
                       <p>Sans réglage, celui du barème ({formatEuro(grid.floor)}).</p>
@@ -511,7 +513,7 @@ export function Pricing() {
                 <StepNum n={2} />
                 Données du créateur
                 <HelpTip title="Données du créateur">
-                  <p>Vues médianes des 10 derniers contenus, hors viraux et boostés. Les chiffres repris du media kit ou des relevés automatiques sont des moyennes : à vérifier.</p>
+                  <p>Ses vues habituelles sur 10 contenus, sans les vidéos virales. À vérifier.</p>
                   <p>Une donnée manquante est signalée dans le résultat, jamais estimée.</p>
                 </HelpTip>
               </div>
@@ -562,15 +564,15 @@ export function Pricing() {
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2">
                 <label className="flex flex-col gap-1">
-                  <span className={SMALL}>% France</span>
+                  <span className={SMALL}><TitreChamp>% France</TitreChamp></span>
                   <input inputMode="decimal" value={meta.francePct} onChange={(e) => setMeta((m) => ({ ...m, francePct: e.target.value }))} placeholder="70" className={T_INPUT} />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className={SMALL}>% femmes</span>
+                  <span className={SMALL}><TitreChamp>% femmes</TitreChamp></span>
                   <input inputMode="decimal" value={meta.femalePct} onChange={(e) => setMeta((m) => ({ ...m, femalePct: e.target.value }))} placeholder="75" className={T_INPUT} />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className={SMALL}>Âge principal</span>
+                  <span className={SMALL}><TitreChamp>Âge principal</TitreChamp></span>
                   <input value={meta.mainAge} onChange={(e) => setMeta((m) => ({ ...m, mainAge: e.target.value }))} placeholder="25-34" className={T_INPUT} />
                 </label>
               </div>
@@ -605,7 +607,7 @@ export function Pricing() {
                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="flex flex-col gap-1.5">
                     <span className={cn(LBL, "flex items-center gap-1.5")}>
-                      Production
+                      <TitreChamp>Production</TitreChamp>
                       <HelpTip title="Production">
                         {PROD_LEVELS.map((p) => (
                           <p key={p.value}><b>{p.label}</b> ({formatEuro(grid.production[p.value])} par contenu) : {p.help.toLowerCase()}.</p>
@@ -650,12 +652,12 @@ export function Pricing() {
               <>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="flex flex-col gap-1.5">
-                    <span className={LBL}>Marque</span>
+                    <span className={LBL}><TitreChamp>Marque</TitreChamp></span>
                     <input value={deal.brand} onChange={(e) => setD({ brand: e.target.value })} placeholder="Nom de la marque" className={T_INPUT} />
                   </label>
                   <label className="flex flex-col gap-1.5">
                     <span className={cn(LBL, "flex items-center gap-1.5")}>
-                      Délai brief → publication
+                      <TitreChamp>Délai brief → publication</TitreChamp>
                       <HelpTip title="Délai">
                         <p>En jours. Sous {grid.rushDays} jours : urgence, +{grid.rushPct} %.</p>
                       </HelpTip>
@@ -673,7 +675,7 @@ export function Pricing() {
                     <span className={cn(LBL, "flex items-center gap-1.5")}>
                       Paid media (+{grid.paidPct} % par mois)
                       <HelpTip title="Paid media">
-                        <p>Pub depuis le compte du créateur : whitelisting, Spark Ads, partenariat sponsorisé. Ligne séparée du devis.</p>
+                        <p>La marque paie pour diffuser depuis le compte du créateur. À part dans le devis.</p>
                       </HelpTip>
                     </span>
                     <Stepper label="Paid media" value={deal.paidMonths} onChange={(n) => setD({ paidMonths: n })} max={12} unit={monthsLabel} />
@@ -716,7 +718,7 @@ export function Pricing() {
             ) : (
               <>
                 <label className="flex max-w-sm flex-col gap-1.5">
-                  <span className={LBL}>Droits d'exploitation</span>
+                  <span className={LBL}><TitreChamp>Droits d'exploitation</TitreChamp></span>
                   <Picker ariaLabel="Droits d'exploitation" value={ugcOpts.usage} onChange={(v) => setUgcOpts((o) => ({ ...o, usage: v }))}
                     options={UGC_USAGE.map((u) => ({ value: u.value, label: `${u.label}${u.m ? ` (+${Math.round(u.m * 100)} %)` : ""}` }))} />
                 </label>
@@ -753,7 +755,7 @@ export function Pricing() {
         </div>
 
         {/* ============ RÉSULTAT (collé en haut au défilement) ============ */}
-        <section className="hidden min-w-0 flex-col rounded-[22px] bg-surface p-6 lg:sticky lg:top-4 lg:col-span-5 lg:flex lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
+        <section className="hidden min-w-0 flex-col rounded-[24px] bg-surface p-6 lg:sticky lg:top-4 lg:col-span-5 lg:flex lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
           {priceCard}
           {warnings}
           {detail}
@@ -761,7 +763,7 @@ export function Pricing() {
         </section>
 
         {/* Téléphone : détail et actions sous le formulaire. */}
-        <section className="min-w-0 rounded-[22px] bg-surface p-5 lg:hidden">
+        <section className="min-w-0 rounded-[24px] bg-surface p-5 lg:hidden">
           {warnings}
           {detail}
           {actions}
@@ -871,11 +873,11 @@ function CreatorSearch({ creators, value, onChange }: { creators: CreatorLite[];
     setOpen(false);
     setQ("");
   };
-  const row = "flex w-full items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-left text-[13px] outline-none transition-colors hover:bg-rowhover focus-visible:bg-rowhover";
+  const row = "flex w-full items-center gap-2.5 rounded-[16px] px-2.5 py-2 text-left text-[13px] outline-none transition-colors hover:bg-rowhover focus-visible:bg-rowhover";
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" aria-label="Créateur" className="flex h-[42px] w-full min-w-0 items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-[13px] text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring">
+        <button type="button" aria-label="Créateur" className="champ flex h-[42px] w-full min-w-0 items-center gap-2 rounded-[14px] border border-border bg-surface px-3 text-[13px] text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring">
           {picked ? (
             <>
               <CreatorAvatar name={picked.name} photoUrl={picked.photo_url} className="h-6 w-6 shrink-0 rounded-full text-[10px]" />
@@ -904,7 +906,7 @@ function CreatorSearch({ creators, value, onChange }: { creators: CreatorLite[];
             if (e.key === "Enter" && list[0]) choose(list[0].id);
           }}
           placeholder="Nom ou @"
-          className="mb-1 h-9 w-full rounded-[10px] border border-border bg-surface px-3 text-[13px] outline-none focus:border-primary"
+          className="mb-1 h-9 w-full rounded-[14px] border border-border bg-surface px-3 text-[13px] outline-none focus:border-primary"
         />
         <div className="max-h-72 overflow-y-auto">
           {list.map((c) => (
@@ -1006,7 +1008,7 @@ function Actions({ disabled, onCopy, onQuote, onQuote3, onPropose, onKit, collab
           ) : (
             <div className="max-h-72 overflow-y-auto">
               {collabs.map((c) => (
-                <button key={c.id} type="button" onClick={() => onPickCollab(c)} className="flex w-full flex-col rounded-[12px] px-2.5 py-2 text-left outline-none transition-colors hover:bg-rowhover focus-visible:bg-rowhover">
+                <button key={c.id} type="button" onClick={() => onPickCollab(c)} className="flex w-full flex-col rounded-[16px] px-2.5 py-2 text-left outline-none transition-colors hover:bg-rowhover focus-visible:bg-rowhover">
                   <span className="truncate text-[13px] font-medium text-foreground">{[c.brand, c.creator ? titleCase(c.creator) : ""].filter(Boolean).join(" × ") || "Collab"}</span>
                   {(c.cachet || c.deliverables) && <span className="truncate text-[11px] text-muted-foreground">{[c.cachet, c.deliverables].filter(Boolean).join(" · ")}</span>}
                 </button>
@@ -1072,7 +1074,7 @@ function RatesEditor({ rates, onClose }: { rates: RateOverrides; onClose: () => 
   const errOf = (key: string): string => {
     const o = draft[key];
     if (!o) return "";
-    if (o.cpm && !(o.cpm[0] > 0 && o.cpm[1] >= o.cpm[0])) return "Fourchette invalide : le minimum doit être supérieur à 0 et ne pas dépasser le maximum.";
+    if (o.cpm && !(o.cpm[0] > 0 && o.cpm[1] >= o.cpm[0])) return "Le minimum doit être plus petit que le maximum.";
     if (o.rate !== undefined && !(o.rate > 0 && o.rate <= 3)) return "Part des abonnés invalide : entre 1 et 300 %.";
     return "";
   };
@@ -1164,7 +1166,7 @@ function ProposeDialog({ price, initialBrand, onClose, onSave }: { price: string
   const [brand, setBrand] = useState(initialBrand);
   const [contact, setContact] = useState("");
   const [busy, setBusy] = useState(false);
-  const field = "h-11 w-full rounded-[12px] border border-border bg-surface px-3.5 text-[16px] text-foreground outline-none transition-colors placeholder:text-faint focus:border-primary sm:text-[14px]";
+  const field = "h-11 w-full rounded-[16px] border border-border bg-surface px-3.5 text-[16px] text-foreground outline-none transition-colors placeholder:text-faint focus:border-primary sm:text-[14px]";
   return (
     <Overlay className="fixed inset-0 z-[120] flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onClose={onClose} label="Proposer">
       <form
@@ -1175,7 +1177,7 @@ function ProposeDialog({ price, initialBrand, onClose, onSave }: { price: string
           setBusy(true);
           void onSave(brand, contact).finally(() => setBusy(false));
         }}
-        className="flex w-full flex-col gap-4 rounded-t-[22px] bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:max-w-[420px] sm:rounded-[22px]"
+        className="flex w-full flex-col gap-4 rounded-t-[24px] bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:max-w-[420px] sm:rounded-[24px]"
       >
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
@@ -1187,12 +1189,12 @@ function ProposeDialog({ price, initialBrand, onClose, onSave }: { price: string
           </button>
         </div>
         <label className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-medium text-muted-foreground">Marque</span>
+          <span className="text-[13px] font-medium text-muted-foreground"><TitreChamp>Marque</TitreChamp></span>
           <input autoFocus value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="Nike" className={field} />
         </label>
         <label className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-medium text-muted-foreground">Contact</span>
-          <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Prénom, email…" className={field} />
+          <span className="text-[13px] font-medium text-muted-foreground"><TitreChamp>Contact</TitreChamp></span>
+          <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Prénom, mail…" className={field} />
         </label>
         <button type="submit" disabled={!brand.trim() || busy} className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40">
           <Send className="h-4 w-4" /> Proposer

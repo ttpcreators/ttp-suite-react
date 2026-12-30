@@ -5,6 +5,7 @@ import { toast } from "@/components/ui/toast";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { BoxPicker } from "@/components/mail-box-chip";
 import { useMailSettings } from "@/lib/useMailSettings";
+import { ApercuSignature } from "@/components/mail-signature";
 import { buildHtml, parseEmails, scheduleSend, sendErrorText, sendGmail, type MailBox } from "@/lib/mailSend";
 import { mailtoHref } from "@/lib/mailTemplates";
 import { findBrandContact, relanceDraft, rowName, type ContractRow } from "@/lib/contractRegistry";
@@ -20,7 +21,8 @@ import { creatorEmail, loadBrandContacts } from "@/lib/contractRegistryDb";
 
 const field = "w-full rounded-lg border border-border bg-surface px-3 py-2 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-primary";
 
-export function ContractRelanceDialog({ row, onClose }: { row: ContractRow; onClose: () => void }) {
+/** `email` : adresse déjà connue (apporteur d'affaires : celle écrite dans son contrat). */
+export function ContractRelanceDialog({ row, email: knownEmail, onClose }: { row: ContractRow; email?: string; onClose: () => void }) {
   const settings = useMailSettings();
   const [to, setTo] = useState("");
   const [subject, setSubject] = useState(() => relanceDraft(row).subject);
@@ -39,7 +41,13 @@ export function ContractRelanceDialog({ row, onClose }: { row: ContractRow; onCl
     };
     void (async () => {
       try {
-        if (row.type === "repr") {
+        if (row.type === "apporteur") {
+          greet(row.creatorLabel.split(/\s+/)[0]);
+          if (knownEmail?.trim()) {
+            setTo((t) => t || knownEmail.trim());
+            setFound("Contrat de l'apporteur");
+          }
+        } else if (row.type === "repr") {
           const email = row.creator ? await creatorEmail(row.creator) : "";
           if (!alive) return;
           if (row.creatorLabel !== "Externe") greet(row.creatorLabel.split(/\s+/)[0]);
@@ -63,7 +71,7 @@ export function ContractRelanceDialog({ row, onClose }: { row: ContractRow; onCl
     return () => {
       alive = false;
     };
-  }, [row]);
+  }, [row, knownEmail]);
 
   const send = () => {
     const dest = parseEmails(to);
@@ -74,7 +82,7 @@ export function ContractRelanceDialog({ row, onClose }: { row: ContractRow; onCl
     const params = { to: dest.ok[0], subject: subject.trim(), html, box, source: "manual", contactName: row.type === "repr" ? row.creatorLabel : row.brand };
     scheduleSend(label, settings.delaySec, async () => {
       const r = await sendGmail(params, { label });
-      toast(r.ok ? "Relance envoyée ✓" : sendErrorText(r.error));
+      toast(r.ok ? "Relance envoyée" : sendErrorText(r.error));
     });
     onClose();
   };
@@ -89,7 +97,7 @@ export function ContractRelanceDialog({ row, onClose }: { row: ContractRow; onCl
       <div className="flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl border border-border bg-surface shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2 border-b border-border px-5 py-3.5">
           <BellRing className="h-4 w-4 text-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-foreground">Relancer · {rowName(row)}</span>
+          <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-foreground">Relancer · {rowName(row)}</span>
           <button type="button" onClick={onClose} aria-label="Fermer" className="grid h-8 w-8 place-items-center rounded-full text-faint hover:bg-rowhover hover:text-foreground">
             <X className="h-4 w-4" />
           </button>
@@ -102,18 +110,19 @@ export function ContractRelanceDialog({ row, onClose }: { row: ContractRow; onCl
           <div>
             <input value={to} onChange={(e) => setTo(e.target.value)} placeholder="À : adresse@exemple.com" className={field} inputMode="email" aria-label="Destinataire" />
             <p className="mt-1 text-[11.5px] text-faint">
-              {looking ? "Recherche du contact…" : found ? `Adresse trouvée : ${found}` : row.type === "repr" ? "Aucun e-mail sur la fiche du créateur : saisis l'adresse." : `Aucun contact avec e-mail pour ${row.brand || "cette marque"} dans Contacts : saisis l'adresse.`}
+              {looking ? "Recherche du contact…" : found ? `Adresse trouvée : ${found}` : row.type === "repr" ? "Aucun mail sur la fiche du créateur : saisis l'adresse." : row.type === "apporteur" ? "Aucun mail dans le contrat de l'apporteur : saisis l'adresse." : `Aucun contact avec une adresse mail pour ${row.brand || "cette marque"} dans Contacts : saisis l'adresse.`}
             </p>
           </div>
           <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Objet" className={cn(field, "font-medium")} aria-label="Objet" />
           <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={9} aria-label="Message" className={cn(field, "resize-y py-2.5 leading-relaxed")} />
+          <ApercuSignature html={settings.signatureOn ? settings.signatureHtml : ""} />
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t border-border px-5 py-3">
-          <button type="button" onClick={openInMailApp} title="Ouvrir dans mon app mail" className="flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-[12.5px] font-medium text-foreground transition-colors hover:bg-rowhover">
+          <button type="button" onClick={openInMailApp} title="Ouvrir dans mon app mail" className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-[12.5px] font-medium text-foreground transition-colors hover:bg-rowhover">
             <ExternalLink className="h-3.5 w-3.5" /> Ouvrir ailleurs
           </button>
           <span className="text-[11.5px] text-faint max-sm:hidden">{settings.delaySec ? `Annulable ${settings.delaySec} s` : ""}</span>
-          <button type="button" onClick={send} className="ml-auto flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
+          <button type="button" onClick={send} className="ml-auto flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
             <Send className="h-4 w-4" /> Envoyer
           </button>
         </div>

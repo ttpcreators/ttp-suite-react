@@ -33,7 +33,7 @@
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { getJson, GRAPH_VERSION, postImage, tidySecret } from "./instagram.ts";
-import { choisirCompte, comptesDesPages, estComptePro, idUtilisateurDebug, messageBrut, resumeJeton, typeJeton } from "./igConnexion.ts";
+import { choisirCompte, comptePages, comptesDesPages, notePages, estComptePro, idUtilisateurDebug, messageBrut, resumeJeton, typeJeton } from "./igConnexion.ts";
 
 const IG_APP_ID = tidySecret(Deno.env.get("IG_APP_ID"));
 const IG_APP_SECRET = tidySecret(Deno.env.get("IG_APP_SECRET"));
@@ -151,7 +151,7 @@ async function echangeUtilisateur(court: string, handles: readonly (string | nul
   if (pages.error) return { ok: false, etape: "profil", message: messageBrut(`${metaError(pages)} · ${diag}`) };
   const liste = comptesDesPages(pages);
   const c = choisirCompte(liste, handles);
-  if (!c) return { ok: false, etape: "profil", message: messageBrut(`aucun compte Instagram professionnel relié à une Page partagée pendant la connexion · ${diag}`) };
+  if (!c) return { ok: false, etape: "profil", message: messageBrut(`aucun compte Instagram professionnel relié à une Page partagée pendant la connexion · ${notePages(comptePages(pages))} · ${diag}`) };
   if (liste.length > 1) console.log("ig-login", `plusieurs comptes (${liste.length}), gardé : @${c.username || c.id}`);
   return { ok: true, token: c.pageToken, expiresIn: null, userId: c.id, username: c.username, accountType: "", fbUserId };
 }

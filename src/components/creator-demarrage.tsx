@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Check, Share, SquarePlus } from "@/components/icons";
 import { IosSheet } from "@/components/mobile/ios-sheet";
 import { ListeAccueil } from "@/components/creator-accueil";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { WelcomeModal } from "@/components/ui/welcome-modal";
 import { useT } from "@/lib/i18n";
 import { keyboardProps, type KeyboardKind } from "@/lib/inputKeyboard";
@@ -19,23 +20,25 @@ export type LigneDepart = { etape: EtapeDepart; titre: string; detail?: string; 
 export function ListeDepart({ lignes, busy }: { lignes: LigneDepart[]; busy?: EtapeId | null }) {
   const t = useT();
   const faits = lignes.filter((l) => l.etape.etat === "fait").length;
+  // Même compte que la phrase du haut (« Il te reste 3 étapes à faire ») : les étapes à faire.
+  const reste = lignes.filter((l) => l.etape.etat === "a_faire").length;
   return (
-    <ListeAccueil titre={t("Pour bien démarrer")} note={t("{n} sur {total}", { n: faits, total: lignes.length })}>
+    <ListeAccueil titre={t("Pour bien démarrer")} note={reste ? t("{n} à faire", { n: reste }) : t("{n} sur {total}", { n: faits, total: lignes.length })}>
       {lignes.map(({ etape, titre, detail, verbe, onClick }) => {
         const fait = etape.etat === "fait";
         const corps = (
           <>
-            <span aria-hidden className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full", fait ? "bg-foreground text-background" : "border-[1.5px] border-faint")}>
+            <span aria-hidden className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full", fait ? "bg-primary text-primary-foreground" : "border-[1.5px] border-faint")}>
               {fait && <Check className="h-3.5 w-3.5" />}
             </span>
             <span className="min-w-0 flex-1">
-              <span className={cn("block text-[15px]", fait ? "font-medium text-muted-foreground" : "font-semibold text-foreground")}>
+              <span className={cn("block text-[15px]", fait ? "font-medium text-muted-foreground" : "font-medium text-foreground")}>
                 {titre}
                 {fait && <span className="sr-only"> ({t("fait")})</span>}
               </span>
               {detail && <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{detail}</span>}
             </span>
-            {verbe && onClick && <span className="shrink-0 rounded-full bg-field px-4 py-2.5 text-[13.5px] font-semibold text-foreground">{verbe}</span>}
+            {verbe && onClick && <span className="shrink-0 rounded-full bg-field px-4 py-2.5 text-[13.5px] font-medium text-foreground">{verbe}</span>}
           </>
         );
         const cls = "flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left md:px-5";
@@ -56,8 +59,8 @@ export function Fenetre({ titre, detail, onClose, children }: { titre: string; d
   return (
     <IosSheet onClose={onClose} label={titre}>
       <div className="bg-surface px-5 pb-6 pt-8">
-        <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-foreground">{titre}</h2>
-        <p className="mb-4 mt-1.5 text-[14px] leading-snug text-muted-foreground">{detail}</p>
+        <h2 className="text-[22px] font-medium tracking-[-0.02em] text-foreground">{titre}</h2>
+        <p className="mb-4 mt-1.5 text-balance text-[14px] leading-snug text-muted-foreground">{detail}</p>
         {children}
       </div>
     </IosSheet>
@@ -100,7 +103,7 @@ export function FenetreInfos({ manque, apercu, onSave, onClose }: {
             const c = CHAMPS[k];
             return (
               <label key={k} className="block rounded-xl bg-field px-3.5 py-2.5">
-                <span className="block text-[12px] text-muted-foreground">{t(c.label)}</span>
+                <span className="block text-[12px] text-muted-foreground"><TitreChamp titre={c.label}>{t(c.label)}</TitreChamp></span>
                 <input
                   {...keyboardProps(apercu && c.clavier === "telPerso" ? "tel" : c.clavier)}
                   value={saisie[k] ?? ""}
@@ -118,10 +121,44 @@ export function FenetreInfos({ manque, apercu, onSave, onClose }: {
             {sirenFaux ? t("Un SIREN a 9 chiffres. Vérifie, ou laisse vide.") : t("Pas encore de SIREN ? Laisse vide, tu l'ajouteras plus tard.")}
           </p>
         )}
-        <button type="submit" disabled={busy || !Object.keys(patch).length} className="mt-5 h-12 w-full rounded-full bg-primary text-[15px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50">
+        <button type="submit" disabled={busy || !Object.keys(patch).length} className="mt-5 h-12 w-full rounded-full bg-primary text-[15px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50">
           {t("Enregistrer")}
         </button>
       </form>
+    </Fenetre>
+  );
+}
+
+/**
+ * La demande de notifications, ouverte d'elle-même à la première arrivée puis tous les 3 jours
+ * (src/lib/notifIncitation.ts). Deux exemples montrent ce qu'il va recevoir, sans montant.
+ */
+export function FenetreNotifs({ busy, onActiver, onPlusTard, onClose }: { busy: boolean; onActiver: () => void; onPlusTard: () => void; onClose: () => void }) {
+  const t = useT();
+  const exemples = [
+    { titre: t("Nouveau brief"), texte: t("Touche pour voir le détail."), quand: t("maintenant") },
+    { titre: t("La marque a payé"), texte: t("Ton versement arrive."), quand: "9:41" },
+  ];
+  return (
+    <Fenetre titre={t("Active les notifications")} detail={t("Dès que ton agence fait quelque chose pour toi, tu le sais.")} onClose={onClose}>
+      <div aria-hidden className="flex flex-col gap-2">
+        {exemples.map((e) => (
+          <div key={e.titre} className="flex items-center gap-3 rounded-[20px] bg-field px-3.5 py-3">
+            <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" className="h-9 w-9 shrink-0 rounded-[9px]" />
+            <span className="min-w-0 flex-1 text-[14px] leading-snug text-foreground">
+              <span className="block truncate font-medium">{e.titre}</span>
+              <span className="block truncate">{e.texte}</span>
+            </span>
+            <span className="shrink-0 self-start text-[12px] text-muted-foreground">{e.quand}</span>
+          </div>
+        ))}
+      </div>
+      <button type="button" onClick={onActiver} disabled={busy} className="mt-5 h-[50px] w-full rounded-full bg-primary text-[16px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60">
+        {busy ? t("Activation…") : t("Activer")}
+      </button>
+      <button type="button" onClick={onPlusTard} className="mt-1 h-11 w-full rounded-full text-[15px] text-muted-foreground transition-colors hover:text-foreground">
+        {t("Plus tard")}
+      </button>
     </Fenetre>
   );
 }

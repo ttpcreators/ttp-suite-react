@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { absoluteDeepLink, collabDeepLink, creatorDeepLink, creatorIdOf, parseDeepLink } from "./deepLink";
+import { absoluteDeepLink, buildDeepLink, collabDeepLink, creatorDeepLink, creatorIdOf, lienNotif, parseDeepLink, stripDeepLink } from "./deepLink";
 
 // Identifiants fictifs (forme uuid de creators.id et collabs.id).
 const CREATOR_ID = "0b6f2c1e-4d3a-4c8e-9a51-2f7e8d9c0a1b";
@@ -50,3 +50,23 @@ describe("lien vers « Trouver des contacts » (marque proposée par Alfred)", (
   });
 });
 
+
+describe("lien « Confirmer l'envoi » d'Alfred (18 décembre 2026)", () => {
+  it("ouvre la page Agents sur la proposition", () => {
+    expect(parseDeepLink("https://app.ttpcreators.pro/?open=view&view=agent&item=9fd97c19-6975-48bf-be33-c9068ad69e32")).toEqual({ open: "view", view: "agent", item: "9fd97c19-6975-48bf-be33-c9068ad69e32" });
+  });
+});
+
+describe("notification sans objet précis, et conversation Instagram (29 décembre 2026)", () => {
+  it("« / » mène à l'accueil, une vraie adresse ne change pas", () => {
+    expect(parseDeepLink(lienNotif("/"))).toEqual({ open: "accueil" });
+    expect(lienNotif(collabDeepLink(COLLAB_ID))).toBe(collabDeepLink(COLLAB_ID));
+    expect(stripDeepLink("https://app.exemple.test/?open=accueil")).toBe("/");
+  });
+
+  it("une conversation Instagram (identifiant long, fini par « = ») passe dans un lien", () => {
+    const conv = `aWdf${"Zm9vYmFy".repeat(20)}==`;
+    expect(parseDeepLink(buildDeepLink({ open: "view", view: "messages", item: conv }))).toEqual({ open: "view", view: "messages", item: conv });
+    expect(parseDeepLink("/?open=view&view=messages&item=a%20b")).toEqual({ open: "view", view: "messages" });
+  });
+});

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Building2, Check } from "@/components/icons";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { BOUTON_LIGNE, useDansLigne } from "@/components/ui/feuille-contexte";
 import { cn, titleCase } from "@/lib/utils";
 import { avatarStack, creatorsLabel, normalizeCreators, toggleCreator } from "@/lib/todoCreators";
 
@@ -35,11 +36,12 @@ export function CreatorMultiPicker({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const ligne = useDansLigne();
   const picked = normalizeCreators(value);
   const pickedKeys = new Set(picked.map((n) => n.toLocaleLowerCase("fr")));
   const photoOf = new Map(creators.map((c) => [c.name, c.photo_url ?? null]));
   const label = picked.length ? creatorsLabel(picked) : agencyLabel ?? placeholder;
-  const row = "flex w-full items-center gap-2.5 rounded-[14px] px-2.5 py-2 text-left text-[13px] outline-none transition-colors hover:bg-rowhover focus-visible:bg-rowhover";
+  const row = "flex w-full items-center gap-2.5 rounded-[20px] px-2.5 py-2 text-left text-[13px] outline-none transition-colors hover:bg-rowhover focus-visible:bg-rowhover";
   const box = (on: boolean) =>
     cn(
       "grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] transition-colors",
@@ -53,14 +55,15 @@ export function CreatorMultiPicker({
           aria-label={ariaLabel}
           className={cn(
             "group inline-flex w-full min-w-0 items-center justify-between gap-2 border border-border bg-surface px-3 text-[13px] text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring",
-            pill ? "rounded-full" : "rounded-[10px]",
+            pill ? "rounded-full" : "rounded-[14px]",
             size === "md" ? "h-[42px]" : "h-9",
             className,
+            ligne && BOUTON_LIGNE,
           )}
         >
-          <span className="flex min-w-0 flex-1 items-center gap-2">
+          <span className={cn("flex min-w-0 flex-1 items-center gap-2", ligne && "justify-end")}>
             {picked.length > 0 && <CreatorStack names={picked} photoOf={(n) => photoOf.get(n)} size="xs" />}
-            <span className={cn("min-w-0 flex-1 truncate text-left", !picked.length && !agencyLabel && "text-muted-foreground")}>{label}</span>
+            <span className={cn("min-w-0 truncate text-left", !ligne && "flex-1", !picked.length && !agencyLabel && "text-muted-foreground")}>{label}</span>
           </span>
           <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted-foreground" aria-hidden>
             <path d="M6 9l6 6 6-6" />
@@ -71,7 +74,7 @@ export function CreatorMultiPicker({
         align="start"
         sideOffset={6}
         collisionPadding={16}
-        className="z-[1300] w-[var(--radix-popover-trigger-width)] min-w-[220px] max-w-[calc(100vw-32px)] max-h-[min(340px,var(--radix-popover-content-available-height))] rounded-[16px] p-1"
+        className="z-[1300] w-[var(--radix-popover-trigger-width)] min-w-[220px] max-w-[calc(100vw-32px)] max-h-[min(340px,var(--radix-popover-content-available-height))] rounded-[20px] p-1"
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         <div role="listbox" aria-multiselectable="true" aria-label={ariaLabel} className="flex flex-col gap-0.5">

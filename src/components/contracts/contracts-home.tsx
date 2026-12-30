@@ -1,3 +1,4 @@
+import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -8,7 +9,6 @@ import { listAppStateKey, useAppState, type AppState } from "@/lib/appState";
 import { CONTRACT_DRAFTS_KEY, lireBrouillons, type ContractDraft } from "../../../supabase/functions/_shared/contractDraft.ts";
 import { useCreators } from "@/lib/useCreators";
 import { printHtml } from "@/lib/printPdf";
-import { myDisplayName } from "@/lib/team";
 import { estContratTest, representationHTML } from "@/lib/representationContract";
 import { toast } from "@/components/ui/toast";
 import { AddMenuButton, Picker } from "@/components/ui/form";
@@ -19,17 +19,16 @@ import { MotionTabs, MotionTabsList, MotionTabsTrigger } from "@/components/ui/m
 import { PhoneDropdown } from "@/components/ui/phone-dropdown";
 import { IosActionSheet, Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
 import { ContractRelanceDialog } from "@/components/contracts/contract-relance";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import {
   CT_TYPES,
   STATUSES,
   STATUS_META,
   TYPE_META,
-  buildCategories,
   buildRows,
   countByStatus,
   filterRows,
   fmtDate,
-  plural,
   rowName,
   sortRows,
   type ContractRow,
@@ -56,9 +55,18 @@ type Hist = { brand: unknown; repr: unknown };
 const rowKey = (r: Pick<ContractRow, "key" | "id">) => `${r.key}:${r.id}`;
 
 const outlineBtn =
-  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-border bg-surface px-4 text-[12.5px] font-medium text-foreground transition-colors hover:bg-rowhover";
+  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover";
 const primaryBtn =
-  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-[12.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90";
+  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90";
+
+/** Colonnes de la liste, communes à l'en-tête et aux lignes : tout tombe au même endroit. */
+const LINE_COLS =
+  "grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,2.2fr)_88px_minmax(0,1fr)_minmax(0,1.4fr)_140px] md:items-center md:gap-4";
+
+/** « léa martin » → « Léa Martin » (les noms sont parfois saisis en minuscules ou en capitales). */
+function nameCase(v: string): string {
+  return v.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase());
+}
 
 const TAB_LABEL: Record<StatusTab, string> = { all: "Tous", signed: "Signés", pending: "Action requise", changes: "Modifs demandées" };
 const SORT_OPTS: { value: SortKey; label: string }[] = [
@@ -135,23 +143,15 @@ export function ContractsHome({
   const [relance, setRelance] = useState<ContractRow | null>(null);
   // Contrat réglé « Contrat test » qu'on marque signé : jamais sans le dire.
   const [testASigner, setTestASigner] = useState<ContractRow | null>(null);
-  const [myName, setMyName] = useState("");
-  useEffect(() => {
-    let alive = true;
-    void myDisplayName().then((n) => alive && setMyName(n === "Agence" ? "" : n));
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   const counts = countByStatus(rows);
   const visible = sortRows(filterRows(rows, { tab, q, creator: fCreator, type: fType }), sort);
-  const categories = buildCategories(rows);
   const photoOf = (name: string) => creators.find((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase())?.photo_url ?? null;
   const activeFilters = (fCreator ? 1 : 0) + (fType ? 1 : 0);
   const creatorOpts = useMemo(() => {
     const names: string[] = [];
     for (const r of rows) {
+      if (r.type === "apporteur") continue; // pas un créateur
       const n = r.creator ?? r.creatorLabel;
       if (n && !names.some((x) => x.toLowerCase() === n.toLowerCase())) names.push(n);
     }
@@ -187,7 +187,7 @@ export function ContractsHome({
     }
     const k = rowKey(r);
     setStatusOver((o) => ({ ...o, [k]: status }));
-    if (await setContractStatus(r.key, r.id, status)) return toast(`${rowName(r)} : ${STATUS_META[status].label.toLowerCase()} ✓`);
+    if (await setContractStatus(r.key, r.id, status)) return toast(`${rowName(r)} : ${STATUS_META[status].label.toLowerCase()}`);
     setStatusOver((o) => {
       const next = { ...o };
       delete next[k];
@@ -209,7 +209,7 @@ export function ContractsHome({
       {active && (
         <PageHeaderRow>
           <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
-            <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full border border-border bg-surface px-3.5 transition-shadow focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 sm:w-64 sm:flex-none">
+            <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-border bg-surface px-3.5 iphone:h-11 transition-shadow focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 sm:w-64 sm:flex-none">
               <Search className="h-4 w-4 shrink-0 text-faint" />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher…" aria-label="Rechercher un contrat (marque, créateur, référence)" className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-faint" />
               {q && (
@@ -234,8 +234,8 @@ export function ContractsHome({
 
       {/* Brouillons préparés par Claude : à ouvrir, vérifier, puis générer */}
       {drafts.length > 0 && (
-        <section className="mb-5 rounded-[22px] bg-surface px-4 py-2 md:rounded-2xl md:border md:border-border sm:px-5" aria-label="Brouillons à relire">
-          <h2 className="pt-1.5 text-[14px] font-semibold text-foreground">Brouillons à relire</h2>
+        <section className="mb-5 rounded-[24px] bg-surface px-4 py-2 md:rounded-2xl md:border md:border-border sm:px-5" aria-label="Brouillons à relire">
+          <h2 className="pt-1.5 text-[14px] font-medium text-foreground">Brouillons à relire</h2>
           <ul className="divide-y divide-border">
             {drafts.map((d) => (
               <li key={d.id} className="flex items-center gap-3 py-2.5">
@@ -263,36 +263,6 @@ export function ContractsHome({
         </section>
       )}
 
-      {/* Bandeau d'accueil : ce qui attend une signature */}
-      {pending > 0 && (
-        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 max-md:hidden sm:px-5">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-wait-soft text-[13px] font-semibold text-wait">{pending}</span>
-          <p className="min-w-0 flex-1 text-[14px] text-foreground">
-            {myName && <span className="font-semibold">Re, {myName} ! </span>}
-            <span className={myName ? "text-muted-foreground" : undefined}>{pending > 1 ? `${pending} contrats attendent une signature.` : "1 contrat attend une signature."}</span>
-          </p>
-          {tab !== "pending" && (
-            <button type="button" onClick={() => setTab("pending")} className="text-[13px] font-medium text-primary underline-offset-4 hover:underline">
-              Voir
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Téléphone : le statut dans un menu déroulant, pas d'onglets qui défilent */}
-      <PhoneDropdown
-        className="md:hidden"
-        label="Statut"
-        value={tab}
-        onChange={(v) => setTab(v as StatusTab)}
-        items={(["all", "signed", "pending", "changes"] as StatusTab[]).map((t) => ({
-          value: t,
-          label: t === "all" ? "Tous les statuts" : TAB_LABEL[t],
-          count: t === "all" ? undefined : counts[t] || undefined,
-          dot: t === "pending" && pending > 0 ? "bg-wait" : undefined,
-        }))}
-      />
-
       {/* Onglets de statut (soulignés) */}
       <div className="relative max-md:hidden">
         <span aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-border" />
@@ -301,24 +271,42 @@ export function ContractsHome({
             {(["all", "signed", "pending", "changes"] as StatusTab[]).map((t) => (
               <MotionTabsTrigger key={t} value={t} indicatorClassName="h-0.5">
                 {TAB_LABEL[t]}
-                {t === "pending" && pending > 0 && <span className="ml-1.5 rounded-full bg-danger/10 px-1.5 py-px text-[11px] font-semibold tabular-nums text-dangertext">{pending}</span>}
+                {t === "pending" && pending > 0 && <span className="ml-1.5 text-[12px] tabular-nums text-muted-foreground">{pending}</span>}
               </MotionTabsTrigger>
             ))}
           </MotionTabsList>
         </MotionTabs>
       </div>
 
-      {/* ── Catégories ── */}
-      <section className="mt-6">
+      {/* ── Tes contrats ── */}
+      <section className="-mt-4 md:mt-8">
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <h2 className="mr-auto text-[16px] font-semibold text-foreground">Catégories</h2>
-          <button type="button" onClick={() => setFilterOpen((o) => !o)} aria-expanded={filterOpen} className={cn(outlineBtn, "h-8 px-3", activeFilters > 0 && "border-foreground")}>
-            <ListFilter className="h-3.5 w-3.5" /> Filtrer
-            {activeFilters > 0 && <span className="rounded-full bg-foreground px-1.5 text-[11px] font-semibold tabular-nums text-background">{activeFilters}</span>}
-          </button>
+          <h2 className="text-[16px] font-medium text-foreground">Tes contrats</h2>
+          <span className="text-[12.5px] tabular-nums text-muted-foreground">{visible.length}</span>
+          <div className="ml-auto flex items-center gap-2">
+            {/* Téléphone : le statut à côté des filtres, sur la même ligne que le titre. */}
+            <PhoneDropdown
+              className="md:hidden"
+              label="Statut"
+              value={tab}
+              onChange={(v) => setTab(v as StatusTab)}
+              items={(["all", "signed", "pending", "changes"] as StatusTab[]).map((t) => ({
+                value: t,
+                label: t === "all" ? "Tous" : TAB_LABEL[t],
+                count: t === "all" ? undefined : counts[t] || undefined,
+                dot: t === "pending" && pending > 0 ? "bg-wait" : undefined,
+              }))}
+            />
+            <button type="button" onClick={() => setFilterOpen((o) => !o)} aria-expanded={filterOpen} className={cn(outlineBtn, "h-8 px-3", activeFilters > 0 && "border-foreground")}>
+              <ListFilter className="h-3.5 w-3.5" /> Filtres
+              {activeFilters > 0 && <span className="text-[12px] tabular-nums text-muted-foreground">{activeFilters}</span>}
+            </button>
+            <Picker size="sm" className="w-36 max-md:hidden" ariaLabel="Trier par" value={sort} onChange={(v) => setSort(v as SortKey)} options={SORT_OPTS} />
+          </div>
         </div>
         {filterOpen && (
           <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface p-3">
+            <Picker size="sm" className="w-full md:hidden" ariaLabel="Trier par" value={sort} onChange={(v) => setSort(v as SortKey)} options={SORT_OPTS} />
             <Picker
               size="sm"
               className="w-full sm:w-56"
@@ -342,96 +330,25 @@ export function ContractsHome({
             )}
           </div>
         )}
-        <div className="grid grid-cols-1 gap-2 rounded-2xl bg-panel p-2 sm:grid-cols-3 sm:gap-3 sm:p-3">
-          {categories.map((c) => {
-            const on = fType === c.type;
-            const shown = c.creators.slice(0, 3);
-            return (
-              <div
-                key={c.type}
-                role="button"
-                tabIndex={0}
-                aria-pressed={on}
-                onClick={() => setFType(on ? "" : c.type)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setFType(on ? "" : c.type);
-                  }
-                }}
-                className={cn(
-                  "flex min-w-0 cursor-pointer flex-col rounded-2xl border bg-card p-4 text-left transition-colors hover:border-foreground/30 sm:p-5",
-                  on ? "border-foreground" : "border-border",
-                )}
-              >
-                <div className="flex items-start gap-2.5">
-                  <span className={cn("mt-2 h-2.5 w-2.5 shrink-0 rounded-full", TYPE_META[c.type].dot)} />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[18px] font-semibold leading-snug text-foreground">{TYPE_META[c.type].label}</div>
-                    <div className="mt-1 text-[13px] text-muted-foreground">{c.count ? plural(c.count, "document", "documents") : "Aucun document"}</div>
-                  </div>
-                  <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                    <ActionMenu
-                      buttonClassName="h-8 w-8"
-                      items={[
-                        { key: "new", label: `Nouveau contrat ${TYPE_META[c.type].label}`, icon: FileText, onClick: () => onNew(c.type) },
-                        { key: "only", label: on ? "Voir tous les types" : "Voir seulement ce type", icon: ListFilter, onClick: () => setFType(on ? "" : c.type) },
-                      ]}
-                    />
-                  </div>
-                </div>
-                <div className="mt-5 flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1.5 text-[12px] text-muted-foreground">
-                  {c.creators.length > 0 ? (
-                    <>
-                      <span>Partagé avec</span>
-                      <span className="flex -space-x-1.5">
-                        {shown.map((n) => (
-                          <CreatorAvatar key={n} name={n} photoUrl={photoOf(n)} className="h-7 w-7 rounded-full border-2 border-card text-[10px]" />
-                        ))}
-                        {c.creators.length > shown.length && (
-                          <span className="grid h-7 min-w-7 place-items-center rounded-full border-2 border-card bg-muted px-1 text-[10px] font-semibold text-muted-foreground">+{c.creators.length - shown.length}</span>
-                        )}
-                      </span>
-                      {c.brands.length > 0 && <span className="text-foreground">+{plural(c.brands.length, "marque", "marques")}</span>}
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onNew(c.type);
-                      }}
-                      className="font-medium text-primary hover:underline"
-                    >
-                      Créer le premier
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
 
-      {/* ── Tes contrats ── */}
-      <section className="mt-8">
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <h2 className="text-[16px] font-semibold text-foreground">Tes contrats</h2>
-          <span className="text-[12.5px] tabular-nums text-muted-foreground">{visible.length}</span>
-          <div className="ml-auto flex items-center gap-2">
-            <span className="text-[12.5px] text-muted-foreground max-sm:hidden">Trier par</span>
-            <Picker size="sm" className="w-40" ariaLabel="Trier par" value={sort} onChange={(v) => setSort(v as SortKey)} options={SORT_OPTS} />
-          </div>
-        </div>
-        <div className="space-y-2 rounded-2xl bg-panel p-2 sm:p-3">
+        <div className="overflow-hidden rounded-[20px] border border-border bg-card">
           {loading && !data ? (
-            <div className="rounded-xl border border-border bg-card px-5 py-10 text-center text-[13px] text-faint">Chargement des contrats…</div>
+            <div className="px-5 py-10 text-center text-[13px] text-faint">Chargement des contrats…</div>
           ) : visible.length === 0 ? (
-            <div className="rounded-xl border border-border bg-card px-5 py-10 text-center text-[13px] text-muted-foreground">
-              {rows.length === 0 ? "Aucun contrat enregistré pour l'instant. Crée le premier avec « Nouveau contrat »." : "Aucun contrat ne correspond à ces critères."}
+            <div className="px-5 py-10 text-center text-[13px] text-muted-foreground">
+              {rows.length === 0 ? "Aucun contrat" : "Aucun résultat"}
             </div>
           ) : (
-            visible.map((r) => (
+            <div role="table" aria-label="Tes contrats">
+              <div role="row" className={cn(LINE_COLS, "border-b border-border px-5 py-2.5 text-[12px] text-muted-foreground max-md:hidden")}>
+                <span role="columnheader">Contrat</span>
+                <span role="columnheader">Créé le</span>
+                <span role="columnheader">Créateur ou apporteur</span>
+                <span role="columnheader">Statut</span>
+                <span role="columnheader" className="sr-only">Actions</span>
+              </div>
+              <div className="divide-y divide-border">
+            {visible.map((r) => (
               <ContractLine
                 key={rowKey(r)}
                 row={r}
@@ -442,22 +359,24 @@ export function ContractsHome({
                 onStatus={(s) => void changeStatus(r, s)}
                 onDelete={() => void remove(r)}
               />
-            ))
+            ))}
+              </div>
+            </div>
           )}
         </div>
       </section>
 
       {preview && (
-        <Overlay className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-sm sm:p-6" onClose={() => setPreview(null)} label={preview.title}>
-          <div className="my-2 w-full max-w-3xl rounded-2xl border border-border bg-card shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <Overlay className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:p-6" onClose={() => setPreview(null)} label={preview.title}>
+          <div className="my-2 w-full max-w-3xl rounded-2xl border border-border bg-card shadow-lg" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3.5">
-              <div className="truncate text-sm font-semibold text-foreground">{preview.title}</div>
+              <div className="truncate text-sm font-medium text-foreground">{preview.title}</div>
               <button type="button" onClick={() => setPreview(null)} aria-label="Fermer" className="grid h-8 w-8 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground">
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="px-5 py-4">
-              <iframe title={preview.title} srcDoc={preview.html} sandbox="allow-same-origin" className="h-[70vh] w-full rounded-lg border border-border bg-white" />
+              <FeuilleA4 title={preview.title} html={preview.html} className="h-[70vh] rounded-lg border border-border" />
             </div>
             <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3.5">
               <button type="button" className={outlineBtn} onClick={() => setPreview(null)}>Fermer</button>
@@ -468,7 +387,13 @@ export function ContractsHome({
           </div>
         </Overlay>
       )}
-      {relance && <ContractRelanceDialog row={relance} onClose={() => setRelance(null)} />}
+      {relance && (
+        <ContractRelanceDialog
+          row={relance}
+          email={relance.type === "apporteur" ? String((rawById.get(rowKey(relance))?.form as Record<string, unknown> | undefined)?.apporteurEmail ?? "") : undefined}
+          onClose={() => setRelance(null)}
+        />
+      )}
       {testASigner && (
         <ConfirmDialog
           title="Contrat réglé en « Contrat test »"
@@ -506,45 +431,43 @@ function ContractLine({
 }) {
   const main =
     row.status === "pending" ? (
-      <button type="button" onClick={onRelance} className={primaryBtn}>
-        <Send className="h-3.5 w-3.5" /> Relancer
+      <button type="button" onClick={onRelance} className={outlineBtn}>
+        <Send className="h-3.5 w-3.5 max-md:hidden" /> Relancer
       </button>
     ) : row.status === "changes" ? (
       <button type="button" onClick={onEdit} className={outlineBtn}>
-        <PenLine className="h-3.5 w-3.5" /> Modifier
+        <PenLine className="h-3.5 w-3.5 max-md:hidden" /> Modifier
       </button>
     ) : (
       <button type="button" onClick={onView} className={outlineBtn}>
-        <Eye className="h-3.5 w-3.5" /> Voir
+        <Eye className="h-3.5 w-3.5 max-md:hidden" /> Voir
       </button>
     );
   return (
-    <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-card px-4 py-3.5 md:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_auto] md:items-center md:gap-4 md:px-5">
-      <div className="flex min-w-0 items-center gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-border bg-surface text-foreground">
-          <FileText className="h-4 w-4" />
-        </span>
-        <div className="min-w-0">
-          <div className="truncate text-[14px] font-semibold text-foreground">{rowName(row)}</div>
-          <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
-            <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", TYPE_META[row.type].dot)} />
-            <span className="truncate tabular-nums">{[TYPE_META[row.type].label, row.ref].filter(Boolean).join(" · ")}</span>
-          </div>
+    <div role="row" className={cn(LINE_COLS, "px-4 py-3 transition-colors hover:bg-rowhover/60 md:px-5")}>
+      {/* Téléphone : le titre nomme déjà le créateur, la date suit la référence, et un appui ouvre le contrat. */}
+      <div role="cell" className="min-w-0 max-md:cursor-pointer" onClick={() => window.matchMedia("(max-width: 767px)").matches && onView()}>
+        <div className="truncate text-[14px] font-medium text-foreground">{rowName(row)}</div>
+        <div className="mt-0.5 truncate text-[12px] tabular-nums text-muted-foreground">
+          <span className="max-md:hidden">{[TYPE_META[row.type].label, row.ref].filter(Boolean).join(" · ")}</span>
+          <span className="md:hidden">{[TYPE_META[row.type].label, fmtDate(row.ts)].filter(Boolean).join(" · ")}</span>
         </div>
       </div>
-      {/* Téléphone : les trois infos côte à côte sous le titre */}
-      <div className="grid grid-cols-3 gap-3 md:contents">
+      <div className="hidden md:contents">
         <Cell label="Créé le">
-          <span className="text-[13px] font-medium tabular-nums text-foreground">{fmtDate(row.ts)}</span>
+          <span className="text-[13px] tabular-nums text-foreground">{fmtDate(row.ts)}</span>
         </Cell>
-        <Cell label="Créateur">
-          <span className="block truncate text-[12px] font-semibold uppercase tracking-[0.04em] text-foreground">{row.creatorLabel}</span>
+        <Cell label={row.type === "apporteur" ? "Apporteur" : "Créateur"}>
+          <span className="block truncate text-[13px] text-foreground">{nameCase(row.creatorLabel)}</span>
         </Cell>
         <Cell label="Statut">
           <StatusButton value={row.status} onChange={onStatus} />
         </Cell>
       </div>
-      <div className="flex items-center justify-end gap-1.5">
+      <div role="cell" className="flex items-center justify-end gap-1">
+        <div className="min-w-0 flex-1 md:hidden">
+          <StatusButton value={row.status} onChange={onStatus} />
+        </div>
         {main}
         <ActionMenu
           items={[
@@ -571,10 +494,10 @@ function ContractLine({
   );
 }
 
-function Cell({ label, children }: { label: string; children: ReactNode }) {
+function Cell({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
-    <div className="min-w-0">
-      <div className="mb-0.5 text-[11.5px] text-muted-foreground">{label}</div>
+    <div role="cell" className={cn("min-w-0", className)}>
+      <div className="mb-0.5 text-[12px] text-muted-foreground md:hidden"><TitreChamp lecture>{label}</TitreChamp></div>
       {children}
     </div>
   );
@@ -601,7 +524,7 @@ function StatusButton({ value, onChange }: { value: ContractStatus; onChange: (s
         aria-expanded={!!rect}
         title="Changer le statut"
         onClick={() => setRect(rect ? null : (btn.current?.getBoundingClientRect() ?? null))}
-        className={cn("-mx-1.5 flex max-w-full items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[13px] font-semibold transition-colors hover:bg-rowhover", meta.text)}
+        className={cn("-mx-1.5 flex max-w-full items-center gap-2 rounded-md px-1.5 py-0.5 text-[13px] text-foreground transition-colors hover:bg-rowhover")}
       >
         <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", meta.dot)} />
         <span className="truncate">{meta.label}</span>

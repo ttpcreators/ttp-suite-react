@@ -1,12 +1,16 @@
+import { contexte, programmer } from "@/lib/programmer";
+import { RetourFiche } from "@/components/mobile/retour-fiche";
+import { estMiseEnPageIphone } from "@/lib/appNative";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
-import { TtpClock, TtpContacts, TtpGains, TtpNote, TtpPackage, TtpTrophy } from "@/components/icons/ttp-icons";
+import { TtpPlanning, TtpClock, TtpContacts, TtpGains, TtpNote, TtpPackage, TtpTrophy } from "@/components/icons/ttp-icons";
 import { supabase } from "@/lib/supabase";
+import { insecable } from "@/lib/typo";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import { Spin } from "@/components/ui/loader";
 import { useSearch, matchQuery } from "@/lib/search";
 import { cn, titleCase } from "@/lib/utils";
-import { Pencil, Trash2, X, UserRound, XCircle, Archive, CircleDot, Check, ListChecks, ChevronDown, ChevronLeft, RotateCcw, LayoutGrid, List as ListIcon, PanelsTopLeft, RefreshCw, Heart, MessageCircle, ExternalLink } from "@/components/icons";
+import { Pencil, Trash2, X, UserRound, XCircle, Archive, CircleDot, Check, ListChecks, ChevronDown, ChevronLeft, RotateCcw, LayoutGrid, List as ListIcon, PanelsTopLeft, RefreshCw, Heart, MessageCircle, ExternalLink, Columns3 } from "@/components/icons";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { FilterPanel, type FilterGroup } from "@/components/ui/filter-panel";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
@@ -15,7 +19,7 @@ import { brandDomainFrom, brandInitials, siteDomain } from "@/lib/mailAvatar";
 import { getAppState, mergeAppStateKey, useAppState, type AppState } from "@/lib/appState";
 import { ListeAccueil, PhraseAccueil } from "@/components/creator-accueil";
 import { CarteAction, EtapesCollab, FenetreBrief, FenetreConcept, FenetreRelance, LigneCollabAction } from "@/components/collab-action";
-import { actionCollab, CHEZ_LABEL, contenusDeLaCollab, factureDeLaCollab, mailContenu, phraseCollabs, rangerCollabs, type ActionCollab, type RelanceMotif } from "@/lib/collabAction";
+import { actionCollab, CHEZ_LABEL, contenusDeLaCollab, depuis, factureDeLaCollab, mailContenu, phraseCollabs, rangerCollabs, type ActionCollab, type RelanceMotif } from "@/lib/collabAction";
 import { cocherTacheEtape, liensDuContenu, useFaitsCollabs, type BriefCollab, type FactureCollab } from "@/lib/collabActionDb";
 import { briefForCollab } from "@/lib/briefConcept";
 import { reachConceptStep, validateConcept } from "@/lib/briefConceptDb";
@@ -34,16 +38,18 @@ import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
 import { toastTrashed } from "@/lib/trashUndo";
-import { AddButton, InlineForm, TextField, AutoGrowTextField, Picker } from "@/components/ui/form";
+import { InlineForm, TextField, AutoGrowTextField, Picker, Field } from "@/components/ui/form";
+import { useIosPhone } from "@/components/mobile/ios-sheet";
+import { Groupe } from "@/components/ui/feuille-contexte";
 import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { useCreators } from "@/lib/useCreators";
 import { useLiveKey } from "@/lib/useLive";
 import { fmtDayAny } from "@/lib/dates";
 import { getCache, setCache } from "@/lib/viewCache";
-import { STEPS, STEP_COUNT, PHASES, PAYOUT_STEP, stepDef, phaseOf, isDone, isInProgress, payoutNotedSince, type PhaseKey } from "@/lib/collabs";
-import { PageHeaderRow } from "@/components/ui/page-header";
-import { FolderTabs, type FolderTabItem } from "@/components/ui/folder-tabs";
+import { STEPS, STEP_COUNT, PHASES, PAYOUT_STEP, ETAPES_REFONTE, etapeRefonte, stepDef, phaseOf, isDone, isInProgress, payoutNotedSince, type EtapeRefonte, type PhaseKey } from "@/lib/collabs";
+import { ETAPE_BG } from "@/components/accueil-blocs";
+import { EnTeteSurPlace, PageHeaderRow } from "@/components/ui/page-header";
 import { COLLAB_TABS, normalizeCollabTab, type CollabTab } from "@/lib/collabTabs";
 import { Gifting } from "@/views/Gifting";
 import { Prospection } from "@/views/Prospection";
@@ -60,6 +66,10 @@ import { useBlockedCreators } from "@/lib/useExclusivites";
 import { CollabLinkedPanel, useCollabAutoTasks } from "@/components/collab-links";
 import { CollabExcluPanel } from "@/components/exclu-alert";
 import { CollabCreatorPanel } from "@/components/collab-creator";
+import { CollabContenus } from "@/components/collab-contenus";
+import { noterContenusTransmis } from "@/lib/contenusRecusDb";
+import type { DocDepot } from "@/lib/contenusRecus";
+import { FilDossier } from "@/components/fil-dossier";
 import { CachetField } from "@/components/cachet-field";
 import { CollabConformite } from "@/components/collab-conformite";
 import { prochaineAction, QUI_LABEL } from "@/lib/collabQui";
@@ -70,12 +80,14 @@ import { createStepTask } from "@/lib/collabLinksDb";
 import { autoCollabSignee } from "@/lib/collabAutoDb";
 import { lireCollabPrefill } from "@/lib/quotes";
 import { gagneeHorsBilan } from "@/lib/collabAuto";
-import { autoTaskFor, cachetAmount, cachetCurrency, stepTaskTexts } from "@/lib/collabLinks";
+import { autoTaskFor, cachetAmount, cachetCurrency, cachetText, stepTaskTexts } from "@/lib/collabLinks";
 import { dealKind } from "@/lib/dealKind";
 import { DealBadge } from "@/components/ui/deal-badge";
 import { putInvoicePrefill } from "@/lib/invoicePrefill";
-import { useIsWide } from "@/lib/iosUi";
+import { useIsPhone, useIsWide } from "@/lib/iosUi";
 import { haptic } from "@/lib/haptics";
+import { LoadingBar, LoadingBoard, LoadingPhrase, LoadingRows, LoadingToolbar } from "@/components/ui/loading";
+import { EmptyState } from "@/components/ui/empty-state";
 
 /** Chargée au premier mail : la page reste légère. */
 const NewMailDialog = lazy(() => import("@/components/mail-tools").then((m) => ({ default: m.NewMailDialog })));
@@ -135,6 +147,7 @@ function daysSince(iso?: string | null): number | null {
 }
 
 export function Collabs() {
+  const iosPhone = useIosPhone();
   const [rows, setRows] = useState<Row[] | null>(() => getCache<Row[]>("collabs"));
   const [steps, setSteps] = useState<Record<string, StepRow[]>>({});
   const [missing, setMissing] = useState(false); // table pas encore créée (migration à lancer)
@@ -183,12 +196,19 @@ export function Collabs() {
   const [statusFilter, setStatusFilter] = useStickyState<string>("collabs:statut", ["__all__", ...STATUS_OPTS.map((o) => o.value)], "active");
   const [creatorFilter, setCreatorFilter] = useState<string>("");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  // Affichage : détail (liste par phase + fiche à droite, par défaut), cartes ou liste.
-  // Retenu sur l'appareil.
-  const [layout, changeLayout] = useStickyState("collabs:vue", ["detail", "cards", "list"] as const, "detail");
+  // Affichage : par étape (tableau en 5 colonnes sur ordinateur, liste par étape sur
+  // téléphone, par défaut depuis la refonte du 21/12/2026), détail (liste + fiche à droite),
+  // cartes ou liste. Retenu sur l'appareil (nouvelle clé : chacun retrouve une première fois « Par étape »).
+  const [layout, setLayout] = useStickyState("collabs:vue-refonte", ["board", "detail", "cards", "list"] as const, "board");
   // Classeur : Payées (les collabs) · Gifting · Négociations (src/lib/collabTabs.ts).
   const [onglet, setOnglet] = useStickyState<CollabTab>("collabs:onglet", COLLAB_TABS, "payees");
-  useIntent("collabs:tab", (t) => setOnglet(normalizeCollabTab(t)));
+  // « gifting@<id> » : l'onglet, puis la fiche de ce cadeau (ou de cette négociation).
+  useIntent("collabs:tab", (t) => {
+    const [nom, id] = (t ?? "").split("@");
+    const choisi = normalizeCollabTab(nom);
+    setOnglet(choisi);
+    if (id && choisi !== "payees") requestIntent(choisi === "gifting" ? "gift:voir" : "prospect:voir", id);
+  });
   // Collab ouverte dans l'affichage détail (retenue sur l'appareil) ; sur petit écran,
   // la fiche s'ouvre à la place de la liste.
   const [selId, setSelId] = useState<string | null>(() => {
@@ -200,6 +220,16 @@ export function Collabs() {
   });
   const [phoneDetail, setPhoneDetail] = useState(false);
   const wide = useIsWide();
+  const phone = useIsPhone();
+  // Téléphone : le « + » monte dans la barre de titre (comme sur l'Accueil).
+  const telephone = useIsPhone();
+  // Le mois en cours, sous le titre (« 12 collabs actives · décembre »).
+  const [mois] = useState(() => new Date().toLocaleDateString("fr-FR", { month: "long" }));
+  // Changer d'affichage referme la fiche ouverte (sinon « Par étape » s'ouvrirait sur elle).
+  const changeLayout = (v: typeof layout) => {
+    setPhoneDetail(false);
+    setLayout(v);
+  };
   const pick = (id: string) => {
     setSelId(id);
     setPhoneDetail(true);
@@ -216,7 +246,8 @@ export function Collabs() {
   useIntent("collab:open", (id) => {
     if (!id) return;
     setOnglet("payees");
-    changeLayout("detail");
+    // « Par étape » garde son affichage : la fiche s'ouvre à la place du tableau.
+    if (layout !== "board") changeLayout("detail");
     if (statusFilter !== "__all__" && statusFilter !== "active") setStatusFilter("active");
     setPhaseFilter("__all__");
     setCreatorFilter("");
@@ -385,7 +416,7 @@ export function Collabs() {
           </div>
         ) : (
           <div className="mt-1 text-[11px] text-faint">
-            {ig?.why ? igWhyText(ig.why) : ig?.at ? "Rien de publié qui cite la marque pour l'instant." : "Vérifié chaque nuit : posts et reels qui citent la marque (@, # ou nom). Les stories ne sont pas visibles."}
+            {ig?.why ? igWhyText(ig.why) : ig?.at ? "Rien de publié qui cite la marque pour l'instant." : "Vérifié chaque nuit, sauf les stories."}
           </div>
         )}
       </div>
@@ -406,13 +437,13 @@ export function Collabs() {
           email={email}
           brand={row.brand}
           brandDomain={siteOf(row.brand) || brandDomainFrom(brandContacts, row.brand)}
-          className={size === "lg" ? "h-14 w-14 rounded-[16px]" : "h-9 w-9 rounded-[11px]"}
-          // Pas de logo trouvé : monogramme encre, comme un logo de marque (« PI », « OA »).
+          className={size === "lg" ? "h-14 w-14 rounded-[20px]" : "h-9 w-9 rounded-[11px]"}
+          // Pas de logo trouvé : monogramme gris clair (plus de carré noir plein) (« PI », « OA »).
           fallback={brandInitials(row.brand)}
           fallbackClassName={cn(
-            "font-semibold tracking-[-0.02em]",
+            "font-medium tracking-[-0.02em]",
             size === "lg" ? "text-[20px]" : "text-[12.5px]",
-            onAccent ? "bg-primary-foreground text-primary" : "bg-foreground text-background",
+            onAccent ? "bg-primary-foreground text-primary" : size === "lg" ? "bg-surface text-foreground ring-1 ring-inset ring-border" : "bg-field text-foreground",
           )}
         />
         {row.creator && (
@@ -421,7 +452,7 @@ export function Collabs() {
             photoUrl={photoOf(row.creator)}
             className={cn(
               "absolute rounded-full ring-2",
-              size === "lg" ? "-bottom-1.5 -right-1.5 h-7 w-7 text-[10px]" : "-bottom-1.5 -right-1.5 h-[18px] w-[18px] text-[8px]",
+              size === "lg" ? "-bottom-1 -right-1 h-6 w-6 text-[10px]" : "-bottom-1.5 -right-1.5 h-[18px] w-[18px] text-[8px]",
               onAccent ? "ring-primary" : "ring-surface",
             )}
           />
@@ -642,14 +673,15 @@ export function Collabs() {
       payeeAuCreateur: cashModeFor(row.id, row.creator, cashModes ?? {}, {}) === "createur",
     });
   const [fenetre, setFenetre] = useState<{ genre: "brief" | "concept"; id: string; brief: BriefCollab } | { genre: "relance"; id: string; motif: RelanceMotif | "reponse" } | null>(null);
-  const [mail, setMail] = useState<{ id: string; prefill: MailPrefill } | null>(null);
+  // `contenus` : dépôts du mail « Envoyer à la marque » (Contenus reçus), notés transmis une fois le mail parti.
+  const [mail, setMail] = useState<{ id: string; prefill: MailPrefill; contenus?: string[] } | null>(null);
   const [mailCharge, setMailCharge] = useState(false);
   const [occupee, setOccupee] = useState<string | null>(null);
   const aller = (vue: string) => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: vue }));
 
   const envoyerBrief = async (row: Row): Promise<boolean> => {
     if (row.step < 2 && !(await setStep(row, 2))) return false;
-    if (row.creator) notifyCreator("brief", row.creator, row.brand);
+    if (row.creator) notifyCreator("brief", row.creator, row.brand, row.id);
     return true;
   };
   const validerConcept = async (row: Row, brief: BriefCollab): Promise<boolean> => {
@@ -668,16 +700,17 @@ export function Collabs() {
     setSteps((m) => ({ ...m, [row.id]: [...(m[row.id] ?? []), { collab_id: row.id, step: n, reached_at: new Date().toISOString() }] }));
   };
   // Contenu reçu : le mail pour la marque s'ouvre, à relire. La collab avance une fois le mail parti.
-  const preparerMailContenu = async (row: Row) => {
+  const preparerMailContenu = async (row: Row, depots?: DocDepot[]) => {
     setOccupee(row.id);
-    const r = await liensDuContenu(contenusDe(row)).catch(() => null);
+    const choisis = depots ?? contenusDe(row);
+    const r = await liensDuContenu(choisis).catch(() => null);
     setOccupee(null);
     if (!r) return toast("Contenu indisponible, réessaie");
     const contact = findBrandContact(brandContacts, row.brand);
     const to = emailValide(row.contact) ? String(row.contact).trim() : contact?.email?.trim() ?? "";
     if (r.parMail) toast("Contenu reçu par mail : joins-le avant d'envoyer");
     setMailCharge(true);
-    setMail({ id: row.id, prefill: { key: `collab-contenu:${row.id}`, to, ...mailContenu(row, r.liens, contact?.first_name) } });
+    setMail({ id: row.id, contenus: choisis.map((d) => d.id), prefill: { key: `collab-contenu:${row.id}`, to, ...mailContenu(row, r.liens, contact?.first_name) } });
   };
   const relancerPaiement = async (iv: FactureCollab) => {
     const st = await getAppState().catch(() => ({}) as AppState);
@@ -726,6 +759,11 @@ export function Collabs() {
         // Produits offerts : pas de tâche « Relancer pour le paiement » ni « Reverser » à laisser traîner.
         return void setStep(row, row.step + 1, { faite: row.step < 9 && dealKind(row.cachet) === "gifting" });
     }
+  };
+  /** Toute l'histoire de la marque (components/fiche-marque.tsx). */
+  const voirMarque = (brand: string) => {
+    requestIntent("contacts:marque", brand);
+    aller("contacts");
   };
   const modifierBrief = (id: string) => {
     setFenetre(null);
@@ -787,6 +825,13 @@ export function Collabs() {
     <ActionMenu
       items={[
         { key: "edit", label: "Modifier", icon: Pencil, onClick: () => startEdit(row) },
+        { key: "rdv", label: "Planifier", icon: TtpPlanning, onClick: () => programmer({
+          title: `Point ${row.brand}`,
+          who: row.creator ?? undefined,
+          collabId: row.id,
+          description: contexte(["Collab", [row.brand, row.title].filter(Boolean).join(", ")], ["Livrables", row.deliverables], ["Étape", `${row.step} sur ${STEP_COUNT}`], ["Contact marque", row.contact], ["Note", row.note]),
+        }) },
+        { key: "marque", label: "Voir la marque", icon: TtpContacts, onClick: () => voirMarque(row.brand) },
         ...(row.status !== "active" ? [{ key: "reopen", label: "Remettre en cours", icon: RotateCcw, onClick: () => setStatus(row, "active") }] : []),
         { key: "won", label: "Marquer gagnée", icon: TtpTrophy, onClick: () => setStatus(row, "gagnee"),
           // Avant la dernière étape, « gagnée » se confirme (la dernière étape le fait d'elle-même).
@@ -905,8 +950,27 @@ export function Collabs() {
   // ── carte d'une collab ──
   const renderCard = (row: Row): ReactElement => {
     if (editId === row.id) {
+      const champs = (
+        <>
+          <Groupe>
+            <TextField label="Marque" value={eBrand} onChange={setEBrand} placeholder="Nom" />
+            <CreatorPickerField label="Créateur" value={eCreator} onChange={setECreator} creators={creators} blocked={blockedEdit} />
+            <TextField label="Campagne" value={eTitle} onChange={setETitle} placeholder="Été 2027" />
+            <TextField label="Contact" value={eContact} onChange={setEContact} placeholder="Prénom Nom" />
+          </Groupe>
+          <Groupe>
+            <TextField label="Livrables" value={eDeliverables} onChange={setEDeliverables} placeholder="3 posts, 1 reel" />
+            <CachetField value={eCachet} onChange={setECachet} onInvalid={setECachetBad} />
+          </Groupe>
+          <Groupe note="Il sert à trouver son logo.">
+            <TextField label="Site de la marque" value={eSite} onChange={setESite} placeholder="marque.fr" keyboard="url" />
+          </Groupe>
+          <AutoGrowTextField label="Note" value={eNote} onChange={setENote} placeholder="Contexte, angle, points d'attention…" mentions={creators} />
+        </>
+      );
+      if (iosPhone) return <InlineForm key={row.id} open title="Modifier la collab" submitLabel="Enregistrer" onClose={() => setEditId(null)} onSubmit={() => saveEdit(row.id)}>{champs}</InlineForm>;
       return (
-        <div key={row.id} className="flex flex-col rounded-[22px] bg-card p-4">
+        <div key={row.id} className="flex flex-col rounded-[24px] bg-card p-4">
           <div className="mb-3 flex items-center justify-between">
             <div className="text-sm font-semibold">Modifier</div>
             <button type="button" onClick={() => setEditId(null)} className="text-faint hover:text-foreground" title="Annuler">
@@ -914,14 +978,7 @@ export function Collabs() {
             </button>
           </div>
           <div className="flex flex-col gap-3">
-            <TextField label="Marque" value={eBrand} onChange={setEBrand} />
-            <CreatorPickerField label="Créateur" value={eCreator} onChange={setECreator} creators={creators} blocked={blockedEdit} />
-            <TextField label="Libellé de la collab" value={eTitle} onChange={setETitle} placeholder="ex Campagne été" />
-            <TextField label="Contact marque" value={eContact} onChange={setEContact} />
-            <TextField label="Livrables" value={eDeliverables} onChange={setEDeliverables} placeholder="ex 3 posts · 1 reel" />
-            <CachetField value={eCachet} onChange={setECachet} onInvalid={setECachetBad} />
-            <TextField label="Site de la marque (pour son logo)" value={eSite} onChange={setESite} placeholder="ex. seoni.fr" keyboard="url" />
-            <AutoGrowTextField label="Note" value={eNote} onChange={setENote} placeholder="Contexte, angle, points d'attention…" mentions={creators} />
+            {champs}
             <button
               type="button"
               onClick={() => saveEdit(row.id)}
@@ -942,7 +999,7 @@ export function Collabs() {
 
     return (
       <SwipeRow key={row.id} className="rounded-2xl" actions={[{ key: "archive", label: "Archiver", icon: Archive, tone: "gray", onClick: () => void setStatus(row, "archivee") }, { key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void del(row) }]}>
-        <div className="flex flex-col rounded-[22px] bg-card p-4 transition-colors hover:bg-rowhover">
+        <div className="flex flex-col rounded-[24px] bg-card p-4 transition-colors hover:bg-rowhover">
           {/* En-tête : logo + marque + menu */}
           <div className="flex items-start justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -1029,7 +1086,7 @@ export function Collabs() {
                 <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
                   <TtpGains className="h-3 w-3" /> Cachet
                 </div>
-                <div className="mt-1 truncate text-[12px] font-medium text-foreground">{row.cachet || "—"}</div>
+                <div className="mt-1 truncate text-[12px] font-medium text-foreground">{cachetText(row.cachet) || "—"}</div>
               </div>
             </div>
           )}
@@ -1068,7 +1125,7 @@ export function Collabs() {
                 <div className="min-w-0">
                 <h2 className="truncate text-[14px] font-semibold tracking-tight text-foreground">{row.brand}</h2>
                 <p className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <span className="truncate">{[row.title, row.cachet].filter(Boolean).join(" · ") || "Collab"}</span>
+                  <span className="truncate">{[row.title, cachetText(row.cachet)].filter(Boolean).join(" · ") || "Collab"}</span>
                   <DealBadge kind={dealKind(row.cachet)} />
                 </p>
               </div>
@@ -1179,28 +1236,206 @@ export function Collabs() {
     );
   };
 
+  // ── affichage « Par étape » (refonte du 21/12/2026) : les 5 grandes étapes, dans l'ordre
+  // du travail de l'agence. Ordinateur : un tableau en colonnes ; téléphone : une liste par
+  // étape. Une carte ouvre la fiche, où l'on règle l'étape précise (les 11 étapes).
+  /** Tuile de la marque : son logo s'il est trouvé, sinon ses initiales sur fond encre. */
+  const brandTile = (row: Row, className: string, fallbackClassName: string) => {
+    const key = row.brand.trim().toLowerCase();
+    const email = brandContacts.find((c) => (c.brand ?? "").trim().toLowerCase() === key && c.email)?.email ?? null;
+    return (
+      <MailAvatar
+        name={row.brand}
+        email={email}
+        brand={row.brand}
+        brandDomain={siteOf(row.brand) || brandDomainFrom(brandContacts, row.brand)}
+        className={cn("shrink-0", className)}
+        fallback={brandInitials(row.brand)}
+        fallbackClassName={cn("bg-foreground font-medium text-background iphone:bg-field iphone:text-muted-foreground", fallbackClassName)}
+      />
+    );
+  };
+  /** Piste des 5 grandes étapes, colorée jusqu'à l'étape de la collab. */
+  const trackFor = (row: Row) => {
+    const e = etapeRefonte(row.step);
+    const at = ETAPES_REFONTE.findIndex((x) => x.key === e);
+    const lbl = `Étape ${row.step} sur ${STEP_COUNT} : ${stepDef(row.step).label}`;
+    return (
+      <span role="img" aria-label={lbl} title={lbl} className="flex min-w-0 flex-1 gap-0.5">
+        {ETAPES_REFONTE.map((x, i) => (
+          <span key={x.key} className={cn("h-[3px] flex-1 rounded-[2px]", i <= at ? cn(ETAPE_BG[e], "iphone:bg-primary") : "bg-input")} />
+        ))}
+      </span>
+    );
+  };
+  /** Pastille douce de l'étape précise (téléphone). */
+  const ETAPE_DOUX: Record<EtapeRefonte, string> = {
+    contrat: "bg-stage-contrat/15",
+    brief: "bg-stage-brief/15",
+    contenu: "bg-stage-contenu/15",
+    publication: "bg-stage-publication/20",
+    facture: "bg-stage-facture/10",
+  };
+  const renderBoard = (list: Row[]): ReactElement => {
+    // Ce que dit chaque collab (mêmes textes que la liste du détail) et si elle est en retard.
+    const infos = new Map<string, { texte: string; court: string; retard: boolean }>();
+    for (const g of rangerCollabs(list, actionDe, (r) => daysSince(reachedAt(r))))
+      for (const l of g.lignes) infos.set(l.row.id, { texte: l.texte, court: (l.action.ligne ?? depuis(l.jours)).replace("À payer avant le ", estMiseEnPageIphone() ? "Échéance " : "À payer avant le "), retard: l.retard });
+    const infoOf = (r: Row) => {
+      const hit = infos.get(r.id);
+      if (hit) return hit;
+      const t = isInProgress(r.status, r.step) ? stepDef(r.step).short : statusMetaFor(r).label;
+      return { texte: t, court: isInProgress(r.status, r.step) ? "" : t, retard: false };
+    };
+    const colonnes = ETAPES_REFONTE.map((e) => ({
+      ...e,
+      // Les retards d'abord, puis l'ordre de la liste.
+      rows: list.filter((r) => etapeRefonte(r.step) === e.key).sort((a, b) => Number(infoOf(b).retard) - Number(infoOf(a).retard)),
+    }));
+    const quoi = (r: Row) => [r.title, r.deliverables].filter(Boolean).join(", ");
+    const carre = (e: EtapeRefonte) => <span className={cn("h-2 w-2 shrink-0 rounded-[2px]", ETAPE_BG[e])} aria-hidden />;
+
+    if (phone) {
+      const pleines = colonnes.filter((c) => c.rows.length > 0);
+      return (
+        <div className="flex flex-col gap-3">
+          {/* App iPhone : pas de barre de couleurs, les titres disent déjà l'étape et le nombre. */}
+          <section aria-label="Collabs par étape" className="flex flex-col gap-2.5 iphone:hidden rounded-[20px] border border-border bg-surface p-4 shadow-card">
+            <span className="flex h-2.5 gap-0.5 overflow-hidden rounded-[3px]" aria-hidden>
+              {pleines.map((c) => (
+                <span key={c.key} className={ETAPE_BG[c.key]} style={{ flex: c.rows.length }} />
+              ))}
+            </span>
+            <span className="flex flex-wrap gap-x-3.5 gap-y-1.5">
+              {colonnes.map((c) => (
+                <span key={c.key} className="flex items-center gap-1.5 text-[13px] text-foreground/80">
+                  {carre(c.key)}
+                  {c.label} <span className="tabular-nums">{c.rows.length}</span>
+                </span>
+              ))}
+            </span>
+          </section>
+          {pleines.map((c) => (
+            <section key={c.key} aria-label={c.label} className="lignes overflow-hidden rounded-[20px] border border-border bg-surface shadow-card iphone:[--retrait:65px]">
+              <div data-titre className="flex items-center gap-2 px-4 pb-2.5 pt-3.5">
+                <span className="contents iphone:hidden">{carre(c.key)}</span>
+                <h2 className="flex-1 text-[17px] font-medium leading-tight text-foreground">{c.label}</h2>
+                <span className="text-[14px] tabular-nums text-muted-foreground">{c.rows.length}</span>
+              </div>
+              {c.rows.map((r) => {
+                const info = infoOf(r);
+                return (
+                  <SwipeRow key={r.id} actions={[{ key: "archive", label: "Archiver", icon: Archive, tone: "gray", onClick: () => void setStatus(r, "archivee") }, { key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void del(r) }]}>
+                    <button type="button" onClick={() => pick(r.id)} className="flex min-h-16 w-full items-center gap-3 border-t border-border bg-surface px-4 py-3 text-left">
+                      {brandTile(r, "h-9 w-9 rounded-[9px]", "text-[12px]")}
+                      <span className="flex min-w-0 flex-1 flex-col gap-1">
+                        <span className="flex min-w-0 items-baseline justify-between gap-2">
+                          <span className="min-w-0 truncate text-[15px] text-foreground">{r.brand}</span>
+                          {info.court && <span className={cn("max-w-[55%] shrink-0 truncate text-[13px]", info.retard ? "text-late" : "text-muted-foreground")}>{info.court}</span>}
+                        </span>
+                        {(r.creator || quoi(r)) && (
+                          <span className="truncate text-[13px] text-muted-foreground">{[r.creator ? firstName(r.creator) : "", quoi(r)].filter(Boolean).join(" · ")}</span>
+                        )}
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span className={cn("inline-flex h-[22px] shrink-0 items-center rounded-[6px] px-2 text-[12px] text-foreground iphone:h-auto iphone:bg-transparent iphone:px-0", ETAPE_DOUX[c.key])}>{stepDef(r.step).short}</span>
+                          {trackFor(r)}
+                        </span>
+                      </span>
+                    </button>
+                  </SwipeRow>
+                );
+              })}
+            </section>
+          ))}
+        </div>
+      );
+    }
+
+    return (
+      <div className="-mx-1 overflow-x-auto px-1 pb-1">
+        <div className="grid grid-cols-[repeat(5,minmax(200px,1fr))] items-start gap-3">
+          {colonnes.map((c) => (
+            <section key={c.key} aria-label={c.label} className="flex min-w-0 flex-col gap-2 rounded-[20px] bg-border p-2">
+              <div className="flex items-center gap-2 px-1.5 pb-0.5 pt-1.5">
+                {carre(c.key)}
+                <h2 className="flex-1 text-[14px] font-medium text-foreground">{c.label}</h2>
+                <span className="text-[13px] tabular-nums text-muted-foreground">{c.rows.length}</span>
+              </div>
+              {c.rows.map((r) => {
+                const info = infoOf(r);
+                const q = quoi(r);
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => pick(r.id)}
+                    className="flex w-full min-w-0 flex-col gap-2.5 rounded-[14px] border border-input bg-surface p-3 text-left transition-colors hover:border-muted-foreground/40"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      {brandTile(r, "h-6 w-6 rounded-[6px]", "text-[10px]")}
+                      <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-foreground">{r.brand}</span>
+                    </span>
+                    {q && <span className="line-clamp-2 text-[13px] leading-[1.4] text-foreground/80">{q}</span>}
+                    {/* Ligne à part : sur une colonne de 200 px, le statut à côté du créateur coupait les deux. */}
+                    <span className={cn("line-clamp-2 text-[12px] leading-[1.35]", info.retard ? "text-late" : "text-muted-foreground")}>{info.texte}</span>
+                    <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
+                      {r.creator ? (
+                        <>
+                          <CreatorAvatar name={r.creator} photoUrl={photoOf(r.creator)} className="h-5 w-5 shrink-0 rounded-full text-[10px]" />
+                          <span className="min-w-0 truncate">{firstName(r.creator)}</span>
+                        </>
+                      ) : (
+                        <span className="min-w-0 truncate">Aucun créateur</span>
+                      )}
+                      <DealBadge kind={dealKind(r.cachet)} className="ml-auto shrink-0 font-medium" />
+                    </span>
+                    <span className="flex">{trackFor(r)}</span>
+                  </button>
+                );
+              })}
+              {/* Une collab naît à l'étape Signature : « Ajouter » n'est que dans Contrat. */}
+              {c.key === "contrat" && (
+                <button type="button" onClick={() => setFormOpen(true)} className="h-8 rounded-[12px] px-2 text-left text-[13px] text-muted-foreground transition-colors hover:bg-surface/70 hover:text-foreground">
+                  + Ajouter
+                </button>
+              )}
+            </section>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
   const renderDetail = (row: Row): ReactElement => {
     if (editId === row.id) return renderCard(row);
     const statusMeta = statusMetaFor(row);
     const action = actionDe(row);
     const facts = [
       { icon: TtpPackage, label: "Livrables", value: row.deliverables },
-      { icon: TtpGains, label: "Cachet", value: row.cachet },
+      { icon: TtpGains, label: "Cachet", value: cachetText(row.cachet) },
       { icon: TtpContacts, label: "Contact marque", value: row.contact },
     ].filter((f) => f.value);
     return (
-      <div className="flex min-w-0 flex-col gap-5 rounded-[22px] bg-surface p-5 md:p-6">
+      // Chaque bloc est une carte blanche posée sur le fond (plus de carte grise dans une carte blanche).
+      <div className="flex min-w-0 flex-col gap-4">
         {/* En-tête : marque × créateur, actions */}
         <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
           {brandMark(row, "lg")}
           <div className="min-w-[12rem] flex-1">
             <h2 className="text-[26px] font-semibold leading-tight tracking-[-0.02em] text-foreground">
-              {row.brand}
+              <button
+                type="button"
+                onClick={() => voirMarque(row.brand)}
+                title={`Voir ${row.brand}`}
+                className="text-left underline-offset-4 hover:underline"
+              >
+                {row.brand}
+              </button>
               {row.creator ? ` × ${titleCase(row.creator)}` : ""}
             </h2>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] text-muted-foreground">
               <DealBadge kind={dealKind(row.cachet)} />
-              <span>{[row.title, row.deliverables, row.cachet].filter(Boolean).join(" · ") || "Collab"}</span>
+              <span>{[row.title, row.deliverables, cachetText(row.cachet)].filter(Boolean).join(" · ") || "Collab"}</span>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1225,17 +1460,17 @@ export function Collabs() {
         <EtapesCollab step={row.step} ouvert={expanded.has(row.id)} onToggle={() => toggleExpand(row.id)}>{stepsListFor(row)}</EtapesCollab>
 
         {(facts.length > 0 || row.note || row.step >= 4) && (
-          <div className="flex flex-col gap-1.5 rounded-[20px] bg-panel p-4">
-            <h3 className="mb-1.5 text-[17px] font-semibold text-foreground">La collab</h3>
+          <div className="flex flex-col gap-1.5 rounded-[20px] bg-surface p-4">
+            <h3 className="mb-1.5 text-[17px] font-medium text-foreground">La collab</h3>
             {facts.map((f) => (
-              <div key={f.label} className="flex items-center gap-2.5 rounded-[12px] bg-surface px-3 py-2">
+              <div key={f.label} className="flex items-center gap-2.5 rounded-[14px] bg-panel px-3 py-2">
                 <f.icon className="h-4 w-4 shrink-0 text-muted-foreground" />
                 <span className="text-[13px] text-muted-foreground">{f.label}</span>
                 <span className="ml-auto truncate text-[13px] font-medium text-foreground">{f.value}</span>
               </div>
             ))}
             {row.note && (
-              <div className="flex items-start gap-2 rounded-[12px] bg-surface px-3 py-2 text-[13px] text-foreground/80">
+              <div className="flex items-start gap-2 rounded-[14px] bg-panel px-3 py-2 text-[13px] text-foreground/80">
                 <TtpNote className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                 <span className="whitespace-pre-line">{row.note}</span>
               </div>
@@ -1245,6 +1480,13 @@ export function Collabs() {
         )}
 
         <CollabTakeCard collab={{ id: row.id, brand: row.brand, creator: row.creator, cachet: row.cachet }} />
+        {/* Contenus reçus : vidéos, stats et documents du créateur, transmis ou pas à la marque. */}
+        <CollabContenus
+          collab={{ id: row.id, brand: row.brand, creator: row.creator, step: row.step }}
+          etape5At={(steps[row.id] ?? []).find((s) => s.step === 5)?.reached_at ?? null}
+          occupe={occupee === row.id}
+          onEnvoyer={(docs) => void preparerMailContenu(row, docs)}
+        />
         {/* Côté créateur : brief lu, concept à valider (étape 3), posts et stats à 7 jours. */}
         <CollabCreatorPanel
           collab={{ id: row.id, brand: row.brand, creator: row.creator }}
@@ -1260,87 +1502,128 @@ export function Collabs() {
         <CollabExcluPanel creator={row.creator} brand={row.brand} />
         {/* Alfred sur ce dossier : sa demande et l'historique complet (demande de Marc, 17/11/2026). */}
         <AlfredSurCollab collab={{ id: row.id, brand: row.brand, creator: row.creator }} />
+        {/* Le fil du dossier : mails, WhatsApp, appels, tâches, contenus, étapes et Alfred (nouveauté 3). */}
+        {row.brand && <FilDossier marque={row.brand} collabId={row.id} />}
       </div>
     );
   };
 
   // ── contenu ──
+  // « Par étape » : la collab ouverte (fiche seule à l'écran, retour au tableau).
+  const boardSel = layout === "board" ? filtered.find((r) => r.id === selId) : undefined;
   let content: ReactElement;
   if (rows === null) {
     content = (
-      <div className="rounded-[22px] bg-card px-4 py-3">
-        <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
-      </div>
+      layout === "board" ? <LoadingBoard label="Chargement des collabs" /> : <LoadingRows label="Chargement des collabs" />
     );
   } else if (missing) {
     content = (
       <div className="rounded-xl border border-dashed border-primary/30 bg-primary/[0.04] px-4 py-8 text-center text-sm text-muted-foreground">
-        Les collabs ne sont pas encore activées. Détails dans Réglages › Diagnostic.
+        Collabs indisponibles. Va dans Réglages › Diagnostic.
       </div>
     );
   } else if (error && rows.length === 0) {
-    content = <div className="rounded-[22px] bg-card px-4 py-3 text-sm text-muted-foreground">Erreur de chargement.</div>;
+    content = <div className="rounded-[24px] bg-card px-4 py-3 text-sm text-muted-foreground">Erreur de chargement.</div>;
   } else if (rows.length === 0) {
-    content = <div className="rounded-[22px] bg-card px-4 py-8 text-center text-sm text-muted-foreground">Aucune collab</div>;
+    content = <EmptyState icon={TtpPackage} title="Aucune collab pour l'instant" text="Ajoute une collab dès qu'une marque signe." action={{ label: "Nouvelle collab", onClick: () => setFormOpen(true) }} />;
   } else if (filtered.length === 0) {
-    content = <div className="rounded-[22px] bg-card px-4 py-8 text-center text-sm text-muted-foreground">{query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune collab pour ces filtres."}</div>;
+    content = <div className="rounded-[24px] bg-card px-4 py-8 text-center text-sm text-muted-foreground">{query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune collab pour ces filtres."}</div>;
   } else {
     // Rien d'ouvert : la première de la liste (la plus pressée), pas la première enregistrée.
     const selected = filtered.find((r) => r.id === selId) ?? rangerCollabs(filtered, actionDe, (r) => daysSince(reachedAt(r)))[0]?.lignes[0]?.row ?? filtered[0];
-    content = layout === "detail" ? (
+    content = layout === "board" ? (
+      boardSel && phoneDetail ? (
+        <div className="min-w-0">
+          <RetourFiche label="Collabs" onClick={() => setPhoneDetail(false)} ouvert={phoneDetail}><button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex min-h-11 items-center gap-1 text-[14px] font-medium text-primary md:min-h-0">
+            <ChevronLeft className="h-4 w-4" /> Collabs
+          </button></RetourFiche>
+          {renderDetail(boardSel)}
+        </div>
+      ) : (
+        renderBoard(filtered)
+      )
+    ) : layout === "detail" ? (
       <div className="grid items-start gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
         <div className={cn(phoneDetail && "max-lg:hidden")}>{renderMaster(filtered, selected)}</div>
         {selected && (
           <div className={cn("min-w-0", !phoneDetail && "max-lg:hidden")}>
-            <button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex items-center gap-1 text-[14px] font-medium text-primary lg:hidden">
+            <RetourFiche label="Collabs" onClick={() => setPhoneDetail(false)} ouvert={phoneDetail}><button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex items-center gap-1 text-[14px] font-medium text-primary lg:hidden">
               <ChevronLeft className="h-4 w-4" /> Collabs
-            </button>
+            </button></RetourFiche>
             {renderDetail(selected)}
           </div>
         )}
       </div>
     ) : layout === "list" ? (
-      <div className="divide-y divide-border overflow-hidden rounded-[22px] bg-card">{filtered.map((r) => renderRow(r))}</div>
+      <div className="divide-y divide-border overflow-hidden rounded-[24px] bg-card">{filtered.map((r) => renderRow(r))}</div>
     ) : (
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{filtered.map((r) => renderCard(r))}</div>
     );
   }
 
   // Téléphone et tablette : une fiche ouverte est seule à l'écran, sans la phrase ni les filtres.
-  const ficheSeule = layout === "detail" && phoneDetail && filtered.length > 0 ? "max-lg:hidden" : undefined;
-
-  const folderItems: FolderTabItem[] = [
-    { value: "payees", label: "Payées" },
-    { value: "gifting", label: "Gifting" },
-    { value: "negociations", label: "Négociations" },
-  ];
+  // « Par étape » : la fiche ouverte est seule, sur tous les écrans.
+  const ficheSeule = layout === "detail" && phoneDetail && filtered.length > 0 ? "max-lg:hidden" : layout === "board" && phoneDetail && boardSel ? "hidden" : undefined;
+  // Toutes les collabs en cours, sans les filtres : le nombre sous le titre et la phrase disent la même chose.
+  const enCours = (rows ?? []).filter((r) => isInProgress(r.status, r.step));
+  const actives = enCours.length;
 
   return (
     <div>
-      {/* En-tête : celui de l'onglet ouvert (Gifting et Négociations ont le leur). */}
-      {onglet === "payees" && (
+      {/* En-tête : celui de l'onglet ouvert (Gifting et Négociations ont le leur). Sur téléphone il est sous le
+          titre : il reste celui des collabs, et le compte des deux autres onglets passe sous la barre. */}
+      {(onglet === "payees" || phone) && (
         <PageHeaderRow>
-          <div className="text-sm text-muted-foreground">
-            {rows === null ? "Chargement…" : `${rows.length} collab${rows.length > 1 ? "s" : ""}`}
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="text-[13px] text-muted-foreground">
+              {rows === null ? <LoadingBar className="inline-block h-3 w-36 align-middle" /> : `${actives} collab${actives > 1 ? "s" : ""} active${actives > 1 ? "s" : ""} · ${mois}`}
+            </span>
+            {/* Téléphone : « Collab » est dans le « + » de la barre du bas. */}
+            {!telephone && (
+              <button
+                type="button"
+                onClick={() => setFormOpen(true)}
+                className="flex h-10 shrink-0 items-center rounded-[14px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
+              >
+                Nouvelle collab
+              </button>
+            )}
           </div>
-          <AddButton label="Collab" onClick={() => setFormOpen(true)} />
         </PageHeaderRow>
       )}
-      <FolderTabs label="Collabs, gifting et négociations" orderKey="collabs" items={folderItems} value={onglet} onValueChange={(v) => setOnglet(normalizeCollabTab(v))}>
+      {/* La phrase, juste sous « 9 collabs actives » dont elle donne le détail (Marc, 30 déc. 2026). La même sur
+          les trois onglets : la barre ne bouge pas quand on en change. */}
+      {rows === null || (!faits && actives > 0) ? (
+        <LoadingPhrase lines={2} desk={1} className={cn("mb-5", ficheSeule)} />
+      ) : actives > 0 && (() => {
+        const groupes = rangerCollabs(enCours, actionDe, () => null);
+        const n = (chez: string) => groupes.find((g) => g.chez === chez)?.lignes.length ?? 0;
+        const p = phraseCollabs(n("toi"), n("fondateur") + n("createur") + n("marque"));
+        return <div className={cn("mb-5", ficheSeule)}><PhraseAccueil className="text-wrap"><b>{insecable(p.fort)}</b>{insecable(p.suite)}</PhraseAccueil></div>;
+      })()}
+      {/* Payées · Gifting · Négociations, en filtre segmenté (refonte du 21/12/2026). */}
+      <div className={cn("mb-5", ficheSeule)}>
+        <Tabs
+          label="Collabs, gifting et négociations"
+          value={onglet}
+          onValueChange={(v) => setOnglet(normalizeCollabTab(v))}
+          fullWidth={phone}
+          items={[
+            { value: "payees", label: "Payées" },
+            { value: "gifting", label: "Gifting" },
+            { value: "negociations", label: "Négociations" },
+          ]}
+        />
+      </div>
       {onglet === "gifting" ? (
-        <Gifting embedded />
+        <EnTeteSurPlace actif={phone}><Gifting embedded /></EnTeteSurPlace>
       ) : onglet === "negociations" ? (
-        <Prospection embedded />
+        <EnTeteSurPlace actif={phone}><Prospection embedded /></EnTeteSurPlace>
       ) : (
       <>
 
-      {/* La phrase du haut, sur les collabs affichées : combien attendent l'agence. */}
-      {faits && filtered.length > 0 && (() => {
-        const groupes = rangerCollabs(filtered, actionDe, () => null);
-        const n = (chez: string) => groupes.find((g) => g.chez === chez)?.lignes.length ?? 0;
-        const p = phraseCollabs(n("toi"), n("fondateur") + n("createur") + n("marque"));
-        return <div className={cn("mb-5 mt-1", ficheSeule)}><PhraseAccueil><b>{p.fort}</b>{p.suite}</PhraseAccueil></div>;
-      })()}
+      {/* Pendant le chargement : la rangée de filtres à sa place (rien ne saute). */}
+      {rows === null && <LoadingToolbar className={cn("mb-4", ficheSeule)} />}
 
       {/* Filtres */}
       {rows !== null && rows.length > 0 && (() => {
@@ -1381,8 +1664,9 @@ export function Collabs() {
                 size="sm"
                 label="Affichage des collabs"
                 value={layout}
-                onValueChange={(v) => changeLayout(v as "detail" | "cards" | "list")}
+                onValueChange={(v) => changeLayout(v as typeof layout)}
                 items={[
+                  { value: "board", label: "Par étape", icon: <Columns3 className="h-3.5 w-3.5" />, hideLabel: "mobile" },
                   { value: "detail", label: "Détail", icon: <PanelsTopLeft className="h-3.5 w-3.5" />, hideLabel: "mobile" },
                   { value: "cards", label: "Cartes", icon: <LayoutGrid className="h-3.5 w-3.5" />, hideLabel: "mobile" },
                   { value: "list", label: "Liste", icon: <ListIcon className="h-3.5 w-3.5" />, hideLabel: "mobile" },
@@ -1390,33 +1674,32 @@ export function Collabs() {
               />
             }
             extra={creators.length > 0 ? (
-              <div className="flex flex-col gap-2">
-                <span className="text-[12px] font-medium text-muted-foreground">Créateur</span>
-                <div className="flex items-center gap-2">
-                  <UserRound className="h-4 w-4 shrink-0 text-faint" />
-                  <Picker size="sm" ariaLabel="Filtrer par créateur" className="min-w-[200px]" value={creatorFilter} onChange={setCreatorFilter}
-                    options={[{ value: "", label: "Tous les créateurs" }, ...creators.map((c) => ({ value: c.name, label: titleCase(c.name), img: c.photo_url }))]} />
-                </div>
-              </div>
+              <Field label="Créateur" forme="ligne">
+                <Picker size="sm" ariaLabel="Filtrer par créateur" className="min-w-[200px]" value={creatorFilter} onChange={setCreatorFilter}
+                  options={[{ value: "", label: "Tous" }, ...creators.map((c) => ({ value: c.name, label: titleCase(c.name), img: c.photo_url }))]} />
+              </Field>
             ) : undefined}
           />
         );
       })()}
 
       <InlineForm open={formOpen} title="Nouvelle collab" onClose={() => setFormOpen(false)} onSubmit={submit}>
-        <TextField label="Marque" value={brand} onChange={setBrand} />
-        <CreatorPickerField label="Créateur" value={creator} onChange={setCreator} creators={creators} blocked={blockedNew} />
-        <TextField label="Libellé de la collab" value={title} onChange={setTitle} placeholder="ex Campagne été" />
-        <TextField label="Contact marque" value={contact} onChange={setContact} />
-        <TextField label="Livrables" value={deliverables} onChange={setDeliverables} placeholder="ex 3 posts · 1 reel" />
-        <CachetField value={cachet} onChange={setCachet} onInvalid={setCachetBad} />
+        <Groupe>
+          <TextField label="Marque" value={brand} onChange={setBrand} placeholder="Nom" />
+          <CreatorPickerField label="Créateur" value={creator} onChange={setCreator} creators={creators} blocked={blockedNew} />
+          <TextField label="Campagne" value={title} onChange={setTitle} placeholder="Été 2027" />
+          <TextField label="Contact" value={contact} onChange={setContact} placeholder="Prénom Nom" />
+        </Groupe>
+        <Groupe>
+          <TextField label="Livrables" value={deliverables} onChange={setDeliverables} placeholder="3 posts, 1 reel" />
+          <CachetField value={cachet} onChange={setCachet} onInvalid={setCachetBad} />
+        </Groupe>
         <AutoGrowTextField label="Note" value={note} onChange={setNote} placeholder="Contexte, angle, points d'attention…" className="min-w-full" mentions={creators} />
       </InlineForm>
 
       {content}
       </>
       )}
-      </FolderTabs>
       {fenetre && (() => {
         const row = (rows ?? []).find((r) => r.id === fenetre.id);
         if (!row) return null;
@@ -1436,6 +1719,7 @@ export function Collabs() {
             onSent={mail ? () => {
               const row = (rows ?? []).find((r) => r.id === mail.id);
               if (row && row.step < 5) void setStep(row, 5, { faite: true });
+              if (mail.contenus?.length) void noterContenusTransmis(mail.contenus).then((ok) => ok || toast("Mail parti, mais « Transmis à la marque » n'est pas noté"));
             } : undefined}
           />
         </Suspense>

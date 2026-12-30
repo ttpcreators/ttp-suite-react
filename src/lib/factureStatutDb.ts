@@ -30,7 +30,7 @@ export async function changerStatutFacture(
   let ref = numeroDe(f.ref);
   if (passeEmise(avant, status)) ref = (await numeroApresEmission(f.id)) ?? "";
   const e = effetsStatutFacture({ ...f, status }, collabModes);
-  if (e.prevenir) notifyCreator("brand-paid", e.prevenir.creator, e.prevenir.texte, undefined, e.prevenir.brand);
+  if (e.prevenir) notifyCreator("brand-paid", e.prevenir.creator, e.prevenir.texte, e.prevenir.collabId, e.prevenir.brand);
   if (e.avancerCollab) void autoFacturePayee(f.id).then((msgs) => msgs.forEach((m) => onMessage?.(m)));
   return { ref };
 }

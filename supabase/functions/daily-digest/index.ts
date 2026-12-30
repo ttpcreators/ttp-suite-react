@@ -14,8 +14,10 @@
 import { getServiceClient, corsHeaders, timingSafeEqualStr } from "../_shared/google.ts";
 import { readAppState } from "../_shared/appState.ts";
 import { reversementRows, reversementTotals, type Detail, type Payout } from "../_shared/reversements.ts";
-import { deepLinkUrl, loadAppBlob, makePayload, pushReady, sendTo, type Audience } from "../_shared/push.ts";
-import { creatorFicheUrl, creatorPushUrl, type PushKind } from "../_shared/pushPayload.ts";
+import { deepLinkUrl, loadAppBlob, makePayload, pushReady, sendTo, type Audience, type OptionsEnvoi } from "../_shared/push.ts";
+import { enAnglais } from "../_shared/notifAnglais.ts";
+import { cibleAgence, urlAgence, urlCreateur } from "../_shared/pushCible.ts";
+import { creatorFicheUrl, type PushKind } from "../_shared/pushPayload.ts";
 import { factureEnRetard } from "../_shared/factureRetard.ts";
 import { ligneResume } from "../_shared/livraisons.ts";
 import { alerterLivraisons } from "../_shared/livraisonsDb.ts";
@@ -98,7 +100,7 @@ function capName(s: string): string {
 }
 /** Montant texte ("3 000 €", "1 200,50 €") → nombre (miroir de src/lib/money.ts). */
 function parseAmount(x: unknown): number {
-  const cleaned = String(x ?? "").replace(/\s/g, "").replace(",", ".").replace(/[^0-9.\-]/g, "");
+  const cleaned = String(x ?? "").replace(/\s/g, "").replace(",", ".").replace(/[^0-9.-]/g, "");
   const n = parseFloat(cleaned);
   return Number.isFinite(n) ? n : 0;
 }
@@ -159,6 +161,9 @@ async function loadNotifTexts(sb: ReturnType<typeof getServiceClient>): Promise<
 const customText = (t: Record<string, string>, key: string, def: string) => (t[key] || "").trim() || def;
 
 /** Une notification : titre, texte, tag ; adresse d'ouverture « / » par défaut. */
+/** Les résumés du jour mènent à la page du jour. */
+const URL_AUJOURDHUI = deepLinkUrl({ open: "view", view: "aujourdhui" });
+
 type Msg = { title: string; body: string; tag: string; url?: string };
 
 /** Envoie aux appareils AGENCE (rôle 'agency' uniquement) : le digest contient des
@@ -173,8 +178,8 @@ async function sendToAll(sb: ReturnType<typeof getServiceClient>, msg: Msg, audi
 
 /** Push vers les appareils d'UN créateur (résolu par profiles.creator_name).
  *  Réservé à l'agence : la résolution se fait côté serveur, pas de fuite croisée. */
-async function pushToCreator(sb: ReturnType<typeof getServiceClient>, creatorName: string, msg: Msg, lang: "fr" | "en") {
-  const r = await sendTo(sb, { creator: creatorName }, makePayload({ kind: "agency-activity", url: "/", lang, ...msg }, { capitalize: true }));
+async function pushToCreator(sb: ReturnType<typeof getServiceClient>, creatorName: string, msg: Msg, lang: "fr" | "en", options: OptionsEnvoi) {
+  const r = await sendTo(sb, { creator: creatorName }, makePayload({ kind: "agency-activity", url: "/", lang, ...msg }, { capitalize: true }), options);
   return r.total ? r : { ...r, reason: "creator_sans_appareil" };
 }
 
@@ -233,7 +238,7 @@ Deno.serve(async (req: Request) => {
   const sb = getServiceClient();
   const today = parisToday();
 
-  let body: { test?: boolean; event?: string; kind?: string; creator?: string; text?: string; item?: string } = {};
+  let body: { test?: boolean; event?: string; kind?: string; creator?: string; text?: string; item?: string; page?: string; cible?: string } = {};
   try {
     body = await req.json();
   } catch {
@@ -280,18 +285,11 @@ Deno.serve(async (req: Request) => {
       "tache-maj": "a_task_update", "idee-maj": "a_idea_update", "brief-maj": "a_brief_update",
       "tache-faite": "a_task_done", "tache-supprimee": "a_task_deleted",
     };
-    // Page qui s'ouvre au toucher, sur l'objet quand il est connu (tâche supprimée : sans objet,
-    // l'app n'envoie pas d'item puisque la tâche n'existe plus).
-    // Dépôts du créateur : la page Documents, où le fichier est marqué « nouveau » (constat W5).
-    // Une facture n'arrive que par un dépôt. « contenu » et « stats » servent aussi au post publié,
-    // aux stats à 7 jours et à la cadence, où rien n'est nouveau dans Documents : Documents
-    // seulement avec l'id du document déposé (`item`), sinon l'accueil comme avant.
-    const VIEW: Record<string, string> = { tache: "todo", "tache-maj": "todo", "tache-faite": "todo", "tache-supprimee": "todo", idee: "ideas", "idee-maj": "ideas", "brief-maj": "briefs", evenement: "planning", facture: "documents" };
-    const DEPOT_SI_ITEM = new Set(["contenu", "stats"]);
-    const item = String(body.item ?? "");
+    // Ce qui s'ouvre au toucher : l'objet annoncé (_shared/pushCible.ts). Tâche supprimée : sans objet,
+    // l'app n'envoie pas d'item puisque la tâche n'existe plus.
     const aKind = String(body.kind ?? "tache");
-    const vue = VIEW[aKind] ?? (DEPOT_SI_ITEM.has(aKind) && item ? "documents" : "");
-    // Sans page pour l'objet (contact, cadeau, message sur un mail…) : la fiche du créateur.
+    const { vue } = cibleAgence(body);
+    // Sans page pour l'objet (nouvelle, cadence…) : la fiche du créateur.
     let creatorId: string | null = null;
     if (!vue) {
       const { data: cr } = await sb.from("creators").select("id").eq("name", rawWho).limit(1);
@@ -310,7 +308,7 @@ Deno.serve(async (req: Request) => {
       title: activityTitle,
       body: what,
       tag: DEPOTS.has(aKind) ? `ttp-creator-${who}-${aKind}` : `ttp-creator-${who}`,
-      url: creatorPushUrl({ vue, item, creatorId }),
+      url: urlAgence(body, creatorId),
     }, "all", "creator-activity");
     return jsonRes({ ok: true, creatorActivity: true, ...r });
   }
@@ -363,6 +361,8 @@ Deno.serve(async (req: Request) => {
       "brand-paid": "La marque a payé",
       "task-closed": "Tâche terminée",
       "gift-update": "Du nouveau sur un cadeau",
+      // « Prévenir le créateur » après une tâche cochée (18/12) : le texte de l'agence, tel quel.
+      message: "Un mot de l'agence",
     };
     const KEY: Record<string, string> = {
       document: "c_document", brief: "c_brief", debrief: "c_debrief", event: "c_event",
@@ -370,6 +370,7 @@ Deno.serve(async (req: Request) => {
       invoice: "c_invoice", roadmap: "c_roadmap", mail: "c_mail",
       "task-update": "c_task_update", "idea-update": "c_idea_update", "brief-update": "c_brief_update",
       payout: "c_payout", "brand-paid": "c_brandpaid", "task-closed": "c_taskclosed", "gift-update": "c_gift_update",
+      message: "c_message",
     };
     // Créateur à l'espace en anglais : titres par défaut en anglais (un titre
     // personnalisé dans Paramètres reste tel quel).
@@ -392,6 +393,7 @@ Deno.serve(async (req: Request) => {
       "brand-paid": "The brand paid",
       "task-closed": "Task done",
       "gift-update": "Something new on a gift",
+      message: "A note from the agency",
     };
     const kind = String(body.kind ?? "");
     const lang = await creatorLang(sb, creator);
@@ -420,21 +422,16 @@ Deno.serve(async (req: Request) => {
     };
     const tpl = (en ? BODY_EN : BODY_FR)[kind];
     const text = label
-      ? (objTitle ? `${label} · « ${objTitle} »` : label)
-      : tpl && objTitle ? tpl.replace("{objet}", () => objTitle) : what;
-    // Onglet ouvert au toucher (sur l'objet quand il est connu) ; statut de mail : onglet Mail.
-    // Bilan de campagne : Mes stats › Bilans ; feuille de route : sa page (avant : l'Accueil).
-    const TAB: Record<string, string> = { task: "todo", "task-update": "todo", "task-done": "todo", "task-closed": "todo", idea: "ideas", "idea-update": "ideas", brief: "missions", "brief-update": "missions", event: "planning", document: "documents", gift: "gifting", "gift-update": "gifting", invoice: "gains", payout: "gains", "brand-paid": "gains", mediakit: "mediakit", debrief: "debrief", roadmap: "roadmap" };
-    const item = String(body.item ?? "");
-    const url = kind === "mail"
-      ? deepLinkUrl({ open: "cs-mails" })
-      : TAB[kind] ? deepLinkUrl({ open: "cs-tab", tab: TAB[kind], ...(item ? { item } : {}) }) : "/";
+      ? (objTitle ? `${label} · ${en ? `“${objTitle}”` : `« ${objTitle} »`}` : label)
+      : tpl && objTitle ? tpl.replace("{objet}", () => objTitle) : en ? enAnglais(what) : what;
+    // Ce qui s'ouvre au toucher : l'objet annoncé (_shared/pushCible.ts).
+    const url = urlCreateur(body);
     const r = await pushToCreator(sb, creator, {
       title,
       body: text || (en ? "Tap to see the details." : "Touche pour voir le détail."),
       url,
       tag: `ttp-agency-${Date.now()}`,
-    }, lang);
+    }, lang, { genre: kind || "task" });
     return jsonRes({ ok: true, agencyActivity: true, ...r });
   }
 
@@ -456,7 +453,7 @@ Deno.serve(async (req: Request) => {
   // Le vrai passage est dans le résumé QUOTIDIEN ci-dessous (_shared/rappelsCreateursDb.ts).
   if (body?.kind === "rappels") {
     const essai = String((body as { essai?: string }).essai ?? "").trim();
-    const envoi = (nom: string, lang: "fr" | "en", msg: Msg) => pushToCreator(sb, nom, msg, lang);
+    const envoi = (nom: string, lang: "fr" | "en", msg: Msg) => pushToCreator(sb, nom, msg, lang, { secours: false });
     if (essai) {
       if (!nomEssaiValide(essai)) return jsonRes({ error: "essai_reserve_aux_comptes_zzz" }, 400);
       return jsonRes({ ok: true, essai: true, today, ...(await essaiRappel(sb, today, essai, envoi)) });
@@ -493,7 +490,7 @@ Deno.serve(async (req: Request) => {
       title: "Données à mettre à jour",
       body: stale.length <= 3 ? `${names.join(", ")} · ${parisMonthLabel()}` : `${stale.length} créateurs pas à jour pour ${parisMonthLabel()}`,
       // Un seul créateur en retard : sa fiche s'ouvre au toucher.
-      url: (stale.length === 1 ? creatorFicheUrl((stale[0] as { id?: string }).id) : null) ?? "/",
+      url: (stale.length === 1 ? creatorFicheUrl((stale[0] as { id?: string }).id) : null) ?? deepLinkUrl({ open: "view", view: "roster" }),
       tag: `ttp-stats-${today}`, // tag daté → relance chaque jour tant que c'est stale
     };
     const rS = await sendToAll(sb, payloadS);
@@ -523,7 +520,7 @@ Deno.serve(async (req: Request) => {
     const payloadA = {
       title: "Point de 14 h",
       body: linesA.join(" · "),
-      url: "/",
+      url: URL_AUJOURDHUI,
       tag: `ttp-afternoon-${today}`,
     };
     const rA = await sendToAll(sb, payloadA);
@@ -551,7 +548,7 @@ Deno.serve(async (req: Request) => {
     const payloadW = {
       title: "Ta semaine",
       body: linesW.join(" · "),
-      url: "/",
+      url: deepLinkUrl({ open: "view", view: "planning" }),
       tag: `ttp-weekly-${monday}`,
     };
     const rW = await sendToAll(sb, payloadW);
@@ -578,7 +575,9 @@ Deno.serve(async (req: Request) => {
     ? { saute: "hors_passage_du_cron" }
     : !prefOn(prefs, "pushRappelsCreateurs")
       ? { saute: "pref_off" }
-      : await envoyerRappels(sb, today, (nom, lang, msg) => pushToCreator(sb, nom, msg, lang));
+      // Un rappel n'est pas une nouveauté : rien n'est gardé. Le mail du soir calcule lui-même
+      // ce qui est à rendre demain, pour qui n'a aucun appareil (_shared/mailDuSoirDb.ts).
+      : await envoyerRappels(sb, today, (nom, lang, msg) => pushToCreator(sb, nom, msg, lang, { secours: false }));
 
   // 0 ter) Envois des agents en attente (idée 18 du 13/12) : une notification par jour à chaque
   //    valideur (prevenirValideurs). Seulement au vrai passage du cron, comme les rappels ;
@@ -715,7 +714,7 @@ Deno.serve(async (req: Request) => {
   const full = [...lines, ...money];
   if (full.length === 0) return jsonRes({ ok: true, sent: 0, reason: "rien à signaler", today, relance, livraisons, rappels, envois });
 
-  const make = (body: string[]): Msg => ({ title: "Ta journée", body: body.join(" · "), url: "/", tag: `ttp-daily-${today}` });
+  const make = (body: string[]): Msg => ({ title: "Ta journée", body: body.join(" · "), url: URL_AUJOURDHUI, tag: `ttp-daily-${today}` });
   const rF = await sendToAll(sb, make(full), "founders");
   const rM = lines.length ? await sendToAll(sb, make(lines), "members") : { sent: 0 };
   return jsonRes({ ok: true, founders: rF, members: rM, digest: full.join(" · "), today, relance, livraisons, rappels, envois });

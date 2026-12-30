@@ -7,6 +7,8 @@
 //     2026-11-28-comptes-fondateurs-proteges.sql garde le profil d'un fondateur intact.
 //   • rattachementCreateur : un nouveau compte créateur vise une fiche qui existe et qui n'a
 //     pas déjà son compte.
+//   • roleDemande / nomAffiche : rôle d'un nouveau compte (créateur, agence ou freelance,
+//     20/12) et nom affiché d'un freelance.
 //   • adresseAgenceAttendue / compteGoogleAgenceOk : la connexion Google de l'app
 //     (google_tokens, agenda et boîte partnerships@) n'accepte que la boîte de l'agence.
 // ============================================================================
@@ -29,6 +31,19 @@ export function rattachementCreateur(nom: string, ficheExiste: boolean, comptesD
   if (!ficheExiste) return "createur_inconnu";
   if (comptesDejaRelies > 0) return "createur_deja_relie";
   return null;
+}
+
+export type RoleCompte = "creator" | "agency" | "freelance";
+
+/** Rôle d'un nouveau compte : ce qui n'est pas reconnu devient « creator » (le moins ouvert). */
+export function roleDemande(v: unknown): RoleCompte {
+  return v === "agency" || v === "freelance" ? v : "creator";
+}
+
+/** Nom affiché d'un freelance (80 caractères au plus), ou null. */
+export function nomAffiche(v: unknown): string | null {
+  const s = String(v ?? "").replace(/\s+/g, " ").trim();
+  return s ? s.slice(0, 80) : null;
 }
 
 /** Adresse normalisée, ou null. */

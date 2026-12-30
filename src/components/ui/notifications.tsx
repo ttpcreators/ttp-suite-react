@@ -3,7 +3,7 @@ import { TtpBell, TtpBrief, TtpContract, TtpInvoice, TtpMail, TtpPerson, TtpPlan
 import { type LucideIcon } from "@/components/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { NotificationPanel, type PanelItem } from "@/components/ui/notification-panel";
-import { usePush } from "@/lib/push";
+import { notifsAutorisees, usePush } from "@/lib/push";
 import { toast } from "@/components/ui/toast";
 import { viewTitle } from "@/lib/nav";
 import { actorInitials, toggleIds, unreadCount as countUnread, useNotifLocal, writeIds } from "@/lib/notifLocal";
@@ -27,13 +27,15 @@ export interface NotificationItem {
   mail?: MailRef;
   /** Lien interne ouvert au toucher, à la place de la page (fiche d'un créateur, src/lib/deepLink.ts). */
   link?: string;
+  /** Lien à chercher au toucher (action de l'équipe : l'objet est retrouvé par son nom). */
+  lien?: () => Promise<string>;
 }
 
 /** Types de notifications (ordre d'affichage des filtres). */
 export const NOTIF_KINDS: { value: NotifKind; label: string }[] = [
   { value: "team", label: "Équipe" },
   { value: "creator", label: "Créateurs" },
-  { value: "email", label: "Emails" },
+  { value: "email", label: "Mails" },
   { value: "facture", label: "Factures" },
   { value: "brief", label: "Briefs" },
   { value: "event", label: "Agenda" },
@@ -54,13 +56,13 @@ function PushRow() {
       if (!r.ok) toast(`Échec de l'appel${r.detail ? ` : ${r.detail}` : ", réessaie"}`);
       else if (r.total === 0) toast("Aucun appareil abonné, active d'abord sur ce téléphone");
       else if (r.sent === 0) toast(`Envoi refusé${r.detail ? ` : ${r.detail}` : ""}`);
-      else toast(`Notification test envoyée (${r.sent}) 🎉`);
+      else toast(`Notification test envoyée (${r.sent}) ✓`);
     } finally {
       setTesting(false);
     }
   };
   return (
-    <div className="mx-4 mb-3 rounded-[16px] bg-surface px-4 py-2.5">
+    <div className="mx-4 mb-3 rounded-[20px] bg-surface px-4 py-2.5">
       {state === "enabled" ? (
         // Une seule ligne discrète : état à gauche, « Tester » et « Désactiver » à droite.
         <div className="flex items-center gap-3 text-[13px]">
@@ -99,7 +101,7 @@ function PushRow() {
           type="button"
           onClick={async () => {
             const ok = await enable();
-            if (!ok && Notification.permission === "granted") toast("Activation échouée, réessaie");
+            if (!ok && notifsAutorisees()) toast("Activation échouée, réessaie");
           }}
           disabled={busy}
           className="flex w-full items-center justify-center gap-2 rounded-full bg-primary px-3 py-2 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
@@ -187,6 +189,11 @@ export function Notifications({
       setOpen(false);
       return;
     }
+    if (n?.lien) {
+      setOpen(false);
+      void n.lien().then((l) => openDeepLink(l));
+      return;
+    }
     const page = n?.page;
     if (page && onOpenPage) {
       onOpenPage(page);
@@ -208,7 +215,7 @@ export function Notifications({
         >
           <TtpBell className={variant === "bar" ? "h-[22px] w-[22px]" : "h-4 w-4"} strokeWidth={variant === "bar" ? 1.9 : 2} />
           {unreadCount > 0 && (
-            <span className={(variant === "bar" ? "absolute right-1 top-1" : variant === "sidebar" ? "absolute -right-0.5 -top-0.5" : "absolute -right-1 -top-1") + " grid h-[18px] min-w-[18px] place-items-center rounded-full bg-badge px-1 text-[10px] font-bold text-white"}>
+            <span className={(variant === "bar" ? "absolute left-[25px] top-[5px] h-4 min-w-4 !text-[11px]" : variant === "sidebar" ? "absolute -right-0.5 -top-0.5 h-5 min-w-5" : "absolute -right-1 -top-1 h-5 min-w-5") + " grid place-items-center rounded-full bg-badge px-1 text-[12px] font-medium leading-none text-on-badge"}>
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           )}

@@ -112,5 +112,112 @@ Suivi des lots :
        arrière écrit) ;
     4. une semaine après, `2026-12-20-blob-decoupe-nettoyage.sql`.
   - Étapes 1 à 3 faites le 13/12 : contrôles bons, copie identique au bloc, Alfred lit la
-    nouvelle ligne du Scouting. Reste l'étape 4, le 20/12 au plus tôt.
+    nouvelle ligne du Scouting. Étape 4 faite le 22/12 (voir `docs/vitesse.md`).
   - `engagementHistory` et `trashBin` restent dans le bloc pour l'instant.
+
+## Suivi des créateurs (idées du 23 décembre)
+
+Le but : savoir en 30 secondes où on en est avec un créateur, et n'en oublier aucun. Quatre lots
+proposés à Marc le 23/12, par ordre d'utilité ; il en a ajouté un cinquième le même jour.
+
+- **Lot 1, « Où on en est » et « À savoir » sur la fiche** : en ligne le 23 décembre 2026
+  (PR 635). Pas de SQL, pas de fonction à déployer, aucun droit changé.
+  - Fiche créateur, en haut de l'onglet Accompagnement : le bloc « Où on en est ». Calculé par
+    l'app, sans IA (`lib/suiviCreateur.ts`) : collabs en cours avec l'étape et qui doit agir, ce
+    que l'agence lui doit, dernier échange, prochain point, tâches ouvertes, fin de contrat à
+    moins de 60 jours. Une ligne qui n'a rien à dire ne s'affiche pas.
+  - « À savoir » : la mémoire du créateur (`agent.memoire_createurs`, celle qu'Alfred lit avant
+    de lui écrire), refus d'abord, avec de quoi ajouter et retirer une note
+    (`components/suivi-createur.tsx`). Fondateurs seulement, comme la page Agents : c'est la
+    règle de la base (`is_founder()`). L'ouvrir à un autre rôle demande un SQL et le « oui » de
+    Marc.
+- **Lot 2, ne plus oublier personne** : en ligne le 23 décembre 2026 (PR 635 aussi).
+  - Le « prochain point » du journal se rappelle tout seul : une ligne « Point avec … » dans
+    Aujourd'hui le jour dit, puis en retard pendant 30 jours (`pointItems`) ; sa date reste en
+    rouge dans Roster › Accompagnement. Noter l'échange au journal, ou décaler la date, l'enlève.
+    « Plus tard » ne vaut que pour ce point : sa date est dans l'identifiant de la ligne.
+  - Trois alertes de plus, qui comptent dans la trajectoire (`computeAlerts`) : « Aucun échange
+    noté depuis N j » (plus de 30 jours, et aucun point à venir), « Aucune collab depuis N mois »
+    (3 mois ou plus), « Reversement en attente depuis N j » (plus de 30 jours après le paiement
+    de la marque ; fondateurs seulement, comme les montants). Les seuils sont une proposition de
+    Claude ; Marc les a vus avant de fusionner et ne les a pas changés : `SILENCE_JOURS`,
+    `SANS_COLLAB_MOIS` et `DU_JOURS` dans `lib/creatorTracking.ts`.
+  - La « dernière collab » se date par l'arrivée sur son étape (`collab_steps`), comme la page
+    Collabs, pas par `updated_at` : la base le remet à maintenant à chaque écriture, et les
+    relevés Instagram, TikTok et YouTube réécrivent les collabs deux fois par jour.
+  - Un créateur sorti du roster (statut « inactif ») ne reçoit ni « aucun échange noté » ni
+    « aucune collab », et plus de rouge sur son dernier échange ni sur un point resté en attente
+    (`nomsInactifs`) ; son contrat et l'argent dû restent dits.
+  - L'alerte « Renouvellement dans N j » compte maintenant jusqu'au dernier jour du contrat,
+    comme la page Échéances et la ligne « Contrat » du bloc (un jour de moins qu'avant).
+  - Pas encore : le compteur du widget et le `point_du_jour` d'Alfred ne comptent pas les points
+    à faire.
+- **Relecture avant la fusion** (23/12, 4 relecteurs puis 4 contradicteurs) : 6 défauts confirmés
+  et corrigés dans la PR (date de la dernière collab, créateurs inactifs, « Où on en est » relu
+  dès que le journal est enregistré, long lien qui sortait de la carte, relecture qui effaçait
+  une note juste ajoutée ou rendait une note supprimée, « Plus tard » qui cachait le point
+  suivant). Les règles ont été corrigées tests d'abord. Les deux retouches d'écran (long lien,
+  « À savoir ») n'ont pas de test dans le dépôt, qui ne teste pas les composants : elles ont été
+  rejouées dans Chrome, sur le vrai composant et une fausse base. Une contre-vérification des
+  corrections (3 agents) a ensuite trouvé un défaut que la correction de « À savoir » créait :
+  une note ajoutée avant la fin de la toute première lecture s'affichait seule, sans les
+  anciennes, jusqu'au passage suivant. Depuis, chaque ajout ou suppression finit par une
+  relecture, et la liste ne s'affiche qu'une fois lue en entier. Laissé de côté, à voir plus tard :
+  - une facture payée avant le 1er nov. 2026 dont l'échéance est encore à l'ancien format
+    jj/mm/aaaa n'est pas datée par « Reversement en attente ». Compter ces factures en base
+    d'abord ; s'il y en a, la correction va dans `reversementRows` (règle partagée avec la page
+    Reversements et Alfred), pas dans la fiche ;
+  - `collab_steps` est lu en une fois, comme sur Aujourd'hui : au-delà de 1 000 lignes, la date
+    de la dernière collab retombe sur `updated_at` (alerte muette, jamais fausse) ;
+  - après un contrat modifié sur la fiche, la ligne « Contrat » du bloc suit au passage suivant
+    (20 s au plus) ;
+  - « À savoir » : au clavier, le focus retombe sur la page après un ajout ou une suppression,
+    comme sur la carte Journal ;
+  - des écarts d'un jour : « la dernière collab » et le jour où la marque a payé sont lus au
+    jour UTC (entre minuit et 1 h ou 2 h, heure de Paris, c'est la veille : un jour d'écart
+    avec la page Collabs), et « depuis N mois » compte un jour de plus pour une date de fin de
+    mois (31 août : l'alerte sort le 1er déc.) ;
+  - un créateur passé « inactif » depuis sa fiche garde ses deux alertes jusqu'au passage
+    suivant (20 s au plus) ;
+  - cas extrême : si une même lecture de l'état de l'agence reste bloquée pendant qu'on
+    enregistre le contrat puis le journal, et qu'un autre poste a écrit entre-temps, la carte
+    Contrat réaffiche l'ancien contrat jusqu'au passage suivant. Rien n'est perdu en base ;
+    « tirer pour rafraîchir » a le même mécanisme.
+- **Lot 3, un fil unique des échanges sur la fiche** : à faire. Les marques ont le leur (mails,
+  WhatsApp, appels, tâches, ce qu'Alfred a fait) ; pour un créateur, le journal s'écrit à la
+  main. Le même fil se remplirait tout seul.
+- **Lot 4, le suivi mensuel pré-rempli** : à faire. Les chiffres viendraient des comptes
+  connectés ; il resterait à écrire les faits marquants et les décisions, et les actions décidées
+  deviendraient de vraies tâches.
+- **Lot 5, le suivi de l'argent de l'agence avec Alfred** (idée de Marc, 23/12). La première
+  piste, des avancées demandées à Alfred depuis l'espace créateur, a été annulée par Marc le
+  même jour : « je veux juste un bon suivi paiement, compta, reversement etc, suivi d'argent
+  pour Alfred, et que je sois constamment à jour et pas hors sujet ou que j'oublie ». C'est pour
+  l'agence, pas pour l'espace créateur.
+  - **Lot 5.1, le point argent d'Alfred** : en ligne le 23 décembre 2026 (PR 638, puis
+    `ttp-mcp` déployé le soir même, sur le oui de Marc). Pas de SQL, aucun droit changé, aucun
+    écran changé. Vérifié sur les vraies données juste après le déploiement : mêmes collabs et
+    mêmes jours que « À corriger », mêmes chiffres que les pages Facturation, Reversements et
+    Compta (détail dans `supabase/sql/README.md`). Alfred reçoit ses consignes la nuit suivante
+    à 4 h : premier message « L'argent » attendu le jeudi 24 décembre au matin.
+    - Avant : Alfred annonçait « 0 j sans facture » chaque matin (l'âge se lisait dans
+      `collabs.updated_at`, réécrit deux fois par jour par les relevés des réseaux), sans
+      montant ni total sûrs, et refaisait le calcul lui-même.
+    - Maintenant l'app calcule tout, une seule fois (`_shared/argentSuivi.ts`, outil
+      `argent_a_suivre`), avec les règles de ses pages : à facturer (collab à « Publication »
+      ou « Stats à 7 jours » sans facture, jours comptés depuis l'historique des étapes,
+      montant du cachet ou de la commission), à envoyer (brouillons), en retard (TTC, jours,
+      relances déjà faites), à encaisser, à reverser (page Reversements), à déclarer (page
+      Compta), le total qui dort et ce qui est nouveau depuis le dernier jour de semaine. Le
+      lundi, la trésorerie de la page Compta.
+    - Alfred recopie ce message tel quel dans un message Telegram à part, « L'argent », chaque
+      matin du lundi au vendredi, rangé dans le même fil ; « À toi » garde une ligne, le total.
+      Le bouton Argent de Telegram rend le même message. Rien ne part chez une marque ou un
+      créateur : ses relances restent des brouillons qui attendent le oui.
+    - Limites connues : une collab passée à « Facture envoyée » ou plus loin sans facture dans
+      l'app sort du suivi (comme dans « À corriger ») ; l'app ne sait pas si une facture en
+      brouillon est vraiment partie (chantier « Factures propres », en pause) ; un devis sans
+      réponse sort toujours des rappels après 12 jours ; « nouveau » compte en jours entiers
+      (une collab publiée avant 9 h peut être dite deux matins de suite).
+  - **Suites possibles**, à valider par Marc : le même bloc dans la page Aujourd'hui, les
+    devis sans réponse après 12 jours, la trace d'envoi d'une facture.

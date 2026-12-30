@@ -1,15 +1,21 @@
+import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { fmtDay as fmtDayShared, fmtDayTime } from "@/lib/dates";
 import { useStickyState } from "@/lib/useStickyState";
 import { dayGroup } from "@/lib/mailDayGroup";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { TONE_SOLID, TONE_TILE } from "@/lib/statusTone";
 import { Loader, Spin } from "@/components/ui/loader";
-import { Picker } from "@/components/ui/form";
+import { FeuilleFormulaire, Picker } from "@/components/ui/form";
+import { IosSwitch } from "@/components/mobile/ios-shell";
+import { Liste, LigneFiche } from "@/components/fiche-createur-iphone";
+import { estMiseEnPageIphone } from "@/lib/appNative";
+import { PhoneDropdown } from "@/components/ui/phone-dropdown";
+import { useIsPhone } from "@/lib/iosUi";
 import { ArrowLeft, AtSign, Check, ChevronLeft, ChevronRight, CircleAlert, CircleHelp, History, Hourglass, ImageOff, Inbox, Info, Link2, Mail, MessageSquare, MessageSquarePlus, Plus, RefreshCw, SearchCheck, Send, Settings2, Tag, X, Copy, type LucideIcon, Megaphone, EyeOff, ChevronDown } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { cn, titleCase } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
-import { DashPanel, DashSectionTitle } from "@/components/ui/dash";
+import { DashPanel } from "@/components/ui/dash";
 import { notifyAgency, notifyCreator } from "@/lib/push";
 import { myDisplayName } from "@/lib/team";
 import { useLive } from "@/lib/useLive";
@@ -25,6 +31,8 @@ import {
   reportMailList, reportAgencyActivity, markThreadSeen, useUnseenMail,
   type Decision, type FeedItem, type MailChoice, type MailNote, type MailStatus, type MailStatusEvent, type MailThread,
   type MailThreadLite, type MailSettings, prospectStats, replyToBrand } from "@/lib/creatorMail";
+import { useSuiteBoite } from "@/lib/useSuiteBoite";
+import { reunir } from "@/lib/creatorMailPages";
 import { scheduleSend } from "@/lib/mailSend";
 import { Initial, MailItem, fmtWhen } from "@/components/mail-reader";
 import { RailButton, SearchField, ToolButton, UnreadToggle, mailCardBtnCls, mailCardCls, mailCardListCls, pillCls } from "@/components/mail-shell";
@@ -36,6 +44,7 @@ import { HelpTip } from "@/components/ui/help-tip";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { reactionOf, splitThreadReactions } from "@/lib/mailThreadReactions";
 import { Tabs } from "@/components/ui/animated-tabs";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { useLocale, useT, type Vars } from "@/lib/i18n";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
 
@@ -85,7 +94,7 @@ function StatusDot({ status, by }: { status: string; by?: string }) {
   const t = useT();
   const m = statusMeta(status);
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[11px] text-muted-foreground">
+    <span className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[12px] text-muted-foreground">
       <span className={cn("size-1.5 shrink-0 rounded-full", m.dot)} />
       {t(m.label)}
       {by && <span className="truncate text-faint">{t("· par {who}", { who: by })}</span>}
@@ -208,7 +217,7 @@ function StatusPanel({
         <span className="text-[15px] font-medium text-foreground">{label}</span>
         <span className="flex-1" />
         {shownMeta ? (
-          <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] font-semibold", shownMeta.tile)}>
+          <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] font-semibold iphone:border-transparent", shownMeta.tile)}>
             <shownMeta.icon className="h-3.5 w-3.5" /> {t(shownMeta.label)}
           </span>
         ) : (
@@ -225,7 +234,7 @@ function StatusPanel({
 
       {open && (
         <Overlay className="fixed inset-0 z-[120] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClose={close} label={label}>
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[440px] rounded-t-[22px] bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-[22px] sm:shadow-xl">
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[440px] rounded-t-[24px] bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-[24px] sm:shadow-xl">
             <div className="mb-3 flex items-start justify-between gap-3 px-1">
               <div className="min-w-0">
                 <h2 className="text-[17px] font-semibold text-foreground">{forCreator ? t("Ton avis sur cet échange") : t("Statut de l'échange")}</h2>
@@ -324,9 +333,9 @@ function Feed({ items, mode, creatorName }: { items: FeedItem[]; mode: Mode; cre
                 !known ? "border-border bg-muted/40" : byAgency ? "border-primary/20 bg-primary/[0.05]" : "border-border bg-surface",
                 mine ? "self-end rounded-br-md" : "self-start rounded-bl-md",
               )}>
-              {author && <p className="mb-0.5 text-[11px] font-semibold text-muted-foreground">{author}</p>}
+              {author && <p className="mb-0.5 text-[12px] font-semibold text-muted-foreground">{author}</p>}
               <p className="whitespace-pre-wrap text-[13px] text-foreground [overflow-wrap:anywhere]">{n.body}</p>
-              <p className="mt-1 text-[11px] text-faint">
+              <p className="mt-1 text-[12px] text-muted-foreground">
                 {fmtStamp(it.at, locale)}
                 {known && !asAgency && !byAgency && (n.agency_read_at ? ` · ${t("lu")}` : ` · ${t("envoyé")}`)}
               </p>
@@ -348,7 +357,7 @@ function Feed({ items, mode, creatorName }: { items: FeedItem[]; mode: Mode; cre
               </span>
             </span>
             {e.comment && (
-              <p className={cn("whitespace-pre-wrap rounded-[22px] bg-surface px-3.5 py-2.5 text-[13px] text-foreground [overflow-wrap:anywhere]", mine ? "rounded-br-md" : "rounded-bl-md")}>
+              <p className={cn("whitespace-pre-wrap rounded-[24px] bg-surface px-3.5 py-2.5 text-[13px] text-foreground [overflow-wrap:anywhere]", mine ? "rounded-br-md" : "rounded-bl-md")}>
                 {e.comment}
               </p>
             )}
@@ -436,13 +445,16 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
   }, [note]);
   useEffect(() => {
     const id = openId;
+    // Alias des refs (même objet) : le nettoyage lit le brouillon tapé jusqu'au bout.
+    const live = noteLive;
+    const drafts = noteDrafts.current;
     openLive.current = id;
     setNote(id ? (noteDrafts.current.get(id) ?? "") : "");
     setNoteTarget("agency");
     return () => {
       if (!id) return;
-      if (noteLive.current.trim()) noteDrafts.current.set(id, noteLive.current);
-      else noteDrafts.current.delete(id);
+      if (live.current.trim()) drafts.set(id, live.current);
+      else drafts.delete(id);
     };
   }, [openId]);
   /** Rend un texte non parti à SON échange (jamais à celui qui est ouvert entre-temps). */
@@ -488,15 +500,26 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
   useEffect(() => {
     onThreadOpen?.(!!openId);
   }, [openId, onThreadOpen]);
-  const [query, setQuery] = useState(""); // recherche dans la liste (marque, objet, extrait)
+  const [query, setQuery] = useState(""); // recherche : ce qui est affiché, puis toute la boîte
+  const q = query.trim().toLowerCase();
+  // La première page est dans `threads` ; la suite et les résultats de la recherche sont ici.
+  const boite = useSuiteBoite(threads, forCreator, q);
+  const { base, trouves, premierePageLue, changer: changerSuite, vider: viderSuite } = boite;
+  /** Un statut ou une remarque a changé : partout où l'échange est affiché. */
+  const changerListes = useCallback((f: (l: MailThreadLite[]) => MailThreadLite[]) => {
+    setThreads((l) => (l ? f(l) : l));
+    changerSuite(f);
+  }, [changerSuite]);
   // « Non lus » (créateur) : échanges pas encore vus, plus ceux qui l'étaient à l'activation.
   const [unreadOnly, setUnreadOnly] = useState<Set<string> | null>(null);
   // Aide « comment ça marche » : côté agence, affichée tant qu'elle n'a pas été fermée sur
   // cet appareil ; côté créateur, jamais en permanence (bouton « Aide » seulement).
+  // Téléphone : jamais ouverte d'office, elle prenait la moitié de l'écran.
+  const phone = useIsPhone();
   const [help, setHelpState] = useState(() => {
     try {
       const v = localStorage.getItem("ttp:cmail-help");
-      return mode === "creator" ? v === "1" : v !== "0";
+      return mode === "creator" || phone ? v === "1" : v !== "0";
     } catch {
       return mode !== "creator";
     }
@@ -545,18 +568,21 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
       setPartial(!!r.partial);
       if (typeof r.alias === "string") setListAlias(r.alias);
       if (Array.isArray(r.aliases)) setListAliases(r.aliases.filter((a): a is string => typeof a === "string"));
-      for (const t of r.threads) if (isAuto(t.status)) autoOf.current.set(t.id, t.status);
+      premierePageLue(r, threadsRef.current, !!opts.fresh);
       setThreads(r.threads);
       if (mode === "creator") reportMailList(creator, r.threads, !!r.partial);
       firstLoad.current = false;
       // Échange demandé par un lien (une seule fois) ; sinon rien d'ouvert d'office, comme la page Mails.
-      const wanted = initialRef.current && r.threads.some((t) => t.id === initialRef.current) ? initialRef.current : null;
+      // Plus ancien que la première page : il s'ouvre aussi (le serveur vérifie qu'il est à lui).
+      const suite = !!r.nextPageTokens;
+      const wanted = initialRef.current && (suite || r.threads.some((t) => t.id === initialRef.current)) ? initialRef.current : null;
       initialRef.current = null;
       setOpenId((cur) => {
         if (wanted) return wanted;
         // Échange ouvert absent d'une liste COMPLÈTE (supprimé dans Gmail…) : on le ferme.
-        // Liste incomplète : il a peut-être seulement échoué à se charger, on le garde.
-        if (cur && (r.partial || r.threads.some((t) => t.id === cur))) return cur;
+        // Liste incomplète : il a peut-être seulement échoué à se charger, ou il est plus loin
+        // dans la boîte, on le garde.
+        if (cur && (r.partial || suite || r.threads.some((t) => t.id === cur))) return cur;
         return null;
       });
       // Échange ouvert : relu dans Gmail s'il a un nouveau message (ou sur « Actualiser »),
@@ -577,25 +603,30 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         setLoading(false);
       }
     }
-  }, [forCreator, mode, creator, errText]);
+  }, [forCreator, mode, creator, errText, premierePageLue]);
+
+  // Statut calculé de chaque échange connu : rendu quand un statut choisi à la main est retiré.
+  useEffect(() => {
+    for (const l of [base, trouves]) for (const t of l) if (isAuto(t.status)) autoOf.current.set(t.id, t.status);
+  }, [base, trouves]);
 
   useEffect(() => {
     setThreads(null);
+    viderSuite();
     setOpenId(null);
     setErr(null);
     setOff(false);
     firstLoad.current = true;
     listedAt.current = 0;
     void load();
-  }, [load]);
+  }, [load, viderSuite]);
 
   /** Relit en base (sans Gmail) les statuts, les remarques et l'activité de l'agence. */
   const refreshDb = useCallback(async () => {
     const db = await getMailDb(creator, mode === "creator");
     if (!db) return;
     if (mode === "creator") reportAgencyActivity(creator, db.agency);
-    setThreads((list) => {
-      if (!list) return list;
+    changerListes((list) => {
       let changed = false;
       const next = list.map((t) => {
         const d = dbStatus(db.rows.get(t.id), isAuto(t.status) ? t.status : autoOf.current.get(t.id) ?? "nouvelle");
@@ -612,7 +643,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
       return d.status === t.status && d.decidedBy === t.decidedBy && d.decidedAt === t.decidedAt ? t : { ...t, ...d };
     });
     setDbKey((n) => n + 1);
-  }, [creator, mode]);
+  }, [creator, mode, changerListes]);
 
   // Rafraîchissement de l'app (toutes les 20 s, retour sur l'onglet…) : base à chaque
   // fois, liste Gmail au plus toutes les 3 min. Rien si l'écran n'est pas affiché.
@@ -627,8 +658,8 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
 
   // Agence : la pastille du créateur (page Mails) suit cette liste (statuts compris).
   useEffect(() => {
-    if (asAgency && threads) reportCreatorThreads(creator, threads, partial);
-  }, [asAgency, creator, threads, partial]);
+    if (asAgency && threads) reportCreatorThreads(creator, base, partial);
+  }, [asAgency, creator, threads, base, partial]);
 
   // Contenu de l'échange ouvert (Gmail).
   useEffect(() => {
@@ -749,8 +780,9 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
     };
   }, []);
 
+  const enListe = (id: string) => base.find((x) => x.id === id) ?? trouves.find((x) => x.id === id);
   const applyDecision = (threadId: string, d: Decision & { status: MailStatus }) => {
-    setThreads((l) => l?.map((t) => (t.id === threadId ? { ...t, ...d } : t)) ?? l);
+    changerListes((l) => l.map((t) => (t.id === threadId ? { ...t, ...d } : t)));
     setThread((t) => (t && t.id === threadId ? { ...t, ...d } : t));
   };
 
@@ -764,7 +796,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
     setDeciding(true);
     const word = couper(comment.trim(), 1000); // sans casser d'emoji (_shared/texteSur.ts)
     const open = thread && thread.id === threadId ? thread : null;
-    const lite = threads?.find((x) => x.id === threadId);
+    const lite = enListe(threadId);
     const what = prettyName(lite?.brand || open?.brand || "") || lite?.subject || open?.subject || "un échange";
     const label = choiceMeta(choice).label; // notifications à l'agence : en français
     const shownLabel = t(label);
@@ -774,7 +806,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         if (choice === "a_verifier" || choice === "a_valider") return false;
         const r = await sendDecision(threadId, choice, word);
         applyDecision(threadId, r);
-        notifyAgency("mail", creator, `Avis : ${PUSH_VERB[choice]} ${what}${word ? ` · « ${word} »` : ""}`);
+        notifyAgency("mail", creator, `Avis : ${PUSH_VERB[choice]} ${what}${word ? ` · « ${word} »` : ""}`, threadId);
         // Statut rangé mais mot d'explication non gardé : on le dit (le mot reste dans le champ).
         if (word && r.logged === false) {
           toast(t("Statut enregistré, mais ton mot n'a pas été gardé. Renvoie-le."));
@@ -809,7 +841,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         applyDecision(threadId, choice === "encours"
           ? { status: autoOf.current.get(threadId) ?? (open ? autoStatusOf(open.messages) : "nouvelle"), decidedBy: null, decidedAt: null }
           : { status: choice, decidedBy: "agency", decidedAt: now });
-        if (creatorSees) notifyCreator("mail", creator, `Statut de l'agence · ${what} : ${label}${word ? ` · « ${word} »` : ""}`);
+        if (creatorSees) notifyCreator("mail", creator, `Statut de l'agence · ${what} : ${label}${word ? ` · « ${word} »` : ""}`, threadId);
         toast(t("Statut enregistré : {label} ✓", { label: shownLabel }));
       }
       const events = await getStatusHistory(creator, threadId);
@@ -827,7 +859,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
   const addNote = (threadId: string, n: MailNote) => {
     setThread((t) => (t && t.id === threadId ? { ...t, notes: [...t.notes, n] } : t));
     setThreadNotes((cur) => (cur && cur.id === threadId ? { id: threadId, list: [...cur.list, n] } : cur));
-    setThreads((l) => l?.map((t) => (t.id === threadId ? { ...t, notes: t.notes + 1 } : t)) ?? l);
+    changerListes((l) => l.map((t) => (t.id === threadId ? { ...t, notes: t.notes + 1 } : t)));
   };
 
   // Réponse du créateur à la marque (agence pas dispo) : annulable quelques secondes,
@@ -843,7 +875,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
       try {
         const to = await replyToBrand(id, body);
         toast(t("Réponse envoyée à {to} ✓", { to }));
-        notifyAgency("mail", creator, `${creatorName} a répondu à ${what} : ${body}`);
+        notifyAgency("mail", creator, `${creatorName} a répondu à ${what} : ${body}`, id);
         setReloadKey((n) => n + 1);
         setDbKey((n) => n + 1);
       } catch (e) {
@@ -865,7 +897,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
       if (mode === "creator") {
         const n = await sendManagerNote(thread.id, body);
         addNote(thread.id, { ...n, by_role: "creator" });
-        notifyAgency("mail", creator, `Remarque sur ${what} : ${body}`);
+        notifyAgency("mail", creator, `Remarque sur ${what} : ${body}`, thread.id);
         toast(t("Remarque envoyée à ton manager ✓"));
       } else {
         // Remarque de l'agence : visible par le créateur dans le suivi de l'échange.
@@ -883,7 +915,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         }
         addNote(thread.id, data as MailNote);
         // Texte explicite : le titre de la notification (serveur) parle d'un statut.
-        if (creatorSees) notifyCreator("mail", creator, `Nouvelle remarque de ton agence · ${what} : ${body}`);
+        if (creatorSees) notifyCreator("mail", creator, `Nouvelle remarque de ton agence · ${what} : ${body}`, thread.id);
         toast(creatorSees ? t("Remarque envoyée à {name} ✓", { name: creatorName }) : t("Remarque enregistrée ✓"));
       }
       // Seulement si on est resté sur le même échange (sinon on viderait le texte d'un autre).
@@ -905,16 +937,28 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
   );
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
-    for (const f of FILTERS) c[f.key] = (threads ?? []).filter(matchOf(f)).length;
+    for (const f of FILTERS) c[f.key] = base.filter(matchOf(f)).length;
     return c;
-  }, [threads, matchOf]);
+  }, [base, matchOf]);
+  /** Nombre affiché : « 12+ » tant que toute la boîte n'est pas chargée. */
+  const nb = (n: number, encore: boolean) => (n && encore ? `${n}+` : `${n}`);
   // Pastille « Reçus » (créateur) : échanges reçus pas encore vus, sans les démarchages envoyés.
-  const unseenReceived = useMemo(() => (threads ?? []).filter((t) => unseen.has(t.id) && !sentOnly(t)).length, [threads, unseen]);
+  const unseenReceived = useMemo(() => base.filter((t) => unseen.has(t.id) && !sentOnly(t)).length, [base, unseen]);
   const cur = FILTERS.find((f) => f.key === filter) ?? FILTERS[0];
-  const q = query.trim().toLowerCase();
-  const pitch = useMemo(() => prospectStats(threads ?? []), [threads]);
+  const pitch = useMemo(() => prospectStats(base), [base]);
   const curMatch = matchOf(cur);
-  const shown = (threads ?? []).filter((t) => curMatch(t) && (!unreadOnly || unseen.has(t.id) || unreadOnly.has(t.id)) && (!q || `${t.brand} ${t.subject} ${t.excerpt}`.toLowerCase().includes(q)));
+  const inView = (t: MailThreadLite) => curMatch(t) && (!unreadOnly || unseen.has(t.id) || unreadOnly.has(t.id));
+  // Recherche : ce qui est affiché répond tout de suite, le reste de la boîte s'ajoute (le serveur
+  // cherche aussi dans le texte des mails : ses résultats ne sont pas refiltrés ici).
+  const shown = q
+    ? reunir(base.filter((t) => `${t.brand} ${t.subject} ${t.excerpt}`.toLowerCase().includes(q)), trouves).filter(inView)
+    : base.filter(inView);
+  // « Non lus » : toujours dans la première page, rien de plus à charger.
+  const more = boite.encore && !unreadOnly;
+  const loadMore = async () => {
+    const e = await boite.voirPlus(inView);
+    if (e && !handleGone(e)) toast(t("Impossible de charger la suite, réessaie"));
+  };
 
   // Suivi de l'échange ouvert. Une ancienne décision (avant l'historique) n'est ajoutée
   // qu'une fois l'historique chargé, pour éviter un clignotement. Repli : les remarques
@@ -1058,11 +1102,11 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
       <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
       <span className="min-w-0 flex-1">
         {asAgency
-          ? t("Ouvre un échange et range-le avec le grand sélecteur : En cours, À vérifier, À valider, Validé ou Refusé. « Ajouter une remarque » lui écrit un mot sur cet échange. {name} voit tout dans son espace et donne son avis ; chaque changement (qui, quand, son mot) est gardé dans le suivi.", { name: creatorName })
-          : t("Ouvre un échange pour voir où il en est. Donne ton avis : En cours, Validé ou Refusé. Écris à ton manager avec « Ajouter une remarque ».")}
+          ? t("Ouvre un mail et choisis son statut. {name} le voit dans son espace et donne son avis.", { name: creatorName })
+          : t("Ouvre un mail pour voir où il en est, donner ton avis ou écrire à ton manager.")}
       </span>
       <button type="button" onClick={() => setHelp(false)} aria-label={t("Masquer l'aide")}
-        className="-mr-1 -mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground">
+        className="relative -mr-1 -mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-faint before:absolute before:-inset-2.5 transition-colors hover:bg-rowhover hover:text-foreground">
         <X className="h-3.5 w-3.5" />
       </button>
     </div>
@@ -1085,29 +1129,46 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
   );
 
   // ── Même barre, en ligne (téléphone, tablette) ; masquée pendant la lecture ──
-  const pills = simple ? (
-    <nav aria-label={t("Dossiers")} className={cn("flex gap-1.5 border-b border-border p-2 lg:hidden", openId && "max-lg:hidden")}>
+  // Téléphone : « Envoyés » est un onglet de la liste (simpleHead), pas une rangée de plus.
+  const pills = simple && phone ? null : simple ? (
+    <nav aria-label={t("Dossiers")} className={cn("flex gap-1.5 border-b border-border p-2 max-md:px-4 max-md:[&>button]:h-10 max-md:[&>button]:text-[15px] lg:hidden", openId && "max-lg:hidden")}>
       {([
         { key: "recus", label: t("Reçus"), icon: Inbox, on: filter !== "envoyes", n: mode === "creator" ? unseenReceived : 0, go: () => filter === "envoyes" && setFilter("tous") },
         { key: "envoyes", label: t("Envoyés"), icon: Send, on: filter === "envoyes", n: 0, go: () => { setUnreadOnly(null); setFilter("envoyes"); } },
       ]).map((b) => (
         <button key={b.key} type="button" onClick={b.go} aria-pressed={b.on}
-          className={cn(pillCls, b.on ? "bg-foreground text-background" : "text-muted-foreground hover:bg-rowhover hover:text-foreground")}>
+          className={cn(pillCls, b.on ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-rowhover hover:text-foreground")}>
           <b.icon className="h-3.5 w-3.5" /> {b.label}
           {b.n ? <span className={cn("tabular-nums", b.on ? "opacity-70" : "text-faint")}>{b.n}</span> : null}
         </button>
       ))}
     </nav>
+  ) : phone ? (
+    // Téléphone : sept rangements, donc un menu déroulant plutôt que trois rangées de pastilles.
+    <div className={cn("flex items-center gap-2 border-b border-border px-4 py-2", openId && "hidden")}>
+      <PhoneDropdown
+        dark
+        className="h-11 text-[15px]"
+        label={t("Ranger les échanges")}
+        value={filter}
+        onChange={(v) => setFilter(v as typeof filter)}
+        items={FILTERS.map((f) => ({ value: f.key, label: t(f.short), count: counts[f.key] }))}
+      />
+      <button type="button" onClick={() => setHelp(!help)} aria-label={help ? t("Masquer l'aide") : t("Comment ça marche")} aria-pressed={help}
+        className={cn("ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-full", help ? "bg-muted text-foreground" : "text-muted-foreground")}>
+        <Info className="h-[18px] w-[18px]" />
+      </button>
+    </div>
   ) : (
     <nav aria-label={t("Ranger les échanges")} className={cn("flex flex-wrap gap-1.5 border-b border-border p-2 lg:hidden", openId && "max-lg:hidden")}>
       {FILTERS.map((f) => {
         const on = filter === f.key;
         return (
           <button key={f.key} type="button" onClick={() => setFilter(f.key)} aria-pressed={on}
-            className={cn(pillCls, on ? "bg-foreground text-background" : "text-muted-foreground hover:bg-rowhover hover:text-foreground")}>
+            className={cn(pillCls, on ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-rowhover hover:text-foreground")}>
             <f.icon className="h-3.5 w-3.5" />
             {t(f.short)}
-            <span className={cn("tabular-nums", on ? "opacity-70" : "text-faint")}>{counts[f.key]}</span>
+            <span className={cn("tabular-nums", on ? "opacity-70" : "text-faint")}>{nb(counts[f.key], boite.incomplete)}</span>
           </button>
         );
       })}
@@ -1120,6 +1181,10 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
 
   // ── Liste ────────────────────────────────────────────────────────────────
   const listBroken = !!err && threads.length === 0; // rien à montrer : l'erreur prend la place
+  // Nombre de résultats : sur toute la boîte, ou sur la liste affichée (ancienne version du serveur).
+  const found = boite.sait
+    ? `${nb(shown.length, boite.encore)} ${shown.length > 1 ? t("échanges") : t("échange")}`
+    : `${t("{a} sur {b}", { a: shown.length, b: counts[cur.key] })} ${counts[cur.key] > 1 ? t("échanges") : t("échange")}`;
   // Espace créateur : même en-tête que la page Mails de l'agence (titre, recherche, « À traiter /
   // Non lus / Tout »). Les statuts (En cours, Validés, Refusés, Démarchage) passent dans un menu
   // discret à côté du titre, comme le choix de la boîte côté agence.
@@ -1136,11 +1201,11 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
           setUnreadOnly(null);
           setFilter(e.target.value as typeof filter);
         }}
-        className="h-8 min-w-0 max-w-[170px] appearance-none truncate rounded-lg border border-border bg-surface pl-2.5 pr-7 text-[12px] font-medium text-foreground outline-none transition-colors hover:bg-rowhover focus:border-primary"
+        className="h-8 min-w-0 max-w-[170px] appearance-none truncate rounded-lg border border-border bg-surface pl-2.5 pr-7 max-md:w-[104px] max-md:pl-4 iphone:rounded-full iphone:bg-surface! text-[12px] font-medium text-foreground outline-none transition-colors hover:bg-rowhover focus:border-primary"
       >
         {STATUS_KEYS.filter((k) => k !== "demarchage" || counts.demarchage > 0).map((k) => (
           <option key={k} value={k}>
-            {k === "tous" ? t("Tous les statuts") : `${t(FILTERS.find((x) => x.key === k)!.short)} · ${counts[k]}`}
+            {k === "tous" ? (phone ? t("Statut") : t("Tous les statuts")) : `${t(FILTERS.find((x) => x.key === k)!.short)} · ${nb(counts[k], boite.incomplete)}`}
           </option>
         ))}
       </select>
@@ -1148,11 +1213,12 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
     </label>
   );
   const simpleHead = (
-    <div className={cn("shrink-0 border-b border-border px-3 pb-2.5 pt-3 sm:px-4", openId && "max-lg:hidden")}>
-      <div className="flex items-center gap-1">
+    <div className={cn("shrink-0 px-4 pb-2.5 pt-3 max-md:pb-1 max-md:pt-0 sm:px-4 md:border-b md:border-border", openId && "max-lg:hidden")}>
+      {/* Téléphone : ni titre (l'onglet choisi le dit) ni « Actualiser » (tirer la liste suffit). */}
+      <div className="flex items-center gap-1 max-md:hidden">
         <h2 className="min-w-0 flex-1 truncate pl-1 text-[17px] font-semibold text-foreground">{sentView ? t("Envoyés") : t("Réception")}</h2>
         {!sentView && statusSelect}
-        <ToolButton icon={RefreshCw} label={t("Actualiser")} spin={loading} disabled={loading} onClick={retry} className="h-8 w-8" />
+        <ToolButton icon={RefreshCw} label={t("Actualiser")} spin={loading} disabled={loading} onClick={retry} className="h-8 w-8 max-md:h-11 max-md:w-11" />
       </div>
       {/* Son adresse, discrète, copiable d'un tap */}
       {shownAddresses.map((a) => (
@@ -1163,12 +1229,13 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
           <span className="shrink-0 font-medium text-primary">{t("Copier")}</span>
         </button>
       ))}
-      <div className={shownAddresses.length ? "mt-1" : "mt-2"}>
-        <SearchField size="sm" value={query} onChange={setQuery} placeholder={t("Rechercher")} />
+      <div className={cn("flex items-center gap-2", shownAddresses.length ? "mt-1" : "mt-2 max-md:mt-0")}>
+        <div className="min-w-0 flex-1"><SearchField size="sm" value={query} onChange={setQuery} placeholder={t("Rechercher")} /></div>
+        {phone && !sentView && statusSelect}
       </div>
-      {sentView ? (
+      {sentView && !phone ? (
         <p className="mt-2 pl-1 text-[12.5px] text-muted-foreground">
-          {asAgency ? t("Les échanges où l'agence a écrit pour {name}.", { name: creatorName.split(" ")[0] }) : t("Les mails que ton agence envoie pour toi : démarchages et réponses aux marques.")}
+          {asAgency ? t("Les échanges où l'agence a écrit pour {name}.", { name: creatorName.split(" ")[0] }) : t("Les mails que ton agence envoie pour toi.")}
         </p>
       ) : (
         <Tabs
@@ -1176,55 +1243,62 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
           size="sm"
           fullWidth
           label={t("Mails affichés")}
-          value={viewValue}
+          value={phone && sentView ? "sent" : viewValue}
           onValueChange={(v) => {
+            if (v === "sent") {
+              setUnreadOnly(null);
+              setFilter("envoyes");
+              return;
+            }
             if (v === "unread") {
               if (!unreadOnly) setUnreadOnly(new Set(unseen));
-              if (filter === "atraiter") setFilter("tous");
+              if (filter === "atraiter" || sentView) setFilter("tous");
               return;
             }
             setUnreadOnly(null);
-            setFilter(v === "todo" ? "atraiter" : filter === "atraiter" ? "tous" : filter);
+            setFilter(v === "todo" ? "atraiter" : filter === "atraiter" || sentView ? "tous" : filter);
           }}
           items={[
             { value: "todo", label: t("À traiter"), count: counts.atraiter || undefined },
             { value: "unread", label: t("Non lus"), count: unseen.size || undefined },
             { value: "all", label: t("Tout") },
+            ...(phone ? [{ value: "sent", label: t("Envoyés") }] : []),
           ]}
         />
       )}
-      {/* Démarchage de l'agence : une ligne compacte, un tap filtre ces échanges */}
+      {/* Démarchage de l'agence : une ligne compacte, un tap filtre ces échanges. « Dans ta boîte » : la
+          carte de l'accueil compte tous les mails de l'agence, pas seulement ceux qu'il voit ici. */}
       {pitch.pitched > 0 && !sentView && (
         <button type="button" onClick={() => { setUnreadOnly(null); setFilter(filter === "demarchage" ? "tous" : "demarchage"); }} aria-pressed={filter === "demarchage"}
           className={cn("mt-2 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[12px] transition-colors",
             filter === "demarchage" ? "bg-primary text-primary-foreground" : "bg-primary/[0.07] text-foreground hover:bg-primary/[0.12]")}>
           <Megaphone className={cn("h-4 w-4 shrink-0", filter === "demarchage" ? "" : "text-primary")} />
           <span className="min-w-0 flex-1">
-            {t(pitch.pitched > 1 ? "Ton agence a démarché {n} marques ce mois-ci" : "Ton agence a démarché {n} marque ce mois-ci", { n: pitch.pitched })}
+            {t(pitch.pitched > 1 ? "Dans ta boîte : {n} marques démarchées ce mois-ci" : "Dans ta boîte : {n} marque démarchée ce mois-ci", { n: pitch.pitched })}
             {pitch.replied > 0 && <span className={filter === "demarchage" ? "opacity-80" : "text-muted-foreground"}>{t(pitch.replied > 1 ? " · {n} ont répondu" : " · {n} a répondu", { n: pitch.replied })}</span>}
           </span>
           <span className="shrink-0 font-semibold">{filter === "demarchage" ? t("Tout voir") : t("Voir")}</span>
         </button>
       )}
-      {q && <p className="mt-1.5 truncate pl-1 text-[12px] text-muted-foreground" aria-live="polite">{t("{a} sur {b}", { a: shown.length, b: counts[cur.key] })} {counts[cur.key] > 1 ? t("échanges") : t("échange")}</p>}
+      {q && shown.length > 0 && <p className="mt-1.5 truncate pl-1 text-[12px] text-muted-foreground" aria-live="polite">{found}</p>}
     </div>
   );
   const list = (
-    <section className={cn("flex min-h-0 min-w-0 flex-col bg-panel lg:border-r lg:border-border", openId && "max-lg:hidden")}>
+    <section className={cn("flex min-h-0 min-w-0 flex-col bg-panel iphone:bg-transparent lg:border-r lg:border-border", openId && "max-lg:hidden")}>
       {simple ? simpleHead : (
       <div className="shrink-0 px-3 pb-2.5 pt-3 sm:px-4">
         <div className="flex items-center gap-1">
           <h2 className="min-w-0 flex-1 truncate pl-1 text-[17px] font-semibold tracking-tight text-foreground">
             {filter === "envoyes" ? t("Envoyés") : t("Boîte de réception")}
           </h2>
-          <ToolButton icon={RefreshCw} label={t("Actualiser")} spin={loading} disabled={loading} onClick={retry} className="h-8 w-8" />
+          <ToolButton icon={RefreshCw} label={t("Actualiser")} spin={loading} disabled={loading} onClick={retry} className="h-8 w-8 max-md:h-11 max-md:w-11" />
         </div>
         {/* Adresses attribuées par l'agence : le créateur les voit (et les copie) d'un coup d'œil. */}
         {shownAddresses.length === 1 && (
-          <div className="mt-1.5 flex min-w-0 items-center gap-2 rounded-[10px] bg-field px-3 py-2">
+          <div className="mt-1.5 flex min-w-0 items-center gap-2 rounded-[14px] bg-field px-3 py-2">
             <AtSign className="h-4 w-4 shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1">
-              <span className="block text-[11px] leading-tight text-muted-foreground">{mode === "creator" ? t("Ton adresse mail") : t("Adresse de {name}", { name: creatorName })}</span>
+              <span className="block text-[12px] leading-tight text-muted-foreground">{mode === "creator" ? t("Ton adresse mail") : t("Adresse de {name}", { name: creatorName })}</span>
               <span className="block truncate text-[13.5px] font-semibold text-foreground">{shownAddresses[0]}</span>
             </span>
             <button type="button" onClick={() => void copyAddress(shownAddresses[0])} className={copyCls}>
@@ -1233,8 +1307,8 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
           </div>
         )}
         {several && (
-          <div className="mt-1.5 min-w-0 rounded-[10px] bg-field px-3 py-2">
-            <span className="flex items-center gap-2 text-[11px] leading-tight text-muted-foreground">
+          <div className="mt-1.5 min-w-0 rounded-[14px] bg-field px-3 py-2">
+            <span className="flex items-center gap-2 text-[12px] leading-tight text-muted-foreground">
               <AtSign className="h-4 w-4 shrink-0" />
               {mode === "creator" ? t("Tes adresses mail") : t("Adresses de {name}", { name: creatorName })}
             </span>
@@ -1252,7 +1326,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         )}
         {filter === "envoyes" ? (
           <p className="mt-1 pl-1 text-[12.5px] text-muted-foreground">
-            {asAgency ? t("Les échanges où l'agence a écrit pour {name}.", { name: creatorName.split(" ")[0] }) : t("Les mails que ton agence envoie pour toi : démarchages et réponses aux marques.")}
+            {asAgency ? t("Les échanges où l'agence a écrit pour {name}.", { name: creatorName.split(" ")[0] }) : t("Les mails que ton agence envoie pour toi.")}
           </p>
         ) : (
         <Tabs
@@ -1273,7 +1347,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
             <Megaphone className={cn("h-4 w-4 shrink-0", filter === "demarchage" ? "" : "text-primary")} />
             <span className="min-w-0 flex-1">
               {mode === "creator"
-                ? t(pitch.pitched > 1 ? "L'agence a démarché {n} marques pour toi ce mois-ci" : "L'agence a démarché {n} marque pour toi ce mois-ci", { n: pitch.pitched })
+                ? t(pitch.pitched > 1 ? "Dans ta boîte : {n} marques démarchées ce mois-ci" : "Dans ta boîte : {n} marque démarchée ce mois-ci", { n: pitch.pitched })
                 : t(pitch.pitched > 1 ? "{n} marques démarchées ce mois-ci" : "{n} marque démarchée ce mois-ci", { n: pitch.pitched })}
               {pitch.replied > 0 && <span className={filter === "demarchage" ? "opacity-80" : "text-muted-foreground"}>{t(pitch.replied > 1 ? " · {n} ont répondu" : " · {n} a répondu", { n: pitch.replied })}</span>}
             </span>
@@ -1288,9 +1362,9 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
             <UnreadToggle label={t("Non lus")} on={!!unreadOnly} count={unseen.size} onToggle={() => setUnreadOnly((cur) => (cur ? null : new Set(unseen)))} />
           )}
         </div>
-        <p className="mt-1.5 flex min-w-0 items-center gap-1.5 truncate pl-1 text-[11.5px] text-muted-foreground" aria-live="polite">
+        <p className="mt-1.5 flex min-w-0 items-center gap-1.5 truncate pl-1 text-[12px] text-muted-foreground" aria-live="polite">
           {cur.dot && <span aria-hidden className={cn("size-2 shrink-0 rounded-[3px]", cur.dot)} />}
-          {q ? t("{a} sur {b}", { a: shown.length, b: counts[cur.key] }) : counts[cur.key]} {(q ? counts[cur.key] : shown.length) > 1 ? t("échanges") : t("échange")}
+          {q ? found : <>{nb(counts[cur.key], boite.incomplete)} {shown.length > 1 ? t("échanges") : t("échange")}</>}
           {mode === "creator" && unseen.size > 0 && <span className="font-medium text-foreground">{t("· {n} à voir", { n: unseen.size })}</span>}
         </p>
       </div>
@@ -1314,11 +1388,12 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         {listBroken ? (
           <StatePanel icon={CircleAlert} text={unavailable} action={{ label: t("Réessayer"), busy: loading, onClick: retry }} />
         ) : shown.length === 0 ? (
-          <StatePanel icon={Mail} text={emptyText} />
+          // Rien dans ce qui est affiché, mais la recherche continue dans le reste de la boîte.
+          boite.recherche === "cherche" || boite.recherche === "rate" ? null : <StatePanel icon={Mail} text={emptyText} />
         ) : (
           // Lignes simples, comme la page Mails de l'agence : qui et quand, l'objet, l'extrait,
           // puis où en est l'échange. Groupées par jour (sauf pendant une recherche).
-          <ul className={mailCardListCls}>
+          <ul className={cn(mailCardListCls, simple && "iphone:px-4")}>
             {shown.map((th, i) => {
               const on = openId === th.id;
               const fresh = unseen.has(th.id) || activity.keys.has(`mail:${th.id}`);
@@ -1329,7 +1404,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
                       <Initial name={prettyName(th.brand)} email={th.brandEmail} size="md" />
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="flex min-w-0 items-center gap-1.5">
-                          {fresh && <span className="size-2 shrink-0 rounded-full bg-foreground"><span className="sr-only">{t("Nouveau")}</span></span>}
+                          {fresh && <span className="size-2 shrink-0 rounded-full bg-primary"><span className="sr-only">{t("Nouveau")}</span></span>}
                           <span className={cn("min-w-0 truncate text-[13.5px] leading-5 text-foreground", fresh ? "font-semibold" : "font-medium")}>{prettyName(th.brand) || t("Marque")}</span>
                           {th.count > 1 && <span className="shrink-0 text-[12px] tabular-nums leading-5 text-faint">{th.count}</span>}
                           <span className="flex-1" />
@@ -1340,7 +1415,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
                         <span className="mt-1 flex min-w-0 items-center gap-3">
                           <StatusDot status={th.status} by={th.decidedBy ? authorName(th.decidedBy, mode, creatorName, t) : undefined} />
                           {th.notes > 0 && (
-                            <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground" title={t("Remarques")}>
+                            <span className="flex shrink-0 items-center gap-1 text-[12px] text-muted-foreground" title={t("Remarques")}>
                               <MessageSquare className="h-3 w-3" />{th.notes}
                             </span>
                           )}
@@ -1354,10 +1429,27 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
               const g = dayGroup(th.ts, new Date(), locale);
               const head = i === 0 || dayGroup(shown[i - 1].ts, new Date(), locale) !== g;
               return head
-                ? [<li key={`g:${g}:${i}`} className="sticky top-0 z-[3] border-b border-border/70 bg-panel/95 px-4 pb-1.5 pt-3 text-[12px] font-medium text-muted-foreground backdrop-blur-sm">{t(g)}</li>, row]
+                ? [<li key={`g:${g}:${i}`} data-titre className="sticky top-0 z-[3] border-b border-border/70 bg-panel/95 px-4 pb-1.5 pt-3 text-[12px] font-medium text-muted-foreground backdrop-blur-sm">{t(g)}</li>, row]
                 : row;
             })}
           </ul>
+        )}
+        {boite.recherche === "cherche" ? (
+          <p role="status" className="flex items-center justify-center gap-2 px-4 py-5 text-[13px] text-muted-foreground"><Spin size={14} /> {t("Recherche dans tous les mails…")}</p>
+        ) : boite.recherche === "rate" || boite.recherche === "incomplet" ? (
+          <div className="flex items-center gap-2 px-4 py-4 text-[13px] text-muted-foreground sm:px-5">
+            <CircleAlert className="h-4 w-4 shrink-0" />
+            <span className="min-w-0 flex-1">{boite.recherche === "rate" ? t("La recherche n'a pas abouti.") : t("Certains échanges n'ont pas pu être chargés.")}</span>
+            <button type="button" onClick={boite.rechercher} className="shrink-0 font-semibold text-foreground underline-offset-2 hover:underline">{t("Réessayer")}</button>
+          </div>
+        ) : null}
+        {more && !listBroken && (
+          <div className="flex justify-center px-4 py-3">
+            <button type="button" onClick={() => void loadMore()} disabled={boite.occupe}
+              className="flex h-9 items-center gap-1.5 rounded-[14px] border border-input bg-surface px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-60 max-md:h-11">
+              {boite.occupe && <Spin size={14} />} {t("Voir plus")}
+            </button>
+          </div>
         )}
       </div>
     </section>
@@ -1366,23 +1458,18 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
   // ── Lecture d'un échange ─────────────────────────────────────────────────
   const split = thread ? splitThreadReactions(thread.messages) : null;
   const realCount = split ? split.shown.length : 0;
-  const threadLite = thread ? threads?.find((x) => x.id === thread.id) : undefined;
+  const threadLite = thread ? enListe(thread.id) : undefined;
   // Champ « Écris à ton agence » FIXÉ en bas au téléphone, au-dessus de la barre d'onglets ;
   // en bas du panneau sur ordinateur. Le bloc va jusqu'en bas de l'écran (fond plein derrière
   // la barre d'onglets). Avant : collant (sticky) dans la page, il remontait en fin de défilement
   // et laissait un vide sous lui. Clavier ouvert : la barre d'onglets s'efface (`kb-open`), le
   // champ descend juste au-dessus du clavier.
-  const composerBottom = "max-lg:pb-[calc(env(safe-area-inset-bottom)+5.75rem)] [.kb-open_&]:max-lg:pb-[calc(env(safe-area-inset-bottom)+0.5rem)]";
+  const composerBottom = "max-lg:pb-[calc(env(safe-area-inset-bottom)+5.75rem)] [.kb-open_&]:max-lg:pb-[calc(env(safe-area-inset-bottom)+0.5rem)] [.app-iphone.kb-open_&]:max-lg:pb-2!";
   const toBrand = mode === "creator" && noteTarget === "brand";
   const brandName = thread ? prettyName(thread.brand) || thread.subject : "";
-  const view = openId ? (
-    <section ref={viewRef} className="flex min-h-0 min-w-0 flex-col">
-      <div className="flex h-12 shrink-0 items-center gap-0.5 px-1 lg:h-14 lg:border-b lg:border-border lg:px-3">
-        <button type="button" onClick={() => setOpenId(null)} className="flex h-11 items-center gap-0.5 rounded-full pl-0.5 pr-2.5 text-[17px] text-primary transition-opacity hover:opacity-80 lg:hidden">
-          <ChevronLeft className="h-6 w-6" /> {t("Mail")}
-        </button>
-        <ToolButton icon={ArrowLeft} label={t("Retour à la liste")} onClick={() => setOpenId(null)} className="max-lg:hidden" />
-        <span className="flex-1" />
+  // Précédent, suivant et « ⋯ » : dans l'en-tête du fil ; app iPhone : dans la barre du haut.
+  const filActions = (
+    <>
         {navIdx >= 0 && shown.length > 1 && (
           <>
             <span className="whitespace-nowrap px-1 text-[12.5px] tabular-nums text-muted-foreground max-lg:hidden">{t("{a} sur {b}", { a: navIdx + 1, b: shown.length })}</span>
@@ -1399,7 +1486,20 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
             ]}
           />
         )}
+    </>
+  );
+  const view = openId ? (
+    <section ref={viewRef} className="flex min-h-0 min-w-0 flex-col">
+      <RetourFiche label={t("Mail")} onClick={() => setOpenId(null)} actions={filActions}>
+      <div className="flex h-12 shrink-0 items-center gap-0.5 px-1 lg:h-14 lg:border-b lg:border-border lg:px-3">
+        <button type="button" onClick={() => setOpenId(null)} className="flex h-11 items-center gap-0.5 rounded-full pl-0.5 pr-2.5 text-[17px] text-primary transition-opacity hover:opacity-80 lg:hidden">
+          <ChevronLeft className="h-6 w-6" /> {t("Mail")}
+        </button>
+        <ToolButton icon={ArrowLeft} label={t("Retour à la liste")} onClick={() => setOpenId(null)} className="max-lg:hidden" />
+        <span className="flex-1" />
+        {filActions}
       </div>
+      </RetourFiche>
 
       <div className={cn("min-h-0 flex-1 lg:overflow-y-auto", thread && "max-lg:pb-[calc(env(safe-area-inset-bottom)+11rem)]")}>
         {threadErr ? (
@@ -1500,8 +1600,8 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
                 <span className="text-[13px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">{asAgency ? t("Suivi avec {name}", { name: creatorName }) : t("Suivi avec ton agence")}</span>
                 <HelpTip title={asAgency ? t("Suivi avec {name}", { name: creatorName }) : t("Suivi avec ton agence")}>
                   {asAgency
-                    ? t("Ses avis, ses questions, tes remarques et chaque changement de statut, avec la date. {name} voit tout ce suivi ; la marque, jamais.", { name: creatorName })
-                    : t("Tes avis, tes questions, les remarques et les choix de ton agence. La marque ne voit jamais rien de tout ça.")}
+                    ? t("{name} voit tout ce suivi. La marque, jamais.", { name: creatorName })
+                    : t("Tes échanges avec ton agence. La marque ne les voit jamais.")}
                 </HelpTip>
               </div>
               {feed.length > 0 ? <Feed items={feed} mode={mode} creatorName={creatorName} /> : (
@@ -1513,7 +1613,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
       </div>
 
       {thread && (
-        <div className={cn("z-10 shrink-0 border-t border-border bg-panel px-3 py-2 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0", composerBottom)}>
+        <div className={cn("z-10 shrink-0 border-t border-border bg-panel px-3 py-2 iphone:border-0 iphone:bg-background max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0", composerBottom)}>
           {mode === "creator" && (
             <div role="group" aria-label={t("Destinataire")} className="mb-1.5 flex items-center gap-1 px-1">
               {(["agency", "brand"] as const).map((k) => (
@@ -1525,7 +1625,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
                     setNoteTarget(k);
                     noteRef.current?.focus({ preventScroll: true });
                   }}
-                  className={cn("h-8 rounded-full px-3 text-[13px] font-medium transition-colors", noteTarget === k ? "bg-foreground text-background" : "text-muted-foreground hover:bg-rowhover hover:text-foreground")}
+                  className={cn("h-8 rounded-full px-3 text-[13px] font-medium transition-colors", noteTarget === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-rowhover hover:text-foreground")}
                 >
                   {k === "agency" ? t("À ton agence") : t("Répondre à la marque")}
                 </button>
@@ -1543,7 +1643,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
               rows={1}
               aria-label={asAgency ? t("Écrire une remarque") : toBrand ? t("Répondre à la marque") : t("Écrire à ton agence")}
               placeholder={asAgency ? t("Écris à {name}…", { name: creatorName.split(" ")[0] }) : toBrand ? t("Ta réponse à {brand}…", { brand: brandName }) : t("Écris à ton agence…")}
-              className="max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] border border-border bg-surface px-4 py-2.5 text-[16px] leading-snug text-foreground outline-none [field-sizing:content] placeholder:text-faint focus:border-primary"
+              className="max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-[24px] border border-border bg-surface iphone:bg-surface! px-4 py-2.5 text-[16px] leading-snug text-foreground outline-none [field-sizing:content] placeholder:text-faint focus:border-primary"
             />
             <button
               type="button"
@@ -1577,7 +1677,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
 
   // Messagerie en un seul panneau : barre d'icônes, liste, lecture (hauteur fixe sur ordinateur).
   return (
-    <div ref={rootRef} className={cn("flex min-w-0 scroll-mt-[calc(env(safe-area-inset-top)+3.5rem)] flex-col overflow-hidden rounded-[22px] bg-surface", simple && "max-lg:-mx-4 max-lg:overflow-visible max-lg:rounded-none max-lg:border-x-0 max-lg:border-t-0 max-lg:border-b-0 max-lg:bg-transparent", "lg:grid lg:h-[min(900px,calc(100dvh-150px))] lg:min-h-[560px] lg:grid-cols-[72px_minmax(300px,340px)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[72px_minmax(330px,400px)_minmax(0,1fr)]")}>
+    <div ref={rootRef} className={cn("flex min-w-0 scroll-mt-[calc(env(safe-area-inset-top)+3.5rem)] flex-col overflow-hidden rounded-[20px] border border-border bg-surface shadow-card", simple && "max-lg:-mx-4 max-lg:overflow-visible max-lg:rounded-none max-lg:border-x-0 max-lg:border-t-0 max-lg:border-b-0 max-lg:bg-transparent max-lg:shadow-none", "lg:grid lg:h-[min(900px,calc(100dvh-150px))] lg:min-h-[560px] lg:grid-cols-[72px_minmax(300px,340px)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[72px_minmax(330px,400px)_minmax(0,1fr)]")}>
       {rail}
       {pills}
       {list}
@@ -1702,7 +1802,7 @@ export function CreatorMailsAgency({ creator, suggestedAlias, initialThreadId, i
   const submit = async () => {
     const a = alias.trim().toLowerCase();
     if (a && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a)) {
-      toast("Alias invalide : il faut une adresse e-mail complète");
+      toast("Alias invalide : il faut une adresse mail complète");
       return;
     }
     // Sinon elle verrait TOUS les mails de cette boîte, pas seulement les siens.
@@ -1727,90 +1827,120 @@ export function CreatorMailsAgency({ creator, suggestedAlias, initialThreadId, i
   const savedExtras = extraAddresses(settings?.alias, settings?.aliases);
   const linked = !!(settings?.alias || settings?.label_id || savedExtras.length);
 
+  // Mêmes boutons et mêmes champs que les autres cartes de la fiche créateur.
+  const btnClair = "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[12px] border border-input bg-surface px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-40";
+  const btnBleu = "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[12px] bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40";
+  const champ = "h-9 rounded-[12px] border border-input bg-surface px-3 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-primary";
+  const libelle = "text-[12px] text-muted-foreground";
+
+  const champs = (
+    <>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="flex flex-col gap-1.5">
+          <span className={libelle}><TitreChamp>Son adresse pour les marques</TitreChamp></span>
+          <input value={alias} onChange={(e) => setAlias(e.target.value)} placeholder="prenom@ttpcreators.pro" inputMode="email"
+            className={champ} />
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className={libelle}><TitreChamp>Libellé Gmail, si besoin</TitreChamp></span>
+          <Picker size="sm" ariaLabel="Libellé Gmail" className="w-full" value={labelId} onChange={setLabelId}
+            options={[
+              { value: "", label: "Aucun" },
+              ...(labels === null && labelId ? [{ value: labelId, label: settings?.label_name ?? labelId }] : []),
+              ...(labels ?? []).map((l) => ({ value: l.id, label: l.name })),
+            ]} />
+        </label>
+      </div>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <span className={libelle}><TitreChamp>Ses autres adresses</TitreChamp></span>
+        {extras.length > 0 && (
+          <ul className="flex flex-col gap-1.5">
+            {extras.map((x) => (
+              <li key={x} className="flex h-9 min-w-0 items-center gap-2 rounded-[12px] border border-input bg-surface pl-3 pr-1">
+                <AtSign className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{x}</span>
+                <button type="button" onClick={() => setExtras(extras.filter((e) => e !== x))} aria-label={`Retirer ${x}`}
+                  className="grid h-7 w-7 shrink-0 place-items-center rounded-[9px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex min-w-0 flex-wrap gap-2">
+          <input value={newAddress} onChange={(e) => setNewAddress(e.target.value)} placeholder="prenom.nom@gmail.com" inputMode="email" autoComplete="off"
+            aria-label="Autre adresse"
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addExtra();
+              }
+            }}
+            className={cn(champ, "min-w-0 flex-1 basis-[200px]")} />
+          <button type="button" onClick={addExtra} disabled={!newAddress.trim()} className={btnClair}>
+            <Plus className="h-3.5 w-3.5" /> Ajouter une adresse
+          </button>
+        </div>
+      </div>
+      <p className="text-[12px] leading-snug text-muted-foreground">
+        Seuls les mails avec ces adresses sont visibles. On peut les lire, pas les supprimer.
+      </p>
+    </>
+  );
+  const boite = linked && (
+    <CreatorMailbox creator={creator} mode="agency" creatorSees={!!settings?.enabled} initialThreadId={initialThreadId} initialFilter={initialFilter}
+      alias={settings?.alias} aliases={settings?.aliases} />
+  );
+  const basculer = () => void save({ enabled: !settings?.enabled }).then((ok) => ok && toast(settings?.enabled ? "Section Mails masquée" : "Section Mails activée ✓"));
+
+  // App iPhone : la boîte d'abord ; son réglage tient dans une ligne, qui s'ouvre dans une feuille.
+  if (estMiseEnPageIphone())
+    return (
+      <div className={cn("flex flex-col gap-3", className)}>
+        <Liste>
+          {linked
+            ? <LigneFiche icon={AtSign} titre={settings?.alias || savedExtras[0] || settings?.label_name || "Sa boîte"} detail={settings?.enabled ? "Visible dans son espace" : "Caché dans son espace"} onClick={openEdit} />
+            : <LigneFiche icon={Link2} titre="Relier son adresse" detail="Pour voir ses mails avec les marques." action onClick={openEdit} />}
+        </Liste>
+        {boite}
+        {editing && (
+          <FeuilleFormulaire title="Ses mails" submitLabel="Enregistrer" disabled={saving} onClose={() => setEditing(false)} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+            {linked && <LigneFiche sujet titre="Visible dans son espace" droite={<IosSwitch checked={!!settings?.enabled} onChange={basculer} label="Visible dans son espace" />} />}
+            {champs}
+          </FeuilleFormulaire>
+        )}
+      </div>
+    );
+
   return (
     <div className={cn("mt-4 flex flex-col gap-4", className)}>
-      <DashPanel className="p-5">
-        <DashSectionTitle
-          icon={Mail}
-          right={!editing && linked && (
-            <button type="button" onClick={openEdit}
-              className="flex items-center gap-1.5 rounded-full border border-border px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+      <DashPanel className="p-4 md:p-5">
+        <div className="mb-3 flex min-h-9 items-center justify-between gap-3">
+          <h2 className="min-w-0 truncate text-[17px] font-medium leading-tight text-foreground">Mails de {titleCase(creator)}</h2>
+          {!editing && linked && (
+            <button type="button" onClick={openEdit} className={btnClair}>
               <Settings2 className="h-3.5 w-3.5" /> Modifier
             </button>
           )}
-        >
-          Mails de {titleCase(creator)}
-        </DashSectionTitle>
+        </div>
 
         {!linked && !editing && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-border bg-muted/50 px-3.5 py-3 text-[13px] text-muted-foreground">
-            <Link2 className="mt-0.5 h-4 w-4 shrink-0" />
-            <span className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 rounded-[12px] bg-field px-3.5 py-3 text-[13px] leading-snug text-muted-foreground">
+            <Link2 className="h-4 w-4 shrink-0" />
+            <span className="min-w-0 flex-1 basis-[240px]">
               Relie l'adresse mail de {titleCase(creator)} (son alias) pour voir ses échanges ici, les ranger (À vérifier, À valider, Validé, Refusé) et lui écrire des remarques.
             </span>
-            <button type="button" onClick={openEdit}
-              className="h-8 shrink-0 rounded-full bg-primary px-3 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90">
+            <button type="button" onClick={openEdit} className={btnBleu}>
               Relier
             </button>
           </div>
         )}
         {editing ? (
           <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-medium text-muted-foreground">Alias (adresse utilisée avec les marques)</span>
-                <input value={alias} onChange={(e) => setAlias(e.target.value)} placeholder="prenom@ttpcreators.pro" inputMode="email"
-                  className="h-9 rounded-md border border-border bg-surface px-3 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-primary" />
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-medium text-muted-foreground">Libellé Gmail (facultatif, en plus de l'alias)</span>
-                <Picker size="sm" ariaLabel="Libellé Gmail" className="w-full" value={labelId} onChange={setLabelId}
-                  options={[
-                    { value: "", label: "Aucun" },
-                    ...(labels === null && labelId ? [{ value: labelId, label: settings?.label_name ?? labelId }] : []),
-                    ...(labels ?? []).map((l) => ({ value: l.id, label: l.name })),
-                  ]} />
-              </label>
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-[11px] font-medium text-muted-foreground">Autres adresses (facultatif, ex. son adresse perso)</span>
-              {extras.length > 0 && (
-                <ul className="flex flex-col gap-1.5">
-                  {extras.map((x) => (
-                    <li key={x} className="flex h-9 min-w-0 items-center gap-2 rounded-md border border-border bg-surface pl-3 pr-1">
-                      <AtSign className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                      <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{x}</span>
-                      <button type="button" onClick={() => setExtras(extras.filter((e) => e !== x))} aria-label={`Retirer ${x}`}
-                        className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground">
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className="flex min-w-0 gap-2">
-                <input value={newAddress} onChange={(e) => setNewAddress(e.target.value)} placeholder="prenom.nom@gmail.com" inputMode="email" autoComplete="off"
-                  aria-label="Autre adresse"
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      addExtra();
-                    }
-                  }}
-                  className="h-9 min-w-0 flex-1 rounded-md border border-border bg-surface px-3 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-primary" />
-                <button type="button" onClick={addExtra} disabled={!newAddress.trim()}
-                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-40">
-                  <Plus className="h-3.5 w-3.5" /> Ajouter une adresse
-                </button>
-              </div>
-            </div>
-            <p className="text-[12px] text-muted-foreground">
-              Il verra uniquement les échanges où une de ses adresses apparaît (expéditeur, destinataire ou copie) et ceux qui portent ce libellé. Lecture seule : il ne peut ni répondre ni supprimer.
-            </p>
+            {champs}
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setEditing(false)} className="h-9 rounded-lg px-3 text-[13px] text-muted-foreground hover:text-foreground">Annuler</button>
-              <button type="button" onClick={() => void submit()} disabled={saving}
-                className="h-9 rounded-full bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40">
+              <button type="button" onClick={() => setEditing(false)} className={btnClair}>Annuler</button>
+              <button type="button" onClick={() => void submit()} disabled={saving} className={btnBleu}>
                 Enregistrer
               </button>
             </div>
@@ -1820,7 +1950,7 @@ export function CreatorMailsAgency({ creator, suggestedAlias, initialThreadId, i
             <div className="flex min-w-0 flex-1 flex-wrap gap-x-5 gap-y-1.5 text-[13px]">
               <span className="flex min-w-0 items-center gap-1.5 text-foreground">
                 <AtSign className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                <span className="truncate">{settings?.alias || <span className="text-faint">Aucun alias</span>}</span>
+                <span className="truncate">{settings?.alias || <span className="text-muted-foreground">Aucun alias</span>}</span>
               </span>
               {savedExtras.map((x) => (
                 <span key={x} className="flex min-w-0 items-center gap-1.5 text-foreground">
@@ -1841,7 +1971,7 @@ export function CreatorMailsAgency({ creator, suggestedAlias, initialThreadId, i
                 role="switch"
                 aria-checked={!!settings?.enabled}
                 disabled={!linked || saving}
-                onClick={() => void save({ enabled: !settings?.enabled }).then((ok) => ok && toast(settings?.enabled ? "Section Mails masquée" : "Section Mails activée ✓"))}
+                onClick={basculer}
                 className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors", settings?.enabled ? "bg-primary" : "bg-faint/40")}
               >
                 <span className={cn("absolute top-0.5 h-4 w-4 rounded-full transition-all", settings?.enabled ? "left-[18px] bg-primary-foreground" : "left-0.5 bg-white")} />
@@ -1851,10 +1981,7 @@ export function CreatorMailsAgency({ creator, suggestedAlias, initialThreadId, i
         )}
       </DashPanel>
 
-      {linked && !editing && (
-        <CreatorMailbox creator={creator} mode="agency" creatorSees={!!settings?.enabled} initialThreadId={initialThreadId} initialFilter={initialFilter}
-          alias={settings?.alias} aliases={settings?.aliases} />
-      )}
+      {!editing && boite}
     </div>
   );
 }

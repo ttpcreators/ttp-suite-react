@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { owesMoney, overpaid, reversementRows, type RevInvoice } from "./reversements";
+import { noteCourte, owesMoney, overpaid, reversementRows, type RevInvoice } from "./reversements";
 import { realGains } from "./creatorGains";
 import { invoiceTotals, totalsOf } from "./invoice";
 import { rateFor } from "./commission";
@@ -143,5 +143,22 @@ describe("allocate (détail des factures)", () => {
       ["b", "partiel", 300],
       ["a", "reverse", 300],
     ]);
+  });
+});
+
+describe("noteCourte", () => {
+  it("garde le début utile d'une note longue", () => {
+    expect(noteCourte("Solde, tâche faite le 11/11, confirmé le 23/11")).toEqual({ court: "Solde", coupee: true });
+    expect(noteCourte("Message du 24/11 (bouton « Noter »), couvre Marque A 400 + Marque B 400").court).toBe("Message du 24/11");
+    expect(noteCourte("Capture de virement envoyée le 24/11 : 400 € envoyés").court).toBe("Capture de virement envoyée le 24/11");
+  });
+  it("coupe sur un mot au-delà de la limite", () => {
+    const r = noteCourte("Virement fait depuis le compte principal de l'agence en fin de mois", 30);
+    expect(r.court.length).toBeLessThanOrEqual(31);
+    expect(r.court.endsWith("…")).toBe(true);
+  });
+  it("laisse une note courte telle quelle", () => {
+    expect(noteCourte("Virement")).toEqual({ court: "Virement", coupee: false });
+    expect(noteCourte(undefined)).toEqual({ court: "", coupee: false });
   });
 });

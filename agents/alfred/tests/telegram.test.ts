@@ -1,9 +1,10 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, lireMailLinkedin, trierLinkedin, alerteLinkedin, demandeLinkedin, enVacances, passerLinkedin, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, changerCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, gardePourLeSoir, marcAVraimentEcrit, soirEncoreAVenir, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
+import { audiosALaFin, choisirVoix, alleger, colorer, promptVocabulaire, libelleCourt, rangerBoutons, separerUrgences, sujetAuto, debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, lireMailLinkedin, trierLinkedin, alerteLinkedin, demandeLinkedin, enVacances, passerLinkedin, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, changerCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, gardePourLeSoir, marcAVraimentEcrit, soirEncoreAVenir, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
 
 describe("Alfred : messages Telegram", () => {
   it("échappe le MarkdownV2 hors et dans un bloc de code", () => {
@@ -21,7 +22,7 @@ describe("Alfred : messages Telegram", () => {
   it("met le résumé en forme légère et ignore un fichier vide", () => {
     expect(messagesFor("01-resume.txt", "Rien de neuf.\nAlfred")).toEqual([{ text: "Rien de neuf.\nAlfred", html: true, plain: "Rien de neuf.\nAlfred" }]);
     const [m] = messagesFor("01-resume.txt", "**Point du matin**\nURGENT : facture <Fitaya> & relance\n> citation\nOuvrir dans l'app : https://app.ttpcreators.pro/?open=mails");
-    expect(m.text).toBe("<b>Point du matin</b>\n\n<b>URGENT</b> : facture &lt;Fitaya&gt; &amp; relance\n<blockquote>citation</blockquote>");
+    expect(m.text).toBe("<b>POINT DU MATIN</b>\n\n🔴 <b>URGENT</b> : facture &lt;Fitaya&gt; &amp; relance\n<blockquote>citation</blockquote>");
     expect(m.boutons).toEqual([[{ text: "Ouvrir dans l'app", web_app: { url: "https://app.ttpcreators.pro/?open=mails" } }]]);
     expect(messagesFor("03-whatsapp.txt", "  \n")).toEqual([]);
   });
@@ -40,7 +41,7 @@ describe("Alfred : messages Telegram", () => {
       "Mail à Erwann (Marque Test) · réponds « oui Erwann » pour l'envoyer\nÀ : erwann@exemple.fr · Objet : Rendez vous\n\nBonjour Erwann,\nLequel vous arrange ?\n\nÀ VÉRIFIER : les créneaux\n\nOuvrir dans Spark : https://sparkmailapp.com/dpl/bl?token=abc",
     );
     expect(m.text).toBe(
-      "<b>Mail à Erwann (Marque Test)</b>\nÀ : erwann@exemple.fr · Objet : Rendez vous\n\n<blockquote>Bonjour Erwann,\nLequel vous arrange ?</blockquote>\n\n<b>À vérifier</b> : les créneaux",
+      "<b>MAIL À ERWANN (MARQUE TEST)</b>\nÀ : erwann@exemple.fr · Objet : Rendez vous\n\n<blockquote>Bonjour Erwann,\nLequel vous arrange ?</blockquote>\n\n<b>À VÉRIFIER</b> : les créneaux",
     );
     expect(m.boutons).toEqual([
       [{ text: "Envoyer", callback_data: "oui Erwann" }, { text: "Modifier", callback_data: "modifier:Erwann" }, { text: "Plus tard", callback_data: "plus-tard:Erwann" }],
@@ -382,9 +383,9 @@ describe("raccourcis des créateurs", () => {
 
     it("ajoute une seule fois les nouvelles commandes", () => {
       const a = ajouterCommandes("/point = Où j'en suis\n", "");
-      expect(a.nouvelles).toEqual(["/valider", "/createurs", "/maj", "/ou", "/calme", "/ecoute", "/appel", "/raccroche", "/tri"]);
+      expect(a.nouvelles).toEqual(["/valider", "/createurs", "/maj", "/ou", "/calme", "/ecoute", "/appel", "/raccroche", "/tri", "/tour"]);
       expect(a.texte).toContain("/valider = ");
-      const b = ajouterCommandes("/point = Où j'en suis\n", "/valider\n/createurs\n/maj\n/ou\n/calme\n/ecoute\n/appel\n/raccroche\n/tri\n");
+      const b = ajouterCommandes("/point = Où j'en suis\n", "/valider\n/createurs\n/maj\n/ou\n/calme\n/ecoute\n/appel\n/raccroche\n/tri\n/tour\n");
       expect(b.nouvelles).toEqual([]);
       expect(b.texte).toBe("/point = Où j'en suis\n");
     });
@@ -482,6 +483,7 @@ describe("raccourcis des créateurs", () => {
     it("écrit les nouvelles du lot 3 en clair, sans le contenu d'un mail", () => {
       const m = ligneEvenement({ type: "mail_recu", cible: "Nova <contact@nova.test>", detail: "Devis · boîte partnerships@", lien: "/?open=mails&thread=abc&box=partnerships", cree_le: "2026-12-06T10:00:00Z" });
       expect(m).toMatch(/^\[[^\]]*\] nouveau mail · Nova <contact@nova\.test> · Devis · boîte partnerships@ · Ouvrir dans l'app : https:\/\/app\.ttpcreators\.pro\/\?open=mails&thread=abc&box=partnerships$/);
+      expect(ligneEvenement({ type: "createur_ajoute", auteur: "Marc", cible: "Zoé Test", cree_le: "2026-12-26T10:00:00Z" })).toContain("créateur ajouté au roster par Marc · Zoé Test");
       expect(ligneEvenement({ type: "geste_marc", auteur: "Marc", cible: "collabs", detail: "étape · Nova · 5", cree_le: "2026-12-06T10:00:00Z" })).toContain("geste de Marc dans l'app par Marc · collabs · étape · Nova · 5");
       expect(ligneEvenement({ type: "texte_modifie", auteur: "Marc", detail: "whatsapp · Léna [proposition 1]", cree_le: "2026-12-06T10:00:00Z" })).toContain("texte modifié avant validation par Marc");
     });
@@ -692,6 +694,34 @@ describe("Alfred : le point à écouter", () => {
   it("retire la mise en forme, les liens et les boutons", () => {
     const t = texteParle("**ARGENT**\nFacture Nova · 1 200 € HT\nOuvrir dans l'app : https://app.ttpcreators.pro/x\nBouton : Fait = fait tâche 3\n> Demain : visio à 10 h");
     expect(t).toBe("ARGENT.\nFacture Nova, 1 200  euros HT.\nDemain : visio à 10 h.");
+  });
+});
+
+describe("Alfred : la voix des audios (ALFRED_VOIX, 28 décembre 2026)", () => {
+  const dossier = mkdtempSync(join(tmpdir(), "voix-"));
+  it("sans réglage, ou avec une majuscule : une voix du Mac", () => {
+    expect(choisirVoix(undefined, dossier)).toEqual({ mac: "Thomas" });
+    expect(choisirVoix("Audrey (Premium)", dossier)).toEqual({ mac: "Audrey (Premium)" });
+  });
+  it("une voix clonée pas installée ici : Thomas ; installée : elle, avec Thomas en secours", () => {
+    expect(choisirVoix("marc", dossier)).toEqual({ mac: "Thomas" });
+    for (const f of ["marc.wav", "marc.txt", "moteur/bin/python", "modele/model.safetensors"]) {
+      mkdirSync(dirname(join(dossier, f)), { recursive: true });
+      writeFileSync(join(dossier, f), "x");
+    }
+    expect(choisirVoix("marc", dossier)).toEqual({ clonee: "marc", mac: "Thomas" });
+    expect(choisirVoix("../marc", dossier)).toEqual({ mac: "../marc" });
+  });
+  it("l'audio, long à fabriquer, part après les autres messages", () => {
+    expect(audiosALaFin(["01-resume.txt", "01b-audio.txt", "02-carte.txt"])).toEqual(["01-resume.txt", "02-carte.txt", "01b-audio.txt"]);
+  });
+  it("la relecture voit un mot sauté ou coupé, pas un nombre ni un nom écrit autrement", () => {
+    const py = `import sys; sys.path.insert(0, sys.argv[1]); sys.dont_write_bytecode = True
+from dire import fautes, passages
+v = "Trois mails attendent, dont Nova. Le devis de mille deux cents euros, rien d'urgent."
+print(fautes(v, "3 mails attendent, dont Novah. Le devis de 1200 €, rien d'urgent."), fautes(v, "3 mails attendent, dont Nova. Le devis de 1200 €, rien d'urge.") > 0, fautes(v, "3 mails, dont Nova. Le devis de 1200 €, rien d'urgent.") > 0, all(len(p) <= 280 for p in passages("Une phrase assez longue pour compter. " * 40 + "a" * 700)))`;
+    const out = execFileSync("python3", ["-B", "-c", py, join(__dirname, "../voix")], { encoding: "utf8" }).trim();
+    expect(out).toBe("0 True True True");
   });
 });
 
@@ -1102,6 +1132,28 @@ describe("Alfred : rappels et délégations envoyés à l'app (lot 4)", () => {
   });
 });
 
+describe("Beau à voir, jamais un pavé (27 décembre 2026)", () => {
+  const phrase = "Nova a relu la vidéo de Léa et demande deux retouches sur le son.";
+  it("replie la suite d'un long paragraphe, et garde la question visible", () => {
+    const l = `${[phrase, phrase, phrase, phrase, phrase].join(" ")} Tu veux que je réponde ?`;
+    const [haut, bas] = alleger(l).split("\n");
+    expect(haut).toBe(`${phrase} ${phrase} Tu veux que je réponde ?`);
+    expect(bas).toBe(`>> ${[phrase, phrase, phrase].join(" ")}`);
+    expect(enHtml(l)).toContain("<blockquote expandable>Nova a relu");
+  });
+  it("ne touche ni une alerte, ni un lien, ni un texte court, ni un gras coupé", () => {
+    const long = Array(6).fill(phrase).join(" ");
+    for (const l of [phrase, `VIGILANCE : ${long}`, `**URGENT** ${long}`, `${long} https://nova.test`, `**${long}**`]) expect(alleger(l)).toBe(l);
+    expect(alleger(`Détail :\n${long}`)).toBe(`Détail :\n${long}`);
+  });
+  it("une couleur par rôle, et aucune quand deux boutons se ressemblent", () => {
+    const b = (text: string) => ({ text, callback_data: text });
+    expect(colorer([[b("C'est fait"), b("Pas utile")], [b("Plus tard")]]).flat().map((x: { style?: string }) => x.style)).toEqual(["success", "danger", undefined]);
+    expect(colorer([[b("Envoyer à Léa"), b("Envoyer à Nova")]]).flat().every((x: { style?: string }) => !x.style)).toBe(true);
+    expect(colorer([[b("Nonna Nova")]])[0][0].style).toBeUndefined();
+  });
+});
+
 describe("Boutons dans le groupe (BUTTON_TYPE_INVALID)", () => {
   const lien = "https://app.ttpcreators.pro/?open=collabs";
   const boutons = [[{ text: "Ouvrir dans l'app", web_app: { url: lien } }, { text: "Envoyer", callback_data: "oui Nova" }]];
@@ -1115,8 +1167,8 @@ describe("Boutons dans le groupe (BUTTON_TYPE_INVALID)", () => {
   });
 
   it("dans un groupe, le bouton web_app devient un bouton url ; en privé il reste une Mini App", () => {
-    expect(clavierPourChat(boutons, "-1001234567890")).toEqual([[{ text: "Ouvrir dans l'app", url: lien }, { text: "Envoyer", callback_data: "oui Nova" }]]);
-    expect(clavierPourChat(boutons, "123456")).toEqual(boutons);
+    expect(clavierPourChat(boutons, "-1001234567890")).toEqual([[{ text: "Ouvrir dans l'app", url: lien }, { text: "Envoyer", callback_data: "oui Nova", style: "success" }]]);
+    expect(clavierPourChat(boutons, "123456")).toEqual([[boutons[0][0], { ...boutons[0][1], style: "success" }]]);
     expect(clavierPourChat(null, "-1")).toBeNull();
   });
 
@@ -1203,3 +1255,177 @@ describe("Contexte sous un texte WhatsApp (14 décembre 2026)", () => {
   });
 });
 import { lireContexte } from "../telegram.mjs";
+
+describe("les titres en capitales (demande de Marc, 22 décembre 2026)", () => {
+  it("met en capitales un titre seul sur sa ligne, accents compris, aussi dans une carte ou l'épinglé", () => {
+    expect(enHtml("**Relances préparées**\nTout est prêt.")).toBe("<b>RELANCES PRÉPARÉES</b>\nTout est prêt.");
+    expect(enHtml("**Relances préparées**", { serre: true })).toBe("<b>RELANCES PRÉPARÉES</b>");
+    expect(enHtml("**Tes 3 priorités**")).toBe("🎯 <b>TES 3 PRIORITÉS</b>");
+    expect(enHtml("**Bilan de @lea.test**")).toBe("<b>BILAN DE @lea.test</b>");
+  });
+  it("laisse une question, une phrase, un lien et le nom d'une affaire", () => {
+    for (const t of ["**Je leur dis oui ?**", "**La facture est payée.**", "**[Le Reel](https://exemple.fr/AbC)**", "**Nova** : budget reporté"]) expect(enHtml(t)).not.toMatch(/JE LEUR|FACTURE|REEL|ABC|NOVA/);
+  });
+});
+
+describe("des messages aérés (demande de Marc, 17 décembre 2026)", () => {
+  it("saute une ligne entre deux affaires, met leur nom en gras et la suite à la ligne", () => {
+    expect(enHtml("**Ce qui avance**\nNova × Léa : le script 3 est validé. Ensuite : elle tourne jeudi.\nSeoni : budget reporté.")).toBe(
+      "📈 <b>CE QUI AVANCE</b>\n<b>Nova × Léa</b> : le script 3 est validé.\n→ Ensuite : elle tourne jeudi.\n\n<b>Seoni</b> : budget reporté.",
+    );
+  });
+  it("laisse ensemble deux phrases courtes du même sujet et une liste courte", () => {
+    expect(enHtml("Glash a renvoyé le contrat signé.\nIl reste à le contresigner.")).toBe("Glash a renvoyé le contrat signé.\nIl reste à le contresigner.");
+    expect(enHtml("- 2 reels\n- 3 stories")).toBe("• 2 reels\n• 3 stories");
+  });
+  it("ne prend ni une heure, ni un lien, ni une citation pour une affaire", () => {
+    expect(enHtml("Rendez vous à 14:30 avec Julie.")).not.toContain("<b>");
+    expect(enHtml("https://exemple.fr : le lien")).not.toContain("<b>");
+    expect(enHtml("> Nova : on valide")).toBe("<blockquote>Nova : on valide</blockquote>");
+  });
+  it("ne touche pas au détail replié ni au message épinglé", () => {
+    expect(enHtml("Payée.\nDétail :\nNova : 800 €\nGlash : 600 €")).toContain("<blockquote expandable>Nova : 800 €\nGlash : 600 €</blockquote>");
+    expect(enHtml("**Aujourd'hui**\nNova : 14 h", { serre: true })).toBe("<b>AUJOURD'HUI</b>\nNova : 14 h");
+  });
+  it("garde la mise en forme et les boutons d'un message très long", () => {
+    const ms = messagesFor("01-resume.txt", `${Array.from({ length: 90 }, (_, i) => `Marque ${i} : une affaire qui avance bien cette semaine, sans rien à décider.`).join("\n")}\nBouton : Vu = vu`);
+    expect(ms.length).toBeGreaterThan(1);
+    expect(ms.every((m: { html?: boolean; text: string }) => m.html && m.text.replace(/<[^>]+>/g, "").length <= 4096)).toBe(true);
+    expect(ms.at(-1).boutons).toEqual([[{ text: "Vu", callback_data: "vu" }]]);
+    expect(ms[0].boutons).toBeUndefined();
+  });
+});
+
+describe("les questions à Marc en gras (demande de Marc, 18 décembre 2026)", () => {
+  it("met en gras la question seule sur sa ligne, avec de l'air au dessus", () => {
+    expect(enHtml("Nova propose 600 € pour le Reel de Léa.\nJe leur dis oui ?")).toBe("Nova propose 600 € pour le Reel de Léa.\n\n<b>Je leur dis oui ?</b>");
+    expect(enHtml("- Nova : on relance ?")).toBe("• <b>Nova : on relance ?</b>");
+  });
+  it("laisse une citation, un lien ou une phrase sans question", () => {
+    expect(enHtml("« On peut monter à 600 € ? »")).not.toContain("<b>");
+    expect(enHtml("Julie demande : « vous êtes dispo jeudi ? »")).not.toContain("jeudi ? »</b>");
+    expect(enHtml("Le lien https://exemple.fr/?a=1 marche ?")).not.toContain("<b>");
+    expect(enHtml("Payée le 28/11.")).toBe("Payée le 28/11.");
+  });
+});
+
+describe("le fil du sujet sans ligne Sujet (demande de Marc, 18 décembre 2026)", () => {
+  it("prend l'affaire qui ouvre le message quand c'est la seule", () => {
+    expect(sujetAuto("01-resume.txt", "**Nova × Léa** · Reel de Noël : Julie valide le script.\nJe préviens Léa ?")).toBe("Nova × Léa");
+    expect(sujetAuto("02-resume.txt", "Nova : Julie valide le script.\nEnsuite : Léa tourne jeudi.")).toBe("Nova");
+  });
+  it("rien pour un point à plusieurs affaires, une rubrique ou un texte à envoyer", () => {
+    expect(sujetAuto("01-resume.txt", "Nova : script validé.\nSeoni : budget reporté.")).toBeNull();
+    expect(sujetAuto("01-resume.txt", "URGENT : la vidéo de Léa")).toBeNull();
+    expect(sujetAuto("02-whatsapp.txt", "Nova : script validé.")).toBeNull();
+    expect(sujetAuto("01-resume.txt", "Oui, payée le 28/11.")).toBeNull();
+  });
+});
+
+describe("le bouton « Confirmer l'envoi » (18 décembre 2026)", () => {
+  it("devient un bouton lien vers la page Agents sur la proposition", () => {
+    const { liens, texte } = extraireLiens("**Pas encore parti** : un toucher pour confirmer.\nConfirmer l'envoi : https://app.ttpcreators.pro/?open=view&view=agent&item=9fd97c19-6975-48bf-be33-c9068ad69e32");
+    expect(texte).toBe("**Pas encore parti** : un toucher pour confirmer.");
+    expect(liens).toEqual([{ text: "Confirmer l'envoi", url: "https://app.ttpcreators.pro/?open=view&view=agent&item=9fd97c19-6975-48bf-be33-c9068ad69e32" }]);
+    expect(extraireLiens("Confirmer l'envoi Nova : https://app.ttpcreators.pro/?open=view&view=agent").liens[0].text).toBe("Confirmer l'envoi Nova");
+  });
+});
+
+describe("le tour de minuit (demande de Marc, 18 décembre 2026)", () => {
+  it("son premier message sonne, les suivants non, et rien n'est gardé pour le soir", () => {
+    expect(doitSonner({ texte: "5 mails à confirmer", nom: "01-minuit.txt", mode: "le tour de minuit", premier: true })).toBe(true);
+    expect(doitSonner({ texte: "Texte", nom: "02-whatsapp.txt", mode: "le tour de minuit", premier: false })).toBe(false);
+    expect(doitSonner({ texte: "5 mails", nom: "01-minuit.txt", mode: "le tour de minuit", premier: true, sonner: { points: false } })).toBe(false);
+    expect(gardePourLeSoir("01-minuit.txt", "POUR INFO : rien", { mode: "le tour de minuit", soirAVenir: true })).toBe(false);
+  });
+});
+
+describe("une urgence, un message (demande de Marc, 18 décembre 2026)", () => {
+  const point = "**À toi**\nURGENT · Nova × Léa : la relance attend depuis 3 jours.\nPourquoi c'est urgent : le Reel sort avant Noël.\nSi on attend : 1 200 € HT perdus.\nBouton : Rappelle-moi demain = rappelle-moi demain : Nova\nFitaya : facture payée.\n**Ce qui avance**\nSeoni : budget reporté.";
+  it("sort le bloc urgent, avec son pourquoi et son bouton, en premier", () => {
+    const [u, reste] = separerUrgences(point);
+    expect(u).toBe("URGENT · Nova × Léa : la relance attend depuis 3 jours.\nPourquoi c'est urgent : le Reel sort avant Noël.\nSi on attend : 1 200 € HT perdus.\nBouton : Rappelle-moi demain = rappelle-moi demain : Nova");
+    expect(reste).toBe("**À toi**\nFitaya : facture payée.\n**Ce qui avance**\nSeoni : budget reporté.");
+  });
+  it("deux messages Telegram, l'urgence d'abord avec son bouton", () => {
+    const ms = messagesFor("01-resume.txt", point);
+    expect(ms).toHaveLength(2);
+    expect(ms[0].text).toContain("<b>URGENT</b>");
+    expect(ms[0].boutons).toEqual([[{ text: "Rappelle-moi demain", callback_data: "rappelle-moi demain : Nova" }]]);
+    expect(ms[1].text).not.toContain("URGENT");
+  });
+  it("ne touche pas un message qui n'est qu'une urgence, ni un texte WhatsApp", () => {
+    expect(separerUrgences("VIGILANCE : Spark ne répond plus.\nPourquoi c'est urgent : aucun mail ne part.")).toHaveLength(1);
+    expect(messagesFor("01-resume.txt", "URGENT : la vidéo de Léa ce soir.")).toHaveLength(1);
+    expect(separerUrgences("Nova : tout va bien.")).toEqual(["Nova : tout va bien."]);
+  });
+});
+
+describe("des boutons courts (demande de Marc, 21 décembre 2026)", () => {
+  it("raccourcit un libellé trop long au dernier mot entier", () => {
+    expect(libelleCourt("Envoyer")).toBe("Envoyer");
+    const l = libelleCourt("Confirmer la relance à Nova pour le Reel de Léa avant Noël");
+    expect([...l].length).toBeLessThanOrEqual(30);
+    expect(l).toBe("Confirmer la relance à Nova…");
+  });
+  it("met sur sa propre ligne un bouton trop large pour partager", () => {
+    const r = rangerBoutons([
+      [{ text: "Oui", callback_data: "a" }, { text: "Plus tard", callback_data: "b" }],
+      [{ text: "Rappelle-moi demain matin", callback_data: "c" }, { text: "C'est fait", callback_data: "d" }],
+    ]);
+    expect(r.map((l) => l.map((b) => b.text))).toEqual([["Oui", "Plus tard"], ["Rappelle-moi demain matin"], ["C'est fait"]]);
+    expect(r[1][0].callback_data).toBe("c");
+  });
+  it("garde le lien et ce que le toucher envoie", () => {
+    const r = clavierPourChat([[{ text: "Ouvrir dans l'app TTP Suite pour confirmer l'envoi du mail", web_app: { url: "https://app.ttpcreators.pro/" } }]], "123");
+    expect(r[0][0].web_app.url).toBe("https://app.ttpcreators.pro/");
+    expect([...r[0][0].text].length).toBeLessThanOrEqual(30);
+  });
+});
+
+describe("les vocaux, avec les noms de l'agence (demande de Marc, 21 décembre 2026)", () => {
+  it("fait l'indice de whisper avec les noms, sans doublon ni commentaire", () => {
+    expect(promptVocabulaire("# créateurs\nLéa\nNova, Fitaya\n- Léa\n")).toBe("Agence TTP Creators. Noms : Léa, Nova, Fitaya.");
+    expect(promptVocabulaire("")).toBe("");
+  });
+  it("s'arrête à 600 caractères", () => {
+    const noms = Array.from({ length: 200 }, (_, i) => `Marque${i}`).join("\n");
+    expect(promptVocabulaire(noms).length).toBeLessThan(650);
+  });
+});
+
+import { avecCalendrier, couleurDate } from "../telegram.mjs";
+describe("📅 en tête de ce qui touche au calendrier (demande de Marc, 21 décembre 2026)", () => {
+  const texteDe = (brut: string) => messagesFor("01-reponse.txt", brut)[0].text;
+  it("marque la ligne qui annonce une date, même au milieu d'un message ou dans une liste", () => {
+    for (const l of ["Ajouté au calendrier : Erwann, vendredi 13 à 18 h", "À l'agenda : visio Nova jeudi", "Déplacé au calendrier : tournage Léa", "Retiré du calendrier : Erwann", "Invitation envoyée à Lorna pour jeudi", "Ajoutée à l'agenda : la soirée Nova"])
+      expect(texteDe(l), l).toMatch(/^📅 (?:🟠 |🔴 )?(?!📅|🟢)/u);
+    expect(texteDe("**Dans l'app**\n- Collab Nova avancée\n- Ajouté au calendrier : tournage Léa")).toMatch(/• Collab Nova avancée\n📅 (<b>)?Ajouté/u);
+    expect(texteDe("**À l'agenda**\nErwann vendredi")).toMatch(/^📅 <b>À L'AGENDA<\/b>/);
+  });
+  it("marque la première ligne quand tous les boutons sont de calendrier", () => {
+    expect(texteDe("Erwann propose vendredi 18 h.\nBouton : Ajouter au calendrier = agenda : Erwann ven 13/11 18h")).toMatch(/^📅 🟠 Erwann propose/u);
+    expect(texteDe("Nova relance.\nBouton : Ajouter = agenda : Nova ven 18h\nBouton : Fait = fait tâche d57b")).not.toContain("📅");
+  });
+  it("ne marque ni le reste, ni une phrase qui cite le calendrier, ni deux fois", () => {
+    expect(texteDe("Nova a payé la facture.")).not.toContain("📅");
+    expect(texteDe("Le calendrier de Nova est serré.")).not.toContain("📅");
+    expect(avecCalendrier("🔴 <b>URGENT</b> : conflit", [{ callback_data: "agenda : x" }])).toBe("🔴 <b>URGENT</b> : conflit");
+  });
+  it("dit si c'est bon : 📅 seul quand c'est fait, orange à caler, rouge ça coince", () => {
+    for (const [l, c] of [
+      ["Ajouté au calendrier : Erwann, vendredi 13 à 18 h", ""],
+      ["Ajouté au calendrier : visio Nova, pas de conflit", ""],
+      ["Déplacé au calendrier : tournage Léa, jeudi", ""],
+      ["Invitation envoyée à Lorna pour jeudi", ""],
+      ["À l'agenda : visio Nova jeudi 15 h", "🟠"],
+      ["Ajouté au calendrier : visio Nova, heure à confirmer", "🟠"],
+      ["À l'agenda : visio Nova jeudi, conflit avec le tournage de Léa", "🔴"],
+      ["Retiré du calendrier : Erwann", "🔴"],
+    ]) {
+      expect(couleurDate(l), l).toBe(c);
+      expect(texteDe(l), l).toMatch(c ? new RegExp(`^📅 ${c} `, "u") : /^📅 (?!🟠|🔴|🟢)/u);
+    }
+    for (const titre of ["**À l'agenda**", "**À l'agenda :**", "**À l'agenda** :"]) expect(texteDe(`${titre}\nErwann vendredi`), titre).not.toMatch(/🟢|🟠|🔴/u);
+  });
+});

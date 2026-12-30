@@ -1,5 +1,6 @@
 import { MailAvatar } from "@/components/mail-avatar";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { brandInitials } from "@/lib/mailAvatar";
 import { cn } from "@/lib/utils";
 
@@ -18,12 +19,12 @@ export function BrandTile({ brand, email, creator, photoUrl, size = "sm", onAcce
         name={brand}
         email={email ?? null}
         brand={brand}
-        className={size === "lg" ? "h-14 w-14 rounded-[16px]" : "h-9 w-9 rounded-[11px]"}
+        className={size === "lg" ? "h-14 w-14 rounded-[20px]" : "h-9 w-9 rounded-[11px]"}
         fallback={brandInitials(brand)}
         fallbackClassName={cn(
-          "font-semibold tracking-[-0.02em]",
+          "font-medium tracking-[-0.02em]",
           size === "lg" ? "text-[20px]" : "text-[12.5px]",
-          onAccent ? "bg-primary-foreground text-primary" : "bg-foreground text-background",
+          onAccent ? "bg-primary-foreground text-primary" : size === "lg" ? "bg-surface text-foreground ring-1 ring-inset ring-border" : "bg-field text-foreground",
         )}
       />
       {creator && (
@@ -32,7 +33,7 @@ export function BrandTile({ brand, email, creator, photoUrl, size = "sm", onAcce
           photoUrl={photoUrl ?? null}
           className={cn(
             "absolute rounded-full ring-2",
-            size === "lg" ? "-bottom-1.5 -right-1.5 h-7 w-7 text-[10px]" : "-bottom-1.5 -right-1.5 h-[18px] w-[18px] text-[8px]",
+            size === "lg" ? "-bottom-1 -right-1 h-6 w-6 text-[10px]" : "-bottom-1.5 -right-1.5 h-[18px] w-[18px] text-[8px]",
             onAccent ? "ring-primary" : "ring-surface",
           )}
         />
@@ -49,7 +50,7 @@ export function MasterList<T extends { id: string }>({ groups, selectedId, onPic
   row: (item: T, on: boolean) => { tile: React.ReactNode; title: string; sub?: string; right?: string };
 }) {
   return (
-    <div className="flex flex-col gap-3 rounded-[22px] bg-surface p-3 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto">
+    <div className="flex flex-col gap-3 rounded-[24px] bg-surface p-3 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto">
       {groups.filter((g) => g.items.length).map((g) => (
         <section key={g.key}>
           <h3 className="flex items-center justify-between px-2 pb-1 pt-1.5 text-[12px] font-semibold text-muted-foreground">
@@ -59,6 +60,7 @@ export function MasterList<T extends { id: string }>({ groups, selectedId, onPic
             {g.items.map((it) => {
               const on = selectedId === it.id;
               const r = row(it, on);
+              // Téléphone : la liste occupe l'écran, aucune ligne n'est « ouverte à côté » : le bleu attend l'ordinateur.
               return (
                 <button
                   key={it.id}
@@ -66,16 +68,16 @@ export function MasterList<T extends { id: string }>({ groups, selectedId, onPic
                   onClick={() => onPick(it.id)}
                   aria-current={on ? "true" : undefined}
                   className={cn(
-                    "flex min-h-11 w-full items-center gap-3 rounded-[14px] px-2.5 py-2 text-left transition-[background-color,transform] duration-[var(--dur-press)] active:scale-[0.99]",
-                    on ? "bg-primary text-primary-foreground" : "hover:bg-rowhover",
+                    "flex min-h-11 w-full items-center gap-3 rounded-[20px] px-2.5 py-2 text-left transition-[background-color,transform] duration-[var(--dur-press)] active:scale-[0.99]",
+                    on ? "max-lg:hover:bg-rowhover lg:bg-primary lg:text-primary-foreground" : "hover:bg-rowhover",
                   )}
                 >
                   {r.tile}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14px] font-semibold" title={r.title}>{r.title}</span>
-                    {r.sub && <span className={cn("block truncate text-[12px]", on ? "text-primary-foreground/80" : "text-muted-foreground")}>{r.sub}</span>}
+                    {r.sub && <span className={cn("block truncate text-[12px]", "text-muted-foreground", on && "lg:text-primary-foreground/80")}>{r.sub}</span>}
                   </span>
-                  {r.right && <span className={cn("shrink-0 text-[12px] font-semibold tabular-nums", on ? "text-primary-foreground/90" : "text-muted-foreground")}>{r.right}</span>}
+                  {r.right && <span className={cn("shrink-0 text-[12px] font-semibold tabular-nums", "text-muted-foreground", on && "lg:text-primary-foreground/90")}>{r.right}</span>}
                 </button>
               );
             })}
@@ -89,10 +91,10 @@ export function MasterList<T extends { id: string }>({ groups, selectedId, onPic
 /** Lignes « libellé · valeur » d'une fiche détail. */
 export function DetailRows({ rows }: { rows: [string, React.ReactNode][] }) {
   return (
-    <dl className="divide-y divide-border rounded-[16px] bg-panel">
+    <dl className="divide-y divide-border rounded-[20px] bg-panel">
       {rows.map(([k, v]) => (
         <div key={k} className="flex min-h-11 items-center justify-between gap-4 px-4 py-2.5">
-          <dt className="shrink-0 text-[13px] text-muted-foreground">{k}</dt>
+          <dt className="shrink-0 text-[13px] text-muted-foreground"><TitreChamp lecture>{k}</TitreChamp></dt>
           <dd className="min-w-0 text-right text-[14px] font-medium text-foreground [overflow-wrap:anywhere]">{v}</dd>
         </div>
       ))}

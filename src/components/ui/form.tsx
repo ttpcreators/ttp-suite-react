@@ -4,8 +4,12 @@ import { Plus, X, ChevronDown, type LucideIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { IosActionSheet, IosSheet, useIosPhone } from "@/components/mobile/ios-sheet";
 import { useNavActionSlot } from "@/lib/navAction";
+import { usePoserActionPage } from "@/lib/actionPage";
+import { estMiseEnPageIphone } from "@/lib/appNative";
 import { Select, SelectTrigger, SelectContent, SelectItem } from "./select";
 import { DateInput } from "./date-range-picker";
+import { TitreChamp } from "./titre-champ";
+import { BOUTON_LIGNE, DansFeuille, DansLigne, useDansFeuille, useDansLigne } from "./feuille-contexte";
 import { useT } from "@/lib/i18n";
 import { useCreatorMention, type MentionCreator } from "./creator-mention";
 import { keyboardForType, keyboardProps, type KeyboardKind } from "@/lib/inputKeyboard";
@@ -14,15 +18,18 @@ import { keyboardForType, keyboardProps, type KeyboardKind } from "@/lib/inputKe
 // conteneur (pas par l'input), et une icône optionnelle vit à l'intérieur du champ
 // — même principe que le composant de référence. L'input est transparent/sans bord.
 const shellCls =
-  "flex w-full items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm text-foreground transition-shadow focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15";
+  "champ flex w-full items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm text-foreground transition-shadow focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15";
 const shellTopCls =
-  "flex w-full items-start gap-2 rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-foreground transition-shadow focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15";
+  "champ flex w-full items-start gap-2 rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-foreground transition-shadow focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15";
 const bareCtrl =
   "min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-faint";
 
 /** « + » de la barre de titre (iPhone) : remplace le bouton « + Label » de la page. */
-function NavPlus({ slot, label, onClick, expanded }: { slot: HTMLElement; label: string; onClick: (e: React.MouseEvent) => void; expanded?: boolean }) {
+function NavPlus({ slot, label, onClick, expanded }: { slot: HTMLElement; label: string; onClick: (e?: React.MouseEvent) => void; expanded?: boolean }) {
   const t = useT();
+  const app = estMiseEnPageIphone();
+  usePoserActionPage(app, label, () => onClick());
+  if (app) return null;
   return createPortal(
     <button type="button" onClick={onClick} aria-label={t("Ajouter : {label}", { label })} aria-expanded={expanded} className="grid h-11 w-11 place-items-center text-primary">
       <Plus className="h-[25px] w-[25px]" strokeWidth={2} />
@@ -77,8 +84,8 @@ export function AddMenuButton({ label, items, navBar }: { label: string; items: 
   const [rect, setRect] = useState<DOMRect | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
 
-  const toggle = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const toggle = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
     if (open) {
       setOpen(false);
       return;
@@ -166,14 +173,28 @@ export function AddMenuButton({ label, items, navBar }: { label: string; items: 
   );
 }
 
-export function Field({ label, children, className = "" }: { label: string; children: ReactNode; className?: string }) {
+/**
+ * `forme` : la place du champ dans une feuille du téléphone. « ligne » : titre à gauche, valeur à
+ * droite ; « nu » : tout en largeur, sans titre visible (son exemple suffit) ; « pile » : le titre
+ * au-dessus. Sans effet sur ordinateur.
+ */
+export type FormeChamp = "ligne" | "nu" | "pile";
+
+export function Field({ label, children, className = "", icon, forme = "pile", lecture }: { label: string; children: ReactNode; className?: string; /** Remplace l'icône trouvée d'après le titre. */ icon?: LucideIcon; forme?: FormeChamp; /** Un filtre : l'icône d'une ligne qu'on lit, pas d'un champ où écrire. */ lecture?: boolean }) {
+  if (useDansFeuille())
+    return (
+      <label className="ligne-champ" data-forme={forme}>
+        <span className={forme === "nu" ? "sr-only" : "ligne-titre"}><TitreChamp icone={icon} lecture={lecture}>{label}</TitreChamp></span>
+        <span className="ligne-valeur"><DansLigne.Provider value={forme === "ligne"}>{children}</DansLigne.Provider></span>
+      </label>
+    );
   // `min-w-full` = le champ occupe TOUTE la largeur (sa propre ligne). Sinon,
   // la contrainte `sm:min-w-[150px]` l'écrasait sur desktop → il restait en ligne
   // avec les autres et cassait l'alignement (ex. Description multi-lignes).
   const full = /(?:^|\s)min-w-full(?:\s|$)/.test(className);
   return (
     <label className={cn("flex flex-col gap-1.5", full ? "w-full basis-full" : "min-w-0 flex-1 sm:min-w-[150px]", className)}>
-      <span className="text-[12px] font-medium text-muted-foreground">{label}</span>
+      <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp icone={icon}>{label}</TitreChamp></span>
       {children}
     </label>
   );
@@ -186,9 +207,10 @@ export function TextField({
   placeholder,
   type = "text",
   className,
-  icon: Icon,
+  icon,
   mentions,
   keyboard,
+  nu,
 }: {
   label: string;
   value: string;
@@ -201,24 +223,36 @@ export function TextField({
   mentions?: readonly MentionCreator[];
   /** Clavier du téléphone (`src/lib/inputKeyboard.ts`) ; déduit de `type` pour « email » et « tel ». */
   keyboard?: KeyboardKind;
+  /** Feuille du téléphone : tout en largeur, sans titre visible (le nom d'une tâche, par exemple). */
+  nu?: boolean;
 }) {
+  const t = useT();
   const ref = useRef<HTMLInputElement>(null);
   const mention = useCreatorMention(ref, type === "text" ? mentions : undefined, value, onChange);
   const { type: kbType, ...kb } = keyboardProps(keyboard ?? keyboardForType(type));
+  const feuille = useDansFeuille();
+  const forme = nu ? "nu" : "ligne";
   // Dates : même calendrier que le sélecteur de période (pas le calendrier natif).
   if (type === "date") {
     return (
-      <Field label={label} className={className}>
-        <div className={shellCls}>
-          <DateInput value={value} onChange={onChange} placeholder={placeholder} ariaLabel={label} alignOffset={-13} className={cn(bareCtrl, "w-full py-2.5")} />
-        </div>
+      <Field label={label} className={className} icon={icon} forme="ligne">
+        {feuille ? (
+          <DateInput value={value} onChange={onChange} placeholder={placeholder ?? t("Choisir")} ariaLabel={label} className={cn(BOUTON_LIGNE, "[&>span]:flex-none [&>svg]:hidden")} />
+        ) : (
+          <div className={shellCls}>
+            <DateInput value={value} onChange={onChange} placeholder={placeholder} ariaLabel={label} alignOffset={-13} className={cn(bareCtrl, "w-full py-2.5")} />
+          </div>
+        )}
       </Field>
     );
   }
   return (
-    <Field label={label} className={className}>
-      <div className={cn(shellCls, mention.popup !== null && "relative")}>
-        {Icon && <Icon className="h-4 w-4 shrink-0 text-faint" />}
+    <Field label={label} className={className} icon={icon} forme={forme}>
+      <div className={cn(feuille ? "flex w-full items-center" : shellCls, (mention.popup !== null || type === "time") && "relative")}>
+        {/* Heure vide : l'iPhone n'affiche rien, le champ semblait cassé. */}
+        {type === "time" && !value && (
+          <span aria-hidden className={cn("champ-heure-vide pointer-events-none absolute text-faint", feuille ? "right-0 text-[17px]" : "left-3 text-sm")}>{feuille ? t("Choisir") : t("Choisir…")}</span>
+        )}
         <input
           ref={ref}
           type={kbType ?? type}
@@ -229,8 +263,8 @@ export function TextField({
             mention.sync(e.currentTarget);
           }}
           {...mention.fieldProps}
-          placeholder={placeholder}
-          className={cn(bareCtrl, "py-2.5")}
+          placeholder={feuille ? (placeholder ?? (nu ? label : t("Ajouter"))) : placeholder}
+          className={cn(bareCtrl, "py-2.5", type === "time" && "champ-heure", feuille && "py-3.5 text-[17px]", feuille && !nu && "text-right")}
         />
         {mention.popup}
       </div>
@@ -245,8 +279,9 @@ export function TextAreaField({
   placeholder,
   rows = 3,
   className,
-  icon: Icon,
+  icon,
   mentions,
+  nu,
 }: {
   label: string;
   value: string;
@@ -257,13 +292,15 @@ export function TextAreaField({
   icon?: LucideIcon;
   /** Roster : « @ » propose les créateurs (photo + nom) et insère « @Léna ». */
   mentions?: readonly MentionCreator[];
+  /** Feuille du téléphone : sans titre visible (son exemple suffit). */
+  nu?: boolean;
 }) {
+  const feuille = useDansFeuille();
   const ref = useRef<HTMLTextAreaElement>(null);
   const mention = useCreatorMention(ref, mentions, value, onChange);
   return (
-    <Field label={label} className={className}>
-      <div className={cn(shellTopCls, mention.popup !== null && "relative")}>
-        {Icon && <Icon className="mt-0.5 h-4 w-4 shrink-0 text-faint" />}
+    <Field label={label} className={className} icon={icon} forme={nu ? "nu" : "pile"}>
+      <div className={cn(feuille ? "flex w-full" : shellTopCls, mention.popup !== null && "relative")}>
         <textarea
           ref={ref}
           value={value}
@@ -274,7 +311,7 @@ export function TextAreaField({
           {...mention.fieldProps}
           placeholder={placeholder}
           rows={rows}
-          className={cn(bareCtrl, "resize-y leading-relaxed")}
+          className={cn(bareCtrl, "resize-y leading-relaxed", feuille && "text-[17px] leading-snug", feuille && nu && "py-3.5")}
         />
         {mention.popup}
       </div>
@@ -291,8 +328,9 @@ export function AutoGrowTextField({
   placeholder,
   minRows = 2,
   className,
-  icon: Icon,
+  icon,
   mentions,
+  nu,
 }: {
   label: string;
   value: string;
@@ -303,7 +341,10 @@ export function AutoGrowTextField({
   icon?: LucideIcon;
   /** Roster : « @ » propose les créateurs (photo + nom) et insère « @Léna ». */
   mentions?: readonly MentionCreator[];
+  /** Feuille du téléphone : sans titre visible (son exemple suffit). */
+  nu?: boolean;
 }) {
+  const feuille = useDansFeuille();
   const ref = useRef<HTMLTextAreaElement>(null);
   const mention = useCreatorMention(ref, mentions, value, onChange);
   // Recale la hauteur sur le contenu à chaque changement de valeur (y compris
@@ -315,9 +356,8 @@ export function AutoGrowTextField({
     el.style.height = `${el.scrollHeight}px`;
   }, [value]);
   return (
-    <Field label={label} className={className}>
-      <div className={cn(shellTopCls, mention.popup !== null && "relative")}>
-        {Icon && <Icon className="mt-0.5 h-4 w-4 shrink-0 text-faint" />}
+    <Field label={label} className={className} icon={icon} forme={nu ? "nu" : "pile"}>
+      <div className={cn(feuille ? "flex w-full" : shellTopCls, mention.popup !== null && "relative")}>
         <textarea
           ref={ref}
           value={value}
@@ -328,7 +368,7 @@ export function AutoGrowTextField({
           {...mention.fieldProps}
           placeholder={placeholder}
           rows={minRows}
-          className={cn(bareCtrl, "resize-none overflow-hidden leading-relaxed")}
+          className={cn(bareCtrl, "resize-none overflow-hidden leading-relaxed", feuille && "text-[17px] leading-snug", feuille && nu && "py-3.5")}
         />
         {mention.popup}
       </div>
@@ -351,10 +391,11 @@ export function SelectField({
   className?: string;
 }) {
   const t = useT();
+  const feuille = useDansFeuille();
   return (
-    <Field label={label} className={className}>
+    <Field label={label} className={className} forme="ligne">
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="h-[42px] w-full rounded-lg bg-surface" placeholder={t("Sélectionner…")} />
+        <SelectTrigger className={feuille ? BOUTON_LIGNE : "h-[42px] w-full rounded-lg bg-surface"} placeholder={feuille ? t("Choisir") : t("Sélectionner…")} />
         <SelectContent>
           {options.map((o, i) => (
             <SelectItem key={o.value} index={i} value={o.value} img={o.img}>
@@ -397,10 +438,11 @@ export function Picker({
   pill?: boolean;
 }) {
   const t = useT();
+  const ligne = useDansLigne();
   const empty = options.find((o) => o.value === "")?.label;
   // La largeur (w-…, flex-1, min-w-…) se règle sur l'enveloppe ; le bouton la remplit.
   return (
-    <div className={cn("min-w-0", className)}>
+    <div className={cn("min-w-0", ligne ? "w-full" : className)}>
     <Select value={value} onValueChange={onChange} disabled={disabled}>
       <SelectTrigger
         aria-label={ariaLabel}
@@ -409,6 +451,7 @@ export function Picker({
           "w-full min-w-0 bg-surface",
           pill ? "rounded-full" : "rounded-lg",
           size === "md" ? "h-[42px]" : size === "sm" ? "h-9" : "h-[30px] px-2.5 text-[12px]",
+          ligne && BOUTON_LIGNE,
         )}
       />
       <SelectContent>
@@ -420,6 +463,28 @@ export function Picker({
       </SelectContent>
     </Select>
     </div>
+  );
+}
+
+/**
+ * Mode iPhone : la feuille de formulaire d'iOS (« Annuler » · titre · « Ajouter »), la même pour tous
+ * les formulaires. Sans `submitLabel`, elle se lit seulement (« Fermer »).
+ */
+export function FeuilleFormulaire({ title, onClose, onSubmit, submitLabel, disabled, children }: {
+  title: string; onClose: () => void; onSubmit: (e: React.FormEvent) => void; submitLabel?: string; disabled?: boolean; children: ReactNode;
+}) {
+  const t = useT();
+  return (
+    <IosSheet onClose={onClose} label={title}>
+      <form onSubmit={onSubmit} className="feuille-form bg-panel">
+        <div className="ios-bar sticky top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-border/70 px-4 pb-3 pt-6">
+          <button type="button" onClick={onClose} className="justify-self-start text-[17px] text-primary">{submitLabel ? t("Annuler") : t("Fermer")}</button>
+          <div className="max-w-[190px] truncate text-center text-[17px] font-medium text-foreground">{title}</div>
+          {submitLabel ? <button type="submit" disabled={disabled} className="justify-self-end text-[17px] font-medium text-primary disabled:opacity-40">{submitLabel}</button> : <span />}
+        </div>
+        <div className="feuille-champs px-4 pt-4"><DansFeuille.Provider value>{children}</DansFeuille.Provider></div>
+      </form>
+    </IosSheet>
   );
 }
 
@@ -459,21 +524,7 @@ export function InlineForm({
       setBusy(false);
     }
   };
-  // Mode iPhone : feuille de formulaire iOS (« Annuler » · titre · « Ajouter »).
-  if (ios) {
-    return (
-      <IosSheet onClose={onClose} label={title}>
-        <form onSubmit={submit} className="bg-panel">
-          <div className="ios-bar sticky top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-border/70 px-4 pb-3 pt-6">
-            <button type="button" onClick={onClose} className="justify-self-start text-[17px] text-primary">{t("Annuler")}</button>
-            <div className="max-w-[190px] truncate text-center text-[17px] font-semibold text-foreground">{title}</div>
-            <button type="submit" disabled={busy} className="justify-self-end text-[17px] font-semibold text-primary disabled:opacity-40">{submitLabel}</button>
-          </div>
-          <div className="flex flex-col gap-3.5 px-4 pt-4">{children}</div>
-        </form>
-      </IosSheet>
-    );
-  }
+  if (ios) return <FeuilleFormulaire title={title} onClose={onClose} onSubmit={submit} submitLabel={submitLabel} disabled={busy}>{children}</FeuilleFormulaire>;
   return (
     <form
       onSubmit={submit}

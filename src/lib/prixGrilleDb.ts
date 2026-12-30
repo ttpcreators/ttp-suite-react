@@ -24,6 +24,8 @@ export type ProfilPrix = {
   origine: Origine;
   nom: string;
   handle: string | null;
+  /** Compte Instagram relevé (celui dont viennent les abonnés), s'il est connu : roster seulement. */
+  compteIg?: string | null;
   photo: string | null;
   abonnes: number | null;
   posts: PostIg[] | null;
@@ -36,7 +38,7 @@ export type ProfilPrix = {
   statut: string | null;
 };
 
-type IgRow = { followers?: unknown; feed?: unknown; recents?: unknown; link?: unknown; insights?: { reelViews?: unknown } | null } | null;
+type IgRow = { followers?: unknown; feed?: unknown; recents?: unknown; link?: unknown; username?: unknown; insights?: { reelViews?: unknown } | null } | null;
 type CreatorRow = { id: string; name: string | null; handle: string | null; photo_url: string | null; status: string | null; ig: IgRow };
 type PoolRow = { id: string; name: string | null; handle: string | null };
 type Track = { status?: string; snaps?: { date?: string; value?: unknown }[]; igEr?: unknown; igPhoto?: unknown; photo?: unknown };
@@ -81,8 +83,11 @@ export async function chargerRoster(maintenant: number): Promise<ProfilPrix[] | 
       const ig = c.ig && typeof c.ig === "object" ? c.ig : null;
       const abonnes = num(ig?.followers);
       const vues = ig?.link ? num(ig.insights?.reelViews) : null;
+      // Compte connecté d'abord, sinon celui du dernier relevé.
+      const lien = ig?.link && typeof ig.link === "object" ? (ig.link as { username?: unknown }).username : null;
+      const compteIg = [lien, ig?.username].find((v): v is string => typeof v === "string" && !!v.trim())?.trim();
       return {
-        cle: `roster:${c.id}`, id: c.id, origine: "roster" as const, nom: (c.name ?? "").trim() || "Sans nom", handle: c.handle, photo: c.photo_url,
+        cle: `roster:${c.id}`, id: c.id, origine: "roster" as const, nom: (c.name ?? "").trim() || "Sans nom", handle: c.handle, compteIg, photo: c.photo_url,
         abonnes: abonnes && abonnes > 0 ? abonnes : null, posts: postsOf(ig), erMoyen: null, vues: vues && vues > 0 ? vues : null,
         deals: deals.get(nomCle(c.name)) ?? [], statut: c.status,
       };

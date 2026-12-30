@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alfredHorsLigne, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lireSuiviWhatsApp, OUTIL_SPARK, OUTIL_WHATSAPP, propositionDeRef, rappelsPropres, RAPPELS_MAX, reglagesPropres, REGLAGES_DE_BASE, typeLien, typePhoto } from "./alfredPont.ts";
+import { nouvellesCaptures, capturesDuKit, alfredHorsLigne, bucketDuChemin, cibleDePhoto, createurNomme, commandesGagnantes, depotLien, envoiHorsConnecteur, lienVisio, lireSuiviWhatsApp, minutesEntre, OUTIL_SPARK, OUTIL_WHATSAPP, propositionDeRef, rappelsPropres, RAPPELS_MAX, rdvDuJour, reglagesPropres, REGLAGES_DE_BASE, typeLien, typePhoto, attenteWhatsApp } from "./alfredPont.ts";
 
 describe("pont Alfred ↔ app", () => {
   it("complète et borne les réglages", () => {
@@ -34,9 +34,30 @@ describe("pont Alfred ↔ app", () => {
     expect(cibleDePhoto(`createur:${id}`)).toEqual({ kind: "createur", id });
     expect(cibleDePhoto(`mediakit:${id}:hero`)).toEqual({ kind: "mediakit", id, cle: "hero" });
     expect(cibleDePhoto(`MEDIAKIT:${id.toUpperCase()}:Instagram`)).toEqual({ kind: "mediakit", id, cle: "instagram" });
-    expect(cibleDePhoto("createur:lena")).toBeNull();
+    // Un prénom suffit (27 décembre 2026) ; un emplacement que la page n'affiche pas est refusé.
+    expect(cibleDePhoto("createur:Léna")).toEqual({ kind: "createur", id: "", nom: "léna" });
+    expect(cibleDePhoto("mediakit:Léna B.:capture-2")).toEqual({ kind: "mediakit", id: "", nom: "léna b.", cle: "capture-2" });
+    expect(cibleDePhoto("mediakit:lena:truc")).toBeNull();
+    expect(cibleDePhoto(`mediakit:${id}:couverture`)).toBeNull();
+    const roster = [{ name: "LÉNA B." }, { name: "Léna C." }, { name: "Léa" }];
+    expect(createurNomme(roster, "lena b.")).toBe(roster[0]);
+    expect(createurNomme(roster, "léa")).toBe(roster[2]);
+    expect(createurNomme(roster, "léna")).toHaveProperty("erreur");
+    expect(createurNomme(roster, "zoé")).toHaveProperty("erreur");
     expect(cibleDePhoto(`mediakit:${id}:../x`)).toBeNull();
     expect(cibleDePhoto(`invoices:${id}`)).toBeNull();
+  });
+
+  it("remplace les captures de la page d'un coup, seulement avec nos images", () => {
+    const B = "https://abc.supabase.co";
+    const u = (n: string) => `${B}/storage/v1/object/public/avatars/${n}.jpg`;
+    expect(capturesDuKit([u("a"), null, "", 3])).toEqual([u("a")]);
+    expect(nouvellesCaptures([u("a")], [u("a")], [u("b")], B)).toEqual({ liste: [u("b")] });
+    expect(nouvellesCaptures([u("a")], [], [u("b")], B)).toHaveProperty("erreur");
+    expect(nouvellesCaptures([], [], ["https://autre.test/x.jpg"], B)).toHaveProperty("erreur");
+    expect(nouvellesCaptures([], [], [`${B}/storage/v1/object/public/../x.jpg`], B)).toHaveProperty("erreur");
+    expect(nouvellesCaptures([], [], [u("a"), u("a")], B)).toHaveProperty("erreur");
+    expect(nouvellesCaptures([], [], Array.from({ length: 7 }, (_, i) => u(String(i))), B)).toHaveProperty("erreur");
   });
 
   it("n'accepte que des photos", () => {
@@ -126,5 +147,36 @@ describe("pont Alfred ↔ app : la file WhatsApp synchronisée (idée 9)", () =>
     expect(propositionDeRef(rows, "1a2b3c4d")?.id).toBe(rows[0].id);
     expect(propositionDeRef(rows, "5e6f7a8b")).toBeNull();
     expect(propositionDeRef(rows, "00000000")).toBeNull();
+  });
+});
+
+describe("attenteWhatsApp", () => {
+  it("garde le nom et l'heure, rien d'autre", () => {
+    const r = attenteWhatsApp([{ nom: " Léa  Martin ", depuis: "2026-12-18T10:00:00Z", texte: "secret", numero: "33600000000" }, { nom: "", depuis: "2026-12-18T10:00:00Z" }, { nom: "Sam", depuis: "pas une date" }], "2026-12-18T11:00:00.000Z");
+    expect(r).toEqual({ maj: "2026-12-18T11:00:00.000Z", discussions: [{ nom: "Léa Martin", depuis: "2026-12-18T10:00:00.000Z" }] });
+  });
+  it("null sans liste", () => {
+    expect(attenteWhatsApp(undefined, "x")).toBeNull();
+  });
+});
+
+describe("les rendez-vous où Marc est attendu", () => {
+  it("garde les calls et les réunions avec une heure, dans l'ordre", () => {
+    const r = rdvDuJour([
+      { type: "reunion", time: "17:30:00", title: "Point équipe", google_event_id: null },
+      { type: "call", time: "15:00:00", title: "Visio  Marque Exemple", google_event_id: "abc" },
+      { type: "call", time: null, title: "Sans heure" },
+      { type: "deadline", time: "10:00", title: "Poster le reel" },
+      { type: "call", time: "11:00", title: "Tâche : appeler la marque" },
+      { type: "shoot", time: "09:00", title: "Tournage" },
+    ]);
+    expect(r).toEqual([{ heure: "15:00", titre: "Visio Marque Exemple", googleId: "abc" }, { heure: "17:30", titre: "Point équipe", googleId: null }]);
+    expect(minutesEntre("14:50", "15:00")).toBe(10);
+    expect(minutesEntre("15:03", "15:00")).toBe(-3);
+  });
+  it("ne donne qu'un lien de visio connu", () => {
+    expect(lienVisio("https://meet.google.com/abc-defg-hij")).toBe("https://meet.google.com/abc-defg-hij");
+    expect(lienVisio("", "https://exemple.zoom.us/j/123?pwd=x", "")).toBe("https://exemple.zoom.us/j/123?pwd=x");
+    expect(lienVisio("", "Paris", "Rejoindre : https://zoom.us.piege-exemple.com/j/1")).toBe("");
   });
 });

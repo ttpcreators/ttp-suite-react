@@ -296,7 +296,7 @@ export function refusEnvoi(texte) {
   if (trous.length) return `Le message a un trou à compléter (${trous.join(", ")}) : il ne part pas.`;
   if (propre !== t.replace(/\n{3,}/g, "\n\n")) return "Le message contient autre chose que le texte à envoyer.";
   const ton = tonFamilier(t);
-  if (ton) return `Ton trop familier, ${ton} : il ne part pas. Règle de Marc : « Hello Léa, » ou « Bonjour Léa, », jamais de surnom ni de lettres étirées.`;
+  if (ton) return `Ton trop familier, ${ton} : il ne part pas. Règle de Marc : « Hello Léa, » ou « Bonjour Léa, », jamais de surnom ni de lettres étirées (le nom d'une marque qui s'écrit comme ça : entre « »).`;
   const tic = ticsIA(t);
   if (tic) return `Ça fait IA, ${tic} : il ne part pas. Demande à Alfred de le réécrire dans ta voix (fiches/voix.md).`;
   return null;
@@ -853,6 +853,24 @@ async function pont() {
   lignes.push(`Textes en attente : ${compte(A_ENVOYER)} · touchés « Envoyer » pas encore partis : ${compte(OUI)}.`);
   console.log(lignes.join("\n"));
   if (!repond || etat === "deconnecte") process.exitCode = 2;
+}
+
+/**
+ * « Qui attend une réponse » de l'accueil de l'app (nouveauté du 18 décembre 2026) : les
+ * discussions autorisées dont le dernier message n'est pas de Marc, depuis moins de `jours`.
+ * Seulement le nom de la discussion et l'heure du message : ni texte ni numéro ne quittent le Mac.
+ * Aucun vocal n'est transcrit ici (cache seulement). [] si la copie WhatsApp est absente.
+ */
+export function discussionsEnAttente({ jours = 7, maintenant = new Date() } = {}) {
+  const liste = listeAutorisee();
+  if (!liste.length || !existsSync(BASE)) return [];
+  return avecBase((q) =>
+    liste
+      .map((x) => ({ x, b: balleChezMarc(vocaux(messages(q, x.jid, null, 15), { reste: 0 }), maintenant, 0) }))
+      .filter((r) => r.b && r.b.heures <= jours * 24)
+      .slice(0, 100)
+      .map((r) => ({ nom: r.x.nom, depuis: appleVersDate(r.b.dernier.date).toISOString() })),
+  );
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

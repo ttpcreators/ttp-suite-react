@@ -6,14 +6,14 @@ import { useAppState, saveAppStateKeyIf, cachedAppStateValue, type AppState } fr
 import { useMyName } from "@/lib/useMyName";
 import { toast } from "@/components/ui/toast";
 import { downscaleImage } from "@/components/ui/image-field";
+import { LOGO_T } from "@/lib/logo";
 
-const BASE = import.meta.env.BASE_URL;
 
 /**
  * Photo de profil PAR UTILISATEUR (chaque accès personnalise la sienne). Upload
  * dans le bucket `avatars` (public), URL enregistrée dans le blob app_state sous
  * la clé `avatar:<userId>` (atomique → pas de conflit entre membres). Repli : la
- * photo agence historique (`agencyPhoto`), puis le logo TTP. Sans `userId`, on
+ * photo agence historique (`agencyPhoto`), puis le T de TTP. Sans `userId`, on
  * retombe sur l'ancien comportement partagé (`agencyPhoto`).
  */
 export function AgencyAvatar({
@@ -40,7 +40,7 @@ export function AgencyAvatar({
     return (
       <div className={`shrink-0 overflow-hidden bg-brand ${className} ${rounded}`}>
         <img
-          src={url && !broken ? url : `${BASE}cover.png?v=3`}
+          src={url && !broken ? url : LOGO_T}
           alt={url && !broken ? "Profil" : "TTP"}
           onError={() => setBroken(true)}
           className="h-full w-full object-cover"
@@ -76,7 +76,7 @@ export function AgencyAvatar({
     const path = `${userId ? `user/${userId}` : "agency"}/${Date.now()}.${ext}`;
     // Chemin horodaté = toujours unique → INSERT pur (upsert:false) : « remplacer »
     // (upsert) exige un droit de lecture que le bucket n'accorde pas, d'où l'échec.
-    const { error } = await supabase.storage.from("avatars").upload(path, blob, { upsert: false, cacheControl: "3600", contentType });
+    const { error } = await supabase.storage.from("avatars").upload(path, blob, { upsert: false, cacheControl: "31536000", contentType });
     if (error) {
       setBusy(false);
       console.warn("[avatar agence] upload", error);
@@ -111,7 +111,7 @@ export function AgencyAvatar({
       {url && !broken ? (
         <img src={url} alt="Profil" onError={() => setBroken(true)} className="h-full w-full object-cover" />
       ) : (
-        <img src={`${BASE}cover.png?v=3`} alt="TTP" className="h-full w-full object-cover" />
+        <img src={LOGO_T} alt="TTP" className="h-full w-full object-cover" />
       )}
       <div className={`absolute inset-0 grid place-items-center bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100${busy ? " opacity-100" : ""}`}>
         {busy ? <Spin size={16} /> : <Camera className="h-3.5 w-3.5" />}

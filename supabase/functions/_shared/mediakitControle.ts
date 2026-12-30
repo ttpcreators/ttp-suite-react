@@ -167,6 +167,34 @@ export function chiffresReels(c: CreateurKit, mesures: Mesure[]): Record<string,
   return out;
 }
 
+/** Au delà, un relevé est trop vieux pour qu'un agent l'écrive seul dans un media kit public. */
+export const RELEVE_FRAIS_JOURS = 35;
+
+/**
+ * Chaque chiffre demandé est-il celui que l'app a relevé, il y a peu (à l'arrondi du kit près) ?
+ * C'est ce qui laisse Alfred mettre un media kit à jour sans validation (verrouAgent.ts). Un seul
+ * chiffre absent, vieux ou différent : non.
+ */
+export function chiffresMesures(
+  c: CreateurKit, mesures: Mesure[],
+  d: { plateforme: string; abonnes?: unknown; engagement?: unknown; vues_moyennes?: unknown },
+  maintenant: Date = new Date(),
+): boolean {
+  const reels = chiffresReels(c, mesures)[d.plateforme.trim().toLowerCase()];
+  if (!reels) return false;
+  const paires: [unknown, Reel | undefined, (v: unknown) => number | null][] = [
+    [d.abonnes, reels.abonnes, positif],
+    [d.engagement, reels.engagement, taux],
+    [d.vues_moyennes, reels.vues, positif],
+  ];
+  const donnees = paires.filter(([v]) => v !== undefined && v !== null && String(v).trim() !== "");
+  return donnees.length > 0 && donnees.every(([v, r, lire]) => {
+    const n = lire(v);
+    if (n == null || !r?.date || ageJours(r.date, maintenant) > RELEVE_FRAIS_JOURS) return false;
+    return Math.abs(n - r.valeur) <= Math.max(r.valeur * 0.02, 0.01) || (n >= 1000 && compact(n) === compact(r.valeur));
+  });
+}
+
 /** Chiffres du kit, par plateforme (blocs `mediakit.platforms`). */
 export function chiffresDuKit(mediakit: unknown): { plateforme: string; chiffre: Chiffre; valeur: number }[] {
   const pfs = obj(mediakit)?.platforms;

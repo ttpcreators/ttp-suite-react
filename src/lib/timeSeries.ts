@@ -55,11 +55,16 @@ export function monthLabel(key: string): string {
  * 919 000 → « 919K », 1 000 000 → « 1M », 2 400 000 000 → « 2,4Md ». Une décimale sous 100,
  * nombre rond au-delà, unité collée. Sous 1 000 : le nombre tel quel.
  */
+let anglais = false;
+/** Espace créateur en anglais : « 77.3K » et « 2.4B » au lieu de « 77,3K » et « 2,4Md ». */
+export function nombresEnAnglais(oui: boolean) {
+  anglais = oui;
+}
 export function fmtCompact(n: number): string {
   if (!Number.isFinite(n)) return "0";
   const sign = n < 0 ? "-" : "";
   const a = Math.abs(n);
-  const units: [number, string][] = [[1e9, "Md"], [1e6, "M"], [1e3, "K"]];
+  const units: [number, string][] = [[1e9, anglais ? "B" : "Md"], [1e6, "M"], [1e3, "K"]];
   for (let i = 0; i < units.length; i++) {
     const [div, u] = units[i];
     if (a < div && Math.round(a) < div) continue;
@@ -73,5 +78,5 @@ export function fmtCompact(n: number): string {
 }
 function fmtUnit(x: number): string {
   const r = x >= 100 ? Math.round(x) : Math.round(x * 10) / 10;
-  return String(r).replace(".", ",");
+  return anglais ? String(r) : String(r).replace(".", ",");
 }

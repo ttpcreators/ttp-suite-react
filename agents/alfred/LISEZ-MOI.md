@@ -5,8 +5,8 @@ Alfred est l'assistant de Marc, avec **son propre bot Telegram**. Il tourne sur 
 | Ce qu'il fait | Comment |
 |---|---|
 | Répond tout de suite quand Marc lui écrit | Écoute Telegram en continu, lance Claude dès qu'un message arrive ; sa réponse cite le message de Marc (comme « Répondre ») |
-| Réponse rapide | Quand Marc écrit : seulement sa demande, avec un modèle rapide (Sonnet ; Opus pour les points, la prospection et les revues ; Opus aussi quand le message parle de vente : négociation, prix, devis, contrat, refus ; réglables dans config.env avec `ALFRED_MODELE_REPONSE`, `ALFRED_MODELE_VENTE` et `ALFRED_MODELE_POINT`). Chaque message part dès qu'il est écrit (`telegram.mjs suivre`), et la réponse n'attend pas la fin d'un point en cours (verrou et dossier `etat/envoi-reponse` à part) |
-| Consignes en fiches | `CLAUDE.md` est un tronc court lu à chaque fois ; le détail par sujet est dans `fiches/` (points, mails, WhatsApp, Telegram, app, créateurs, marques, vente, argent, semaine, organisation, stratégie, juridique, Instagram, araignée), lu seulement quand le sujet arrive |
+| Réponse rapide | Quand Marc écrit : seulement sa demande, avec un modèle rapide (Sonnet ; Opus pour les points, la prospection et les revues ; Opus aussi quand le message parle de vente : négociation, prix, devis, contrat, refus ; réglables dans config.env avec `ALFRED_MODELE_REPONSE`, `ALFRED_MODELE_VENTE` et `ALFRED_MODELE_POINT`). Une demande simple prend moins de réflexion (`ALFRED_EFFORT_REPONSE`, low par défaut ; medium ou high pour revenir en arrière), la vente garde tout. Les nouvelles de l'app ne bloquent plus l'écoute. Chaque message part dès qu'il est écrit (`telegram.mjs suivre`), et la réponse n'attend pas la fin d'un point en cours (verrou et dossier `etat/envoi-reponse` à part) |
+| Consignes en fiches | `CLAUDE.md` est un tronc court lu à chaque fois ; le détail par sujet est dans `fiches/` (points, mails, WhatsApp, Telegram, app, créateurs, marques, vente, argent, semaine, organisation, stratégie, juridique, Instagram, araignée), lu une section à la fois quand le sujet arrive (`fiche.mjs`) |
 | Va à l'essentiel | Messages à Marc très courts (une ligne par point, 6 lignes pour une réponse, 12 pour un point), le détail sur demande ; les textes à copier et documents restent complets |
 | Comprend les vocaux de Marc | Transcrits sur le Mac (whisper.cpp et ffmpeg, gratuit, sans internet), puis traités comme un message écrit |
 | Ta journée en clair, à 17 h en semaine | Un message avant le point du soir : les affaires du jour avec leur contexte, pour Marc seul (« résume ma journée » le donne à toute heure) |
@@ -22,7 +22,7 @@ Alfred est l'assistant de Marc, avec **son propre bot Telegram**. Il tourne sur 
 | Reversements | Marque payée, créateur pas encore payé : rappel, tâche et message au créateur |
 | Contrats | Contrats pas signés relancés à J+3, signalés à J+7 ; collab avancée quand c'est signé |
 | Relances automatiques | Sur « active les relances automatiques » : relances de factures (J+1, J+8) et de marques (J+4, J+10) envoyées seules, avec compte rendu ; jamais la mise en demeure |
-| Fiche avant rendez vous | Une heure avant chaque rendez vous du jour : qui, historique, en cours, objectif, points à obtenir |
+| Fiche avant rendez vous | Une heure avant chaque rendez vous du jour : les échanges relus, où on en est, l'objectif, 3 à 5 questions à poser, le point de vigilance. La veille au soir : ses questions à Marc |
 | Rapport du lundi | Argent, deals, créateurs, ce qu'Alfred a fait, priorités ; envoyé à Marc et noté au journal pour Gianni |
 | Recrutement du mercredi | Mercredi 11 h : 25 approches par semaine avec la séquence de recrutement ; les meilleurs profils du scouting et leur premier DM, sans reprendre ceux que Gianni a déjà approchés |
 | Media kits | Le 1er du mois, dans la revue des tarifs : Alfred met à jour lui même les chiffres des media kits relevés par l'app (`maj_chiffres_mediakit`, écart raisonnable) ; au delà, il demande le « oui » de Marc |
@@ -60,6 +60,7 @@ Alfred est l'assistant de Marc, avec **son propre bot Telegram**. Il tourne sur 
 | Avis sur une vidéo | Une vidéo envoyée, jointe à un mail, ou un lien Instagram, TikTok, YouTube, X, Facebook, Vimeo (`telegram.mjs telecharger`, avec yt-dlp sur l'iMac) : images et transcription, puis son avis en trois lignes |
 | Photos dans l'app | « Mets cette photo en photo de profil de Léna », « ajoute la au media kit » : téléversée par le pont (`telegram.mjs photo`), seulement quand Marc vient d'écrire, avec un bouton Annuler |
 | Descriptions de posts | « Léna me demande une description pour le reel Yade » : deux propositions prêtes à copier, à partir du brief, des mails et du style du créateur |
+| Date proposée, pas à l'agenda | Une visio ou un rendez vous avec une date dans un mail reçu, absent du Planning : rappelé deux heures après, puis chaque jour, un bouton par créneau, jusqu'à ce qu'il y soit, réglé ou passé (`alarmes.mjs`, `_shared/dateProposee.ts`). Les dates vues ailleurs : `etat/dates-a-caler.txt` |
 | Planning et Meet | Dates des marques et rendez vous confirmés (mails, échanges, captures) ajoutés tout seuls au Planning, donc au Google Agenda de partnerships@, avec lien Google Meet pour une visio ; jamais de doublon (refusé par l'app même) ; invitation Google aux participants seulement quand Marc le demande |
 | Roster à jour | Relit les créateurs actifs dans l'app à chaque fois, ne propose jamais quelqu'un qui est parti, annonce les arrivées et départs |
 | Second cerveau | Ses promesses (« je te reviens lundi » dans un mail ou sur WhatsApp) deviennent des tâches rappelées à temps, avec le texte pour les tenir ; « En attente de toi » chaque matin (mails, WhatsApp, DM sans réponse de Marc, `whatsapp.mjs en-attente`) ; « Demain » en 3 lignes à la fin du point du soir |
@@ -91,8 +92,10 @@ Dans le dépôt (`agents/alfred/`, public, aucun secret) :
 
 | Dossier ou fichier | Ce que c'est |
 |---|---|
-| `CLAUDE.md` | Le tronc de ses consignes, lu à chaque passage (40 000 caractères au plus) |
+| `CLAUDE.md` | Le tronc de ses consignes, lu à chaque passage (37 000 caractères au plus) |
 | `fiches/` | Le détail par sujet, lu seulement quand le sujet arrive |
+| `agents/` | Ses sous-agents, copiés dans `.claude/agents` : `relecteur` (relit un message), `chercheur` (le web public, sans accès à l'app), `conseiller` (un second avis, sans accès au web) |
+| `fiche.mjs` | Rend une section de fiche à la fois, et les règles de chaque passage, collées par `alfred.sh` au message de lancement |
 | `skills/` | Ses savoir faire, sous licence libre, copiés dans `.claude/skills` sur l'iMac |
 | `examen/` | L'examen du dimanche (questions, réponses attendues, noms fictifs) |
 | `legifrance/` | Le serveur Légifrance et Judilibre, facultatif (clés PISTE) |
@@ -104,7 +107,9 @@ Dans le dépôt (`agents/alfred/`, public, aucun secret) :
 | `spark.mjs` | Sa seule porte vers Spark |
 | `araignee.mjs` | Sa seule porte vers l'araignée |
 | `passage.mjs` | Le bilan de chaque passage : nouvel essai, limite de l'abonnement, raison d'un échec |
+| `alarmes.mjs` | L'alarme avant chaque rendez-vous (10 minutes avant, puis à l'heure sans « J'y suis »), lue par l'écoute chaque minute ; ce qui a sonné : `etat/alarmes.json` |
 | `appel.mjs`, `appel/` | Le copilote d'appel : l'écoute (petite app Swift), la transcription sur le Mac, les aides, le compte rendu |
+| `voix/` | La voix clonée des audios : `dire.py` la fabrique sur le Mac, `installer-voix.sh` l'installe une fois |
 | `tri.mjs` | Le grand tri (`/tri`) et le score du vendredi : ce que Marc fait des messages d'Alfred (`etat/tri.log`, la sorte et le geste, jamais le texte ; `etat/scores.log`) |
 | `contrats.mjs` | Le moteur des contrats de l'app (fabriqué par `scripts/alfred-contrats.mjs`) |
 | `texte.mjs` | Sépare le texte à copier des notes pour Marc |
@@ -114,6 +119,7 @@ Chaque installation range aussi le dossier de l'iMac : ce qui traîne à sa raci
 
 Sur le Mac seulement (`~/Code/TTPAlfred/`) :
 - `config.env` : jeton du bot d'Alfred, identifiant Telegram de Marc, `ALFRED_SPARK_BOITES` (les boîtes Spark des créateurs qu'Alfred peut lire) et, au besoin, `ALFRED_PONT_SECRET` (le pont avec l'app, fonction `alfred-pont` : pouls chaque minute, nouvelles de l'app, demandes « Demander à Alfred », réglages). Sans lui, le pont reconnaît Alfred à l'empreinte du jeton de son bot, posé aussi côté Supabase (`ALFRED_BOT_TOKEN`) ;
+- `ALFRED_VOIX`, dans `config.env` : la voix des audios. `Thomas` (ou une autre voix du Mac, avec sa majuscule), ou le nom en minuscules d'une voix clonée, installée par `voix/installer-voix.sh` dans `~/Library/Application Support/Alfred voix` (l'extrait de voix n'est jamais dans le dépôt). Si elle rate, l'audio part avec Thomas. Son modèle est réservé à un usage non commercial : pour les audios que Marc écoute, jamais pour un contenu publié ou vendu ;
 - `REDACTION.md` : les consignes de rédaction de Marc (son dossier « bras droit » sur Claude) ;
 - `etat/` : sa mémoire (`memoire.md`, 150 lignes au plus), son suivi, ses rappels, ses délégations, le fil des échanges et les journaux. Les fichiers qui grossissent sont raccourcis à chaque passage.
 
@@ -129,7 +135,7 @@ Ses consignes de fond et les leçons apprises se règlent aussi dans l'app : Age
 
 ## Mises à jour
 
-Alfred se met à jour tout seul (`mise-a-jour.sh`, launchd `com.ttp.alfred.maj`, chaque nuit à 4 h et au démarrage du Mac) : il regarde sur GitHub la dernière version du dossier `agents/alfred` de `main`, la contrôle, l'installe (sans toucher à `config.env`, `REDACTION.md` ni `etat/`) et prévient Marc sur Telegram. Une nouveauté d'Alfred arrive donc sur le Mac la nuit qui suit sa mise en ligne. Journal : `etat/mises-a-jour.log`. Pour l'appliquer tout de suite : `zsh ~/Code/TTPAlfred/mise-a-jour.sh`.
+Alfred se met à jour tout seul (`mise-a-jour.sh`, launchd `com.ttp.alfred.maj`, chaque nuit à 4 h et au démarrage du Mac) : il regarde sur GitHub la dernière version du dossier `agents/alfred` de `main`, la contrôle, l'installe (sans toucher à `config.env`, `REDACTION.md` ni `etat/`) et prévient Marc sur Telegram. Une nouveauté d'Alfred arrive donc sur le Mac la nuit qui suit sa mise en ligne. Journal : `etat/mises-a-jour.log`. Pour l'appliquer tout de suite : `zsh ~/Code/TTPAlfred/mise-a-jour.sh`. Si le dépôt est privé, il lui faut une clé GitHub en lecture seule, `ALFRED_GITHUB_TOKEN` dans `config.env` (`docs/depot-prive.md`) ; clé absente ou expirée : il prévient Marc une fois et garde sa version.
 
 ## Son propre connecteur : validation dans l'app (obligatoire)
 
@@ -171,7 +177,7 @@ Alfred répond aux messages LinkedIn de Marc en pilotant Chrome sur l'iMac (`fic
 
 **L'alerte** (15 décembre 2026) : quand LinkedIn annonce un message par mail, Alfred prévient Marc sur Telegram, sans son, avec « Prépare la réponse » (si `ALFRED_CHROME=1`) et « Ouvrir LinkedIn ». Il faut que ces mails arrivent dans la boîte de réception de partnerships@ ou talent@. Dans LinkedIn, Préférences et confidentialité : ajouter l'adresse et la mettre en principale (ou transférer ces mails depuis l'ancienne boîte), puis activer les notifications par e-mail des messages.
 
-Chrome ne s'ouvre à Alfred que dans un passage où Marc vient de lui écrire, jamais dans un point automatique. Pour couper : retirer `ALFRED_CHROME=1`.
+Chrome ne s'ouvre à Alfred que dans un passage où Marc vient de lui écrire, jamais dans un point automatique. Depuis le 28 décembre 2026, il peut aussi y lire une page publique pour une recherche, en dernier recours (`fiches/recherche.md`) ; le reste du temps il cherche avec le navigateur de l'araignée, connecté à aucun compte. Pour couper : retirer `ALFRED_CHROME=1`.
 
 ## Le copilote d'appel (16 décembre 2026)
 

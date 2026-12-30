@@ -17,6 +17,8 @@ export const FICHIERS_SAUVES = [
   "etat/a-valider.md",
   "etat/engagements.md",
   "etat/instagram-plan.md",
+  "etat/codes-promo.md",
+  "etat/candidatures.md",
   "etat/examen/pieges.md",
   "etat/examen/pieges-attendu.md",
 ] as const;

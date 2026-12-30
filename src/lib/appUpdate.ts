@@ -137,18 +137,44 @@ function reloadOnce(): boolean {
   return true;
 }
 
+/** Pages déjà téléchargées (clé donnée à lazyImport), et de quoi télécharger les autres. */
+const pretes = new Map<string, unknown>();
+const chargeurs = new Map<string, () => Promise<unknown>>();
+
+/** Télécharge une page à l'avance (sans l'afficher). Échec : rejet, elle se chargera à l'ouverture. */
+export async function preparerPage(cle: string): Promise<void> {
+  const load = chargeurs.get(cle);
+  if (!load || pretes.has(cle) || stale) return;
+  pretes.set(cle, await load());
+}
+
 /**
  * Enveloppe d'un import de page (React.lazy) : nouvelle version connue → on recharge
  * au lieu d'importer ; fichier introuvable → rechargement silencieux (le chargement
  * reste affiché, jamais un message d'erreur).
+ * Avec une `cle`, la page peut être préparée (preparerPage) : elle s'affiche alors tout de
+ * suite. Une vraie promesse, même déjà tenue, fait passer React par l'écran de chargement,
+ * qu'il garde 300 ms ; un « then » qui répond sur-le-champ l'évite.
  */
-export function lazyImport<T>(load: () => Promise<T>): () => Promise<T> {
+export function lazyImport<T>(load: () => Promise<T>, cle?: string): () => Promise<T> {
+  if (cle) chargeurs.set(cle, load);
   return () => {
     void checkForUpdate();
     if (stale && reloadOnce()) return never<T>();
+    if (cle && pretes.has(cle)) return dejaLa(pretes.get(cle) as T);
     return load().catch((e: unknown) => {
       if (isChunkError(e) && recoverStaleApp()) return never<T>();
       throw e;
     });
   };
+}
+
+/** Promesse dont `then` répond sur-le-champ (React.lazy lit la page sans se mettre en attente). */
+function dejaLa<T>(v: T): Promise<T> {
+  const p = Promise.resolve(v);
+  p.then = ((ok?: ((x: T) => unknown) | null) => {
+    ok?.(v);
+    return Promise.resolve(v);
+  }) as typeof p.then;
+  return p;
 }

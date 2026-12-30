@@ -16,7 +16,6 @@ import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
 import { toastTrashed } from "@/lib/trashUndo";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { AddButton, InlineForm, TextField, AutoGrowTextField } from "@/components/ui/form";
 import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
 import { useCreators, invalidateCreators } from "@/lib/useCreators";
@@ -24,8 +23,8 @@ import { inRoster, rosterRow } from "@/lib/scoutToRoster";
 import { useLiveKey } from "@/lib/useLive";
 import { getCache, setCache } from "@/lib/viewCache";
 import { useAppStateKey, getAppStateKey, mergeAppStateKey } from "@/lib/appState";
-import GlassStatChart from "@/components/ui/glass-stat-chart";
-import { Mail, Pencil, Trash2, X, Send, Sparkles, ArrowUpRight, Plus, Camera, Hash, Globe, Search, Check, ChevronDown, Copy } from "@/components/icons";
+import CarteCourbe from "@/components/ui/carte-courbe";
+import { Mail, Pencil, Trash2, X, Send, PenLine, ArrowUpRight, Plus, Camera, Hash, Globe, Search, Check, ChevronDown, Copy } from "@/components/icons";
 import { igWhyText, fmtEr, fmtPerWeek, noteQuota } from "@/lib/instagram";
 import { MetaQuotaBadge } from "@/components/MetaQuotaBadge";
 import { HashtagSearch } from "@/components/HashtagSearch";
@@ -49,6 +48,8 @@ import { fmtDay, todayISO } from "@/lib/dates";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { useNavSub, useSetNavSub } from "@/lib/navSub";
 import { CREATOR_NICHES, SPORTS, guessNiche } from "@/lib/niche";
+import { LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /**
  * VIVIER créateurs (hors roster) : répertoire de créateurs à SOLLICITER pour des
@@ -84,7 +85,7 @@ const KIND = {
     catLabel: "Catégorie", catPh: "Ex : Mode, Sport, Beauté", allCats: "Toutes les catégories",
     namePh: "Ex : Léna Marchand", handlePh: "@lena.mrchd", emailPh: "lena@email.com",
     newTitle: "Nouveau créateur à suivre", editTitle: "Modifier le créateur",
-    empty: "Ton scouting est vide. Ajoute des créateurs à repérer / solliciter le jour où tu en as besoin.",
+    empty: "Aucun créateur repéré.",
   },
   sportifs: {
     table: "athlete_pool", cache: "vivier-sportifs", track: "athleteTracking",
@@ -92,7 +93,7 @@ const KIND = {
     catLabel: "Sport", catPh: "Ex : Football, Tennis, Boxe", allCats: "Tous les sports",
     namePh: "Ex : Yanis Benali", handlePh: "@yanis.bnl", emailPh: "yanis@email.com",
     newTitle: "Nouveau sportif à suivre", editTitle: "Modifier le sportif",
-    empty: "Aucun sportif pour l'instant. Ajoute ceux que tu repères : sport, club, niveau, Instagram.",
+    empty: "Aucun sportif repéré.",
   },
 } as const;
 const LEVELS = ["Pro", "Semi-pro", "Espoir", "Amateur"];
@@ -202,7 +203,7 @@ function PillMenu({ label, value, options, onChange, active, ariaLabel }: { labe
           aria-label={ariaLabel}
           className={cn(
             "flex h-8 min-w-0 max-w-full items-center gap-1 rounded-full border px-3 text-[12px] font-medium transition-colors",
-            active ? "border-foreground bg-foreground text-background" : "border-border text-foreground hover:bg-rowhover",
+            active ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground hover:bg-rowhover",
           )}
         >
           <span className="truncate">{label}</span>
@@ -214,7 +215,7 @@ function PillMenu({ label, value, options, onChange, active, ariaLabel }: { labe
           {options.map((o) => {
             const on = o.value === value;
             return (
-              <button key={o.value} type="button" onClick={() => { onChange(o.value); setOpen(false); }} className={cn("flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover", on && "bg-field")}>
+              <button key={o.value} type="button" onClick={() => { onChange(o.value); setOpen(false); }} className={cn("flex w-full items-center gap-2.5 rounded-[14px] px-2.5 py-2 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover", on && "bg-field")}>
                 <span className="min-w-0 flex-1 truncate">{o.label}</span>
                 {o.count !== undefined && <span className="shrink-0 tabular-nums text-muted-foreground">{o.count}</span>}
                 <Check className={cn("h-4 w-4 shrink-0 text-primary", !on && "invisible")} />
@@ -295,7 +296,7 @@ export function Vivier() {
   return (
     <FolderTabs
       label="Sous-pages Scouting"
-      orderKey="vivier"
+     
       items={[
         { value: "createurs", label: "Créateurs", count: counts.createurs },
         { value: "sportifs", label: "Sportifs", count: counts.sportifs },
@@ -553,7 +554,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
   };
 
   const openMail = (r: Row) => {
-    if (!r.email || !EMAIL_RE.test(r.email)) { toast(`Ce ${K.one} n'a pas d'email valide`); return; }
+    if (!r.email || !EMAIL_RE.test(r.email)) { toast(`Ce ${K.one} n'a pas de mail valide`); return; }
     setMailRow(r);
     setSubject("Collaboration avec TTP Creators");
     setMessage(`Bonjour ${r.name.split(" ")[0] || ""},\n\n`);
@@ -572,7 +573,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
       const next = (rows ?? []).map((r) => (r.id === mailRow.id ? { ...r, last_contacted: when } : r));
       setRows(next); setCache(K.cache, next);
       const saved = await dbUpdate(K.table, mailRow.id, { last_contacted: when }).catch(() => false);
-      toast(saved ? `Email envoyé à ${mailRow.name} ✓` : `Email envoyé à ${mailRow.name}, mais le suivi n'a pas été enregistré`);
+      toast(saved ? `Mail envoyé à ${mailRow.name} ✓` : `Mail envoyé à ${mailRow.name}, mais le suivi n'a pas été enregistré`);
       setMailRow(null);
     } finally {
       setSending(false);
@@ -600,9 +601,9 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
       </PageHeaderRow>
     ) : null;
 
-  if (missing && rows === null) return <>{header(false)}<div className="rounded-[22px] border border-dashed border-border bg-surface px-6 py-10 text-center text-sm text-muted-foreground">Le scouting des {K.many} n'est pas encore activé : une mise à jour est en attente.</div></>;
-  if (error && rows === null) return <>{header(false)}<div className="rounded-[22px] bg-surface px-4 py-6 text-sm text-muted-foreground">Impossible de charger le Scouting.</div></>;
-  if (rows === null) return <>{header(false)}<AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge></>;
+  if (missing && rows === null) return <>{header(false)}<div className="rounded-[24px] border border-dashed border-border bg-surface px-6 py-10 text-center text-sm text-muted-foreground">Le scouting des {K.many} n'est pas encore activé : une mise à jour est en attente.</div></>;
+  if (error && rows === null) return <>{header(false)}<div className="rounded-[24px] bg-surface px-4 py-6 text-sm text-muted-foreground">Impossible de charger le Scouting.</div></>;
+  if (rows === null) return <>{header(false)}<LoadingRows label="Chargement" /></>;
 
   const filtered = sortScouting(
     rows.filter((r) => {
@@ -720,7 +721,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
           </div>
 
           {/* Chiffres : abonnés, évolution depuis le relevé précédent, engagement public */}
-          <div className="mt-4 grid grid-cols-3 divide-x divide-border rounded-[16px] bg-panel py-3 text-center">
+          <div className="mt-4 grid grid-cols-3 divide-x divide-border rounded-[20px] bg-panel py-3 text-center">
             {([
               ["abonnés", fol != null ? fmtCompact(fol) : "—", ""],
               ["évolution", g != null && g !== 0 ? growthText(g) : "—", g != null && g > 0 ? "text-foreground" : ""],
@@ -758,12 +759,12 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                       type="button"
                       onClick={() => { if (state !== "current") void setStatus(r.id, s); }}
                       aria-current={state === "current" ? "step" : undefined}
-                      className="flex w-full items-center gap-3 rounded-[12px] px-1.5 py-1.5 text-left transition-colors hover:bg-rowhover"
+                      className="flex w-full items-center gap-3 rounded-[16px] px-1.5 py-1.5 text-left transition-colors hover:bg-rowhover"
                     >
                       <span
                         className={cn(
                           "grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full",
-                          state === "done" ? "bg-foreground text-background" : state === "current" ? "bg-surface ring-2 ring-foreground" : "border border-border bg-surface",
+                          state === "done" ? "bg-primary text-primary-foreground" : state === "current" ? "bg-surface ring-2 ring-foreground" : "border border-border bg-surface",
                         )}
                       >
                         {state === "done" ? <Check className="h-3 w-3" strokeWidth={3} /> : state === "current" ? <span className="h-2 w-2 rounded-full bg-foreground" /> : null}
@@ -786,15 +787,15 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
 
           {/* Email */}
           {r.email && (
-            <div className="mt-4 flex items-center gap-3 rounded-[16px] bg-panel p-3">
+            <div className="mt-4 flex items-center gap-3 rounded-[20px] bg-panel p-3">
               <IconTile size="sm"><Mail /></IconTile>
               <div className="min-w-0 flex-1">
-                <div className="text-[11px] text-muted-foreground">Email trouvé</div>
+                <div className="text-[11px] text-muted-foreground">Mail trouvé</div>
                 <a href={`mailto:${r.email}`} className="block truncate text-[13px] font-medium text-foreground hover:underline">{r.email}</a>
               </div>
               <button
                 type="button"
-                onClick={() => { void navigator.clipboard?.writeText(r.email ?? "").then(() => toast("Email copié ✓"), () => toast("Copie impossible")); }}
+                onClick={() => { void navigator.clipboard?.writeText(r.email ?? "").then(() => toast("Mail copié ✓"), () => toast("Copie impossible")); }}
                 className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-field px-3 text-[12px] font-semibold text-foreground transition-colors hover:bg-rowhover"
               >
                 <Copy className="h-3.5 w-3.5" /> Copier
@@ -803,45 +804,30 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
           )}
 
           {/* Bio, site, note */}
-          {t?.igBio?.trim() && <div className="mt-3 whitespace-pre-line rounded-[16px] bg-panel px-3.5 py-2.5 text-[12px] leading-relaxed text-foreground">{t.igBio.trim()}</div>}
+          {t?.igBio?.trim() && <div className="mt-3 whitespace-pre-line rounded-[20px] bg-panel px-3.5 py-2.5 text-[12px] leading-relaxed text-foreground">{t.igBio.trim()}</div>}
           {siteHref && (
             <a href={siteHref} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-2.5 rounded-full bg-panel px-3.5 py-2.5 text-[12px] font-medium text-primary transition-colors hover:bg-rowhover">
               <Globe className="h-4 w-4 shrink-0" /><span className="truncate">{site.replace(/^https?:\/\//i, "").replace(/\/$/, "")}</span>
             </a>
           )}
           {r.note && (
-            <div className="mt-3 rounded-[16px] bg-panel px-3.5 py-2.5">
+            <div className="mt-3 rounded-[20px] bg-panel px-3.5 py-2.5">
               <div className="text-[11px] text-muted-foreground">Note</div>
               <div className="mt-0.5 whitespace-pre-line text-[12px] leading-relaxed text-foreground">{r.note}</div>
             </div>
           )}
 
           {/* Suivi des abonnés : courbe, ajout et liste des relevés */}
-          <div className="mt-5">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-[15px] font-semibold text-foreground">Évolution des abonnés</span>
-              {g != null && g !== 0 && (
-                <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", g > 0 ? "bg-foreground/[0.08] text-foreground" : "bg-field text-muted-foreground")} title="Depuis le relevé précédent">
-                  {growthText(g)}
-                </span>
-              )}
-            </div>
-            {snaps.length >= 2 ? (
-              <GlassStatChart
-                title="Abonnés"
-                subtitle={`${snaps.length} relevés`}
-                points={snaps.map((sn) => ({ label: frShort(sn.date), value: sn.value }))}
-                format={(n) => Math.round(n).toLocaleString("fr-FR")}
-                height={170}
-                defaultType="area"
-              />
-            ) : (
-              <div className="rounded-[16px] border border-dashed border-border px-3 py-4 text-center text-[12px] text-muted-foreground">
-                {snaps.length === 1
-                  ? `${snaps[0].value.toLocaleString("fr-FR")} abonnés · ajoute un 2ᵉ relevé pour voir la courbe.`
-                  : "Aucun relevé. Note le nombre d'abonnés à chaque fois que tu regardes son compte."}
-              </div>
-            )}
+          <div className="-mx-5 mt-5">
+            <CarteCourbe
+              titre="Abonnés"
+              droite={g != null && g !== 0 ? <span className="font-normal text-muted-foreground">{growthText(g)} au dernier relevé</span> : undefined}
+              aide="Note le nombre d'abonnés à chaque fois que tu regardes son compte."
+              points={snaps.map((sn) => ({ label: frShort(sn.date), t: Date.parse(sn.date) || undefined, value: sn.value }))}
+              format={(n) => Math.round(n).toLocaleString("fr-FR")}
+            />
+          </div>
+          <div>
 
             {/* Ajouter un relevé */}
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -854,7 +840,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
             {snaps.length > 0 && (
               <div className="mt-2 flex flex-col gap-1">
                 {[...snaps].reverse().map((sn) => (
-                  <div key={sn.date} className="group flex items-center gap-2 rounded-[10px] bg-panel px-2.5 py-1.5 text-[12px]">
+                  <div key={sn.date} className="group flex items-center gap-2 rounded-[14px] bg-panel px-2.5 py-1.5 text-[12px]">
                     <span className="text-muted-foreground">{frShort(sn.date)}</span>
                     <span className="ml-auto font-semibold tabular-nums text-foreground">{sn.value.toLocaleString("fr-FR")}</span>
                     <button type="button" onClick={() => delSnap(r.id, sn.date)} className="text-faint opacity-60 transition-opacity hover:text-foreground hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100" title="Supprimer ce relevé" aria-label="Supprimer ce relevé"><X className="h-3.5 w-3.5" /></button>
@@ -881,7 +867,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
             </button>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" disabled={!r.email} title={r.email ? `Écrire à ${r.name}` : "Pas d'email dans la fiche"} onClick={() => fromSheet(() => openMail(r))} className={btn2}>
+            <button type="button" disabled={!r.email} title={r.email ? `Écrire à ${r.name}` : "Pas de mail dans la fiche"} onClick={() => fromSheet(() => openMail(r))} className={btn2}>
               <Send className="h-3.5 w-3.5" /> Écrire
             </button>
             <button type="button" disabled={st === "ecarte"} onClick={() => void setStatus(r.id, "ecarte")} className={btn2}>
@@ -909,7 +895,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
       {toRoster && (
         <ConfirmDialog
           title="Ajouter au roster"
-          message={`Ajouter ${toRoster.name} au roster avec ses chiffres du scouting ? Aucun accès n'est créé : tu le donnes ensuite depuis la page Accès.`}
+          message={`Ajouter ${toRoster.name} au roster avec ses chiffres du scouting ? Tu lui donneras son accès ensuite.`}
           confirmLabel="Ajouter"
           onCancel={() => setToRoster(null)}
           onConfirm={() => {
@@ -1026,15 +1012,15 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
           <InlineForm open={formOpen} title={editId ? K.editTitle : K.newTitle} onClose={() => setFormOpen(false)} onSubmit={submit} submitLabel={editId ? "Enregistrer" : "Ajouter"}>
             <TextField label="Nom" value={fName} onChange={setFName} placeholder={K.namePh} className="min-w-[200px] flex-[2]" />
             <TextField label="Compte Instagram ou YouTube" value={fHandle} onChange={setFHandle} placeholder={K.handlePh} className="min-w-[150px] flex-1" keyboard="handle" />
-            <TextField label="Email" value={fEmail} onChange={setFEmail} type="email" placeholder={K.emailPh} className="min-w-[180px] flex-1" />
-            <div className="flex min-w-full flex-col gap-1">
+            <TextField label="Mail" value={fEmail} onChange={setFEmail} type="email" placeholder={K.emailPh} className="min-w-[180px] flex-1" />
+            <div className="flex min-w-full flex-col gap-1 max-md:gap-2.5 max-md:rounded-[24px] max-md:bg-surface max-md:p-4">
               <span className="text-[12px] font-medium text-muted-foreground">{K.catLabel} <span className="font-normal text-faint">(vide : l'app la devine via Instagram)</span></span>
               <div className="flex flex-wrap gap-1.5">
                 {[...NICHES.map((n) => n.label), ...tagList.map((t) => t.label).filter((l) => !NICHES.some((n) => tagKey(n.label) === tagKey(l)))].map((l) => {
                   const on = tagKey(fTag) === tagKey(l);
                   return (
                     <button key={l} type="button" aria-pressed={on} onClick={() => { setFTag(on ? "" : l); setOtherCat(false); }}
-                      className={cn("h-8 rounded-full border px-3 text-[12px] font-medium transition-colors", on ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground hover:bg-rowhover hover:text-foreground")}>
+                      className={cn("h-8 rounded-full border px-3 text-[12px] font-medium transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:bg-rowhover hover:text-foreground")}>
                       {l}
                     </button>
                   );
@@ -1049,12 +1035,12 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
             {athletes && (
               <>
                 <TextField label="Club / équipe" value={fClub} onChange={setFClub} placeholder="Ex : PSG, Stade Toulousain" className="min-w-[180px] flex-1" />
-                <div className="flex min-w-[220px] flex-1 flex-col gap-1">
-                  <span className="text-[12px] font-medium text-muted-foreground">Niveau</span>
+                <div className="flex min-w-[220px] flex-1 flex-col gap-1 max-md:gap-2.5 max-md:rounded-[24px] max-md:bg-surface max-md:p-4">
+                  <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Niveau</TitreChamp></span>
                   <div className="flex flex-wrap gap-1.5">
                     {LEVELS.map((l) => (
                       <button key={l} type="button" aria-pressed={fLevel === l} onClick={() => setFLevel(fLevel === l ? "" : l)}
-                        className={cn("h-9 rounded-full border px-3 text-[12px] font-medium transition-colors", fLevel === l ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground hover:bg-rowhover hover:text-foreground")}>
+                        className={cn("h-9 rounded-full border px-3 text-[12px] font-medium transition-colors", fLevel === l ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:bg-rowhover hover:text-foreground")}>
                         {l}
                       </button>
                     ))}
@@ -1067,12 +1053,12 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
 
           {athletes && rows.length > 0 && <SourcingLink className="mb-3 px-1" />}
           {filtered.length === 0 ? (
-            <div className="rounded-[22px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
+            <div className="rounded-[24px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
               {rows.length === 0 ? K.empty : `Aucun ${K.one} pour ces filtres.`}
               {athletes && rows.length === 0 && <div className="mt-3"><SourcingLink /></div>}
             </div>
           ) : (
-            <div className="flex flex-col gap-0.5 rounded-[22px] bg-surface p-1.5">
+            <div className="lignes flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">
               {filtered.map((r) => {
                 const st = statusOf(r.id);
                 const tone = SCOUT_TONE[st];
@@ -1098,7 +1084,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                         }
                       }}
                       className={cn(
-                        "flex cursor-pointer items-center gap-3 rounded-[16px] px-2.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none @md:px-3",
+                        "flex cursor-pointer items-center gap-3 rounded-[20px] px-2.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none @md:px-3",
                         on ? "bg-primary/[0.06] ring-[1.5px] ring-primary" : "hover:bg-rowhover",
                       )}
                     >
@@ -1187,7 +1173,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
 
         {/* Colonne de droite : la fiche du profil sélectionné (grand écran) */}
         {showInspector && (
-          <aside aria-label={`Fiche du ${K.one}`} className="sticky top-4 flex max-h-[calc(100dvh-10rem)] flex-col rounded-[22px] bg-surface p-5">
+          <aside aria-label={`Fiche du ${K.one}`} className="sticky top-4 flex max-h-[calc(100dvh-10rem)] flex-col rounded-[24px] bg-surface p-5">
             {selected ? (
               renderInspector(selected, false)
             ) : (
@@ -1203,7 +1189,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
       {/* Téléphone et tablette : la même fiche, en feuille du bas */}
       {!wide && sheet && selected && (
         <Overlay className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" onClose={() => setSheet(false)} label={`Fiche du ${K.one}`}>
-          <div role="dialog" aria-label={`Fiche du ${K.one}`} className="flex max-h-[88dvh] w-full max-w-md flex-col rounded-[22px] bg-surface p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+          <div role="dialog" aria-label={`Fiche du ${K.one}`} className="flex max-h-[88dvh] w-full max-w-md flex-col rounded-[24px] bg-surface p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
             {renderInspector(selected, true)}
           </div>
         </Overlay>
@@ -1212,14 +1198,14 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
       {/* Modale de sollicitation */}
       {mailRow && (
         <Overlay className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" onClose={() => setMailRow(null)} label={`Écrire à ${mailRow.name}`}>
-          <div className="w-full max-w-lg rounded-[22px] bg-surface p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-lg rounded-[24px] bg-surface p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2 text-[15px] font-semibold text-foreground"><Sparkles className="h-4 w-4 text-foreground" /> Écrire à {mailRow.name}</div>
+              <div className="flex items-center gap-2 text-[15px] font-semibold text-foreground"><PenLine className="h-4 w-4 text-foreground" /> Écrire à {mailRow.name}</div>
               <button type="button" onClick={() => setMailRow(null)} aria-label="Fermer" className="shrink-0 text-faint transition-colors hover:text-foreground"><X className="h-5 w-5" /></button>
             </div>
             <div className="mb-2 text-[12px] text-muted-foreground">À : {mailRow.email}</div>
-            <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Objet" aria-label="Objet" className="mb-2 w-full rounded-[12px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary" />
-            <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={7} placeholder="Ton message…" aria-label="Message" className="w-full resize-y rounded-[12px] border border-border bg-surface px-3 py-2 text-sm leading-relaxed outline-none focus:border-primary" />
+            <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Objet" aria-label="Objet" className="mb-2 w-full rounded-[16px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary" />
+            <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={7} placeholder="Ton message…" aria-label="Message" className="w-full resize-y rounded-[16px] border border-border bg-surface px-3 py-2 text-sm leading-relaxed outline-none focus:border-primary" />
             <div className="mt-3 flex justify-end gap-2">
               <button type="button" onClick={() => setMailRow(null)} className="rounded-full bg-field px-4 py-2 text-[12px] font-semibold text-foreground transition-colors hover:bg-rowhover">Annuler</button>
               <button type="button" onClick={sendSolicit} disabled={sending} className="flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50">

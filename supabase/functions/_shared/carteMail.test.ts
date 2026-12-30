@@ -19,6 +19,18 @@ describe("la carte d'un mail (14 décembre 2026)", () => {
     expect(lireEntete("Pourquoi : relance")).toBeNull();
   });
 
+  it("la signature est dite sur la carte, et la note d'Alfred reste lue", () => {
+    const p = propositionBrouillon(brouillon("Bonjour Julie", { corps: ['text/html\nBonjour<div class="ttp-signature">Alex</div>'] }) as never, "talent", "r-84", NOTE, "aucun (raison)");
+    if ("erreur" in p) throw new Error(p.erreur);
+    expect(lireEntete(p.contexte)).toMatchObject({ cci: "aucun (raison)", signature: "ajoutée", note: NOTE });
+    expect(carteMail(p)).toContain("Signature : ajoutée");
+    // Une carte déposée avant : rien n'est affirmé.
+    const avant = propositionBrouillon(brouillon("Bonjour Julie") as never, "talent", "r-84", NOTE);
+    if ("erreur" in avant) throw new Error(avant.erreur);
+    expect(lireEntete(avant.contexte)?.signature).toBe("");
+    expect(carteMail(avant)).not.toContain("Signature");
+  });
+
   it("découpe la note : titre, deux lignes, citation", () => {
     expect(lireNote(NOTE)).toEqual({
       titre: "Réponse à Julie (Nova) pour Léa",
@@ -29,6 +41,15 @@ describe("la carte d'un mail (14 décembre 2026)", () => {
     });
     // Une note libre s'affiche telle quelle, sans titre.
     expect(lireNote("Relance la facture de novembre")).toEqual({ titre: null, lignes: ["Relance la facture de novembre"], citation: null, extras: [], suite: null });
+  });
+
+  it("« Qui : » s'affiche juste sous le titre, échappé (27 décembre 2026)", () => {
+    const note = NOTE.replace(" | Julie veut", " | Qui : Julie Martin, cheffe de projet <Nova>, premier contact | Julie veut");
+    const p = propositionBrouillon(brouillon("Bonjour Julie") as never, "talent", "r-84", note);
+    if ("erreur" in p) throw new Error(p.erreur);
+    const l = String(carteMail({ contexte: p.contexte, contenu: p.contenu })).split("\n\n");
+    expect(l[1]).toBe("👤 Julie Martin, cheffe de projet &lt;Nova&gt;, premier contact");
+    expect(l[2]).toContain("Julie veut Léa");
   });
 
   it("les noms des destinataires", () => {

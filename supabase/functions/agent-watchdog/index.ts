@@ -67,7 +67,7 @@ Deno.serve(async (req: Request) => {
       title: `${alfred.nom} ne répond plus`,
       body: verdict.message,
       tag: "veille-alfred",
-      url: "/",
+      url: "/?open=view&view=agent",
     }));
     sent = r.sent;
   }

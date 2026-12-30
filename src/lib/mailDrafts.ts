@@ -221,7 +221,7 @@ export async function deleteGmailDraft(ref: GmailDraftRef): Promise<{ ok: boolea
 export function draftDeleteErrText(code?: string): string {
   if (code === "ancienne_version") return "Suppression pas encore disponible : la mise à jour des fonctions Gmail n'est pas encore déployée.";
   if (code === "google_non_connecte" || code === "gmail_scope_manquant") return "Reconnecte Google (droits Gmail) pour supprimer ce brouillon.";
-  if (code === "talent_droit_manquant") return "Suppression depuis talent@ pas encore autorisée (admin.google.com, droit gmail.modify).";
+  if (code === "talent_droit_manquant") return "talent@ n'a pas encore le droit de supprimer dans Google.";
   if (code === "limite_gmail") return "Gmail limite les demandes, réessaie dans une minute.";
   if (code === "reseau") return "Pas de réponse du serveur : brouillon non supprimé, réessaie.";
   return "Suppression du brouillon impossible, réessaie";

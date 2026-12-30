@@ -42,6 +42,8 @@ function useAfter(on: boolean, ms: number): boolean {
  * `copyAt` (côté agence) : date de la copie gardée sur l'appareil que la page affiche encore
  * (src/lib/viewCache.ts). Une petite mention « À jour à 14:32 » la donne, tout de suite hors
  * connexion, après une seconde sinon, jusqu'à l'arrivée des données fraîches.
+ * Sur téléphone : au-dessus de la barre du bas (en haut, il recouvrait le titre de la page) ; les
+ * messages passent au-dessus de lui (`.bandeau-reseau` dans index.css).
  */
 export function OfflineBanner({ copyAt = null, forced = false }: { copyAt?: number | null; forced?: boolean }) {
   const t = useT();
@@ -52,14 +54,14 @@ export function OfflineBanner({ copyAt = null, forced = false }: { copyAt?: numb
   const showCopy = copyAt != null && (offline || slow);
   if (!offline && !showCopy) return null;
   return (
-    <div role="status" className="pointer-events-none fixed inset-x-0 z-[1250] flex flex-col items-center gap-1.5 px-4" style={{ top: "calc(env(safe-area-inset-top) + 8px)" }}>
+    <div role="status" className="bandeau-reseau pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-[1250] flex flex-col items-center gap-1.5 px-4 md:bottom-auto md:top-2">
       {offline && (
         <span className="flex items-center gap-2 rounded-full bg-foreground px-3.5 py-1.5 text-[12px] font-medium text-background shadow-lg">
           <WifiOff className="h-3.5 w-3.5" /> {t("Hors connexion : rien ne s'enregistre")}
         </span>
       )}
       {showCopy && (
-        <span className="rounded-full border border-border bg-surface px-3 py-1 text-[11.5px] font-medium text-muted-foreground shadow-sm">{copyAgeLabel(copyAt)}</span>
+        <span className="rounded-full border border-border bg-surface px-3 py-1 text-[11.5px] font-medium text-muted-foreground shadow-lg">{copyAgeLabel(copyAt)}</span>
       )}
     </div>
   );

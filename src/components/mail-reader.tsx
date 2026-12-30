@@ -1,12 +1,14 @@
 import { fmtDay, fmtDayTime } from "@/lib/dates";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { Check, ChevronDown, ChevronUp, Copy, Paperclip, type LucideIcon } from "@/components/icons";
+import { Check, ChevronDown, ChevronUp, Copy, Download, FileSignature, Paperclip, type LucideIcon } from "@/components/icons";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { toast } from "@/components/ui/toast";
 import { MailAvatar } from "@/components/mail-avatar";
 import { translate, useLang, useLocale, useT, type Lang } from "@/lib/i18n";
+import { demanderDocument, documentsAccueillis, signable, type DocASigner } from "@/lib/docASigner";
 import { addressParts } from "@/lib/mailRecipients";
-import { mailDocument, hasQuote, mailSnippet, fmtSize, downloadAttachment, type MailAttachment, type MailMessage } from "@/lib/creatorMail";
+import { mailDocument, hasQuote, mailSnippet, fmtSize, downloadAttachment, lirePiece, type MailAttachment, type MailMessage } from "@/lib/creatorMail";
 
 /*
  * Lecteur de mails partagé (page Mails agence + section Mails des créatrices) :
@@ -56,7 +58,7 @@ function FileBadge({ name }: { name: string }) {
   const ext = (name.includes(".") ? name.split(".").pop() ?? "" : "").toLowerCase().slice(0, 4);
   const tone = FILE_TONE.find(([re]) => re.test(ext))?.[1] ?? "text-muted-foreground";
   return (
-    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-muted text-[10.5px] font-semibold uppercase ${tone}`}>
+    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-muted text-[12px] font-medium uppercase ${tone}`}>
       {ext || <Paperclip className="h-4 w-4" />}
     </span>
   );
@@ -133,19 +135,36 @@ function FoldButton({ onClick }: { onClick: () => void }) {
   );
 }
 
+/** Les copies cachées connues : celles de nos envois, ou notre boîte quand c'est elle qu'on a mise en Cci. */
+const cciDe = (m: MailMessage) => (m.enCopieCachee && m.boite ? [{ name: "", email: m.boite }] : addressParts(m.bcc ?? ""));
+
+/** « partnerships@ à Louis Garnier · 2 Cc · 1 Cci » (la boîte : côté agence, sur nos envois). */
+function resumeDestinataires(m: MailMessage, t: ReturnType<typeof useT>): string {
+  const a = t("à {to}", { to: cleanAddr(m.to) });
+  const cc = addressParts(m.cc ?? "").length;
+  const cci = cciDe(m).length;
+  return [m.fromAgency && m.boite ? `${m.boite.split("@")[0]}@ ${a}` : a, cc ? `${cc} Cc` : "", cci ? `${cci} ${t("Cci")}` : ""].filter(Boolean).join(" · ");
+}
+
 /**
- * Ligne « à … · cc … · cci … » : la liste complète (une adresse par ligne, À, Cc puis Cci)
- * est dépliée d'office dès qu'il y a des copies ; chaque adresse se copie d'un clic, et
- * « Copier les adresses » les copie toutes (pour les mettre dans un CRM).
+ * Qui a envoyé, depuis quelle boîte, à qui (Marc, 29/12/2026). Repliée, une ligne : « partnerships@ à
+ * Louis Garnier · 2 Cc · 1 Cci ». Dépliée (d'office dès qu'il y a des copies) : De, À, Cc puis Cci,
+ * une adresse par ligne ; chaque adresse se copie d'un clic, « Copier les adresses » les copie toutes.
+ * La boîte (`boite`) n'existe que côté agence : un créateur ne voit que À et Cc.
  */
 function Recipients({ m, className }: { m: MailMessage; className: string }) {
   const t = useT();
+  const cc = addressParts(m.cc ?? "");
+  const cci = cciDe(m);
   const groups = [
+    // Côté agence : l'adresse affichée au destinataire, et la boîte quand c'est un alias.
+    ...(m.boite && m.fromAgency ? [{ label: "De", list: [{ name: "", email: m.fromEmail || m.boite }] }] : []),
+    ...(m.boite && m.fromAgency && m.fromEmail && m.fromEmail.toLowerCase() !== m.boite ? [{ label: "Boîte", list: [{ name: "", email: m.boite }] }] : []),
     { label: t("À"), list: addressParts(m.to ?? "") },
-    { label: "Cc", list: addressParts(m.cc ?? "") },
-    { label: t("Cci"), list: addressParts(m.bcc ?? "") },
+    { label: "Cc", list: cc },
+    { label: t("Cci"), list: cci },
   ].filter((g) => g.list.length);
-  const [open, setOpen] = useState(() => !!(m.cc || m.bcc));
+  const [open, setOpen] = useState(() => !!(cc.length || cci.length));
   if (!groups.length) return null;
   const all = [...new Set(groups.flatMap((g) => g.list.map((a) => a.email)))];
   const copyAll = () => {
@@ -164,7 +183,7 @@ function Recipients({ m, className }: { m: MailMessage; className: string }) {
         className={`flex min-w-0 max-w-full items-center gap-1 text-left transition-colors hover:text-foreground ${className}`}
       >
         <span className="min-w-0 truncate">
-          {t("à {to}", { to: cleanAddr(m.to) })}{m.cc ? ` · cc ${cleanAddr(m.cc)}` : ""}{m.bcc ? ` · cci ${cleanAddr(m.bcc)}` : ""}
+          {resumeDestinataires(m, t)}
         </span>
         <ChevronDown className={`h-3 w-3 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
@@ -175,7 +194,7 @@ function Recipients({ m, className }: { m: MailMessage; className: string }) {
               <span className="pt-px text-muted-foreground">{g.label}</span>
               <span className="flex min-w-0 flex-col gap-0.5">
                 {g.list.map((a) => (
-                  <span key={a.email} className="flex min-w-0 items-baseline gap-1.5">
+                  <span key={a.email} className="flex min-w-0 items-baseline gap-x-1.5 max-md:flex-col">
                     {a.name && <span className="shrink-0 font-medium text-foreground">{a.name}</span>}
                     <CopyAddress email={a.email} className="min-w-0 text-muted-foreground" />
                   </span>
@@ -245,11 +264,15 @@ function headClick(onToggle: () => void) {
  * Replié : une ligne compacte (expéditeur, aperçu, date).
  */
 export function MailItem({
-  m, open, onToggle, threadId, creator, actions = [], footer, extra, index = 0, onDownload, variant = "card",
+  m, open, onToggle, threadId, creator, actions = [], footer, extra, index = 0, onDownload, lire, joindre, variant = "card",
 }: {
   m: MailMessage; open: boolean; onToggle: () => void; threadId?: string; creator?: string;
   /** Téléchargement personnalisé (page Mails agence) ; sinon via creator-mail. */
   onDownload?: (a: MailAttachment) => Promise<void> | void;
+  /** Lit une pièce pour l'enregistrer ou la signer dans l'app (page Mails agence) ; sinon via creator-mail. */
+  lire?: (a: MailAttachment) => Promise<File>;
+  /** Le document signé peut se joindre à la réponse de ce fil. */
+  joindre?: DocASigner["joindre"];
   actions?: MailAction[]; footer?: ReactNode; index?: number;
   /** Sous le corps du message, avant le pied (ex. réactions emoji). */
   extra?: ReactNode;
@@ -272,6 +295,16 @@ export function MailItem({
     return run?.catch((e) => toast((e as Error).message));
   };
 
+  // Une pièce s'ouvre d'un toucher ; « ⋯ » la range dans l'app ou la fait signer.
+  const lirePj = (a: MailAttachment): Promise<File> => (lire ? lire(a) : lirePiece(threadId ?? "", a, creator));
+  const actionsPj = (a: MailAttachment) => [
+    ...(signable(a.filename) ? [{ key: "signer", label: t("Signer"), icon: FileSignature, onClick: () => demanderDocument({ quoi: "signer", doc: { nom: a.filename, createur: creator, joindre, lire: () => lirePj(a) } }) }] : []),
+    {
+      key: "ranger", label: t("Enregistrer"), icon: Download,
+      onClick: () => void lirePj(a).then((fichier) => demanderDocument({ quoi: "ranger", fichier, joindre, createur: creator, direct: true }), () => toast(t("Pièce jointe illisible, réessaie"))),
+    },
+  ];
+
   if (variant === "conversation") {
     if (!open) {
       return (
@@ -279,26 +312,28 @@ export function MailItem({
           {...enter}
           type="button"
           onClick={onToggle}
-          className="flex w-full items-center gap-3 rounded-2xl bg-surface px-3.5 py-3 text-left transition-colors hover:bg-rowhover"
+          className="flex w-full items-center gap-3 rounded-[20px] border border-border bg-surface px-3.5 py-3 text-left transition-colors hover:bg-rowhover"
         >
           <Initial name={m.from} email={m.fromEmail} agency={m.fromAgency} size="sm" />
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-baseline gap-2">
-              <span className="min-w-0 truncate text-[15px] font-semibold text-foreground">{name}</span>
+              <span className="min-w-0 truncate text-[15px] font-medium text-foreground">{name}</span>
               <span className="ml-auto shrink-0 text-[13px] tabular-nums text-faint">{fmtWhen(m.ts, locale)}</span>
             </span>
+            {/* Replié, un mail avec des copies le dit déjà : on n'a pas à l'ouvrir pour le savoir. */}
+            {(m.cc || m.bcc) && <span className="block truncate text-[13px] text-faint">{resumeDestinataires(m, t)}</span>}
             <span className="block truncate text-[14px] text-muted-foreground">{snippet}</span>
           </span>
         </motion.button>
       );
     }
     return (
-      <motion.article {...enter} className="flex flex-col rounded-2xl bg-surface p-3.5 sm:p-4">
+      <motion.article {...enter} className="flex flex-col rounded-[20px] border border-border bg-surface p-3.5 sm:p-4">
         <div className="flex cursor-pointer items-start gap-3" onClick={headClick(onToggle)}>
           <Initial name={m.from} email={m.fromEmail} agency={m.fromAgency} size="md" />
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-2">
-              <span data-sel className="min-w-0 cursor-text select-text truncate text-[15px] font-semibold text-foreground">{name}</span>
+              <span data-sel className="min-w-0 cursor-text select-text truncate text-[15px] font-medium text-foreground">{name}</span>
               <span className="ml-auto shrink-0 text-[13px] tabular-nums text-faint">{fmtWhen(m.ts, locale)}</span>
               {/* Actions du message (page Mails agence : répondre, transférer) ; aucune côté créateur. */}
               {actions.length > 0 && (
@@ -321,7 +356,7 @@ export function MailItem({
                 </span>
               )}
             </span>
-            <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-[13px] text-faint">
+            <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-[13px] text-faint iphone:[&_button]:-my-2.5">
               {!m.fromAgency && m.fromEmail && <CopyAddress email={m.fromEmail} className="text-[13px] text-muted-foreground" />}
               <Recipients m={m} className="" />
             </span>
@@ -383,7 +418,7 @@ export function MailItem({
           <Initial name={m.from} email={m.fromEmail} agency={m.fromAgency} size="lg" />
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-2">
-              <span data-sel className="min-w-0 cursor-text select-text truncate text-[14.5px] font-semibold text-foreground">{name}</span>
+              <span data-sel className="min-w-0 cursor-text select-text truncate text-[14.5px] font-medium text-foreground">{name}</span>
               <span className="min-w-0 flex-1" />
               <span className="-my-1.5 flex shrink-0 items-center gap-0.5 text-muted-foreground">
                 {actions.map((a) => (
@@ -424,7 +459,7 @@ export function MailItem({
         {files.length > 0 && (
           <div className="mt-6">
             <div className="mb-2.5 flex items-center justify-between gap-3">
-              <span className="text-[13px] font-semibold text-foreground">
+              <span className="text-[13px] font-medium text-foreground">
                 {files.length > 1 ? t("{n} pièces jointes", { n: files.length }) : t("{n} pièce jointe", { n: files.length })}
               </span>
               {files.length > 1 && (
@@ -439,19 +474,21 @@ export function MailItem({
             </div>
             <div className="-mx-2 flex flex-col gap-1 sm:flex-row sm:flex-wrap">
               {files.map((a) => (
-                <button
-                  key={a.attachmentId}
-                  type="button"
-                  onClick={() => void download(a)}
-                  title={t("Télécharger {name}", { name: a.filename })}
-                  className="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-rowhover sm:w-[280px]"
-                >
-                  <FileBadge name={a.filename} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-semibold text-foreground">{a.filename}</span>
-                    <span className="block text-[11.5px] text-muted-foreground">{fmtSize(a.size)}</span>
-                  </span>
-                </button>
+                <div key={a.attachmentId} className="flex w-full items-center rounded-xl transition-colors hover:bg-rowhover sm:w-[300px]">
+                  <button
+                    type="button"
+                    onClick={() => void download(a)}
+                    title={t("Télécharger {name}", { name: a.filename })}
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-1.5 text-left"
+                  >
+                    <FileBadge name={a.filename} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-medium text-foreground">{a.filename}</span>
+                      <span className="block text-[11.5px] text-muted-foreground">{fmtSize(a.size)}</span>
+                    </span>
+                  </button>
+                  {documentsAccueillis() && <ActionMenu items={actionsPj(a)} label={t("Signer ou enregistrer")} sheetTitle={a.filename} />}
+                </div>
               ))}
             </div>
           </div>
@@ -488,7 +525,7 @@ export function MailItem({
       <div className="flex cursor-pointer items-start gap-3 border-b border-border px-4 py-3.5 sm:px-5" onClick={headClick(onToggle)}>
         <Initial name={m.from} email={m.fromEmail} agency={m.fromAgency} />
         <span className="min-w-0 flex-1">
-          <span data-sel className="block w-fit max-w-full cursor-text select-text truncate text-[14px] font-semibold text-foreground">{name}</span>
+          <span data-sel className="block w-fit max-w-full cursor-text select-text truncate text-[14px] font-medium text-foreground">{name}</span>
           {m.fromAgency || !m.fromEmail ? (
             <span data-sel className="block w-fit max-w-full cursor-text select-text truncate text-[12px] text-muted-foreground">{m.fromAgency ? m.from : m.fromEmail}</span>
           ) : (

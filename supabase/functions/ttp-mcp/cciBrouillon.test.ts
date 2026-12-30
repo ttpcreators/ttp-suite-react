@@ -158,6 +158,20 @@ describe("le Cci d'un brouillon, du brouillon à la carte", () => {
     expect(bcc(s.id)).toBe(ZOE);
   });
 
+  it("l'alias d'un autre créateur : refusé, y compris gardé d'une ancienne version", async () => {
+    tables.creators.push({ id: "c2", name: "HUGO MODELE", email: "hugo.createur@exemple.test", status: "active" });
+    tables.creator_mail_settings = [{ creator: "HUGO MODELE", alias: "hugo@agence.test", aliases: [], enabled: true }];
+    const refus = await outil("creer_brouillon_mail", { ...MAIL, concerne: "Zoé Test", cci: "hugo@agence.test" });
+    expect(refus.erreur).toBe(true);
+    expect(refus.texte).toContain("Un créateur ne voit que ses mails");
+    expect(drafts.size).toBe(0);
+    const r = await creer({ concerne: "Hugo Modele", cci: "hugo@agence.test", sans_createur: true });
+    const maj = await outil("creer_brouillon_mail", { ...MAIL, concerne: "Zoé Test" });
+    expect(maj.erreur).toBe(true);
+    expect(maj.texte).toContain("version précédente");
+    expect(bcc(r.id)).toBe("hugo@agence.test");
+  });
+
   it("une mise à jour garde le Cci", async () => {
     const r = await creer({ cci: "associe@exemple.test", concerne: "Zoé Test" });
     const s = await creer({ message: `${MAIL.message} !` });
@@ -247,5 +261,28 @@ describe("le Cci d'un brouillon, du brouillon à la carte", () => {
 
   it("lire_brouillon refuse une boîte non autorisée", async () => {
     expect((await outil("lire_brouillon", { boite: "inconnu@ailleurs.test", brouillon: "r-1" })).erreur).toBe(true);
+  });
+});
+
+describe("jamais de champ vide dans un brouillon (demande de Gianni, 29 décembre 2026)", () => {
+  const texteDe = (id: string) => dec(drafts.get(id)!.message.payload.body.data);
+  const objetDe = (id: string) => drafts.get(id)!.message.payload.headers.find((h: L) => h.name === "Subject")?.value;
+  it("sans prénom, le mail salue la team de la marque, et l'outil le dit", async () => {
+    tables.contacts = [{ email: "contact@nova.test", person: "", brand: "Nova", tag: "Marque" }];
+    const r = await creer({ a: "contact@nova.test", objet: "Une idée pour [marque]", message: "Bonjour [prénom],\n\nVoici une idée de vidéo.\n\nBelle journée" });
+    expect(texteDe(r.id)).toContain("Bonjour la team Nova,");
+    expect(objetDe(r.id)).toBe("Une idée pour Nova");
+    expect(r.texte).toContain("Champ vide remplacé");
+  });
+  it("un champ impossible à remplir : aucun brouillon", async () => {
+    const r = await outil("creer_brouillon_mail", { ...MAIL, message: "Bonjour,\n\nVoici le kit : [lien]\n\nBelle journée" });
+    expect(r.erreur).toBe(true);
+    expect(r.texte).toContain("[lien]");
+    expect(drafts.size).toBe(0);
+  });
+  it("un mail complet n'est pas touché", async () => {
+    const r = await creer();
+    expect(texteDe(r.id)).toContain("Bonjour,\n\nVoici la vidéo finale");
+    expect(r.texte).not.toContain("Champ vide");
   });
 });

@@ -16,7 +16,7 @@ import { isInProgress } from "./collabs";
 import { relancesAFaire } from "./devisPlus";
 import { invoiceTotals, type InvoiceDetailLike } from "./invoice";
 import { formatEuro, parseAmount } from "./money";
-import { cleMarque, joursImmobile, type ContactEchanges } from "./prospectMouvement";
+import { cleMarque, joursImmobile, lireTouches, type ContactEchanges } from "./prospectMouvement";
 import { etapeLabel, sequencesDuJour } from "./sequencesDuJour";
 import { titleCase } from "./utils";
 
@@ -35,7 +35,28 @@ export type MarqueLigne = {
   personne: string;
   email: string;
   jours: number;
+  /** Ligne du pipeline (pour « Classer »), et son étape enregistrée (pour « Annuler »). */
+  prospectId?: string;
+  stage?: string | null;
+  /** Mails partis sans réponse depuis la dernière réponse de la marque (un par jour). */
+  sansReponse?: number;
 };
+
+/** À partir de combien de mails sans réponse on propose de classer la marque plutôt que de relancer. */
+export const SANS_REPONSE = 3;
+
+/**
+ * Mails envoyés à la marque depuis sa dernière réponse, comptés un par jour (le journal note
+ * souvent le même mail deux fois : Gmail et la séquence). Fiche liée ou fiches du même nom.
+ */
+export function mailsSansReponse(p: Pick<MarqueProspect, "brand" | "contact_id">, contacts: readonly ContactEchanges[]): number {
+  const k = cleMarque(p.brand);
+  const touches = contacts.filter((c) => (p.contact_id && c.id === p.contact_id) || (k && cleMarque(c.brand) === k)).flatMap((c) => lireTouches(c.touches));
+  const jour = (d: unknown) => String(d ?? "").slice(0, 10);
+  const reponse = touches.filter((t) => t.kind === "reponse").reduce((m, t) => (jour(t.date) > m ? jour(t.date) : m), "");
+  const jours = new Set(touches.filter((t) => t.canal === "email" && (t.kind === "contact" || t.kind === "relance") && /^\d{4}-\d{2}-\d{2}$/.test(jour(t.date)) && jour(t.date) > reponse).map((t) => jour(t.date)));
+  return jours.size;
+}
 
 const ETAPE: Record<string, string> = { Contact: "Contactée", Négociation: "En négociation" };
 const propre = (v: string | null | undefined) => {
@@ -63,13 +84,13 @@ export function marquesDuJour(o: {
 }): TodayItem[] {
   const vues = new Set<string>();
   const out: TodayItem[] = [];
-  const ajoute = (id: string, l: MarqueLigne, sub: string, montant: number) => {
+  const ajoute = (id: string, l: MarqueLigne, sub: string, montant: number, verb = "Relancer") => {
     const cle = cleMarque(l.brand);
     // Reportée à demain : la marque ne revient pas par une autre raison.
     if (cle && vues.has(cle)) return;
     if (cle) vues.add(cle);
     if (isSnoozed(o.snoozed, id, o.today)) return;
-    out.push({ id, kind: "marque", section: "marques", title: l.brand || l.personne || l.email || "Marque", sub, meta: montant > 0 ? formatEuro(montant) : "", tone: "wait", verb: "Relancer", minutes: MINUTES.marque, marque: l, ...(montant > 0 ? { amount: montant } : {}) });
+    out.push({ id, kind: "marque", section: "marques", title: l.brand || l.personne || l.email || "Marque", sub, meta: montant > 0 ? formatEuro(montant) : "", tone: "wait", verb, minutes: MINUTES.marque, marque: l, ...(montant > 0 ? { amount: montant } : {}) });
   };
 
   const devis = o.devis ?? [];
@@ -94,11 +115,14 @@ export function marquesDuJour(o: {
     const fiches = (o.contacts ?? []).filter((c) => c.email && ((p.contact_id && c.id === p.contact_id) || cleMarque(c.brand) === k));
     const fiche = fiches.find((c) => c.id === p.contact_id) ?? fiches.find((c) => propre(c.person)) ?? fiches[0];
     const etape = ETAPE[stageEnregistre(p.stage) ?? ""] ?? "";
+    const sansReponse = mailsSansReponse(p, o.contacts ?? []);
+    const classer = sansReponse >= SANS_REPONSE;
     ajoute(
       `mq:nego:${p.id}`,
-      { raison: "immobile", brand: p.brand, etape, createur: titleCase(p.creator ?? ""), personne: propre(fiche?.person) || propre(p.contact), email: fiche?.email ?? "", jours },
-      `${etape} · rien depuis ${jours} j`,
+      { raison: "immobile", brand: p.brand, etape, createur: titleCase(p.creator ?? ""), personne: propre(fiche?.person) || propre(p.contact), email: fiche?.email ?? "", jours, prospectId: p.id, stage: p.stage, sansReponse },
+      classer ? `${etape} · ${sansReponse} mails sans réponse` : `${etape} · rien depuis ${jours} j`,
       parseAmount(propre(p.value)),
+      classer ? "Classer" : "Relancer",
     );
   };
 
@@ -153,9 +177,10 @@ export type Morceau = { texte: string; fort?: boolean };
 
 /** Montant en grand : espace insécable pleine, la fine se lit mal à cette taille. */
 const euros = (n: number) => formatEuro(n).replace(/\u202f/g, "\u00a0");
+const dunSeulBloc = (t: string) => t.replace(/ /g, "\u00a0");
 const nb = (n: number, un: string, des = `${un}s`) => `${n} ${n > 1 ? des : un}`;
 
-/** « Tu as 6 choses à faire, dont 3 marques à relancer. Décembre est à 3 400 € signés sur 8 000 €. » */
+/** « Tu as 6 choses à faire, dont 3 marques à relancer. Décembre : 3 400 € signés sur 8 000 € visés. » */
 export function phraseDuJour(o: { choses: number; marques: number; retard: number; mois?: { nom: string; signe: number; cible: number } | null }): Morceau[] {
   const out: Morceau[] = [];
   const marques = Math.min(o.marques, o.choses);
@@ -169,7 +194,22 @@ export function phraseDuJour(o: { choses: number; marques: number; retard: numbe
   }
   if (o.mois && o.mois.cible > 0) {
     const nom = o.mois.nom.charAt(0).toUpperCase() + o.mois.nom.slice(1);
-    out.push({ texte: ` ${nom} est à ` }, { texte: `${euros(o.mois.signe)} signés`, fort: true }, { texte: ` sur ${euros(o.mois.cible)}.` });
+    if (o.mois.signe >= o.mois.cible)
+      out.push({ texte: ` Objectif de ${o.mois.nom} dépassé : ` }, { texte: `${euros(o.mois.signe)} signés`, fort: true }, { texte: ` pour ${euros(o.mois.cible)} visés.` });
+    else out.push({ texte: ` ${nom} : ` }, { texte: `${euros(o.mois.signe)} signés`, fort: true }, { texte: ` sur ${euros(o.mois.cible)} visés.` });
   }
   return out;
+}
+
+/**
+ * La même en court pour l'accueil de l'app iPhone, sur le modèle de celle de Collabs (Marc, 30 déc. 2026) :
+ * l'important d'abord, en noir, la suite en gris. Rien sur le mois : la carte de l'objectif le dit dessous.
+ */
+export function phraseCourte(o: { choses: number; marques: number; retard: number; rdv: number }): Morceau[] {
+  const marques = Math.min(o.marques, o.choses);
+  if (o.choses === 0) return [{ texte: "Rien à faire", fort: true }, { texte: o.rdv ? `, ${nb(o.rdv, "rendez-vous", "rendez-vous")} dans la journée.` : " pour l'instant." }];
+  if (marques === o.choses) return [{ texte: nb(marques, "marque"), fort: true }, { texte: ` attend${marques > 1 ? "ent" : ""} ta relance.` }];
+  // La fin ne se coupe pas : si la phrase passe à la ligne, c'est après la virgule.
+  const reste = marques ? `, ${dunSeulBloc(`dont ${nb(marques, "marque")} à relancer.`)}` : o.retard ? `, ${dunSeulBloc(`dont ${o.retard} en retard.`)}` : ".";
+  return [{ texte: nb(o.choses, "chose"), fort: true }, { texte: ` attend${o.choses > 1 ? "ent" : ""} ton action${reste}` }];
 }

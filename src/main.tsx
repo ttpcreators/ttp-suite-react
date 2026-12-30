@@ -10,7 +10,20 @@ import { initAccent } from './lib/accent'
 import { initIosUi } from './lib/iosUi'
 import { installGlobalErrorReporting } from './lib/errorReport'
 import { initDeepLinks } from './lib/deepLink'
+import { estAppNative, initAppNative } from './lib/appNative'
+import { initBarreNative } from './lib/barreNative'
 import { Tooltips } from './components/ui/tooltips'
+import { initDemo } from './lib/demo/etat'
+import { poserInsecables } from './lib/typographie'
+
+// Police de secours (Windows, Android) chargée sans bloquer l'affichage : Mac et iPhone ont
+// Helvetica Neue et n'en ont pas besoin (avant : feuille Google bloquante dans index.html).
+if (!/Mac|iPhone|iPad|iPod/.test(navigator.userAgent)) {
+  const l = document.createElement('link')
+  l.rel = 'stylesheet'
+  l.href = 'https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap'
+  document.head.appendChild(l)
+}
 
 // Couleur d'accent personnalisée (localStorage) posée AVANT le rendu → pas de flash.
 initAccent()
@@ -25,6 +38,14 @@ installGlobalErrorReporting()
 // Lien d'ouverture d'une notification (« /?open=mails&thread=… ») : lu une fois, retiré
 // de l'adresse ; ceux qui arrivent app ouverte passent par le service worker.
 initDeepLinks()
+// App iPhone seulement : les liens externes passent par iOS.
+initAppNative()
+initBarreNative()
+// Démonstration ouverte depuis l'écran de connexion : données inventées, rien ne part au serveur.
+initDemo()
+if (estAppNative()) import('./lib/notifNative').then((m) => m.initNotifsNatives()).catch(() => {})
+// L'animation d'ouverture (iOS, TTPOuverture.swift) s'efface dès que le premier écran est là.
+if (estAppNative()) import('./lib/premierEcran').then((m) => m.signalerPremierEcran()).catch(() => {})
 
 // Après un déploiement, l'app restée ouverte peut demander un ancien chunk (hash
 // remplacé) → Vite émet `vite:preloadError`. On remet l'app à jour automatiquement ;
@@ -47,6 +68,8 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   })
 }
 
+// « € », « % », « ? » : jamais seuls au début d'une ligne.
+poserInsecables()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary variant="full">

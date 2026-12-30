@@ -1,5 +1,11 @@
 # Connexion Instagram des créateurs : parcours, échecs et réglages Meta
 
+> **Retirée de l'app le 30 décembre 2026 (Marc).** Un créateur ne connecte plus son Instagram : ses stats
+> viennent des captures qu'il envoie (« Envoyer mes stats »), qu'Alfred lit pour remplir son media kit.
+> Interrupteur : `FEATURES.connect.instagram` (`src/lib/features.ts`), à `false`. Le code, les fonctions et
+> l'accord de Meta restent en place : `true` remet tout. Un compte déjà relié continue de se remplir et garde
+> « Déconnecter ». Ce document sert si on la remet un jour, ou si Marc demande un lien pour une personne.
+
 Pour qui : Marc (réglages Meta) et toute session qui reprend « Connecter mon Instagram ».
 Complète [`meta-app-review.md`](meta-app-review.md) (historique, textes anglais de l'examen) :
 ici, le parcours tel qu'il est dans le code, chaque cause d'échec relevée, et la checklist du
@@ -133,6 +139,7 @@ ci-dessous sur le « Testeur Instagram » datent de l'ancien parcours (« choisi
   quel rôle Meta regarde quand le créateur choisit « Instagram » : le premier essai avec un
   testeur Instagram qui a accepté le dira (ligne `ok` dans `ig_connexions`). Le noter ici.
 - Tant que l'examen n'est pas validé, **chaque** créateur qui se connecte doit avoir un rôle.
+- **21/12/2026 : examen validé**, les quatre autorisations sont en accès avancé et l'app est en Live. Les rôles de testeur ne sont plus nécessaires.
 
 ### 3.3 Configuration Facebook Login for Business (menu « Facebook Login for Business » › « Configurations »)
 

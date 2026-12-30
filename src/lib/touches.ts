@@ -23,7 +23,7 @@ export type Touch = {
 
 export const CANAL_LABELS: Record<TouchCanal, string> = {
   whatsapp: "WhatsApp",
-  email: "Email",
+  email: "Mail",
   instagram: "Instagram",
   linkedin: "LinkedIn",
   tel: "Téléphone",

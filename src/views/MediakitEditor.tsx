@@ -2,7 +2,7 @@ import { askConfirm } from "@/components/ui/action-menu";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { lienInterne, siteSlugify, siteSlugFor, type MkRow } from "@/lib/mediakitSlug";
 import { keyboardProps } from "@/lib/inputKeyboard";
-import { Plus, Trash2, Save, ExternalLink, ChevronLeft, Wand2, Image as ImageIcon, Check, Sparkles, Euro, UserRound, Users, BarChart3, Share2, ListChecks, Store, Languages, type LucideIcon } from "@/components/icons";
+import { Plus, Trash2, Save, ExternalLink, ChevronLeft, Wand2, Image as ImageIcon, Check, Clapperboard, Euro, UserRound, Users, BarChart3, Share2, ListChecks, Store, Languages, type LucideIcon } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { ImageField } from "@/components/ui/image-field";
 import { dbUpdate } from "@/lib/db";
@@ -26,6 +26,8 @@ import { BioCheckAlert, controlerBiosKit, KitCheckAlert, useMesures } from "@/co
 import { MediakitRoster } from "@/components/mediakit-roster";
 import { appliquerCorrections, controlerKit } from "../../supabase/functions/_shared/mediakitControle.ts";
 import { corrigerBio, type BioPerimee } from "../../supabase/functions/_shared/mediakitBio.ts";
+import { LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /**
  * Éditeur du MEDIA KIT EN LIGNE (par créatrice). Tout est écrit dans la colonne
@@ -153,7 +155,7 @@ const platLabel = (k: string) => PLATFORM_OPTIONS.find((p) => p.key === k)?.labe
 
 const IN = "w-full rounded-lg border border-border bg-surface px-3 py-2 text-[13px] outline-none placeholder:text-faint focus:border-primary focus:ring-2 focus:ring-primary/15";
 const LBL = "mb-1 block text-[12px] font-medium text-muted-foreground";
-const CARD = "rounded-[22px] bg-surface p-5";
+const CARD = "rounded-[24px] bg-surface p-5";
 // Listes éditables : UN cadre, lignes séparées par des filets, champs sans bordure.
 const LIST = "overflow-hidden rounded-xl border border-border divide-y divide-border";
 const BARE = "min-w-0 flex-1 bg-transparent px-3 py-2 text-[13px] text-foreground outline-none transition-colors placeholder:text-faint hover:bg-rowhover/50 focus:bg-rowhover/70";
@@ -550,7 +552,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
                 rel="noreferrer"
                 className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover"
               >
-                <Sparkles className="h-3.5 w-3.5" /> <span>Voir le kit UGC</span>
+                <Clapperboard className="h-3.5 w-3.5" /> <span>Voir le kit UGC</span>
               </a>
             )}
             {publicUrl && (
@@ -578,7 +580,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
       {!selId && mode === "standard" ? (
         <MediakitRoster creators={creators} siteRows={siteRows} mesures={mesures} onOpen={changeCreator} />
       ) : !selId ? (
-        <div className="rounded-[22px] bg-surface p-10 text-center">
+        <div className="rounded-[24px] bg-surface p-10 text-center">
           <ImageIcon className="mx-auto h-8 w-8 text-faint" />
           <div className="mt-3 text-sm font-medium text-foreground">Choisis un créateur</div>
           <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
@@ -586,7 +588,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
           </p>
         </div>
       ) : loading ? (
-        <div className={`${CARD} text-sm text-muted-foreground`}>Chargement…</div>
+        <LoadingRows label="Chargement" />
       ) : loadError ? (
         <div className={`${CARD} text-sm`}>
           <div className="font-medium text-foreground">Impossible de charger ce media kit.</div>
@@ -876,7 +878,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
               />
             )}
             <div className="mt-3">
-              <label className={LBL}>Mention sous la grille</label>
+              <label className={LBL}><TitreChamp>Mention sous la grille</TitreChamp></label>
               <input
                 value={mk.ratesNote ?? ""}
                 onChange={(e) => patch({ ratesNote: e.target.value })}
@@ -885,7 +887,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
               />
             </div>
             <div className="mt-3">
-              <label className={LBL}>Mention en anglais</label>
+              <label className={LBL}><TitreChamp>Mention en anglais</TitreChamp></label>
               <input
                 value={mk.ratesNoteEn ?? ""}
                 onChange={(e) => patch({ ratesNoteEn: e.target.value })}
@@ -951,7 +953,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
           {mode === "ugc" && (
           <section className={`${CARD} xl:col-span-2`}>
             <SectionHead
-              icon={Sparkles}
+              icon={Clapperboard}
               title="Media kit UGC"
               hint={
                 <>
@@ -968,7 +970,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
                   ugc.enabled ? "border border-border bg-muted text-foreground" : "border border-border text-muted-foreground hover:bg-rowhover",
                 )}
               >
-                <span className={cn("grid h-4 w-4 shrink-0 place-items-center rounded", ugc.enabled ? "bg-foreground text-background" : "border border-border")}>
+                <span className={cn("grid h-4 w-4 shrink-0 place-items-center rounded", ugc.enabled ? "bg-primary text-primary-foreground" : "border border-border")}>
                   {ugc.enabled && <Check className="h-3 w-3" />}
                 </span>
                 {ugc.enabled ? "Activé" : "Activer pour ce créateur"}
@@ -979,7 +981,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
             {ugc.enabled && (
               <div className="flex flex-col gap-4">
                 <div>
-                  <label className={LBL}>Présentation (qui il est, sa personnalité, son univers)</label>
+                  <label className={LBL}><TitreChamp>Présentation (qui il est, sa personnalité, son univers)</TitreChamp></label>
                   <textarea
                     value={ugc.intro ?? ""}
                     onChange={(e) => patchUgc({ intro: e.target.value })}
@@ -992,19 +994,19 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
                 {/* Cadre de vie */}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <div>
-                    <label className={LBL}>Région</label>
+                    <label className={LBL}><TitreChamp>Région</TitreChamp></label>
                     <input value={ugc.region ?? ""} onChange={(e) => patchUgc({ region: e.target.value })} placeholder="Sud de la France" className={IN} />
                   </div>
                   <div>
-                    <label className={LBL}>Logement</label>
+                    <label className={LBL}><TitreChamp>Logement</TitreChamp></label>
                     <input value={ugc.home ?? ""} onChange={(e) => patchUgc({ home: e.target.value })} placeholder="Maison / Appartement" className={IN} />
                   </div>
                   <div>
-                    <label className={LBL}>Animaux</label>
+                    <label className={LBL}><TitreChamp>Animaux</TitreChamp></label>
                     <input value={ugc.pets ?? ""} onChange={(e) => patchUgc({ pets: e.target.value })} placeholder="Chien, chat…" className={IN} />
                   </div>
                   <div>
-                    <label className={LBL}>Sports / activités</label>
+                    <label className={LBL}><TitreChamp>Sports / activités</TitreChamp></label>
                     <input value={ugc.sports ?? ""} onChange={(e) => patchUgc({ sports: e.target.value })} placeholder="Yoga, surf, running…" className={IN} />
                   </div>
                 </div>
@@ -1012,7 +1014,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
                 {/* Matériel + anciennes collabs */}
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <div>
-                    <label className={LBL}>Matériel (un par ligne)</label>
+                    <label className={LBL}><TitreChamp>Matériel (un par ligne)</TitreChamp></label>
                     <textarea
                       value={ugcLines(ugc.gear)}
                       onChange={(e) => setUgcLines("gear", e.target.value)}
@@ -1022,7 +1024,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
                     />
                   </div>
                   <div>
-                    <label className={LBL}>Anciennes collaborations UGC (une par ligne)</label>
+                    <label className={LBL}><TitreChamp>Anciennes collaborations UGC (une par ligne)</TitreChamp></label>
                     <textarea
                       value={ugcLines(ugc.collabs)}
                       onChange={(e) => setUgcLines("collabs", e.target.value)}
@@ -1036,11 +1038,11 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
                 {/* @ + abonnés (indicatif) */}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label className={LBL}>@ (indicatif)</label>
+                    <label className={LBL}><TitreChamp>@ (indicatif)</TitreChamp></label>
                     <input value={ugc.handle ?? ""} onChange={(e) => patchUgc({ handle: e.target.value.replace(/^@/, "") })} placeholder="pseudo" {...keyboardProps("handle")} className={IN} />
                   </div>
                   <div>
-                    <label className={LBL}>Abonnés (indicatif)</label>
+                    <label className={LBL}><TitreChamp>Abonnés (indicatif)</TitreChamp></label>
                     <input value={ugc.followers ?? ""} onChange={(e) => patchUgc({ followers: e.target.value })} placeholder="Ex : 25 K" className={IN} />
                   </div>
                 </div>
@@ -1130,7 +1132,8 @@ function CastingEditor({ value, onChange }: { value: Record<string, string>; onC
         const v = value[c.key] ?? "";
         const on = v !== "";
         return (
-          <div key={c.key} className="grid grid-cols-[minmax(0,9rem)_auto_minmax(0,1fr)] items-center gap-3 px-3 py-2">
+          // Téléphone : la précision passe sous le nom, sur toute la largeur, quand c'est « Oui ».
+          <div key={c.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3 py-2 sm:grid-cols-[minmax(0,9rem)_auto_minmax(0,1fr)]">
             <span className="truncate text-[13px] font-medium text-foreground">{c.label}</span>
             <button
               type="button"
@@ -1138,7 +1141,7 @@ function CastingEditor({ value, onChange }: { value: Record<string, string>; onC
               aria-pressed={on}
               className={cn(
                 "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors",
-                on ? "bg-foreground text-background" : "border border-border text-muted-foreground hover:bg-rowhover",
+                on ? "bg-primary text-primary-foreground" : "border border-border text-muted-foreground hover:bg-rowhover",
               )}
             >
               <Check className={cn("h-3 w-3", !on && "opacity-30")} /> {on ? "Oui" : "Non"}
@@ -1146,8 +1149,8 @@ function CastingEditor({ value, onChange }: { value: Record<string, string>; onC
             <input
               value={v === "oui" ? "" : v}
               onChange={(e) => setKey(c.key, e.target.value.trim() ? e.target.value : on ? "oui" : null)}
-              placeholder={`Précision (optionnel) : ${c.hint}`}
-              className={IN}
+              placeholder={`Précision : ${c.hint}`}
+              className={cn(IN, "max-sm:col-span-2", !on && "max-sm:hidden")}
             />
           </div>
         );
@@ -1167,29 +1170,35 @@ function RatesEditor({ rates, onChange }: { rates: RateRow[]; onChange: (r: Rate
   return (
     <div>
       {rates.length > 0 && (
-        <div className={LIST}>
+        // Téléphone : une carte par prestation, le nom à côté du prix, la précision dessous (Marc, 30 déc.
+        // 2026 : le prix prenait toute la ligne, le nom était coupé à deux lettres). Ordinateur : une ligne.
+        <div className={cn(LIST, "max-sm:flex max-sm:flex-col max-sm:gap-2.5 max-sm:divide-y-0 max-sm:overflow-visible max-sm:rounded-none max-sm:border-0")}>
           {rates.map((r, i) => (
-            <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center sm:grid-cols-[minmax(0,1.1fr)_150px_minmax(0,1.3fr)_auto]">
-              <input value={r.label} onChange={(e) => set(i, { label: e.target.value })} placeholder="Réel Instagram" className={BARE} />
-              <div className="flex items-center border-l border-border">
+            <div key={i} className="grid grid-cols-[minmax(0,1fr)_4.75rem_2.75rem] items-stretch max-sm:overflow-hidden max-sm:rounded-xl max-sm:border max-sm:border-border sm:grid-cols-[minmax(0,1.1fr)_150px_minmax(0,1.3fr)_auto] sm:items-center">
+              <input value={r.label} onChange={(e) => set(i, { label: e.target.value })} placeholder="Réel Instagram" aria-label="Prestation" className={cn(BARE, "max-sm:font-medium")} />
+              <div className="flex items-center max-sm:col-span-2 sm:border-l sm:border-border">
                 <input
                   value={r.price}
                   onChange={(e) => set(i, { price: e.target.value })}
                   placeholder="1500"
                   inputMode="numeric"
-                  className="w-full min-w-0 bg-transparent py-2 pl-3 text-right text-[13px] tabular-nums outline-none placeholder:text-faint focus:bg-rowhover/60"
+                  aria-label="Prix HT"
+                  className="w-full min-w-0 bg-transparent py-2 pl-3 text-right text-[13px] tabular-nums outline-none placeholder:text-faint focus:bg-rowhover/60 max-sm:pl-1"
                 />
                 <span className="shrink-0 pl-1 pr-3 text-[12px] text-muted-foreground">€ HT</span>
               </div>
               <input
                 value={r.detail ?? ""}
                 onChange={(e) => set(i, { detail: e.target.value })}
-                placeholder="Précision (optionnel), ex : + 2 repartages en story"
-                className={cn(BARE, "order-last col-span-3 border-t border-border sm:order-none sm:col-span-1 sm:border-l sm:border-t-0")}
+                placeholder="Précision, ex : + 2 repartages"
+                aria-label="Précision"
+                className={cn(BARE, "border-border max-sm:col-span-2 max-sm:border-t sm:border-l")}
               />
-              <button type="button" onClick={() => onChange(rates.filter((_, j) => j !== i))} className={cn(DEL, "mr-1")} aria-label="Supprimer la prestation">
-                <Trash2 className="h-4 w-4" />
-              </button>
+              <div className="grid place-items-center border-border max-sm:border-t">
+                <button type="button" onClick={() => onChange(rates.filter((_, j) => j !== i))} className={cn(DEL, "sm:mr-1")} aria-label="Supprimer la prestation">
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
             </div>
           ))}
         </div>
@@ -1348,20 +1357,20 @@ function PlatformEditor({
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div>
-          <label className={LBL}>Followers</label>
+          <label className={LBL}><TitreChamp>Followers</TitreChamp></label>
           <input value={block.followers ?? ""} onChange={(e) => set("followers", e.target.value)} placeholder="10,3K" className={IN} />
         </div>
         <div>
-          <label className={LBL}>Taux d'engagement</label>
+          <label className={LBL}><TitreChamp>Taux d'engagement</TitreChamp></label>
           <input value={block.er ?? ""} onChange={(e) => set("er", e.target.value)} placeholder="0,89%" className={IN} />
         </div>
         <div>
-          <label className={LBL}>Tranche d'âge principale</label>
+          <label className={LBL}><TitreChamp>Tranche d'âge principale</TitreChamp></label>
           <input value={block.ageBracket ?? ""} onChange={(e) => set("ageBracket", e.target.value)} placeholder="18–24" className={IN} />
         </div>
         {extras.map((f) => (
           <div key={String(f.key)}>
-            <label className={LBL}>{f.label}</label>
+            <label className={LBL}><TitreChamp>{f.label}</TitreChamp></label>
             <input
               value={(block[f.key] as string) ?? ""}
               onChange={(e) => set(f.key, e.target.value)}

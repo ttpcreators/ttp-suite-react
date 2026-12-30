@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Copy, Sparkles, X } from "@/components/icons";
+import { Copy, PenLine, X } from "@/components/icons";
 import { AgentAvatar } from "@/components/agent-avatar";
-import { assignFigurines } from "@/lib/agentAvatars";
-import { useAppState } from "@/lib/appState";
 import { claudeUrl, contextPrompt, threadTranscript, type ContextMessage } from "@/lib/mailThreadContext";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
@@ -146,8 +144,8 @@ export function useClaudeReply(opts: ClaudeThread | undefined, current: string, 
       full
         ? `${agent ?? "Claude"} s'ouvre avec tout l'échange${copied ? " (aussi copié)" : ""}. La réponse arrivera ici.`
         : copied
-          ? "Échange long : il est copié, colle-le dans Claude (Cmd+V). La réponse arrivera ici."
-          : "Échange trop long pour le lien et copie impossible : utilise « Copier le fil » sur un autre appareil.",
+          ? "Échange copié : colle-le dans Claude. La réponse arrivera ici."
+          : "Échange trop long. Essaie « Copier le fil » sur un autre appareil.",
     );
   };
 
@@ -176,7 +174,7 @@ export function ClaudeReplyButton({ open, onToggle, waiting, onCancel }: { open:
   if (waiting) {
     return (
       <span className="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground">
-        <Sparkles className="h-3.5 w-3.5 animate-pulse text-primary" /> En attente de Claude…
+        <PenLine className="h-3.5 w-3.5 text-primary" /> En attente de Claude…
         <button type="button" onClick={onCancel} aria-label="Arrêter d'attendre" className="grid h-5 w-5 place-items-center rounded-full text-faint hover:bg-rowhover hover:text-foreground">
           <X className="h-3 w-3" />
         </button>
@@ -186,7 +184,7 @@ export function ClaudeReplyButton({ open, onToggle, waiting, onCancel }: { open:
   return (
     <button type="button" onClick={onToggle} aria-expanded={open}
       className={`inline-flex items-center gap-1.5 font-medium transition-colors hover:text-foreground ${open ? "text-foreground" : "text-muted-foreground"}`}>
-      <Sparkles className="h-3.5 w-3.5 text-primary" /> Rédiger avec Claude
+      <PenLine className="h-3.5 w-3.5 text-primary" /> Rédiger avec Claude
     </button>
   );
 }
@@ -223,8 +221,6 @@ export function ClaudeConsigne({ onStart, onCopy, onClose, withThread }: {
   const [consigne, setConsigne] = useState("");
   const [agentId, setAgentId] = useState<string>("");
   const agents = useAgents();
-  const { data: chosen } = useAppState<Record<string, string>>((st) => (st["agentAvatars"] as Record<string, string>) ?? {});
-  const figs = assignFigurines(agents, chosen);
   const agent = agents.find((a) => a.id === agentId) ?? null;
   const who = agent ? agent.nom : "Claude";
   const go = () => { onStart(consigne, agent?.nom ?? null); setConsigne(""); onClose(); };
@@ -235,12 +231,12 @@ export function ClaudeConsigne({ onStart, onCopy, onClose, withThread }: {
       {/* À qui demander */}
       <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none]" role="radiogroup" aria-label="Qui rédige la réponse">
         <button type="button" role="radio" aria-checked={!agent} onClick={() => setAgentId("")} className={chip(!agent)}>
-          <span className={cn("grid h-6 w-6 place-items-center rounded-full", !agent ? "bg-primary-foreground/20" : "bg-surface")}><Sparkles className="h-3.5 w-3.5" /></span>
+          <span className={cn("grid h-6 w-6 place-items-center rounded-full", !agent ? "bg-primary-foreground/20" : "bg-surface")}><PenLine className="h-3.5 w-3.5" /></span>
           Claude
         </button>
         {agents.filter((a) => a.actif).map((a) => (
           <button key={a.id} type="button" role="radio" aria-checked={agentId === a.id} onClick={() => setAgentId(a.id)} className={chip(agentId === a.id)}>
-            <AgentAvatar figurine={figs[a.id]} className="h-6 w-6 rounded-full" />
+            <AgentAvatar className="h-6 w-6 rounded-full" />
             {a.nom}
           </button>
         ))}
@@ -253,9 +249,9 @@ export function ClaudeConsigne({ onStart, onCopy, onClose, withThread }: {
           if (e.key === "Enter") { e.preventDefault(); go(); }
           if (e.key === "Escape") onClose();
         }}
-        placeholder="Consigne (facultatif) : accepte pour le 14, décline poliment, demande le budget…"
+        placeholder="Que veux-tu répondre ? Ex. : demande le budget"
         aria-label="Consigne pour la réponse"
-        className="h-9 min-w-0 rounded-[10px] border border-border bg-surface px-3 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-primary"
+        className="h-9 min-w-0 rounded-[14px] border border-border bg-surface px-3 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-primary"
       />
       <p className="text-[11.5px] leading-snug text-faint">
         {withThread ? "Tout l'échange part avec la demande." : "Claude lit le fil avec le connecteur."} La réponse revient ici, rien n'est envoyé.
@@ -279,7 +275,7 @@ export function ClaudeConsigne({ onStart, onCopy, onClose, withThread }: {
 export function ClaudeReadyBanner({ onInsert, onDismiss }: { onInsert: () => void; onDismiss: () => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-border bg-primary/[0.06] px-3.5 py-2 text-[12.5px]">
-      <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" />
+      <PenLine className="h-3.5 w-3.5 shrink-0 text-primary" />
       <span className="min-w-0 flex-1 text-foreground">La réponse de Claude est prête.</span>
       <button type="button" onClick={onInsert} className="h-7 rounded-full bg-primary px-3 text-[12px] font-semibold text-primary-foreground hover:opacity-90">Remplacer mon texte</button>
       <button type="button" onClick={onDismiss} className="h-7 rounded-full px-3 text-[12px] font-medium text-muted-foreground hover:bg-rowhover">Ignorer</button>

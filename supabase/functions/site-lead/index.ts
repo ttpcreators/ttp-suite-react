@@ -18,7 +18,7 @@
 // ============================================================================
 
 import { getServiceClient } from "../_shared/google.ts";
-import { makePayload, pushReady, sendTo } from "../_shared/push.ts";
+import { deepLinkUrl, makePayload, pushReady, sendTo } from "../_shared/push.ts";
 import { CANDIDATURE_TACHE, LEADS_PAR_HEURE, LEAD_ORIGINS, LEAD_TAG, ROSTER_URL, chercherProfil, ilikeExact, jourParis, ligneAutreReseau, ligneCandidature, ligneScouting, lireCandidature, lireLead, noteFusionnee, tacheCandidature, tacheLead, toucheLead } from "../_shared/siteLead.ts";
 
 type Json = (b: unknown, status?: number) => Response;
@@ -94,7 +94,7 @@ async function candidature(body: unknown, json: Json): Promise<Response> {
     }
   }
   if (pushReady()) {
-    await sendTo(sb, { agency: true }, makePayload({ kind: "team", title: "Candidature sur le site", body: "Un créateur veut rejoindre l'agence. Détail dans la to-do.", url: "/?open=view&view=todo", tag: "ttp-site-candidature" })).catch(() => {});
+    await sendTo(sb, { agency: true }, makePayload({ kind: "team", title: "Candidature sur le site", body: "Un créateur veut rejoindre l'agence. Détail dans la to-do.", url: deepLinkUrl({ open: "view", view: "todo", item: tache.id }), tag: "ttp-site-candidature" })).catch(() => {});
   }
   return json({ ok: true });
 }
@@ -140,18 +140,20 @@ Deno.serve(async (req: Request) => {
       return json({ error: "indisponible" }, 503);
     }
   }
-  await sb.from("todos").insert({ text: tacheLead(lead), descr: `${lead.email}${lead.message ? `\n${lead.message}` : ""}`, priority: "haute", due: jourParis(now), done: false }).then(({ error }) => {
+  const tacheId = await sb.from("todos").insert({ text: tacheLead(lead), descr: `${lead.email}${lead.message ? `\n${lead.message}` : ""}`, priority: "haute", due: jourParis(now), done: false }).select("id").maybeSingle<{ id: string }>().then(({ data, error }) => {
     if (error) console.warn("site-lead tâche refusée", error.message);
-  }, () => {});
+    return data?.id;
+  }, () => undefined);
+  const lien = deepLinkUrl({ open: "view", view: "todo", ...(tacheId ? { item: tacheId } : {}) });
   // Alfred la reçoit dans la minute (agent.evenements, lu par alfred-pont) pour préparer la
   // réponse en 5 minutes (demande de Marc, 1er décembre 2026, lot D). Jamais bloquant.
   await sb.schema("agent").from("evenements").insert({
     type: "Demande du site", cible: lead.marque, auteur: "Site ttpcreators.pro",
     detail: `${lead.nom ? `${lead.nom} · ` : ""}${lead.email}${lead.message ? ` · ${lead.message.slice(0, 400)}` : ""}`,
-    lien: "/?open=view&view=todo",
+    lien,
   }).then(({ error }) => { if (error) console.warn("site-lead événement Alfred refusé", error.message); }, () => {});
   if (pushReady()) {
-    await sendTo(sb, { agency: true }, makePayload({ kind: "team", title: "Demande de roster sur le site", body: "Une marque veut recevoir le roster. Détail dans la to-do.", url: "/?open=view&view=todo", tag: "ttp-site-lead" })).catch(() => {});
+    await sendTo(sb, { agency: true }, makePayload({ kind: "team", title: "Demande de roster sur le site", body: "Une marque veut recevoir le roster. Détail dans la to-do.", url: lien, tag: "ttp-site-lead" })).catch(() => {});
   }
   return json({ ok: true, roster: ROSTER_URL });
 });

@@ -120,8 +120,8 @@ export function moisDecale(mois: string, n: number): string {
 export const moisLabel = (mois: string) => `${MOIS[Number(mois.slice(5, 7)) - 1]} ${mois.slice(0, 4)}`;
 /** Nom de la liste : « Dispos de décembre 2026 ». */
 export const titreDispos = (mois: string) => `Dispos de ${moisLabel(mois)}`;
-/** Suffixe d'une adresse de liste : 80 bits tirés par le générateur cryptographique (20 caractères hexadécimaux). */
-export const hasardSlug = (): string => Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => b.toString(16).padStart(2, "0")).join("");
+/** Suffixe d'une adresse de liste : 48 bits tirés par le générateur cryptographique (12 caractères hexadécimaux). */
+export const hasardSlug = (): string => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, "0")).join("");
 /** Adresse de la liste : le mois + un suffixe au hasard (introuvable sans le lien). */
 export const prefixeDispos = (mois: string) => `dispos-${mois}-`;
 export const slugDispos = (mois: string, hasard: string) => `${prefixeDispos(mois)}${hasard.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 20) || hasardSlug()}`;

@@ -1,8 +1,12 @@
+import { TtpPlanning } from "@/components/icons/ttp-icons";
+import { telechargerFichier } from "@/lib/fichierNavigateur";
+import { contexte, programmer } from "@/lib/programmer";
+import { InstagramGlyph, WhatsAppGlyph } from "@/components/ui/canal-icons";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/fetchAllRows";
-import { Copy, X, Download, Upload, Trash2, Pencil, Mail, Send, ArrowDownLeft, ArrowUpRight, Paperclip, MapPin, MessageCircle, AtSign, Phone, BriefcaseBusiness, Check, Plus, ChevronDown, NotebookPen, Search, UserPlus, type LucideIcon } from "@/components/icons";
+import { Copy, Files, X, Download, Upload, Trash2, Pencil, Mail, Send, ArrowDownLeft, ArrowUpRight, Paperclip, MapPin, MessageCircle, Phone, BriefcaseBusiness, Check, Plus, ChevronDown, ChevronRight, NotebookPen, Search, UserPlus, type LucideIcon } from "@/components/icons";
 import {
   parseTouches, sortTouches, lastTouch, needsRelance, nextKind, waLink, waHref, touchId, buildTouchesPatch, typeHandle,
   CANAL_LABELS, KIND_LABELS, RELANCE_DAYS, type Touch, type TouchCanal, type TouchKind, type WaMode, type ProspectSettings,
@@ -30,7 +34,9 @@ import {
   TextField,
   SelectField,
   Picker,
+  Field,
 } from "@/components/ui/form";
+import { Groupe } from "@/components/ui/feuille-contexte";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLiveKey } from "@/lib/useLive";
 import { getCache, setCache } from "@/lib/viewCache";
@@ -55,8 +61,7 @@ import { brandRecord, mergeMailHistory, sameBrand, type BrandMail } from "@/lib/
 import { loadBrandData, loadEmailActivity, type BrandData } from "@/lib/brandRecordDb";
 import { loadProspects } from "@/lib/prospectsDb";
 import { inDealWith, type ProspectLite } from "@/lib/prospectProposal";
-import { openCollab } from "@/lib/collabLinksDb";
-import { stepDef } from "@/lib/collabs";
+import { FicheMarque } from "@/components/fiche-marque";
 import { formatEuro } from "@/lib/money";
 import { DEFAULT_TEMPLATES, mailtoHref, readProspectTemplates, suggestedMail, type MailTemplate } from "@/lib/mailTemplates";
 import { Overlay } from "@/components/mobile/ios-sheet";
@@ -69,6 +74,16 @@ import { texteSur } from "../../supabase/functions/_shared/texteSur.ts";
 import { ORIGINES, origineLabel, origineTitre } from "../../supabase/functions/_shared/contactOrigine.ts";
 import { ecrireParLots } from "../../supabase/functions/_shared/ecritureLot.ts";
 import { retirerApostrophe, sansFormule } from "@/lib/fichierSur";
+import { QuiEstCe } from "@/components/qui-est-ce";
+import { chargerFavoris, chargerNomsEquipe, poserFavori, retirerFavori } from "@/lib/contactFavorisDb";
+import { teamUserId } from "@/lib/team";
+import {
+  FAVORI_TYPES, NOTE_MAX, favorisParContact, grouperFavoris, listeNoms, typeParDefaut,
+  type Favori, type FavoriDuContact, type FavoriType,
+} from "../../supabase/functions/_shared/contactFavoris.ts";
+import { Star } from "@/components/icons";
+import { LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 type Row = {
   id: string;
@@ -119,7 +134,7 @@ function SequenceBlock({ sequence, emailCheck }: { sequence: unknown; emailCheck
           <p className="mt-1 text-[13px] text-foreground">{etat}</p>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
             Commencée le {jour(seq.debut)} · faites : {seq.faites.join(", ") || "—"}
-            {seq.createur ? ` · créatrice : ${seq.createur}` : ""}
+            {seq.createur ? ` · créateur : ${seq.createur}` : ""}
           </p>
         </>
       )}
@@ -189,8 +204,8 @@ function PillMenu({ label, icon, value, options, onChange, ariaLabel, active }: 
           type="button"
           aria-label={ariaLabel}
           className={cn(
-            "flex h-9 min-w-0 max-w-full shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors",
-            active ? "bg-foreground text-background" : "bg-surface text-foreground hover:bg-rowhover",
+            "flex h-9 min-w-0 max-w-full shrink-0 items-center gap-1.5 rounded-[14px] border px-3 text-[13px] transition-colors max-sm:h-11",
+            active ? "border-primary bg-primary/10 text-foreground" : "border-input bg-surface text-foreground hover:bg-rowhover",
           )}
         >
           {icon}
@@ -212,7 +227,7 @@ function PillMenu({ label, icon, value, options, onChange, ariaLabel, active }: 
                   onChange(o.value);
                   setOpen(false);
                 }}
-                className={cn("flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover", on && "bg-field")}
+                className={cn("flex w-full items-center gap-2.5 rounded-[14px] px-2.5 py-2 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover", on && "bg-field")}
               >
                 <span className="min-w-0 flex-1 truncate">{o.label}</span>
                 {on && <Check className="h-4 w-4 shrink-0 text-primary" />}
@@ -257,11 +272,12 @@ const TAG_OPTIONS = CONTACT_TAGS.map((t) => ({ value: t, label: t }));
 
 const ALL_TAGS = "__all__";
 const CREATOR_FILTER = "__creator__"; // filtre : contacts ajoutés par un créateur
+const FAV_FILTER = "__favoris__"; // filtre : les favoris de l'équipe, rangés par type
 
 // ─── CSV : export + import réels ─────────────────────────────────────────────
 
 // Colonnes ajoutées en fin (Prénom…Ville) : un CSV positionnel ancien reste lisible.
-const CSV_HEADERS = ["Marque", "Personne", "Rôle", "Tag", "Email", "Téléphone", "Prénom", "Nom", "Instagram", "Ville"] as const;
+const CSV_HEADERS = ["Marque", "Personne", "Rôle", "Tag", "Mail", "Téléphone", "Prénom", "Nom", "Instagram", "Ville"] as const;
 type CsvField = "brand" | "person" | "role" | "tag" | "email" | "phone" | "first_name" | "last_name" | "instagram" | "city";
 const CSV_FIELDS: CsvField[] = ["brand", "person", "role", "tag", "email", "phone", "first_name", "last_name", "instagram", "city"];
 
@@ -375,17 +391,71 @@ function composeEmailHtml(message: string, sig?: MailSignature | null): string {
   );
 }
 
+/**
+ * Bloc « Favori » de la fiche : qui l'a mis, le type (choisi par le sien), les notes.
+ * Le compte connecté ne change que son favori ; ceux des autres se lisent.
+ */
+function FavoriBloc({ fav, mien, onType, onNote }: {
+  fav: FavoriDuContact; mien: Favori | null; onType: (t: FavoriType) => void; onNote: (n: string) => void;
+}) {
+  const [note, setNote] = useState(mien?.note ?? "");
+  const autres = fav.remarques.filter((n) => !mien || n.note !== (mien.note ?? "").trim());
+  const type = (mien?.type as FavoriType | undefined) ?? fav.type;
+  return (
+    <section aria-label="Favori" className="flex flex-col gap-2 rounded-[20px] bg-panel px-3.5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <span className="flex min-w-0 items-start gap-1.5 text-[13px] leading-snug">
+          <Star className="mt-[2px] h-3.5 w-3.5 shrink-0 text-brand dark:text-foreground" fill="currentColor" />
+          <span className="font-semibold text-foreground">Favori de {listeNoms(fav.qui)}</span>
+        </span>
+        {mien ? (
+          <PillMenu
+            ariaLabel="Type du favori"
+            label={type}
+            value={type}
+            onChange={(v) => onType(v as FavoriType)}
+            options={FAVORI_TYPES.map((t) => ({ value: t, label: t }))}
+          />
+        ) : (
+          <span className="shrink-0 text-[12px] font-medium text-muted-foreground">{type}</span>
+        )}
+      </div>
+      {autres.map((n, i) => (
+        <p key={i} className="text-[12px] leading-snug text-muted-foreground">
+          <span className="font-medium text-foreground">{n.qui}</span> · {n.note}
+        </p>
+      ))}
+      {mien && (
+        <input
+          value={note}
+          maxLength={NOTE_MAX}
+          onChange={(e) => setNote(e.target.value)}
+          onBlur={() => {
+            if (note.trim() !== (mien.note ?? "").trim()) onNote(note);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+          }}
+          placeholder="Pourquoi ? On s'entend bien, réactive, paie vite…"
+          aria-label="Ta note sur ce favori"
+          className="h-9 w-full rounded-[14px] bg-field px-3 text-[13px] text-foreground outline-none placeholder:text-faint focus-visible:ring-2 focus-visible:ring-foreground/20"
+        />
+      )}
+    </section>
+  );
+}
+
 function CopyField({ label, value, href }: { label: string; value: string; /** Lien ouvert d'un toucher (ex. profil Instagram). */ href?: string | null }) {
   // « — » = champ de remplissage en base : affiché comme vide.
   const v = value && value.trim() && value.trim() !== "—" ? value.trim() : "";
   const text = (
     <>
-      <div className="text-[11px] font-medium text-muted-foreground">{label}</div>
+      <div className="text-[11px] font-medium text-muted-foreground"><TitreChamp lecture>{label}</TitreChamp></div>
       <div className={cn("truncate text-[13px]", !v ? "text-faint" : href ? "text-primary" : "text-foreground")}>{v || EMPTY}</div>
     </>
   );
   return (
-    <div className="flex items-center justify-between gap-3 rounded-[12px] bg-panel px-3 py-2">
+    <div className="flex items-center justify-between gap-3 rounded-[16px] bg-panel px-3 py-2">
       {v && href ? (
         <a href={href} target="_blank" rel="noreferrer" title={`Ouvrir ${label}`} className="min-w-0 flex-1">
           {text}
@@ -425,6 +495,22 @@ export function Contacts() {
     setFindOpen(true);
   });
   const [reloadTick, setReloadTick] = useState(0);
+  // Favoris (SQL 2026-12-21-contacts-favoris) : null = table pas encore là (ni étoile ni onglet).
+  const [favoris, setFavoris] = useState<Favori[] | null>(null);
+  const [nomsEquipe, setNomsEquipe] = useState<Map<string, string>>(() => new Map());
+  const moi = teamUserId();
+  const favParContact = useMemo(() => favorisParContact(favoris ?? [], nomsEquipe, moi), [favoris, nomsEquipe, moi]);
+  useEffect(() => {
+    let alive = true;
+    void Promise.all([chargerFavoris(), chargerNomsEquipe()]).then(([f, n]) => {
+      if (!alive) return;
+      setFavoris(f);
+      setNomsEquipe(n);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [live, reloadTick]);
   const [findingEmail, setFindingEmail] = useState<string | null>(null);
 
   // Réglages prospection (Paramètres → Prospection) : rythme + mode WhatsApp.
@@ -438,6 +524,24 @@ export function Contacts() {
   const [selId, setSelId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false); // volet « Noter un échange » de la fiche
+  const [ficheTout, setFicheTout] = useState<string | null>(null); // téléphone : fiche dont tout l'historique est affiché
+  // Fiche marque (components/fiche-marque.tsx) : remplace la liste ; une personne s'y ouvre en feuille.
+  const [marque, setMarque] = useState<string | null>(null);
+  const ouvrirMarque = (nom: string) => {
+    setSheetOpen(false);
+    setLogOpen(false);
+    setMarque(nom);
+  };
+  useIntent("contacts:marque", (nom) => {
+    if (nom?.trim()) ouvrirMarque(nom.trim());
+  });
+  // Notification sur un contact : sa fiche, à droite ou en feuille.
+  useIntent("contact:voir", (id) => {
+    if (!id) return;
+    setMarque(null);
+    setSelId(id);
+    setSheetOpen(!isDesktop);
+  });
   const [formOpen, setFormOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [brand, setBrand] = useState("");
@@ -453,6 +557,26 @@ export function Contacts() {
   const [city, setCity] = useState("");
   const [origine, setOrigine] = useState("");
   const [origineDetail, setOrigineDetail] = useState("");
+  const resetForm = () => {
+    setEditId(null);
+    setBrand("");
+    setFirstName("");
+    setLastName("");
+    setRole("");
+    setTag("Marque");
+    setTagOld("");
+    setEmail("");
+    setPhone("");
+    setInsta("");
+    setCity("");
+    setOrigine("");
+    setOrigineDetail("");
+  };
+  const openAdd = () => {
+    resetForm();
+    setFormOpen(true);
+  };
+  useIntent("contact:new", openAdd);
 
   const [tagFilter, setTagFilter] = useState<string>(ALL_TAGS);
   const [contactFilter, setContactFilter] = useStickyState("contacts:suivi", ["all", "contacted", "never", "relancer"] as const, "all"); // déjà échangé ?
@@ -545,7 +669,7 @@ export function Contacts() {
   const openSpark = (row: Row) => {
     const email = row.email?.trim();
     if (!email) {
-      toast("Pas d'email pour ce contact");
+      toast("Pas de mail pour ce contact");
       return;
     }
     const contacted = parseTouches(row.touches).length > 0 || Boolean(row.last_contacted);
@@ -586,6 +710,8 @@ export function Contacts() {
   const filtered = (rows ?? []).filter((row) => {
     if (tagFilter === CREATOR_FILTER) {
       if (!(row.creator ?? "").trim()) return false;
+    } else if (tagFilter === FAV_FILTER) {
+      if (!favParContact.has(row.id)) return false;
     } else {
       const tagOk = tagFilter === ALL_TAGS || (row.tag ?? "").trim() === tagFilter;
       if (!tagOk) return false;
@@ -607,22 +733,19 @@ export function Contacts() {
 
   // Fiche affichée : grand écran = le contact choisi (sinon le 1er de la liste) ;
   // téléphone / tablette = le contact touché, dans une feuille.
-  const showInspector = isDesktop && (rows?.length ?? 0) > 0;
+  const showInspector = isDesktop && !marque && (rows?.length ?? 0) > 0;
   const inspected = showInspector ? filtered.find((r) => r.id === selId) ?? filtered[0] ?? null : null;
-  const sheetRow = !isDesktop && sheetOpen ? (rows ?? []).find((r) => r.id === selId) ?? null : null;
+  const sheetRow = (!isDesktop || marque) && sheetOpen ? (rows ?? []).find((r) => r.id === selId) ?? null : null;
   const selected = inspected ?? sheetRow;
 
   const [history, setHistory] = useState<MailMsg[] | null>(null);
-  // Fiche marque : collabs, CA, gifts et propositions de la marque (lus une fois par visite),
-  // plus le journal `email_activity` du contact (fusionné à l'historique Gmail, sans doublon).
+  // Journal `email_activity` du contact (fusionné à l'historique Gmail, sans doublon).
   const [activity, setActivity] = useState<Awaited<ReturnType<typeof loadEmailActivity>>>([]);
-  const [brandOpen, setBrandOpen] = useState(false);
   const [historyBusy, setHistoryBusy] = useState(false);
   useEffect(() => {
     setHistory(null);
     setHistoryBusy(false);
     setActivity([]);
-    setBrandOpen(false);
     const email = selected?.email?.trim().toLowerCase();
     if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return;
     let alive = true;
@@ -735,11 +858,7 @@ export function Contacts() {
 
   if (rows === null) {
     return (
-      <div className="rounded-xl bg-card px-4 py-3">
-        <AnimatedBadge status="loading" size="sm">
-          Chargement…
-        </AnimatedBadge>
-      </div>
+      <LoadingRows label="Chargement" />
     );
   }
 
@@ -758,26 +877,8 @@ export function Contacts() {
     ...ORIGINES.filter((o) => origineCount.has(o.key)).map((o) => ({ value: o.key, label: `${o.label} (${origineCount.get(o.key)})` })),
   ];
 
-  const resetForm = () => {
-    setEditId(null);
-    setBrand("");
-    setFirstName("");
-    setLastName("");
-    setRole("");
-    setTag("Marque");
-    setTagOld("");
-    setEmail("");
-    setPhone("");
-    setInsta("");
-    setCity("");
-    setOrigine("");
-    setOrigineDetail("");
-  };
-  const openAdd = () => {
-    resetForm();
-    setFormOpen(true);
-  };
   const startEdit = (r: Row) => {
+    setMarque(null); // le formulaire est au-dessus de la liste
     setEditId(r.id);
     setBrand(r.brand === "—" ? "" : r.brand);
     const p = r.person && r.person !== "—" ? r.person : "";
@@ -803,7 +904,7 @@ export function Contacts() {
   // reprend le modèle de relance. La prise de contact est notée à l'envoi.
   const writeTo = (row: Row, template: boolean) => {
     const email = row.email?.trim().toLowerCase() ?? "";
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("Pas d'email pour ce contact");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("Pas de mail pour ce contact");
     let subject = "";
     let body = "";
     if (template) {
@@ -930,7 +1031,7 @@ export function Contacts() {
         if (!res?.ok) {
           const d = (res?.detail ?? "").toLowerCase();
           if (d.includes("domain") || d.includes("verif") || d.includes("testing"))
-            toast("L'envoi automatique TTP n'est pas encore prêt (domaine à vérifier). Envoie via Gmail en attendant.");
+            toast("Pas encore prêt. Envoie avec Gmail en attendant.");
           else toast(res?.detail ? `Échec : ${res.detail}` : "Envoi échoué, réessaie");
           return;
         }
@@ -949,7 +1050,7 @@ export function Contacts() {
           toast(`${res.sent} envoyé${(res.sent ?? 0) > 1 ? "s" : ""}, ${bad.length} en échec`);
           return;
         }
-        toast(`Email envoyé ✓ (${res.sent}/${res.total} destinataire${(res.total ?? 0) > 1 ? "s" : ""})`);
+        toast(`Mail envoyé ✓ (${res.sent}/${res.total} destinataire${(res.total ?? 0) > 1 ? "s" : ""})`);
         await markContacted(recipients);
       }
       setMailOpen(false);
@@ -1028,16 +1129,7 @@ export function Contacts() {
       return;
     }
     const csv = buildCsv(toExport);
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `contacts-ttp-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    // Révocation différée : sinon le téléchargement peut être annulé (Safari).
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    telechargerFichier(new File([csv], `contacts-ttp-${new Date().toISOString().slice(0, 10)}.csv`, { type: "text/csv;charset=utf-8" }));
     toast(`${toExport.length} contact${toExport.length > 1 ? "s" : ""} exporté${toExport.length > 1 ? "s" : ""} ✓`);
   };
 
@@ -1124,7 +1216,7 @@ export function Contacts() {
       setTouchDel(null);
     }
     setSelId(id);
-    if (!isDesktop) setSheetOpen(true);
+    if (!isDesktop || marque) setSheetOpen(true);
   };
   const closeSheet = () => {
     setSheetOpen(false);
@@ -1151,7 +1243,7 @@ export function Contacts() {
   };
   const copyEmail = (r: Row) => {
     navigator.clipboard?.writeText(r.email);
-    toast("Email copié ✓");
+    toast("Mail copié ✓");
   };
   /**
    * « Écrire » à un contact (ligne et fiche) : un mail, sinon WhatsApp. Seul le style dit
@@ -1161,21 +1253,37 @@ export function Contacts() {
     row.email
       ? due
         ? { label: "Écrire", title: "Mail de relance pré-rempli (noté à l'envoi)", run: () => writeTo(row, true), urgent: true }
-        : { label: "Écrire", title: "Écrire un email à ce contact", run: () => openMail(row), urgent: false }
+        : { label: "Écrire", title: "Écrire un mail à ce contact", run: () => openMail(row), urgent: false }
       : waLink(firstPhone(row.phone))
         ? { label: "Écrire", title: "Ouvre WhatsApp et note le contact", run: () => openWhatsApp(row), urgent: due }
         : null;
   // Menu ⋯ : toutes les actions d'un contact (ligne et fiche).
-  const rowActions = (row: Row) => [
-    ...(waLink(firstPhone(row.phone)) ? [{ key: "wa", label: "Ouvrir WhatsApp", icon: MessageCircle, onClick: () => openWhatsApp(row) }] : []),
+  /** Un rendez-vous avec ce contact : qui, comment le joindre et où on en est, déjà écrits. */
+  const planifier = (row: Row) => {
+    closeSheet();
+    programmer({
+      title: `Appel ${row.brand || row.person}`,
+      type: "call",
+      description: contexte(
+        ["Avec", [row.person, row.role].filter(Boolean).join(", ")],
+        ["Téléphone", row.phone],
+        ["Mail", row.email],
+        ["Dernier échange", row.last_contacted ? fmtDay(row.last_contacted) : null],
+      ),
+    });
+  };
+  const rowActions = (row: Row, fiche = false) => [
+    ...(waLink(firstPhone(row.phone)) ? [{ key: "wa", label: "Ouvrir WhatsApp", icon: WhatsAppGlyph, onClick: () => openWhatsApp(row) }] : []),
     ...(telHref(row.phone) ? [{ key: "tel", label: "Appeler", icon: Phone, onClick: () => callRow(row) }] : []),
     ...(row.email
       ? [
           { key: "email", label: "Écrire", icon: Mail, onClick: () => openMail(row) },
           { key: "spark", label: "Ouvrir Spark", icon: Send, onClick: () => openSpark(row) },
-          { key: "copy", label: "Copier l'email", icon: Copy, onClick: () => copyEmail(row) },
+          { key: "copy", label: "Copier le mail", icon: Copy, onClick: () => copyEmail(row) },
         ]
       : []),
+    { key: "rdv", label: "Planifier", icon: TtpPlanning, onClick: () => planifier(row) },
+    ...(fiche ? [{ key: "card", label: "Copier la fiche", icon: Files, onClick: () => copyCard(row) }] : []),
     { key: "edit", label: "Modifier", icon: Pencil, onClick: () => editRow(row) },
     {
       key: "delete",
@@ -1186,6 +1294,27 @@ export function Contacts() {
     },
   ];
 
+  /** Nom de la marque d'un contact, vide pour une personne sans entreprise. */
+  const marqueDe = (r: Row) => {
+    const b = clean(r.brand);
+    return b && !NO_COMPANY.test(b) ? b : "";
+  };
+  const resumeMarque = (r: Row) => {
+    const rec = brandRecord(r.brand, brandData ?? { collabs: [], invoices: null, gifting: [] });
+    const n = rec.collabs.length;
+    return [n ? `${n} collab${n > 1 ? "s" : ""}` : "Aucune collab", rec.revenue ? `${formatEuro(rec.revenue)} HT encaissés` : ""].filter(Boolean).join(" · ");
+  };
+  // Les personnes de la marque ouverte, celles à relancer d'abord signalées à la fiche.
+  const gensDe = (nom: string) =>
+    currentRows.filter((r) => sameBrand(r.brand, nom)).map((r) => {
+      const due = !inDeal(r.brand) && relanceInfo(parseTouches(r.touches), r.last_contacted, relanceDays).due;
+      return { id: r.id, nom: clean(r.person) || r.email || clean(r.brand), role: clean(r.role), email: (r.email ?? "").trim(), aRelancer: due, verbe: writeAction(r, false)?.label };
+    });
+  const ecrireA = (id: string, relance: boolean) => {
+    const r = currentRows.find((x) => x.id === id);
+    if (r) writeAction(r, relance)?.run();
+  };
+
   // Synthèse (4 cases) : mêmes comptes que l'ancien bento.
   const total = currentRows.length;
   // Une marque en collab ou en négociation compte comme « déjà contactée » (on lui parle).
@@ -1195,6 +1324,56 @@ export function Contacts() {
   const neverRows = currentRows.filter((r) => !r.last_contacted && parseTouches(r.touches).length === 0 && !inDeal(r.brand));
   const neverCats = new Set(neverRows.map((r) => (r.tag ?? "").trim()).filter(Boolean)).size;
 
+  // ── Favoris ──
+  // Chacun ses étoiles (la base pose l'auteur) ; la liste montre celles de toute l'équipe.
+  const monFavori = (id: string) => (moi ? (favoris ?? []).find((f) => f.contact_id === id && f.user_id === moi) ?? null : null);
+  const basculerFavori = async (row: Row) => {
+    if (!moi) return toast("Connecte-toi avec un compte de l'agence");
+    const mien = monFavori(row.id);
+    if (mien) {
+      if (!(await retirerFavori(row.id, moi))) return toast("Favori non retiré, réessaie");
+      setFavoris((prev) => (prev ?? []).filter((f) => !(f.contact_id === row.id && f.user_id === moi)));
+      return toast("Retiré de tes favoris");
+    }
+    const type = favParContact.get(row.id)?.type ?? typeParDefaut(row);
+    const f = await poserFavori(row.id, moi, type);
+    if (!f) return toast("Favori non enregistré, réessaie");
+    setFavoris((prev) => [...(prev ?? []), f]);
+    toast(`Ajouté à tes favoris · ${f.type}`);
+  };
+  const changerMonFavori = async (row: Row, patch: { type?: FavoriType; note?: string }) => {
+    const mien = monFavori(row.id);
+    if (!moi || !mien) return;
+    const f = await poserFavori(row.id, moi, patch.type ?? (mien.type as FavoriType), patch.note ?? mien.note);
+    if (!f) return toast("Favori non enregistré, réessaie");
+    setFavoris((prev) => (prev ?? []).map((x) => (x.contact_id === row.id && x.user_id === moi ? f : x)));
+  };
+  const favCount = favParContact.size;
+  const etoile = (row: Row, fav: FavoriDuContact | undefined, size: "sm" | "md") => {
+    if (favoris === null) return null;
+    const mine = !!fav?.moi;
+    const label = mine ? "Retirer de mes favoris" : "Ajouter à mes favoris";
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          void basculerFavori(row);
+        }}
+        aria-pressed={mine}
+        aria-label={label}
+        title={fav ? `Favori de ${listeNoms(fav.qui)} · ${label.toLowerCase()}` : label}
+        className={cn(
+          "relative grid shrink-0 place-items-center rounded-full transition-colors hover:bg-rowhover before:absolute before:-inset-1.5 before:content-['']",
+          size === "sm" ? "h-8 w-8" : "h-9 w-9",
+          mine ? "text-brand dark:text-foreground" : fav ? "text-muted-foreground" : "text-faint hover:text-foreground",
+        )}
+      >
+        <Star className={size === "sm" ? "h-4 w-4" : "h-[18px] w-[18px]"} fill={fav ? "currentColor" : "none"} />
+      </button>
+    );
+  };
+
   // ── Ligne de la liste ──
   // Largeur suivie par conteneur (@…) : la colonne principale rétrécit quand la fiche est ouverte à droite.
   const renderRow = (row: Row) => {
@@ -1203,6 +1382,7 @@ export function Contacts() {
     const on = showInspector && inspected?.id === row.id;
     const { title, sub } = contactTitle(row);
     const act = writeAction(row, info.due);
+    const fav = favParContact.get(row.id);
     // Dernier échange : « 23 j », « 4 mois » ou « — » ; l'orange dit « à relancer ».
     const last =
       info.days == null ? (
@@ -1229,7 +1409,7 @@ export function Contacts() {
               }
             }}
             className={cn(
-              "flex cursor-pointer items-center gap-3 rounded-[16px] px-2.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 sm:px-3",
+              "flex cursor-pointer items-center gap-3 rounded-[20px] px-2.5 py-2.5 iphone:px-3.5 iphone:py-3 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 sm:px-3",
               on ? "bg-primary/[0.06] ring-[1.5px] ring-inset ring-primary" : "hover:bg-rowhover",
             )}
           >
@@ -1239,15 +1419,35 @@ export function Contacts() {
               email={row.email}
               brand={row.brand}
               brandDomain={brandDomainFrom(currentRows, row.brand)}
-              className="h-10 w-10 rounded-[10px]"
+              className="h-10 w-10 rounded-[14px]"
               fallback={tileInitials(row)}
               fallbackClassName="bg-field text-[12px] font-semibold text-foreground"
             />
 
             {/* Marque + personne · rôle */}
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[14px] font-semibold text-foreground" title={title}>{title}</div>
-              {sub && <div className="mt-0.5 truncate text-[12px] text-muted-foreground">{sub}</div>}
+              {marqueDe(row) ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    ouvrirMarque(marqueDe(row));
+                  }}
+                  title={`Voir ${title}`}
+                  className="block max-w-full truncate text-left text-[14px] font-semibold text-foreground underline-offset-4 hover:underline iphone:-my-2.5! iphone:min-h-0!"
+                >
+                  {title}
+                </button>
+              ) : (
+                <div className="truncate text-[14px] font-semibold text-foreground" title={title}>{title}</div>
+              )}
+              {sub && <div className="mt-0.5 truncate text-[12px] text-muted-foreground"><span className="md:hidden">{sub.split(" · ")[0]}</span><span className="max-md:hidden">{sub}</span></div>}
+              {fav && tagFilter === FAV_FILTER && (
+                <div className="mt-0.5 truncate text-[12px] text-foreground" title={fav.remarques.map((n) => `${n.qui} : ${n.note}`).join("\n") || undefined}>
+                  <span className="font-medium">{listeNoms(fav.qui)}</span>
+                  {fav.remarques[0] && <span className="text-muted-foreground"> · {fav.remarques[0].note}</span>}
+                </div>
+              )}
               <BrandIgInline ig={row.ig} className="mt-0.5 block truncate text-[11px] text-faint" />
               {/* Colonne étroite : dernier échange et catégorie passent sous le nom */}
               <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] @2xl:hidden">
@@ -1309,6 +1509,9 @@ export function Contacts() {
               </button>
             )}
 
+            {/* Favori : étoile pleine bordeaux = le mien, grise = celui d'un autre */}
+            {etoile(row, fav, "sm")}
+
             {/* Toutes les actions (le clic ne sélectionne pas la ligne) */}
             <span className="-mr-1 shrink-0" onClick={(e) => e.stopPropagation()}>
               <ActionMenu items={rowActions(row)} />
@@ -1329,8 +1532,8 @@ export function Contacts() {
     const { title, sub } = contactTitle(row);
     const wa = waLink(firstPhone(row.phone));
     const CANAL_BTNS: { canal: TouchCanal; icon: LucideIcon }[] = [
-      { canal: "whatsapp", icon: MessageCircle },
-      { canal: "instagram", icon: AtSign },
+      { canal: "whatsapp", icon: WhatsAppGlyph },
+      { canal: "instagram", icon: InstagramGlyph },
       { canal: "tel", icon: Phone },
       { canal: "linkedin", icon: BriefcaseBusiness },
     ];
@@ -1340,7 +1543,7 @@ export function Contacts() {
     const write = writeAction(row, info.due);
     const primary = write
       ? { label: write.label, title: write.title, icon: row.email ? Mail : MessageCircle, run: write.run, urgent: write.urgent }
-      : { label: "Ajouter l'email", title: "Compléter la fiche", icon: Pencil, run: () => editRow(row), urgent: true };
+      : { label: "Ajouter le mail", title: "Compléter la fiche", icon: Pencil, run: () => editRow(row), urgent: true };
     // FullEnrich : email pro introuvable sur la fiche → on le cherche (1 crédit s'il est trouvé).
     const parts = (row.person && row.person !== "—" ? row.person : "").trim().split(/\s+/);
     const feFirst = row.first_name || parts[0] || "";
@@ -1350,19 +1553,83 @@ export function Contacts() {
       setFindingEmail(row.id);
       try {
         const r = await feEnrich({ first: feFirst, last: feLast, company: row.brand });
-        if (!r.email) return toast(`Email de ${feFirst} introuvable chez ${row.brand}`);
-        if (!(await dbUpdate("contacts", row.id, { email: r.email }))) return toast("Email trouvé mais non enregistré, réessaie");
+        if (!r.email) return toast(`Mail de ${feFirst} introuvable chez ${row.brand}`);
+        if (!(await dbUpdate("contacts", row.id, { email: r.email }))) return toast("Mail trouvé mais non enregistré, réessaie");
         setRows((prev) => (prev ? prev.map((x) => (x.id === row.id ? { ...x, email: r.email } : x)) : prev));
-        toast(`Email trouvé ✓ ${r.email}`);
+        toast(`Mail trouvé ✓ ${r.email}`);
       } catch (e) {
         toast((e as Error).message);
       } finally {
         setFindingEmail(null);
       }
     };
+    const noter = logOpen && (
+        <div className="flex flex-col gap-2 rounded-[20px] bg-panel p-3">
+          <span className="text-[12px] font-medium text-muted-foreground">
+            Noter {kindNext === "contact" ? "le premier contact" : "une relance"} à aujourd'hui
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {row.email && (
+              <button
+                type="button"
+                onClick={() => {
+                  setLogOpen(false);
+                  openSpark(row);
+                }}
+                title={`Ouvre un mail pré-rempli (${kindNext === "contact" ? "premier contact" : "relance"}) dans Spark et le note`}
+                className={cn(chip, "bg-primary text-primary-foreground hover:opacity-90")}
+              >
+                <Mail className="h-3.5 w-3.5" /> Spark
+              </button>
+            )}
+            {CANAL_BTNS.map(({ canal, icon: CI }) => (
+              <button
+                key={canal}
+                type="button"
+                onClick={() => {
+                  setLogOpen(false);
+                  if (canal === "whatsapp" && wa) openWhatsApp(row);
+                  else logTouch(row, canal);
+                }}
+                title={`Noter : ${kindNext === "contact" ? "premier contact" : "relance"} via ${CANAL_LABELS[canal]}`}
+                className={cn(chip, "bg-surface text-foreground hover:bg-rowhover")}
+              >
+                <CI className="h-3.5 w-3.5" /> {CANAL_LABELS[canal]}
+              </button>
+            ))}
+            {list.length > 0 && last?.kind !== "reponse" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setLogOpen(false);
+                  logTouch(row, last?.canal ?? "autre", "reponse");
+                }}
+                className={cn(chip, "font-semibold", TONE_SOFT.ok)}
+              >
+                <Check className="h-3.5 w-3.5" /> Réponse reçue
+              </button>
+            )}
+          </div>
+          <p className="text-[11px] leading-snug text-faint">Spark ouvre un mail pré-rempli, WhatsApp la conversation.</p>
+        </div>
+    );
+    // Téléphone : les gestes sous le nom, comme dans Contacts d'Apple, et un seul défilement.
+    const fiche = inSheet && iosPhone;
+    const gestes = [
+      ...(row.email ? [{ label: "Écrire", icon: Mail, run: () => openMail(row) }] : []),
+      ...(telHref(row.phone) ? [{ label: "Appeler", icon: Phone, run: () => callRow(row) }] : []),
+      ...(waLink(firstPhone(row.phone)) ? [{ label: "WhatsApp", icon: WhatsAppGlyph, run: () => openWhatsApp(row) }] : []),
+      ...(!row.email ? [{ label: "Ajouter le mail", icon: Pencil, run: () => editRow(row) }] : []),
+      ...(canFind ? [{ label: findingEmail === row.id ? "Recherche…" : "Trouver le mail", icon: Search, run: () => void (findingEmail === row.id || findEmail()) }] : []),
+      { label: "Planifier", icon: TtpPlanning, run: () => planifier(row) },
+      { label: "Noter", icon: NotebookPen, run: () => setLogOpen((v) => !v), on: logOpen },
+    ].slice(0, 5);
+    const echanges = fiche && ficheTout !== row.id ? list.slice(0, 3) : list;
+    const mails = history ? mergeMailHistory(history as BrandMail[], activity) : [];
+    const mailsVus = fiche && ficheTout !== row.id ? mails.slice(0, 3) : mails;
     return (
       <>
-        <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-1 [&>*]:shrink-0">
+        <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overflow-x-hidden overscroll-contain px-1 [&>*]:shrink-0">
           {/* En-tête : tuile, marque, personne · rôle, menu ⋯ */}
           <div className="flex items-start gap-3">
             <MailAvatar
@@ -1370,17 +1637,18 @@ export function Contacts() {
               email={row.email}
               brand={row.brand}
               brandDomain={brandDomainFrom(currentRows, row.brand)}
-              className="h-14 w-14 rounded-[16px]"
+              className="h-14 w-14 rounded-[20px]"
               fallback={tileInitials(row)}
               fallbackClassName="bg-field text-[18px] font-semibold text-foreground"
             />
             <div className="min-w-0 flex-1 pt-0.5">
               <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]">{title}</h2>
-              {sub && <p className="mt-0.5 truncate text-[13px] text-muted-foreground">{sub}</p>}
+              {sub && <p className="mt-0.5 line-clamp-2 text-[13px] text-muted-foreground">{sub}</p>}
               <BrandIgInline ig={row.ig} className="mt-0.5 block truncate text-[12px] text-faint" />
             </div>
             <div className="-mr-1.5 -mt-1 flex shrink-0 items-center">
-              <ActionMenu items={rowActions(row)} />
+              {etoile(row, favParContact.get(row.id), "md")}
+              <ActionMenu items={rowActions(row, fiche)} />
               {inSheet && (
                 <button
                   type="button"
@@ -1394,104 +1662,65 @@ export function Contacts() {
             </div>
           </div>
 
-          {/* Avec cette marque : « on a déjà bossé avec eux ? » en un coup d'œil */}
-          {brandData && row.brand?.trim() && row.brand.trim() !== "—" && !NO_COMPANY.test(row.brand.trim()) && (() => {
-            const rec = brandRecord(row.brand, brandData);
-            const props = prospects.filter((p) => p.contact_id === row.id || sameBrand(p.brand, row.brand));
-            const empty = !rec.collabs.length && !rec.gifts.length && !props.length && !rec.revenue;
-            const stat = "flex min-w-0 flex-col gap-0.5 px-3 py-2.5";
-            return (
-              <section className="overflow-hidden rounded-[16px] bg-panel">
-                <button
-                  type="button"
-                  onClick={() => setBrandOpen((v) => !v)}
-                  aria-expanded={brandOpen}
-                  disabled={empty}
-                  className="flex min-h-11 w-full items-center justify-between gap-3 px-3.5 py-2 text-left disabled:cursor-default"
-                >
-                  <span className="truncate text-[13px] font-semibold text-foreground">Avec {row.brand.trim()}</span>
-                  {empty ? (
-                    <span className="text-[12px] text-muted-foreground">Aucune collab</span>
-                  ) : (
-                    <ChevronDown className={cn("h-4 w-4 shrink-0 text-faint transition-transform", brandOpen && "rotate-180")} />
-                  )}
-                </button>
-                {!empty && (
-                  <div className={cn("grid border-t border-border", rec.revenue != null ? "grid-cols-3" : "grid-cols-2")}>
-                    <div className={stat}>
-                      <span className="text-[11px] text-muted-foreground">Collabs</span>
-                      <span className="text-[17px] font-semibold tabular-nums text-foreground">{rec.collabs.length}</span>
-                    </div>
-                    {rec.revenue != null && (
-                      <div className={cn(stat, "border-l border-border")}>
-                        <span className="text-[11px] text-muted-foreground">Encaissé HT</span>
-                        <span className="truncate text-[17px] font-semibold tabular-nums text-foreground">{formatEuro(rec.revenue)}</span>
-                      </div>
-                    )}
-                    <div className={cn(stat, "border-l border-border")}>
-                      <span className="text-[11px] text-muted-foreground">Gifts</span>
-                      <span className="text-[17px] font-semibold tabular-nums text-foreground">{rec.gifts.length}</span>
-                    </div>
-                  </div>
-                )}
-                {brandOpen && !empty && (
-                  <div className="flex flex-col gap-3 border-t border-border px-3.5 py-3 text-[12px]">
-                    {rec.collabs.length > 0 && (
-                      <div className="flex flex-col gap-1">
-                        <span className="font-medium text-muted-foreground">Collabs</span>
-                        {rec.collabs.map((c) => (
-                          <button
-                            key={c.id}
-                            type="button"
-                            onClick={() => void openCollab(c.id)}
-                            className="flex min-h-9 items-center justify-between gap-2 rounded-[10px] px-2 text-left transition-colors hover:bg-rowhover"
-                          >
-                            <span className="min-w-0 truncate font-medium text-foreground">{titleCase(c.creator ?? "") || "Collab"}</span>
-                            <span className="shrink-0 text-muted-foreground">{c.status === "active" ? stepDef(c.step).short : c.status === "gagnee" ? "Gagnée" : c.status === "perdue" ? "Perdue" : "Archivée"}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {props.length > 0 && (
-                      <div className="flex flex-col gap-1">
-                        <span className="font-medium text-muted-foreground">Propositions</span>
-                        {props.map((p) => (
-                          <div key={p.id} className="flex items-center justify-between gap-2 px-2">
-                            <span className="min-w-0 truncate text-foreground">{[p.creator ? titleCase(p.creator) : "", p.deliverables ?? ""].filter(Boolean).join(" · ") || "Proposition"}</span>
-                            <span className="shrink-0 font-medium tabular-nums text-foreground">{p.value && p.value !== "—" ? p.value : EMPTY}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {rec.gifts.length > 0 && (
-                      <div className="flex flex-col gap-1">
-                        <span className="font-medium text-muted-foreground">Gifts</span>
-                        {rec.gifts.map((g) => (
-                          <div key={g.id} className="flex items-center justify-between gap-2 px-2">
-                            <span className="min-w-0 truncate text-foreground">{[g.product, g.creator ? titleCase(g.creator) : ""].filter(Boolean).join(" · ") || "Cadeau"}</span>
-                            <span className="shrink-0 text-muted-foreground">{fmtDay(g.received_on) || EMPTY}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </section>
-            );
-          })()}
+          {fiche && (
+            <div className="flex flex-col gap-2">
+              <div className="grid auto-cols-fr grid-flow-col gap-2">
+                {gestes.map((g) => (
+                  <button
+                    key={g.label}
+                    type="button"
+                    onClick={g.run}
+                    aria-pressed={"on" in g ? g.on : undefined}
+                    className={cn("flex h-[62px] min-w-0 flex-col items-center justify-center gap-1 rounded-[18px] px-1", "on" in g && g.on ? "bg-foreground text-background" : "bg-field text-foreground")}
+                  >
+                    <g.icon className="h-[22px] w-[22px] shrink-0" />
+                    <span className="max-w-full truncate text-[12px] font-medium">{g.label}</span>
+                  </button>
+                ))}
+              </div>
+              {noter}
+            </div>
+          )}
+
+          {favParContact.has(row.id) && (
+            <FavoriBloc
+              key={`${row.id}-${monFavori(row.id)?.note ?? ""}`}
+              fav={favParContact.get(row.id)!}
+              mien={monFavori(row.id)}
+              onType={(t) => void changerMonFavori(row, { type: t })}
+              onNote={(n) => void changerMonFavori(row, { note: n })}
+            />
+          )}
+
+          {marqueDe(row) && <QuiEstCe marque={marqueDe(row)} fond="bg-panel" />}
+
+          {/* Toute l'histoire de la marque : collabs, devis, contrats, factures et mails sur une page */}
+          {marqueDe(row) && (
+            <button
+              type="button"
+              onClick={() => ouvrirMarque(marqueDe(row))}
+              className="flex min-h-11 w-full items-center justify-between gap-3 rounded-[20px] bg-panel px-3.5 py-2 text-left transition-colors hover:bg-rowhover"
+            >
+              <span className="min-w-0">
+                <span className="block truncate text-[13px] font-semibold text-foreground">Voir {marqueDe(row)}</span>
+                {brandData && <span className="block truncate text-[12px] text-muted-foreground">{resumeMarque(row)}</span>}
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-faint" />
+            </button>
+          )}
 
           {/* L'essentiel */}
-          <div className="divide-y divide-border rounded-[16px] bg-panel text-[13px]">
+          <div className="divide-y divide-border rounded-[20px] bg-panel text-[13px]">
             <div className={infoRow}>
-              <span className="text-muted-foreground">Email</span>
+              <span className="shrink-0 text-muted-foreground"><TitreChamp lecture>Mail</TitreChamp></span>
               {row.email ? (
                 <span className="flex min-w-0 items-center gap-1">
                   <span className="truncate font-medium text-foreground" title={row.email}>{row.email}</span>
                   <button
                     type="button"
                     onClick={() => copyEmail(row)}
-                    aria-label="Copier l'email"
-                    title="Copier l'email"
+                    aria-label="Copier le mail"
+                    title="Copier le mail"
                     className="-mr-1.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground"
                   >
                     <Copy className="h-3.5 w-3.5" />
@@ -1502,26 +1731,26 @@ export function Contacts() {
               )}
             </div>
             <div className={infoRow}>
-              <span className="text-muted-foreground">Catégorie</span>
+              <span className="shrink-0 text-muted-foreground"><TitreChamp lecture>Catégorie</TitreChamp></span>
               <span className="truncate font-medium text-foreground">{row.tag || EMPTY}</span>
             </div>
             {origineLabel(row.origine) && (
               <div className={infoRow}>
-                <span className="text-muted-foreground">Origine</span>
+                <span className="shrink-0 text-muted-foreground"><TitreChamp lecture>Origine</TitreChamp></span>
                 <span className="truncate font-medium text-foreground" title={origineTitre(row.origine, row.origine_detail) ?? undefined}>
                   {origineTitre(row.origine, row.origine_detail)}
                 </span>
               </div>
             )}
             <div className={infoRow}>
-              <span className="text-muted-foreground">Dernier échange</span>
+              <span className="shrink-0 text-muted-foreground"><TitreChamp lecture>Dernier échange</TitreChamp></span>
               <span className={cn("truncate font-medium tabular-nums", info.days == null ? "text-faint" : info.due ? TONE_TEXT.wait : "text-foreground")}>
                 {info.days == null ? EMPTY : fmtAgoDays(info.days)}
               </span>
             </div>
             {row.creator && (
               <div className={infoRow}>
-                <span className="text-muted-foreground">Ajouté par</span>
+                <span className="shrink-0 text-muted-foreground"><TitreChamp lecture>Ajouté par</TitreChamp></span>
                 <span className="truncate font-medium text-signaltext">{titleCase(row.creator)}</span>
               </div>
             )}
@@ -1566,14 +1795,14 @@ export function Contacts() {
               <p className="text-[12px] text-muted-foreground">Aucun échange noté pour l'instant.</p>
             ) : (
               <ol className="flex flex-col">
-                {list.map((t, i) => (
+                {echanges.map((t, i) => (
                   <li key={t.id} className="relative flex items-start gap-3 pb-3 last:pb-0">
-                    {i < list.length - 1 && <span aria-hidden className="absolute bottom-0 left-[4px] top-4 w-px bg-border" />}
+                    {i < echanges.length - 1 && <span aria-hidden className="absolute bottom-0 left-[4px] top-4 w-px bg-border" />}
                     <span aria-hidden className={cn("relative mt-[5px] h-[9px] w-[9px] shrink-0 rounded-full", TONE_DOT[KIND_TONE[t.kind]])} />
                     <div className="min-w-0 flex-1 text-[13px] leading-snug">
                       <span className="font-medium text-foreground">{KIND_LABELS[t.kind]}</span>
                       <span className="text-muted-foreground"> · {CANAL_LABELS[t.canal]}</span>
-                      {t.note && <div className="text-[12px] text-muted-foreground">{t.note}</div>}
+                      {t.note && <div className="text-[12px] text-muted-foreground [overflow-wrap:anywhere]">{t.note}</div>}
                     </div>
                     <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{fmtMailDate(t.date)}</span>
                     {touchDel === t.id ? (
@@ -1591,7 +1820,7 @@ export function Contacts() {
                       <button
                         type="button"
                         onClick={() => setTouchDel(t.id)}
-                        className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-faint transition-colors hover:text-dangertext"
+                        className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-faint transition-colors hover:text-dangertext iphone:-my-1.5 iphone:h-8 iphone:w-8"
                         aria-label="Supprimer cet échange"
                         title="Supprimer cet échange"
                       >
@@ -1607,15 +1836,15 @@ export function Contacts() {
           {/* Historique Gmail */}
           {row.email && (
             <section>
-              <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-foreground">Historique email</h3>
+              <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-foreground">Historique des mails</h3>
               {historyBusy ? (
                 <p className="text-[12px] text-muted-foreground">Chargement des mails…</p>
-              ) : !history ? null : mergeMailHistory(history as BrandMail[], activity).length === 0 ? (
+              ) : !history ? null : mails.length === 0 ? (
                 <p className="text-[12px] text-muted-foreground">Aucun échange trouvé.</p>
               ) : (
-                <div className="flex max-h-52 flex-col gap-1.5 overflow-y-auto pr-1">
-                  {mergeMailHistory(history as BrandMail[], activity).map((m) => (
-                    <div key={m.id} className="rounded-[12px] bg-panel px-3 py-2">
+                <div className={cn("flex flex-col gap-1.5", !fiche && "max-h-52 overflow-y-auto pr-1")}>
+                  {mailsVus.map((m) => (
+                    <div key={m.id} className="rounded-[16px] bg-panel px-3 py-2">
                       <div className="flex items-center justify-between gap-2">
                         <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold", m.direction === "in" ? "text-signaltext" : "text-primary")}>
                           {m.direction === "in" ? <ArrowDownLeft className="h-3 w-3" /> : <ArrowUpRight className="h-3 w-3" />}
@@ -1630,6 +1859,12 @@ export function Contacts() {
                 </div>
               )}
             </section>
+          )}
+
+          {fiche && ficheTout !== row.id && (list.length > 3 || mails.length > 3) && (
+            <button type="button" onClick={() => setFicheTout(row.id)} className="-mt-3 flex h-10 items-center self-start text-[14px] font-medium text-primary">
+              Tout voir
+            </button>
           )}
 
           {/* Instagram de la marque */}
@@ -1655,17 +1890,17 @@ export function Contacts() {
                 <CopyField label="Personne" value={row.person} />
               )}
               <CopyField label="Rôle" value={row.role} />
-              <CopyField label="Email" value={row.email} />
+              <CopyField label="Mail" value={row.email} />
               <TelField
                 value={row.phone}
                 onCall={() => callRow(row)}
                 onWhatsApp={() => openWhatsApp(row)}
-                className="flex items-center justify-between gap-3 rounded-[12px] bg-panel px-3 py-2"
+                className="flex items-center justify-between gap-3 rounded-[16px] bg-panel px-3 py-2"
                 valueClassName="text-[13px]"
               />
               {row.instagram && <CopyField label="Instagram" value={row.instagram} href={instagramUrl(row.instagram)} />}
               {row.linkedin && (
-                <a href={row.linkedin} target="_blank" rel="noreferrer" className="flex items-center gap-2.5 rounded-[14px] bg-field px-3.5 py-3 text-[14px] font-medium text-foreground transition-colors hover:bg-rowhover">
+                <a href={row.linkedin} target="_blank" rel="noreferrer" className="flex items-center gap-2.5 rounded-[20px] bg-field px-3.5 py-3 text-[14px] font-medium text-foreground transition-colors hover:bg-rowhover">
                   <PlatformIcon platform="linkedin" className="h-4 w-4 text-[#0a66c2]" />
                   <span className="min-w-0 flex-1 truncate">Profil LinkedIn</span>
                   <span className="text-[12px] text-muted-foreground">Ouvrir</span>
@@ -1676,58 +1911,10 @@ export function Contacts() {
           </section>
         </div>
 
-        {/* Actions, collées en bas de la fiche */}
+        {/* Actions, collées en bas de la fiche (ordinateur) */}
+        {!fiche && (
         <div className="mt-4 flex shrink-0 flex-col gap-2 border-t border-border pt-4">
-          {logOpen && (
-            <div className="flex flex-col gap-2 rounded-[14px] bg-panel p-3">
-              <span className="text-[12px] font-medium text-muted-foreground">
-                Noter {kindNext === "contact" ? "le premier contact" : "une relance"} à aujourd'hui
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {row.email && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLogOpen(false);
-                      openSpark(row);
-                    }}
-                    title={`Ouvre un mail pré-rempli (${kindNext === "contact" ? "premier contact" : "relance"}) dans Spark et le note`}
-                    className={cn(chip, "bg-primary text-primary-foreground hover:opacity-90")}
-                  >
-                    <Mail className="h-3.5 w-3.5" /> Spark
-                  </button>
-                )}
-                {CANAL_BTNS.map(({ canal, icon: CI }) => (
-                  <button
-                    key={canal}
-                    type="button"
-                    onClick={() => {
-                      setLogOpen(false);
-                      if (canal === "whatsapp" && wa) openWhatsApp(row);
-                      else logTouch(row, canal);
-                    }}
-                    title={`Noter : ${kindNext === "contact" ? "premier contact" : "relance"} via ${CANAL_LABELS[canal]}`}
-                    className={cn(chip, "bg-surface text-foreground hover:bg-rowhover")}
-                  >
-                    <CI className="h-3.5 w-3.5" /> {CANAL_LABELS[canal]}
-                  </button>
-                ))}
-                {list.length > 0 && last?.kind !== "reponse" && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLogOpen(false);
-                      logTouch(row, last?.canal ?? "autre", "reponse");
-                    }}
-                    className={cn(chip, "font-semibold", TONE_SOFT.ok)}
-                  >
-                    <Check className="h-3.5 w-3.5" /> Réponse reçue
-                  </button>
-                )}
-              </div>
-              <p className="text-[11px] leading-snug text-faint">Spark ouvre un mail pré-rempli, WhatsApp la conversation.</p>
-            </div>
-          )}
+          {noter}
           <button
             type="button"
             onClick={primary.run}
@@ -1745,11 +1932,11 @@ export function Contacts() {
               type="button"
               onClick={() => void findEmail()}
               disabled={findingEmail === row.id}
-              title="Cherche son email pro avec FullEnrich (1 crédit s'il est trouvé)"
+              title="Cherche son mail pro avec FullEnrich (1 crédit s'il est trouvé)"
               className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-field px-4 text-[14px] font-semibold text-foreground transition-colors hover:bg-rowhover disabled:opacity-60"
             >
               {findingEmail === row.id ? <Spin size={15} /> : <Search className="h-4 w-4 shrink-0" />}
-              {findingEmail === row.id ? "Recherche de l'email…" : "Trouver son email"}
+              {findingEmail === row.id ? "Recherche du mail…" : "Trouver son mail"}
             </button>
           )}
           {/* Copie nom, rôle, marque, email et téléphone d'un coup. */}
@@ -1757,7 +1944,7 @@ export function Contacts() {
             type="button"
             onClick={() => copyCard(row)}
             className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-field px-4 text-[14px] font-semibold text-foreground transition-colors hover:bg-rowhover"
-            title="Copie le nom, le rôle, la marque, l'email et le téléphone"
+            title="Copie le nom, le rôle, la marque, le mail et le téléphone"
           >
             <Copy className="h-4 w-4 shrink-0" /> Copier la fiche
           </button>
@@ -1767,12 +1954,13 @@ export function Contacts() {
             aria-expanded={logOpen}
             className={cn(
               "flex h-11 w-full items-center justify-center gap-2 rounded-full px-4 text-[14px] font-semibold transition-colors",
-              logOpen ? "bg-foreground text-background" : "bg-field text-foreground hover:bg-rowhover",
+              logOpen ? "bg-primary text-primary-foreground" : "bg-field text-foreground hover:bg-rowhover",
             )}
           >
             <NotebookPen className="h-4 w-4 shrink-0" /> Noter l'échange
           </button>
         </div>
+        )}
       </>
     );
   };
@@ -1784,6 +1972,22 @@ export function Contacts() {
 
   return (
     <>
+      {marque ? (
+        <FicheMarque
+          key={marque}
+          brand={marque}
+          data={brandData}
+          contacts={gensDe(marque)}
+          prospects={prospects}
+          onRetour={() => {
+            setMarque(null);
+            closeSheet();
+          }}
+          onContact={pick}
+          onEcrire={ecrireA}
+        />
+      ) : (
+      <>
       <PageHeaderRow>
         {/* Le total est dans « Répertoire » : ici, seulement le nombre affiché quand un filtre est actif. */}
         <div className="text-sm text-muted-foreground">
@@ -1818,7 +2022,7 @@ export function Contacts() {
             type="button"
             onClick={() => setFindOpen(true)}
             className="ios-phone-hide flex h-10 items-center gap-1.5 rounded-full bg-surface px-4 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover"
-            title="Les bonnes personnes d'une marque, avec leur email pro (FullEnrich)"
+            title="Les bonnes personnes d'une marque, avec leur mail pro (FullEnrich)"
           >
             <UserPlus className="h-4 w-4" />
             <span>Trouver des contacts</span>
@@ -1827,7 +2031,7 @@ export function Contacts() {
             type="button"
             onClick={() => openMail()}
             className="ios-phone-hide flex h-10 items-center gap-1.5 rounded-full bg-surface px-4 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover"
-            title="Écrire un email (choisir les destinataires)"
+            title="Écrire un mail (choisir les destinataires)"
           >
             <Mail className="h-4 w-4" />
             <span>Écrire</span>
@@ -1869,23 +2073,21 @@ export function Contacts() {
         {/* Colonne principale */}
         <div className="@container min-w-0">
           {/* Synthèse : quatre cases dans un seul panneau (téléphone : bande compacte qui défile) */}
-          {total > 0 && iosPhone && (
+          {total > 0 && iosPhone && (relancerCount > 0 || neverRows.length > 0 || contactFilter !== "all") && (
             <PhoneStrip
               className="mb-3"
               items={[
-                { label: "Répertoire", value: String(total) },
                 { label: `À relancer, ${relanceDays} j+`, value: String(relancerCount), tone: TONE_TEXT.wait, active: contactFilter === "relancer", onClick: () => setContactFilter(contactFilter === "relancer" ? "all" : "relancer") },
-                { label: "Déjà contactés", value: `${contactedCount} · ${contactedPct} %` },
                 { label: "Jamais contactés", value: String(neverRows.length) },
               ]}
             />
           )}
           {total > 0 && !iosPhone && (
-            <div className="mb-5 grid grid-cols-2 gap-x-4 gap-y-4 rounded-[22px] bg-surface p-4 sm:p-5 @2xl:grid-cols-4">
+            <div className="tuiles mb-5 grid grid-cols-2 gap-x-4 gap-y-4 rounded-[24px] bg-surface p-4 sm:p-5 @2xl:grid-cols-4">
               <div className={kpiCell}>
                 <span className={kpiLabel}>Répertoire</span>
                 <span className={kpiValue}>{total}</span>
-                <span className="text-[12px] text-muted-foreground">{withEmail} avec email</span>
+                <span className="text-[12px] text-muted-foreground">{withEmail} avec mail</span>
               </div>
               <div className={kpiCell}>
                 <span className={kpiLabel}>Déjà contactés</span>
@@ -1941,6 +2143,21 @@ export function Contacts() {
                 { value: "contacted", label: "Déjà contactés" },
               ]}
               after={
+            <div className="flex shrink-0 items-center gap-2">
+            {favoris !== null && (
+              <button
+                type="button"
+                aria-pressed={tagFilter === FAV_FILTER}
+                onClick={() => setTagFilter(tagFilter === FAV_FILTER ? ALL_TAGS : FAV_FILTER)}
+                className={cn(
+                  "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors",
+                  tagFilter === FAV_FILTER ? "bg-primary text-primary-foreground" : "bg-surface text-foreground hover:bg-rowhover",
+                )}
+              >
+                <Star className="h-3.5 w-3.5" fill={tagFilter === FAV_FILTER ? "currentColor" : "none"} />
+                Favoris{favCount ? ` ${favCount}` : ""}
+              </button>
+            )}
             <FilterPanel
               activeCount={(tagFilter !== ALL_TAGS ? 1 : 0) + (cityFilter ? 1 : 0) + (origineFilter ? 1 : 0)}
               onClear={() => {
@@ -1956,29 +2173,29 @@ export function Contacts() {
                   onChange: setTagFilter,
                   options: [
                     { value: ALL_TAGS, label: "Tous" },
+                    ...(favoris !== null ? [{ value: FAV_FILTER, label: favCount ? `Favoris · ${favCount}` : "Favoris" }] : []),
                     ...tagList.map((t) => ({ value: t, label: t })),
                     ...(hasCreatorContacts ? [{ value: CREATOR_FILTER, label: "Ajoutés par les créateurs" }] : []),
                   ],
                 },
               ]}
               extra={cityList.length > 0 || origineOptions.length > 1 ? (
-                <div className="flex flex-col gap-4">
+                <>
                   {cityList.length > 0 && (
-                    <div className="flex flex-col gap-2">
-                      <span className="px-1 text-[13px] font-medium uppercase tracking-[0.02em] text-muted-foreground">Ville</span>
+                    <Field label="Ville" forme="ligne">
                       <Picker ariaLabel="Filtrer par ville" className="w-full" value={cityFilter} onChange={setCityFilter}
-                        options={[{ value: "", label: "Toutes les villes" }, ...cityList.map((c) => ({ value: c, label: c }))]} />
-                    </div>
+                        options={[{ value: "", label: "Toutes" }, ...cityList.map((c) => ({ value: c, label: c }))]} />
+                    </Field>
                   )}
                   {origineOptions.length > 1 && (
-                    <div className="flex flex-col gap-2">
-                      <span className="px-1 text-[13px] font-medium uppercase tracking-[0.02em] text-muted-foreground">Origine</span>
+                    <Field label="Origine" forme="ligne">
                       <Picker ariaLabel="Filtrer par origine" className="w-full" value={origineFilter} onChange={setOrigineFilter} options={origineOptions} />
-                    </div>
+                    </Field>
                   )}
-                </div>
+                </>
               ) : undefined}
             />
+            </div>
               }
             />
           ) : (
@@ -1990,12 +2207,24 @@ export function Contacts() {
                 label="Filtrer par catégorie"
                 items={[
                   { value: ALL_TAGS, label: "Tous" },
-                  ...tagList.map((t) => ({ value: t, label: t })),
+                  ...(favoris !== null ? [{ value: FAV_FILTER, label: favCount ? `Favoris · ${favCount}` : "Favoris" }] : []),
                   ...(hasCreatorContacts ? [{ value: CREATOR_FILTER, label: "Ajoutés par les créateurs" }] : []),
                 ]}
-                value={tagFilter}
+                // Une catégorie choisie dans le menu n'allume aucun segment.
+                value={tagList.includes(tagFilter) ? "" : tagFilter}
                 onValueChange={setTagFilter}
               />
+              {/* Les catégories (Marque, Agence, Média…) : un menu, au lieu de dix segments qui débordaient. */}
+              {tagList.length > 0 && (
+                <PillMenu
+                  ariaLabel="Filtrer par catégorie"
+                  label={tagList.includes(tagFilter) ? tagFilter : "Toutes les catégories"}
+                  value={tagList.includes(tagFilter) ? tagFilter : ALL_TAGS}
+                  active={tagList.includes(tagFilter)}
+                  onChange={setTagFilter}
+                  options={[{ value: ALL_TAGS, label: "Toutes les catégories" }, ...tagList.map((t) => ({ value: t, label: t }))]}
+                />
+              )}
               <PillMenu
                 ariaLabel="Filtrer par suivi de contact"
                 label={`Contact : ${CONTACT_FILTER_LABELS[contactFilter]}`}
@@ -2043,23 +2272,28 @@ export function Contacts() {
             onSubmit={submit}
             submitLabel={editId ? "Enregistrer" : "Ajouter"}
           >
+            <Groupe>
             <TextField
-              label="Marque / Entreprise"
+              label="Entreprise"
               value={brand}
               onChange={setBrand}
+              placeholder="Marque ou agence"
             />
             <TextField label="Prénom" value={firstName} onChange={setFirstName} className="sm:min-w-[130px]" />
             <TextField label="Nom de famille" value={lastName} onChange={setLastName} className="sm:min-w-[130px]" />
             <TextField label="Rôle" value={role} onChange={setRole} />
+            </Groupe>
+            <Groupe>
+            <TextField label="Mail" value={email} onChange={setEmail} type="email" />
+            <TextField label="Téléphone" value={phone} onChange={setPhone} type="tel" />
+            <TextField label="Instagram" value={insta} onChange={(v) => setInsta(typeHandle(v))} placeholder="@lamarque" className="sm:min-w-[150px]" keyboard="handle" />
+            </Groupe>
             <SelectField
               label="Catégorie"
               value={tag}
               onChange={setTag}
               options={(SYSTEM_TAGS as readonly string[]).includes(tag) ? [...TAG_OPTIONS, { value: tag, label: tag }] : TAG_OPTIONS}
             />
-            <TextField label="Email" value={email} onChange={setEmail} type="email" />
-            <TextField label="Téléphone" value={phone} onChange={setPhone} type="tel" />
-            <TextField label="Instagram" value={insta} onChange={(v) => setInsta(typeHandle(v))} placeholder="@lamarque" className="sm:min-w-[150px]" keyboard="handle" />
             <TextField label="Ville" value={city} onChange={setCity} placeholder="Paris" className="sm:min-w-[130px]" />
             {origineDispo && (
               <SelectField
@@ -2080,21 +2314,37 @@ export function Contacts() {
           </InlineForm>
 
           {currentRows.length === 0 ? (
-            <div className="rounded-[20px] bg-surface p-6 text-center text-sm text-muted-foreground">
-              Aucun contact pour l'instant. Ajoute ta première marque avec « + », ou importe un fichier CSV.
+            <div className="rounded-[24px] bg-surface p-6 text-center text-sm text-muted-foreground">
+              Aucun contact.
+            </div>
+          ) : tagFilter === FAV_FILTER && favCount === 0 ? (
+            <div className="rounded-[24px] bg-surface p-6 text-center text-sm text-muted-foreground">
+              Aucun favori. Touche l'étoile d'un contact pour l'ajouter.
             </div>
           ) : filtered.length === 0 ? (
-            <div className="rounded-[20px] bg-surface p-6 text-center text-sm text-muted-foreground">
+            <div className="rounded-[24px] bg-surface p-6 text-center text-sm text-muted-foreground">
               {query.trim() ? `Aucun résultat pour « ${query} »` : "Aucun contact pour ce filtre"}
             </div>
+          ) : tagFilter === FAV_FILTER ? (
+            <div className="flex flex-col gap-4">
+              {grouperFavoris(filtered, favParContact).map((g) => (
+                <section key={g.type} aria-label={g.type}>
+                  <h3 className="mb-1.5 flex items-baseline gap-2 px-1 text-[13px] font-semibold text-foreground">
+                    {g.type}
+                    <span className="text-[12px] font-normal tabular-nums text-muted-foreground">{g.items.length}</span>
+                  </h3>
+                  <ul className="lignes flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">{g.items.map((i) => renderRow(i.contact))}</ul>
+                </section>
+              ))}
+            </div>
           ) : (
-            <ul className="flex flex-col gap-0.5 rounded-[20px] bg-surface p-1.5">{filtered.map(renderRow)}</ul>
+            <ul className="lignes flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">{filtered.map(renderRow)}</ul>
           )}
         </div>
 
         {/* Fiche du contact sélectionné (grand écran) */}
         {showInspector && (
-          <aside aria-label="Fiche du contact" className="sticky top-5 flex h-[calc(100dvh-4.5rem)] flex-col rounded-[22px] bg-surface p-5">
+          <aside aria-label="Fiche du contact" className="sticky top-5 flex h-[calc(100dvh-4.5rem)] flex-col rounded-[24px] bg-surface p-5">
             {inspected ? (
               renderInspector(inspected, false)
             ) : (
@@ -2104,13 +2354,16 @@ export function Contacts() {
         )}
       </div>
 
-      {/* Fiche en feuille : téléphone et tablette */}
+      </>
+      )}
+
+      {/* Fiche en feuille : téléphone, tablette, et depuis la fiche marque */}
       {sheetRow && (
         <Overlay className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" label={sheetRow.brand} onClose={closeSheet}>
           <div
             role="dialog"
             aria-label={`Fiche ${sheetRow.brand}`}
-            className="flex max-h-[88vh] w-full max-w-md flex-col rounded-[22px] bg-surface p-5 shadow-xl"
+            className="flex max-h-[88vh] w-full max-w-md flex-col rounded-[24px] bg-surface p-5 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             {renderInspector(sheetRow, true)}
@@ -2148,7 +2401,7 @@ export function Contacts() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between gap-3">
-              <div className="text-sm font-semibold">Envoyer un email</div>
+              <div className="text-sm font-semibold">Envoyer un mail</div>
               <button
                 type="button"
                 onClick={() => setMailOpen(false)}
@@ -2160,12 +2413,12 @@ export function Contacts() {
 
             <div className="flex flex-col gap-4">
               <div>
-                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Destinataires</div>
+                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground"><TitreChamp>Destinataires</TitreChamp></div>
                 <RecipientPicker value={mailRecipients} onChange={setMailRecipients} contacts={pickContacts} />
               </div>
 
               <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-medium text-muted-foreground">Objet</span>
+                <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Objet</TitreChamp></span>
                 <input
                   value={mailSubject}
                   onChange={(e) => setMailSubject(e.target.value)}
@@ -2175,7 +2428,7 @@ export function Contacts() {
               </label>
 
               <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-medium text-muted-foreground">Message</span>
+                <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Message</TitreChamp></span>
                 <textarea
                   value={mailBody}
                   onChange={(e) => setMailBody(e.target.value)}
@@ -2185,7 +2438,7 @@ export function Contacts() {
               </label>
 
               <div>
-                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Signature</div>
+                <div className="mb-1.5 text-[11px] font-medium text-muted-foreground"><TitreChamp>Signature</TitreChamp></div>
                 <SignaturePicker key={mailSeed} value={mailSig} onChange={setMailSig} />
               </div>
 

@@ -74,7 +74,7 @@ function Avatar({ item }: { item: PanelItem }) {
       </span>
       {/* Genre d'évènement, lisible sans lire la phrase */}
       {item.initials && (
-        <span aria-hidden className={cn("absolute -bottom-0.5 -right-0.5 grid h-[15px] w-[15px] place-items-center rounded-full ring-2 ring-surface", item.tone === "late" || item.tone === "wait" ? TONE_SOLID[item.tone] : "bg-foreground text-background")}>
+        <span aria-hidden className={cn("absolute -bottom-0.5 -right-0.5 grid h-[15px] w-[15px] place-items-center rounded-full ring-2 ring-surface", item.tone === "late" || item.tone === "wait" ? TONE_SOLID[item.tone] : "bg-primary text-primary-foreground")}>
           <Icon className="h-[9px] w-[9px]" />
         </span>
       )}
@@ -145,7 +145,7 @@ function RowMenu({ unread, archived, onRead, onArchive, onDelete }: { unread: bo
     };
   }, [open, place]);
 
-  const entry = "flex w-full items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-left text-[12.5px] text-foreground/85 transition-colors hover:bg-rowhover";
+  const entry = "flex w-full items-center gap-2 rounded-[12px] px-2.5 py-1.5 text-left text-[12.5px] text-foreground/85 transition-colors hover:bg-rowhover";
   const run = (fn: () => void) => (e: React.MouseEvent) => {
     e.stopPropagation();
     fn();
@@ -186,7 +186,7 @@ function RowMenu({ unread, archived, onRead, onArchive, onDelete }: { unread: bo
                   exit={{ opacity: 0, scale: 0.98, y: box.above ? 4 : -4 }}
                   transition={SOFT}
                   style={{ position: "fixed", top: box.top, left: box.left, width: MENU_W }}
-                  className={cn("z-[1300] rounded-[12px] border border-border bg-popover p-1 shadow-xl", box.above ? "origin-bottom-right" : "origin-top-right")}
+                  className={cn("z-[1300] rounded-[16px] border border-border bg-popover p-1 shadow-xl", box.above ? "origin-bottom-right" : "origin-top-right")}
                 >
                   <button type="button" role="menuitem" className={entry} onClick={run(onRead)}>
                     <Check className="h-3.5 w-3.5 text-muted-foreground" />
@@ -242,7 +242,7 @@ function Row({
       }}
       className={cn(
         // Style B (déc. 2026) : lignes à plat dans une seule carte blanche, la non lue garde son point noir.
-        "group/row relative flex w-full cursor-default gap-3 rounded-[16px] px-3 py-3 text-left transition-colors focus-visible:outline-offset-[-2px] hover:bg-rowhover",
+        "group/row relative flex w-full cursor-default gap-3 rounded-[20px] px-3 py-3 text-left transition-colors focus-visible:outline-offset-[-2px] hover:bg-rowhover",
       )}
     >
       <Avatar item={item} />
@@ -264,7 +264,7 @@ function Row({
           </div>
           <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
             <RowMenu unread={!!item.unread} archived={!!item.archived} onRead={onRead} onArchive={onArchive} onDelete={onDelete} />
-            {item.unread ? <span aria-label="Non lue" className="mt-[7px] h-[7px] w-[7px] shrink-0 rounded-full bg-foreground" /> : <span className="h-[7px] w-[7px] shrink-0" />}
+            {item.unread ? <span aria-label="Non lue" className="mt-[7px] h-[7px] w-[7px] shrink-0 rounded-full bg-primary" /> : <span className="h-[7px] w-[7px] shrink-0" />}
           </div>
         </div>
         {/* Une action faite garde sa place dans l'historique */}
@@ -396,7 +396,7 @@ export function NotificationPanel({
       {top}
 
       <div data-notif-list="" style={{ maxHeight }} className="overflow-y-auto overscroll-contain px-3 pb-3 [scrollbar-width:thin]">
-        <div className="flex flex-col gap-0.5 rounded-[22px] bg-surface p-1.5">
+        <div className="lignes flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">
         <AnimatePresence initial={false}>
           {shown.map((item) => (
             <motion.div
@@ -429,7 +429,7 @@ export function NotificationPanel({
 
         {shown.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-            <span className="grid h-10 w-10 place-items-center rounded-[12px] bg-field text-muted-foreground">
+            <span className="grid h-10 w-10 place-items-center rounded-[16px] bg-field text-muted-foreground">
               <Bell className="h-[18px] w-[18px]" />
             </span>
             <p className="m-0 text-[14.5px] font-medium text-foreground">{tab === "archived" ? "Rien d'archivé" : tab === "todo" ? "Rien à traiter" : "Tu es à jour"}</p>

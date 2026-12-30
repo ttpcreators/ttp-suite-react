@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from "react";
 import DOMPurify from "dompurify";
+import { base64EnFichier, telechargerFichier } from "@/lib/fichierNavigateur";
 import { supabase } from "@/lib/supabase";
 import { linkifyHtml } from "@/lib/mailSend";
+import type { PageTokens } from "@/lib/creatorMailPages";
 
 /*
  * Client de la section « Mails » de l'Espace Créateur.
@@ -53,6 +55,10 @@ export type MailMessage = {
   id: string; from: string; fromEmail: string; fromAgency: boolean; to: string; cc: string;
   /** Copie cachée (vue agence, nos envois seulement ; jamais renvoyée à un créateur). */
   bcc?: string;
+  /** Vue agence : la boîte où vit ce message (partnerships@ ou talent@). */
+  boite?: string;
+  /** Vue agence : reçu sans que la boîte soit dans À ni Cc, donc en copie cachée. */
+  enCopieCachee?: boolean;
   ts: number; html: string; text: string; attachments: MailAttachment[];
   /** Vue agence : réponse envoyée sans l'adresse du créateur, il ne la voit pas dans son espace. */
   hiddenFromCreator?: boolean;
@@ -403,15 +409,24 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 
 /**
  * Réponse de la liste. `partial` : des fils n'ont pas pu être lus ; `alias` (adresse principale)
- * et `aliases` (toutes ses adresses) : selon la version du serveur.
+ * et `aliases` (toutes ses adresses) : selon la version du serveur. `nextPageTokens` : la suite à
+ * demander, null quand tout est lu, absent d'une ancienne version (ni suite ni recherche).
  */
-export type MailList = { configured: boolean; threads: MailThreadLite[]; partial?: boolean; alias?: string | null; aliases?: string[] };
+export type MailList = {
+  configured: boolean; threads: MailThreadLite[]; partial?: boolean; alias?: string | null; aliases?: string[];
+  nextPageTokens?: PageTokens | null; q?: string;
+};
 /**
  * `creator` n'est pris en compte par le serveur que pour un compte agence.
  * `fresh` (« Actualiser ») : ignore le cache du serveur (sans effet sur une ancienne version).
+ * `pageTokens` : la suite de la liste ; `q` : chercher dans toute sa boîte.
  */
-export const listMails = (creator?: string, opts: { fresh?: boolean } = {}) =>
-  call<MailList>({ action: "list", creator, fresh: opts.fresh || undefined }).then((r) => ({ ...r, threads: r.threads ?? [] }));
+export const listMails = (creator?: string, opts: { fresh?: boolean; pageTokens?: PageTokens; q?: string } = {}) =>
+  call<MailList>({ action: "list", creator, fresh: opts.fresh || undefined, pageTokens: opts.pageTokens, q: opts.q }).then((r) => {
+    // Ancienne version revenue en ligne : elle rendrait la première page, pas ce qu'on demande.
+    if ((opts.pageTokens && r.nextPageTokens === undefined) || (opts.q !== undefined && r.q === undefined)) throw mailError("", !!creator);
+    return { ...r, threads: r.threads ?? [] };
+  });
 export const getMailThread = (threadId: string, creator?: string) =>
   call<{ thread?: MailThread }>({ action: "thread", threadId, creator }).then((r) => {
     if (!r.thread) throw mailError("", !!creator);
@@ -446,6 +461,14 @@ export const replyToBrand = (threadId: string, text: string) =>
 export const listGmailLabels = () =>
   call<{ labels: { id: string; name: string }[] }>({ action: "labels" }).then((r) => r.labels);
 
+/** La pièce d'un mail en fichier, avec son vrai type (pour l'enregistrer ou la signer). */
+export async function lirePiece(threadId: string, a: MailAttachment, creator?: string): Promise<File> {
+  const r = await call<{ filename: string; mimeType: string; data: string }>({
+    action: "attachment", threadId, messageId: a.messageId, attachmentId: a.attachmentId, creator,
+  });
+  return base64EnFichier(r.data, r.filename || a.filename, r.mimeType || a.mimeType || "application/octet-stream");
+}
+
 export async function downloadAttachment(threadId: string, a: MailAttachment, creator?: string) {
   const r = await call<{ filename: string; mimeType: string; data: string }>({
     action: "attachment", threadId, messageId: a.messageId, attachmentId: a.attachmentId, creator,
@@ -458,14 +481,7 @@ export function saveBase64(data: string, filename: string) {
   const bin = atob(data);
   const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
   // Type forcé en binaire : le fichier est enregistré, jamais interprété par la page.
-  const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename || "piece-jointe";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  telechargerFichier(new File([bytes], filename || "piece-jointe", { type: "application/octet-stream" }));
 }
 
 /** Le mail contient-il un historique cité (réponse précédente recopiée) ? */
@@ -557,3 +573,13 @@ export function mailDocument(html: string, text: string, showQuoted: boolean, op
 
 export const fmtSize = (n: number) =>
   n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} Mo` : `${Math.max(1, Math.round(n / 1024))} Ko`;
+
+/** Le créateur à qui appartient un échange (notification d'un avis ou d'une remarque) ; null si inconnu. */
+export async function creatorOfThread(threadId: string): Promise<string | null> {
+  for (const table of ["creator_mail_threads", "creator_mail_notes"]) {
+    const { data } = await supabase.from(table).select("creator").eq("thread_id", threadId).limit(1);
+    const nom = (data as { creator: string }[] | null)?.[0]?.creator;
+    if (nom) return nom;
+  }
+  return null;
+}

@@ -146,13 +146,13 @@ export function patchEtape(cur: { step: number; status: string | null }, etape: 
 
 /**
  * En-tête d'un mail dont le serveur a lu le brouillon (proposer_action, 28/11) : De, Objet, À,
- * Cc, Cci, tels que le serveur les a écrits dans contexte. Toujours affichés en entier en tête de
+ * Cc, Cci, Signature, tels que le serveur les a écrits dans contexte. Toujours affichés en entier en tête de
  * la carte. Vide pour une autre proposition (le texte d'un agent n'est jamais présenté ainsi).
  */
 export function lignesMail(a: Pick<PropositionLite, "type" | "contexte" | "outil">): string[] {
   const o = a.outil && typeof a.outil === "object" ? (a.outil as { nom?: unknown }) : null;
   if (a.type !== "brouillon_mail" || o?.nom !== "envoyer_brouillon" || !a.contexte) return [];
-  return a.contexte.split(" · ").filter((x) => /^(De|Objet|À|Cc|Cci) : /.test(x));
+  return a.contexte.split(" · ").filter((x) => /^(De|Objet|À|Cc|Cci|Signature) : /.test(x));
 }
 
 /**

@@ -178,8 +178,8 @@ describe("corrections de relecture", () => {
 describe("lignesMail", () => {
   const outil = { nom: "envoyer_brouillon", arguments: { boite: "partnerships", brouillon: "r-1" }, empreinte: "ab" };
   it("l'en-tête lu par le serveur, ligne par ligne", () => {
-    const contexte = "brouillon r-1 · boîte partnerships · De : agence@exemple.test · Objet : Proposition · À : lea@marque.test · Cci : x@exemple.test";
-    expect(lignesMail({ type: "brouillon_mail", contexte, outil })).toEqual(["De : agence@exemple.test", "Objet : Proposition", "À : lea@marque.test", "Cci : x@exemple.test"]);
+    const contexte = "brouillon r-1 · boîte partnerships · De : agence@exemple.test · Objet : Proposition · À : lea@marque.test · Cci : x@exemple.test · Signature : ajoutée";
+    expect(lignesMail({ type: "brouillon_mail", contexte, outil })).toEqual(["De : agence@exemple.test", "Objet : Proposition", "À : lea@marque.test", "Cci : x@exemple.test", "Signature : ajoutée"]);
   });
   it("rien pour une proposition sans brouillon lu par le serveur", () => {
     expect(lignesMail({ type: "brouillon_mail", contexte: "À : faux@exemple.test", outil: null })).toEqual([]);

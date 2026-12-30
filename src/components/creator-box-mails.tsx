@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Inbox, PenLine, RefreshCw, Send, X } from "@/components/icons";
 import { Spin } from "@/components/ui/loader";
 import { toast } from "@/components/ui/toast";
+import { ApercuSignature } from "@/components/mail-signature";
 import { SearchField, mailRowCls, pillCls } from "@/components/mail-shell";
 import { supabase } from "@/lib/supabase";
 import { cn, titleCase } from "@/lib/utils";
@@ -61,6 +62,21 @@ export function CreatorBoxMails({ boxes }: { boxes: CreatorBox[] }) {
   const [sending, setSending] = useState(false);
   const box = boxes.find((b) => b.email === email) ?? boxes[0];
 
+  // La signature Gmail du créateur, montrée sous le texte. null : pas encore lue, ou ancienne
+  // version de la fonction (une phrase dit alors qu'elle est ajoutée).
+  const [signature, setSignature] = useState<{ box: string; html: string } | null>(null);
+  const ecrit = !!compose;
+  useEffect(() => {
+    if (!ecrit || !email || signature?.box === email) return;
+    let vivant = true;
+    void call<{ signature?: string }>({ action: "signature", box: email }).then((r) => {
+      if (vivant && r.ok && typeof r.signature === "string") setSignature({ box: email, html: r.signature });
+    });
+    return () => {
+      vivant = false;
+    };
+  }, [ecrit, email, signature?.box]);
+
   const load = useCallback(async (query = q) => {
     if (!box) return;
     setBusy(true);
@@ -111,7 +127,7 @@ export function CreatorBoxMails({ boxes }: { boxes: CreatorBox[] }) {
           <X className="h-4 w-4" />
         </button>
       </div>
-      <p className="text-[12px] text-muted-foreground">De : {box.email} (sa signature Gmail est ajoutée)</p>
+      <p className="text-[12px] text-muted-foreground">De : {box.email}{signature?.box === box.email ? "" : " (sa signature Gmail est ajoutée)"}</p>
       <input value={compose.to} onChange={(e) => setCompose({ ...compose, to: e.target.value })} placeholder="À"
         className="h-9 rounded-lg border border-border bg-background px-3 text-[13px] outline-none focus:ring-2 focus:ring-ring" />
       {!compose.threadId && (
@@ -120,6 +136,7 @@ export function CreatorBoxMails({ boxes }: { boxes: CreatorBox[] }) {
       )}
       <textarea value={compose.text} onChange={(e) => setCompose({ ...compose, text: e.target.value })} placeholder="Message" rows={12}
         className="min-h-[200px] flex-1 resize-y rounded-lg border border-border bg-background p-3 text-[13px] leading-relaxed outline-none focus:ring-2 focus:ring-ring" />
+      {signature?.box === box.email && <ApercuSignature html={signature.html} />}
       <div className="flex justify-end">
         <button type="button" onClick={() => void send()} disabled={sending || !compose.to.trim() || !compose.text.trim()}
           className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-[13px] font-semibold text-primary-foreground disabled:opacity-50">
@@ -177,7 +194,7 @@ export function CreatorBoxMails({ boxes }: { boxes: CreatorBox[] }) {
           <div className="flex items-center gap-1.5">
             {(["inbox", "sent"] as const).map((f) => (
               <button key={f} type="button" onClick={() => setFolder(f)} aria-pressed={folder === f}
-                className={cn(pillCls, folder === f ? "bg-foreground text-background" : "text-muted-foreground hover:bg-rowhover")}>
+                className={cn(pillCls, folder === f ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-rowhover")}>
                 {f === "inbox" ? "Reçus" : "Envoyés"}
               </button>
             ))}

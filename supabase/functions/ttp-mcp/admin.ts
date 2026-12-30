@@ -25,8 +25,10 @@ import { verifierCachet } from "../_shared/cachet.ts";
 import { normaliserTag } from "../_shared/contactTags.ts";
 import { apresCollabSignee, apresFacturePayee } from "../_shared/collabAutoDb.ts";
 import { gagneeHorsBilan, ligneAvance, ligneProspectSigne } from "../_shared/collabAuto.ts";
+import { apresAccord, prixDeLaCollab } from "./ventes.ts";
 import { listSendAs, parseMailBox, resolveSender, sendDraft, sendMail, type MailBox } from "./gmail.ts";
 import { LIEN_TTL_MS, PROJECT_URL, creatorBoxReady, listCreatorBoxes, normEmail } from "../_shared/creatorBox.ts";
+import { creerLien } from "../_shared/lienCourtDb.ts";
 import { genNonce, signState } from "../_shared/state.ts";
 import { etatConnexion, LIEN_IG_TTL_MS, MESSAGES_RAISON, essaisRates, lireRaison, RAISON_AGENCE, signerLien, urlLien, type EssaiIg } from "../_shared/igConnexion.ts";
 import { loginReady, unifiee } from "../_shared/instagram-login.ts";
@@ -35,7 +37,7 @@ import { PROSPECTION_TOOLS, adressesDe, adressesInvalides, suiviApresEnvoi } fro
 import { verifierKitsDuMail } from "./kitGarde.ts";
 import { bloquant, journaliserEnvoi, verifierAvantEnvoi } from "./envois.ts";
 import { nomAuteur } from "../_shared/auteurEnvoi.ts";
-import { tacheEnDouble, type TacheOuverte } from "../_shared/todoDoublon.ts";
+import { tacheEnDouble, texteDejaLa, type TacheOuverte } from "../_shared/todoDoublon.ts";
 import { CHAMPS_INTERNE, alerteTache, nomsEcrits, phraseAVoir, phraseInterne, tacheAgenceLue, verdictModification } from "../_shared/tacheDiscrete.ts";
 import { nomsDuRoster } from "../_shared/tacheDiscreteDb.ts";
 import { nomDuRoster } from "../_shared/nomRoster.ts";
@@ -43,6 +45,8 @@ import { couper, str } from "../_shared/texteSur.ts";
 import { triggerSync } from "../_shared/google.ts";
 import { lireLignes, problemeTaux, problemeTotalHt } from "../_shared/lignesFacture.ts";
 import { estStatutEmis, numeroDe, passeEmise, prochainNumeroFacture, retourBrouillonInterdit } from "../_shared/factureNumero.ts";
+import { nomTable } from "../_shared/argsAlias.ts";
+import { fichierAlfred } from "../_shared/verrouAgent.ts";
 
 type Json = Record<string, unknown>;
 type Args = Record<string, unknown>;
@@ -132,7 +136,7 @@ async function dateeDuJour(sb: SupabaseClient, id: string): Promise<void> {
 const todayIso = () => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
 function tableOf(a: Args): { table: string } | { error: string } {
-  const table = str(a.table, 40);
+  const table = nomTable(str(a.table, 40));
   return TABLES[table] ? { table } : { error: `Table inconnue « ${table} ». Tables : ${TABLE_ENUM.join(", ")}.` };
 }
 
@@ -168,7 +172,9 @@ const lireDonnees: AdminTool = {
     if (s && rule.search.length) q = q.or(rule.search.map((c) => `${c}.ilike.${JSON.stringify(like(s))}`).join(","));
     for (const [k, v] of Object.entries(obj(a.filtres) ?? {})) {
       if (!/^[a-z_][a-z0-9_]{0,40}$/.test(k)) return fail(`Filtre invalide : ${k}`);
-      q = v === null ? q.is(k, null) : q.eq(k, v as string);
+      // Un début d'id (8 caractères, comme dans les boutons d'Alfred) dans les filtres aussi.
+      const court = k === "id" && keyOf(t.table) === "id" && typeof v === "string" && !estUuid(v) ? plageUuid(v) : null;
+      q = v === null ? q.is(k, null) : court ? q.gte("id", court.de).lte("id", court.a) : q.eq(k, v as string);
     }
     if (t.table === "events" && !obj(a.filtres)?.deleted) q = q.or("deleted.is.null,deleted.eq.false");
     const order = t.table in ORDER ? ORDER[t.table] : "created_at";
@@ -190,7 +196,7 @@ async function copierExclu(sb: SupabaseClient, row: Json | null | undefined): Pr
 
 // Une tâche créée par creer_element suit les règles de creer_tache (tools.ts) : étiquette
 // « Claude · nom » si aucune n'est donnée, visible par le créateur cité sauf visible_createur
-// false (choix de Marc du 24/11/2026), et pas de doublon d'une tâche ouverte. Renvoie le refus, ou null.
+// false (choix de Marc du 24/11/2026), et pas de doublon d'une tâche ouverte. Renvoie le texte « déjà là », ou null.
 async function reglesTache(sb: SupabaseClient, ctx: Ctx, f: Json): Promise<string | null> {
   const texte = (v: unknown) => (typeof v === "string" ? v.trim() : "");
   if (!texte(f.tag)) f.tag = ctx.name ? `Claude · ${ctx.name}` : "Claude";
@@ -200,10 +206,8 @@ async function reglesTache(sb: SupabaseClient, ctx: Ctx, f: Json): Promise<strin
   const lire = (cols: string) => sb.from("todos").select(cols).eq("done", false).limit(500);
   let lu = await lire("id, text, creator, creators, due");
   if (lu.error && /creators/i.test(lu.error.message)) lu = await lire("id, text, creator, due");
-  const double = tacheEnDouble(texte(f.text), noms, (lu.data as unknown as TacheOuverte[] | null) ?? []);
-  return double
-    ? `Une tâche ouverte dit déjà la même chose : « ${double.text} » (id ${double.id}). Mets-la à jour (modifier_element) ou coche-la (cocher_tache) au lieu d'en créer une autre ; si c'est vraiment une autre tâche : creer_tache avec forcer = true.`
-    : null;
+  const double = tacheEnDouble(texte(f.text), noms, (lu.data as unknown as TacheOuverte[] | null) ?? [], await nomsDuRoster(sb).catch(() => []));
+  return double ? texteDejaLa(double, texte(f.due) || null) : null;
 }
 
 /** « zoé fictive » → « Zoé Fictive » (noms des créateurs dans les résultats). */
@@ -232,6 +236,27 @@ function vueTache(r: Json): string {
   return r.source !== "agency" || r.visible_createur === true ? "\nVisible dans l'espace du créateur (titre et détails)." : "\nInterne : le créateur ne la voit pas.";
 }
 
+/**
+ * Un document ne se range que si son fichier est déjà déposé (« node telegram.mjs deposer », dossier
+ * alfred/) : une ligne sans fichier s'ouvrait dans le vide (3 essais refusés le 17 décembre 2026,
+ * après la validation de Marc). Complète le nom et le type. Renvoie le refus, ou null.
+ */
+async function documentDepose(sb: SupabaseClient, f: Json): Promise<string | null> {
+  const path = String(f.path ?? "").trim();
+  if (!fichierAlfred(path)) return "Document non rangé : donne `path`, le chemin d'un fichier que tu viens de déposer (node telegram.mjs deposer, il commence par alfred/). Un autre fichier se range dans l'app.";
+  const i = path.lastIndexOf("/");
+  const nomFichier = path.slice(i + 1);
+  const { data, error } = await sb.storage.from("documents").list(path.slice(0, i), { limit: 100, search: nomFichier });
+  if (error || !(data ?? []).some((x) => x.name === nomFichier)) return `Document non rangé : aucun fichier à ${path}. Dépose-le d'abord (node telegram.mjs deposer).`;
+  const { data: deja } = await sb.from("documents").select("id, name").eq("path", path).limit(1);
+  const d = ((deja as Json[] | null) ?? [])[0];
+  if (d) return `Ce fichier est déjà rangé dans Documents : « ${d.name} » (id ${d.id}).`;
+  f.path = path;
+  if (!String(f.name ?? "").trim()) f.name = nomFichier.replace(/^[0-9a-f]{8}-/, "");
+  if (!["contract", "brief", "stats", "mediakit", "autre"].includes(String(f.type ?? ""))) f.type = "autre";
+  return null;
+}
+
 // ── 2. Créer ────────────────────────────────────────────────────────────────
 const creerElement: AdminTool = {
   name: "creer_element",
@@ -251,15 +276,19 @@ const creerElement: AdminTool = {
     if ("error" in t) return fail(t.error);
     const rule = TABLES[t.table];
     if (rule.noCreate) return fail(t.table === "invoices" ? "Pour une facture : preparer_facture." : `Création impossible ici (${rule.label}) : à faire dans l'app.`);
-    const { ok: fields, refused } = writableFields(t.table, obj(a.champs) ?? {});
+    const { ok: fields, refused } = writableFields(t.table, obj(a.champs) ?? {}, true);
     if (!Object.keys(fields).length) return fail("Aucun champ à enregistrer.");
+    if (t.table === "documents") {
+      const ko = await documentDepose(sb, fields);
+      if (ko) return fail(ko);
+    }
     if (t.table === "events") fields.sync_source = "agence"; // poussé vers Google Agenda
     const refusCreateur = await createurDuRoster(sb, t.table, fields);
     if (refusCreateur) return fail(refusCreateur);
     let discrete: ((id?: string) => string) | null = null;
     if (t.table === "todos") {
-      const refus = await reglesTache(sb, ctx, fields);
-      if (refus) return fail(refus);
+      const dejaLa = await reglesTache(sb, ctx, fields);
+      if (dejaLa) return ok(dejaLa); // la tâche existe : rien à créer, pas une erreur
       discrete = await tacheCreeeDiscrete(sb, fields);
     }
     // Cachet d'une collab : même forme que l'app (« 1 500 € HT », « gifting », « affiliation »,
@@ -278,11 +307,14 @@ const creerElement: AdminTool = {
     const { data, error } = await sb.from(t.table).insert(fields).select("*").single();
     if (error) return fail(`Création refusée : ${error.message}`);
     relancerAgenda(t.table);
-    // Collab créée : le prospect ouvert de la marque passe « Signé » (étapes automatiques).
-    const signe = t.table === "collabs" && (data as Json).status !== "perdue" ? await apresCollabSignee(sb, String((data as Json).id)) : null;
+    // Collab créée : le prospect ouvert de la marque passe « Signé » (étapes automatiques), et la
+    // négociation se ferme au carnet, au prix du cachet (ventes.ts).
+    const accord = t.table === "collabs" && (data as Json).status !== "perdue";
+    const signe = accord ? await apresCollabSignee(sb, String((data as Json).id)) : null;
+    const nego = accord ? await apresAccord(sb, String((data as Json).id)) : "";
     const exclu = t.table === "creators" && "exclu" in fields ? await copierExclu(sb, data as Json) : "";
     const vue = t.table === "todos" ? (discrete ? `\n${discrete(String((data as Json).id ?? "") || undefined)}` : vueTache(data as Json)) : "";
-    return ok(`✓ ${rule.label} créé${refused.length ? ` (champs ignorés : ${refused.join(", ")})` : ""}.${signe ? `\n${ligneProspectSigne(signe.brand)}` : ""}${vue}\n${json(readableRow(data as Json))}${exclu}`);
+    return ok(`✓ ${rule.label} créé${refused.length ? ` (champs ignorés : ${refused.join(", ")})` : ""}.${signe ? `\n${ligneProspectSigne(signe.brand)}` : ""}${nego ? `\n${nego}` : ""}${vue}\n${json(readableRow(data as Json))}${exclu}`);
   },
 };
 
@@ -370,6 +402,12 @@ const modifierElement: AdminTool = {
     if (t.table === "collabs" && after && gagneeHorsBilan((before as Json).status, (after as Json).status, (after as Json).step)) {
       const signe = await apresCollabSignee(sb, id);
       if (signe) auto.push(ligneProspectSigne(signe.brand));
+      const nego = await apresAccord(sb, id);
+      if (nego) auto.push(nego);
+    }
+    if (t.table === "collabs" && after && "cachet" in fields && (before as Json).cachet !== (after as Json).cachet) {
+      const prix = await prixDeLaCollab(sb, id, (after as Json).cachet);
+      if (prix) auto.push(prix);
     }
     const exclu = t.table === "creators" && "exclu" in fields ? await copierExclu(sb, after as Json | null) : "";
     return ok(`✓ ${rule.label} modifié${refused.length ? ` (champs refusés : ${refused.join(", ")})` : ""}.\n${changes.join("\n")}${auto.length ? `\n${auto.join("\n")}` : ""}${exclu}${noteTache}`);
@@ -632,6 +670,66 @@ const addDays = (iso: string, days: number) => {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
+export type DevisEcrit = { quote: Json; items: InvoiceLine[]; neuf: boolean; tot: ReturnType<typeof invoiceTotals> };
+/** Écrit un devis en brouillon (neuf, ou celui de `ref`). Sert à preparer_devis et à ouvrir_deal (deal.ts). */
+export async function enregistrerDevis(sb: SupabaseClient, a: Args): Promise<DevisEcrit | { erreur: string }> {
+  const st = await readAppState(sb);
+  const quotes = Array.isArray(st.quotes) ? (st.quotes as Json[]) : [];
+  const prev = str(a.ref) ? quotes.find((q) => String(q.ref) === str(a.ref)) : undefined;
+  if (str(a.ref) && !prev) return { erreur: `Devis introuvable (${str(a.ref)}).` };
+  const tauxKo = problemeTaux(a);
+  if (tauxKo) return { erreur: tauxKo };
+  if (prev && prev.status !== "brouillon") return { erreur: `Le devis ${prev.ref} n'est plus en brouillon (${prev.status}) : à modifier dans l'app.` };
+  const client = obj(a.client) ?? {};
+  const creator = "createur" in a ? str(a.createur, 120) : String(prev?.creator ?? "");
+  const brand = str(a.marque, 200) || String(prev?.brand ?? "");
+  if (!brand) return { erreur: "Indique la marque." };
+  let commission = typeof a.commission === "number" ? a.commission : typeof prev?.commissionRate === "number" ? (prev.commissionRate as number) : null;
+  if (commission == null && creator) {
+    const { data: c } = await sb.from("creators").select("commission").ilike("name", creator.replace(/[%_\\]/g, (x) => `\\${x}`)).limit(1);
+    const saved = (st.creatorCommission as Record<string, number> | undefined) ?? {};
+    commission = pct(((c as Json[] | null) ?? [])[0]?.commission) ?? saved[creator] ?? null;
+  }
+  commission = commission ?? 20;
+  const lues = Array.isArray(a.lignes) ? lireLignes(a.lignes as unknown[], `l${Date.now().toString(36)}`, (v) => str(v, 300)) : null;
+  if (lues && "error" in lues) return { erreur: lues.error };
+  const items: InvoiceLine[] = lues ? lues.items : ((prev?.items as InvoiceLine[] | undefined) ?? []);
+  if (!items.length) return { erreur: "Ajoute au moins une ligne (libellé et prix HT)." };
+  const banks = (st.invoiceBankAccounts as { id?: string }[] | undefined) ?? [];
+  const issueDate = String(prev?.issueDate ?? "") || todayIso();
+  // Nouveau devis ou nouvelles lignes : total HT positif (un brouillon déjà là garde ses lignes).
+  const totalKo = !prev || lues ? problemeTotalHt(invoiceTotals(items, false, 0, 0).ht) : null;
+  if (totalKo) return { erreur: totalKo };
+  const quote: Json = {
+    ...(prev ?? {}), // devise et taux d'un devis existant : jamais perdus
+    clientName: str(client.nom, 200) || String(prev?.clientName ?? ""),
+    clientEmail: str(client.email, 200) || String(prev?.clientEmail ?? ""),
+    clientAddress: str(client.adresse, 500) || String(prev?.clientAddress ?? ""),
+    clientSiret: str(client.siret, 40) || String(prev?.clientSiret ?? ""),
+    clientVat: str(client.tva, 40) || String(prev?.clientVat ?? ""),
+    tpoRef: String(prev?.tpoRef ?? ""),
+    issueDate,
+    dueDate: str(a.valable_jusqu_au, 10) || String(prev?.dueDate ?? "") || addDays(todayIso(), QUOTE_VALIDITY_DAYS),
+    items,
+    franchise: defaultFranchise(a.franchise, a.tva, prev?.franchise, st.comptaSettings),
+    vatRate: typeof a.tva === "number" ? a.tva : typeof prev?.vatRate === "number" ? prev.vatRate : 20,
+    commissionRate: commission,
+    bankId: String(prev?.bankId ?? "") || banks[0]?.id || "",
+    notes: "notes" in a ? str(a.notes, 2000) : String(prev?.notes ?? ""),
+    id: prev ? String(prev.id) : `q${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`,
+    // Numéro recalculé sur la liste relue à l'instant (comme l'app : pas de doublon).
+    ref: prev ? String(prev.ref) : nextQuoteRef(quotes.map((q) => String(q.ref))),
+    brand,
+    creator,
+    status: "brouillon",
+    createdAt: String(prev?.createdAt ?? "") || todayIso(),
+    ...(str(a.collab_id) ? { collabId: str(a.collab_id) } : prev?.collabId ? { collabId: prev.collabId } : {}),
+  };
+  const { error } = await sb.rpc("app_state_list", { p_key: "quotes", p_upsert: [quote], p_remove: [], p_prepend: true });
+  if (error) return { erreur: `Devis non enregistré : ${error.message}` };
+  return { quote, items, neuf: !prev, tot: invoiceTotals(items, quote.franchise as boolean, quote.vatRate as number, commission) };
+}
+
 const preparerDevis: AdminTool = {
   name: "preparer_devis",
   title: "Préparer un devis",
@@ -653,64 +751,12 @@ const preparerDevis: AdminTool = {
   write: true,
   founder: true,
   run: async (sb, _c, a) => {
-    const st = await readAppState(sb);
-    const quotes = Array.isArray(st.quotes) ? (st.quotes as Json[]) : [];
-    const prev = str(a.ref) ? quotes.find((q) => String(q.ref) === str(a.ref)) : undefined;
-    if (str(a.ref) && !prev) return fail(`Devis introuvable (${str(a.ref)}).`);
-    const tauxKo = problemeTaux(a);
-    if (tauxKo) return fail(tauxKo);
-    if (prev && prev.status !== "brouillon") return fail(`Le devis ${prev.ref} n'est plus en brouillon (${prev.status}) : à modifier dans l'app.`);
-    const client = obj(a.client) ?? {};
-    const creator = "createur" in a ? str(a.createur, 120) : String(prev?.creator ?? "");
-    const brand = str(a.marque, 200) || String(prev?.brand ?? "");
-    if (!brand) return fail("Indique la marque.");
-    let commission = typeof a.commission === "number" ? a.commission : typeof prev?.commissionRate === "number" ? (prev.commissionRate as number) : null;
-    if (commission == null && creator) {
-      const { data: c } = await sb.from("creators").select("commission").ilike("name", creator.replace(/[%_\\]/g, (x) => `\\${x}`)).limit(1);
-      const saved = (st.creatorCommission as Record<string, number> | undefined) ?? {};
-      commission = pct(((c as Json[] | null) ?? [])[0]?.commission) ?? saved[creator] ?? null;
-    }
-    commission = commission ?? 20;
-    const lues = Array.isArray(a.lignes) ? lireLignes(a.lignes as unknown[], `l${Date.now().toString(36)}`, (v) => str(v, 300)) : null;
-    if (lues && "error" in lues) return fail(lues.error);
-    const items: InvoiceLine[] = lues ? lues.items : ((prev?.items as InvoiceLine[] | undefined) ?? []);
-    if (!items.length) return fail("Ajoute au moins une ligne (libellé et prix HT).");
-    const banks = (st.invoiceBankAccounts as { id?: string }[] | undefined) ?? [];
-    const issueDate = String(prev?.issueDate ?? "") || todayIso();
-    // Nouveau devis ou nouvelles lignes : total HT positif (un brouillon déjà là garde ses lignes).
-    const totalKo = !prev || lues ? problemeTotalHt(invoiceTotals(items, false, 0, 0).ht) : null;
-    if (totalKo) return fail(totalKo);
-    const quote: Json = {
-      ...(prev ?? {}), // devise et taux d'un devis existant : jamais perdus
-      clientName: str(client.nom, 200) || String(prev?.clientName ?? ""),
-      clientEmail: str(client.email, 200) || String(prev?.clientEmail ?? ""),
-      clientAddress: str(client.adresse, 500) || String(prev?.clientAddress ?? ""),
-      clientSiret: str(client.siret, 40) || String(prev?.clientSiret ?? ""),
-      clientVat: str(client.tva, 40) || String(prev?.clientVat ?? ""),
-      tpoRef: String(prev?.tpoRef ?? ""),
-      issueDate,
-      dueDate: str(a.valable_jusqu_au, 10) || String(prev?.dueDate ?? "") || addDays(todayIso(), QUOTE_VALIDITY_DAYS),
-      items,
-      franchise: defaultFranchise(a.franchise, a.tva, prev?.franchise, st.comptaSettings),
-      vatRate: typeof a.tva === "number" ? a.tva : typeof prev?.vatRate === "number" ? prev.vatRate : 20,
-      commissionRate: commission,
-      bankId: String(prev?.bankId ?? "") || banks[0]?.id || "",
-      notes: "notes" in a ? str(a.notes, 2000) : String(prev?.notes ?? ""),
-      id: prev ? String(prev.id) : `q${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`,
-      // Numéro recalculé sur la liste relue à l'instant (comme l'app : pas de doublon).
-      ref: prev ? String(prev.ref) : nextQuoteRef(quotes.map((q) => String(q.ref))),
-      brand,
-      creator,
-      status: "brouillon",
-      createdAt: String(prev?.createdAt ?? "") || todayIso(),
-      ...(str(a.collab_id) ? { collabId: str(a.collab_id) } : prev?.collabId ? { collabId: prev.collabId } : {}),
-    };
-    const { error } = await sb.rpc("app_state_list", { p_key: "quotes", p_upsert: [quote], p_remove: [], p_prepend: true });
-    if (error) return fail(`Devis non enregistré : ${error.message}`);
-    const tot = invoiceTotals(items, quote.franchise as boolean, quote.vatRate as number, commission);
+    const d = await enregistrerDevis(sb, a);
+    if ("erreur" in d) return fail(d.erreur);
+    const { quote, items, tot } = d;
     const fmt = (n: number) => euro2(n).replace(/\u202f/g, " ");
     return ok([
-      `✓ Devis ${quote.ref} ${prev ? "mis à jour" : "créé"} (brouillon) : ${invoiceParty(brand, creator)}`,
+      `✓ Devis ${quote.ref} ${d.neuf ? "créé" : "mis à jour"} (brouillon) : ${invoiceParty(String(quote.brand), String(quote.creator))}`,
       ...items.map((l) => `- ${l.label} : ${l.qty} × ${fmt(l.unit)}`),
       `HT ${fmt(tot.ht)} · TVA ${quote.franchise ? "franchise" : `${quote.vatRate} %`} ${fmt(tot.tva)} · TTC ${fmt(tot.ttc)} · valable jusqu'au ${quote.dueDate}`,
       ...[alerteDealMinimum(tot.ht)].filter((x): x is string => !!x),
@@ -724,7 +770,7 @@ const envoyerMail: AdminTool = {
   name: "envoyer_mail",
   title: "Envoyer un mail",
   description:
-    "ENVOIE un mail depuis une boîte de l'agence (partnerships@ ou talent@) ou la boîte connectée d'un créateur (boites_createurs : sa signature Gmail), signature des Réglages Mails ajoutée. Avec `envoyer_en_tant_que` (alias d'une créatrice), le mail part DE cet alias, avec son nom affiché et la signature Gmail de l'alias (pas celle de l'agence). `fil` (id d'un fil, via rechercher_mails) : réponse dans ce fil. Toujours montrer le texte final, les destinataires (À, Cc, Cci), la boîte ET l'adresse d'envoi (« De »), et attendre un « oui » explicite de l'utilisateur avant d'appeler cet outil. Pour préparer sans envoyer : creer_brouillon_mail.",
+    "ENVOIE un mail depuis une boîte de l'agence (partnerships@ ou talent@) ou la boîte connectée d'un créateur (boites_createurs : sa signature Gmail), signature des Réglages Mails ajoutée. Avec `envoyer_en_tant_que` (alias d'un créateur), le mail part DE cet alias, avec son nom affiché et la signature Gmail de l'alias (pas celle de l'agence). `fil` (id d'un fil, via rechercher_mails) : réponse dans ce fil. Toujours montrer le texte final, les destinataires (À, Cc, Cci), la boîte ET l'adresse d'envoi (« De »), et attendre un « oui » explicite de l'utilisateur avant d'appeler cet outil. Pour préparer sans envoyer : creer_brouillon_mail.",
   inputSchema: {
     type: "object",
     properties: {
@@ -921,7 +967,8 @@ const lienBoiteCreateur: AdminTool = {
     if (!creator) return fail(`« ${nom} » n'est pas au roster (nom exact de sa fiche).`);
     const t = await signState({ origin: "lien-boite", nonce: genNonce(), sub: `${email}|${creator}` });
     const jours = Math.round(LIEN_TTL_MS / 86_400_000);
-    return ok(`Lien pour relier ${email} (${creator}), valable ${jours} jours :\n${PROJECT_URL}/functions/v1/creator-box-callback?t=${encodeURIComponent(t)}\nLa personne qui l'ouvre se connecte à Google avec ${email}, passe l'écran « application non validée » (Paramètres avancés, puis Accéder à TTP Creators) et coche les deux autorisations Gmail.`);
+    const lien = await creerLien(sb, { type: "gmail", titre: creator, cible: t, jours, secours: `${PROJECT_URL}/functions/v1/creator-box-callback?t=${encodeURIComponent(t)}` });
+    return ok(`Lien pour relier ${email} (${creator}), valable ${jours} jours :\n${lien}\nLa personne qui l'ouvre se connecte à Google avec ${email}, passe l'écran « application non validée » (Paramètres avancés, puis Accéder à TTP Creators) et coche les deux autorisations Gmail.`);
   },
 };
 
@@ -964,13 +1011,12 @@ const lienConnexionInstagram: AdminTool = {
     const jours = Math.round(LIEN_IG_TTL_MS / 86_400_000);
     return ok([
       `Lien de connexion Instagram de ${c.name}, valable ${jours} jours :`,
-      urlLien(jeton),
+      await creerLien(sb, { type: "instagram", titre: String(c.name), cible: jeton, jours, secours: urlLien(jeton) }),
       `État : ${ligneEtat}`,
       (unifiee()
         ? "Sur son téléphone, le créateur ouvre le lien, se connecte avec Facebook, choisit la page Facebook reliée à son Instagram pro (ou créateur) et accepte tout. Sans page reliée : Instagram › Modifier le profil › Page, ou page Facebook › Paramètres › Comptes liés."
         : "Sur son téléphone, le créateur ouvre le lien, se connecte à Instagram avec son compte pro (ou créateur) et touche « Autoriser ».") +
         " Si ça coince, la page lui dit quoi faire (par exemple : " + MESSAGES_RAISON.pas_pro.texte + ")",
-      "Tant que Meta n'a pas validé l'app (App Review), son compte doit avoir un rôle sur l'app ou être testeur.",
     ].join("\n"));
   },
 };

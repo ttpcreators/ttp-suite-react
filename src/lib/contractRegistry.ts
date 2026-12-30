@@ -13,16 +13,17 @@ import { titleCase } from "@/lib/utils";
  * qu'un document signé existe (la table documents n'a pas de notion de signature).
  */
 
-export type CtType = "marque" | "repr" | "ugc";
+export type CtType = "marque" | "repr" | "ugc" | "apporteur";
 export type ContractStatus = "signed" | "pending" | "changes";
 export type HistKey = "brandContractHistory" | "contractHistory";
 
-export const CT_TYPES: CtType[] = ["marque", "repr", "ugc"];
+export const CT_TYPES: CtType[] = ["marque", "repr", "ugc", "apporteur"];
 
 export const TYPE_META: Record<CtType, { label: string; hint: string; dot: string }> = {
   marque: { label: "Marque × Créateur", hint: "Partenariat commercial entre une marque et un créateur", dot: "bg-primary" },
   repr: { label: "Représentation", hint: "Contrat d'agent entre TTP et un créateur", dot: "bg-signal" },
   ugc: { label: "UGC", hint: "Cession de droits sur des contenus UGC", dot: "bg-info" },
+  apporteur: { label: "Apporteur d'affaires", hint: "Commission pour qui présente des marques à l'agence", dot: "bg-progress" },
 };
 
 export const STATUSES: ContractStatus[] = ["signed", "pending", "changes"];
@@ -71,9 +72,10 @@ export function buildRows(brandHist: unknown, reprHist: unknown): ContractRow[] 
   for (const raw of Array.isArray(brandHist) ? brandHist : []) {
     const e = rec(raw);
     if (!e || typeof e.id !== "string" || typeof e.html !== "string") continue;
-    const type: CtType = e.ctType === "ugc" || e.ctType === "repr" ? e.ctType : "marque";
+    const type: CtType = e.ctType === "ugc" || e.ctType === "repr" || e.ctType === "apporteur" ? e.ctType : "marque";
     const name = str(e.ctName).trim();
-    const known = !!name && name !== "[Créateur]";
+    // L'apporteur d'affaires n'est pas un créateur du roster : son nom s'affiche, sans fiche liée.
+    const known = !!name && name !== "[Créateur]" && type !== "apporteur";
     const key = `b:${e.id}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -83,7 +85,7 @@ export function buildRows(brandHist: unknown, reprHist: unknown): ContractRow[] 
       type,
       brand: str(e.brand).trim(),
       creator: known ? name : null,
-      creatorLabel: known ? titleCase(name) : "Créateur",
+      creatorLabel: known ? titleCase(name) : type === "apporteur" ? name || "Apporteur" : "Créateur",
       ref: str(e.ref),
       ts: Number(e.ts) || 0,
       status: normStatus(e.status),
@@ -117,9 +119,9 @@ export function buildRows(brandHist: unknown, reprHist: unknown): ContractRow[] 
   return rows;
 }
 
-/** « Saucony × Romane » ; la représentation lie l'agence au créateur. */
+/** « Saucony × Romane » ; la représentation et l'apport d'affaires lient l'agence à la personne. */
 export function rowName(r: Pick<ContractRow, "type" | "brand" | "creatorLabel">): string {
-  const left = r.type === "repr" ? "TTP Creators" : r.brand || "Marque";
+  const left = r.type === "repr" || r.type === "apporteur" ? "TTP Creators" : r.brand || "Marque";
   return `${left} × ${r.creatorLabel}`;
 }
 

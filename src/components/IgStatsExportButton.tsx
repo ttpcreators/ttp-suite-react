@@ -18,20 +18,12 @@ import { buildIgStatsDoc, igStatsHtml, type IgStatsPost } from "@/lib/igStatsExp
 import { htmlToPdfAttachment } from "@/lib/htmlPdf";
 import { printHtml } from "@/lib/printPdf";
 import { envFichierNavigateur, partagerFichier, peutPartagerFichier } from "@/lib/partage";
+import { base64EnFichier, pointeurTactile, telechargerFichier } from "@/lib/fichierNavigateur";
 import type { IgCreator } from "@/lib/instagram";
 import { useT } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 
 const btn =
-  "flex min-h-9 items-center gap-1.5 rounded-full border border-border px-3 text-[11px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-50";
-
-function coarsePointer(): boolean {
-  try {
-    return typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-  } catch {
-    return false;
-  }
-}
+  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[12px] border border-input bg-surface px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-50";
 
 /** Image d'un post en data URL (le PDF ne lit pas les images d'une autre origine). null si elle ne charge pas. */
 async function thumbDataUrl(path: string): Promise<string | null> {
@@ -57,24 +49,6 @@ async function thumbDataUrl(path: string): Promise<string | null> {
   }
 }
 
-function base64ToFile(b64: string, name: string, type: string): File {
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new File([bytes], name, { type });
-}
-
-function download(file: File) {
-  const url = URL.createObjectURL(file);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = file.name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30000);
-}
-
 export function IgStatsExportButton({ name, ig, big }: { name: string; ig: IgCreator | null | undefined; /** Espace créateur : gros bouton. */ big?: boolean }) {
   const t = useT();
   const cls = big ? "flex h-11 items-center gap-2 rounded-full bg-foreground px-5 text-[15px] font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-50" : btn;
@@ -96,11 +70,11 @@ export function IgStatsExportButton({ name, ig, big }: { name: string; ig: IgCre
     const html = igStatsHtml(doc, (p: IgStatsPost) => thumbs.get(p.id) ?? null);
     try {
       const att = await htmlToPdfAttachment(html);
-      const file = base64ToFile(att.contentBase64, att.filename, att.mimeType);
-      if (coarsePointer() && peutPartagerFichier(file, envFichierNavigateur())) {
+      const file = base64EnFichier(att.contentBase64, att.filename, att.mimeType);
+      if (pointeurTactile() && peutPartagerFichier(file, envFichierNavigateur())) {
         setReady(file);
       } else {
-        download(file);
+        telechargerFichier(file);
         toast(t("PDF téléchargé ✓"));
       }
     } catch {
@@ -116,19 +90,19 @@ export function IgStatsExportButton({ name, ig, big }: { name: string; ig: IgCre
   const partager = (file: File) => {
     void partagerFichier(file, doc.fileTitle, envFichierNavigateur()).then((r) => {
       if (r === "echec") {
-        download(file);
+        telechargerFichier(file);
         toast(t("PDF téléchargé ✓"));
       }
     });
   };
 
   return (
-    <div className={cn("flex flex-wrap items-center gap-2", !big && "mt-3")}>
+    <div className={big ? "flex flex-wrap items-center gap-2" : "contents"}>
       <button
         type="button"
         onClick={exporter}
         disabled={busy}
-        title={t("Document de preuve pour une marque : chiffres clés, audience et meilleurs posts (statistiques privées données par Meta)")}
+        title={t("Un PDF de tes chiffres, à montrer aux marques")}
         className={cls}
       >
         {busy ? <Spin size={14} /> : <FileDown className={big ? "h-4 w-4" : "h-3.5 w-3.5"} />} {big ? t("Exporter mes stats en PDF") : t("Exporter les stats")}
@@ -138,7 +112,7 @@ export function IgStatsExportButton({ name, ig, big }: { name: string; ig: IgCre
           <button type="button" onClick={() => partager(ready)} className={btn}>
             <Share className="h-3.5 w-3.5" /> {t("Partager")}
           </button>
-          <button type="button" onClick={() => download(ready)} className={btn}>
+          <button type="button" onClick={() => telechargerFichier(ready)} className={btn}>
             <Download className="h-3.5 w-3.5" /> {t("Télécharger")}
           </button>
         </>

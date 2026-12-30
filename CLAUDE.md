@@ -34,6 +34,13 @@ deux espaces, choisis à la connexion par `profiles.role` :
   Chaque créateur ne voit que ses données (RLS). En français ou en anglais selon
   `creators.lang`.
 
+- **Espace freelance** (`role = 'freelance'`, `src/views/FreelanceSpace.tsx`, 20/12) : un
+  talent manager externe suit les créateurs qu'un fondateur lui confie (Paramètres ›
+  Freelances). Aucun accès direct aux tables (politique restrictive `sans_freelance` sur
+  chacune) : tout passe par les fonctions SQL `fl_*`, sans montant ; ses messages et mails
+  sont des brouillons validés par un fondateur ; journal `freelance_journal`. Test local des
+  droits : `scripts/rls-freelance/lancer.sh`.
+
 Repo frère : le **site vitrine** `websitettpcreators` (ttpcreators.pro). Il héberge aussi les
 media kits publics (`/mediakit/<slug>/`), lus depuis la vue Supabase `public_mediakit`. Les
 deux repos partagent le **même projet Supabase**.
@@ -41,7 +48,7 @@ deux repos partagent le **même projet Supabase**.
 ## Stack
 
 React 19 + Vite + TypeScript strict, Tailwind v4 + briques shadcn/Radix
-(`src/components/ui/`), motion, recharts. Supabase : Postgres + RLS, Auth, Storage, Edge
+(`src/components/ui/`), motion. Graphiques : `carte-courbe.tsx`, sans bibliothèque. Supabase : Postgres + RLS, Auth, Storage, Edge
 Functions Deno (`supabase/functions/`). Icônes : **toujours** `@/components/icons` (voir
 Conventions). Vues = `src/views/`, coque = `src/App.tsx`, logique = `src/lib/`.
 
@@ -52,6 +59,10 @@ npm install
 npm run dev
 npm run build   # PORTE DE QUALITÉ : oxlint && vitest run && tsc -b && vite build
 ```
+
+Tests : les fichiers « purs » tournent sans isolement (rapide). Un test qui remplace un module
+ou un objet global (`vi.mock`, `vi.spyOn`, `globalThis`…) est isolé tout seul ; un test qui
+compte sur un module neuf sans rien remplacer porte `// @isole` en tête (voir `vite.config.ts`).
 
 **Toujours faire passer `npm run build` avant de commit.** Pas de commit d'un code qui ne
 compile pas ou d'une tâche à moitié faite. La session en ligne de Gianni ne peut pas le lancer :
@@ -69,7 +80,8 @@ pour elle, le contrôle « build » de la PR fait foi (voir « Travailler à deu
   - par GitHub : « Déploiement des fonctions » (`.github/workflows/deploy-fonctions.yml`), lancé
     exprès en nommant les fonctions (onglet Actions › Run workflow, ou par une session). Il part
     seulement de `main`, refuse un nom inconnu, prend 12 fonctions au plus, lit `verify_jwt` dans
-    `supabase/config.toml` et a besoin du secret GitHub `SUPABASE_ACCESS_TOKEN` ;
+    `supabase/config.toml` et a besoin du secret GitHub `SUPABASE_ACCESS_TOKEN`. Si le dépôt
+    devient privé, seul le compte propriétaire peut le lancer (`docs/depot-prive.md`) ;
   - à la main, par Marc : `supabase functions deploy <noms> --project-ref zizvggziggswhrbuyhuo`
     (`ttp-mcp` : ajouter `--no-verify-jwt`).
 - **SQL** : dans le SQL Editor de Supabase par Marc, ou par une session (connecteur Supabase)
@@ -129,7 +141,9 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   (`is_agency() or <col> = my_creator()`). **Jamais** de branche `creator is null` en
   écriture.
 - Inscription publique **désactivée** : les comptes se créent via la fonction `create-access`
-  (fondateurs).
+  (fondateurs), ou, pour un créateur du roster seulement, par l'outil `creer_espace_createur` du
+  connecteur (Alfred compris, sans carte, demande de Marc du 26 décembre 2026) : adresse lue dans
+  la fiche, jamais un compte existant changé, jamais un mot de passe rendu.
 - `handle_new_user` ne fait **jamais** confiance au `creator_name` envoyé par le client.
 - Le trigger `creators_guard` empêche un créateur d'écrire les colonnes sensibles de sa fiche et
   les tarifs de son media kit (`hideRates`, `rates`, `ratesNote`, `ratesNoteEn`). Le déclencheur
@@ -145,6 +159,18 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   « Tâche : … » (`events.interne`, déclencheur `events_interne_auto`). Toute nouvelle lecture
   côté créateur applique la même règle : RLS en base, `visiblePourCreateur`
   (`src/lib/todoVisibility.ts`) dans l'app.
+- **Nouvelle table** : son fichier daté écrit aussi ses droits (`grant` ou `revoke` pour
+  `authenticated`, `grant all` pour `service_role`) et la règle `sans_freelance`. Modèle :
+  `sql/2026-12-29-signatures.sql` ; `src/lib/setupSql.test.ts` le vérifie. Un projet Supabase
+  neuf ne les donne plus d'office. Dans `SETUP.sql`, elle se place au-dessus du bloc
+  « DROITS DE L'API », qui reste le dernier.
+- **Freelances** (20/12) : toute NOUVELLE table doit recevoir la politique restrictive
+  `sans_freelance` (dans `SETUP.sql`, le bloc de `sql/2026-12-20-acces-freelance.sql` la pose sur
+  les tables créées avant lui) ; une donnée à montrer à un freelance passe par une fonction
+  `fl_*` qui vérifie ses créateurs et ne rend aucune colonne d'argent. Une garde qui bride les
+  créateurs (« pas agence ») laisse passer un freelance (`is_freelance()`), sinon ses fonctions
+  `fl_*` écrivent comme un créateur. Le test `scripts/rls-freelance/lancer.sh` (base locale)
+  vérifie tout cela, appels HTTP compris : à relancer après tout changement de droits.
 - **Storage** : bucket `avatars` limité aux photos (pas de SVG) et à 25 Mo ; bucket `documents`
   limité à 25 Mo par fichier. Pages publiques plafonnées : `rdv` (table `rdv_journal` : 10
   réservations par heure, 2 par jour et par adresse) et `site-lead` (30 demandes par heure).
@@ -188,13 +214,20 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   `src/lib/i18n.test.ts` vérifie que chaque traduction garde les mêmes `{variables}`. Tout
   nouveau texte de l'espace créateur passe par `t()` et reçoit sa traduction.
 - **Icônes** : toujours importées depuis `@/components/icons`, jamais depuis `lucide-react`.
-  `src/components/icons/index.ts` réexporte lucide et remplace les icônes courantes (Mail,
-  Receipt, Users…) par les icônes TTP de `src/components/icons/ttp-icons.tsx` : un export
-  nommé l'emporte sur `export *`. Une nouvelle icône métier se dessine dans `ttp-icons.tsx`.
+  Un seul style partout, app et site (Marc, 29 déc. 2026) : au trait fin et arrondi, comme dans les
+  apps d'Apple. Dans l'app iPhone, ce sont les vrais symboles d'Apple (SF Symbols), dessinés par iOS
+  au lancement (`src/components/icons/symbolesApple.ts`) ; leur licence interdit de les mettre sur le
+  site ou dans le dépôt. Ailleurs, le dessin libre le plus proche (Ionicons, Fluent, Phosphor, licence
+  MIT) dans `src/components/icons/ttp-icons.tsx`, exporté par `index.ts` sous les noms de lucide. Le
+  test `icons.test.ts` refuse une icône venue d'ailleurs, sans symbole Apple, ou un symbole qu'Apple
+  réserve à ses produits. Ajouter une icône : voir l'en-tête de `ttp-icons.tsx`.
 - **Couleurs** : jetons uniquement, définis dans `src/index.css` (seul endroit des couleurs,
   tailles, rayons). Accent : `--accent` (bleu par défaut, `--primary` et `--ring` le
   relisent). Thèmes par `data-theme` sur `<html>` : `clair`, `verre`, `noir` (`auto` choisit
-  clair ou noir ; logique dans `src/lib/accent.ts`).
+  clair ou noir ; logique dans `src/lib/accent.ts`). Côté agence, chacun peut remplacer le bleu
+  par sa couleur (Paramètres › Apparence, gardée sur l'appareil ; `src/lib/couleurPrincipale.ts`
+  l'ajuste pour qu'elle reste lisible) : ne jamais écrire un bleu en dur. Un texte ou un lien de
+  cette couleur prend `text-primary`, un fond `bg-primary` avec `text-primary-foreground`.
 - **Sobriété** : gris par défaut, pas de pastel ni d'icônes multicolores. La couleur dit
   seulement une action ou un état, via les jetons `--st-*` et `src/lib/statusTone.ts` (un sens
   par couleur) :
@@ -212,7 +245,7 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
 - **Une phrase d'aide par page** (`src/lib/viewHints.ts`, `TAB_HINTS` côté créateur), en mots
   simples, derrière le « ? » à côté du titre (`PageFrame`), jamais affichée en permanence.
 - **Règles d'écriture de l'interface** (Marc, 2026-10-22), à respecter partout :
-  - un bouton : un verbe, deux mots maximum (« Écrire », « Copier l'email ») ; une même
+  - un bouton : un verbe, deux mots maximum (« Écrire », « Copier le mail ») ; une même
     action porte le même nom partout ; seul le style (plein ou gris) dit si c'est urgent ;
   - un titre de ligne : 45 caractères maximum, ce qui dépasse va dans le détail ;
   - les métadonnées sous un titre : trois éléments maximum, séparés par « · » ;
@@ -234,6 +267,13 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
     On ne confirme avant que ce qui est définitif ;
   - jamais `window.confirm` : `askConfirm` (`src/components/ui/action-menu.tsx`), feuille du bas
     sur téléphone, avec un bouton qui dit l'action exacte (« Supprimer la liste », pas « OK »).
+- **Des textes courts, écrits par une personne** (Marc, 29 déc. 2026) : une idée par phrase, des mots
+  que tout le monde comprend, rien de technique (ni « SQL », ni « quota », ni « push »). Si l'écran se
+  comprend sans la phrase, elle s'enlève.
+- **L'anglais** (Marc, 29 déc. 2026) : tout ce que voit un créateur ou une marque existe en anglais,
+  page de connexion, réservation d'une visio (`/rdv/?l=en`), pages de vente et pages de retour
+  comprises. Avant la connexion, la langue vient du dernier espace ouvert, sinon de l'appareil
+  (`langueAppareil`, `src/lib/i18n.tsx`). `i18n.test.ts` refuse un `t("…")` sans traduction.
 
 ## Conventions de code
 
@@ -299,7 +339,11 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
     page Agents (`ttp-mcp/verrou.ts`, règles `_shared/verrouAgent.ts`), par le valideur de la
     connexion s'il y en a un (`mcp_grants.valideur`). Chaque proposition garde son compte et sa
     connexion (`agent.actions.cree_par`, `grant_id`), affichés dans la page Agents. Un nouvel
-    outil qui envoie ou agit sans retour possible s'ajoute à `besoinValidation`. Actif pour Alfred,
+    outil qui envoie ou agit sans retour possible s'ajoute à `besoinValidation`. Depuis le
+    26 décembre 2026, ce qui se corrige dans l'app est libre pour l'agent (cachet d'une collab non
+    facturée, étapes 1 à 8, droits, note de mémoire sourcée, chiffre de media kit relevé par l'app :
+    `libreSi`, `LIBRES_SELON_APPEL`) ; ce qui sort de l'agence, l'argent, une facture neuve, les
+    accès, les réglages, les leçons et les suppressions gardent la validation. Actif pour Alfred,
     et obligatoire depuis le 1er décembre 2026 : sans son connecteur, `alfred.sh` ne démarre pas.
   - Pour un membre, un mail n'est jamais envoyé : brouillon seulement. Les fondateurs ont
     en plus des outils qui envoient vraiment (`envoyer_mail`, `envoyer_brouillon`,
@@ -337,14 +381,16 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
     `lire`, `agir`, `sur_oui` ou `interdits` (plus `valides_app`, les actions validées dans
     l'app, à garder égale à `OUTILS_A_VALIDER` de `_shared/verrouAgent.ts`). Quand Marc n'a pas
     écrit, seuls `lire` et `agir` sont ouverts, plus une partie de `sur_oui` selon le passage
-    (délégation, envoi validé dans la page Agents, revue du 1er du mois) : un outil absent des
+    (délégation, envoi validé dans la page Agents) : un outil absent des
     listes lui est refusé. Quand Marc écrit, tous les outils sont ouverts. Le test
     `agents/alfred/tests/outils.test.ts` (contrôle « build ») exige que chaque outil soit
     classé : voir `docs/RECETTES.md`, recette 5.
-  - Ses consignes : un tronc, `agents/alfred/CLAUDE.md`, qui doit rester sous 40 000 caractères
+  - Ses consignes : un tronc, `agents/alfred/CLAUDE.md`, qui doit rester sous 37 000 caractères
     (test `agents/alfred/tests/consignes.test.ts`, contrôle « build »), et des fiches par sujet
     (`agents/alfred/fiches/`). Un nouveau savoir va dans la fiche du sujet, jamais dans le tronc,
-    déjà presque plein.
+    déjà presque plein. Il lit une section à la fois (`node fiche.mjs "<titre>"`), et `alfred.sh`
+    lui colle d'office les règles de son passage (`PASSAGES` dans `agents/alfred/fiche.mjs`) :
+    une règle qui doit servir à chaque passage s'ajoute là, jamais en double dans le tronc.
 - **« Rédiger avec Claude » / « Résumer avec Claude »** : aucune clé API, on passe par
   l'abonnement Claude et le connecteur.
   1. L'app ouvre claude.ai avec la demande écrite.
@@ -359,6 +405,12 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   `src/lib/deepLink.ts`. Réception et affichage dans `public/sw.js` ; abonnement côté app
   dans `src/lib/push.ts`. Sur iPhone, le push ne marche que dans l'app installée sur l'écran
   d'accueil.
+- **Mail du soir** (Marc, 29 déc. 2026) : une notification à un créateur qui n'atteint aucun
+  appareil est gardée, puis réunie avec les autres dans un seul mail à 18 h
+  (`_shared/mailDuSoir*.ts`, envoyé par `gmail-poll`). Tout nouvel envoi `sendTo(sb, { creator })`
+  y entre tout seul : donner son `genre`, ou `secours: false` si ce n'est pas une nouveauté (un
+  rappel). Seul rappel du mail : un contenu à rendre demain, en tête et dans l'objet, calculé à
+  18 h pour qui n'a aucun appareil. Jamais de montant ni de tâche interne dans ce mail.
 - **Deux boîtes Gmail** (`supabase/functions/_shared/gmailBox.ts`) :
   - partnerships@ passe par la connexion Google OAuth de l'app ;
   - talent@ passe par un compte de service (délégation de domaine).
@@ -383,7 +435,9 @@ Tous les PDF de l'app partagent UNE identité, celle des media kits du site (dir
   - `CONTRACT_CSS` pour les contrats.
   - `pdfFileTitle` pour le nom de fichier.
 - Polices Instrument Serif et Sans dans `public/fonts/`.
-- Impression via `printHtml` (`src/lib/printPdf.ts`), qui attend polices et images.
+- Impression via `printHtml` (`src/lib/printPdf.ts`), qui attend polices et images. Dans l'app
+  iPhone, le même document devient un vrai PDF (`ios/App/App/TTPPdf.swift`). À l'écran, un document
+  s'affiche avec `FeuilleA4` (`src/components/ui/feuille-a4.tsx`), jamais dans un iframe nu.
 - Vrai fichier PDF (pièce jointe, « Envoyer au client » de Facturation) : `htmlToPdfAttachment`
   (`src/lib/htmlPdf.ts`). Le même HTML est mis en page par le navigateur, puis jsPDF (chargé à
   la demande) écrit le fichier avec les polices `.ttf` de `public/fonts/` (à garder identiques
@@ -479,8 +533,8 @@ Depuis le 24 novembre 2026, Marc et Gianni (son associé) développent l'app tou
     lancé à la main (`ig-sourcing`) ;
   - YouTube, 10 000 unités par jour (`yt_quota`).
 - **Traductions** : changer un texte français fait perdre sa traduction anglaise (la clé ne
-  correspond plus). Aucun test ne le voit : mettre à jour la clé dans `src/lib/i18n/` en même
-  temps.
+  correspond plus). `i18n.test.ts` le signale pour un `t("…")` écrit en dur, pas pour un texte
+  choisi par une variable : mettre à jour la clé dans `src/lib/i18n/` en même temps.
 - **Ids partagés avec le site** : les thèmes et l'adresse des media kits
   (`src/lib/mediakitThemes.ts`, `src/lib/mediakitSlug.ts`) doivent rester identiques au site
   vitrine.
@@ -490,6 +544,6 @@ Depuis le 24 novembre 2026, Marc et Gianni (son associé) développent l'app tou
   - `supabase/PUSH_SETUP.sql` contient un ancien cron, remplacé par
     `sql/06-crons-resume-matin-semaine.sql` ;
   - ne jamais relancer l'ancien « schéma maître » côté Supabase : utiliser `SETUP.sql` ;
-  - `sql/2026-10-19-connecteur-claude.sql` n'est pas encore foldé dans `SETUP.sql` : le
-    fichier daté fait foi.
+  - un fichier daté oublié dans `SETUP.sql` fait échouer le contrôle « build »
+    (`src/lib/setupSql.test.ts`) : relancer `SETUP.sql` déferait ce qui y manque.
 - **DNS** : ne jamais toucher aux enregistrements mail (MX, SPF, DMARC) du domaine.

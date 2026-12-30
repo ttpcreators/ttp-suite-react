@@ -123,10 +123,35 @@ export function handleIg(v: unknown): string {
 }
 
 /**
+ * Pages vues au retour d'une connexion par Facebook (/me/accounts) : combien la personne en a
+ * partagé, et combien ont un compte Instagram pro relié. Noté dans le message de l'essai
+ * (`notePages`) pour que l'agence sache quoi dire (relevé le 22/12/2026 : 3 essais
+ * « sans_compte » sans savoir s'il manquait la page ou le lien page ↔ Instagram).
+ */
+export function comptePages(reponse: unknown): { pages: number; avecIg: number } {
+  const data = (reponse as { data?: unknown } | null)?.data;
+  if (!Array.isArray(data)) return { pages: 0, avecIg: 0 };
+  const avecIg = (data as { instagram_business_account?: { id?: unknown } }[]).filter((p) => typeof p?.instagram_business_account?.id === "string" && !!p.instagram_business_account.id).length;
+  return { pages: data.length, avecIg };
+}
+export const notePages = (p: { pages: number; avecIg: number }): string => `pages vues : ${p.pages}, avec Instagram : ${p.avecIg}`;
+
+/** Ce qui manque, d'après la note `notePages` du message de l'essai ; null si la note est absente. */
+export function precisionSansCompte(message: string | null | undefined): string | null {
+  const m = /pages vues : (\d+), avec Instagram : (\d+)/.exec(String(message ?? ""));
+  if (!m) return null;
+  const pages = Number(m[1]);
+  if (pages === 0) return "aucune page Facebook partagée : il n'a pas de page, ou il ne l'a pas cochée sur l'écran de Meta";
+  if (Number(m[2]) === 0) return `${pages} page${pages > 1 ? "s" : ""} Facebook partagée${pages > 1 ? "s" : ""}, mais aucune reliée à son Instagram pro : il relie son Instagram à sa page (Instagram › Modifier le profil › Page)`;
+  return null;
+}
+
+/**
  * Ce que l'agence doit faire, selon la raison (push aux fondateurs, carte Instagram de la
  * fiche, tâche « Aider … »). `handle` : le @ connu du créateur, sinon « son compte ».
+ * `message` : message de l'essai (précise « sans_compte » grâce à `notePages`).
  */
-export function actionAgence(raison: Raison, handle?: string | null): string {
+export function actionAgence(raison: Raison, handle?: string | null, message?: string | null): string {
   const h = handleIg(handle);
   const qui = h ? `@${h}` : "son compte";
   // Connexion par Facebook : le rôle se donne au compte FACEBOOK de la personne (pas à son @).
@@ -134,8 +159,13 @@ export function actionAgence(raison: Raison, handle?: string | null): string {
   switch (raison) {
     case "refus":
       return `s'il a vu une erreur au lieu du bouton « Autoriser » : ${testeur} ; sinon, renvoie le lien et dis-lui de tout accepter`;
-    case "sans_compte":
-      return `vérifie avec lui : Instagram professionnel, relié à une page Facebook (Instagram › Modifier le profil › Page), cette page choisie et son compte coché pendant la connexion ; s'il n'a pas de rôle sur l'app, ${testeur}`;
+    case "sans_compte": {
+      // Accès avancé validé par Meta le 20/12/2026 : plus de testeur à ajouter ici.
+      const precis = precisionSansCompte(message);
+      return precis
+        ? `${qui} : ${precis} ; puis renvoie-lui le lien et dis-lui de cocher cette page et son compte Instagram`
+        : `vérifie avec ${qui} : Instagram professionnel, relié à une page Facebook (Instagram › Modifier le profil › Page), cette page choisie et son compte coché pendant la connexion`;
+    }
     case "pas_pro":
       return "dis-lui de passer en compte professionnel (Créateur), puis renvoie le lien";
     case "pas_autorise":
@@ -191,6 +221,43 @@ export function etatConnexion(
   }
   if (x.dernier && !x.dernier.ok) return { etat: "echec", joursRestants: null };
   return { etat: "jamais", joursRestants: null };
+}
+
+const jourParis = (iso: string): string => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "?" : d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+};
+
+export type CompteRelie = { username: string | null; connected_at: string | null; expires_at: string | null };
+
+/**
+ * creators.ig.link d'après ig_accounts, seule source sûre. ig-sync réécrit creators.ig en entier : une fiche
+ * lue avant la connexion et écrite après effaçait le lien, et la fiche disait « pas connecté » alors que le
+ * compte était relié (constaté le 21/12/2026 sur les deux comptes reliés le 26/11).
+ */
+export function lienDuCompte(prev: unknown, compte: CompteRelie | null): Record<string, unknown> | null {
+  if (!compte) return null;
+  const avant = prev && typeof prev === "object" && !Array.isArray(prev) ? (prev as Record<string, unknown>) : {};
+  return { ...avant, username: compte.username ?? avant.username ?? null, at: compte.connected_at ?? avant.at ?? null, expires: compte.expires_at };
+}
+
+/**
+ * L'état de la connexion en une ligne, pour fiche_createur : lu sans créer de lien. Un compte relié dont Meta
+ * refuse les statistiques (« (#10) » : jeton d'avant l'accès avancé du 20/12/2026) est à reconnecter aussi.
+ * `dernier` : le dernier essai noté (ig_connexions) ; raté, la ligne dit pourquoi et quoi faire.
+ */
+export function ligneConnexionIg(ig: Record<string, unknown> | null | undefined, now = Date.now(), dernier: EssaiIg | null = null): string {
+  const link = (ig?.link && typeof ig.link === "object" ? ig.link : null) as { expires?: string | null } | null;
+  const { etat, joursRestants } = etatConnexion({ link, jetonInvalide: ig?.insightsWhy === "jeton" }, now);
+  if (etat === "expire") return "Connexion Instagram : expirée, à reconnecter avec un lien neuf";
+  if (etat === "bientot_expire") return `Connexion Instagram : expire dans ${joursRestants} j, à reconnecter avec un lien neuf`;
+  if (etat !== "connecte") {
+    if (!dernier || dernier.ok) return "Connexion Instagram : pas connecté";
+    const raison = lireRaison(dernier.raison);
+    return `Connexion Instagram : pas connecté, dernier essai raté le ${jourParis(dernier.at)} : ${RAISON_AGENCE[raison]}. À faire : ${actionAgence(raison, null, dernier.message)}`;
+  }
+  if (ig?.insightsWhy) return "Connexion Instagram : reliée, mais Meta refuse les statistiques, à reconnecter avec un lien neuf";
+  return "Connexion Instagram : connecté";
 }
 
 /** Essais ratés depuis la dernière réussite (liste du plus récent au plus ancien). */

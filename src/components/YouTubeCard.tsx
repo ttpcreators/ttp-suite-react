@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Spin } from "@/components/ui/loader";
-import { ExternalLink, Eye, Link2, RefreshCw, Unlink } from "@/components/icons";
+import { ExternalLink, Link2, RefreshCw, Unlink } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
 import { fmtCompact } from "@/lib/timeSeries";
-import { PlatformIcon } from "@/components/ui/platform-icon";
+import { BTN_RESEAU, BTN_RESEAU_DISCRET, CARTE_RESEAU, NOTE_RESEAU, PIED_RESEAU, PRECISION_RESEAU, TitreReseau, Tuile, Tuiles, VignetteVideo } from "@/components/carte-reseau";
 import { fmtAgo, fmtEr, fmtPerWeek, followersDelta } from "@/lib/instagram";
 import { fmtDuration, ytConnect, ytDisconnect, ytRefresh, ytWhyText, type YtCreator } from "@/lib/youtube";
 
@@ -62,30 +62,24 @@ export function YouTubeCard({ creatorId, name, yt, onChange, className }: {
   const net = a?.subsGained != null ? a.subsGained - (a.subsLost ?? 0) : null;
   const shortsShare = a?.byType && a.views ? Math.round(((a.byType.SHORTS ?? a.byType.shorts ?? 0) / a.views) * 100) : null;
   const aud = yt?.audience;
-  const cell = (label: string, value: string, sub?: string) => (
-    <div className="min-w-0 rounded-xl bg-panel px-3 py-2.5">
-      <div className="text-[11px] font-medium text-muted-foreground">{label}</div>
-      <div className="mt-0.5 truncate text-[16px] font-bold tabular-nums text-foreground">{value}</div>
-      {sub && <div className="truncate text-[10px] text-faint">{sub}</div>}
-    </div>
-  );
+  const cell = (label: string, value: string, sub?: string) => <Tuile key={label} label={label} value={value} sub={sub} />;
 
   return (
-    <div className={cn("rounded-2xl border border-border bg-surface p-5", className)}>
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-[14px] font-semibold text-foreground">
-          <PlatformIcon platform="youtube" className="h-4 w-4 shrink-0 text-muted-foreground" /> YouTube du jour
-        </div>
-        {linked && (
-          <button type="button" onClick={refresh} disabled={!!busy} title="Redemander les chiffres à YouTube" className="flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50">
+    <section className={cn(CARTE_RESEAU, className)}>
+      <TitreReseau
+        platform="youtube"
+        action={linked && (
+          <button type="button" onClick={refresh} disabled={!!busy} title="Redemander les chiffres à YouTube" className={BTN_RESEAU_DISCRET}>
             {busy === "sync" ? <Spin size={14} /> : <RefreshCw className="h-3.5 w-3.5" />} Actualiser
           </button>
         )}
-      </div>
+      >
+        YouTube du jour
+      </TitreReseau>
 
       {linked && yt?.ok ? (
         <>
-          <div className="grid grid-cols-2 gap-2">
+          <Tuiles>
             {cell("Abonnés", yt.subscribers != null ? fmtCompact(yt.subscribers) : "masqués", delta ? `${delta > 0 ? "+" : "−"}${fmtCompact(Math.abs(delta))} en 30 j` : net != null ? `${net >= 0 ? "+" : "−"}${fmtCompact(Math.abs(net))} sur 30 j (Studio)` : undefined)}
             {cell("Vues moyennes", yt.avgViews != null ? fmtCompact(yt.avgViews) : yt.avgShortViews != null ? fmtCompact(yt.avgShortViews) : "—", yt.avgViews != null ? "par vidéo (hors Shorts)" : "par Short")}
             {yt.avgViews != null && yt.avgShortViews != null && cell("Vues moyennes Shorts", fmtCompact(yt.avgShortViews), "par Short")}
@@ -94,11 +88,11 @@ export function YouTubeCard({ creatorId, name, yt, onChange, className }: {
             {a?.minutes != null && cell("Heures regardées", fmtCompact(Math.round(a.minutes / 60)), "30 j")}
             {a?.avgDuration != null && cell("Durée moyenne regardée", fmtDuration(a.avgDuration), a.avgPct != null ? `${Math.round(a.avgPct)} % de la vidéo` : undefined)}
             {cell("Rythme", fmtPerWeek(yt.perWeek), yt.videos != null ? `${fmtCompact(yt.videos)} vidéos en tout` : undefined)}
-          </div>
+          </Tuiles>
 
           {aud && (aud.gender || aud.age?.length || aud.countries?.length) ? (
-            <div className="mt-3 rounded-xl bg-panel px-3 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
-              <div className="mb-1 font-medium text-foreground">Audience (90 j)</div>
+            <div className="mt-2 rounded-[12px] bg-field px-3 py-2.5 text-[13px] leading-relaxed text-muted-foreground">
+              <div className="mb-0.5 font-medium text-foreground">Audience (90 j)</div>
               {aud.gender && <div>Femmes {pct(aud.gender.female)} · Hommes {pct(aud.gender.male)}</div>}
               {!!aud.age?.length && <div>Âge : {aud.age.filter((x) => x.pct >= 1).map((x) => `${x.k.replace(/-$/, "+")}\u00a0ans\u00a0${pct(x.pct)}`).join(" · ")}</div>}
               {!!aud.countries?.length && <div>Pays : {aud.countries.slice(0, 4).map((x) => `${countryName(x.k)}\u00a0${pct(x.pct)}`).join(" · ")}</div>}
@@ -106,55 +100,49 @@ export function YouTubeCard({ creatorId, name, yt, onChange, className }: {
           ) : null}
 
           {!!yt.recent?.length && (
-            <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
+            <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
               {yt.recent.slice(0, 8).map((v) => (
-                <a key={v.id} href={v.url} target="_blank" rel="noreferrer" title={v.title} className={cn("relative shrink-0 overflow-hidden rounded-lg bg-panel", v.short ? "h-[92px] w-[52px]" : "h-[92px] w-[120px]")}>
-                  {v.cover && <img src={v.cover} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover" />}
-                  {v.paid && <span className="absolute left-1 top-1 rounded bg-black/70 px-1 text-[9px] font-semibold text-white">Sponso</span>}
-                  <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-0.5 bg-gradient-to-t from-black/75 to-transparent pb-1 pt-3 text-[10px] font-semibold text-white">
-                    <Eye className="h-2.5 w-2.5" />{v.views != null ? fmtCompact(v.views) : "—"}
-                  </span>
-                </a>
+                <VignetteVideo key={v.id} url={v.url} title={v.title} cover={v.cover} views={v.views != null ? fmtCompact(v.views) : "—"} paid={v.paid} className={v.short ? "w-[64px]" : "w-[136px]"} />
               ))}
             </div>
           )}
-          <div className="mt-2 text-[10px] text-faint">
+          <div className={cn("mt-2.5", PRECISION_RESEAU)}>
             Donné par YouTube {fmtAgo(yt.ok)}{yt.handle ? ` · @${yt.handle}` : yt.title ? ` · ${yt.title}` : ""}{yt.why ? ` · dernier essai : ${ytWhyText(yt.why)}` : ""}
           </div>
         </>
       ) : linked ? (
-        <div className="rounded-xl border border-dashed border-border px-3 py-3 text-[12px] text-muted-foreground">
+        <div className={NOTE_RESEAU}>
           {yt?.why ? `Pas de chiffres : ${ytWhyText(yt.why)}.` : "Ses chiffres arrivent dans quelques instants (ou touche « Actualiser »)."}
         </div>
       ) : yt?.why === "jeton" ? (
-        <div className="rounded-xl border border-dashed border-border px-3 py-3 text-[12px] leading-snug text-muted-foreground">
+        <div className={NOTE_RESEAU}>
           L'accès à sa chaîne a été retiré ou a expiré : ses données YouTube ont été effacées. Il doit reconnecter sa chaîne.
         </div>
       ) : (
-        <div className="rounded-xl border border-dashed border-border px-3 py-3 text-[12px] leading-snug text-muted-foreground">
+        <div className={NOTE_RESEAU}>
           En connectant sa chaîne, le créateur nous donne ses stats YouTube Studio (lecture seule) : vues sur 30 jours, heures regardées, abonnés gagnés, âge, sexe et pays de son audience, et les vues de chacune de ses vidéos (collabs comprises).
         </div>
       )}
 
-      <div className="mt-4 border-t border-border pt-3">
+      <div className={PIED_RESEAU}>
         {linked ? (
           <div className="flex items-center justify-between gap-2">
-            <span className="flex min-w-0 items-center gap-1.5 text-[12px] font-medium text-signaltext">
-              <Link2 className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">Chaîne connectée{yt?.link?.title ? ` (${yt.link.title})` : ""}</span>
+            <span className="flex min-w-0 items-start gap-1.5 text-[13px] font-medium leading-snug text-signaltext">
+              <Link2 className="mt-px h-4 w-4 shrink-0" /> <span className="min-w-0 [overflow-wrap:anywhere]">Chaîne connectée{yt?.link?.title ? ` (${yt.link.title})` : ""}</span>
             </span>
-            <button type="button" onClick={disconnect} disabled={!!busy} className="flex shrink-0 items-center gap-1 text-[11px] text-faint transition-colors hover:text-dangertext disabled:opacity-50">
-              <Unlink className="h-3 w-3" /> Déconnecter
+            <button type="button" onClick={disconnect} disabled={!!busy} className={cn(BTN_RESEAU_DISCRET, "-mr-2.5 hover:text-dangertext")}>
+              <Unlink className="h-3.5 w-3.5" /> Déconnecter
             </button>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] leading-snug text-muted-foreground">Il connecte sa chaîne depuis son espace (« Envoyer mes stats »), ou ici avec lui.</span>
-            <button type="button" onClick={connect} disabled={!!busy} className="flex shrink-0 items-center gap-1.5 rounded-full border border-border px-2.5 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:bg-rowhover disabled:opacity-50">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
+            <span className="min-w-0 flex-1 basis-[240px] text-[13px] leading-snug text-muted-foreground">Il connecte sa chaîne depuis son espace (« Envoyer mes stats »), ou ici avec lui.</span>
+            <button type="button" onClick={connect} disabled={!!busy} className={BTN_RESEAU}>
               {busy === "link" ? <Spin size={14} /> : <ExternalLink className="h-3.5 w-3.5" />} Connecter
             </button>
           </div>
         )}
       </div>
-    </div>
+    </section>
   );
 }

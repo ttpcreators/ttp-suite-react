@@ -39,7 +39,7 @@ function Sparkline({ values, color }: { values: number[]; color: string }) {
  * Carte statistique premium : libellé + grande valeur, variation % colorée
  * (optionnelle — uniquement quand une vraie évolution existe) et sparkline
  * (optionnelle). Style B : cellule sans cadre, à poser dans une carte blanche
- * (`rounded-[22px] bg-surface`), grand chiffre fin.
+ * (`rounded-[24px] bg-surface`), grand chiffre fin.
  */
 export function StatCard({
   label,

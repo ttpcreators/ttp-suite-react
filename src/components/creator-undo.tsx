@@ -81,14 +81,13 @@ export function UndoBar() {
         <div
           key={i.id}
           role="status"
-          className="pointer-events-auto flex w-full max-w-[420px] animate-[ttp-toast-in_.2s_ease-out] items-center gap-3 rounded-full bg-foreground py-1.5 pl-5 pr-1.5 text-background shadow-lg"
+          className="pointer-events-auto flex w-full max-w-[440px] animate-[ttp-toast-in_.2s_ease-out] items-center gap-3 rounded-[16px] border border-input bg-popover py-1.5 pl-4 pr-1.5 text-foreground shadow-[var(--shadow-float)]"
         >
           <span className="min-w-0 flex-1 truncate text-[15px]">{i.label}</span>
           <button
             type="button"
             onClick={() => cancel(i.id)}
-            className="h-11 shrink-0 rounded-full px-4 text-[15px] font-semibold text-primary-foreground transition-transform duration-200 ease-out active:scale-95"
-            style={{ background: "var(--primary)" }}
+            className="h-11 shrink-0 rounded-[12px] px-4 text-[15px] font-medium text-primary transition-colors duration-200 ease-out hover:bg-field active:scale-95"
           >
             {t("Annuler")}
           </button>

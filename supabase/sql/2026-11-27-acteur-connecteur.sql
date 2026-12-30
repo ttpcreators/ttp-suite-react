@@ -28,7 +28,7 @@
 -- comporte pas comme prévu (rien n'est alors gardé si le script part en une fois) ; puis
 -- la requête à la fin. Attendu : true · true · true · true · false
 -- Relançable sans risque (create or replace, aucune donnée touchée).
--- Pas encore dans SETUP.sql (à replier après la réécriture de SETUP.sql en cours).
+-- Replié dans SETUP.sql le 2026-12-29.
 -- Après ce SQL, ne plus relancer 2026-10-23-notifications-nouveautes.sql : il remettrait
 -- l'ancienne activity_actor sans aucune erreur (son en-tête le dit).
 -- ============================================================================

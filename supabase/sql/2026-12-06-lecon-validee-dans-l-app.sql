@@ -20,8 +20,8 @@
 -- Sinon : confirmee = false, comme avant. Écriture depuis l'app (session d'un fondateur) :
 -- confirmée d'office, comme avant. Seule une session change la confirmation ensuite.
 --
--- Pas encore reporté dans SETUP.sql : comme 2026-11-28-verrou-agents (colonnes cree_par,
--- grant_id et confirmee de agent.lecons), le fichier daté fait foi.
+-- Replié dans SETUP.sql le 2026-12-29, avec 2026-11-28-verrou-agents (colonnes cree_par,
+-- grant_id et confirmee de agent.lecons).
 -- ============================================================================
 
 create or replace function agent.lecon_origine() returns trigger

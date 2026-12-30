@@ -15,7 +15,7 @@ const titres = textes.flatMap((t) => [...t.matchAll(/^## (.+)$/gm)].map((m) => m
 
 describe("Alfred : le tronc et les fiches", () => {
   it("le tronc reste court (lu à chaque message de Marc)", () => {
-    expect(tronc.length).toBeLessThan(40_000);
+    expect(tronc.length).toBeLessThan(37_000);
   });
 
   it("chaque fiche est dans l'index du tronc, et chaque fiche de l'index existe", () => {
@@ -39,6 +39,11 @@ describe("Alfred : le tronc et les fiches", () => {
 
   it("aucune section en double", () => {
     expect(new Set(titres).size).toBe(titres.length);
+  });
+
+  it("avant un call : les échanges lus d'abord, puis des questions sourcées", () => {
+    const f = readFileSync(join(ici, "fiches", "organisation.md"), "utf8").split("## La fiche avant chaque rendez vous")[1].split("\n## ")[0];
+    for (const mot of ["rechercher_mails", "whatsapp.mjs", "etat/appels/", "Tes questions", "etat/calls.md", "etat/rdv-prepares.txt"]) expect(f).toContain(mot);
   });
 
   it("pas de tiret long dans les consignes", () => {

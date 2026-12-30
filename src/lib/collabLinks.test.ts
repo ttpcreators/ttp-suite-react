@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoTaskFor, cachetAmount, cachetCurrency, collabChoices, collabIdMissing, collabLabel, concernsCreator, guessCollabId, hasAutoTask, linkGroups, mentionsBrand, type CollabLite } from "./collabLinks";
+import { autoTaskFor, cachetAmount, cachetCurrency, collabChoices, collabIdMissing, collabLabel, concernsCreator, guessCollabId, hasAutoTask, linkGroups, mentionsBrand, type CollabLite, cachetText } from "./collabLinks";
 import { parseAmountStrict } from "./money";
 import { dealKind } from "./dealKind";
 import { ecrireCachet } from "../../supabase/functions/_shared/cachet.ts";
@@ -133,5 +133,15 @@ describe("cachet saisi dans l'app (forme de _shared/cachet.ts)", () => {
     const gift = ecrireCachet({ montant: null, devise: "EUR", affiliation: false, gifting: true });
     expect(dealKind(gift)).toBe("gifting");
     expect(cachetAmount(gift)).toBe(0);
+  });
+});
+
+describe("cachet à l'écran", () => {
+  it("un montant seul devient « 1 500 € », un texte libre reste tel quel", () => {
+    expect(cachetText("1500")).toBe("1\u202f500 €");
+    expect(cachetText("1 500 €")).toBe(cachetText("1500"));
+    expect(cachetText("500 € + produits")).toBe("500 € + produits");
+    expect(cachetText("300 USD")).toBe("300 USD");
+    expect(cachetText(null)).toBe("");
   });
 });

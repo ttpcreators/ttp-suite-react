@@ -1,12 +1,11 @@
 import { askConfirm } from "@/components/ui/action-menu";
 import { useStickyState } from "@/lib/useStickyState";
-import { lazyImport } from "@/lib/appUpdate";
-import { useEffect, useRef, useState, lazy, Suspense } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Activity, Check, Save, Pencil, X, Calculator, Gauge, History } from "@/components/icons";
 import { TickMeter } from "@/components/ui/dash";
 import { supabase } from "@/lib/supabase";
 
-const GlassStatChart = lazy(lazyImport(() => import("@/components/ui/glass-stat-chart")));
+import CarteCourbe from "@/components/ui/carte-courbe";
 import { useCreators, invalidateCreators } from "@/lib/useCreators";
 import { dbUpdate } from "@/lib/db";
 import { useAppState, listAppStateKey, getAppState, invalidateAppState } from "@/lib/appState";
@@ -17,7 +16,9 @@ import { isMainPlatform, type PlatformKey } from "@/lib/platform";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { cn, titleCase } from "@/lib/utils";
+import { fmtDayAny } from "@/lib/dates";
 import { Overlay } from "@/components/mobile/ios-sheet";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /**
  * Calculateur de taux d'engagement — la formule ET les métriques DIFFÈRENT selon
@@ -397,7 +398,7 @@ export function Engagement() {
       .sort((a, b) => (a[0] < b[0] ? -1 : 1))
       .map(([key, r]) => {
         const [y, mo] = key.split("-").map(Number);
-        const label = new Date(y, mo - 1, 1).toLocaleDateString("fr-FR", { month: "short" }).replace(".", "");
+        const label = new Date(y, mo - 1, 1).toLocaleDateString("fr-FR", { month: "short", year: "numeric" });
         return { label, value: Math.round((r.sum / r.n) * 100) / 100 };
       });
   })();
@@ -406,7 +407,7 @@ export function Engagement() {
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
       {/* Saisie (panneau façon Aperçu) */}
-      <section className="rounded-[22px] bg-surface p-5 xl:col-span-7">
+      <section className="rounded-[24px] bg-surface p-5 xl:col-span-7">
       <div className="mb-4 flex items-center gap-2 text-[14px] font-semibold text-foreground">
         <Calculator className="h-4 w-4 text-muted-foreground" /> Calculer un taux
       </div>
@@ -509,7 +510,7 @@ export function Engagement() {
       </section>
 
       {/* Résultat (panneau façon Aperçu) */}
-      <section className="flex flex-col rounded-[22px] bg-surface p-5 xl:col-span-5">
+      <section className="flex flex-col rounded-[24px] bg-surface p-5 xl:col-span-5">
         <div className="mb-4 flex items-center gap-2 text-[14px] font-semibold text-foreground">
           <Gauge className="h-4 w-4 text-muted-foreground" /> Résultat
         </div>
@@ -603,24 +604,14 @@ export function Engagement() {
       </section>
       </div>
 
-      {/* Tendance du taux d'engagement moyen (glass) */}
+      {/* Le taux moyen des mesures, mois par mois */}
       {erTrend.length >= 2 && (
-        <Suspense fallback={<div className="h-[300px] animate-pulse rounded-2xl bg-panel/50" />}>
-          <GlassStatChart
-            title="Taux d'engagement moyen"
-            subtitle="Moyenne de tes mesures, par mois"
-            points={erTrend}
-            format={(n) => `${n.toFixed(2).replace(".", ",")} %`}
-            color="var(--foreground)"
-            height={180}
-            compareLabel="vs mois préc."
-          />
-        </Suspense>
+        <CarteCourbe titre="Taux d'engagement moyen" aide="La moyenne de toutes tes mesures du mois." points={erTrend} format={(n) => `${n.toFixed(2).replace(".", ",")} %`} ecartFormat={(n) => `${n.toFixed(2).replace(".", ",")} pt`} />
       )}
 
       {/* Historique des mesures */}
       {history.length > 0 && (
-        <div className="rounded-[22px] bg-surface p-5">
+        <div className="rounded-[24px] bg-surface p-5">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <div className="flex items-center gap-2 text-[14px] font-semibold text-foreground">
               <History className="h-4 w-4 text-muted-foreground" />
@@ -650,15 +641,23 @@ export function Engagement() {
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
                       <span className="truncate text-[13px] font-semibold text-foreground">{h.creator}</span>
-                      <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{h.platformLabel}</span>
+                      <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground max-sm:hidden">{h.platformLabel}</span>
                     </span>
                     <span className="mt-0.5 block truncate text-[10px] text-faint">
-                      <span className="font-semibold text-muted-foreground">Mesure du {h.date}</span> · {h.detail}
+                      <span className="sm:hidden">
+                        {h.platformLabel} · {fmtDayAny(h.date)}
+                      </span>
+                      <span className="max-sm:hidden">
+                        <span className="font-semibold text-muted-foreground">Mesure du {fmtDayAny(h.date)}</span> · {h.detail}
+                      </span>
                     </span>
                   </span>
-                  <span className="shrink-0 text-[13px] font-semibold tabular-nums text-foreground">{h.er}</span>
-                  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[9px] font-semibold", h.verdict === "Moyen" ? "bg-muted text-muted-foreground" : "bg-signalsoft text-signaltext")}>
-                    {h.verdict}
+                  {/* Téléphone : le taux au-dessus de l'avis, pour que le nom du créateur tienne en entier. */}
+                  <span className="flex shrink-0 items-center gap-2.5 max-sm:flex-col max-sm:items-end max-sm:gap-0.5">
+                    <span className="text-[13px] font-semibold tabular-nums text-foreground">{h.er}</span>
+                    <span className={cn("rounded-full px-2 py-0.5 text-[9px] font-semibold", h.verdict === "Moyen" ? "bg-muted text-muted-foreground" : "bg-signalsoft text-signaltext")}>
+                      {h.verdict}
+                    </span>
                   </span>
                 </button>
                 <button
@@ -735,7 +734,7 @@ function DetailModal({
   const isMoyen = entry.verdict === "Moyen";
   return (
     <Overlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClose={onClose}>
-      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-[22px] bg-surface p-5">
+      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-[24px] bg-surface p-5">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -806,7 +805,7 @@ function NumField({
 }) {
   return (
     <label className={cn("flex flex-col gap-1.5", className)}>
-      <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
+      <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>{label}</TitreChamp></span>
       <input
         type="number"
         inputMode="numeric"

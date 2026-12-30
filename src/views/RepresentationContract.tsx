@@ -1,9 +1,10 @@
+import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Copy, Check, FileText, FileDown, Eye, X, Save, Maximize2, Link2, PenLine, Trash2 } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { cn, titleCase } from "@/lib/utils";
 import { useCreators } from "@/lib/useCreators";
-import { printHtml } from "@/lib/printPdf";
+import { aideImpression, printHtml } from "@/lib/printPdf";
 import { useAppState, mergeAppStateDiff, listAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { TextField, SelectField, TextAreaField } from "@/components/ui/form";
 import { ConfirmDialog } from "@/components/ui/action-menu";
@@ -16,13 +17,16 @@ import {
   rcDefaultConfig,
   representationText,
   representationHTML,
+  buildRepresentation,
+  RC_REGLAGES_KEY,
 } from "@/lib/representationContract";
+import { copieReglages, txtKey, useContractSettings } from "@/lib/contractModeles";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { fmtDay, todayISO } from "@/lib/dates";
-import { viewableUrl } from "@/lib/openLater";
+import { lienPartage } from "@/lib/lienPartage";
 import { dbTrash } from "@/lib/trash";
 import { CONTRACT_DRAFTS_KEY, lireBrouillons, type ContractDraft } from "../../supabase/functions/_shared/contractDraft.ts";
-import { CasesBar, ContractDocument, FoldSection, HistoryPanel, PanelSection, SettingsPanel, SwitchRow, docBtn, docIconBtn, docPrimaryBtn } from "@/components/contracts/contract-ui";
+import { ArticleAdjuster, CasesBar, ContractDocument, FoldSection, HistoryPanel, PanelSection, SettingsPanel, SwitchRow, docBtn, docIconBtn, docPrimaryBtn } from "@/components/contracts/contract-ui";
 
 type Cfg = Record<string, string>;
 type SavedCase = { id: string; name: string; config: Cfg };
@@ -48,8 +52,8 @@ export type ContractHist = {
 let _uid = 0;
 const uid = () => `rc${Date.now().toString(36)}${(_uid += 1)}`;
 
-const primaryBtn = "rounded-lg bg-primary px-4 py-2 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90";
-const ghostBtn = "rounded-lg border border-border bg-surface px-4 py-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground";
+const primaryBtn = "rounded-lg bg-primary px-4 py-2 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90";
+const ghostBtn = "rounded-lg border border-border bg-surface px-4 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground";
 
 /** "16/09/2002" ou "2002-09-16" → "2002-09-16" (ou "" si non reconnu). */
 function toISO(s: string | null | undefined): string {
@@ -64,10 +68,10 @@ const defaultConfig = (variant: string): Cfg => rcDefaultConfig(variant);
 
 function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   return (
-    <Overlay className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-sm sm:p-6" onClose={onClose}>
-      <div className={cn("my-2 w-full rounded-2xl border border-border bg-card shadow-2xl", wide ? "max-w-3xl" : "max-w-lg")} onClick={(e) => e.stopPropagation()}>
+    <Overlay className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:p-6" onClose={onClose}>
+      <div className={cn("my-2 w-full rounded-2xl border border-border bg-card shadow-lg", wide ? "max-w-3xl" : "max-w-lg")} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3.5">
-          <div className="text-sm font-semibold text-foreground">{title}</div>
+          <div className="text-sm font-medium text-foreground">{title}</div>
           <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground"><X className="h-4 w-4" /></button>
         </div>
         <div className="max-h-[72vh] overflow-y-auto px-5 py-4">{children}</div>
@@ -225,15 +229,18 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
   }, [ctName, cfgLoaded]);
 
   const set = (k: string, v: string) => setConfig((c) => ({ ...c, [k]: v }));
+  // Contrats › Modèles : fiche de l'agence et textes communs (un contrat enregistré en garde une copie).
+  const { effectifs, agence } = useContractSettings();
+  const htmlOf = (c: Cfg) => representationHTML(c, effectifs);
   const changeVariant = (variant: string) => setConfig((c) => ({ ...c, ...RC_VARIANTS.find((x) => x.key === variant)?.defaults, variante: variant }));
 
   const variantMeta = RC_VARIANTS.find((x) => x.key === config.variante) ?? RC_VARIANTS[0];
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(representationText(config));
+      await navigator.clipboard.writeText(representationText(config, effectifs));
       setCopied(true);
-      toast("Contrat copié ✓");
+      toast("Contrat copié");
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
       toast("Copie impossible");
@@ -241,8 +248,8 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
   };
   const downloadPDF = () => {
     // Ouvre la boîte d'impression → « Enregistrer au format PDF » (vrai PDF, texte net).
-    printHtml(representationHTML(config));
-    toast("Dans la fenêtre : choisis « Enregistrer au format PDF »");
+    printHtml(htmlOf(config));
+    aideImpression();
   };
 
   // Relecture fraîche avant merge : ne pas écraser les cas d'autres créateurs.
@@ -268,7 +275,7 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
       return;
     }
     const name = caseName.trim() || "Cas";
-    const cs: SavedCase = { id: uid(), name, config };
+    const cs: SavedCase = { id: uid(), name, config: Object.fromEntries(Object.entries(config).filter(([k]) => k !== RC_REGLAGES_KEY)) };
     let existed = false;
     const ok = await mutateConfigs((fresh) => {
       const list = fresh[ctName] ?? [];
@@ -277,7 +284,7 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
       const nextList = idx >= 0 ? list.map((c, i) => (i === idx ? { ...cs, id: c.id } : c)) : [...list, cs];
       return { ...fresh, [ctName]: nextList };
     });
-    if (ok) toast(existed ? `Modèle « ${name} » mis à jour ✓` : `Modèle « ${name} » enregistré ✓`);
+    if (ok) toast(existed ? `Modèle « ${name} » mis à jour` : `Modèle « ${name} » enregistré`);
   };
   const loadCase = (cs: SavedCase) => {
     setConfig({ ...defaultConfig(cs.config.variante || "exclusif"), ...cs.config });
@@ -302,7 +309,9 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
     savingRef.current = true;
     setSaving(true);
     try {
-      const html = representationHTML(config);
+      // Copie des modèles gardée dans le contrat : il se réimprime tel qu'il a été fait.
+      const saved: Cfg = { ...config, [RC_REGLAGES_KEY]: copieReglages(effectifs, "repr", agence) };
+      const html = representationHTML(saved);
       const title = `Contrat de représentation · ${config.talentNom.trim()}`;
       const slug = (config.talentNom.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40) || "talent").replace(/^-|-$/g, "");
       const path = `contracts/${slug}-${Date.now()}.html`;
@@ -331,7 +340,7 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
         creator,
         title,
         variante: config.variante,
-        config,
+        config: saved,
         createdAt: new Date().toISOString(),
         path,
         status: "pending",
@@ -377,7 +386,7 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
       toast(
         creator
           ? `Contrat enregistré et visible dans le portail du créateur${deadlineOk ? " · échéance suivie" : ""}`
-          : `Contrat enregistré ✓${deadlineOk ? " · échéance suivie" : ""}`,
+          : `Contrat enregistré${deadlineOk ? " · échéance suivie" : ""}`,
       );
     } finally {
       savingRef.current = false;
@@ -395,17 +404,16 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
     toast("Contrat chargé : modifie-le puis enregistre-le à nouveau");
   };
   const shareContract = async (e: ContractHist) => {
-    const { data, error } = await supabase.storage.from("documents").createSignedUrl(e.path, 60 * 60 * 24 * 7);
-    if (error || !data?.signedUrl) {
+    const url = await lienPartage(e.path, e.title);
+    if (!url) {
       toast("Lien indisponible, réessaie");
       return;
     }
-    const url = viewableUrl(data.signedUrl);
     // Après un await, iOS refuse souvent le presse-papiers : repli partage natif puis affichage du lien
     try {
       if (!navigator.clipboard) throw new Error("no clipboard");
       await navigator.clipboard.writeText(url);
-      toast("Lien du contrat copié ✓ (valable 7 jours)");
+      toast("Lien du contrat copié (valable 7 jours)");
       return;
     } catch { /* repli ci-dessous */ }
     if (navigator.share) {
@@ -507,7 +515,19 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
     return `${on} sur ${bools.length} activé${on > 1 ? "s" : ""}`;
   };
   const [variantName, ...variantRest] = variantMeta.label.split(/\s+—\s+/);
-  const html = representationHTML(config);
+  const html = htmlOf(config);
+  // « Ajuster les textes » : chaque article tel qu'il s'imprime, et sans ajustement pour ce contrat.
+  const sansAjustements = Object.fromEntries(Object.entries(config).filter(([k]) => !k.startsWith("txt:")));
+  const built = buildRepresentation(config, effectifs);
+  const base = buildRepresentation(sansAjustements, effectifs);
+  const adjustable = [
+    { id: "preambule", title: "Préambule", body: built.preambule, base: base.preambule },
+    ...built.articles.filter((a) => a.id && a.id !== "conditions_particulieres").map((a) => ({ id: a.id as string, title: a.title, body: a.body, base: base.articles.find((b) => b.id === a.id)?.body ?? a.body })),
+  ].map((a) => {
+    // Ajusté : on montre le texte tapé tel quel (le curseur ne saute pas pendant la frappe).
+    const own = config[txtKey(a.id)] ?? "";
+    return { ...a, body: own.trim() ? own : a.body, adjusted: !!own.trim(), modele: !own.trim() && (a.id.startsWith("+") || !!effectifs.textes.repr?.[a.id]) };
+  });
 
   return (
     <div ref={rootRef} className="scroll-mt-4">
@@ -526,9 +546,9 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
                     role="radio"
                     aria-checked={on}
                     onClick={() => changeVariant(v.key)}
-                    className={cn("rounded-xl border px-3.5 py-3 text-left transition-colors", on ? "border-foreground bg-foreground text-background" : "border-border text-foreground hover:bg-rowhover")}
+                    className={cn("rounded-xl border px-3.5 py-3 text-left transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground hover:bg-rowhover")}
                   >
-                    <span className="block text-[13px] font-semibold">{name}</span>
+                    <span className="block text-[13px] font-medium">{name}</span>
                     {rest.length > 0 && <span className={cn("mt-0.5 block text-[12px]", on ? "text-background/70" : "text-muted-foreground")}>{rest.join(" · ")}</span>}
                   </button>
                 );
@@ -574,6 +594,13 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
               </FoldSection>
             );
           })}
+
+          <ArticleAdjuster
+            articles={adjustable}
+            open={!!openGroups.__textes}
+            onToggle={() => setOpenGroups((o) => ({ ...o, __textes: !o.__textes }))}
+            onChange={(id, text) => set(txtKey(id), text)}
+          />
         </SettingsPanel>
 
         {/* ── Document (le vrai PDF, en direct) ── */}
@@ -609,7 +636,7 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
             <div key={e.id} className="flex flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-rowhover/50 sm:px-5">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><FileText className="h-4 w-4" /></span>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[13px] font-semibold text-foreground">{e.title}</div>
+                <div className="truncate text-[13px] font-medium text-foreground">{e.title}</div>
                 <div className="truncate text-[12px] text-muted-foreground">
                   {e.creator ? titleCase(e.creator) : "Externe"} · {fmtDay(e.createdAt)}
                 </div>
@@ -642,7 +669,7 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
             </button>
           </>
         }>
-          <iframe title="Contrat de représentation" srcDoc={preview} sandbox="allow-same-origin" className="h-[70vh] w-full rounded-lg border border-border bg-white" />
+          <FeuilleA4 title="Contrat de représentation" html={preview} className="h-[70vh] rounded-lg border border-border" />
         </Modal>
       )}
       {pendingDel && (

@@ -1,3 +1,7 @@
+import { FeuilleA4 } from "@/components/ui/feuille-a4";
+import { useIntent } from "@/lib/openIntent";
+import { viserObjet } from "@/lib/viser";
+import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { fmtDay } from "@/lib/dates";
 import { supabase } from "@/lib/supabase";
 import { cn, titleCase } from "@/lib/utils";
@@ -15,11 +19,14 @@ import { dbInsert, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
 import { useCreators } from "@/lib/useCreators";
+import { CreatorAvatar } from "@/components/ui/creator-avatar";
+import { demanderDocument, signable } from "@/lib/docASigner";
 import { notifyCreator } from "@/lib/push";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { NewDot } from "@/components/ui/new-dot";
 import { getCache, setCache } from "@/lib/viewCache";
-import { goToTab, openBlankTab, openExternal, viewableUrl } from "@/lib/openLater";
+import { lienPartage } from "@/lib/lienPartage";
+import { goToTab, openBlankTab, openExternal } from "@/lib/openLater";
 import { estPdf, genreFichier, type GenreFichier } from "@/lib/fichierSur";
 import { useEffect, useRef, useState } from "react";
 import { PencilLine, LayoutGrid, ReceiptText, FileSignature, FileText, Download, Eye, Share2, X, Trash2, BarChart3, ChevronLeft, Clapperboard, type LucideIcon } from "@/components/icons";
@@ -27,6 +34,8 @@ import { PageHeaderRow } from "@/components/ui/page-header";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { CreatorPickerField } from "@/components/ui/creator-picker";
+import { LoadingBar, LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 type Row = {
   id: string;
@@ -60,10 +69,10 @@ const TYPE_FMT: Record<string, FormatFileProps> = {
   contenu: "img",
   stats: "img",
   facture: "pdf",
-  mediakit: "pptx",
+  mediakit: "pdf",
   brief: "doc",
-  contract: "doc",
-  autre: "txt",
+  contract: "pdf",
+  autre: "pdf",
 };
 
 const TYPE_OPTIONS = [
@@ -109,6 +118,9 @@ async function signedDocUrl(row: Row, ttl: number): Promise<string | null> {
   return error || !data?.signedUrl ? null : data.signedUrl;
 }
 
+/** Le dossier où un document est rangé. */
+const typeDossier = (t: string | null | undefined) => (t && t in DOC_TYPE_META && t !== "autre" ? t : "autre");
+
 export function Documents() {
   const [rows, setRows] = useState<Row[] | null>(() => getCache<Row[]>("documents"));
   const [error, setError] = useState(false);
@@ -116,6 +128,7 @@ export function Documents() {
   const [pageQ, setPageQ] = useState("");
   const live = useLiveKey();
   const creators = useCreators();
+  const photoOf = (name: string) => creators.find((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase())?.photo_url ?? null;
   // Dépôts d'un créateur pas encore vus par l'agence (repère « document », SQL 2026-11-27) :
   // point « nouveau », effacé à l'ouverture ou à l'aperçu du fichier.
   const activity = useActivityEvents("agency");
@@ -138,6 +151,19 @@ export function Documents() {
   const [period, setPeriod] = useState("");
   const [openType, setOpenType] = useState<string | null>(null); // dossier ouvert (null = grille)
   const [creatorFilter, setCreatorFilter] = useState(""); // "" = tous les créateurs
+  // Notification d'un fichier déposé : son dossier s'ouvre, sur ce fichier.
+  const [aVoir, setAVoir] = useState<string | null>(null);
+  useIntent("document:voir", (id) => id && setAVoir(id));
+  useEffect(() => {
+    const d = aVoir ? (rows ?? []).find((r) => r.id === aVoir) : undefined;
+    if (!d) return;
+    setAVoir(null);
+    setPageQ("");
+    setPeriod("");
+    setCreatorFilter("");
+    setOpenType(typeDossier(d.type));
+    viserObjet(d.id);
+  }, [aVoir, rows]);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -200,7 +226,7 @@ export function Documents() {
     }
     setRows([created as unknown as Row, ...(rows ?? [])]);
     // Push au créateur concerné (s'il a activé les notifs sur son téléphone).
-    if (docCreator) notifyCreator("document", docCreator, file.name);
+    if (docCreator) notifyCreator("document", docCreator, file.name, (created as { id: string }).id);
     toast("Document ajouté ✓");
     setFormOpen(false);
     setDocType("autre");
@@ -282,6 +308,22 @@ export function Documents() {
     setPreviewDoc({ name: row.name, url: signed, kind: kind === "html" ? "other" : kind });
   };
 
+  // Le fichier signé est rangé à côté, au même type et chez le même créateur ; l'original reste.
+  const signer = (row: Row) =>
+    demanderDocument({
+      quoi: "signer",
+      doc: {
+        nom: `${row.name}${/\.[a-z0-9]{3,4}$/i.test(row.name) ? "" : (/\.[a-z0-9]{3,4}$/i.exec(row.path)?.[0] ?? "")}`,
+        type: row.type || "autre",
+        createur: row.creator,
+        lire: async () => {
+          const { data, error } = await supabase.storage.from("documents").download(row.path);
+          if (error || !data) throw error ?? new Error("vide");
+          return data;
+        },
+      },
+    });
+
   const share = async (row: Row) => {
     if (!row.path) {
       toast("Fichier indisponible");
@@ -291,12 +333,12 @@ export function Documents() {
     let url = row.path;
     if (!external) {
       // Lien signé longue durée (7 j) — partageable
-      const { data, error } = await supabase.storage.from("documents").createSignedUrl(row.path, 60 * 60 * 24 * 7);
-      if (error || !data?.signedUrl) {
+      const lien = await lienPartage(row.path, row.name);
+      if (!lien) {
         toast("Lien de partage indisponible");
         return;
       }
-      url = viewableUrl(data.signedUrl);
+      url = lien;
     }
     if (navigator.share) {
       try {
@@ -355,7 +397,7 @@ export function Documents() {
 
   // Dossiers « portails » par type — pour ne pas se noyer dans la masse.
   const TYPE_ORDER = ["contenu", "stats", "facture", "contract", "mediakit", "brief", "autre"];
-  const normType = (t: string | null | undefined) => (t && t in DOC_TYPE_META && t !== "autre" ? t : "autre");
+  const normType = typeDossier;
   const typeCount: Record<string, number> = {};
   const newCount: Record<string, number> = {};
   for (const r of filtered) {
@@ -369,26 +411,35 @@ export function Documents() {
     const meta = metaFor(row.type);
     const details = [row.size, formatDate(row.created_at)].filter(Boolean).join(" · ");
     return (
-      <li key={row.id} className="flex items-center gap-4 rounded-[22px] bg-surface px-4 py-3 transition-colors hover:bg-rowhover">
-        <div className="shrink-0 self-center pr-1"><FileCard formatFile={fileFormatOf(row.name, row.type)} /></div>
+      <li key={row.id} data-objet={row.id} className="flex items-center gap-4 rounded-[24px] bg-surface px-4 py-3 transition-colors hover:bg-rowhover">
+        <div className="relative shrink-0 self-center pr-1">
+          <FileCard formatFile={fileFormatOf(row.path && !/\.[a-z0-9]{2,5}$/i.test(row.name) ? row.path : row.name, row.type)} />
+          {/* Photo du créateur en petit rond sur le coin du fichier : on repère d'un coup d'œil à qui il est. */}
+          {row.creator && (
+            <CreatorAvatar name={row.creator} photoUrl={photoOf(row.creator)} alt="" className="absolute -bottom-1 -left-1.5 z-10 h-7 w-7 rounded-full text-[9px] ring-2 ring-surface" />
+          )}
+        </div>
         <button type="button" onClick={() => openDoc(row)} className="min-w-0 flex-1 text-left" title="Ouvrir / télécharger">
-          <div className="truncate text-[13px] font-semibold text-foreground hover:underline">
+          <div className="truncate text-[13px] font-semibold text-foreground hover:underline max-md:line-clamp-2 max-md:whitespace-normal max-md:leading-snug">
             {isNew(row) && <NewDot label="Envoyé par le créateur, pas encore vu" className="mr-1.5 align-middle" />}
             {row.name}
           </div>
           <div className="mt-0.5 truncate text-[10px] text-faint">{details}</div>
         </button>
         {row.creator ? (
-          <span className="hidden shrink-0 whitespace-nowrap rounded-full bg-rowhover px-2.5 py-1 text-[10px] font-medium text-muted-foreground sm:inline">
-            {row.creator}
+          <span className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-rowhover py-1 pl-1 pr-2.5 text-[10px] font-medium text-muted-foreground sm:inline-flex">
+            <CreatorAvatar name={row.creator} photoUrl={photoOf(row.creator)} alt="" className="h-4 w-4 rounded-full text-[7px]" />
+            {titleCase(row.creator)}
           </span>
         ) : null}
-        <span className={cn("shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-medium", meta.tagClassName)}>{meta.label}</span>
+        {/* Dans un dossier, son titre dit déjà le type. */}
+        {!openType && <span className={cn("shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-medium", meta.tagClassName)}>{meta.label}</span>}
         <ActionMenu
           items={[
             ...(row.path
               ? [
                   { key: "preview", label: "Prévisualiser", icon: Eye, onClick: () => preview(row) },
+                  ...(signable(row.path) && !isExternalUrl(row.path) ? [{ key: "sign", label: "Signer", icon: FileSignature, onClick: () => signer(row) }] : []),
                   { key: "share", label: "Partager le lien", icon: Share2, onClick: () => share(row) },
                   { key: "download", label: "Télécharger", icon: Download, onClick: () => openDoc(row) },
                 ]
@@ -404,14 +455,14 @@ export function Documents() {
     <div>
       <PageHeaderRow>
         <div className="text-sm text-muted-foreground">
-          {rows === null ? "Chargement…" : `${rows.length} document${rows.length > 1 ? "s" : ""}`}
+          {rows === null ? <LoadingBar className="inline-block h-3 w-24 align-middle" /> : `${rows.length} document${rows.length > 1 ? "s" : ""}`}
         </div>
         <AddButton label="Document" onClick={() => setFormOpen(true)} />
       </PageHeaderRow>
 
       <InlineForm open={formOpen} title="Ajouter un document" onClose={() => setFormOpen(false)} onSubmit={submit} submitLabel={busy ? "Envoi…" : "Téléverser"}>
         <label className="flex min-w-[220px] flex-1 flex-col gap-1.5">
-          <span className="text-[11px] font-medium text-muted-foreground">Fichier</span>
+          <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Fichier</TitreChamp></span>
           <input
             ref={fileRef}
             type="file"
@@ -427,8 +478,8 @@ export function Documents() {
       {rows !== null && rows.length > 1 && (
         <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
           <div className="flex min-w-0 items-center gap-2 sm:flex-[1_0_auto]">
-            <PillSearch size="md" value={pageQ} onChange={setPageQ} placeholder="Rechercher…" />
-            <FilterBar value={sort} options={SORT_OPTIONS} onChange={setSort} placeholder="Trier" nowrap />
+            <PillSearch className="max-sm:min-w-0" size="md" value={pageQ} onChange={setPageQ} placeholder="Rechercher…" />
+            <FilterBar className="shrink-0" value={sort} options={SORT_OPTIONS} onChange={setSort} placeholder="Trier" nowrap />
           </div>
           {/* Mobile : les deux filtres côte à côte, même largeur ; ≥ sm : à droite. */}
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
@@ -438,7 +489,7 @@ export function Documents() {
                 <SelectContent>
                   <SelectItem index={0} value="">Tous les créateurs</SelectItem>
                   {docCreators.map((c, i) => (
-                    <SelectItem key={c} index={i + 1} value={c}>{titleCase(c)}</SelectItem>
+                    <SelectItem key={c} index={i + 1} value={c} img={photoOf(c)}>{titleCase(c)}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -450,33 +501,31 @@ export function Documents() {
 
       <div>
         {rows === null ? (
-          <div className="rounded-[22px] bg-surface px-4 py-3">
-            <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
-          </div>
+          <LoadingRows label="Chargement" />
         ) : error ? (
-          <div className="rounded-[22px] bg-surface px-4 py-3">
+          <div className="rounded-[24px] bg-surface px-4 py-3">
             <AnimatedBadge status="danger" size="sm">Erreur de chargement</AnimatedBadge>
           </div>
         ) : rows.length === 0 ? (
-          <div className="rounded-[22px] bg-surface px-4 py-6 text-sm text-muted-foreground">Aucun document. Ajoute le premier.</div>
+          <div className="rounded-[24px] bg-surface px-4 py-6 text-sm text-muted-foreground">Aucun document. Ajoute le premier.</div>
         ) : query.trim() && filtered.length === 0 ? (
-          <div className="rounded-[22px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">Aucun résultat pour « {query} »</div>
+          <div className="rounded-[24px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">Aucun résultat pour « {query} »</div>
         ) : !query.trim() && filtered.length === 0 ? (
           /* Période / Créateur ne laissent aucun document */
-          <div className="rounded-[22px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">Aucun document pour ces filtres.</div>
+          <div className="rounded-[24px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">Aucun document pour ces filtres.</div>
         ) : query.trim() ? (
           /* Recherche : liste plate transversale */
           <ul className="flex flex-col gap-2.5">{filtered.map(docCard)}</ul>
         ) : openType ? (
           /* Dossier ouvert */
           <div>
-            <button
+            <RetourFiche label="Tous les dossiers" onClick={() => setOpenType(null)}><button
               type="button"
               onClick={() => setOpenType(null)}
               className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
             >
               <ChevronLeft className="h-3.5 w-3.5" /> Tous les dossiers
-            </button>
+            </button></RetourFiche>
             <div className="mb-3 flex items-center gap-3 text-sm font-semibold text-foreground">
               <FileCard formatFile={TYPE_FMT[openType] ?? "doc"} />
               <span>{metaFor(openType).label} <span className="font-normal text-faint">· {typeCount[openType] ?? 0}</span></span>
@@ -493,7 +542,7 @@ export function Documents() {
                   key={t}
                   type="button"
                   onClick={() => setOpenType(t)}
-                  className="flex items-center gap-4 rounded-[22px] bg-surface p-4 text-left transition-colors hover:bg-rowhover"
+                  className="flex items-center gap-4 rounded-[24px] bg-surface p-4 text-left transition-colors hover:bg-rowhover"
                 >
                   <div className="shrink-0 pr-1"><FileCard formatFile={TYPE_FMT[t] ?? "doc"} /></div>
                   <div className="min-w-0">
@@ -558,7 +607,7 @@ export function Documents() {
               ) : previewDoc.kind === "pdf" ? (
                 <iframe title={previewDoc.name} src={previewDoc.src} className="h-[74vh] w-full rounded-lg bg-white" />
               ) : previewDoc.kind === "html" ? (
-                <iframe title={previewDoc.name} srcDoc={previewDoc.html} sandbox="" className="h-[74vh] w-full rounded-lg bg-white" />
+                <FeuilleA4 title={previewDoc.name} html={previewDoc.html ?? ""} sandbox="" className="h-[74vh] rounded-lg" />
               ) : (
                 <div className="flex flex-col items-center gap-3 py-10 text-center">
                   <FileText className="h-10 w-10 text-faint" />

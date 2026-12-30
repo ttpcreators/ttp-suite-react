@@ -78,7 +78,7 @@ export function feuillesLisibles(d: { createurs: readonly Ligne[]; collabs: read
         { titre: "Nom", largeur: 24 }, { titre: "Pseudo", largeur: 20 }, { titre: "Statut", largeur: 12 },
         { titre: "Niche", largeur: 16 }, { titre: "Plateforme", largeur: 14 }, { titre: "Abonnés", largeur: 12 },
         { titre: "Commission", largeur: 12 }, { titre: "Exclusivité", largeur: 11 }, { titre: "E-mail", largeur: 28 },
-        { titre: "E-mail pro", largeur: 28 }, { titre: "Téléphone", largeur: 16 }, { titre: "Ville", largeur: 16 },
+        { titre: "Mail pro", largeur: 28 }, { titre: "Téléphone", largeur: 16 }, { titre: "Ville", largeur: 16 },
         { titre: "Adresse", largeur: 32 }, { titre: "SIREN", largeur: 14 }, { titre: "Instagram", largeur: 22 },
         { titre: "TikTok", largeur: 22 }, { titre: "Langue", largeur: 8 }, { titre: "Ajouté le", type: "date", largeur: 12 },
       ],

@@ -67,20 +67,69 @@ export function alfredHorsLigne(now: Date, vuLe: string | null, alerteLe: string
  * Où ranger une photo qu'Alfred téléverse sur l'app (demande de Marc, 24 novembre 2026) :
  *   « createur:<id> »          → la photo de profil du créateur (creators.photo_url) ;
  *   « mediakit:<id>:<cle> »    → une photo de son media kit (mediakit.photos[cle] : hero, contact,
- *                                ou la capture d'une plateforme : instagram, tiktok…) ;
+ *                                la capture d'une plateforme : instagram, tiktok…), ou capture-1 à
+ *                                capture-6, les captures de stats de la page (mediakit.statsShots) ;
  *   vide                        → seulement l'adresse de la photo, sans rien changer dans l'app.
  * null : cible illisible (refusée).
  */
-export type CiblePhoto = { kind: "aucune" } | { kind: "createur"; id: string } | { kind: "mediakit"; id: string; cle: string };
+export type CiblePhoto = { kind: "aucune" } | { kind: "createur"; id: string; nom?: string } | { kind: "mediakit"; id: string; cle: string; nom?: string };
 export function cibleDePhoto(cible: unknown): CiblePhoto | null {
   const c = String(cible ?? "").trim().toLowerCase();
   if (!c) return { kind: "aucune" };
   const uuid = "([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})";
+  // Un prénom ou un nom à la place de l'id : le pont le cherche au roster (27 décembre 2026).
+  const nom = "([\\p{L}][\\p{L} .'’-]{1,59})";
   let m = c.match(new RegExp(`^createur:${uuid}$`));
   if (m) return { kind: "createur", id: m[1] };
   m = c.match(new RegExp(`^mediakit:${uuid}:([a-z0-9_-]{1,30})$`));
-  if (m) return { kind: "mediakit", id: m[1], cle: m[2] };
+  // Un emplacement que la page n'affiche pas : refusé, sinon la photo disparaît sans rien dire.
+  if (m) return CLES_PHOTO.test(m[2]) ? { kind: "mediakit", id: m[1], cle: m[2] } : null;
+  m = c.match(new RegExp(`^createur:${nom}$`, "u"));
+  if (m) return { kind: "createur", id: "", nom: m[1].trim() };
+  m = c.match(new RegExp(`^mediakit:${nom}:([a-z0-9_-]{1,30})$`, "u"));
+  if (m && CLES_PHOTO.test(m[2])) return { kind: "mediakit", id: "", nom: m[1].trim(), cle: m[2] };
   return null;
+}
+
+/** Les emplacements que l'éditeur et la page publique connaissent. */
+const CLES_PHOTO = /^(hero|contact|instagram|tiktok|youtube|snapchat|twitch|facebook|capture-[1-6])$/;
+
+/** Le créateur nommé, au roster : son nom entier, sinon son prénom s'il est le seul à le porter. */
+export function createurNomme<T extends { name?: unknown }>(roster: T[], nom: string): T | { erreur: string } {
+  const n = (s: unknown) => String(s ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
+  const vu = roster.filter((r) => n(r.name) === n(nom));
+  const l = vu.length ? vu : roster.filter((r) => n(r.name).split(/\s+/)[0] === n(nom));
+  if (l.length === 1) return l[0];
+  return { erreur: l.length ? `plusieurs créateurs s'appellent « ${nom} » : ${l.map((r) => String(r.name)).join(", ")}` : `« ${nom} » n'est pas au roster` };
+}
+
+/** « capture-3 » → 2 (la place dans mediakit.statsShots) ; null : une autre photo du kit. */
+export const placeCapture = (cle: string): number | null => (/^capture-[1-6]$/.test(cle) ? Number(cle.slice(8)) - 1 : null);
+/** Met (ou retire : url null) une capture à sa place, sans trou dans la liste. */
+export function poserCapture(liste: unknown, n: number, url: string | null): { liste: string[]; avant: string | null } {
+  const l = (Array.isArray(liste) ? liste : []).filter((x): x is string => typeof x === "string" && !!x).slice(0, 6);
+  const avant = l[n] ?? null;
+  if (url === null) l.splice(n, 1);
+  else l[Math.min(n, l.length)] = url;
+  return { liste: l, avant };
+}
+
+/** Les captures de la page, propres : des adresses, 6 au plus. */
+export const capturesDuKit = (liste: unknown): string[] => (Array.isArray(liste) ? liste : []).filter((x): x is string => typeof x === "string" && !!x).slice(0, 6);
+/**
+ * Toute la liste des captures d'un coup (demande de Marc, 27 décembre 2026 : ses captures de stats
+ * vont d'office sur le media kit). `attendu` : la liste qu'Alfred a vue ; si quelqu'un l'a changée
+ * entre temps dans l'app, rien n'est écrit. Seulement des images de notre stockage (`base`).
+ */
+export function nouvellesCaptures(actuelles: string[], attendu: unknown, liste: unknown, base: string): { liste: string[] } | { erreur: string } {
+  if (!Array.isArray(attendu) || JSON.stringify(attendu) !== JSON.stringify(actuelles)) return { erreur: "les captures de la page ont changé entre temps : relance la commande" };
+  if (!Array.isArray(liste) || liste.length > 6) return { erreur: "6 captures au plus sur la page" };
+  const chez = `${base.replace(/\/+$/, "")}/storage/v1/object/public/`;
+  for (const u of liste) {
+    if (typeof u !== "string" || !(actuelles.includes(u) || (u.startsWith(chez) && !u.includes("..") && /^[\w:/.%-]+$/.test(u)))) return { erreur: "une adresse n'est pas une image de l'app" };
+  }
+  if (new Set(liste).size !== liste.length) return { erreur: "la même capture deux fois" };
+  return { liste };
 }
 
 /** Une photo seulement (jpg, png, webp, heic), 10 Mo au plus. */
@@ -223,4 +272,63 @@ export function lireSuiviWhatsApp(v: unknown): { faits: FaitWhatsApp[]; suivis: 
 export function propositionDeRef<T extends { id: string }>(rows: T[], ref: string): T | null {
   const trouvees = rows.filter((r) => String(r.id).startsWith(ref));
   return trouvees.length === 1 ? trouvees[0] : null;
+}
+
+/**
+ * « Qui attend une réponse » (accueil de l'app, 18 décembre 2026) : les discussions WhatsApp où la
+ * balle est chez Marc, envoyées par l'iMac au pouls (`whatsapp_attente`). Rangées dans le blob
+ * agence, clé `whatsappAttente` = { maj, discussions: [{ nom, depuis }] }. Nom de la discussion et
+ * heure seulement : jamais de texte ni de numéro. null si le corps n'en porte pas.
+ */
+export const CLE_WHATSAPP_ATTENTE = "whatsappAttente";
+
+export function attenteWhatsApp(v: unknown, maintenant: string): { maj: string; discussions: { nom: string; depuis: string }[] } | null {
+  if (!Array.isArray(v)) return null;
+  const discussions: { nom: string; depuis: string }[] = [];
+  for (const x of v.slice(0, 100)) {
+    const o = x && typeof x === "object" ? (x as Record<string, unknown>) : {};
+    const nom = couper(texteSur(String(o.nom ?? "")).replace(/\s+/g, " ").trim(), 80);
+    const t = Date.parse(String(o.depuis ?? ""));
+    if (!nom || !Number.isFinite(t)) continue;
+    discussions.push({ nom, depuis: new Date(t).toISOString() });
+  }
+  return { maj: maintenant, discussions };
+}
+
+export type RdvDuJour = { heure: string; titre: string; googleId: string | null };
+/** Les genres d'évènements où quelqu'un attend Marc : ni échéance, ni tournage, ni voyage. */
+const GENRES_RDV = ["call", "reunion"];
+
+/**
+ * Les rendez-vous d'aujourd'hui où Marc est attendu (action « rdv », 23 décembre 2026 : une marque
+ * est restée seule en visio), pour l'alarme de l'iMac. Une heure lisible, jamais une tâche, une
+ * idée ou un fait rangé dans l'agenda (« Tâche : … », « Fait : … »).
+ */
+export function rdvDuJour(lignes: readonly Record<string, unknown>[]): RdvDuJour[] {
+  return lignes
+    .filter((e) => GENRES_RDV.includes(String(e.type ?? "")) && !/^\s*(t[âa]che|fait|id[ée]e)\s*:/i.test(String(e.title ?? "")))
+    .map((e) => ({ heure: String(e.time ?? "").slice(0, 5), titre: couper(texteSur(String(e.title ?? "")).replace(/\s+/g, " ").trim(), 120), googleId: typeof e.google_event_id === "string" && e.google_event_id ? e.google_event_id : null }))
+    .filter((r) => /^([01]\d|2[0-3]):[0-5]\d$/.test(r.heure) && r.titre)
+    .sort((a, b) => a.heure.localeCompare(b.heure))
+    .slice(0, 20);
+}
+
+/** Minutes entre deux heures du même jour (« 14:50 » → « 15:00 » : 10). */
+export const minutesEntre = (de: string, a: string) => (Number(a.slice(0, 2)) - Number(de.slice(0, 2))) * 60 + Number(a.slice(3, 5)) - Number(de.slice(3, 5));
+
+const HOTES_VISIO = /(^|\.)(meet\.google\.com|zoom\.us|teams\.microsoft\.com|teams\.live\.com|whereby\.com)$/;
+/**
+ * Le lien de la visio : le Meet de l'évènement, sinon un lien Zoom, Teams ou Whereby écrit dans le
+ * lieu ou la description. Une invitation peut venir de n'importe qui : un autre site n'est pas donné.
+ */
+export function lienVisio(meet: string, ...textes: unknown[]): string {
+  const liens = [meet, ...textes.flatMap((t) => String(t ?? "").match(/https:\/\/[^\s<>"')]+/g) ?? [])];
+  return liens.find((l) => {
+    try {
+      const u = new URL(l);
+      return u.protocol === "https:" && HOTES_VISIO.test(u.hostname);
+    } catch {
+      return false;
+    }
+  }) ?? "";
 }

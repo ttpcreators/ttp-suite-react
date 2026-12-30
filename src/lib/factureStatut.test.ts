@@ -7,7 +7,7 @@ const base = { before: "attente", status: "payee", creator: "Léna Morel", party
 describe("suites d'un changement de statut de facture", () => {
   it("passe payée : le créateur est prévenu et la collab avance", () => {
     expect(effetsStatutFacture(base, {})).toEqual({
-      prevenir: { creator: "Léna Morel", brand: "Fitaya", texte: "Fitaya a payé · ton versement arrive" },
+      prevenir: { creator: "Léna Morel", brand: "Fitaya", texte: "Fitaya a payé · ton versement arrive", collabId: "c1" },
       avancerCollab: true,
     });
   });

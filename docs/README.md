@@ -14,9 +14,14 @@
 | [`PASSATION.md`](PASSATION.md) | Reprendre le projet de zéro : produits, base, pièges (socle de juillet 2026 ; pour les accès, le déploiement et le travail à deux, suivre `CLAUDE.md`) |
 | [`mails-contrat-v2.md`](mails-contrat-v2.md) | Contrat entre l'app et les fonctions Gmail |
 | [`methode-tarif.md`](methode-tarif.md) | Méthode TARIF prête à coller dans un projet Claude (texte tiré de `supabase/functions/_shared/tarif.ts`, vérifié par un test : ne pas le modifier à la main) |
+| [`pages-de-vente.md`](pages-de-vente.md) | Pages de vente privées, une par marque (décembre 2026) : le parcours, les règles, ce qu'Alfred peut faire |
 | [`compta-lots.md`](compta-lots.md) | Compta : les 6 lots, ce qui est fait, ce qui reste, ce que Marc doit régler hors de l'app |
+| [`mobile-lots.md`](mobile-lots.md) | Version téléphone : lots, état et règles à garder. |
+| [`app-iphone.md`](app-iphone.md) | App iPhone (Capacitor) : comment elle marche, la lancer, ce qui manque, design validé des notifications et des widgets, étapes vers TestFlight |
+| [`app-store-fiche.md`](app-store-fiche.md) | Textes, confidentialité et notes de vérification de la fiche App Store. |
 | [`compta-micro.md`](compta-micro.md) | Règles de la page Compta (micro-entreprise : cotisations, TVA, compte pro) et leurs sources |
 | [`meta-app-review.md`](meta-app-review.md) | Validation Meta (lecture des DM Instagram) |
+| [`ALIAS-GOOGLE.md`](ALIAS-GOOGLE.md) | Créer les alias mail depuis l'app (Alfred, `creer_espace_createur`) : le réglage Google à faire une seule fois, ce qu'il ouvre, comment l'arrêter |
 | [`INSTAGRAM-CONNEXION.md`](INSTAGRAM-CONNEXION.md) | « Connecter mon Instagram » : parcours, causes d'échec relevées, checklist des réglages Meta (mode, testeurs, configuration, accès avancé, examen) |
 | [`google-youtube-verification.md`](google-youtube-verification.md) | Validation Google (« Connecter mon YouTube ») |
 

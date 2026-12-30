@@ -114,3 +114,28 @@ export function extensionDepot(file: { name?: string | null; type?: string | nul
   const type = String(file.type ?? "").toLowerCase().split(";")[0].trim();
   return EXT_DU_TYPE[type] ?? null;
 }
+
+/** Document d'exemple de la démonstration (`public/demo/exemple.pdf`), livré avec l'app iPhone. */
+export const CHEMIN_DEMO = "demo/exemple.pdf";
+const DOCUMENTS = "/storage/v1/object/sign/documents/";
+const VISIONNABLES = /\.(pdf|png|jpe?g|heic|gif|webp|mp4|mov|docx?|xlsx?|pptx?|csv|txt|rtf|pages|numbers|key)$/i;
+
+/**
+ * Dans l'app iPhone, un fichier du stockage que la visionneuse d'iOS sait montrer : son adresse et
+ * le nom à afficher (celui demandé par `download`, sinon celui du chemin sans son préfixe
+ * technique). Null pour tout le reste : contrats HTML, sites, autres dossiers.
+ */
+export function apercuIphone(url: string): { url: string; nom: string } | null {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  if (u.origin !== STOCKAGE_ORIGINE || !u.pathname.startsWith(DOCUMENTS) || !VISIONNABLES.test(u.pathname)) return null;
+  const fichier = decodeURIComponent(u.pathname.split("/").pop() ?? "");
+  const ext = fichier.slice(fichier.lastIndexOf("."));
+  const demande = u.searchParams.get("download") || fichier.replace(/^(?:\d{10,}|[0-9a-f]{8}-[0-9a-f-]{27})[-_]/i, "");
+  const nom = demande.toLowerCase().endsWith(ext.toLowerCase()) ? demande : demande + ext;
+  return { url: u.pathname === DOCUMENTS + CHEMIN_DEMO ? "demo" : u.href, nom };
+}

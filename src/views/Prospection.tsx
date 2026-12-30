@@ -1,8 +1,8 @@
+import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import { cn } from "@/lib/utils";
 import { useSearch, matchQuery } from "@/lib/search";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
@@ -36,6 +36,8 @@ import {
 import type { CollabIn } from "../../supabase/functions/_shared/marquesDormantes.ts";
 import { useEffect, useState, type ReactNode } from "react";
 import { useStickyState } from "@/lib/useStickyState";
+import { requestIntent, useIntent } from "@/lib/openIntent";
+import { TtpProposition } from "@/components/icons/ttp-icons";
 import { StatsBento } from "@/components/ui/stats-bento";
 import { BrandTile, DetailRows, MasterList } from "@/components/brand-tile";
 import { Picker } from "@/components/ui/form";
@@ -61,6 +63,8 @@ import {
   CHAMPS_RELAIS, CHAMPS_VIDES, PORTEURS, champsManquants, issueDe, lignesRelais, noteRelais, porteurDe, porteurDeNom, porteurLabel,
   relaisDe, resultatDeStage, type ChampsRelais, type Porteur, type Relais,
 } from "../../supabase/functions/_shared/dealsEquipe.ts";
+import { LoadingRows } from "@/components/ui/loading";
+import { EmptyState } from "@/components/ui/empty-state";
 
 type Row = {
   id: string;
@@ -191,6 +195,14 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
   const detailMode = embedded && layout === "detail";
   const [selId, setSelId] = useState<string | null>(null);
   const [phoneDetail, setPhoneDetail] = useState(false);
+  // Notification ou mention sur une négociation : sa fiche.
+  useIntent("prospect:voir", (id) => {
+    if (!id) return;
+    setStageFilter("Tous");
+    setLayout("detail");
+    setSelId(id);
+    setPhoneDetail(true);
+  });
   const [mail, setMail] = useState<{ key: string; to: string; subject: string; body: string } | null>(null);
   // Contacts des marques (fiche Contacts) : lien contact_id, sinon même nom de marque. Leur
   // journal (touches, last_contacted) donne le dernier échange noté avec la marque.
@@ -445,8 +457,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
               <>
                 <span className={TONE_TEXT.wait}>{`· ${immobiles} immobile${immobiles > 1 ? "s" : ""} depuis ${IMMOBILE_JOURS} j ou +`}</span>
                 <HelpTip title="Marques immobiles">
-                  <p>Une piste ouverte (ni signée, ni perdue) sans aucun mouvement depuis {IMMOBILE_JOURS} jours : ni échange noté avec la marque (journal de sa fiche contact, mails envoyés), ni changement de sa ligne ici.</p>
-                  <p>« Les plus anciennes d'abord », dans Filtres, les met en tête.</p>
+                  <p>Aucun échange ni changement depuis {IMMOBILE_JOURS} jours.</p>
                 </HelpTip>
               </>
             )}
@@ -545,11 +556,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
         {convertForm}
         {relaisForm}
         {perteForm}
-        <div className="flex items-center gap-2">
-          <AnimatedBadge status="loading" size="sm">
-            Chargement…
-          </AnimatedBadge>
-        </div>
+        <LoadingRows label="Chargement" />
       </div>
     );
   }
@@ -562,14 +569,11 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
         {convertForm}
         {relaisForm}
         {perteForm}
-        <div className="rounded-[22px] bg-surface px-4 py-10 text-center">
-          <p className="text-sm font-medium text-foreground">{showError ? "Chargement impossible" : "Pipeline vide"}</p>
-          <p className="text-xs text-muted-foreground mt-1.5">
-            {showError
-              ? "Les marques n'ont pas pu être chargées. Réessaie dans un instant."
-              : "Ajoute ta première marque à prospecter avec « + Prospect »."}
-          </p>
-        </div>
+        {showError ? (
+          <EmptyState title="Chargement impossible" text="Les marques n'ont pas pu être chargées. Réessaie dans un instant." />
+        ) : (
+          <EmptyState icon={Handshake} title="Aucune marque en cours" text="Ajoute une marque à démarcher : elle avance ici d'étape en étape." action={{ label: embedded ? "Nouvelle négociation" : "Nouveau prospect", onClick: () => { resetForm(); setFormOpen(true); } }} />
+        )}
       </div>
     );
   }
@@ -649,7 +653,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
         {relaisForm}
         {perteForm}
         {toolbar}
-        <div className="rounded-[22px] bg-surface">
+        <div className="rounded-[24px] bg-surface">
           <div className="px-4 py-8 text-center text-sm text-muted-foreground">
             Aucun résultat pour « {query} »
           </div>
@@ -759,20 +763,20 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
         <div className="mb-2 flex items-center gap-1.5 px-1 text-[12px] font-medium text-muted-foreground">
           Sans collab depuis 4 mois ou plus
           <HelpTip title="Clientes qui dorment">
-            <p>Les marques qui ont déjà fait une vraie collab (publiée au moins) et plus rien depuis 4 mois. Exclues : une collab en cours, une négociation ouverte, un échange noté depuis moins de 30 jours.</p>
-            <p>C'est la même liste qu'Alfred : à relancer avec les nouveaux chiffres du créateur et le bilan de la dernière collab.</p>
+            <p>Elles ont déjà fait une collab, et plus rien depuis 4 mois.</p>
+            <p>Relance-les avec les nouveaux chiffres et le dernier bilan.</p>
           </HelpTip>
         </div>
         {liste.length === 0 ? (
-          <div className="rounded-[22px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">
+          <div className="rounded-[24px] bg-surface px-4 py-8 text-center text-sm text-muted-foreground">
             {query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune"}
           </div>
         ) : (
-          <div className="flex flex-col gap-0.5 rounded-[22px] bg-surface p-3">
+          <div className="lignes flex flex-col gap-0.5 rounded-[24px] bg-surface p-3">
             {liste.map((d) => {
               const ct = contactDeMarque(d.marque);
               return (
-                <div key={d.marque} className="flex min-h-11 items-center gap-3 rounded-[14px] px-2.5 py-2">
+                <div key={d.marque} className="flex min-h-11 items-center gap-3 rounded-[20px] px-2.5 py-2">
                   <BrandTile brand={d.marque} email={ct?.email} creator={d.createurs[0]} photoUrl={photoOf(d.createurs[0])} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[14px] font-semibold text-foreground">{d.marque}</div>
@@ -815,7 +819,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
         {bento}
         {toolbar}
         <div className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
-          <div className={cn(phoneDetail && "max-lg:hidden")}>
+          <div className={cn("min-w-0", phoneDetail && "max-lg:hidden")}>
             <MasterList
               groups={stages.map((st) => ({ key: st, label: stageLabel(st), items: filtered.filter((r) => stageKey(r.stage) === st) }))}
               selectedId={sel?.id}
@@ -838,9 +842,9 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
           </div>
           {sel && (
             <div className={cn("min-w-0", !phoneDetail && "max-lg:hidden")}>
-              <button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex min-h-11 items-center gap-1 text-[16px] font-medium text-primary lg:hidden">
+              <RetourFiche label="Négociations" onClick={() => setPhoneDetail(false)} ouvert={phoneDetail}><button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex min-h-11 items-center gap-1 text-[16px] font-medium text-primary lg:hidden">
                 <ChevronLeft className="h-4 w-4" /> Négociations
-              </button>
+              </button></RetourFiche>
               {(() => {
                 const ct = contactOf(sel);
                 const rowsInfo: [string, ReactNode][] = [
@@ -881,7 +885,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                   ] : []),
                 ];
                 return (
-                  <div className="flex flex-col gap-4 rounded-[22px] bg-surface p-4 sm:p-5">
+                  <div className="flex flex-col gap-4 rounded-[24px] bg-surface p-4 sm:p-5">
                     <div className="flex items-start gap-3">
                       <BrandTile brand={sel.brand} email={ct?.email} creator={sel.creator} photoUrl={photoOf(sel.creator)} size="lg" />
                       <div className="min-w-0 flex-1">
@@ -913,7 +917,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                             icon: Trash2,
                             danger: true,
                             onClick: () => removeCard(sel.id),
-                            confirm: { title: "Supprimer la négociation", message: `Supprimer « ${sel.brand} » ? Elle ira dans la Corbeille, d'où tu pourras la restaurer.` },
+                            confirm: { title: "Supprimer la négociation", message: `Supprimer « ${sel.brand} » ? Tu pourras la reprendre dans la Corbeille.` },
                           },
                         ]}
                       />
@@ -943,13 +947,21 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                           <Mail className="h-4 w-4" /> Écrire
                         </button>
                       )}
+                      {/* La page de vente de cette marque : ouverte si elle existe, sinon à préparer. */}
+                      <button
+                        type="button"
+                        onClick={() => { requestIntent("page-vente:deal", sel.id); window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "pagesvente" })); }}
+                        className="flex h-11 items-center gap-1.5 rounded-full bg-field px-4 text-[14px] font-semibold text-foreground transition-colors hover:bg-rowhover"
+                      >
+                        <TtpProposition className="h-4 w-4" /> Page de vente
+                      </button>
                     </div>
                     <FilCommentaires key={sel.id} cible={cibleProspect(sel.id)} titre={`${sel.brand}${sel.creator ? ` × ${titleCase(sel.creator)}` : ""}`} />
                     <AlfredSurFiche
                       key={`alfred-${sel.id}`}
                       contexte={`Marque ${sel.brand}${sel.creator ? ` × ${titleCase(sel.creator)}` : ""}`}
                       lien={buildDeepLink({ open: "view", view: "prospection", item: sel.id })}
-                      exemples={`« Relance la marque », « prépare un devis »… (${sel.brand})`}
+                      exemple="Ex : prépare un devis"
                     />
                   </div>
                 );
@@ -978,12 +990,12 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
             (row) => stageKey(row.stage) === stage,
           );
           return (
-            <div key={stage}>
+            <section key={stage}>
               <div className="flex items-center justify-between px-1.5 pb-3">
-                <span className="text-[12px] font-medium text-foreground">
+                <h3 className="text-[12px] font-medium text-foreground">
                   {stageLabel(stage)}
-                </span>
-                <span className="text-[10px] font-semibold text-muted-foreground">
+                </h3>
+                <span className="text-[10px] font-semibold tabular-nums text-muted-foreground">
                   {cards.length}
                 </span>
               </div>
@@ -992,7 +1004,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                   <div
                     key={card.id}
                     className={cn(
-                      "rounded-xl bg-surface p-3.5 transition-colors hover:bg-rowhover",
+                      "rounded-xl bg-surface p-3.5 transition-colors hover:bg-rowhover iphone:rounded-[24px] iphone:px-4",
                     )}
                   >
                     <div className="flex items-center gap-2">
@@ -1078,7 +1090,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
                   </div>
                 ))}
               </div>
-            </div>
+            </section>
           );
         })}
       </div>

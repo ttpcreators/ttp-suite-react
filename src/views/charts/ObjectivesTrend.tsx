@@ -6,7 +6,7 @@ import type { TrendBar } from "@/lib/objectivesTrend";
  * « Réussite mois par mois » : une barre arrondie par mois (noir = var(--foreground)),
  * la valeur au-dessus, le mois dessous, une ligne pointillée à 100 % (« Objectif
  * atteint ») et un axe 0 / 50 / 100 %. Le mois courant sans objectif est une barre
- * vide en pointillés « À définir ». Pur HTML/CSS (plus de recharts ici) : léger,
+ * vide en pointillés « À définir ». Pur HTML/CSS : léger,
  * lisible en clair comme en sombre (jetons uniquement).
  * Mobile : seules les 6 dernières barres, pour ne jamais déborder à 390 px.
  */
@@ -84,7 +84,7 @@ export default function ObjectivesTrend({
                   onClick={() => onSelect?.(b.month)}
                   aria-label={`${b.title} : ${b.empty ? "à définir" : `${b.pct} % atteint en moyenne`}`}
                   aria-pressed={isSel}
-                  className="group absolute inset-0 rounded-[12px] transition-colors hover:bg-rowhover/60 focus-visible:outline-2 focus-visible:outline-primary"
+                  className="group absolute inset-0 rounded-[16px] transition-colors hover:bg-rowhover/60 focus-visible:outline-2 focus-visible:outline-primary"
                 >
                   {/* Valeur au-dessus de la barre */}
                   <span
@@ -99,7 +99,7 @@ export default function ObjectivesTrend({
                   {/* La barre */}
                   <span
                     className={cn(
-                      "absolute left-1/2 w-[72%] max-w-[44px] -translate-x-1/2 rounded-[10px] transition-[height] duration-500 ease-out",
+                      "absolute left-1/2 w-[72%] max-w-[44px] -translate-x-1/2 rounded-[14px] transition-[height] duration-500 ease-out",
                       b.empty ? "border-2 border-dashed border-faint/50 bg-transparent" : "bg-foreground",
                     )}
                     style={{ bottom: BOTTOM, height: h }}

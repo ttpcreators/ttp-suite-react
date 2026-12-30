@@ -47,8 +47,20 @@ export function rememberLang(lang: Lang): void {
   }
 }
 
+/** Avant la connexion : la langue du dernier espace ouvert ici, sinon celle de l'appareil. */
+export function langueAppareil(): Lang {
+  try {
+    const gardee = localStorage.getItem(PREF_KEY);
+    if (gardee) return langOf(gardee);
+  } catch {
+    /* stockage indisponible */
+  }
+  return typeof navigator === "undefined" || /^fr\b/i.test(navigator.language || "fr") ? "fr" : "en";
+}
+
 try {
-  if (typeof localStorage !== "undefined" && localStorage.getItem(PREF_KEY) === "en") void loadLang("en");
+  // `window` d'abord : sous Node 25 (tests), lire `localStorage` affiche un avertissement.
+  if (typeof window !== "undefined" && window.localStorage?.getItem(PREF_KEY) === "en") void loadLang("en");
 } catch {
   /* stockage indisponible : les textes arriveront avec la fiche */
 }
@@ -107,4 +119,9 @@ export function useLocale(): string {
 /** Langue enregistrée sur la fiche créateur (colonne `lang`), français par défaut. */
 export function langOf(v: unknown): Lang {
   return v === "en" ? "en" : "fr";
+}
+
+/** Taille d'un fichier (« 1,8 Mo ») dans la langue de l'espace (« 1.8 MB »). */
+export function tailleEn(lang: Lang, taille: string): string {
+  return lang === "en" ? taille.replace(",", ".").replace(/\bMo\b/, "MB").replace(/\bKo\b/i, "KB") : taille;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEDUPE_MS, IOS_GAP_MS, PATTERNS, createHaptics, haptic, navTarget, type HapticEnv } from "./haptics";
+import { DEDUPE_MS, IOS_GAP_MS, PATTERNS, createHaptics, enSaisie, haptic, navTarget, type HapticEnv } from "./haptics";
 
 function env(over: Partial<HapticEnv> = {}) {
   const log: unknown[] = [];
@@ -56,6 +56,26 @@ describe("haptics", () => {
     expect(log).toHaveLength(2);
   });
 
+  it("app iPhone : la vibration d'iOS par son nom ; le toucher ne cache pas le résultat", () => {
+    const noms: string[] = [];
+    const { e, log, avance } = env({ ios: true, natif: (k: string) => noms.push(k) });
+    const h = createHaptics(e);
+    expect(h("touche")).toBe(true);
+    avance(60);
+    expect(h("touche")).toBe(false);
+    expect(h("erreur")).toBe(true);
+    avance(60);
+    expect(h("touche")).toBe(false);
+    expect(noms).toEqual(["touche", "erreur"]);
+    expect(log).toEqual([]);
+  });
+
+  it("site web : pas de tic pour chaque bouton", () => {
+    const { e, log } = env();
+    expect(createHaptics(e)("touche")).toBe(false);
+    expect(log).toEqual([]);
+  });
+
   it("rien à la souris, ni quand c'est coupé", () => {
     const a = env({ touch: false });
     createHaptics(a.e)("succes");
@@ -68,6 +88,13 @@ describe("haptics", () => {
   it("une panne du téléphone ne casse pas l'action", () => {
     const { e } = env({ vibrate: () => { throw new Error("x"); } });
     expect(createHaptics(e)("succes")).toBe(false);
+  });
+
+  it("pendant la saisie : reconnu, pour ne pas fermer le clavier", () => {
+    const faux = (oui: boolean) => ({ matches: () => oui }) as unknown as Element;
+    expect(enSaisie(faux(true))).toBe(true);
+    expect(enSaisie(faux(false))).toBe(false);
+    expect(enSaisie(null)).toBe(false);
   });
 
   it("hors navigateur : sans effet", () => {

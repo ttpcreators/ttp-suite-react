@@ -1,10 +1,12 @@
 #!/bin/zsh
 # Mise à jour automatique d'Alfred (launchd : com.ttp.alfred.maj, chaque nuit à 4 h et au
 # démarrage du Mac). Regarde sur GitHub la dernière version du dossier agents/alfred de la
-# branche main (ttpcreators/ttp-suite-react, dépôt public : toute PR fusionnée dans main qui
-# touche agents/alfred/ s'installe ici à 4 h, qu'elle vienne de Marc ou de Gianni). Si elle est
+# branche main (ttpcreators/ttp-suite-react : toute PR fusionnée dans main qui touche
+# agents/alfred/ s'installe ici à 4 h, qu'elle vienne de Marc ou de Gianni). Si elle est
 # nouvelle : téléchargement, contrôle, installation, et Marc est prévenu sur Telegram. Ne touche
 # jamais à config.env, REDACTION.md ni etat/. Aucun secret ici.
+# Dépôt privé : la clé ALFRED_GITHUB_TOKEN de config.env (lecture seule, ce dépôt seulement) est
+# envoyée à GitHub. Sans clé, la lecture marche tant que le dépôt est public (docs/depot-prive.md).
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$HOME/.local/bin"
 DEST="$HOME/Code/TTPAlfred"
 SRC="$HOME/Code/agents-alfred"
@@ -13,8 +15,28 @@ mkdir -p "$DEST/etat"
 LOG="$DEST/etat/mises-a-jour.log"
 note() { echo "$(date '+%Y-%m-%d %H:%M') $*" >> "$LOG"; }
 
+# Appel à GitHub, avec la clé si elle est réglée. Elle passe par l'entrée de curl, jamais dans la
+# liste des programmes en cours, et curl ne la suit pas vers un autre site.
+jeton=$(grep -m1 '^ALFRED_GITHUB_TOKEN=' "$DEST/config.env" 2>/dev/null | cut -d= -f2- | tr -d "\"' \r")
+[[ -z "$jeton" || "$jeton" =~ '^[A-Za-z0-9_]+$' ]] || { note "ALFRED_GITHUB_TOKEN mal écrit dans config.env, ignoré"; jeton=""; }
+github() {
+  { [[ -n "$jeton" ]] && print -r -- "header = \"Authorization: Bearer $jeton\""; } | curl -K - -sSL "$@"
+}
+
 # Dernière version publiée du dossier agents/alfred.
-info=$(curl -fsS --max-time 30 "https://api.github.com/repos/$REPO/commits?path=agents/alfred&sha=main&per_page=1") || { note "GitHub injoignable"; exit 0; }
+reponse=$(github --max-time 30 -w '\n%{http_code}' "https://api.github.com/repos/$REPO/commits?path=agents/alfred&sha=main&per_page=1") || { note "GitHub injoignable"; exit 0; }
+code="${reponse##*$'\n'}"
+info="${reponse%$'\n'*}"
+if [[ "$code" != 200 ]]; then
+  note "GitHub refuse la lecture (code $code)"
+  # Clé absente, expirée ou retirée : sans ce message, Alfred resterait sur une vieille version sans
+  # que personne ne le sache. Une seule fois par panne, ou à chaque « /maj » de Marc.
+  if [[ "$code" == (401|404) || ( "$code" == 403 && -n "$jeton" ) ]] && { [[ -n "$ALFRED_MAJ_DEMANDEE" ]] || [ ! -f "$DEST/etat/maj-acces-refuse" ]; }; then
+    (cd "$DEST" && node telegram.mjs texte "Je ne peux plus lire mes mises à jour sur GitHub : ma clé manque ou a expiré. Je tourne sur la version actuelle. À refaire sur l'iMac : ALFRED_GITHUB_TOKEN dans config.env (marche à suivre dans docs/depot-prive.md)." >> "$LOG" 2>&1) && touch "$DEST/etat/maj-acces-refuse"
+  fi
+  exit 0
+fi
+rm -f "$DEST/etat/maj-acces-refuse"
 sha=$(print -r -- "$info" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const c=JSON.parse(s)[0];console.log(c.sha)}catch{}})')
 titre=$(print -r -- "$info" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s)[0].commit.message.split("\n")[0])}catch{}})')
 [[ "$sha" =~ '^[0-9a-f]{40}$' ]] || { note "réponse GitHub illisible"; exit 0; }
@@ -27,16 +49,17 @@ fi
 # Téléchargement de cette version précise, dans un dossier temporaire.
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/alfred-maj.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
-if ! curl -fsSL --max-time 300 "https://codeload.github.com/$REPO/tar.gz/$sha" | tar -xz -C "$tmp" --strip-components=2 "ttp-suite-react-$sha/agents/alfred"; then
+# L'archive de l'API (et pas codeload) : la seule qui accepte la clé d'un dépôt privé.
+if ! github -f --max-time 300 "https://api.github.com/repos/$REPO/tarball/$sha" | tar -xz -C "$tmp" --strip-components=2 "*/agents/alfred"; then
   note "téléchargement raté ($sha)"
   exit 0
 fi
 neuf="$tmp/alfred"
 # Contrôle avant d'installer : les fichiers attendus sont là et lisibles.
-for f in installer.sh alfred.sh ecoute.sh telegram.mjs spark.mjs passage.mjs contrats.mjs texte.mjs CLAUDE.md mise-a-jour.sh fiches/points.md; do
+for f in installer.sh alfred.sh ecoute.sh telegram.mjs spark.mjs passage.mjs contrats.mjs texte.mjs photo.mjs fiche.mjs CLAUDE.md mise-a-jour.sh fiches/points.md; do
   [ -s "$neuf/$f" ] || { note "version $sha incomplète ($f manquant), pas installée"; exit 0; }
 done
-zsh -n "$neuf/alfred.sh" && zsh -n "$neuf/installer.sh" && node --check "$neuf/telegram.mjs" && node --check "$neuf/spark.mjs" && node --check "$neuf/passage.mjs" && node --check "$neuf/contrats.mjs" && node --check "$neuf/texte.mjs" && { [ ! -f "$neuf/whatsapp.mjs" ] || node --check "$neuf/whatsapp.mjs"; } && { [ ! -f "$neuf/araignee.mjs" ] || node --check "$neuf/araignee.mjs"; } && { [ ! -f "$neuf/formulaires.mjs" ] || node --check "$neuf/formulaires.mjs"; } || { note "version $sha illisible, pas installée"; exit 0; }
+zsh -n "$neuf/alfred.sh" && zsh -n "$neuf/installer.sh" && node --check "$neuf/telegram.mjs" && node --check "$neuf/spark.mjs" && node --check "$neuf/passage.mjs" && node --check "$neuf/contrats.mjs" && node --check "$neuf/texte.mjs" && node --check "$neuf/photo.mjs" && node --check "$neuf/fiche.mjs" && { [ ! -f "$neuf/whatsapp.mjs" ] || node --check "$neuf/whatsapp.mjs"; } && { [ ! -f "$neuf/alarmes.mjs" ] || node --check "$neuf/alarmes.mjs"; } && { [ ! -f "$neuf/araignee.mjs" ] || node --check "$neuf/araignee.mjs"; } && { [ ! -f "$neuf/formulaires.mjs" ] || node --check "$neuf/formulaires.mjs"; } || { note "version $sha illisible, pas installée"; exit 0; }
 
 # On attend qu'Alfred ait fini son passage en cours, point ou réponse rapide (30 minutes au plus).
 for i in {1..180}; do

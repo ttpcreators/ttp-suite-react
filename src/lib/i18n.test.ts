@@ -1,3 +1,4 @@
+// @isole : ce test vérifie le premier chargement des textes anglais, il lui faut un module neuf (vite.config.ts).
 import { describe, expect, it } from "vitest";
 import { enDict, loadLang, translate } from "./i18n";
 import { EN } from "./i18n/en";
@@ -17,6 +18,16 @@ describe("traduction de l'espace créateur", () => {
     const vars = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
     const bad = Object.entries(EN).filter(([fr, en]) => vars(fr) !== vars(en) || !en.trim());
     expect(bad).toEqual([]);
+  });
+
+  it("aucun texte passé par t() ne reste sans anglais", () => {
+    const fichiers = import.meta.glob<string>(["../**/*.{ts,tsx}", "!../**/*.test.*", "!./i18n/**", "!./i18n.tsx", "!./demo/**"], { query: "?raw", import: "default", eager: true });
+    const lire = (s: string) => JSON.parse(`"${s}"`) as string;
+    const oublis = Object.entries(fichiers).flatMap(([f, s]) => {
+      if (!/useT\b|translate\b/.test(s)) return [];
+      return [...s.matchAll(/\bt\(\s*"((?:[^"\\\n]|\\.)*)"/g)].map((m) => lire(m[1])).filter((k) => !Object.hasOwn(EN, k) && !/^(Instagram|TikTok|YouTube)$/.test(k)).map((k) => `${f} : ${k}`);
+    });
+    expect(oublis).toEqual([]);
   });
 
   it("les textes anglais ne sont chargés qu'à la demande, puis servis", async () => {

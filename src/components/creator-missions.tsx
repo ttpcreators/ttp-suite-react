@@ -1,10 +1,11 @@
-import { Check } from "@/components/icons";
+import { Check, ChevronRight } from "@/components/icons";
 import { IconTile } from "@/components/ui/icon-tile";
 import { NewDot } from "@/components/ui/new-dot";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import { TONE_TEXT } from "@/lib/statusTone";
-import { brandInitial, CREATOR_STAGES, creatorStage, missionAction, type Mission } from "@/lib/creatorMissions";
+import { brandInitials } from "@/lib/mailAvatar";
+import { CREATOR_STAGES, creatorStage, missionAction, type Mission } from "@/lib/creatorMissions";
 import { clip45 } from "@/lib/creatorTodos";
 import type { BriefResume } from "@/lib/briefResume";
 
@@ -30,13 +31,13 @@ export function MissionStages({ stage, compact = false }: { stage: number; compa
             <span
               className={cn(
                 "relative z-10 grid h-5 w-5 place-items-center rounded-full",
-                done ? "bg-primary text-primary-foreground" : now ? "border-2 border-primary bg-surface" : "bg-field",
+                done ? "bg-primary text-primary-foreground" : now ? "border-2 border-primary bg-surface" : "bg-field iphone:[background:linear-gradient(var(--field),var(--field)),var(--surface)]",
               )}
             >
               {done ? <Check className="h-3 w-3" strokeWidth={3} /> : now ? <span className="h-1.5 w-1.5 rounded-full bg-primary" /> : null}
             </span>
             {!compact && (
-              <span className={cn("px-0.5 text-center text-[11px] leading-tight", now ? "font-semibold text-foreground" : done ? "text-foreground" : "text-muted-foreground")}>
+              <span className={cn("px-0.5 text-center text-[11px] leading-tight", now ? "font-medium text-foreground" : done ? "text-foreground" : "text-muted-foreground")}>
                 {t(label)}
               </span>
             )}
@@ -69,31 +70,34 @@ export function MissionCard({ m, dateText, whenText, late, briefRead = false, in
   const action = m.done ? null : missionAction(m, briefRead, invoiceDue);
   const what = m.deliverables || m.title;
   return (
-    <div className="flex min-w-0 flex-col gap-4 rounded-[20px] bg-surface p-4 shadow-sm">
+    <div className="flex min-w-0 flex-col gap-4 rounded-[20px] border border-border bg-surface p-4 shadow-card">
       <button type="button" onClick={onOpen} className="flex min-w-0 items-start gap-3 text-left">
-        <IconTile tone="info"><span className="text-[17px] font-bold">{brandInitial(m.brand)}</span></IconTile>
+        <IconTile tone="info"><span className="text-[15px] font-medium">{brandInitials(m.brand)}</span></IconTile>
         <span className="min-w-0 flex-1">
-          <span className="flex min-w-0 items-center gap-1.5 text-[16px] font-semibold text-foreground">
+          <span className="flex min-w-0 items-center gap-1.5 text-[16px] font-medium text-foreground">
             {isNew && <NewDot label={t("Du nouveau de ton agence")} />}
             <span className="truncate">{m.brand}</span>
           </span>
-          <span className="block truncate text-[13px] text-muted-foreground" title={what ?? undefined}>{what ? clip45(what) : t("Livrables à préciser")}</span>
+          {/* Livrables inconnus : rien (plus de « Livrables à préciser » répété sur chaque carte). */}
+          {what && <span className="block truncate text-[13px] text-muted-foreground" title={what}>{clip45(what)}</span>}
         </span>
         {dateText && (
           <span className="flex shrink-0 flex-col items-end">
-            <span className={cn("text-[14px] font-semibold tabular-nums", late ? TONE_TEXT.wait : "text-foreground")}>{dateText}</span>
-            {whenText && <span className={cn("text-[12px]", late ? TONE_TEXT.wait : "text-muted-foreground")}>{whenText}</span>}
+            <span className={cn("text-[14px] font-medium tabular-nums", late ? TONE_TEXT.late : "text-foreground")}>{dateText}</span>
+            {whenText && <span className={cn("text-[12px]", late ? TONE_TEXT.late : "text-muted-foreground")}>{whenText}</span>}
           </span>
         )}
+        <ChevronRight aria-hidden className="hidden h-[18px] w-[18px] shrink-0 self-center text-faint iphone:block" />
       </button>
       <MissionStages stage={stage} />
+      {/* « Ouvrir » seul : dans l'app iPhone, toucher la carte suffit. */}
       {action && (
         <button
           type="button"
           onClick={() => onAction(action.key)}
           className={cn(
-            "flex h-11 w-full items-center justify-center rounded-full px-4 text-[14px] font-semibold transition-opacity hover:opacity-90",
-            action.key === "open" ? "bg-field text-foreground" : "bg-primary text-primary-foreground",
+            "flex h-11 w-full items-center justify-center rounded-full px-4 text-[14px] font-medium transition-opacity hover:opacity-90",
+            action.key === "open" ? "bg-field text-foreground iphone:hidden" : "bg-primary text-primary-foreground",
           )}
         >
           {t(action.label)}
@@ -118,8 +122,8 @@ export function BriefBlocks({ resume, dateText }: { resume: BriefResume; dateTex
   return (
     <div className="grid grid-cols-2 gap-2">
       {blocks.map((b) => (
-        <section key={b.key} className="min-w-0 rounded-[14px] bg-field p-3">
-          <h3 className="text-[13px] font-semibold text-muted-foreground">{b.title}</h3>
+        <section key={b.key} className="min-w-0 rounded-[20px] bg-field p-3">
+          <h3 className="text-[13px] font-medium text-muted-foreground">{b.title}</h3>
           {b.items.length ? (
             <ul className="mt-1 flex flex-col gap-1">
               {b.items.slice(0, 3).map((x, i) => (

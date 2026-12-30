@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Picker } from "@/components/ui/form";
 import { HelpTip } from "@/components/ui/help-tip";
 import { toast } from "@/components/ui/toast";
 import { formatEuro, mergeAppStateKey, useAppState, type AppState } from "@/lib/appState";
@@ -82,6 +83,7 @@ export function PilotageArgent() {
   const raisons = { ...((app?.prospectPerte as Record<string, RaisonPerte> | undefined) ?? {}), ...localRaisons };
   const perdus = bilanPerdus(prospects, raisons);
   const perdusListe = prospects.filter((p) => String(p.stage ?? "").trim().toLowerCase() === "perdu");
+  const aExpliquer = perdusListe.filter((p) => !raisons[p.id]);
   const noter = async (id: string, r: RaisonPerte) => {
     setLocalRaisons((m) => ({ ...m, [id]: r }));
     if (!(await mergeAppStateKey("prospectPerte", { [id]: r }))) toast("Non enregistré, réessaie");
@@ -140,36 +142,58 @@ export function PilotageArgent() {
         </div>
       </section>
 
-      {/* Deals perdus */}
-      <section className="rounded-2xl border border-border bg-surface p-5">
-        <div className="text-[13px] text-muted-foreground">Deals perdus · {perdus.total}</div>
+      {/* Deals perdus : le compte par raison, puis ceux à expliquer (Alfred les note aussi, outil noter_perte) */}
+      <section className="flex flex-col rounded-2xl border border-border bg-surface p-5">
+        <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+          Deals perdus
+          <HelpTip title="Deals perdus">
+            <p>Les prospects passés à « Perdu », groupés par raison. Alfred note la raison quand la marque l'écrit ; sinon, choisis-la ici.</p>
+          </HelpTip>
+        </div>
+        <div className="mt-1.5 text-[26px] font-semibold leading-none tracking-tight tabular-nums text-foreground">{perdus.total}</div>
+        <div className={cn("mt-1 text-[12px]", perdus.sansRaison > 0 ? "text-wait" : "text-muted-foreground")}>
+          {perdus.total === 0 ? "Aucun deal perdu" : perdus.sansRaison > 0 ? `${perdus.sansRaison} sans raison notée` : "Toutes les raisons sont notées"}
+        </div>
         {perdus.parRaison.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="mt-4 flex flex-col gap-2.5">
             {perdus.parRaison.map((r) => (
-              <span key={r.raison} className="rounded-full bg-panel px-2.5 py-1 text-[12px] tabular-nums text-foreground">
-                {r.raison} · {r.n}
-              </span>
+              <div key={r.raison} className="text-[12px]">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="truncate text-foreground">{r.raison}</span>
+                  <span className="shrink-0 tabular-nums text-muted-foreground">
+                    {r.n}
+                    {r.valeur > 0 && ` · ${formatEuro(r.valeur)}`}
+                  </span>
+                </div>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-panel">
+                  <div className="h-full rounded-full bg-foreground/70" style={{ width: `${Math.max(6, Math.round((r.n / Math.max(1, perdus.total)) * 100))}%` }} />
+                </div>
+              </div>
             ))}
           </div>
         )}
-        {perdusListe.some((p) => !raisons[p.id]) && (
-          <div className="mt-3 flex flex-col gap-2">
-            <div className="text-[12px] text-muted-foreground">Pourquoi on les a perdus ? Note la raison :</div>
-            {perdusListe
-              .filter((p) => !raisons[p.id])
-              .slice(0, 4)
-              .map((p) => (
-                <div key={p.id} className="text-[12px]">
-                  <div className="font-medium text-foreground">{p.brand || "Marque"}</div>
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {RAISONS_PERTE.map((r) => (
-                      <button key={r} type="button" onClick={() => void noter(p.id, r)} className={cn("h-6 rounded-full border border-border px-2 text-[11px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground")}>
-                        {r}
-                      </button>
-                    ))}
+        {aExpliquer.length > 0 && (
+          <div className="mt-4 border-t border-border pt-3">
+            <div className="mb-1.5 text-[12px] text-muted-foreground">À expliquer</div>
+            <ul className="flex flex-col divide-y divide-border">
+              {aExpliquer.slice(0, 5).map((p) => (
+                <li key={p.id} className="flex items-center gap-2 py-1.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[13px] font-medium text-foreground">{p.brand || "Marque"}</div>
+                    {p.value && p.value !== "—" && <div className="truncate text-[11.5px] tabular-nums text-muted-foreground">{p.value}</div>}
                   </div>
-                </div>
+                  <Picker
+                    size="xs"
+                    className="w-40 shrink-0"
+                    ariaLabel={`Raison de la perte, ${p.brand || "marque"}`}
+                    value=""
+                    onChange={(v) => v && void noter(p.id, v as RaisonPerte)}
+                    options={[{ value: "", label: "Choisir la raison" }, ...RAISONS_PERTE.map((r) => ({ value: r, label: r }))]}
+                  />
+                </li>
               ))}
+            </ul>
+            {aExpliquer.length > 5 && <div className="pt-1.5 text-[11.5px] text-muted-foreground">+ {aExpliquer.length - 5} autres</div>}
           </div>
         )}
       </section>

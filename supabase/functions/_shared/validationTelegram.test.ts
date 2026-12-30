@@ -59,12 +59,14 @@ describe("textes", () => {
     const m = messageProposition({ id: ID, type: "brouillon_mail", cible: "Nova <Ilona>", contexte: "De : partnerships@", contenu: "À : ilona@exemple.fr\nObjet : Contrat\n\nBonjour & merci" });
     expect(m.text).toContain("Nova &lt;Ilona&gt;");
     expect(m.text).toContain("Bonjour &amp; merci");
-    expect(m.boutons[0].map((b) => b.callback_data)).toEqual([`v:${ID}`, `m:${ID}`, `r:${ID}`]);
+    expect(m.boutons.slice(0, 2).map((l) => l.map((b) => b.callback_data))).toEqual([[`v:${ID}`], [`m:${ID}`, `r:${ID}`]]);
+    // Vert pour confirmer, rouge pour refuser (27 décembre 2026).
+    expect([m.boutons[0][0].style, m.boutons[1][0].style, m.boutons[1][1].style]).toEqual(["success", undefined, "danger"]);
     expect(Buffer.byteLength(m.boutons[0][0].callback_data)).toBeLessThanOrEqual(64);
     expect(messageApres("X", { ok: true, statut: "valide" })).toMatch(/^✅ <b>Validé<\/b>/);
     expect(messageApres("X", { ok: true, statut: "ecarte" })).toMatch(/^❌ <b>Refusé<\/b>/);
-    expect(m.boutons[0].map((b) => b.text)).toEqual(["Confirmer", "Modifier", "Refuser"]);
-    expect(m.text).not.toMatch(/[✉️⚙️✅❌]/u);
+    expect(m.boutons.slice(0, 2).flat().map((b) => b.text)).toEqual(["Confirmer l'envoi", "Modifier", "Refuser"]);
+    expect(m.text).not.toMatch(/[✉⚙✅❌]|\u{FE0F}/u);
     expect(messageApres("X", { ok: false })).toBeNull();
   });
 });
@@ -77,11 +79,11 @@ describe("Tout envoyer", () => {
   });
   it("le bouton n'apparaît qu'à partir de deux mails à confirmer", () => {
     const a = { id: ID, type: "brouillon_mail", cible: "Nova", contenu: "Bonjour" };
-    expect(messageProposition(a, 1).boutons).toHaveLength(2);
-    expect(messageProposition(a, 3).boutons[2]).toEqual([{ text: "Tout envoyer (3 sans risque)", callback_data: DONNEE_TOUT }]);
+    expect(messageProposition(a, 1).boutons).toHaveLength(3);
+    expect(messageProposition(a, 3).boutons[3]).toEqual([{ text: "Tout envoyer (3 sans risque)", callback_data: DONNEE_TOUT, style: "primary" }]);
     // Un mail « À lire » (un prix) n'a jamais Tout envoyer sous lui (14 décembre 2026).
-    expect(messageProposition({ ...a, contenu: "Bonjour, ce serait 800 € HT." }, 3).boutons).toHaveLength(2);
-    expect(messageProposition({ ...a, type: "alerte" }, 3).boutons).toHaveLength(1);
+    expect(messageProposition({ ...a, contenu: "Bonjour, ce serait 800 € HT." }, 3).boutons).toHaveLength(3);
+    expect(messageProposition({ ...a, type: "alerte" }, 3).boutons).toHaveLength(2);
   });
   it("la bulle", () => {
     expect(texteTout(3, 0)).toBe("3 mails validés, Alfred les envoie dans la minute.");
@@ -94,9 +96,9 @@ describe("Modifier", () => {
   const rep = (texte: string, cite: string, from = "42", bot = true) => ({ message: { text: texte, message_id: 9, from: { id: from }, chat: { id: "-1001" }, reply_to_message: { text: cite, from: { is_bot: bot } } } });
   it("bouton Modifier sous un mail seulement", () => {
     const a = { id: ID, type: "brouillon_mail", cible: "Nova", contenu: "Bonjour" };
-    expect(messageProposition(a).boutons[0].map((b) => b.text)).toEqual(["Confirmer", "Modifier", "Refuser"]);
+    expect(messageProposition(a).boutons.slice(0, 2).flat().map((b) => b.text)).toEqual(["Confirmer l'envoi", "Modifier", "Refuser"]);
     expect(lireClic({ callback_query: { id: "c", data: donneeModifier(ID), from: { id: "42" }, message: { message_id: 7, chat: { id: "-1001" } } } }, cfg)).toMatchObject({ ok: true, modifier: true, valider: false, action: ID });
-    expect(messageProposition({ ...a, type: "alerte" }).boutons[0].map((b) => b.text)).toEqual(["Confirmer", "Refuser"]);
+    expect(messageProposition({ ...a, type: "alerte" }).boutons.flat().map((b) => b.text)).toEqual(["Confirmer", "Refuser"]);
   });
   it("la réponse de Marc à la question du bot", () => {
     const q = questionModifier(ID, "Nova");
@@ -119,8 +121,8 @@ describe("alerteHtml", () => {
 
 describe("Ne pas répondre (histoire 5, 5 décembre 2026)", () => {
   const a = { id: ID, type: "brouillon_mail", cible: "Nova", contenu: "Bonjour" };
-  it("seul sur la deuxième ligne, sous un mail seulement", () => {
-    expect(messageProposition(a).boutons[1]).toEqual([{ text: "Ne pas répondre", callback_data: `n:${ID}` }, { text: "Pas clair", callback_data: `p:${ID}` }, { text: "Plus…", callback_data: `o:${ID}` }]);
+  it("sur la troisième ligne, avec Plus…, sous un mail seulement", () => {
+    expect(messageProposition(a).boutons[2]).toEqual([{ text: "Ne pas répondre", callback_data: `n:${ID}` }, { text: "Plus…", callback_data: `o:${ID}` }]);
     expect(donneeNePasRepondre(ID)).toBe(`n:${ID}`);
     expect(Buffer.byteLength(donneeNePasRepondre(ID))).toBeLessThanOrEqual(64);
     expect(messageProposition({ ...a, type: "alerte" }).boutons.flat().some((b) => b.text === "Ne pas répondre")).toBe(false);
@@ -224,16 +226,16 @@ describe("deuxième série des boutons (14 décembre 2026)", () => {
     for (const row of clavierApres(ID, "Léa")) for (const b of row) expect(Buffer.byteLength(b.callback_data)).toBeLessThanOrEqual(64);
   });
   it("le clavier Plus… et le clavier après Confirmer", () => {
-    expect(clavierPlus(ID).flat().map((b) => b.text)).toEqual(["Plus court", "Plus chaleureux", "Vouvoyer", "Tutoyer", "Je reviens demain", "Envoyez le brief", "Pas dispo, merci", "Envoyer demain 9 h", "‹ Retour"]);
+    expect(clavierPlus(ID).flat().map((b) => b.text)).toEqual(["Plus court", "Plus chaleureux", "Vouvoyer", "Tutoyer", "Je reviens demain", "Envoyez le brief", "Pas dispo, merci", "Envoyer demain 9 h", "Pas clair", "‹ Retour"]);
     expect(clavierApres(ID, "Léa").flat().map((b) => b.text)).toEqual(["Annuler l'envoi", "Prévenir Léa"]);
     expect(clavierApres(ID, null).flat()).toHaveLength(1);
   });
   it("la carte : Plus… et Voir le fil (lien Spark seulement)", () => {
     const a = { id: ID, type: "brouillon_mail", cible: "Nova", contenu: "Bonjour", lien_spark: "https://sparkmailapp.com/dpl/bl?token=abc" };
     const m = messageProposition(a);
-    expect(m.boutons[1].map((b) => b.text)).toEqual(["Ne pas répondre", "Pas clair", "Plus…"]);
-    expect(m.boutons[2]).toEqual([{ text: "Voir le fil", url: a.lien_spark }]);
-    expect(messageProposition({ ...a, lien_spark: "javascript:alert(1)" }).boutons).toHaveLength(2);
+    expect(m.boutons[2].map((b) => b.text)).toEqual(["Ne pas répondre", "Plus…"]);
+    expect(m.boutons[3]).toEqual([{ text: "Voir le fil", url: a.lien_spark }]);
+    expect(messageProposition({ ...a, lien_spark: "javascript:alert(1)" }).boutons).toHaveLength(3);
   });
   it("les demandes à Alfred : demain 9 h et prévenir", () => {
     expect(demandeDemain({ id: ID, cible: "Nova" }).texte).toContain("Ne l'envoie pas maintenant");

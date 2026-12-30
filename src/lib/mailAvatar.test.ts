@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { avatarCandidates, brandDomainFrom, brandInitials, buildBrandDomains, brandKey, emailOf, hostOf, isGenericBrand, isWebmail, letterColor, logoUrl, parentDomain, siteDomain } from "./mailAvatar";
+import { avatarCandidates, brandDomainFrom, brandInitials, buildBrandDomains, brandKey, emailOf, hostOf, isGenericBrand, isWebmail, letterColor, logoImmediat, logoUrl, parentDomain, photosDesCreateurs, retenirSites, siteConnu, siteDomain } from "./mailAvatar";
+import { reponseSure } from "./googlePhotos";
 import { brandAddressOf, type GMessageLite } from "../../supabase/functions/creator-mail/logic.ts";
 
 describe("photos de profil des mails", () => {
@@ -9,8 +10,8 @@ describe("photos de profil des mails", () => {
   });
 
   it("agence : logo TTP, sauf l'alias d'une créatrice qui garde sa photo", () => {
-    expect(avatarCandidates("talent@ttpcreators.pro").map((c) => c.url)).toEqual(["/logo.png"]);
-    expect(avatarCandidates("", { agency: true }).map((c) => c.url)).toEqual(["/logo.png"]);
+    expect(avatarCandidates("talent@ttpcreators.pro").map((c) => c.url)).toEqual(["/logo-t.webp"]);
+    expect(avatarCandidates("", { agency: true }).map((c) => c.url)).toEqual(["/logo-t.webp"]);
     const chloe = avatarCandidates("chloe@ttpcreators.pro", { creatorPhoto: "https://x/chloe.jpg" });
     expect(chloe[0]).toMatchObject({ url: "https://x/chloe.jpg", kind: "photo", probe: false });
   });
@@ -110,5 +111,49 @@ describe("photo de profil Google", () => {
     const c = avatarCandidates("anna@nike.com", { googlePhoto: "https://lh3.googleusercontent.com/a/x=s96", hash: "h" });
     expect(c[0]).toEqual({ url: "https://lh3.googleusercontent.com/a/x=s96", kind: "photo", probe: true });
     expect(avatarCandidates("marc@ttpcreators.pro", { googlePhoto: "https://x", agency: true }).some((x) => x.url === "https://x")).toBe(false);
+  });
+});
+
+describe("logo montré tout de suite", () => {
+  it("lu dans l'adresse, ou appris d'un autre contact de la marque", () => {
+    expect(logoImmediat("lea@news.maison-alba.fr")).toBe(logoUrl("maison-alba.fr"));
+    expect(logoImmediat("lea@gmail.com", { brand: "Brise Eyewear" })).toBe("");
+    retenirSites(new Map([[brandKey("Brise Eyewear"), "brise.example"]]));
+    expect(siteConnu("brise eyewear")).toBe("brise.example");
+    expect(logoImmediat("lea@gmail.com", { brand: "Brise Eyewear" })).toBe(logoUrl("brise.example"));
+  });
+  it("jamais pour l'agence", () => {
+    expect(logoImmediat("talent@ttpcreators.pro")).toBe("");
+  });
+});
+
+describe("photo du Roster", () => {
+  const fiche = (name: string, email: string | null, email_pro: string | null, photo_url: string | null = `https://x/${name}.jpg`) => ({ name, email, email_pro, photo_url });
+  it("connaît l'adresse pro, l'adresse personnelle et les alias", () => {
+    const m = photosDesCreateurs(
+      [fiche("Nina", "Nina.Perso@example.com", "nina@ttpcreators.pro"), fiche("Théo", null, null)],
+      [{ creator: "théo", alias: "theo@ttpcreators.pro", aliases: ["theo.contact@example.com"] }],
+    );
+    expect(m.get("nina.perso@example.com")).toBe("https://x/Nina.jpg");
+    expect(m.get("nina@ttpcreators.pro")).toBe("https://x/Nina.jpg");
+    expect(m.get("theo.contact@example.com")).toBe("https://x/Théo.jpg");
+  });
+  it("jamais pour une boîte commune ni pour une adresse notée sur deux fiches", () => {
+    const m = photosDesCreateurs(
+      [fiche("Nina", "famille@example.com", "talent@ttpcreators.pro"), fiche("Théo", "famille@example.com", null), fiche("Lina", "lina@example.com", null, null)],
+      [{ creator: "Nina", alias: "partnerships@ttpcreators.pro" }],
+    );
+    expect(m.size).toBe(0);
+  });
+  it("la même adresse deux fois sur une fiche reste la sienne", () => {
+    expect(photosDesCreateurs([fiche("Nina", "nina@example.com", "nina@example.com")], []).get("nina@example.com")).toBe("https://x/Nina.jpg");
+  });
+});
+
+describe("réponse de Google", () => {
+  it("n'est sûre qu'avec la fonction qui demande les photos de profil, et les deux boîtes lues", () => {
+    expect(reponseSure({ profils: true, boxes: { partnerships: "ok", talent: "non_configure" } })).toBe(true);
+    expect(reponseSure({ boxes: { partnerships: "ok", talent: "ok" } })).toBe(false);
+    expect(reponseSure({ profils: true, boxes: { partnerships: "ok", talent: "droit_manquant" } })).toBe(false);
   });
 });

@@ -13,7 +13,7 @@ export function IconTile({ tone, children, size = "md", className }: { tone?: St
       aria-hidden
       className={cn(
         "grid shrink-0 place-items-center",
-        size === "sm" ? "h-8 w-8 rounded-[10px] [&_svg]:h-4 [&_svg]:w-4" : size === "lg" ? "h-14 w-14 rounded-[16px] text-[22px] font-bold [&_svg]:h-6 [&_svg]:w-6" : "h-11 w-11 rounded-[12px] [&_svg]:h-5 [&_svg]:w-5",
+        size === "sm" ? "h-8 w-8 rounded-[14px] [&_svg]:h-4 [&_svg]:w-4" : size === "lg" ? "h-14 w-14 rounded-[20px] text-[22px] font-bold [&_svg]:h-6 [&_svg]:w-6" : "h-11 w-11 rounded-[16px] [&_svg]:h-5 [&_svg]:w-5",
         "bg-field",
         tone === "late" ? "text-late" : tone === "wait" ? "text-wait" : "text-muted-foreground",
         className,

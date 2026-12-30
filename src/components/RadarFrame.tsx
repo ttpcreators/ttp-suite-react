@@ -64,7 +64,7 @@ export function RadarFrame({
 }) {
   return (
     <div>
-      <div className="mb-3 rounded-[22px] bg-surface p-3 sm:p-5">
+      <div className="mb-3 rounded-[24px] bg-surface p-3 sm:p-5">
         {/* 1. Réseau + passage du radar */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">{platformTabs}</div>

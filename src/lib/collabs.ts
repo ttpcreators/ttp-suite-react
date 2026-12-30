@@ -87,3 +87,31 @@ export function payoutNotedSince(payouts: unknown, creator: string | null | unde
   }
   return false;
 }
+
+/**
+ * Les 5 grandes étapes de la refonte (21 déc. 2026), chacune avec sa couleur (jetons
+ * `--stage-*` de index.css) : contrat (signature), brief (brief, concept), contenu
+ * (tournage, validation marque), publication (publication, stats à 7 jours), facture
+ * (facture, paiements, bilan). Dans l'ordre du travail de l'agence.
+ */
+export type EtapeRefonte = "contrat" | "brief" | "contenu" | "publication" | "facture";
+export const ETAPES_REFONTE: { key: EtapeRefonte; label: string }[] = [
+  { key: "contrat", label: "Contrat" },
+  { key: "brief", label: "Brief" },
+  { key: "contenu", label: "Contenu" },
+  { key: "publication", label: "Publication" },
+  { key: "facture", label: "Facture" },
+];
+export function etapeRefonte(step: number): EtapeRefonte {
+  if (step <= 1) return "contrat";
+  if (step <= 3) return "brief";
+  if (step <= 5) return "contenu";
+  if (step <= 7) return "publication";
+  return "facture";
+}
+/** Nombre de collabs en cours par grande étape (les collabs finies ou perdues ne comptent pas). */
+export function collabsParEtape(collabs: { step: number; status: string | null | undefined }[]): Record<EtapeRefonte, number> {
+  const out: Record<EtapeRefonte, number> = { contrat: 0, brief: 0, contenu: 0, publication: 0, facture: 0 };
+  for (const c of collabs) if (isInProgress(c.status, c.step)) out[etapeRefonte(c.step)] += 1;
+  return out;
+}

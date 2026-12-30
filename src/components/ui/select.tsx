@@ -20,6 +20,7 @@ import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { useT } from "@/lib/i18n";
+import { useDansLigne } from "./feuille-contexte";
 
 function cn(...inputs: (string | undefined | null | false | Record<string, boolean>)[]) {
   return twMerge(clsx(inputs));
@@ -31,11 +32,11 @@ const springs = {
 };
 
 const shape = {
-  bg: "rounded-[14px]",
-  item: "rounded-[14px]",
-  input: "rounded-[10px]",
-  focusRing: "rounded-[14px]",
-  container: "rounded-[16px]",
+  bg: "rounded-[20px]",
+  item: "rounded-[20px]",
+  input: "rounded-[14px]",
+  focusRing: "rounded-[20px]",
+  container: "rounded-[20px]",
 };
 
 // ─── useProximityHover (inlined) ─────────────────────────────────────────────
@@ -207,9 +208,10 @@ const SelectTrigger = forwardRef<HTMLButtonElement, SelectTriggerProps>(
     const placeholder = placeholderProp ?? t("Sélectionner…");
     const { value, open, setOpen, disabled, triggerRef, labelMap } = useSelectContext();
     const label = value ? labelMap.current.get(value) ?? value : undefined;
+    const ligne = useDansLigne();
 
     return (
-      <div className="flex flex-col gap-1">
+      <div className={cn("flex flex-col gap-1", ligne && "w-full min-w-0")}>
         <button
           ref={(node) => {
             (triggerRef as React.MutableRefObject<HTMLButtonElement | null>).current = node;
@@ -225,7 +227,7 @@ const SelectTrigger = forwardRef<HTMLButtonElement, SelectTriggerProps>(
         >
           <span className="flex items-center gap-2 min-w-0 flex-1">
             {Icon && <Icon size={16} strokeWidth={1.5} className="shrink-0 text-muted-foreground transition-[color,stroke-width] duration-80 group-hover:text-foreground group-hover:stroke-[2]" />}
-            <span className="min-w-0 flex-1 text-left truncate">
+            <span className={cn("min-w-0 flex-1 text-left truncate", ligne && "text-right")}>
               {label ?? <span className="text-muted-foreground">{placeholder}</span>}
             </span>
           </span>
@@ -430,7 +432,7 @@ const SelectItem = forwardRef<HTMLDivElement, SelectItemProps>(
         tabIndex={isChecked ? 0 : index === (contentCtx?.checkedIndex ?? 0) ? 0 : -1}
         onClick={() => { if (!disabled) selectCtx.onChange(value); }}
         onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !disabled) { e.preventDefault(); selectCtx.onChange(value); } }}
-        className={cn(`relative z-10 flex items-center gap-2 ${shape.item} px-2.5 py-2 text-[13px] cursor-pointer outline-none select-none`, "transition-[color] duration-80", isActive || isChecked ? "text-foreground" : "text-muted-foreground", disabled && "opacity-50 pointer-events-none", className)}
+        className={cn(`relative z-10 flex items-center gap-2 ${shape.item} px-2.5 py-2 text-[13px] cursor-pointer outline-none select-none max-md:min-h-11 max-md:text-[16px]`, "transition-[color] duration-80", isActive || isChecked ? "text-foreground" : "text-muted-foreground", disabled && "opacity-50 pointer-events-none", className)}
         {...props}
       >
         {Icon && <Icon size={16} strokeWidth={isActive || isChecked ? 2 : 1.5} className="shrink-0 transition-[color,stroke-width] duration-80" />}

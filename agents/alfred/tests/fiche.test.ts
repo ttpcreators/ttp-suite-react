@@ -1,0 +1,117 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+// @ts-expect-error : module JavaScript d'Alfred, sans types.
+import { chercher, KITS, lireFiches, PASSAGES, plat, reglesDuPassage, rendre, trouver } from "../fiche.mjs";
+
+// Un Alfred plus léger (27 décembre 2026) : il lit la section utile, plus la fiche entière, et le
+// programme lui colle d'office les règles de son passage.
+const ici = new URL("..", import.meta.url).pathname.replace(/%20/g, " ");
+const tronc = readFileSync(join(ici, "CLAUDE.md"), "utf8");
+const programme = readFileSync(join(ici, "alfred.sh"), "utf8");
+type Section = { titre: string; texte: string };
+type Fiche = { fiche: string; intro: string; sections: Section[] };
+const fiches: Fiche[] = lireFiches();
+const toutes = fiches.flatMap((f) => f.sections.map((s) => ({ fiche: f.fiche, ...s })));
+
+describe("fiche.mjs : une section à la fois", () => {
+  it("retrouve chaque section par son titre exact, et une seule", () => {
+    for (const s of toutes) expect(trouver(s.titre, fiches).map((x: Section) => x.titre), s.titre).toEqual([s.titre]);
+  });
+
+  it("le titre court, sans accent, sans la date, par numéro ou par nom de fiche", () => {
+    expect(trouver("la boite zero", fiches)[0].titre).toMatch(/^La boîte zéro/);
+    expect(trouver("reactivite:3", fiches).map((s: Section) => s.titre)).toEqual([expect.stringMatching(/^3\. Un « oui »/)]);
+    expect(trouver("reactivite:3 bis", fiches)).toHaveLength(1);
+    expect(trouver("fiches/voix.md", fiches)).toHaveLength(fiches.find((f) => f.fiche === "voix")!.sections.length);
+  });
+
+  it("un titre flou ou inconnu : il propose, il ne devine pas", () => {
+    const flou = rendre(["Le bilan"], fiches);
+    expect(flou.texte).toBe("");
+    expect(flou.manque[0]).toMatch(/plusieurs sections/);
+    expect(rendre(["Rien de ce nom"], fiches).manque[0]).toMatch(/cherche/);
+  });
+
+  it("cherche : la section dont c'est le sujet passe devant", () => {
+    expect(chercher("code promo", fiches)[0].titre).toMatch(/^Les codes promo/);
+    expect(chercher("", fiches)).toEqual([]);
+  });
+
+  it("en ligne de commande : la section sort, une erreur se voit", () => {
+    const lancer = (...a: string[]) => execFileSync(process.execPath, [join(ici, "fiche.mjs"), ...a], { encoding: "utf8" });
+    expect(lancer("La boîte zéro")).toContain("## La boîte zéro");
+    expect(() => lancer("Rien de ce nom")).toThrow();
+  });
+});
+
+describe("les règles collées à chaque passage", () => {
+  it("chaque passage et chaque kit trouve toutes ses sections", () => {
+    for (const m of Object.keys(PASSAGES)) expect(reglesDuPassage(m, fiches, { vocal: true }).manque, m).toEqual([]);
+    for (const k of Object.keys(KITS)) expect(rendre(KITS[k], fiches).manque, k).toEqual([]);
+  });
+
+  it("chaque sorte de passage d'alfred.sh a les siennes", () => {
+    const modes = new Set([...programme.matchAll(/\bmode="(l[ae'][^"$]+)"/g)].map((m) => m[1]));
+    expect(modes.size).toBeGreaterThan(15);
+    for (const m of modes) expect(Object.keys(PASSAGES), m).toContain(m);
+  });
+
+  it("un kit ou une section tient dans la sortie d'une commande (30 000 caractères), sinon la fin est coupée", () => {
+    for (const k of Object.keys(KITS)) expect(rendre(KITS[k], fiches).texte.length, k).toBeLessThan(29_000);
+    for (const s of toutes) expect(s.texte.length, s.titre).toBeLessThan(25_000);
+  });
+
+  it("les règles collées rappellent de lire la section du sujet (essai du 27 décembre 2026 : sans ça, il répondait de tête)", () => {
+    expect(programme).toContain("lis la section du sujet : node fiche.mjs");
+    expect(tronc).toContain("Pas de réponse sans la section du sujet");
+  });
+
+  it("un vocal ajoute sa règle, le reste du temps elle n'est pas là", () => {
+    expect(reglesDuPassage("la réponse à Marc", fiches, { vocal: true }).texte).toContain("## 11. Les vocaux");
+    expect(reglesDuPassage("la réponse à Marc", fiches).texte).not.toContain("## 11. Les vocaux");
+  });
+
+  it("ce que la relecture du 27 décembre 2026 avait trouvé perdu", () => {
+    const regles = (m: string) => reglesDuPassage(m, fiches).texte;
+    // Les demandes en cours, reprises aux points ; le vocabulaire des vocaux, réécrit le matin.
+    for (const m of ["la réponse à Marc", "le point du matin", "le point du soir", "la veille"]) expect(regles(m), m).toContain("etat/demandes.md");
+    expect(regles("le point du matin")).toContain("etat/vocabulaire.txt");
+    // Un mail validé « pour demain 9 h » ou annulé ne part pas dans la minute.
+    expect(regles("les nouvelles de l'app")).toMatch(/pour DEMAIN 9 h/);
+    expect(tronc).toContain("s'ajoute à `REDACTION.md`");
+  });
+
+  it("une réponse rapide reste légère, tronc compris", () => {
+    expect(tronc.length + reglesDuPassage("la réponse à Marc", fiches).texte.length).toBeLessThan(66_000);
+  });
+
+  it("alfred.sh les colle, et revient aux fiches entières si la commande échoue", () => {
+    expect(programme).toContain('regles=$(node fiche.mjs passage "$mode"');
+    expect(programme).toContain("Commence par lire fiches/telegram.md et fiches/reactivite.md.");
+    expect(programme.indexOf("regles=$(node fiche.mjs")).toBeLessThan(programme.indexOf('claude -p "$consigne"'));
+  });
+});
+
+describe("aucune section oubliée", () => {
+  it("chaque section est citée par le tronc, collée à un passage, dans un kit, ou dans une fiche lue en entier", () => {
+    const connu = new Set<string>();
+    for (const m of Object.keys(PASSAGES)) for (const x of reglesDuPassage(m, fiches, { vocal: true }).texte.matchAll(/^## (.+)$/gm)) connu.add(x[1].trim());
+    for (const k of Object.keys(KITS)) for (const x of rendre(KITS[k], fiches).texte.matchAll(/^## (.+)$/gm)) connu.add(x[1].trim());
+    for (const [, t] of tronc.matchAll(/« ([^«»]{5,90}) »/g)) for (const s of trouver(t, fiches)) connu.add(s.titre);
+    const t = plat(tronc);
+    const oubliees = toutes
+      .filter((s) => !connu.has(s.titre) && !["linkedin", "x"].includes(s.fiche) && !t.includes(plat(s.titre.split(" (")[0])))
+      .filter((s) => !(s.fiche === "reactivite" && new RegExp(`(\\b|:)${s.titre.split(".")[0]}\\b`).test(tronc)));
+    expect(oubliees.map((s) => `${s.titre} (${s.fiche})`)).toEqual([]);
+  });
+
+  it("chaque « voir « … » » du tronc mène à une seule section", () => {
+    const titresDuTronc = [...tronc.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+    for (const [, t] of tronc.matchAll(/voir « ([^«»]+?) »/g)) {
+      if (titresDuTronc.some((x) => x.startsWith(t))) continue;
+      expect(trouver(t, fiches), t).toHaveLength(1);
+    }
+  });
+});

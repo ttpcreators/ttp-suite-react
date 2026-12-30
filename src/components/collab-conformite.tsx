@@ -30,7 +30,7 @@ export function CollabConformite({ collabId, montantHt }: { collabId: string; mo
       <div className="mb-1.5 flex items-center gap-1.5 px-2 text-[11px] font-semibold text-foreground">
         Loi influence · {etat.faits}/{etat.total}
         <HelpTip title="Check-list loi influence">
-          <p>Les points de la loi du 9 juin 2023 à vérifier pour chaque collab. Ce n'est pas un avis juridique : en cas de doute, demande au juriste.</p>
+          <p>Ce que la loi influence demande de vérifier. En cas de doute, demande à un juriste.</p>
         </HelpTip>
       </div>
       {etat.bloquant && <div className="mx-2 mb-1.5 rounded-lg bg-dangersoft px-2.5 py-1.5 text-[11px] font-medium text-dangertext">{etat.bloquant}</div>}

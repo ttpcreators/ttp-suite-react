@@ -28,6 +28,7 @@
 // Règles PURES (heure de Paris), testées par fileEnvoi.test.ts.
 // ============================================================================
 
+import { jourFerie } from "./joursFeries.ts";
 import { estRobot, prouveAdresse, rebondDuJournal } from "./mailRecu.ts";
 import { instantParis, paris } from "./rdv.ts";
 import { adresseEnRebond } from "./sequence.ts";
@@ -54,6 +55,19 @@ export type Regles = {
   pasPalier: number;
   /** Au-delà de cette part de rebonds parmi les mails du jour, la file s'arrête pour la journée. */
   rebondsPart: number;
+  /**
+   * Nombre de rebonds du jour en dessous duquel la file ne s'arrête jamais, même au-delà de
+   * `rebondsPart` (décision de Gianni du 22/12/2026 : 2 rebonds sur 30 mails ne doivent plus
+   * bloquer la journée ; sur la semaine, le taux reste très bas).
+   */
+  rebondsMin: number;
+  /**
+   * Base minimale du taux de rebonds : le taux se calcule sur au moins ce nombre de mails, même
+   * si moins sont partis dans la journée (décision de Gianni du 22/12/2026 : 3 rebonds sur 160
+   * mails, c'est moins de 2 % ; quelques rebonds en début de journée ne disent rien du taux réel).
+   * 160 = le volume du jour (80 par boîte) : la pause demande plus de 8 rebonds dans la journée.
+   */
+  rebondsBase: number;
   /** À chaque palier, minutes d'attente après le dernier envoi pour laisser arriver les rebonds. */
   observationMin: number;
   /** Jours pendant lesquels un rebond lu dans le journal des mails bloque l'adresse (sauf signe de vie depuis). */
@@ -91,6 +105,8 @@ export const REGLES: Regles = {
   premierPalier: 30,
   pasPalier: 10,
   rebondsPart: 0.05,
+  rebondsMin: 3,
+  rebondsBase: 160,
   observationMin: 15,
   rebondJours: 90,
   rebondBloqueReponse: true,
@@ -109,11 +125,11 @@ export const MAX_PROGRAMMES = 50;
 
 const minutes = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
 
-/** Le moment est-il dans les heures d'envoi (jour ouvré, entre début et fin, à Paris) ? */
+/** Le moment est-il dans les heures d'envoi (jour ouvré et pas férié, entre début et fin, à Paris) ? */
 export function dansLaFenetre(t: Date, r: Regles = REGLES): boolean {
   const p = paris(t);
   const m = minutes(p.heure);
-  return r.jours.includes(p.semaine) && m >= minutes(r.debut) && m < minutes(r.fin);
+  return r.jours.includes(p.semaine) && !jourFerie(p.jour) && m >= minutes(r.debut) && m < minutes(r.fin);
 }
 
 /** Le premier moment d'envoi possible à partir de `t` (lui-même s'il est dans la fenêtre). */
@@ -250,7 +266,9 @@ const pourcent = (x: number) => `${(Math.round(x * 1000) / 10).toLocaleString("f
  * par la file aujourd'hui (heure de Paris, toutes boîtes : même nom de domaine) et rebonds reçus
  * pour ces mails. `minutesDepuisDernier` : depuis le dernier mail parti.
  *   - avant le premier palier (30) : la file envoie, sans dépasser le palier ;
- *   - sur un palier (30, 40, 50…) : au-delà de 5 % de rebonds, pause pour la journée ; sinon,
+ *   - sur un palier (30, 40, 50…) : au-delà de 5 % de rebonds, taux calculé sur au moins 160 mails
+ *     (rebondsBase) et à partir de 3 rebonds dans la journée (rebondsMin, décisions de Gianni du
+ *     22/12), pause pour la journée ; sinon,
  *     un quart d'heure d'observation après le dernier envoi, puis 10 mails de plus ;
  *   - entre deux paliers : la file envoie jusqu'au palier suivant.
  */
@@ -263,11 +281,12 @@ export function etatPalier(envoyes: number, rebonds: number, minutesDepuisDernie
     return { etat: "libre", restant: prochain - n, prochain, message: null };
   }
   const prochain = n + r.pasPalier;
-  const taux = rebonds / n;
-  if (taux > r.rebondsPart) {
+  const base = Math.max(n, r.rebondsBase);
+  const taux = rebonds / base;
+  if (taux > r.rebondsPart && rebonds >= r.rebondsMin) {
     return {
       etat: "pause", restant: 0, prochain,
-      message: `${rebonds} rebond(s) sur les ${n} mails partis aujourd'hui (${pourcent(taux)}, au-delà de ${pourcent(r.rebondsPart)}) : plus aucun envoi aujourd'hui, pour protéger le nom de domaine. La file repart au prochain jour ouvré, compteur remis à zéro. D'ici là, retirer les adresses en erreur (ne_plus_contacter).`,
+      message: `${rebonds} rebond(s) aujourd'hui pour ${n} mails partis (${pourcent(taux)} calculé sur ${base} mails, au-delà de ${pourcent(r.rebondsPart)}) : plus aucun envoi aujourd'hui, pour protéger le nom de domaine. La file repart au prochain jour ouvré, compteur remis à zéro. D'ici là, retirer les adresses en erreur (ne_plus_contacter).`,
     };
   }
   if (minutesDepuisDernier < r.observationMin) {
@@ -406,4 +425,21 @@ export function ligneFile(l: LigneFile): string {
   const etat = ETATS[l.statut] ?? l.statut;
   const quand = l.statut === "envoye" && l.envoye_at ? quandCourt(l.envoye_at) : quandCourt(l.prevu_a);
   return `- ${etat} · ${quand} · ${l.boite.includes("@") ? l.boite : `${l.boite}@`} → ${l.destinataires} · « ${l.objet} »${l.erreur ? ` · ${l.erreur}` : ""}${l.lot ? ` · lot ${l.lot}` : ""} [${l.id.slice(0, 8)}]`;
+}
+
+/** Combien de mails sont prévus chaque jour (heure de Paris) : « lun. 28 déc. : 44 · mar. 29 déc. : 12 ». */
+export function prevusParJour(lignes: Pick<LigneFile, "prevu_a">[]): string {
+  const jours = new Map<string, number>();
+  for (const l of [...lignes].sort((a, b) => a.prevu_a.localeCompare(b.prevu_a))) {
+    const j = quandCourt(l.prevu_a).split(" à ")[0];
+    jours.set(j, (jours.get(j) ?? 0) + 1);
+  }
+  return [...jours].map(([j, n]) => `${j} : ${n}`).join(" · ");
+}
+
+/** Des lignes de la file, `max` au plus, et combien ne sont pas montrées (total compté par la base). */
+export function lignesCoupees(lignes: LigneFile[], total: number, max = 60): string[] {
+  const vues = lignes.slice(0, max).map(ligneFile);
+  const reste = Math.max(total, lignes.length) - vues.length;
+  return reste > 0 ? [...vues, `… et ${reste} autre(s), pas affiché(s) ici.`] : vues;
 }

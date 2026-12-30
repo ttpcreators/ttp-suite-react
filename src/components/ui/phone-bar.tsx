@@ -60,11 +60,11 @@ export function PhonePills({ value, onChange, options, after, className, label }
               onClick={() => onChange(o.value)}
               className={cn(
                 "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[15px] font-medium transition-colors",
-                on ? "bg-foreground text-background" : "bg-surface text-foreground",
+                on ? "bg-primary text-primary-foreground" : "bg-surface text-foreground",
               )}
             >
               {o.label}
-              {o.count != null && <span className={cn("tabular-nums", on ? "text-background/70" : "text-muted-foreground")}>{o.count}</span>}
+              {o.count != null && <span className={cn("tabular-nums", on ? "text-primary-foreground/75" : "text-muted-foreground")}>{o.count}</span>}
             </button>
           );
         })}
@@ -85,7 +85,7 @@ export function PhoneStrip({ items, className }: { items: StripItem[]; className
   const cols = items.length === 4 ? 2 : Math.min(items.length, 3);
   return (
     <div
-      className={cn("grid gap-1 rounded-[22px] bg-surface p-1.5", className)}
+      className={cn("tuiles grid gap-1 rounded-[24px] bg-surface p-1.5", className)}
       style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
     >
       {items.map((it) => {
@@ -96,7 +96,7 @@ export function PhoneStrip({ items, className }: { items: StripItem[]; className
           </>
         );
         const cls = cn(
-          "flex min-w-0 flex-col justify-between gap-1 rounded-[16px] px-3 py-2.5 text-left transition-colors",
+          "flex min-w-0 flex-col justify-between gap-1 rounded-[20px] px-3 py-2.5 text-left transition-colors",
           it.active ? "bg-field" : it.onClick && "hover:bg-rowhover",
         );
         return it.onClick ? (

@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { createPortal } from "react-dom";
 import { InPageHeaderContext } from "@/lib/navAction";
 import { HelpTip } from "@/components/ui/help-tip";
+import { useT } from "@/lib/i18n";
 
 /**
  * En-tête de page dans le langage de l'Aperçu : le titre à gauche, les actions
@@ -20,7 +21,8 @@ import { HelpTip } from "@/components/ui/help-tip";
 const PageSlotContext = createContext<HTMLElement | null>(null);
 
 /** `hideHead` : masque le titre sans démonter la page (ex. un échange ouvert en plein écran). */
-export function PageFrame({ title, hint, hideHead, children }: { title: ReactNode; hint?: string; hideHead?: boolean; children: ReactNode }) {
+export function PageFrame({ title, emoji, surtitre, hint, hideHead, children }: { title: ReactNode; /** À la fin du titre (accueil). */ emoji?: string; /** Petite ligne grise au-dessus du titre (la date, sur l'accueil de l'app iPhone). */ surtitre?: string; hint?: string; hideHead?: boolean; children: ReactNode }) {
+  const t = useT();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   // Emplacement vide à l'écran (téléphone : ses actions sont montées dans la barre de titre) :
   // plus d'écart sous le titre, la page remonte.
@@ -33,13 +35,17 @@ export function PageFrame({ title, hint, hideHead, children }: { title: ReactNod
   }, [slot]);
   return (
     <>
-      <div className={hideHead ? "hidden" : `mb-4 flex flex-wrap items-center justify-between gap-x-4 md:mb-7 ${slotEmpty ? "gap-y-0" : "gap-y-3"}`}>
+      <div className={hideHead ? "hidden" : `page-head mb-4 flex flex-wrap items-center justify-between gap-x-4 md:mb-7 ${slotEmpty ? "gap-y-0" : "gap-y-3"}`}>
         <div className="min-w-0">
-          <div className="flex items-center gap-2.5">
-            <h1 className="page-title min-w-0 text-[28px] font-semibold leading-tight tracking-[-0.025em] md:text-title">{title}</h1>
+          {surtitre && <p className="surtitre">{surtitre}</p>}
+          <div className="flex items-center gap-2.5 max-md:gap-1">
+            <h1 className="page-title min-w-0 text-[34px] font-normal leading-[1.05] tracking-title md:text-title">
+              {title}
+              {emoji && <span className="emoji-titre" aria-hidden>{emoji}</span>}
+            </h1>
             {/* À quoi sert la page (src/lib/viewHints.ts) : derrière un « ? », jamais affiché en permanence. */}
             {hint && (
-              <HelpTip title="À quoi sert cette page" className="page-hint h-6 w-6 border-transparent bg-transparent text-[12px] text-faint hover:border-transparent hover:bg-rowhover hover:text-foreground">
+              <HelpTip title={t("À quoi sert cette page")} className="page-hint h-6 w-6 border-transparent bg-transparent text-[12px] text-faint hover:border-transparent hover:bg-rowhover hover:text-foreground">
                 {hint}
               </HelpTip>
             )}
@@ -56,6 +62,12 @@ export function PageFrame({ title, hint, hideHead, children }: { title: ReactNod
       <PageSlotContext.Provider value={slot}>{children}</PageSlotContext.Provider>
     </>
   );
+}
+
+/** L'en-tête des pages qu'il contient s'affiche là où elles l'écrivent, pas sous le titre de la page. */
+export function EnTeteSurPlace({ actif, children }: { actif: boolean; children: ReactNode }) {
+  const slot = useContext(PageSlotContext);
+  return <PageSlotContext.Provider value={actif ? null : slot}>{children}</PageSlotContext.Provider>;
 }
 
 export function PageHeaderRow({ children }: { children: ReactNode }) {

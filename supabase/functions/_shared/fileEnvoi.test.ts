@@ -61,6 +61,13 @@ describe("file d'envoi : planification", () => {
     expect(t.every((d) => dansLaFenetre(d))).toBe(true);
     expect(new Set(t.map((d) => d.toISOString())).size).toBe(120);
   });
+  it("jamais un jour férié : Noël tombe un vendredi, la file reprend le lundi", () => {
+    expect(dansLaFenetre(at("2026-12-24T10:00:00Z"))).toBe(true);
+    expect(dansLaFenetre(at("2026-12-25T10:00:00Z"))).toBe(false);
+    expect(prochainCreneau(at("2026-12-24T20:00:00Z")).toISOString()).toBe("2026-12-28T07:30:00.000Z");
+    const jours = planifier(100, at("2026-12-24T15:00:00Z"), []).map((d) => d.toISOString().slice(0, 10));
+    expect(new Set(jours)).toEqual(new Set(["2026-12-24", "2026-12-28"]));
+  });
 });
 
 describe("file d'envoi : ce qui bloque un mail", () => {
@@ -253,10 +260,16 @@ describe("file d'envoi : coupe-circuit et affichage", () => {
     expect(etatPalier(29, 5, 1)).toEqual({ etat: "libre", restant: 1, prochain: 30, message: null });
   });
   it("au 30e mail : au-delà de 5 % de rebonds, pause pour la journée", () => {
-    const e = etatPalier(30, 2, 0); // 6,7 %
+    const e = etatPalier(30, 9, 0); // 9 sur une base de 160 : 5,6 %
     expect(e.etat).toBe("pause");
     expect(e.restant).toBe(0);
-    expect(e.message).toContain("2 rebond(s) sur les 30 mails partis aujourd'hui (6,7 %");
+    expect(e.message).toContain("9 rebond(s) aujourd'hui pour 30 mails partis (5,6 % calculé sur 160 mails");
+    expect(etatPalier(30, 8, 120).etat).toBe("libre"); // 8 sur 160 : 5 % pile, on continue
+    expect(etatPalier(200, 11, 0).etat).toBe("pause"); // au-delà de 160 mails, le vrai total compte (5,5 %)
+  });
+  it("moins de 3 rebonds dans la journée : jamais de pause, même au-delà de 5 % (décision du 22/12)", () => {
+    expect(etatPalier(30, 2, 0).etat).toBe("observation"); // 6,7 %, mais seulement 2 rebonds
+    expect(etatPalier(30, 2, 120)).toEqual({ etat: "libre", restant: 10, prochain: 40, message: null });
   });
   it("au 30e mail : 5 % ou moins, un quart d'heure d'observation puis 10 mails de plus", () => {
     expect(etatPalier(30, 1, 5).etat).toBe("observation"); // 3,3 %, trop tôt
@@ -268,12 +281,28 @@ describe("file d'envoi : coupe-circuit et affichage", () => {
     expect(etatPalier(33, 3, 0)).toEqual({ etat: "libre", restant: 7, prochain: 40, message: null });
   });
   it("au palier suivant, le taux porte sur tous les mails du jour", () => {
-    expect(etatPalier(40, 3, 30).etat).toBe("pause"); // 7,5 %
+    expect(etatPalier(40, 3, 30).etat).toBe("libre"); // 3 sur une base de 160 : 1,9 % (décision du 22/12)
     expect(etatPalier(50, 2, 30).etat).toBe("libre"); // 4 %
   });
   it("écrit une ligne lisible", () => {
     expect(quandCourt("2026-11-25T08:42:00Z")).toBe("mer. 25 nov. à 9 h 42");
     expect(ligneFile({ id: "0123456789abcdef", boite: "talent", destinataires: "julie@nova.fr", objet: "Nova × Léa", statut: "en_attente", prevu_a: "2026-11-25T08:42:00Z", envoye_at: null, erreur: null, lot: "25/11" }))
       .toBe("- prévu · mer. 25 nov. à 9 h 42 · talent@ → julie@nova.fr · « Nova × Léa » · lot 25/11 [01234567]");
+  });
+});
+
+import { lignesCoupees, prevusParJour, type LigneFile } from "./fileEnvoi.ts";
+
+describe("la file d'envoi compte juste (25 décembre 2026 : « 0 prévu » avec 100 mails en attente)", () => {
+  const l = (i: number, prevu_a: string): LigneFile => ({ id: `0000000${i}-aaaa`, boite: "talent", destinataires: `c${i}@nova.example`, objet: "Nova", statut: "en_attente", prevu_a, envoye_at: null, erreur: null, lot: null });
+  it("compte les mails prévus par jour, dans l'ordre, à l'heure de Paris", () => {
+    // 23 h 30 UTC le 28 = le 29 à Paris.
+    expect(prevusParJour([l(1, "2026-12-29T09:00:00Z"), l(2, "2026-12-28T08:00:00Z"), l(3, "2026-12-28T23:30:00Z")])).toBe("lun. 28 déc. : 1 · mar. 29 déc. : 2");
+    expect(prevusParJour([])).toBe("");
+  });
+  it("dit combien de lignes ne sont pas montrées, d'après le total de la base", () => {
+    const deux = [l(1, "2026-12-28T08:00:00Z"), l(2, "2026-12-28T08:05:00Z")];
+    expect(lignesCoupees(deux, 2)).toHaveLength(2);
+    expect(lignesCoupees(deux, 123, 1)).toEqual([expect.stringContaining("c1@nova.example"), "… et 122 autre(s), pas affiché(s) ici."]);
   });
 });

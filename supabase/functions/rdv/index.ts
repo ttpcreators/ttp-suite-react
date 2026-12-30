@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 // GET  → { actif, duree, jours: [{ jour, label, heures[] }] } : créneaux libres de Marc
 //        (ses demi-journées réglées dans Paramètres, moins ce qui est déjà dans Google Agenda).
-// POST { jour, heure, nom, email, marque, message?, site? (piège à robots) } →
+// POST { jour, heure, nom, email, marque, message?, langue?, site? (piège à robots) } →
 //        rendez-vous Google Agenda avec lien Meet et invitation Google au contact (titre et
 //        texte fixes : INVITATION_RDV, rien de ce que le visiteur a écrit), tâche
 //        « Visio : marque » avec la fiche pour Marc, push générique à l'agence, message Telegram
@@ -20,15 +20,16 @@
 
 import { APP_TIMEZONE, CALENDAR_ID, gcalFetch, getAccessToken, getServiceClient, triggerSync } from "../_shared/google.ts";
 import { mimeMessage } from "../_shared/backup.ts";
+import { envoyerMime } from "../_shared/gmailBox.ts";
 import { readAppState } from "../_shared/appState.ts";
 import { meetEventBody, meetLinkOf } from "../_shared/meetEvent.ts";
-import { makePayload, pushReady, sendTo } from "../_shared/push.ts";
+import { deepLinkUrl, makePayload, pushReady, sendTo } from "../_shared/push.ts";
 import { lireSequence } from "../_shared/sequence.ts";
 import { LEAD_TAG } from "../_shared/siteLead.ts";
 import { envoyerAlerte } from "../_shared/validationBot.ts";
 import { ilikeExact, lignesExactes } from "../_shared/ilikeExact.ts";
 import {
-  INVITATION_RDV, RDV_KEY, RDV_ORIGINS, creneauOk, creneauxLibres, lireRdv, lireReservation, mailRdv, occupeDepuisEvenements, quandFr, tacheRdv, texteTelegramRdv,
+  INVITATION_RDV, INVITATION_RDV_EN, RDV_KEY, RDV_ORIGINS, creneauOk, creneauxLibres, lireRdv, lireReservation, mailRdv, occupeDepuisEvenements, quandFr, tacheRdv, texteTelegramRdv,
   type CarnetRdv, type EvenementAgenda, type Occupe, type RdvConfig,
 } from "../_shared/rdv.ts";
 import { couper } from "../_shared/texteSur.ts";
@@ -46,12 +47,7 @@ async function telegramMarc(text: string): Promise<void> {
 async function mailAgence(sb: Sb, m: { subject: string; html: string }): Promise<void> {
   const boite = `partnerships@${AGENCY_DOMAIN}`;
   const token = await getAccessToken(sb);
-  const res = await fetch("https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "message/rfc822" },
-    body: mimeMessage({ from: `TTP Suite <${boite}>`, to: [boite], subject: m.subject, html: m.html }),
-    signal: AbortSignal.timeout(8000),
-  });
+  const res = await envoyerMime(token, mimeMessage({ from: `TTP Suite <${boite}>`, to: [boite], subject: m.subject, html: m.html }), 8000);
   if (!res.ok) console.error("rdv mail agence", res.status);
 }
 
@@ -123,7 +119,8 @@ Deno.serve(async (req: Request) => {
   }
   if (req.method !== "POST") return json({ error: "method" }, 405);
 
-  const lu = lireReservation(await req.json().catch(() => null));
+  const corps = await req.json().catch(() => null) as { langue?: unknown } | null;
+  const lu = lireReservation(corps);
   if ("robot" in lu) return json({ ok: true });
   if ("erreur" in lu) return json({ error: lu.erreur }, 400);
   const r = lu.r;
@@ -151,10 +148,11 @@ Deno.serve(async (req: Request) => {
 
   // Le rendez-vous, avec Meet et l'invitation Google au contact : titre et texte fixes
   // (INVITATION_RDV). Le nom, la marque et le message du visiteur restent dans la tâche interne.
+  const invitation = corps?.langue === "en" ? INVITATION_RDV_EN : INVITATION_RDV;
   const cal = `/calendars/${encodeURIComponent(CALENDAR_ID)}/events`;
   const res = await gcalFetch(sb, `${cal}?conferenceDataVersion=1&sendUpdates=all`, {
     method: "POST",
-    body: JSON.stringify(meetEventBody({ title: INVITATION_RDV.titre, date: r.jour, time: r.heure, duration: c.duree, guests: [r.email], meet: true, invite: true, note: INVITATION_RDV.texte, who: null }, APP_TIMEZONE, crypto.randomUUID())),
+    body: JSON.stringify(meetEventBody({ title: invitation.titre, date: r.jour, time: r.heure, duration: c.duree, guests: [r.email], meet: true, invite: true, note: invitation.texte, who: null }, APP_TIMEZONE, crypto.randomUUID())),
   }, { maxRetries: 2 }).catch(() => null);
   const ev = res ? await res.json().catch(() => ({})) as { id?: string; hangoutLink?: string; conferenceData?: { entryPoints?: { entryPointType?: string; uri?: string }[] } } : {};
   if (!res?.ok || !ev.id) {
@@ -194,11 +192,11 @@ Deno.serve(async (req: Request) => {
   // jamais réécrite : la réservation fait alors sa propre tâche « Réservation : marque » (tacheRdv).
   const { data: deja } = await sb.from("todos").select("id").eq("text", `Visio : ${couper(r.marque, 80)}`).or("done.is.null,done.eq.false").limit(1);
   const t = tacheRdv({ r, duree: c.duree, meet: meet || undefined, carnet, visioOuverte: (deja ?? []).length > 0 });
-  const tache = await sb.from("todos").insert({ text: t.text, descr: t.descr, priority: "haute", due: r.jour, done: false }).then((x) => x.error, () => null);
-  if (tache) console.warn("rdv tâche Visio refusée", tache.message);
+  const tache = await sb.from("todos").insert({ text: t.text, descr: t.descr, priority: "haute", due: r.jour, done: false }).select("id").maybeSingle<{ id: string }>().then((x) => x, () => null);
+  if (tache?.error) console.warn("rdv tâche Visio refusée", tache.error.message);
 
   if (pushReady()) {
-    await sendTo(sb, { agency: true }, makePayload({ kind: "team", title: "Visio réservée", body: "Un contact a réservé une visio. Détail dans la to-do et le planning.", url: "/?open=view&view=todo", tag: "ttp-rdv" })).catch(() => {});
+    await sendTo(sb, { agency: true }, makePayload({ kind: "team", title: "Visio réservée", body: "Un contact a réservé une visio. Détail dans la to-do et le planning.", url: deepLinkUrl({ open: "view", view: "todo", ...(tache?.data ? { item: tache.data.id } : {}) }), tag: "ttp-rdv" })).catch(() => {});
   }
   // Deux traces en plus du push (qui n'arrive que sur un téléphone abonné), envoyées en même
   // temps. Le rendez-vous est déjà pris : un envoi raté ne fait jamais échouer la réservation.

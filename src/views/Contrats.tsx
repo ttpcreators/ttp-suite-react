@@ -1,30 +1,37 @@
+import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { fmtDay } from "@/lib/dates";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Copy, Check, Plus, Trash2, FileText, FileDown, Eye, X, Maximize2 } from "@/components/icons";
 import { cn, titleCase } from "@/lib/utils";
 import { useCreators } from "@/lib/useCreators";
 import { printHtml } from "@/lib/printPdf";
-import { useAppState, mergeAppStateDiff, listAppStateKey, getAppState, invalidateAppState, parseAmount, type AppState } from "@/lib/appState";
+import { useAppState, mergeAppStateDiff, listAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { TextField } from "@/components/ui/form";
 import { Select, SelectTrigger, SelectContent, SelectItem } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
 import { ConfirmDialog } from "@/components/ui/action-menu";
 import { FolderTabs } from "@/components/ui/folder-tabs";
 import { contratsSubFromTab, contratsTabFromSub, type ContratsTab } from "@/lib/folderTabs";
-import { CasesBar, ContractDocument, FoldSection, HistoryPanel, PanelSection, SettingsPanel, SwitchRow, docIconBtn, docPrimaryBtn } from "@/components/contracts/contract-ui";
+import { ArticleAdjuster, CasesBar, ContractDocument, FoldSection, HistoryPanel, PanelSection, SettingsPanel, SwitchRow, docIconBtn, docPrimaryBtn } from "@/components/contracts/contract-ui";
+import { useContractSettings } from "@/lib/contractModeles";
 import { RepresentationContract, type ContractHist } from "@/views/RepresentationContract";
 import { ContractsHome } from "@/components/contracts/contracts-home";
+import { ApporteurContract } from "@/views/ApporteurContract";
+import type { ApCfg } from "@/lib/apporteurContract";
 import { TYPE_META as REG_TYPE_META, historyOverflow, type ContractRow, type ContractStatus } from "@/lib/contractRegistry";
 import { useNavSub, useSetNavSub } from "@/lib/navSub";
 import { useIsFounder } from "@/lib/useFounder";
 import { Echeances } from "@/views/Echeances";
 import { Exclusivites } from "@/views/Exclusivites";
+import { ContratsModeles } from "@/views/ContratsModeles";
 import { Overlay } from "@/components/mobile/ios-sheet";
+import { TitreChamp } from "@/components/ui/titre-champ";
 import { durationToMonths } from "@/lib/contractDuration";
 import { CONTRACT_DRAFTS_KEY, type ContractDraft } from "../../supabase/functions/_shared/contractDraft.ts";
 import {
   COLLAB_OPTS, DUR_OPTS, EXCL_OPTS, PAYMENT_OPTS, RIGHTS_OPTS, SCENARIO_DEFAULT, TERRITORY_OPTS, TVA_OPTS, TYPE_META,
-  brandClauses, brandTerms, buildClauses, contractHTML, labelOf, refFor,
+  brandClauses, brandTerms, brandVars, contractHTML, labelOf, refFor,
+  sansNumero,
   type CtType, type Opt, type Scenario, type Term,
 } from "@/lib/brandContract";
 
@@ -52,6 +59,8 @@ type ContractCase = {
   tva?: string;
   exclScope?: string;
   defraiement?: boolean;
+  /** Textes ajustés pour ce contrat (clé = id de l'article, « id#titre » pour son titre). */
+  textes?: Record<string, string>;
 };
 type ContractConfigs = Record<string, ContractCase[]>;
 
@@ -59,15 +68,15 @@ let _uid = 0;
 const uid = () => `c${Date.now().toString(36)}${(_uid += 1)}`;
 
 
-const primaryBtn = "rounded-lg bg-primary px-4 py-2 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90";
-const ghostBtn = "rounded-lg border border-border bg-surface px-4 py-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground";
+const primaryBtn = "rounded-lg bg-primary px-4 py-2 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90";
+const ghostBtn = "rounded-lg border border-border bg-surface px-4 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground";
 
 function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   return (
-    <Overlay className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-sm sm:p-6" onClose={onClose}>
-      <div className={cn("my-2 w-full rounded-2xl border border-border bg-card shadow-2xl", wide ? "max-w-3xl" : "max-w-lg")} onClick={(e) => e.stopPropagation()}>
+    <Overlay className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:p-6" onClose={onClose}>
+      <div className={cn("my-2 w-full rounded-2xl border border-border bg-card shadow-lg", wide ? "max-w-3xl" : "max-w-lg")} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3.5">
-          <div className="text-sm font-semibold text-foreground">{title}</div>
+          <div className="text-sm font-medium text-foreground">{title}</div>
           <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground">
             <X className="h-4 w-4" />
           </button>
@@ -83,7 +92,7 @@ function Modal({ title, onClose, children, footer, wide }: { title: string; onCl
 function SelectField({ label, value, onChange, opts, className }: { label: string; value: string; onChange: (v: string) => void; opts: Opt[]; className?: string }) {
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-      <span className="text-[12px] font-medium text-muted-foreground">{label}</span>
+      <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>{label}</TitreChamp></span>
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger className="h-[42px] w-full rounded-lg bg-surface" placeholder={label} />
         <SelectContent>
@@ -121,6 +130,9 @@ type EditRequest =
   | { kind: "brand"; ctType: CtType; ctName: string | null; brand: string; form?: BrandForm; draftId?: string }
   | { kind: "repr"; entry: ContractHist; draftId?: string };
 
+/** Générateurs de la page : ceux du moteur Marque / Représentation / UGC, plus l'apporteur d'affaires (son propre écran). */
+type GenType = CtType | "apporteur";
+
 /** Brouillon de représentation préparé par Claude → contrat à recharger dans le générateur (rien n'est encore enregistré). */
 function draftAsRepr(d: ContractDraft): ContractHist {
   const config = d.config ?? {};
@@ -138,19 +150,34 @@ function draftAsRepr(d: ContractDraft): ContractHist {
 export function Contrats() {
   const navSub = useNavSub();
   const setNavSub = useSetNavSub();
-  const genType: CtType | null = navSub === "marque" || navSub === "repr" || navSub === "ugc" ? navSub : null;
+  const genType: GenType | null = navSub === "marque" || navSub === "repr" || navSub === "ugc" || navSub === "apporteur" ? navSub : null;
+  const brandGen: CtType | null = genType && genType !== "apporteur" ? genType : null;
   // Fins de contrat (fondateurs seulement, comme l'ancienne page) et Exclusivités : onglets à part.
   const isFounder = useIsFounder() === true;
-  const extra = navSub === "exclusivites" || (navSub === "echeances" && isFounder) ? navSub : null;
+  const extra = navSub === "exclusivites" || ((navSub === "echeances" || navSub === "modeles") && isFounder) ? navSub : null;
   // `seq` remonte le générateur (formulaire neuf) ; `req` = contrat chargé par « Modifier ».
   const [edit, setEdit] = useState<{ seq: number; req: EditRequest | null }>({ seq: 0, req: null });
   // Dernier générateur ouvert : proposé en « Reprendre » sur la page d'arrivée.
-  const [lastGen, setLastGen] = useState<CtType | null>(null);
+  const [lastGen, setLastGen] = useState<GenType | null>(null);
+  // Générateurs déjà ouverts : gardés montés (masqués), la saisie en cours n'est jamais perdue.
+  const [seen, setSeen] = useState<{ brand: boolean; apporteur: boolean }>({ brand: false, apporteur: false });
   useEffect(() => {
-    if (genType) setLastGen(genType);
+    if (!genType) return;
+    setLastGen(genType);
+    const k = genType === "apporteur" ? "apporteur" : "brand";
+    setSeen((s) => (s[k] ? s : { ...s, [k]: true }));
   }, [genType]);
+  // Apporteur d'affaires : contrat rechargé par « Modifier » (null = formulaire neuf).
+  const [apEdit, setApEdit] = useState<{ seq: number; config: ApCfg | null }>({ seq: 0, config: null });
 
   const openEdit = (row: ContractRow, raw: Record<string, unknown>) => {
+    if (row.type === "apporteur") {
+      const form = raw.form && typeof raw.form === "object" ? (raw.form as ApCfg) : null;
+      setApEdit((e) => ({ seq: e.seq + 1, config: form }));
+      toast(form ? "Contrat chargé : modifie-le puis enregistre le PDF" : "Les réglages de ce contrat n'étaient pas gardés : vérifie-les");
+      setNavSub("apporteur");
+      return;
+    }
     let req: EditRequest;
     if (row.key === "contractHistory") {
       req = { kind: "repr", entry: raw as unknown as ContractHist };
@@ -166,19 +193,24 @@ export function Contrats() {
 
   // Nombre de contrats enregistrés (compté par la page d'arrivée, déjà chargée).
   const [total, setTotal] = useState(0);
-  const tabs: { value: ContratsTab; label: string; count?: number }[] = [
-    { value: "tous", label: "Tous", count: total || undefined },
-    { value: "marque", label: TYPE_META.marque.chip },
+  // Téléphone : « Contrats » dans le menu de la page, pour ne pas empiler « Tous » et « Statut : tous ».
+  const tabs: { value: ContratsTab; label: string; short?: string; count?: number }[] = [
+    { value: "tous", label: "Tous", short: "Contrats", count: total || undefined },
+    // « Marque × Créateur » coupé dans l'onglet : le nom court suffit, le titre de la page dit le reste.
+    { value: "marque", label: "Marques" },
     { value: "repr", label: TYPE_META.repr.chip },
     { value: "ugc", label: TYPE_META.ugc.chip },
+    { value: "apporteur", label: "Apporteur" },
     ...(isFounder ? [{ value: "echeances" as const, label: "Fins de contrat" }] : []),
     { value: "exclusivites", label: "Exclusivités" },
+    ...(isFounder ? [{ value: "modeles" as const, label: "Modèles" }] : []),
   ];
 
   return (
     <FolderTabs
       label="Sous-pages Contrats"
-      orderKey="contrats"
+     
+     
       items={tabs}
       value={contratsTabFromSub(navSub)}
       // Même effet qu'un clic sur la sous-page dans la sidebar.
@@ -186,13 +218,15 @@ export function Contrats() {
     >
       {extra === "echeances" && <Echeances />}
       {extra === "exclusivites" && <Exclusivites />}
+      {extra === "modeles" && <ContratsModeles />}
       <div hidden={!!genType || !!extra}>
         <ContractsHome
           active={!genType && !extra}
           onCount={setTotal}
           onNew={(t) => {
             // Après un « Modifier », « Nouveau contrat » repart d'un formulaire neuf.
-            setEdit((e) => (e.req ? { seq: e.seq + 1, req: null } : e));
+            if (t === "apporteur") setApEdit((e) => (e.config ? { seq: e.seq + 1, config: null } : e));
+            else setEdit((e) => (e.req ? { seq: e.seq + 1, req: null } : e));
             setNavSub(t);
           }}
           onEdit={openEdit}
@@ -208,9 +242,14 @@ export function Contrats() {
           resume={lastGen ? { label: REG_TYPE_META[lastGen].label, onClick: () => setNavSub(lastGen) } : null}
         />
       </div>
-      {(genType || lastGen) && (
-        <div hidden={!genType}>
+      {(brandGen || seen.brand) && (
+        <div hidden={!brandGen}>
           <ContractGenerator key={edit.seq} initial={edit.req} />
+        </div>
+      )}
+      {(genType === "apporteur" || seen.apporteur) && (
+        <div hidden={genType !== "apporteur"}>
+          <ApporteurContract key={apEdit.seq} initial={apEdit.config} />
         </div>
       )}
     </FolderTabs>
@@ -227,7 +266,8 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
   // Historique des contrats générés (blob app_state).
   const { data: histData } = useAppState<ContractHistoryEntry[]>((s: AppState) => (s["brandContractHistory"] as ContractHistoryEntry[]) ?? []);
   const [localHist, setLocalHist] = useState<ContractHistoryEntry[] | null>(null);
-  const history = localHist ?? histData ?? [];
+  // Les contrats d'apporteur ont leur propre liste (écran Apporteur d'affaires).
+  const history = (localHist ?? histData ?? []).filter((h) => (h.ctType as string) !== "apporteur");
   // Copies locales (après une écriture réussie) : le blob live redevient la source dès qu'il change.
   useEffect(() => {
     setLocalCfg(null);
@@ -262,6 +302,9 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
   const [tva, setTva] = useState(form0?.tva ?? SCENARIO_DEFAULT.tva);
   const [exclScope, setExclScope] = useState(form0?.exclScope ?? (form0 ? (form0.excl ? "cat30" : "non") : SCENARIO_DEFAULT.exclScope));
   const [defraiement, setDefraiement] = useState(form0?.defraiement ?? SCENARIO_DEFAULT.defraiement);
+  const [textes, setTextes] = useState<Record<string, string>>(form0?.textes ?? {});
+  // Contrats › Modèles : la fiche de l'agence et les textes communs à tous les contrats.
+  const { reglages, agence } = useContractSettings();
   const scenario: Scenario = { collab, rights, rightsDuration, territory, payment, tva, exclScope, defraiement };
   const [copied, setCopied] = useState(false);
   // `hist` : aperçu d'un contrat de l'historique (ne doit rien ré-archiver)
@@ -294,6 +337,7 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
     setTva(cs.tva ?? SCENARIO_DEFAULT.tva);
     setExclScope(cs.exclScope ?? (cs.excl ? "cat30" : "non"));
     setDefraiement(cs.defraiement ?? SCENARIO_DEFAULT.defraiement);
+    setTextes(cs.textes ?? {});
   };
 
   // Formulaire vierge (créateur sans modèle) : rien ne reste du créateur précédent.
@@ -313,6 +357,7 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
     setTva(SCENARIO_DEFAULT.tva);
     setExclScope(SCENARIO_DEFAULT.exclScope);
     setDefraiement(SCENARIO_DEFAULT.defraiement);
+    setTextes({});
   };
 
   // Au changement de créateur (ou à l'arrivée des configs), charge son 1er cas s'il en a un,
@@ -342,16 +387,26 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
   const exclLabel = labelOf(EXCL_OPTS, exclScope);
   const ref = refFor(ctName);
 
+  const fields = { ctType, brand, value, commission, duration, deliverables, collab, rights, rightsDuration, territory, payment, tva, exclScope, defraiement };
   const { parties, terms } = useMemo(
-    () => brandTerms({ ctType, brand, value, commission, duration, deliverables, collab, rights, rightsDuration, territory, payment, tva, exclScope, defraiement }, ctDisplay),
-    [ctType, brand, ctDisplay, deliverables, value, exclScope, duration, commission, collab, rights, rightsDuration, territory, payment, tva, defraiement],
+    () => brandTerms({ ctType, brand, value, commission, duration, deliverables, collab, rights, rightsDuration, territory, payment, tva, exclScope, defraiement }, ctDisplay, agence),
+    [ctType, brand, ctDisplay, deliverables, value, exclScope, duration, commission, collab, rights, rightsDuration, territory, payment, tva, defraiement, agence],
   );
 
-  // Valeur HT (approx : en franchise 293 B, HT ≈ montant affiché) → déclenche la clause
-  // de vigilance URSSAF au-delà de 5 000 € HT.
-  const htNum = parseAmount(value);
-  const allClauses: Term[] = brandClauses(scenario, value, extra);
-  const nextClauseNo = buildClauses(scenario, htNum).length + 1 + extra.length;
+  const modeleOpts = { type: ctType === "ugc" ? ("ugc" as const) : ("marque" as const), reglages, vars: brandVars(fields, ctDisplay, agence) };
+  const allClauses: Term[] = brandClauses(scenario, value, extra, { ...modeleOpts, propres: textes });
+  // « Ajuster les textes » : les articles du modèle (sans les clauses additionnelles), avec leur texte sans ajustement.
+  const baseClauses = brandClauses(scenario, value, [], modeleOpts);
+  const adjustable = baseClauses
+    .filter((c) => c.id)
+    .map((c) => {
+      const id = c.id as string;
+      const own = (textes[id] ?? "").trim();
+      const cur = allClauses.find((x) => x.id === id);
+      // Ajusté : on montre le texte tapé tel quel (le curseur ne saute pas pendant la frappe).
+      return { id, title: sansNumero(c.l), body: own ? textes[id] : (cur?.v ?? c.v), base: c.v, adjusted: !!own, modele: !own && (!!reglages.textes[modeleOpts.type]?.[id] || id.startsWith("+")) };
+    });
+  const nextClauseNo = baseClauses.length + 1 + extra.length;
   const isBrand = ctType !== "repr";
 
   const contractText = useMemo(() => {
@@ -360,26 +415,27 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
       meta.title.toUpperCase(),
       `Réf. ${ref}`,
       "",
-      `Parties : TTP Creators & ${ctDisplay} × ${brand || "[Marque]"}`,
+      `Parties : ${agence.nomCommercial} et ${ctDisplay} × ${brand || "[Marque]"}`,
       "",
       parties,
       "",
       ...terms.map((t) => `• ${t.l} : ${t.v}`),
       "",
       "CLAUSES",
-      ...allClauses.map((c) => `${c.l}\n${c.v}`),
+      // Numérotés dans l'ordre, comme le PDF (les titres des modèles n'ont pas de numéro).
+      ...allClauses.map((c, i) => `Art. ${i + 1} — ${sansNumero(c.l)}\n${c.v}`),
       "",
-      "Fait à Lyon — Pour TTP Creators / Pour " + ctDisplay,
+      `Fait à ${agence.villeSignature} — Pour ${agence.nomCommercial} / Pour ${ctDisplay}`,
     ].join("\n");
-  }, [meta.title, ref, ctDisplay, brand, parties, terms, allClauses]);
+  }, [meta.title, ref, ctDisplay, brand, parties, terms, allClauses, agence]);
 
-  const buildHTML = () => contractHTML({ ref, meta, ctName: ctDisplay, brand, parties, terms, clauses: allClauses });
+  const buildHTML = () => contractHTML({ ref, meta, ctName: ctDisplay, brand, parties, terms, clauses: allClauses, agence });
 
   const copyContract = async () => {
     try {
       await navigator.clipboard.writeText(contractText);
       setCopied(true);
-      toast("Contrat copié ✓");
+      toast("Contrat copié");
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
       toast("Impossible de copier : presse-papier bloqué");
@@ -391,7 +447,7 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
     const html = buildHTML();
     printHtml(html);
     // Annoncé seulement une fois l'archivage réussi (sinon mutateHistory a déjà signalé l'erreur)
-    if (await archiveContract(html)) toast("PDF prêt, contrat ajouté aux contrats enregistrés ✓");
+    if (await archiveContract(html)) toast("PDF prêt, contrat ajouté aux contrats enregistrés");
   };
 
   // ── Cas de configuration (par créateur) ──
@@ -415,7 +471,7 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
 
   const saveCase = async () => {
     const name = caseName.trim() || "Cas";
-    const cs: ContractCase = { id: uid(), name, ctType, brand, value, commission, duration, deliverables, excl: exclScope !== "non", extra, collab, rights, rightsDuration, territory, payment, tva, exclScope, defraiement };
+    const cs: ContractCase = { id: uid(), name, ctType, brand, value, commission, duration, deliverables, excl: exclScope !== "non", extra, collab, rights, rightsDuration, territory, payment, tva, exclScope, defraiement, textes };
     let existed = false;
     const ok = await mutateConfigs((fresh) => {
       const list = fresh[ctName] ?? [];
@@ -424,7 +480,7 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
       const nextList = idx >= 0 ? list.map((c, i) => (i === idx ? { ...cs, id: c.id } : c)) : [...list, cs];
       return { ...fresh, [ctName]: nextList };
     });
-    if (ok) toast(existed ? `Modèle « ${name} » mis à jour ✓` : `Modèle « ${name} » enregistré ✓`);
+    if (ok) toast(existed ? `Modèle « ${name} » mis à jour` : `Modèle « ${name} » enregistré`);
   };
 
   const deleteCase = async (id: string) => {
@@ -460,7 +516,7 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
     let entry: ContractHistoryEntry | null = null;
     const ok = await mutateHistory((fresh) => {
       if (fresh.some((h) => h.html === html)) return {}; // déjà archivé à l'identique
-      const form: BrandForm = { ctType, brand, value, commission, duration, deliverables, excl: exclScope !== "non", extra, collab, rights, rightsDuration, territory, payment, tva, exclScope, defraiement };
+      const form: BrandForm = { ctType, brand, value, commission, duration, deliverables, excl: exclScope !== "non", extra, collab, rights, rightsDuration, territory, payment, tva, exclScope, defraiement, textes };
       const e: ContractHistoryEntry = { id: uid(), ts: Date.now(), ctType, ctName, brand, ref, title: meta.title, html, status: "pending", form };
       entry = e;
       return { upsert: [e], remove: historyOverflow(fresh) };
@@ -593,7 +649,7 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
                   setExtra([...extra, { id: uid(), l: `Art. ${nextClauseNo} — Clause`, v: "" }]);
                   setOpenSec((o) => ({ ...o, clauses: true }));
                 }}
-                className="flex h-8 shrink-0 items-center gap-1 rounded-full px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
+                className="flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
               >
                 <Plus className="h-3.5 w-3.5" /> Ajouter
               </button>
@@ -615,6 +671,20 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
               </div>
             )}
           </FoldSection>
+
+          <ArticleAdjuster
+            articles={adjustable}
+            open={!!openSec.textes}
+            onToggle={() => toggleSec("textes")}
+            onChange={(id, text) =>
+              setTextes((t) => {
+                const n = { ...t };
+                if (text.trim()) n[id] = text;
+                else delete n[id];
+                return n;
+              })
+            }
+          />
         </SettingsPanel>
 
         {/* ============ DOCUMENT (le vrai PDF, en direct) ============ */}
@@ -649,10 +719,11 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><FileText className="h-4 w-4" /></span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-[13px] font-semibold text-foreground">{h.title}</span>
-                    <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{TYPE_META[h.ctType]?.chip ?? h.ctType}</span>
+                    <span className="truncate text-[13px] font-medium text-foreground">{h.title}</span>
+                    <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{TYPE_META[h.ctType]?.chip ?? h.ctType}</span>
                   </div>
-                  <div className="mt-0.5 truncate text-[12px] text-muted-foreground">
+                  {/* Deux lignes au téléphone : le nom de la marque ne doit pas être coupé. */}
+                  <div className="mt-0.5 truncate text-[12px] text-muted-foreground max-sm:line-clamp-2 max-sm:whitespace-normal">
                     {titleCase(h.ctName)}{h.brand ? ` × ${h.brand}` : ""} · {h.ref} · {fmtDay(h.ts)}
                   </div>
                 </div>
@@ -693,7 +764,7 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
             </>
           }
         >
-          <iframe title={`Contrat ${ref}`} srcDoc={preview.html} sandbox="allow-same-origin" className="h-[70vh] w-full rounded-lg border border-border bg-white" />
+          <FeuilleA4 title={`Contrat ${ref}`} html={preview.html} className="h-[70vh] rounded-lg border border-border" />
         </Modal>
       )}
       {pendingDel && (

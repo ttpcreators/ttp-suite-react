@@ -1,6 +1,7 @@
-import { CONTRACT_CSS, contractHead, contractTitle, docHead, docToday, pdfFileTitle } from "./pdfDoc";
+import { CONTRACT_CSS, contractArtTitle, contractHead, contractTitle, docHead, docToday, pdfFileTitle } from "./pdfDoc";
 import { sigImgHtml } from "./agencySignature";
-import { RC_META, buildRepresentation, CONDITIONS_TITLE } from "../../supabase/functions/_shared/representation.ts";
+import { buildRepresentation, CONDITIONS_TITLE } from "../../supabase/functions/_shared/representation.ts";
+import type { ContractSettings } from "../../supabase/functions/_shared/contractSettings.ts";
 
 // Le contrat lui même (réglages, articles, texte) vit dans _shared/representation.ts : le
 // connecteur (preparer_contrat, lire_contrat) relit ainsi exactement le même texte que l'app.
@@ -49,8 +50,8 @@ function signaturesHTML(text: string): string {
 }
 
 /** Contrat HTML imprimable (PDF) : mise en page « contrat » commune (CONTRACT_CSS, pdfDoc.ts). */
-export function representationHTML(config: Record<string, string>): string {
-  const c = buildRepresentation(config);
+export function representationHTML(config: Record<string, string>, reglages?: ContractSettings | null): string {
+  const c = buildRepresentation(config, reglages);
   // Articles remis dans l'ordre des numéros (« 7 bis » après le 7), et ceux qui partagent
   // un numéro (« Fin et résiliation », « … faute grave », « … clause pénale ») regroupés
   // sous un seul titre, la précision devenant un sous-titre. Le texte ne change pas.
@@ -70,7 +71,8 @@ export function representationHTML(config: Record<string, string>): string {
       const first = g.parts[0]?.body.trim() ?? "";
       // « Entre les soussignés » : le texte commence déjà par « ENTRE LES SOUSSIGNÉS : ».
       const repeats = !g.number && first.toLowerCase().startsWith(g.title.toLowerCase());
-      const h = repeats ? "" : `<h2>${g.number ? `${esc(g.number)}. ` : ""}${esc(g.title)}</h2>`;
+      // « Article 7 bis » → « 7 bis » en marge, comme dans un acte.
+      const h = repeats ? "" : contractArtTitle(g.number.replace(/^Article\s*/i, ""), g.title);
       // Conditions particulières : un encadré en fin de contrat.
       if (g.title === CONDITIONS_TITLE) return `<section class="ct-art" style="border:1px solid #1a1a1a;border-radius:2mm;padding:4mm 5mm;margin-top:6mm;break-inside:avoid">${h}${g.parts.map((p) => htmlBody(p.body)).join("")}</section>`;
       return `<section class="ct-art">${h}${g.parts.map((p) => `${p.sub ? `<h3>${esc(sentence(p.sub))}</h3>` : ""}${htmlBody(p.body)}`).join("")}</section>`;
@@ -81,11 +83,11 @@ export function representationHTML(config: Record<string, string>): string {
   const details = [...more.map(sentence), c.subtitle].filter(Boolean).join(" · ");
   const fileTitle = pdfFileTitle("Contrat de représentation", config.variante === "nonexclusif" ? "non exclusif" : "exclusif", config.talentNom);
   return `${docHead(fileTitle, CONTRACT_CSS)}<body><div class="wrap ct">
-${contractHead(RC_META.brandTitle, RC_META.brandSubtitle, ["<b>Contrat de représentation</b>", esc(docToday()), "Confidentiel"])}
+${contractHead(c.entete.nom, c.entete.accroche, ["<b>Contrat de représentation</b>", esc(docToday()), "Confidentiel"])}
 ${contractTitle(sentence(headTitle || c.title), details)}
 <section class="ct-art" style="margin-top:9mm"><h2>Préambule</h2>${htmlBody(c.preambule)}</section>
 ${articles}
 ${signaturesHTML(c.signatures)}
-<div class="ct-legal">${esc(RC_META.footer)}</div>
+<div class="ct-legal">${esc(c.pied)}</div>
 </div></body></html>`;
 }

@@ -3,17 +3,20 @@
  * aujourd'hui, ce qui attend une validation, ce qu'il a écarté et pourquoi, puis ses règles
  * (un interrupteur par passage automatique), « Demander à Alfred » et ses réglages.
  * Logique pure : src/lib/pageAlfred.ts et supabase/functions/_shared/alfredRegles.ts.
+ *
+ * Refonte (lot 6, 22 déc. 2026, toile Design « Agents ») : cartes blanches à titre 17 px, sans
+ * icône ; en tête, l'état d'Alfred (carré noir « A ») et le bouton vers ses envois à valider.
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Ban, CheckCheck, Hourglass, Lock, Power, type LucideIcon } from "@/components/icons";
+import { ArrowRight, Check, Lock } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { toast } from "@/components/ui/toast";
 import { HelpTip } from "@/components/ui/help-tip";
 import { cn } from "@/lib/utils";
-import { EMPTY, fmtDay, fmtTime } from "@/lib/dates";
+import { fmtDay, fmtTime } from "@/lib/dates";
 import { usePageActive } from "@/lib/useLive";
 import { lireReglages } from "@/lib/alfredApp";
-import { collabsCitees, connexionsAlfred, ecarteesAvecRaison, faitsDuJour, minuitParis, type Ecartee, type Fait, type LigneLog } from "@/lib/pageAlfred";
+import { collabsCitees, connexionsAlfred, ecarteesAvecRaison, faitsDuJour, minuitParis, regrouperEcartees, type Ecartee, type Fait, type LigneLog } from "@/lib/pageAlfred";
 import { AlfredStatut, DemanderAlfred, ReglagesAlfredCarte } from "@/components/alfred-app";
 import { OUTILS_LUS } from "../../supabase/functions/_shared/faitSeul.ts";
 import { REGLES_ALFRED, regleAllumee } from "../../supabase/functions/_shared/alfredRegles.ts";
@@ -38,39 +41,44 @@ const MAX = 8;
 
 type Journee = { etat: "chargement" } | { etat: "ok"; faits: Fait[]; brouillons: number; propositions: number; ecartees: Ecartee[] } | { etat: "erreur" };
 
-function Carte({ icon: Icon, titre, n, aide, children }: { icon: LucideIcon; titre: string; n?: number; aide?: ReactNode; children: ReactNode }) {
+function Carte({ titre, n, aide, sous, children, className }: { titre: string; n?: number; aide?: ReactNode; sous?: string; children: ReactNode; className?: string }) {
   return (
-    <section className="flex min-w-0 flex-col gap-2 rounded-2xl border border-border bg-card p-4 shadow-sm">
-      <div className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
-        <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
-        <span className="truncate">{titre}</span>
-        {aide && <HelpTip title={titre}>{aide}</HelpTip>}
-        {n !== undefined && <span className="ml-auto text-[12px] font-medium tabular-nums text-muted-foreground">{n}</span>}
+    <section aria-label={titre} className={cn("flex min-w-0 flex-col gap-3 rounded-[20px] border border-border bg-surface p-4 shadow-card md:p-5", className)}>
+      <div>
+        <div className="flex items-center gap-2">
+          <h2 className="truncate text-[17px] font-medium leading-tight text-foreground">{titre}</h2>
+          {aide && <HelpTip title={titre}>{aide}</HelpTip>}
+          {n !== undefined && <span className="ml-auto text-[13px] tabular-nums text-muted-foreground">{n}</span>}
+        </div>
+        {sous && <p className="mt-1 text-[13px] text-muted-foreground">{sous}</p>}
       </div>
       {children}
     </section>
   );
 }
 
-function Lignes({ lignes, vide = "Aucun" }: { lignes: { cle: string; gauche?: string; titre: string; meta: string }[]; vide?: string }) {
+type Ligne = { cle: string; gauche?: string; titre: string; meta: string; droite?: string };
+
+function Lignes({ lignes, vide = "Aucun", max = MAX }: { lignes: Ligne[]; vide?: string; max?: number }) {
   const [tout, setTout] = useState(false);
-  if (!lignes.length) return <p className="text-[12px] text-muted-foreground">{vide}</p>;
-  const vues = tout ? lignes : lignes.slice(0, MAX);
+  if (!lignes.length) return <p className="text-[13px] text-muted-foreground">{vide}</p>;
+  const vues = tout ? lignes : lignes.slice(0, max);
   return (
     <>
       <ul className="flex flex-col divide-y divide-border">
         {vues.map((l) => (
-          <li key={l.cle} className="flex gap-3 py-1.5 text-[12px]">
-            {l.gauche !== undefined && <span className="w-11 shrink-0 tabular-nums text-faint">{l.gauche}</span>}
+          <li key={l.cle} className="flex gap-3 py-2.5">
+            {l.gauche !== undefined && <span className="w-12 shrink-0 pt-px text-[13px] tabular-nums text-muted-foreground">{l.gauche}</span>}
             <div className="min-w-0 flex-1">
-              <div className="truncate font-medium text-foreground" title={l.titre}>{l.titre}</div>
-              <div className="truncate text-muted-foreground" title={l.meta}>{l.meta}</div>
+              <div className="truncate text-[14px] font-medium text-foreground" title={l.titre}>{l.titre}</div>
+              {l.meta && <div className="mt-0.5 line-clamp-2 break-words text-[13px] text-muted-foreground" title={l.meta}>{l.meta}</div>}
             </div>
+            {l.droite && <span className="shrink-0 pt-px text-[13px] tabular-nums text-muted-foreground">{l.droite}</span>}
           </li>
         ))}
       </ul>
-      {lignes.length > MAX && (
-        <button type="button" onClick={() => setTout((x) => !x)} className="self-start text-[12px] font-medium text-muted-foreground hover:text-foreground">
+      {lignes.length > max && (
+        <button type="button" onClick={() => setTout((x) => !x)} className="-my-2 flex min-h-11 items-center self-start text-[13px] text-muted-foreground hover:text-foreground md:min-h-8">
           {tout ? "Réduire" : `Tout voir (${lignes.length})`}
         </button>
       )}
@@ -103,13 +111,20 @@ function useJournee(alfredId: string, grants: string[]): Journee {
       if (!vivant) return;
       if (faits.error || ecarts.error || actions.error) return setJ({ etat: "erreur" });
       const lignes = (faits.data as LigneLog[] | null) ?? [];
-      // Le nom des collabs citées (« Marque × Créateur »), à la place de leur id.
+      // Le nom des collabs (« Marque × Créateur »), contacts et tâches cités, à la place de leur id.
       const citees = collabsCitees(lignes);
       const noms = new Map<string, string>();
       if (citees.length) {
-        const { data } = await supabase.from("collabs").select("id, brand, creator").in("id", citees);
-        for (const c of (data as { id: string; brand: string | null; creator: string | null }[] | null) ?? [])
+        const [co, ct, to] = await Promise.all([
+          supabase.from("collabs").select("id, brand, creator").in("id", citees),
+          supabase.from("contacts").select("id, brand, person").in("id", citees),
+          supabase.from("todos").select("id, text").in("id", citees),
+        ]);
+        for (const c of (co.data as { id: string; brand: string | null; creator: string | null }[] | null) ?? [])
           noms.set(String(c.id).toLowerCase(), [c.brand, c.creator].filter(Boolean).join(" × ") || "une collab");
+        for (const c of (ct.data as { id: string; brand: string | null; person: string | null }[] | null) ?? [])
+          noms.set(String(c.id).toLowerCase(), c.brand || c.person || "un contact");
+        for (const t of (to.data as { id: string; text: string | null }[] | null) ?? []) if (t.text) noms.set(String(t.id).toLowerCase(), t.text);
       }
       if (!vivant) return;
       const f = faitsDuJour(lignes, noms);
@@ -163,7 +178,6 @@ function ReglesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow; onSaved: ()
 
   return (
     <Carte
-      icon={Power}
       titre="Ses règles"
       aide="Un passage coupé ne se lance plus tout seul : Alfred le reçoit à son prochain pouls, dans la minute. Tu peux toujours le lui demander sur Telegram. Les heures se règlent dans « Réglages d'Alfred »."
     >
@@ -173,8 +187,8 @@ function ReglesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow; onSaved: ()
           return (
             <li key={r.cle} className="flex items-center gap-3 py-1">
               <div className="min-w-0 flex-1">
-                <div className={cn("truncate text-[12px] font-medium", allume ? "text-foreground" : "text-muted-foreground line-through")}>{r.titre}</div>
-                <div className="truncate text-[11px] text-muted-foreground">{allume ? r.quand(heures) : "Coupé"}</div>
+                <div className={cn("truncate text-[14px] font-medium", allume ? "text-foreground" : "text-muted-foreground line-through")}>{r.titre}</div>
+                <div className="truncate text-[13px] text-muted-foreground">{allume ? r.quand(heures) : "Coupé"}</div>
               </div>
               <button
                 type="button"
@@ -183,7 +197,7 @@ function ReglesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow; onSaved: ()
                 aria-label={r.titre}
                 onClick={() => void basculer(r.cle)}
                 disabled={enCours !== null}
-                className="grid h-10 w-14 shrink-0 place-items-center disabled:opacity-50"
+                className="grid h-11 w-14 shrink-0 place-items-center disabled:opacity-50"
               >
                 <span aria-hidden className={cn("relative h-[26px] w-[44px] rounded-full transition-colors", allume ? "bg-primary" : "bg-foreground/15")}>
                   <span className={cn("absolute top-[2px] h-[22px] w-[22px] rounded-full bg-white shadow-sm transition-[left]", allume ? "left-[20px]" : "left-[2px]")} />
@@ -193,8 +207,8 @@ function ReglesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow; onSaved: ()
           );
         })}
       </ul>
-      <p className="flex items-start gap-1.5 text-[11px] text-faint">
-        <Lock className="mt-[1px] h-3 w-3 shrink-0" /> Toujours actifs : rien ne part sans ton « oui », les réponses à tes messages et l'urgent.
+      <p className="flex items-start gap-1.5 text-[12px] text-muted-foreground">
+        <Lock aria-hidden className="mt-[1px] h-3.5 w-3.5 shrink-0" /> Toujours actifs : rien ne part sans ton « oui », les réponses à tes messages et l'urgent.
       </p>
     </Carte>
   );
@@ -222,67 +236,91 @@ export function OngletAlfred({
 
   const faits = journee.etat === "ok" ? journee.faits : [];
   const ecartees = journee.etat === "ok" ? journee.ecartees : [];
-  const comptes = journee.etat === "ok"
-    ? [journee.brouillons ? `${journee.brouillons} brouillon${journee.brouillons > 1 ? "s" : ""} préparé${journee.brouillons > 1 ? "s" : ""}` : "", journee.propositions ? `${journee.propositions} proposition${journee.propositions > 1 ? "s" : ""} faite${journee.propositions > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ")
-    : "";
+  const groupes = regrouperEcartees(ecartees);
+  const parAlfred = ecartees.filter((e) => e.parAlfred).length;
+  const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`;
+  const sousJournee = journee.etat === "ok"
+    ? [faits.length ? pluriel(faits.length, "changement depuis minuit", "changements depuis minuit") : "Rien de changé depuis minuit", journee.brouillons ? pluriel(journee.brouillons, "brouillon préparé", "brouillons préparés") : "", journee.propositions ? pluriel(journee.propositions, "proposition faite", "propositions faites") : ""].filter(Boolean).join(" · ")
+    : undefined;
+  const sousEcarte = journee.etat === "ok" && ecartees.length
+    ? parAlfred === 0
+      ? "Retirées par toi ou Gianni"
+      : parAlfred === ecartees.length
+        ? "Retirées par Alfred lui même"
+        : `${ecartees.length - parAlfred} par toi ou Gianni · ${parAlfred} par Alfred`
+    : undefined;
   const statutJournee = journee.etat === "chargement" ? "Chargement…" : journee.etat === "erreur" ? "Journal illisible pour l'instant, réessaie plus tard." : null;
 
   return (
-    <div className="flex flex-col gap-3">
-      <AlfredStatut alfred={alfred} />
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+    <div className="flex flex-col gap-4">
+      {/* Ce qui demande Marc d'abord : la ligne d'état dit tout de suite s'il y a un « oui » à donner. */}
+      <AlfredStatut alfred={alfred}>
+        {attente.length === 0 ? (
+          <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+            <Check aria-hidden className="h-4 w-4 text-ok" /> Rien n'attend ton « oui »{reportees > 0 ? ` · ${pluriel(reportees, "remise", "remises")} à plus tard` : ""}
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={onVoirFile}
+            className="flex h-11 items-center gap-1.5 rounded-[14px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 md:h-10"
+          >
+            {pluriel(attente.length, "envoi attend ton « oui »", "envois attendent ton « oui »")} <ArrowRight aria-hidden className="h-4 w-4" />
+          </button>
+        )}
+      </AlfredStatut>
+      {attente.length > 0 && (
         <Carte
-          icon={CheckCheck}
-          titre="Fait aujourd'hui"
-          n={journee.etat === "ok" ? faits.length : undefined}
-          aide="Ce qu'Alfred a changé seul dans l'app depuis minuit : tâches, collabs, rendez-vous, contacts, envois que tu avais validés. Lu dans le journal du connecteur, pas dans ce qu'il raconte."
-        >
-          {statutJournee ? (
-            <p className="text-[12px] text-muted-foreground">{statutJournee}</p>
-          ) : (
-            <Lignes lignes={faits.map((f, i) => ({ cle: `${f.at}-${i}`, gauche: fmtTime(f.at), titre: f.libelle, meta: f.detail || EMPTY }))} />
-          )}
-          {comptes && <p className="text-[11px] text-faint">{comptes}</p>}
-        </Carte>
-        <Carte
-          icon={Hourglass}
-          titre="En attente de validation"
+          titre="À valider"
           n={attente.length}
           aide="Ses propositions qui attendent un « oui » : la même file que l'onglet À valider et que le groupe Telegram. Ce que tu valides d'un côté disparaît de l'autre."
         >
           <Lignes
-            lignes={attente.map((p) => ({ cle: p.id, titre: (p.cible ?? "").trim() || typeDe(p.type), meta: [typeDe(p.type), fmtDay(p.cree_le)].filter(Boolean).join(" · ") }))}
+            max={3}
+            lignes={attente.map((p) => ({ cle: p.id, titre: (p.cible ?? "").replace(/^\s*[ÀA]\s*:\s*/i, "").trim() || typeDe(p.type), meta: [typeDe(p.type), (p.contexte ?? "").trim()].filter(Boolean).join(" · "), droite: fmtDay(p.cree_le) }))}
           />
-          {(attente.length > 0 || reportees > 0) && (
-            <div className="mt-auto flex items-center gap-2 pt-1">
-              {reportees > 0 && <span className="text-[11px] text-faint">{reportees} remise{reportees > 1 ? "s" : ""} à plus tard</span>}
-              <button
-                type="button"
-                onClick={onVoirFile}
-                className="ml-auto flex h-[30px] items-center rounded-full border border-border px-3.5 text-[12px] font-semibold text-foreground transition-colors hover:bg-rowhover"
-              >
-                Voir
-              </button>
-            </div>
+          <button
+            type="button"
+            onClick={onVoirFile}
+            className="flex h-11 items-center self-start rounded-[14px] border border-input bg-surface px-4 text-[14px] text-foreground transition-colors hover:bg-rowhover md:h-10"
+          >
+            Lire et valider
+          </button>
+        </Carte>
+      )}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Carte
+          titre="Sa journée"
+          sous={sousJournee}
+          aide="Ce qu'Alfred a changé seul dans l'app depuis minuit : tâches, collabs, rendez-vous, contacts, envois que tu avais validés. Lu dans le journal du connecteur, pas dans ce qu'il raconte."
+        >
+          {statutJournee ? (
+            <p className="text-[13px] text-muted-foreground">{statutJournee}</p>
+          ) : (
+            <Lignes vide="Alfred n'a encore rien changé aujourd'hui." lignes={faits.map((f, i) => ({ cle: `${f.at}-${i}`, gauche: fmtTime(f.at), titre: f.libelle, meta: f.detail }))} />
           )}
         </Carte>
         <Carte
-          icon={Ban}
-          titre="Écarté (7 jours)"
+          titre="Écarté cette semaine"
           n={journee.etat === "ok" ? ecartees.length : undefined}
-          aide="Ses propositions retirées depuis 7 jours, avec la raison qu'il a donnée. « Écartée par Marc ou Gianni » : retirée dans l'app ou sur Telegram."
+          sous={sousEcarte}
+          aide="Ses propositions retirées depuis 7 jours, regroupées par destinataire. Celles qu'Alfred a retirées lui même gardent sa raison ; les autres ont été écartées par Marc ou Gianni, dans l'app ou sur Telegram."
         >
           {statutJournee ? (
-            <p className="text-[12px] text-muted-foreground">{statutJournee}</p>
+            <p className="text-[13px] text-muted-foreground">{statutJournee}</p>
           ) : (
-            <Lignes lignes={ecartees.map((e) => ({ cle: e.id, titre: e.cible || typeDe(e.type), meta: [typeDe(e.type), e.raison, fmtDay(e.at)].join(" · ") }))} />
+            <Lignes
+              max={6}
+              vide="Rien d'écarté cette semaine."
+              lignes={groupes.map((g) => ({ cle: g.cle, titre: g.cible || typeDe(g.type), meta: [typeDe(g.type), ...g.raisons, `le ${fmtDay(g.dernier)}`].join(" · "), droite: g.n > 1 ? `×${g.n}` : undefined }))}
+            />
           )}
         </Carte>
       </div>
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <ReglesAlfredCarte alfred={alfred} onSaved={onSaved} />
-        <div className="flex flex-col gap-3">
-          <DemanderAlfred />
+        <div className="flex flex-col gap-4">
+          <DemanderAlfred champId="demander-alfred-texte" />
           <ReglagesAlfredCarte alfred={alfred} onSaved={onSaved} />
         </div>
       </div>

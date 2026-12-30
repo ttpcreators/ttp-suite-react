@@ -21,6 +21,8 @@ import { guessName, saveAgencyName } from "@/lib/team";
 import { CreatorPickerField } from "@/components/ui/creator-picker";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
 import { MIN_MOT_DE_PASSE } from "@/lib/passwordRecovery";
+import { LoadingBar, LoadingRows } from "@/components/ui/loading";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 type AccessAccount = {
   email: string;
@@ -51,7 +53,7 @@ function ResetPasswordButton({ email, onReset }: { email: string; onReset: (emai
       {ask && (
         <ConfirmDialog
           title="Nouveau mot de passe"
-          message={`Créer un nouveau mot de passe pour ${email} ? L'ancien ne marchera plus : tu verras le nouveau une seule fois, pour le transmettre.`}
+          message={`Créer un nouveau mot de passe pour ${email} ? L'ancien ne marchera plus. Le nouveau s'affiche une seule fois.`}
           confirmLabel="Créer"
           onConfirm={() => {
             setAsk(false);
@@ -90,7 +92,7 @@ function AgencyAccountEditor({ a, onSaved, onClose }: { a: AgencyAccount; onSave
         <span className="max-w-[9rem] text-[11px] leading-snug text-muted-foreground">Clique sur la photo pour la changer.</span>
       </div>
       <label className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="text-[11px] font-medium text-muted-foreground">Nom affiché</span>
+        <span className="text-[11px] font-medium text-muted-foreground"><TitreChamp>Nom affiché</TitreChamp></span>
         <input
           value={name}
           onChange={(e) => setName(couper(e.target.value, 40))}
@@ -129,7 +131,7 @@ function AgencyAccountsPanel({ onReset }: { onReset: (email: string) => void }) 
   const when = (iso: string | null) =>
     (fmtDay(iso) ? `connecté le ${fmtDay(iso)}` : EMPTY);
   return (
-    <div className="mb-4 rounded-[22px] bg-surface">
+    <div className="mb-4 rounded-[24px] bg-surface">
       <div className="flex items-center gap-2 border-b border-border px-4 py-3">
         <Crown className="h-4 w-4 text-muted-foreground" />
         <span className="text-[14px] font-semibold text-foreground">Comptes de l'agence</span>
@@ -259,7 +261,7 @@ export function Acces() {
   const { query } = useSearch();
   const creators = useCreators();
 
-  // Sous-page (nav 3e niveau) : « Comptes app » (défaut) ou « E-mails créateurs » (coffre).
+  // Sous-page (nav 3e niveau) : « Comptes app » (défaut) ou « Boîtes mail » (coffre).
   const navSub = useNavSub();
   const setNavSub = useSetNavSub(); // remonte le choix à la sidebar
   const [section, setSection] = useState<"comptes" | "emails">("comptes");
@@ -302,7 +304,7 @@ export function Acces() {
     if (busy) return;
     const mail = email.trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) {
-      toast("Email invalide");
+      toast("Mail invalide");
       return;
     }
     if (pwd.length < MIN_MOT_DE_PASSE) {
@@ -325,8 +327,8 @@ export function Acces() {
         res = (await (fnErr as { context: { json: () => Promise<unknown> } }).context.json().catch(() => null)) as typeof res;
       if (fnErr || !res?.ok) {
         const map: Record<string, string> = {
-          email_deja_utilise: "Cet email a déjà un compte",
-          email_invalide: "Email invalide",
+          email_deja_utilise: "Cette adresse mail a déjà un compte",
+          email_invalide: "Mail invalide",
           mot_de_passe_trop_court: `Mot de passe trop court (${MIN_MOT_DE_PASSE} caractères min)`,
           createur_requis: "Choisis le créateur",
           createur_inconnu: "Ce créateur n'a pas de fiche dans le roster",
@@ -367,11 +369,11 @@ export function Acces() {
         res = (await (fnErr as { context: { json: () => Promise<unknown> } }).context.json().catch(() => null)) as typeof res;
       if (fnErr || !res?.ok) {
         const map: Record<string, string> = {
-          compte_introuvable: "Aucun compte de connexion pour cet email",
+          compte_introuvable: "Aucun compte de connexion pour cette adresse mail",
           reset_fondateur_refuse: "Un autre fondateur change lui même son mot de passe",
           reset_profil_absent: "Ce compte n'a pas de profil dans l'app : nouveau mot de passe refusé",
           unauthorized: "Action réservée aux fondateurs",
-          email_invalide: "Email invalide",
+          email_invalide: "Mail invalide",
         };
         toast(map[res?.error ?? ""] ?? "Nouveau mot de passe impossible, réessaie");
         return;
@@ -435,7 +437,7 @@ export function Acces() {
 
   const form = (
     <InlineForm open={formOpen} title="Nouvel accès" onClose={() => setFormOpen(false)} onSubmit={submit}>
-      <TextField label="Email" type="email" value={email} onChange={setEmail} placeholder="prenom@exemple.com" />
+      <TextField label="Mail" type="email" value={email} onChange={setEmail} placeholder="prenom@exemple.com" />
       <div className="flex items-end gap-2">
         <TextField label="Mot de passe" value={pwd} onChange={setPwd} />
         <button
@@ -474,15 +476,15 @@ export function Acces() {
   );
 
   return (
-    // Sous-pages en onglets « dossier » (comme Agents) : Comptes app / E-mails créateurs,
+    // Sous-pages en onglets « dossier » (comme Agents) : Comptes app / Boîtes mail,
     // synchronisées avec la sidebar. Le coffre, ouvert une fois, reste monté (masqué).
     <FolderTabs
       label="Sous-pages des accès"
-      orderKey="acces"
-      maxTabWidth={240}
+     
+     
       items={[
         { value: "comptes", label: "Comptes app", count: loading || error ? undefined : rows.length },
-        { value: "emails", label: "Identifiants des créateurs", short: "Identifiants" },
+        { value: "emails", label: "Boîtes mail des créateurs", short: "Boîtes mail" },
       ]}
       value={section}
       onValueChange={(v) => {
@@ -500,7 +502,7 @@ export function Acces() {
       <>
       <PageHeaderRow>
         <div className="text-sm text-muted-foreground">
-          {loading ? "Chargement…" : `${rows.length} accès`}
+          {loading ? <LoadingBar className="inline-block h-3 w-24 align-middle" /> : `${rows.length} accès`}
         </div>
         <AddButton label="Accès" onClick={() => setFormOpen(true)} />
       </PageHeaderRow>
@@ -511,7 +513,7 @@ export function Acces() {
 
       {/* Identifiants affichés une seule fois (non stockés dans l'app). */}
       {created && (
-        <div ref={createdRef} className="mb-4 scroll-mt-4 rounded-[22px] bg-surface p-4">
+        <div ref={createdRef} className="mb-4 scroll-mt-4 rounded-[24px] bg-surface p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="text-[13px] font-semibold text-foreground">{created.reset ? "Nouveau mot de passe à transmettre" : "Identifiants à transmettre"}</div>
@@ -560,7 +562,7 @@ export function Acces() {
         </div>
       )}
       {!created && pendingEntry && (
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-[22px] bg-surface p-4 text-[12px] text-dangertext">
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-[24px] bg-surface p-4 text-[12px] text-dangertext">
           Compte {pendingEntry.email} créé mais pas encore ajouté à la liste.
           <button
             type="button"
@@ -574,25 +576,21 @@ export function Acces() {
       )}
 
       {error ? (
-        <div className="rounded-[22px] bg-surface p-6 text-sm text-muted-foreground">
+        <div className="rounded-[24px] bg-surface p-6 text-sm text-muted-foreground">
           Impossible de charger les accès. Réessaie plus tard.
         </div>
       ) : loading ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <AnimatedBadge status="loading" size="sm">
-            Chargement des accès…
-          </AnimatedBadge>
-        </div>
+        <LoadingRows label="Chargement des accès" />
       ) : rows.length === 0 ? (
-        <div className="rounded-[22px] bg-card p-8 text-center text-sm text-muted-foreground">
-          Aucun accès pour le moment. Clique sur « + Accès » pour créer le premier compte créateur.
+        <div className="rounded-[24px] bg-card p-8 text-center text-sm text-muted-foreground">
+          Aucun accès.
         </div>
       ) : query.trim() && filtered.length === 0 ? (
         <div className="rounded-xl bg-card">
           <div className="px-4 py-8 text-center text-sm text-muted-foreground">Aucun résultat pour « {query} »</div>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-[22px] bg-surface divide-y divide-border">
+        <div className="overflow-hidden rounded-[24px] bg-surface divide-y divide-border">
           {filtered.map((a, i) => (
             <AccountRow
               key={`${a.email}-${i}`}

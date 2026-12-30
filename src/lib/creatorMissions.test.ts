@@ -48,7 +48,7 @@ describe("missions du créateur", () => {
     expect(briefKey("en cours")).toBe("cours");
     expect(briefKey("")).toBe("attente");
     const [m] = buildMissions([], [brief({ due: "2026-10-01" })]);
-    expect(missionState(m, "2026-10-20")).toEqual({ tone: "wait", label: "Échéance passée" });
+    expect(missionState(m, "2026-10-20")).toEqual({ tone: "late", label: "Échéance passée" });
     const [v] = buildMissions([], [brief({ status: "valider" })]);
     expect(missionState(v, "2026-10-20").tone).toBe("info");
     const [d] = buildMissions([], [brief({ status: "terminé", due: "2026-10-01" })]);

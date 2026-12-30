@@ -1,8 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { motion, useDragControls, useReducedMotion } from "motion/react";
-import { Check, type LucideIcon } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { CarteAction, ListeActions, type LigneAction } from "@/components/ui/carte-action";
 import { useIsPhone } from "@/lib/iosUi";
 import { useT } from "@/lib/i18n";
 import { usePageActive } from "@/lib/useLive";
@@ -11,8 +10,8 @@ import { usePageActive } from "@/lib/useLive";
  * Feuilles façon iOS (mode iPhone, téléphone seulement) :
  *   - IosSheet       : feuille qui monte du bas, poignée en haut, se ferme en
  *                      glissant vers le bas ou en touchant le fond ;
- *   - IosActionSheet : liste d'actions en bas d'écran + « Annuler » (menus ⋯,
- *                      confirmations de suppression).
+ *   - IosActionSheet : liste d'actions dans la carte qui flotte en bas d'écran (menus ⋯,
+ *                      statuts), voir components/ui/carte-action.tsx.
  */
 
 /** Affichage iPhone = écran de téléphone. */
@@ -87,68 +86,18 @@ export function IosSheet({ onClose, children, zIndex = 1000, label }: { onClose:
   );
 }
 
-export type IosAction = {
-  key: string;
-  label: string;
-  icon?: LucideIcon;
-  danger?: boolean;
-  onClick: () => void;
-  /** Pastille de couleur avant le libellé (classe Tailwind, ex. menus de statut). */
-  dot?: string;
-  /** Choix actuel : coche après le libellé (menus de statut). */
-  selected?: boolean;
-};
+export type IosAction = LigneAction;
 
-/** Feuille d'actions iOS : titre/message facultatifs, actions, puis « Annuler » à part. */
-export function IosActionSheet({ title, message, actions, onCancel, cancelLabel: cancelLabelProp }: {
-  title?: string; message?: string; actions: IosAction[]; onCancel: () => void; cancelLabel?: string;
+/** Menu d'actions du téléphone : titre, croix et une gélule par action (`carte-action.tsx`). */
+export function IosActionSheet({ title, message, actions, onCancel }: {
+  title?: string; message?: string; actions: IosAction[]; onCancel: () => void;
 }) {
-  const reduce = useReducedMotion();
   const t = useT();
-  const cancelLabel = cancelLabelProp ?? t("Annuler");
-  // Comme IosSheet : cachée avec sa page (iPhone, onglet du bas quitté).
-  const shown = usePageActive();
-  useLockScroll(shown);
-  return createPortal(
-    <div hidden={!shown} className="fixed inset-0 z-[1200] flex items-end justify-center" role={shown ? "dialog" : undefined} aria-modal={shown ? true : undefined} aria-label={title ?? t("Actions")}>
-      <motion.div className="absolute inset-0 bg-black/40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduce ? 0 : 0.2 }} onClick={onCancel} />
-      <motion.div
-        className="relative flex w-full flex-col gap-2 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
-        initial={{ y: reduce ? 0 : "100%" }}
-        animate={{ y: 0 }}
-        transition={reduce ? { duration: 0 } : SPRING}
-      >
-        <div className="ios-actions overflow-hidden rounded-[14px]">
-          {(title || message) && (
-            <div className="border-b border-foreground/10 px-4 py-3.5 text-center">
-              {title && <p className="text-[13px] font-semibold text-muted-foreground">{title}</p>}
-              {message && <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{message}</p>}
-            </div>
-          )}
-          {actions.map((a, i) => (
-            <button
-              key={a.key}
-              type="button"
-              onClick={a.onClick}
-              className={cn(
-                "flex h-[57px] w-full items-center justify-center gap-2.5 px-4 text-[19px]",
-                i > 0 && "border-t border-foreground/10",
-                a.danger ? "text-dangertext" : "text-primary",
-              )}
-            >
-              {a.icon && <a.icon className="h-[19px] w-[19px] shrink-0" strokeWidth={1.9} />}
-              {a.dot && <span className={cn("size-2.5 shrink-0 rounded-full", a.dot)} aria-hidden />}
-              <span className={cn("truncate", a.selected && "font-semibold")}>{a.label}</span>
-              {a.selected && <Check className="h-[18px] w-[18px] shrink-0" strokeWidth={2.2} aria-label={t("Choix actuel")} />}
-            </button>
-          ))}
-        </div>
-        <button type="button" onClick={onCancel} className="ios-actions h-[57px] w-full rounded-[14px] text-[19px] font-semibold text-primary">
-          {cancelLabel}
-        </button>
-      </motion.div>
-    </div>,
-    document.body,
+  const titre = title ?? t("Actions");
+  return (
+    <CarteAction onClose={onCancel} label={titre}>
+      <ListeActions title={titre} message={message} actions={actions} onClose={onCancel} />
+    </CarteAction>
   );
 }
 

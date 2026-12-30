@@ -16,6 +16,8 @@ import { gfetch, decodeGmailBody, charsetOf, mapPool } from "../_shared/gfetch.t
 import { partsDuBudget, sansCitation } from "../_shared/mailFil.ts";
 import { neutraliser } from "../_shared/contenuExterne.ts";
 import { reperesDuFil } from "../_shared/cciLecture.ts";
+import { isAutoReply } from "../_shared/mailKind.ts";
+import { estReponseAuto } from "../_shared/sequence.ts";
 import { construireRaw, nomPropre, type Piece } from "../_shared/piecesJointes.ts";
 import { addressOf, findSendAs, fromHeader, refusSendAs, usableSendAs, type RawSendAs, type SendAs } from "../_shared/sendAs.ts";
 
@@ -133,7 +135,8 @@ function textOf(p: Part | undefined): { text: string; files: string[] } {
   return { text: text.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim(), files };
 }
 
-export type ThreadMessage = { id: string; from: string; to: string; cc: string; date: string; ts: number; text: string; files: string[]; sent: boolean };
+/** `auto` : réponse automatique (absence, accusé de réception), pas une vraie réponse. */
+export type ThreadMessage = { id: string; from: string; to: string; cc: string; date: string; ts: number; text: string; files: string[]; sent: boolean; auto: boolean };
 
 /** Les messages d'un fil, structurés (page Mails de l'app, boîtes des créateurs). */
 export async function readThreadMessages(sb: SupabaseClient, box: MailBox, threadId: string): Promise<{ subject: string; messages: ThreadMessage[] }> {
@@ -147,7 +150,7 @@ export async function readThreadMessages(sb: SupabaseClient, box: MailBox, threa
       const h = m.payload?.headers;
       const { text, files } = textOf(m.payload);
       const ts = Number(m.internalDate ?? 0);
-      return { id: m.id, from: header(h, "from"), to: header(h, "to"), cc: header(h, "cc"), date: ts ? frDate(ts) : "", ts, text: text.slice(0, 20000), files, sent: !!m.labelIds?.includes("SENT") };
+      return { id: m.id, from: header(h, "from"), to: header(h, "to"), cc: header(h, "cc"), date: ts ? frDate(ts) : "", ts, text: text.slice(0, 20000), files, sent: !!m.labelIds?.includes("SENT"), auto: isAutoReply({ headers: h ?? [] }) || estReponseAuto("", header(h, "from"), text.slice(0, 300)) };
     }),
   };
 }
@@ -343,7 +346,9 @@ export async function createDraft(sb: SupabaseClient, box: MailBox, to: string, 
  * créateur connectée. null + message si elle n'est pas utilisable.
  */
 export async function parseMailBox(sb: SupabaseClient, v: unknown, founder = true): Promise<{ box: MailBox } | { error: string }> {
-  const s = String(v ?? "").trim().toLowerCase();
+  // « partnerships@ », « talent@ » ou leur adresse complète : la même boîte (relevé du 26 décembre 2026).
+  const brut = String(v ?? "").trim().toLowerCase();
+  const s = brut === boxAddress("partnerships") ? "partnerships" : talentAddress() && brut === talentAddress() ? "talent" : brut.replace(/@$/, "");
   if (s === "partnerships") return { box: "partnerships" };
   if (s === "talent") return talentAddress() ? { box: "talent" } : { error: "Boîte talent@ non configurée." };
   const e = normEmail(s);
@@ -351,6 +356,11 @@ export async function parseMailBox(sb: SupabaseClient, v: unknown, founder = tru
     if (!founder) return { error: REFUS_BOITE_CREATEUR };
     if (await connectedCreatorBox(sb, e)) return { box: e };
     return { error: `La boîte ${e} n'est pas connectée à TTP Suite (boites_createurs ; lien_boite_createur pour la connecter).` };
+  }
+  // Le début d'une adresse de créateur (« contact.lea ») : la boîte connectée, si une seule commence ainsi.
+  if (founder && s.length >= 4 && !/[@\s]/.test(s)) {
+    const memes = (await listCreatorBoxes(sb)).filter((b) => b.connected && String(b.email).toLowerCase().split("@")[0] === s);
+    if (memes.length === 1) return { box: String(memes[0].email).toLowerCase() };
   }
   return { error: "Boîte : partnerships, talent, ou l'adresse d'une boîte de créateur connectée (boites_createurs)." };
 }

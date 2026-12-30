@@ -29,12 +29,14 @@ if [[ "$1" == "--bot" ]]; then
   exit 0
 fi
 
-cp "$SRC/CLAUDE.md" "$SRC/alfred.sh" "$SRC/ecoute.sh" "$SRC/installer-whatsapp.sh" "$SRC/telegram.mjs" "$SRC/whatsapp.mjs" "$SRC/spark.mjs" "$SRC/passage.mjs" "$SRC/contrats.mjs" "$SRC/texte.mjs" "$SRC/araignee.mjs" "$SRC/formulaires.mjs" "$SRC/appel.mjs" "$SRC/tri.mjs" "$SRC/mise-a-jour.sh" "$SRC/relais.sh" "$DEST/"
+cp "$SRC/CLAUDE.md" "$SRC/alfred.sh" "$SRC/ecoute.sh" "$SRC/installer-whatsapp.sh" "$SRC/telegram.mjs" "$SRC/whatsapp.mjs" "$SRC/spark.mjs" "$SRC/passage.mjs" "$SRC/contrats.mjs" "$SRC/texte.mjs" "$SRC/araignee.mjs" "$SRC/formulaires.mjs" "$SRC/appel.mjs" "$SRC/alarmes.mjs" "$SRC/tri.mjs" "$SRC/photo.mjs" "$SRC/fiche.mjs" "$SRC/mise-a-jour.sh" "$SRC/relais.sh" "$DEST/"
 chmod +x "$DEST/alfred.sh" "$DEST/ecoute.sh" "$DEST/mise-a-jour.sh"
 # Ses fiches (consignes détaillées par sujet, lues à la demande) : toujours la version du dépôt.
 [ -d "$SRC/fiches" ] && rsync -a --delete "$SRC/fiches/" "$DEST/fiches/"
 # L'oreille du copilote d'appel (16 décembre 2026) : le code seulement ; appel.mjs fabrique l'app au premier /appel.
 [ -d "$SRC/appel" ] && rsync -a --delete "$SRC/appel/" "$DEST/appel/" && chmod +x "$DEST/appel/construire.sh"
+# La voix clonée des audios (28 décembre 2026) : le code seulement ; Marc l'installe une fois avec voix/installer-voix.sh.
+[ -d "$SRC/voix" ] && rsync -a --delete "$SRC/voix/" "$DEST/voix/" && chmod +x "$DEST/voix/installer-voix.sh"
 # La charte graphique de TTP (logos, 8 décembre 2026) : toujours la version du dépôt.
 [ -d "$SRC/charte" ] && rsync -a --delete "$SRC/charte/" "$DEST/charte/"
 # L'examen du dimanche (questions et réponses attendues, noms fictifs) : toujours la version du dépôt.
@@ -45,7 +47,7 @@ if [ -d "$SRC/skills" ]; then
   mkdir -p "$DEST/.claude/skills"
   for d in "$SRC"/skills/*(/N); do rsync -a --delete "$d/" "$DEST/.claude/skills/${d:t}/"; done
 fi
-# Ses sous-agents (agents/<nom>.md, 1er décembre 2026 : le relecteur) : dans .claude/agents.
+# Ses sous-agents (agents/<nom>.md, le relecteur, le chercheur, le conseiller) : dans .claude/agents.
 if [ -d "$SRC/agents" ]; then
   mkdir -p "$DEST/.claude/agents"
   for f in "$SRC"/agents/*.md(N); do cp "$f" "$DEST/.claude/agents/"; done
@@ -101,9 +103,9 @@ PY
 # Le dossier reste propre (demande de Marc le 2026-11-24) : ce qui traîne à la racine et n'est plus
 # au programme (anciennes versions, essais) part dans archives/rangement-<date>, jamais supprimé ;
 # les fichiers temporaires oubliés dans etat/ depuis plus d'un jour sont retirés.
-garde=(CLAUDE.md appel appel.mjs tri.mjs alfred.sh relais.sh ecoute.sh installer-whatsapp.sh telegram.mjs whatsapp.mjs spark.mjs passage.mjs
+garde=(CLAUDE.md appel appel.mjs alarmes.mjs tri.mjs photo.mjs fiche.mjs alfred.sh relais.sh ecoute.sh installer-whatsapp.sh telegram.mjs whatsapp.mjs spark.mjs passage.mjs
   contrats.mjs texte.mjs araignee.mjs formulaires.mjs mise-a-jour.sh config.env REDACTION.md .mcp.json .claude
-  etat fiches charte examen legifrance archives)
+  etat fiches charte examen voix legifrance archives)
 rangement="$DEST/archives/rangement-$(date +%Y-%m-%d)"
 for f in "$DEST"/*(DN); do
   (( ${garde[(Ie)${f:t}]} )) && continue

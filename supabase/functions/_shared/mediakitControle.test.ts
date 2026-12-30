@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  appelsCorrection, appliquerCorrections, chiffresReels, compact, controlerKit, corrections, createursDuMail, jourIso, kitDeclare, piecesKit, refusProspection, ressembleKit, texteControle,
+  appelsCorrection, appliquerCorrections, chiffresMesures, chiffresReels, compact, controlerKit, corrections, createursDuMail, jourIso, kitDeclare, piecesKit, refusProspection, ressembleKit, texteControle,
   type FicheRoster, type Mesure,
 } from "./mediakitControle.ts";
 
@@ -170,5 +170,23 @@ describe("garde-fou des mails de prospection", () => {
     const declare = (ig: string) => controlerKit({ ...sansKit, mediakit: kitDeclare({ instagram: ig, tiktok: "496000" }) }, [], NOW);
     expect(refusProspection([{ fiche: sansKit, controle: ctl(sansKit), kitHorsApp: true, declares: declare("210000") }])).toContain("le PDF joint annonce des chiffres faux");
     expect(refusProspection([{ fiche: sansKit, controle: ctl(sansKit), kitHorsApp: true, declares: declare("5,9k") }])).toBeNull();
+  });
+});
+
+describe("chiffres qu'Alfred écrit seul : seulement ceux que l'app a relevés", () => {
+  const fiche: FicheRoster = { name: "Zoé Test", ig: { followers: 12440, ok: "2026-11-21T05:20:00Z" }, tt: { er: 7.5, ok: "2026-11-21T14:45:00Z", avgViews: 8000 } };
+  const ok = (d: Record<string, unknown>, quand = NOW) => chiffresMesures(fiche, [], { plateforme: "instagram", ...d }, quand);
+  it("le chiffre relevé, ou son arrondi", () => {
+    expect(ok({ abonnes: "12440" })).toBe(true);
+    expect(ok({ abonnes: "12,4 K" })).toBe(true);
+    expect(ok({ plateforme: "TikTok", engagement: "7,5 %", vues_moyennes: 8000 })).toBe(true);
+  });
+  it("un autre chiffre, un chiffre jamais relevé, un relevé trop vieux, ou rien : non", () => {
+    expect(ok({ abonnes: "15000" })).toBe(false);
+    expect(ok({ abonnes: "12440", engagement: "4" })).toBe(false);
+    expect(ok({ plateforme: "youtube", abonnes: "12440" })).toBe(false);
+    expect(ok({ abonnes: "illisible" })).toBe(false);
+    expect(ok({})).toBe(false);
+    expect(ok({ abonnes: "12440" }, new Date("2027-01-15T10:00:00Z"))).toBe(false);
   });
 });

@@ -1,3 +1,6 @@
+import { telechargerFichier } from "@/lib/fichierNavigateur";
+import { estAppNative } from "@/lib/appNative";
+import { roleDemo } from "@/lib/demo/role";
 import { askConfirm } from "@/components/ui/action-menu";
 import { fmtDay, fmtDayTime } from "@/lib/dates";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -6,42 +9,50 @@ import { SignaturePad } from "@/components/signature-pad";
 import { PasswordSettings } from "@/components/password-form";
 import { DoubleAuthSettings } from "@/components/double-auth";
 import {
-  BellRing, Smartphone, Sunrise, History, LogOut, Palette, MessageCircle, Bot, Copy, Unplug, PenLine, Sparkles,
-  Search, ChevronRight, ChevronDown, X, KeyRound, type LucideIcon,
+  BellRing, Smartphone, Sunrise, History, LogOut, Palette, MessageCircle, Bot, Copy, Unplug, PenLine,
+  Search, ChevronRight, X, KeyRound, Users, type LucideIcon,
 } from "@/components/icons";
 import { useIsFounder } from "@/lib/useFounder";
+import { FreelancesReglages } from "@/components/freelances-reglages";
 import { lireConnexionsClaude, lireFondateurs, reglerConnexionClaude, type ReglageConnexion } from "@/lib/connexionsClaudeDb";
 import { titreConnexion, type ConnexionClaude } from "../../supabase/functions/_shared/connexionsClaude.ts";
 import { HelpTip } from "@/components/ui/help-tip";
 import { supabase, SUPABASE_URL, SUPABASE_KEY } from "@/lib/supabase";
 import { useTheme } from "@/lib/theme";
-import { ACCENT_PRESETS, ACCENT_GRADIENTS, getAccent, setAccent, isHex, parseGradient, THEME_CHOICES, type ThemeChoice } from "@/lib/accent";
+import { THEME_CHOICES, type ThemeChoice } from "@/lib/accent";
+import { teintes } from "@/lib/couleurPrincipale";
+import { ChoixCouleur, useCouleur } from "@/components/choix-couleur";
 import { NOTIF_TEXTS_CREATOR, NOTIF_TEXTS_AGENCY, type NotifTextField } from "@/lib/notifTexts";
 import { useAppState, saveAppStateKeyIf, updateAppStateKey, mergeAppStateKey, cachedAppStateValue, refreshAppState, type AppState } from "@/lib/appState";
 import { BACKUP_STATUS_KEY, backupStatusLine, latestStatus } from "../../supabase/functions/_shared/backupStatus.ts";
 import { SAUVEGARDE_SEMAINE_KEY, ligneEtatSemaine, nomFichierSemaine } from "../../supabase/functions/_shared/sauvegardeLisible.ts";
+import { COPIE_FICHIERS_KEY, etatRecent, ligneEtatCopie } from "../../supabase/functions/_shared/copieFichiers.ts";
 import { WIDGET_KEY, sha256Hex, widgetKeyOf } from "../../supabase/functions/_shared/widget.ts";
 import { SCRIPTABLE_APP_STORE, nouvelleCle, widgetScript } from "@/lib/widgetScript";
 import { haptic, hapticsEnabled, setHapticsEnabled } from "@/lib/haptics";
 import { RDV_KEY, RDV_URL, lireRdv, type Plage, type RdvConfig } from "../../supabase/functions/_shared/rdv.ts";
 import { RELANCE_DAYS, type ProspectSettings, type WaMode } from "@/lib/touches";
-import { usePush } from "@/lib/push";
+import { notifsAutorisees, seDeconnecter, usePush } from "@/lib/push";
+import { CreateursPrevenus } from "@/components/createurs-prevenus";
+import { useCreators } from "@/lib/useCreators";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { Tabs } from "@/components/ui/animated-tabs";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { myDisplayName, saveMyDisplayName } from "@/lib/team";
 import { NAV, type ViewId } from "@/lib/nav";
 import { ALWAYS_SHOWN, HIDDEN_PAGES_EVENT, HIDDEN_PAGES_KEY, hiddenPagesOf } from "@/lib/hiddenPages";
 import { TONE_SOLID } from "@/lib/statusTone";
 import { readSticky, useStickyState } from "@/lib/useStickyState";
 import { FolderTabs } from "@/components/ui/folder-tabs";
-import { FOLDER_PAGES, FOLDER_TONES, TONE_LABEL, TONE_VAR, pageDefaultTones, resolveTabTones, type FolderTone } from "@/lib/folderTabs";
-import { resetPageTones, saveFrameColor, saveTabTone, useFolderFrames, useFolderTones } from "@/lib/useFolderTones";
-import { ALL_FRAMES, FRAME_PRESETS, frameColorFor } from "@/lib/folderTabs";
 import { useNavSub } from "@/lib/navSub";
 import { bestHit, entriesOfTab, entryAnchor, groupHits, pagesVisibility, searchSettings, sectionAnchor, settingsTabs, settingsTarget, settingsTargetFor, type SettingsEntry } from "@/lib/settingsSearch";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
+import fondVerre from "@/assets/verre/fond-flou.webp";
+import fondVerreNet from "@/assets/verre/fond.webp";
+import type { FondVerre } from "@/lib/fondVerre";
+import { changerFondVerre, fondVerreDe, remettreFondOrigine } from "@/lib/fondVerreEquipe";
+import { Spin } from "@/components/ui/loader";
+import { TitreChamp } from "@/components/ui/titre-champ";
 
 /**
  * Préférences de notifications (agence) — stockées dans le blob `notifPrefs`.
@@ -66,6 +77,7 @@ export type NotifPrefs = {
   digestWeekly?: boolean; // résumé du lundi : tâches & évènements de la semaine
   pushCarteVendredi?: boolean; // vendredi 17 h : push « Ce que l'agence a fait pour toi » à chaque créateur
   pushRappelsCreateurs?: boolean; // 8 h : le rappel du matin de chaque créateur (au plus un, daily-digest)
+  mailDuSoir?: boolean; // 18 h : le mail aux créateurs sans notifications (au plus un par jour, gmail-poll)
   digestAfternoon?: boolean; // point de mi-journée (14h) : ce qu'il reste à traiter
   digestStats?: boolean; // rappel quotidien : données créateurs à mettre à jour ce mois
   emailReceivedBell?: boolean; // cloche : mail reçu sur la boîte agence
@@ -91,18 +103,17 @@ const INK_TILE = "bg-foreground text-background";
 const ENTRIES: Entry[] = [
   {
     id: "apparence", label: "Apparence", group: "Général", icon: Palette, tile: "bg-primary text-primary-foreground",
-    hint: "Thème et couleur de cet appareil. Pages du menu et couleurs des classeurs de toute l'équipe.",
-    keywords: ["thème", "look", "couleur", "classeur"],
+    hint: "Thème et couleur de cet appareil. Photo du Verre et pages du menu de toute l'équipe.",
+    keywords: ["thème", "look", "couleur"],
     sections: [
-      { title: "Apparence", keywords: ["thème", "studio", "clair", "verre", "noir", "sombre", "auto", "mode nuit"] },
-      { title: "Couleur d'accent", keywords: ["couleur", "accent", "dégradé", "boutons"] },
+      { title: "Apparence", keywords: ["thème", "clair", "verre", "glass", "translucide", "noir", "sombre", "auto", "mode nuit", "photo", "fond", "image", "fond d'écran", "ambiance"] },
+      { title: "Couleur", keywords: ["couleur principale", "accent", "bleu", "bouton", "boutons", "liens", "bordeaux", "violet", "rose", "orange", "vert", "personnaliser"] },
       { title: "Pages affichées", keywords: ["menu", "masquer", "ranger", "cacher", "pages"] },
-      { title: "Couleurs des classeurs", keywords: ["couleur", "onglet", "onglets", "classeur", "classeurs", "intercalaire", "dossier"] },
     ],
   },
   {
     id: "signature", label: "Signature", group: "Général", icon: PenLine, tile: INK_TILE,
-    hint: "Posée d'office dans le cadre « Pour TTP Creators » de tous les contrats. Le cadre du créateur ou de la marque reste vide.",
+    hint: "Ajoutée toute seule dans tous les contrats, côté TTP Creators.",
     sections: [{ title: "Signature", keywords: ["contrat", "signer", "gribouiller"] }],
   },
   {
@@ -112,13 +123,13 @@ const ENTRIES: Entry[] = [
   },
   {
     id: "claude", label: "Assistants IA", group: "Prospection et IA", icon: Bot, tile: TONE_SOLID.wait,
-    hint: "Branche TTP Suite sur ton assistant IA (Claude, ChatGPT, agents) avec ton propre compte : il lit tes données et agit avec ton accord.",
+    hint: "Relie Claude ou ChatGPT : il lit tes données et agit avec ton accord.",
     sections: [{ title: "Assistants IA", keywords: ["claude", "chatgpt", "openai", "connecteur", "assistant", "ia", "agent", "mcp", "accès", "connexion"] }],
   },
   {
     // Fondateurs seulement (FONDATEURS_SEULEMENT) : toutes les connexions de l'agence.
     id: "connexions", label: "Connexions Claude", group: "Prospection et IA", icon: KeyRound, tile: INK_TILE,
-    hint: "Toutes les connexions Claude de l'agence : qui, depuis quand, dernier usage. Coupe une connexion ou marque-la « agent autonome ».",
+    hint: "Qui a relié Claude à l'app. Tu peux couper une connexion.",
     keywords: ["connecteur", "agent autonome", "verrou", "couper", "accès"],
     sections: [{ title: "Connexions Claude", keywords: ["claude", "connecteur", "agent", "autonome", "verrou", "valideur", "couper", "accès", "alfred"] }],
   },
@@ -133,34 +144,45 @@ const ENTRIES: Entry[] = [
   },
   {
     id: "resumes", label: "Résumés et rappels", group: "Notifications", icon: Sunrise, tile: TONE_SOLID.info,
-    hint: "Les notifications groupées du matin, de 14h, du lundi, et le rappel des données créateurs.",
+    hint: "Quand l'app te prévient, et de quoi.",
     keywords: ["résumé", "digest"],
     sections: [
       { title: "Résumé du matin", keywords: ["8h", "évènements", "tâches", "briefs", "contrats", "factures", "rdv", "reversements", "anniversaires", "récap mensuel"] },
       { title: "Point de mi-journée", keywords: ["14h", "après-midi", "rappel"] },
       { title: "Résumé de la semaine", keywords: ["lundi", "semaine"] },
       { title: "Rappels du matin aux créateurs", keywords: ["rappel", "créateurs", "rendu", "brief", "stats", "notification"] },
+      { title: "Mail du soir aux créateurs", keywords: ["mail", "18h", "créateurs", "sans notification", "nouveautés", "à rendre demain", "échéance"] },
       { title: "Données créateurs à jour", keywords: ["stats", "roster", "mensuel", "abonnés"] },
       { title: "Sauvegarde mensuelle", keywords: ["sauvegarde", "backup", "csv", "export", "media kit", "crash"] },
       { title: "Sauvegarde de la semaine", keywords: ["sauvegarde", "excel", "xlsx", "lundi", "drive", "créateurs", "collabs", "factures", "export"] },
+      { title: "Copie des fichiers", keywords: ["sauvegarde", "copie", "drive", "google", "pdf", "contrats", "factures", "devis", "captures", "fichiers", "documents"] },
       { title: "Rendez-vous (page publique)", keywords: ["rendez-vous", "rdv", "visio", "calendly", "réserver", "demi-journée", "agenda"] },
-      { title: "Widget iPhone", keywords: ["widget", "iphone", "écran d'accueil", "scriptable", "écran verrouillé", "mails"] },
+      // L'app iPhone a ses propres widgets : la carte Scriptable ne sert qu'au site.
+      ...(estAppNative() ? [] : [{ title: "Widget iPhone", keywords: ["widget", "iphone", "écran d'accueil", "scriptable", "écran verrouillé", "mails"] }]),
     ],
   },
   {
     id: "activite", label: "Activité et alertes", group: "Notifications", icon: History, tile: TONE_SOLID.ok,
-    hint: "Ce que font l'équipe et les créateurs, les emails reçus et les bugs.",
+    hint: "Ce que font l'équipe et les créateurs, les mails reçus et les bugs.",
     sections: [
       { title: "Équipe agence", keywords: ["prénom", "collègue", "équipe", "cloche"] },
       { title: "Activité des créateurs", keywords: ["créateur", "cloche"] },
-      { title: "Emails", keywords: ["mail", "gmail", "boîte"] },
+      { title: "Créateurs prévenus", keywords: ["créateur", "notification", "téléphone", "activées"] },
+      { title: "Mails", keywords: ["mail", "gmail", "boîte"] },
       { title: "Alertes techniques", keywords: ["bug", "erreur", "diagnostic"] },
     ],
   },
   {
     id: "textes", label: "Textes des notifications", group: "Notifications", icon: BellRing, tile: INK_TILE,
-    hint: "Personnalise le titre de chaque notification push. Laisse vide = texte par défaut. Les modifs s'appliquent aux prochains envois.",
+    hint: "Change le titre des notifications. Vide : le texte de base.",
     sections: [{ title: "Textes des notifications", keywords: ["titre", "personnaliser", "message"] }],
+  },
+  {
+    // Fondateurs seulement (FONDATEURS_SEULEMENT) : accès des talent managers externes (20/12).
+    id: "freelances", label: "Freelances", group: "Compte", icon: Users, tile: INK_TILE,
+    hint: "Invite un freelance et choisis ses créateurs. Tu valides ses messages.",
+    keywords: ["freelance", "talent manager", "accès", "inviter", "équipe", "externe"],
+    sections: [{ title: "Freelances", keywords: ["freelance", "talent manager", "inviter", "créateurs", "retirer", "brouillon", "journal", "valider"] }],
   },
   {
     id: "compte", label: "Compte", group: "Compte", icon: LogOut, tile: TONE_SOLID.closed,
@@ -171,7 +193,7 @@ const ENTRIES: Entry[] = [
 ];
 const ENTRY_IDS = ENTRIES.map((e) => e.id);
 /** Entrées montrées aux fondateurs seulement (la fonction SQL refuse aussi les autres comptes). */
-const FONDATEURS_SEULEMENT = ["connexions"];
+const FONDATEURS_SEULEMENT = ["connexions", "freelances"];
 /** Onglets « dossier » : un par groupe de la liste ci-dessus. */
 const TABS = settingsTabs(ENTRIES);
 const TAB_IDS = TABS.map((t) => t.value);
@@ -245,7 +267,7 @@ function RdvCard() {
   return (
     <Card
       title="Rendez-vous (page publique)"
-      hint="Le lien que reçoivent les contacts intéressés pour réserver une visio sur tes demi-journées. Les créneaux déjà pris dans ton Google Agenda sont retirés, le lien Meet et l'invitation partent tout seuls, et la fiche du contact arrive dans ta to-do."
+      hint="Un lien pour réserver une visio avec toi. Seules tes heures libres s'affichent, et l'invitation part toute seule."
       right={<Toggle checked={cur.actif} onChange={(v) => void save({ ...cur, actif: v })} label="Page ouverte" />}
     >
       <div className="space-y-3">
@@ -263,7 +285,7 @@ function RdvCard() {
         ))}
         <div className="flex flex-wrap items-center gap-2 text-[13px]">
           <button type="button" onClick={() => edit({ plages: [...cur.plages, { jour: 5, debut: "14:00", fin: "17:00" }] })} className="text-[12px] font-medium text-primary">+ Une demi-journée</button>
-          <span className="ml-auto text-muted-foreground">Durée</span>
+          <span className="ml-auto text-muted-foreground"><TitreChamp>Durée</TitreChamp></span>
           <select value={cur.duree} onChange={(e) => edit({ duree: Number(e.target.value) })} className={field} aria-label="Durée">
             {[15, 20, 30, 45, 60].map((m) => <option key={m} value={m}>{m} min</option>)}
           </select>
@@ -275,9 +297,12 @@ function RdvCard() {
         )}
         <p className="text-[12px] leading-snug text-muted-foreground">
           Lien à donner : <a href={RDV_URL} target="_blank" rel="noreferrer" className="font-medium text-foreground underline underline-offset-2">{RDV_URL}</a>
-          {cur.actif ? "" : " (fermé : la page dit que la prise de rendez-vous n'est pas ouverte)"}
-          {" "}
-          <button type="button" onClick={() => void navigator.clipboard.writeText(RDV_URL).then(() => toast("Lien copié ✓"), () => {})} className="font-medium text-primary">Copier</button>
+          {cur.actif ? "" : " (fermé pour l'instant)"}
+          <span className="mt-1 flex gap-4">
+            {[["Copier", RDV_URL], ["Copier en anglais", `${RDV_URL}?l=en`]].map(([nom, lien]) => (
+              <button key={nom} type="button" onClick={() => void navigator.clipboard.writeText(lien).then(() => toast("Lien copié ✓"), () => {})} className="py-1 font-medium text-primary">{nom}</button>
+            ))}
+          </span>
         </p>
       </div>
     </Card>
@@ -288,7 +313,7 @@ function RdvCard() {
 function VibrationsCard() {
   const [on, setOn] = useState(hapticsEnabled);
   return (
-    <Card title="Vibrations" hint="Un petit tic du téléphone quand tu changes de page ou d'onglet, quand une tâche est faite, qu'une collab avance d'étape, qu'un élément est supprimé ou archivé, et un double tic sur une erreur. Sur iPhone : iOS 18 ou plus récent.">
+    <Card title="Vibrations" hint="Une petite vibration quand tu touches, coches ou supprimes.">
       <PrefRow
         label="Vibrer sur les actions"
         hint="Réglé pour cet appareil seulement."
@@ -351,7 +376,7 @@ function BackupCard() {
   return (
     <Card
       title="Sauvegarde mensuelle"
-      hint="Le 1er de chaque mois, les fondateurs reçoivent par mail une archive : un fichier CSV par liste (contacts, roster, collabs, briefs, factures, to-do, planning, scouting…), les réglages de l'agence (sans le coffre des mots de passe) et les media kits en PDF, créateurs et agence. Si l'app tombe un jour, l'essentiel est dans ta boîte mail."
+      hint="Le 1er de chaque mois, tu reçois par mail une copie de tout : listes, réglages et media kits."
       right={
         <button
           type="button"
@@ -388,14 +413,7 @@ function SauvegardeSemaineCard() {
         return;
       }
       // Type forcé en binaire : le fichier est enregistré, jamais ouvert par la page.
-      const url = URL.createObjectURL(new Blob([data], { type: "application/octet-stream" }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = nomFichierSemaine(new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Paris" }));
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      telechargerFichier(new File([data], nomFichierSemaine(new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Paris" })), { type: "application/octet-stream" }));
       toast("Fichier Excel téléchargé ✓");
     } finally {
       setBusy(false);
@@ -404,7 +422,7 @@ function SauvegardeSemaineCard() {
   return (
     <Card
       title="Sauvegarde de la semaine"
-      hint="Chaque lundi matin, un fichier Excel avec tes créateurs, tes collabs et tes factures, en clair, rangé dans ton Google Drive (dossier « TTP Suite · Sauvegardes », puis « Chaque semaine »). Si quelque chose bloque, tu reçois un message. « Télécharger » le prépare tout de suite sur cet appareil."
+      hint="Chaque lundi, un fichier Excel de tes créateurs, collabs et factures arrive dans ton Google Drive."
       right={
         <button
           type="button"
@@ -422,6 +440,64 @@ function SauvegardeSemaineCard() {
 }
 
 /**
+ * Copie des fichiers dans Google Drive (fonction copie-fichiers, chaque nuit) : contrats, factures,
+ * captures et PDF des mails, rangés par créateur. Sous le titre : l'état du dernier passage (clé
+ * `copieFichiers` du blob). « Copier » lance un passage tout de suite (fondateurs) : il avance d'un
+ * morceau, la nuit fait le reste.
+ */
+function CopieFichiersCard() {
+  const [busy, setBusy] = useState(false);
+  const { data: saved } = useAppState((s) => s[COPIE_FICHIERS_KEY]);
+  // État rendu par le passage lancé ici (sans attendre la prochaine lecture du blob).
+  const [frais, setFrais] = useState<unknown>(null);
+  const ligne = ligneEtatCopie(etatRecent(saved, frais), (iso) => fmtDay(iso));
+  const copier = async () => {
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("copie-fichiers", { body: {}, timeout: 150_000 });
+      if (error) {
+        const statut = (error as { context?: { status?: number } }).context?.status;
+        toast(statut === 404 || statut === 503 ? "La copie n'est pas encore installée." : statut === 401 ? "Réservé aux fondateurs." : "Copie pas finie, réessaie dans un instant.");
+        return;
+      }
+      const d = (data ?? {}) as { ok?: boolean; etat?: unknown };
+      setFrais(d.etat ?? null);
+      toast(d.ok ? "Fichiers copiés ✓" : "La copie s'est arrêtée, la raison est écrite ici.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card
+      title="Copie des fichiers"
+      hint="Chaque nuit, tes contrats, tes factures et les PDF de tes mails arrivent dans ton Google Drive."
+      right={
+        <button
+          type="button"
+          onClick={() => void copier()}
+          disabled={busy}
+          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-muted px-4 text-[13px] font-semibold text-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+        >
+          {busy ? "Copie en cours…" : "Copier maintenant"}
+        </button>
+      }
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] leading-snug">
+        <p className={ligne.echec ? "text-danger" : "text-muted-foreground"}>{ligne.texte}</p>
+        {ligne.lien && (
+          <span className="inline-flex items-center gap-1">
+            <a href={ligne.lien} target="_blank" rel="noreferrer" className="font-semibold text-primary">Ouvrir Drive</a>
+            <HelpTip title="Copie des fichiers">
+              Tu peux déplacer ou renommer ce dossier dans Drive : la copie continue dedans. Un fichier supprimé dans l'app reste ici. Les vidéos ne sont pas copiées.
+            </HelpTip>
+          </span>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+/**
  * Widget iPhone (Scriptable) : crée une clé, en garde l'empreinte (blob `widgetKey`) et
  * donne le script à coller dans Scriptable. La clé n'est montrée qu'une fois : sans elle,
  * « Nouvelle clé » refait un script (l'ancien widget s'arrête).
@@ -434,7 +510,7 @@ function WidgetCard() {
   const [voir, setVoir] = useState(false);
   const creer = async () => {
     const avant = cachedAppStateValue(WIDGET_KEY); // la clé que montre la carte
-    if (etat && !(await askConfirm({ title: "Créer une nouvelle clé ?", message: "Le widget déjà posé sur ton iPhone s'arrêtera : il faudra recoller le nouveau script dans Scriptable.", confirmLabel: "Créer la clé", danger: true }))) return;
+    if (etat && !(await askConfirm({ title: "Créer une nouvelle clé ?", message: "Ton widget actuel s'arrêtera : il faudra coller le nouveau script dans Scriptable.", confirmLabel: "Créer la clé", danger: true }))) return;
     setBusy(true);
     try {
       const cle = nouvelleCle();
@@ -463,7 +539,7 @@ function WidgetCard() {
   return (
     <Card
       title="Widget iPhone"
-      hint="Tes tâches, le planning des 7 prochains jours et tes mails non lus sur l'écran d'accueil ou l'écran verrouillé, avec l'app gratuite Scriptable. Lecture seule : ni factures, ni contacts, ni le contenu des mails."
+      hint="Tes tâches, ton planning et tes mails non lus sur l'écran d'accueil, avec l'app gratuite Scriptable."
       right={
         script ? null : (
           <button type="button" onClick={() => void creer()} disabled={busy} className={cn(btn, etat ? "bg-muted text-foreground" : "bg-primary text-primary-foreground")}>
@@ -494,7 +570,7 @@ function WidgetCard() {
           {voir && (
             <textarea readOnly value={script} onFocus={(e) => e.currentTarget.select()} rows={8} className="w-full rounded-xl bg-muted p-3 font-mono text-[11px] leading-snug text-foreground" />
           )}
-          <p className="text-[12px] leading-snug text-muted-foreground">Le script contient la clé du widget : ne le partage pas. Il n'est affiché qu'une fois ; en cas de perte, « Nouvelle clé » en refait un.</p>
+          <p className="text-[12px] leading-snug text-muted-foreground">Ne partage pas ce script, il contient ta clé. Il s'affiche une seule fois.</p>
         </div>
       ) : etat ? (
         <p className="text-[12px] leading-snug text-muted-foreground">Clé créée : {fmtDayTime(new Date(etat.ts).toISOString())}. Pour le poser sur un autre téléphone ou si tu as perdu le script : « Nouvelle clé ».</p>
@@ -506,7 +582,7 @@ function WidgetCard() {
 function Card({ anchor, title, hint, right, children }: { anchor?: string; title?: string; hint?: ReactNode; right?: ReactNode; children?: ReactNode }) {
   const id = anchor ?? title;
   return (
-    <section id={id ? sectionAnchor(id) : undefined} className="scroll-mt-6 rounded-[20px] bg-surface p-5">
+    <section id={id ? sectionAnchor(id) : undefined} className="scroll-mt-6 rounded-[24px] bg-surface p-5">
       {(title || hint || right) && (
         <div className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-3", children != null && "mb-4")}>
           <div className="min-w-0">
@@ -521,6 +597,19 @@ function Card({ anchor, title, hint, right, children }: { anchor?: string; title
   );
 }
 
+function CreateursPrevenusCard() {
+  const noms = useCreators().map((c) => c.name);
+  return (
+    <CreateursPrevenus noms={noms}>
+      {(compte, liste) => (
+        <Card title="Créateurs prévenus" hint="Ceux dont l'appareil reçoit ce que tu fais pour eux." right={<span className="text-[13px] tabular-nums text-muted-foreground">{compte}</span>}>
+          {liste}
+        </Card>
+      )}
+    </CreateursPrevenus>
+  );
+}
+
 /**
  * Pastille d'icône des réglages. Direction « sobre » (choix de Marc) : carré gris et
  * icône d'encre pour toutes les entrées. `entry.tile` (anciennes couleurs façon iOS)
@@ -529,7 +618,7 @@ function Card({ anchor, title, hint, right, children }: { anchor?: string; title
 function EntryIcon({ entry }: { entry: Entry }) {
   const Icon = entry.icon;
   return (
-    <span aria-hidden className="grid size-[29px] shrink-0 place-items-center rounded-[8px] bg-field text-foreground/75">
+    <span aria-hidden className="grid size-[29px] shrink-0 place-items-center rounded-[12px] bg-field text-foreground/75">
       <Icon className="size-[17px]" strokeWidth={2.1} />
     </span>
   );
@@ -568,7 +657,7 @@ function TeamNameField() {
           value={name}
           onChange={(e) => setName(couper(e.target.value, 40))}
           onKeyDown={(e) => e.key === "Enter" && void save()}
-          className="h-9 w-40 min-w-0 rounded-[10px] bg-field px-3 text-[13px] text-foreground outline-none focus:ring-2 focus:ring-primary/30"
+          className="h-9 w-40 min-w-0 rounded-[14px] bg-field px-3 text-[13px] text-foreground outline-none focus:ring-2 focus:ring-primary/30"
           placeholder="Ton prénom"
           aria-label="Ton prénom"
         />
@@ -587,24 +676,28 @@ function TeamNameField() {
  * de jetons live : les couleurs figées vivent toutes ici, dans cette seule table.
  */
 const PREVIEW_COLORS = {
-  studio: { bg: "#f1f1f3", side: "#f1f1f3", card: "#ffffff", line: "#d8d8dd", strong: "#111113", accent: "#0069fe" },
-  clair: { bg: "#f5f5f7", side: "#ffffff", card: "#ffffff", line: "#d8d8dd", strong: "#1d1d1f", accent: "#0069fe" },
+  studio: { bg: "#f4f5f7", side: "#ffffff", card: "#ffffff", line: "#ecedf0", strong: "#0b0b0d", accent: "#2563eb" },
+  noir: { bg: "#0e0e10", side: "#18181b", card: "#18181b", line: "#2a2a2e", strong: "#f5f5f7", accent: "#3b82f6" },
+  // Verre : la photo du thème en petit, deux vitres fumées par-dessus, la page active en blanc.
   verre: {
-    bg: "linear-gradient(135deg, #dbe7fb 0%, #ddf2ea 50%, #fde5d4 100%)",
-    side: "rgba(255,255,255,0.55)", card: "rgba(255,255,255,0.62)", line: "rgba(60,60,67,0.18)", strong: "rgba(29,29,31,0.78)", accent: "#0069fe",
+    bg: `#1d2123 url(${fondVerre}) center / cover`,
+    side: "rgba(20, 23, 25, 0.5)",
+    card: "rgba(13, 15, 17, 0.62)",
+    line: "rgba(255, 255, 255, 0.3)",
+    strong: "#f5f5f7",
+    accent: "#ffffff",
   },
-  noir: { bg: "#000000", side: "#1c1c1e", card: "#1c1c1e", line: "#3a3a3c", strong: "#f5f5f7", accent: "#fafafa" },
 } as const;
-/** Pastille « Par défaut » de l'accent : bleu en clair, blanc en Noir. */
-const DEFAULT_ACCENT_SWATCH = `linear-gradient(135deg, ${PREVIEW_COLORS.clair.accent} 50%, ${PREVIEW_COLORS.noir.accent} 50%)`;
 
-function MiniWindow({ kind }: { kind: keyof typeof PREVIEW_COLORS }) {
+function MiniWindow({ kind, photo }: { kind: keyof typeof PREVIEW_COLORS; photo?: string }) {
   const c = PREVIEW_COLORS[kind];
+  // La page active porte la couleur choisie sur cet appareil (dans le Verre, elle reste blanche).
+  const choisie = teintes(useCouleur(), kind)?.fond;
   const line = (w: string, h = 3) => <span className="block rounded-full" style={{ width: w, height: h, background: c.line }} />;
   return (
-    <div className="absolute inset-0 flex gap-[6%] p-[7px]" style={{ background: c.bg }}>
+    <div className="absolute inset-0 flex gap-[6%] p-[7px]" style={{ background: photo ? `#1d2123 url("${photo}") center / cover` : c.bg }}>
       <div className="flex w-[28%] flex-col gap-[4px] rounded-[5px] p-[5px]" style={{ background: c.side }}>
-        <span className="block h-[4px] w-[70%] rounded-full" style={{ background: c.accent }} />
+        <span className="block h-[4px] w-[70%] rounded-full" style={{ background: kind === "verre" ? c.accent : (choisie ?? c.accent) }} />
         {line("85%")}
         {line("60%")}
         {line("75%")}
@@ -621,9 +714,10 @@ function MiniWindow({ kind }: { kind: keyof typeof PREVIEW_COLORS }) {
   );
 }
 
-function ThemePreview({ theme }: { theme: ThemeChoice }) {
+/** `photoVerre` : la photo choisie par l'équipe pour le Verre (sinon celle d'origine). */
+function ThemePreview({ theme, photoVerre }: { theme: ThemeChoice; photoVerre?: string }) {
   return (
-    <span aria-hidden className="relative block aspect-[16/7] w-full overflow-hidden rounded-[10px]">
+    <span aria-hidden className="relative block aspect-[16/7] w-full overflow-hidden rounded-[14px]">
       {theme === "auto" ? (
         <>
           <MiniWindow kind="studio" />
@@ -633,17 +727,94 @@ function ThemePreview({ theme }: { theme: ThemeChoice }) {
           </span>
         </>
       ) : (
-        <MiniWindow kind={theme} />
+        <MiniWindow kind={theme} photo={theme === "verre" ? photoVerre : undefined} />
       )}
     </span>
   );
 }
 
+const BOUTON_PHOTO = "flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-[12px] font-medium hover:bg-rowhover disabled:opacity-50";
+
+/**
+ * Photo de fond du Verre, pour TOUTE l'agence (le thème, lui, reste propre à l'appareil).
+ * Montrée seulement en Verre : on voit tout de suite ce que la photo donne.
+ */
+function PhotoVerre({ fond, onChange }: { fond: FondVerre | null; onChange: (fond: FondVerre | null) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [enCours, setEnCours] = useState<"envoi" | "retour" | null>(null);
+  const choisir = async (fichier: File | undefined) => {
+    if (!fichier) return;
+    // Type inconnu du navigateur : on essaie quand même, la lecture dira si la photo passe.
+    if (fichier.type && (!fichier.type.startsWith("image/") || fichier.type.includes("svg"))) return toast("Choisis une photo : JPEG, PNG ou WebP");
+    if (fichier.size > 25 * 1024 * 1024) return toast("Photo trop lourde : 25 Mo au plus");
+    setEnCours("envoi");
+    const r = await changerFondVerre(fichier);
+    setEnCours(null);
+    if (r.etat === "ok") {
+      onChange(r.fond);
+      toast("Photo changée pour toute l'équipe");
+    } else if (r.etat === "illisible") toast("Ce navigateur ne lit pas cette photo : essaie en JPEG ou en PNG");
+    else toast(r.etat === "envoi" ? "La photo n'est pas partie, réessaie" : "Erreur d'enregistrement, réessaie");
+  };
+  const retour = async () => {
+    setEnCours("retour");
+    const r = await remettreFondOrigine();
+    setEnCours(null);
+    if (r.etat === "ok") {
+      onChange(null);
+      toast("Photo d'origine remise pour toute l'équipe");
+    } else toast("Erreur d'enregistrement, réessaie");
+  };
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-border pt-4">
+      <span
+        aria-hidden
+        className="block h-[50px] w-[80px] shrink-0 rounded-[10px] bg-cover bg-center ring-1 ring-border"
+        style={{ backgroundImage: `url("${fond?.net ?? fondVerreNet}")` }}
+      />
+      <div className="min-w-[12rem] flex-1">
+        <p className="text-[14px] font-medium text-foreground">Photo de fond du Verre</p>
+        <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
+          La même pour toute l'équipe.
+        </p>
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        {fond && (
+          <button type="button" onClick={() => void retour()} disabled={enCours !== null} className={BOUTON_PHOTO}>
+            {enCours === "retour" && <Spin size={12} />}
+            Remettre celle d'origine
+          </button>
+        )}
+        <button type="button" onClick={() => input.current?.click()} disabled={enCours !== null} aria-busy={enCours === "envoi"} className={BOUTON_PHOTO}>
+          {enCours === "envoi" && <Spin size={12} />}
+          {enCours === "envoi" ? "Préparation…" : "Changer la photo"}
+        </button>
+        <input
+          ref={input}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          aria-label="Photo de fond du Verre"
+          onChange={(e) => {
+            const fichier = e.target.files?.[0];
+            e.target.value = "";
+            void choisir(fichier);
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
 function ThemeCard() {
   const { theme, setTheme } = useTheme();
+  // Photo du Verre : celle de l'équipe, puis celle qu'on vient de choisir ici (sans attendre la relecture).
+  const { data: fondEquipe } = useAppState<FondVerre | null>(fondVerreDe);
+  const [fondChoisi, setFondChoisi] = useState<FondVerre | null | undefined>(undefined);
+  const fond = fondChoisi !== undefined ? fondChoisi : fondEquipe;
   return (
     <Card anchor="Apparence" title="Thème">
-      <div role="radiogroup" aria-label="Thème" className="grid grid-cols-2 gap-3 @lg:grid-cols-5">
+      <div role="radiogroup" aria-label="Thème" className="grid grid-cols-2 gap-3 @md:grid-cols-4">
         {THEME_CHOICES.map((t) => {
           const sel = theme === t.value;
           return (
@@ -653,132 +824,24 @@ function ThemeCard() {
               role="radio"
               aria-checked={sel}
               onClick={() => setTheme(t.value)}
-              className="group flex flex-col items-center gap-2 rounded-[12px] outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="group flex flex-col items-center gap-2 rounded-[16px] outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             >
               <span
                 className={cn(
-                  "block w-full rounded-[12px] p-[3px] transition-shadow",
+                  "block w-full rounded-[16px] p-[3px] transition-shadow",
                   sel ? "ring-2 ring-primary" : "ring-1 ring-border group-hover:ring-foreground/30",
                 )}
               >
-                <ThemePreview theme={t.value} />
+                <ThemePreview theme={t.value} photoVerre={fond?.flou} />
               </span>
-              <span className={cn("text-[13px]", sel ? "font-semibold text-foreground" : "text-muted-foreground")}>{t.label}</span>
+              <span className={cn("text-[13px]", sel ? "font-medium text-foreground" : "text-muted-foreground")}>{t.label}</span>
             </button>
           );
         })}
       </div>
-      <p className="mt-3 text-[12px] leading-snug text-muted-foreground">Studio par défaut, Verre façon Liquid Glass, Noir le soir. Auto suit le réglage de l'appareil.</p>
+      <p className="mt-3 text-[12px] leading-snug text-muted-foreground">Clair par défaut, Noir le soir. Verre : un verre fumé posé sur une photo, texte blanc. Auto suit le réglage de l'appareil.</p>
+      {theme === "verre" && <PhotoVerre fond={fond} onChange={setFondChoisi} />}
     </Card>
-  );
-}
-
-/** Fond d'une pastille d'accent (unie, dégradé, ou « Par défaut »). */
-function swatchBg(value: string): string {
-  if (!value) return DEFAULT_ACCENT_SWATCH;
-  const g = parseGradient(value);
-  return g ? `linear-gradient(135deg, ${g[0]}, ${g[1]})` : value;
-}
-const presetValue = (name: string) => ACCENT_PRESETS.find((p) => p.name === name)?.value ?? "";
-/** Roue « Perso » peinte avec les teintes des préréglages. */
-const RAINBOW = `conic-gradient(from 0deg, ${["Rouge", "Ambre", "Émeraude", "Bleu TTP", "Violet", "Rouge"].map(presetValue).join(", ")})`;
-/** Pastilles visibles d'emblée ; les autres (et dégradés, couleur perso) passent sous « Plus ». */
-const MAIN_ACCENTS = ["Par défaut", "Indigo", "Violet", "Rose", "Orange", "Émeraude"];
-
-function Swatch({ name, value, active, onPick, size = "md" }: { name: string; value: string; active: boolean; onPick: (v: string) => void; size?: "md" | "sm" }) {
-  return (
-    <button
-      type="button"
-      onClick={() => onPick(value)}
-      title={name}
-      aria-label={name}
-      aria-pressed={active}
-      className={cn(
-        "shrink-0 rounded-full ring-offset-2 ring-offset-surface transition-transform hover:scale-110",
-        size === "md" ? "size-7" : "size-6",
-        active ? "ring-2 ring-foreground" : "ring-1 ring-border",
-      )}
-      style={{ background: swatchBg(value) }}
-    />
-  );
-}
-
-/** Couleur d'accent (token --primary), PROPRE À CET APPAREIL (lib/accent.ts). */
-function AccentCard() {
-  const [accent, setAccentState] = useState<string>(() => getAccent());
-  const choose = (color: string) => {
-    setAccent(color);
-    setAccentState(color);
-  };
-  const main = ACCENT_PRESETS.filter((p) => MAIN_ACCENTS.includes(p.name));
-  const more = ACCENT_PRESETS.filter((p) => !MAIN_ACCENTS.includes(p.name));
-  const inMain = main.some((p) => p.value === (accent || ""));
-  return (
-    <Card
-      anchor="Couleur d'accent"
-      title="Couleur d'accent"
-      hint="Boutons, sélection, éléments actifs. Propre à cet appareil."
-      right={
-        <div className="flex flex-wrap items-center gap-2.5">
-          {main.map((p) => (
-            <Swatch key={p.name} name={p.name} value={p.value} active={(accent || "") === p.value} onPick={choose} />
-          ))}
-          <Popover>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                className={cn(
-                  "flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium text-foreground ring-offset-2 ring-offset-surface transition-colors hover:bg-rowhover",
-                  inMain ? "ring-1 ring-border" : "ring-2 ring-foreground",
-                )}
-              >
-                <span className="size-4 rounded-full ring-1 ring-border" style={{ background: inMain ? RAINBOW : swatchBg(accent) }} />
-                Plus
-              </button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-72 rounded-[16px] p-4">
-              <div className="mb-2 text-[12px] font-medium text-muted-foreground">Couleurs unies</div>
-              <div className="flex flex-wrap gap-2.5">
-                {more.map((p) => (
-                  <Swatch key={p.name} name={p.name} value={p.value} active={accent === p.value} onPick={choose} size="sm" />
-                ))}
-                {/* Couleur personnalisée (sélecteur natif) */}
-                <label
-                  title="Couleur personnalisée"
-                  className={cn(
-                    "relative size-6 shrink-0 cursor-pointer rounded-full ring-offset-2 ring-offset-popover",
-                    isHex(accent) && !ACCENT_PRESETS.some((p) => p.value === accent) ? "ring-2 ring-foreground" : "ring-1 ring-border",
-                  )}
-                  style={{ background: RAINBOW }}
-                >
-                  <span className="sr-only">Couleur personnalisée</span>
-                  <input type="color" value={isHex(accent) ? accent : PREVIEW_COLORS.clair.accent} onChange={(e) => choose(e.target.value)} className="sr-only" />
-                </label>
-              </div>
-              <div className="mb-2 mt-4 text-[12px] font-medium text-muted-foreground">Dégradés</div>
-              <div className="flex flex-col gap-1">
-                {ACCENT_GRADIENTS.map((g) => {
-                  const active = accent === g.value;
-                  return (
-                    <button
-                      key={g.name}
-                      type="button"
-                      onClick={() => choose(g.value)}
-                      aria-pressed={active}
-                      className={cn("flex h-8 items-center gap-2 rounded-[10px] px-1.5 text-left text-[13px] transition-colors hover:bg-rowhover", active ? "font-semibold text-foreground" : "text-muted-foreground")}
-                    >
-                      <span className={cn("size-5 rounded-full", active && "ring-2 ring-foreground ring-offset-1 ring-offset-popover")} style={{ background: swatchBg(g.value) }} />
-                      {g.name}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="mt-3 text-[11px] leading-snug text-muted-foreground">« Par défaut » : bleu en clair, blanc en Noir. « Bleu TTP » force le bleu partout. Un dégradé colore les boutons en deux teintes. Le texte des boutons s'ajuste (blanc ou noir) pour rester lisible.</p>
-            </PopoverContent>
-          </Popover>
-        </div>
-      }
-    />
   );
 }
 
@@ -827,7 +890,7 @@ function PagesCard() {
               {f.items.map((i) => {
                 const shown = !parked.includes(i.id);
                 return (
-                  <div key={i.id} className="flex h-10 min-w-0 items-center gap-2 rounded-[12px] bg-panel px-3">
+                  <div key={i.id} className="flex h-10 min-w-0 items-center gap-2 rounded-[16px] bg-panel px-3">
                     <span className={cn("min-w-0 flex-1 truncate text-[13px]", shown ? "text-foreground" : "text-muted-foreground")}>{i.label}</span>
                     <Toggle checked={shown} onChange={() => void toggle(i.id)} label={shown ? `Ranger ${i.label}` : `Remettre ${i.label} dans le menu`} />
                   </div>
@@ -843,196 +906,6 @@ function PagesCard() {
         </button>
       )}
     </Card>
-  );
-}
-
-/**
- * Couleurs des classeurs (pour toute l'équipe, blob `folderTabTones`) : une ligne par page
- * en onglets « dossier », dépliée pour choisir la couleur de chaque onglet parmi la palette
- * (jetons des graphiques) ou « Automatique » (couleur par défaut de la page).
- */
-function FolderTonesCard() {
-  const custom = useFolderTones();
-  const frames = useFolderFrames();
-  const pickFrame = async (page: string, color: string | null) => {
-    if (!(await saveFrameColor(page, color))) toast("Erreur d'enregistrement, réessaie");
-  };
-  const [open, setOpen] = useState<string | null>(null);
-  const pick = async (page: string, tab: string, tone: FolderTone | null) => {
-    if (!(await saveTabTone(page, tab, tone))) toast("Erreur d'enregistrement, réessaie");
-  };
-  const reset = async (page: string) => {
-    if (await resetPageTones(page)) toast("Couleurs d'origine remises ✓");
-    else toast("Erreur d'enregistrement, réessaie");
-  };
-  return (
-    <Card title="Couleurs des classeurs" hint="La couleur du cadre et de chaque onglet des pages en classeur, pour toute l'équipe.">
-      <div className="flex flex-col gap-1.5">
-        {/* Cadre de tous les classeurs d'un coup (une page peut ensuite avoir le sien). */}
-        <div className="flex h-11 min-w-0 items-center gap-3 rounded-[12px] bg-panel px-3">
-          <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">Cadre de tous les classeurs</span>
-          <FramePicker label="Cadre de tous les classeurs" value={frames[ALL_FRAMES] ?? null} onPick={(c) => void pickFrame(ALL_FRAMES, c)} />
-        </div>
-        {FOLDER_PAGES.map((p) => {
-          const tones = resolveTabTones(
-            p.tabs.map((t) => t.value),
-            pageDefaultTones(p.id),
-            custom[p.id],
-          );
-          const isOpen = open === p.id;
-          const changed = !!custom[p.id];
-          return (
-            <div key={p.id} className="rounded-[12px] bg-panel">
-              <button
-                type="button"
-                onClick={() => setOpen(isOpen ? null : p.id)}
-                aria-expanded={isOpen}
-                className="flex h-10 w-full min-w-0 items-center gap-3 rounded-[12px] px-3 text-left transition-colors hover:bg-rowhover"
-              >
-                <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{p.label}</span>
-                {changed && <span className="shrink-0 text-[12px] text-muted-foreground">Personnalisé</span>}
-                <span aria-hidden className="flex shrink-0 items-center gap-1">
-                  {p.tabs.map((t) => (
-                    <span key={t.value} className="size-2.5 rounded-full" style={{ background: TONE_VAR[tones[t.value]] }} />
-                  ))}
-                </span>
-                <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-faint transition-transform", isOpen && "rotate-180")} />
-              </button>
-              {isOpen && (
-                <div className="flex flex-col gap-1 px-3 pb-3">
-                  <div className="flex h-10 min-w-0 items-center gap-3 border-t border-border">
-                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">Cadre du classeur</span>
-                    {!frames[p.id] && frames[ALL_FRAMES] && <span className="shrink-0 text-[12px] text-faint">comme tous</span>}
-                    <FramePicker label={`Cadre du classeur ${p.label}`} value={frames[p.id] ?? null} shown={frameColorFor(frames, p.id)} onPick={(c) => void pickFrame(p.id, c)} />
-                  </div>
-                  {p.tabs.map((t) => (
-                    <div key={t.value} className="flex h-10 min-w-0 items-center gap-3 border-t border-border">
-                      <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">{t.label}</span>
-                      <TonePicker
-                        label={`Couleur de l'onglet ${t.label} (${p.label})`}
-                        shown={tones[t.value]}
-                        chosen={custom[p.id]?.[t.value] ?? null}
-                        onPick={(tone) => void pick(p.id, t.value, tone)}
-                      />
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    disabled={!changed}
-                    onClick={() => void reset(p.id)}
-                    className="mt-1 self-start text-[13px] font-medium text-primary hover:underline disabled:cursor-default disabled:text-muted-foreground disabled:no-underline"
-                  >
-                    Revenir aux couleurs d'origine
-                  </button>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </Card>
-  );
-}
-
-/** Couleur du cadre : teintes proposées, couleur perso (sélecteur du système) ou d'origine. */
-function FramePicker({ label, value, shown, onPick }: { label: string; value: string | null; shown?: string | null; onPick: (color: string | null) => void }) {
-  const [open, setOpen] = useState(false);
-  const cur = shown ?? value;
-  const choose = (c: string | null) => {
-    setOpen(false);
-    if (c !== value) onPick(c);
-  };
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={`${label} : ${cur ?? "noir d'origine"}`}
-          title={cur ? FRAME_PRESETS.find((f) => f.color === cur)?.label ?? cur : "Noir d'origine"}
-          className="h-6 w-10 shrink-0 rounded-full ring-1 ring-border ring-offset-2 ring-offset-panel transition-transform hover:scale-105"
-          style={{ background: cur ?? "#292929" }}
-        />
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-[248px] rounded-[16px] p-3">
-        <div className="grid grid-cols-4 gap-2" role="group" aria-label={label}>
-          {FRAME_PRESETS.map((f) => (
-            <button
-              key={f.color}
-              type="button"
-              onClick={() => choose(f.color === "#292929" ? null : f.color)}
-              aria-label={f.label}
-              title={f.label}
-              aria-pressed={(value ?? "#292929") === f.color}
-              className={cn("h-8 rounded-[10px] ring-offset-2 ring-offset-popover transition-transform hover:scale-105", (value ?? "#292929") === f.color ? "ring-2 ring-foreground" : "ring-1 ring-border")}
-              style={{ background: f.color }}
-            />
-          ))}
-        </div>
-        <label className="mt-3 flex h-9 cursor-pointer items-center gap-2.5 rounded-[10px] px-2 text-[13px] text-foreground transition-colors hover:bg-rowhover">
-          <input
-            type="color"
-            value={cur ?? "#292929"}
-            onChange={(e) => onPick(e.target.value)}
-            className="h-6 w-6 shrink-0 cursor-pointer rounded-full border-0 bg-transparent p-0"
-            aria-label="Couleur perso"
-          />
-          Couleur perso…
-        </label>
-        <button
-          type="button"
-          onClick={() => choose(null)}
-          className={cn("mt-1 flex h-8 w-full items-center rounded-[10px] px-2 text-left text-[13px] transition-colors hover:bg-rowhover", value === null ? "font-semibold text-foreground" : "text-muted-foreground")}
-        >
-          D'origine
-        </button>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-/** Pastille d'un onglet : un clic ouvre la palette (7 couleurs + « Automatique »). */
-function TonePicker({ label, shown, chosen, onPick }: { label: string; shown: FolderTone; chosen: FolderTone | null; onPick: (tone: FolderTone | null) => void }) {
-  const [open, setOpen] = useState(false);
-  const choose = (tone: FolderTone | null) => {
-    setOpen(false);
-    if (tone !== chosen) onPick(tone);
-  };
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={`${label} : ${TONE_LABEL[shown]}`}
-          title={TONE_LABEL[shown]}
-          className="size-6 shrink-0 rounded-full ring-1 ring-border ring-offset-2 ring-offset-panel transition-transform hover:scale-110"
-          style={{ background: TONE_VAR[shown] }}
-        />
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-auto rounded-[16px] p-3">
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={label}>
-          {FOLDER_TONES.map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => choose(t)}
-              aria-label={TONE_LABEL[t]}
-              aria-pressed={chosen === t}
-              title={TONE_LABEL[t]}
-              className={cn("size-6 shrink-0 rounded-full ring-offset-2 ring-offset-popover transition-transform hover:scale-110", chosen === t ? "ring-2 ring-foreground" : "ring-1 ring-border")}
-              style={{ background: TONE_VAR[t] }}
-            />
-          ))}
-        </div>
-        <button
-          type="button"
-          onClick={() => choose(null)}
-          aria-pressed={chosen === null}
-          className={cn("mt-2 flex h-8 w-full items-center rounded-[10px] px-2 text-left text-[13px] transition-colors hover:bg-rowhover", chosen === null ? "font-semibold text-foreground" : "text-muted-foreground")}
-        >
-          Automatique
-        </button>
-      </PopoverContent>
-    </Popover>
   );
 }
 
@@ -1055,7 +928,8 @@ const TOOL_LABELS: Record<string, string> = {
   ajouter_contact: "Contact ajouté", ajouter_contacts: "Contacts ajoutés", noter_echange_contact: "Échange noté", ajouter_au_scouting: "Ajout au scouting",
   changer_statut_scouting: "Statut de scouting", avancer_collab: "Étape de collab",
   lire_donnees: "Lecture des données", creer_element: "Élément créé", modifier_element: "Élément modifié",
-  supprimer_element: "Mis à la Corbeille", reglages_app: "Réglages", preparer_facture: "Facture préparée", preparer_devis: "Devis préparé",
+  supprimer_element: "Mis à la Corbeille", reglages_app: "Réglages", preparer_facture: "Facture préparée", preparer_devis: "Devis préparé", ouvrir_deal: "Deal ouvert ou avancé", noter_visio: "Résultat d'une visio noté", ranger_ventes: "Pipeline et prix rangés",
+  infos_createur: "Infos d'un créateur cherchées", qui_ecrit: "Qui écrit ? cherché", completer_fiche: "Fiche créateur complétée", captures_stats: "Captures de stats cherchées", remplir_mediakit: "Media kit rempli", signer_document: "Document signé",
   envoyer_mail: "Mail envoyé", envoyer_brouillon: "Brouillon envoyé", envoyer_dm: "DM Instagram envoyé",
 };
 const fmtWhen = (iso: string) => fmtDayTime(iso);
@@ -1115,7 +989,7 @@ function ClaudePane({ fondateur }: { fondateur: boolean | null }) {
     <>
       <Card anchor="Assistants IA" title="Adresse du connecteur">
         <div className="flex items-center gap-2">
-          <code className="min-w-0 flex-1 truncate rounded-[10px] bg-field px-3 py-2 text-[12px]">{MCP_URL}</code>
+          <code className="min-w-0 flex-1 truncate rounded-[14px] bg-field px-3 py-2 text-[12px]">{MCP_URL}</code>
           <button type="button" onClick={() => void copy()} className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-[12px] font-medium hover:bg-rowhover">
             <Copy className="h-3.5 w-3.5" /> Copier
           </button>
@@ -1141,7 +1015,7 @@ function ClaudePane({ fondateur }: { fondateur: boolean | null }) {
             ) : (
               <ul className="flex flex-col gap-1.5">
                 {grants.map((g) => (
-                  <li key={g.id} className="flex flex-wrap items-center gap-3 rounded-[12px] bg-panel px-3 py-2">
+                  <li key={g.id} className="flex flex-wrap items-center gap-3 rounded-[16px] bg-panel px-3 py-2">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-medium text-foreground">{g.client_name || "Assistant IA"}</span>
                       <span className="block text-[11px] text-muted-foreground">Depuis le {fmtWhen(g.created_at)}{g.last_used_at ? ` · utilisé le ${fmtWhen(g.last_used_at)}` : ""}</span>
@@ -1232,7 +1106,7 @@ function ConnexionsPane() {
       ) : (
         <ul className="flex flex-col gap-2">
           {actives.map((c) => (
-            <li key={c.id} className={cn("rounded-[12px] bg-panel px-3 py-2.5", busy === c.id && "opacity-60")}>
+            <li key={c.id} className={cn("rounded-[16px] bg-panel px-3 py-2.5", busy === c.id && "opacity-60")}>
               <div className="flex flex-wrap items-center gap-3">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-medium text-foreground">{titreConnexion(c)}</span>
@@ -1258,7 +1132,7 @@ function ConnexionsPane() {
               <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-2 text-[12px]">
                 <span className="flex items-center gap-2 text-foreground">
                   <Toggle checked={c.agent} label={`Agent autonome : ${titreConnexion(c)}`}
-                    onChange={(v) => (v ? void regler(c, { agent: true }, "Agent autonome ✓ Ses envois attendent une validation dans la page Agents ; ses mails programmés sans validation seront annulés") : setRetrait(c.id))} />
+                    onChange={(v) => (v ? void regler(c, { agent: true }, "Agent autonome ✓ Ses envois attendent ton accord dans la page Agents") : setRetrait(c.id))} />
                   Agent autonome
                   <HelpTip title="Agent autonome">
                     <span>Ses envois (brouillons, file d'envoi) et ses actions irréversibles (suppression, facture, versement, réglages) attendent une validation dans la page Agents. Un « oui » écrit ailleurs ne suffit pas.</span>
@@ -1286,13 +1160,13 @@ function ConnexionsPane() {
                         const nom = fondateurs.find((f) => f.id === v)?.nom;
                         void regler(c, { valideur: v }, nom ? `Seule la validation de ${nomFondateur(nom)} comptera ✓` : "Tout fondateur peut valider ✓");
                       }}
-                      className="h-8 rounded-[10px] bg-field px-2 text-[12px] text-foreground outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50">
+                      className="h-8 rounded-[14px] bg-field px-2 text-[12px] text-foreground outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50">
                       <option value="">Tout fondateur</option>
                       {fondateurs.map((f) => <option key={f.id} value={f.id}>{nomFondateur(f.nom)}</option>)}
                       {c.valideur && !fondateurs.some((f) => f.id === c.valideur) && <option value={c.valideur}>Compte qui n'est plus fondateur</option>}
                     </select>
                     <HelpTip title="Validé par">
-                      <span>Le seul compte dont la validation compte, dans la page Agents, pour les envois et les actions de cette connexion, mails déjà dans la file d'envoi compris.</span>
+                      <span>La seule personne qui peut valider ses envois et ses actions, dans la page Agents.</span>
                       <span>« Tout fondateur » : n'importe quel fondateur, y compris celui de la connexion.</span>
                       <span>Ce choix protège contre une routine, pas entre fondateurs : tout fondateur peut le changer ou décocher « Agent autonome » en deux clics, y compris sur sa propre connexion (noté dans le journal des agents), et chacun peut recréer une connexion sans la case (elle apparaît alors dans cette liste).</span>
                     </HelpTip>
@@ -1331,8 +1205,8 @@ const notifExemple = (key: string) =>
  */
 function NotifPreview({ title, body }: { title: string; body: string }) {
   return (
-    <div className="rounded-[22px] bg-field p-4">
-      <div className="mx-auto flex max-w-[400px] items-start gap-3 rounded-[18px] bg-surface p-3 shadow-[0_6px_24px_rgba(0,0,0,0.08)]">
+    <div className="rounded-[24px] bg-field p-4">
+      <div className="mx-auto flex max-w-[400px] items-start gap-3 rounded-[22px] bg-surface p-3 shadow-[0_6px_24px_rgba(0,0,0,0.08)]">
         <img src={`${import.meta.env.BASE_URL}icon-192.png?v=3`} alt="" className="h-9 w-9 shrink-0 rounded-[9px]" />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-2">
@@ -1364,7 +1238,7 @@ function NotifTextsList({ fields, texts, onChange, onSave }: { fields: NotifText
             key={x.key}
             className="grid items-center gap-x-4 gap-y-1.5 py-2.5 @xl/reglages:grid-cols-[minmax(0,220px)_1fr]"
           >
-            <span className="text-[13px] text-foreground/80">{x.label}</span>
+            <span className="text-[13px] text-foreground/80"><TitreChamp>{x.label}</TitreChamp></span>
             <input
               value={texts[x.key] ?? ""}
               onChange={(e) => onChange(x.key, e.target.value)}
@@ -1413,7 +1287,7 @@ function SignatureCard() {
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => setDraft({ ...scribble(Math.floor(Math.random() * 1e9)), on })}
             className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover">
-            <Sparkles className="h-3.5 w-3.5 text-primary" /> Gribouiller pour moi
+            <PenLine className="h-3.5 w-3.5 text-primary" /> Gribouiller pour moi
           </button>
           <button type="button" onClick={() => setDraft(null)} disabled={!shown}
             className="rounded-full px-3 py-1.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover disabled:opacity-40">
@@ -1436,7 +1310,7 @@ function SignatureCard() {
             <input type="checkbox" checked={on} disabled={busy} onChange={(e) => void save({ ...shown, on: e.target.checked })} className="h-4 w-4 accent-[var(--primary)]" />
           </label>
         )}
-        <p className="text-[12px] leading-snug text-muted-foreground">Dessine à la souris ou au doigt dans le cadre (plusieurs traits possibles), ou laisse l'app gribouiller une signature. Les contrats déjà enregistrés gardent la version du jour où ils ont été faits.</p>
+        <p className="text-[12px] leading-snug text-muted-foreground">Dessine ta signature au doigt. Les anciens contrats gardent la leur.</p>
       </div>
     </Card>
   );
@@ -1533,7 +1407,7 @@ export function Parametres() {
       if (!r.ok) toast(`Échec de l'appel${r.detail ? ` : ${r.detail}` : ""}`);
       else if (r.total === 0) toast("Aucun appareil abonné : active d'abord ci-dessus");
       else if (r.sent === 0) toast(`Envoi refusé${r.detail ? ` : ${r.detail}` : ""}`);
-      else toast(`Notification test envoyée (${r.sent}) 🎉`);
+      else toast(`Notification test envoyée (${r.sent}) ✓`);
     } finally {
       setTesting(false);
     }
@@ -1587,9 +1461,10 @@ export function Parametres() {
         return (
           <>
             <ThemeCard />
-            <AccentCard />
+            <Card title="Couleur" right={<HelpTip title="Couleur" align="end">Celle des boutons, des liens et de la sélection. Elle reste sur cet appareil, comme le thème. Les couleurs qui disent un état ne changent pas : vert pour payé, rouge pour un retard.</HelpTip>}>
+              <ChoixCouleur />
+            </Card>
             <PagesCard />
-            <FolderTonesCard />
           </>
         );
       case "signature":
@@ -1618,7 +1493,7 @@ export function Parametres() {
                     onBlur={saveRelanceDays}
                     placeholder={String(RELANCE_DAYS)}
                     aria-label="Rythme de recontact en jours"
-                    className="h-9 w-20 rounded-[10px] bg-field px-3 text-center text-[13px] tabular-nums text-foreground outline-none focus:ring-2 focus:ring-primary/30"
+                    className="h-9 w-20 rounded-[14px] bg-field px-3 text-center text-[13px] tabular-nums text-foreground outline-none focus:ring-2 focus:ring-primary/30"
                   />
                   <span className="text-[12px] text-muted-foreground">jours</span>
                 </label>
@@ -1649,6 +1524,8 @@ export function Parametres() {
         return <ClaudePane fondateur={founderEtat} />;
       case "connexions":
         return <ConnexionsPane />;
+      case "freelances":
+        return <FreelancesReglages />;
       case "appareil":
         return (
           <>
@@ -1679,21 +1556,21 @@ export function Parametres() {
               </div>
             ) : state === "needs-install" ? (
               <p className="text-[13px] leading-relaxed text-muted-foreground">
-                📲 Sur iPhone : ouvre l'app depuis son <span className="font-medium text-foreground">icône sur l'écran d'accueil</span> pour
+                Sur iPhone : ouvre l'app depuis son <span className="font-medium text-foreground">icône sur l'écran d'accueil</span> pour
                 pouvoir activer les notifications (Partager → Ajouter à l'écran d'accueil si ce n'est pas fait).
               </p>
             ) : state === "denied" ? (
               <p className="text-[13px] leading-relaxed text-muted-foreground">
-                🔕 Notifications bloquées pour cette app. Autorise-les dans les réglages de l'appareil (Réglages → Notifications → TTP Suite).
+                Notifications bloquées pour cette app. Autorise-les dans les réglages de l'appareil (Réglages → Notifications → TTP Suite).
               </p>
             ) : state === "unsupported" ? (
-              <p className="text-[13px] leading-relaxed text-muted-foreground">Ce navigateur ne prend pas en charge les notifications push.</p>
+              <p className="text-[13px] leading-relaxed text-muted-foreground">{roleDemo() ? "La démo n'envoie pas de notifications." : estAppNative() ? "Notifications indisponibles pour l'instant." : "Ce navigateur ne prend pas en charge les notifications push."}</p>
             ) : (
               <button
                 type="button"
                 onClick={async () => {
                   const ok = await enable();
-                  if (!ok && Notification.permission === "granted") toast("Activation échouée, réessaie");
+                  if (!ok && notifsAutorisees()) toast("Activation échouée, réessaie");
                 }}
                 disabled={busy}
                 className="flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
@@ -1708,13 +1585,13 @@ export function Parametres() {
       case "resumes":
         return (
           <>
-            <Card title="Résumé du matin" hint="Chaque matin à 8h, une notification groupée, envoyée seulement s'il y a quelque chose à signaler.">
+            <Card title="Résumé du matin" hint="Chaque matin à 8 h, seulement s'il y a quelque chose.">
               <PrefRow label="Évènements du jour" hint="Tes rendez-vous du Planning prévus aujourd'hui." checked={on(prefs.digestEvents)} onChange={(v) => setPref("digestEvents", v)} />
               <PrefRow label="Tâches & briefs à échéance" hint="Ceux qui tombent aujourd'hui ou déjà en retard." checked={on(prefs.digestTasks)} onChange={(v) => setPref("digestTasks", v)} />
-              <PrefRow label="Contenus attendus" hint="Un créateur doit rendre un contenu aujourd'hui et n'a rien déposé dans l'app. Une tâche est aussi créée." checked={on(prefs.digestLivraisons)} onChange={(v) => setPref("digestLivraisons", v)} />
+              <PrefRow label="Contenus attendus" hint="Un créateur doit rendre un contenu aujourd'hui et n'a rien envoyé." checked={on(prefs.digestLivraisons)} onChange={(v) => setPref("digestLivraisons", v)} />
               <PrefRow
                 label="Envois de ton agent à valider"
-                hint="Une notification à part, une fois par jour, à celui qui valide les envois d'un agent (Paramètres › Connexions Claude), avec leur nombre."
+                hint="Une fois par jour, à celui qui valide les envois d'un agent."
                 checked={on(prefs.digestEnvois)}
                 onChange={(v) => setPref("digestEnvois", v)}
               />
@@ -1723,13 +1600,13 @@ export function Parametres() {
               <PrefRow label="RDV de demain" hint="Un rappel la veille des rendez-vous prévus le lendemain." checked={on(prefs.digestRdvTomorrow)} onChange={(v) => setPref("digestRdvTomorrow", v)} />
               <PrefRow
                 label="Reversements à faire"
-                hint="Créateurs à qui il reste de l'argent à reverser (encaissé − commission − déjà versé)."
+                hint="Les créateurs à payer."
                 checked={on(prefs.digestPayouts)}
                 onChange={(v) => setPref("digestPayouts", v)}
               />
               <PrefRow
                 label="Anniversaires créateurs"
-                hint="Une notification le jour J et un rappel la veille. Il faut que la date de naissance soit renseignée dans la fiche du créateur."
+                hint="La veille et le jour même, si sa date de naissance est sur sa fiche."
                 checked={on(prefs.digestBirthdays)}
                 onChange={(v) => setPref("digestBirthdays", v)}
               />
@@ -1741,35 +1618,39 @@ export function Parametres() {
             <Card title="Résumé de la semaine" hint="Chaque lundi à 8h, un aperçu des tâches et évènements de la semaine à venir.">
               <PrefRow label="Résumé du lundi" hint="Tâches, briefs et évènements prévus du lundi au dimanche." checked={on(prefs.digestWeekly)} onChange={(v) => setPref("digestWeekly", v)} />
             </Card>
-            <Card title="Carte du vendredi" hint="Chaque vendredi à 17h, chaque créateur reçoit « Ce que l'agence a fait pour toi » : tâches faites qui lui sont visibles, étapes de collab, briefs et documents envoyés. Jamais de montant ni rien d'interne.">
-              <PrefRow label="Notification aux créateurs" hint="La carte reste visible dans leur Accueil du vendredi au dimanche, même si la notification est coupée." checked={on(prefs.pushCarteVendredi)} onChange={(v) => setPref("pushCarteVendredi", v)} />
+            <Card title="Carte du vendredi" hint="Chaque vendredi à 17 h, chaque créateur voit ce que l'agence a fait pour lui. Jamais de montant.">
+              <PrefRow label="Notification aux créateurs" hint="Visible sur leur Accueil du vendredi au dimanche." checked={on(prefs.pushCarteVendredi)} onChange={(v) => setPref("pushCarteVendredi", v)} />
             </Card>
-            <Card title="Rappels du matin aux créateurs" hint="Chaque matin à 8h, chaque créateur qui a activé les notifications reçoit au plus un rappel, le plus urgent : contenu à rendre (3 jours avant, la veille et le jour même, tant que rien n'est déposé), stats à 7 jours, brief pas lu depuis 2 jours, stats du mois (du 1er au 3). Jamais de montant ni rien d'interne.">
+            <Card title="Rappels du matin aux créateurs" hint="Chaque matin à 8 h, un seul rappel par créateur : le plus urgent. Jamais de montant.">
               <PrefRow label="Rappels aux créateurs" hint="Chaque créateur peut aussi les couper dans ses réglages." checked={on(prefs.pushRappelsCreateurs)} onChange={(v) => setPref("pushRappelsCreateurs", v)} />
             </Card>
-            <Card title="Données créateurs à jour" hint="Chaque jour à 9h, tant que des créateurs ne sont pas cochés « à jour » pour le mois en cours (roster).">
+            <Card title="Mail du soir aux créateurs" hint="À 18 h, pour ceux que les notifications n'atteignent pas : ce qu'il y a de nouveau et ce qu'ils doivent rendre demain. Jamais de montant.">
+              <PrefRow label="Mail aux créateurs" hint="Un seul par jour. Chaque créateur peut aussi le couper dans ses réglages." checked={on(prefs.mailDuSoir)} onChange={(v) => setPref("mailDuSoir", v)} />
+            </Card>
+            <Card title="Données créateurs à jour" hint="Chaque jour à 9 h, tant qu'il manque des chiffres.">
               <PrefRow
                 label="Rappel mensuel des données"
-                hint="Liste les créateurs dont les stats (abonnés, engagement, CA…) ne sont pas encore à jour ce mois-ci. S'arrête quand tout est coché."
+                hint="Les créateurs dont les chiffres du mois manquent encore."
                 checked={on(prefs.digestStats)}
                 onChange={(v) => setPref("digestStats", v)}
               />
             </Card>
             <BackupCard />
             <SauvegardeSemaineCard />
-            <WidgetCard />
+            <CopieFichiersCard />
+            {!estAppNative() && <WidgetCard />}
             <RdvCard />
           </>
         );
       case "activite":
         return (
           <>
-            <Card title="Équipe agence" hint="Chaque ajout, « Fait », suppression ou avancée est noté dans Pilotage → Activité. Ces réglages valent pour toute l'équipe.">
+            <Card title="Équipe agence" hint="Les mêmes réglages pour toute l'équipe. Tout est noté dans Activité.">
               <TeamNameField />
               <div className="pt-3">
                 <PrefRow
                   label="Notification quand un collègue agit"
-                  hint="Un push sur ton téléphone dès qu'un autre compte de l'agence ajoute, termine ou supprime quelque chose. Plusieurs actions rapprochées = une seule notification."
+                  hint="Quand quelqu'un de l'équipe ajoute, termine ou supprime quelque chose."
                   checked={on(prefs.pushTeamActivity)}
                   onChange={(v) => setPref("pushTeamActivity", v)}
                 />
@@ -1777,20 +1658,21 @@ export function Parametres() {
               </div>
             </Card>
             <Card title="Activité des créateurs" hint="Quand un créateur ajoute une tâche, une idée ou un évènement depuis son espace.">
-              <PrefRow label="Media kits ouverts la veille, dans la cloche" hint="Une ligne par jour au plus, avec le nombre d'ouvertures par créateur. Compteur anonyme : on ne sait pas qui a ouvert." checked={on(prefs.bellMediakits)} onChange={(v) => setPref("bellMediakits", v)} />
+              <PrefRow label="Media kits ouverts la veille, dans la cloche" hint="Une fois par jour au plus. On ne sait pas qui a ouvert." checked={on(prefs.bellMediakits)} onChange={(v) => setPref("bellMediakits", v)} />
               <PrefRow label="Notification immédiate sur le téléphone" hint="Un push dès qu'un créateur ajoute quelque chose." checked={on(prefs.pushCreatorActivity)} onChange={(v) => setPref("pushCreatorActivity", v)} />
-              <PrefRow label="Aussi quand il écrit sur une tâche ou une idée" hint="Sous-tâche, description, message d'avancement, tâche demandée terminée ou tâche supprimée : un push par tâche toutes les 10 minutes au plus." checked={on(prefs.pushCreatorUpdates)} onChange={(v) => setPref("pushCreatorUpdates", v)} />
+              <PrefRow label="Aussi quand il écrit sur une tâche ou une idée" hint="Quand un créateur touche à une tâche." checked={on(prefs.pushCreatorUpdates)} onChange={(v) => setPref("pushCreatorUpdates", v)} />
               <PrefRow label="Afficher dans la cloche" hint="L'activité des 7 derniers jours en haut des notifications de l'app." checked={on(prefs.bellCreatorActivity)} onChange={(v) => setPref("bellCreatorActivity", v)} />
             </Card>
-            <Card title="Emails" hint="Quand un email arrive sur la boîte de l'agence (Gmail connecté).">
-              <PrefRow label="Notification sur le téléphone" hint="Un push par fil dès qu'un mail arrive (expéditeur, objet, début du message), un résumé au-delà de 3." checked={on(prefs.emailReceivedPush)} onChange={(v) => setPref("emailReceivedPush", v)} />
-              <PrefRow label="Afficher dans la cloche" hint="Les nouveaux emails en haut des notifications de l'app." checked={on(prefs.emailReceivedBell)} onChange={(v) => setPref("emailReceivedBell", v)} />
-              <PrefRow label="Créer les tâches toutes seules" hint="Quand une marque demande quelque chose (stats, facture, contrat, brief, retours, adresse, tarifs, call, date de publication, paiement), la tâche arrive dans la To-do avec son échéance, reliée à la collab, avec la phrase du mail et un lien vers le mail." checked={on(prefs.mailTasks)} onChange={(v) => setPref("mailTasks", v)} />
+            <CreateursPrevenusCard />
+            <Card title="Mails" hint="Quand un mail arrive sur la boîte de l'agence (Gmail connecté).">
+              <PrefRow label="Notification sur le téléphone" hint="Dès qu'un mail arrive. Regroupés s'il y en a plus de 3." checked={on(prefs.emailReceivedPush)} onChange={(v) => setPref("emailReceivedPush", v)} />
+              <PrefRow label="Afficher dans la cloche" hint="Les nouveaux mails en haut des notifications de l'app." checked={on(prefs.emailReceivedBell)} onChange={(v) => setPref("emailReceivedBell", v)} />
+              <PrefRow label="Créer les tâches toutes seules" hint="Quand une marque demande quelque chose par mail, la tâche se crée toute seule." checked={on(prefs.mailTasks)} onChange={(v) => setPref("mailTasks", v)} />
             </Card>
             <Card title="DM Instagram" hint="Quand quelqu'un écrit au compte Instagram de l'agence.">
-              <PrefRow label="Notification sur le téléphone" hint="Un push par conversation dès qu'un DM arrive (le @ et le début du message), un résumé au-delà de 3." checked={on(prefs.dmReceivedPush)} onChange={(v) => setPref("dmReceivedPush", v)} />
+              <PrefRow label="Notification sur le téléphone" hint="Dès qu'un message Instagram arrive. Regroupés s'il y en a plus de 3." checked={on(prefs.dmReceivedPush)} onChange={(v) => setPref("dmReceivedPush", v)} />
             </Card>
-            <Card title="Alertes techniques" hint="Pour être prévenu si un bug survient dans l'app : chez toi, un collègue ou un créateur.">
+            <Card title="Alertes techniques" hint="Quand l'app a un bug, chez toi ou chez quelqu'un d'autre.">
               <PrefRow label="Notification en cas de bug" hint="Un seul avertissement par bug, détails dans Diagnostic." checked={on(prefs.pushErrors)} onChange={(v) => setPref("pushErrors", v)} />
             </Card>
           </>
@@ -1817,7 +1699,7 @@ export function Parametres() {
             </div>
             <button
               type="button"
-              onClick={() => supabase.auth.signOut()}
+              onClick={() => void seDeconnecter()}
               className="flex w-full items-center justify-center gap-2 rounded-full border border-border bg-surface px-4 py-2.5 text-[13px] font-medium text-destructive transition-colors hover:bg-rowhover"
             >
               <LogOut className="h-3.5 w-3.5" /> Se déconnecter
@@ -1832,7 +1714,7 @@ export function Parametres() {
   return (
     <div className="@container/reglages">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <h1 className="page-title text-[28px] font-semibold leading-tight tracking-[-0.025em] text-foreground">Paramètres</h1>
+        <h1 className="page-title text-[34px] font-normal leading-[1.05] tracking-title text-foreground md:text-title">Paramètres</h1>
         <div className="relative w-full @2xl/reglages:w-72">
           <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
@@ -1848,7 +1730,7 @@ export function Parametres() {
             }}
             placeholder="Chercher un réglage"
             aria-label="Chercher un réglage"
-            className="h-9 w-full rounded-[10px] bg-field pl-8 pr-8 text-[13px] text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/30 [&::-webkit-search-cancel-button]:hidden"
+            className="h-9 w-full rounded-[14px] bg-field pl-8 pr-8 text-[13px] text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/30 [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (
             <button type="button" onClick={() => setQuery("")} aria-label="Effacer la recherche" className="absolute right-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-rowhover">
@@ -1888,7 +1770,7 @@ export function Parametres() {
       )}
 
       {/* Un onglet « dossier » par groupe (comme Agents) : ses entrées les unes sous les autres. */}
-      <FolderTabs label="Rubriques des réglages" orderKey="parametres" items={TABS} value={tab} onValueChange={setTab} maxTabWidth={208}>
+      <FolderTabs label="Rubriques des réglages" items={TABS} value={tab} onValueChange={setTab}>
         <div className="@container mx-auto flex w-full max-w-3xl flex-col gap-10 py-1">
           {entriesOfTab(entries, tab).map((entry) => (
             <section key={entry.id} id={entryAnchor(entry.id)} aria-label={entry.label} className="scroll-mt-6">

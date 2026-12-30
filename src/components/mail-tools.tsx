@@ -19,6 +19,7 @@ import { isPdfAttachment } from "@/lib/docMail";
 import { asPrefillText, rebasePrefillDraft, type PrefillText } from "@/lib/prefillDraft";
 import { AttachButton, AttachChips } from "@/components/mail-attach";
 import { BoxChip, BoxPicker } from "@/components/mail-box-chip";
+import { ecouterPieces } from "@/lib/docASigner";
 import { cleanSignature } from "@/lib/mailSignature";
 import type { MailMessage } from "@/lib/creatorMail";
 import { Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
@@ -29,11 +30,12 @@ import { AddressInput } from "@/components/mail-address-input";
 import { brandFromEmail, insertModel, type ModelVars } from "@/lib/mailModels";
 import { composerPrefill, deleteGmailDraft, gmailDraftLocalKey, type GmailDraftRow, type ReplyDraft } from "@/lib/mailDrafts";
 import { SenderLine } from "@/components/mail-sender";
+import { ApercuSignature } from "@/components/mail-signature";
 import { useSender } from "@/lib/useSendAs";
 import { senderSignature } from "../../supabase/functions/_shared/sendAs.ts";
 
 /** Alias repris d'un brouillon mais pas encore vérifié dans Gmail : on n'envoie pas. */
-const UNVERIFIED_FROM = "Adresse d'envoi pas encore vérifiée dans Gmail : réessaie, ou repasse sur l'adresse de la boîte.";
+const UNVERIFIED_FROM = "Gmail n'a pas encore vérifié cette adresse. Choisis l'autre.";
 
 /*
  * Outils d'écriture des mails (agence) : réglages (signature collée, délai
@@ -43,6 +45,9 @@ const UNVERIFIED_FROM = "Adresse d'envoi pas encore vérifiée dans Gmail : rée
  */
 
 
+// Les champs en lignes, comme dans Mail : fenêtre flottante (ordinateur) et feuilles du téléphone.
+const row = "flex min-h-10 items-center gap-3 border-b border-border px-4 max-sm:min-h-12";
+const bare = "h-9 min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-faint";
 const field = "h-9 w-full rounded-lg border border-border bg-surface px-3 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-primary";
 
 // ── Réglages ────────────────────────────────────────────────────────────────
@@ -79,7 +84,7 @@ export function MailSettingsDialog({ open, onClose }: { open: boolean; onClose: 
   const save = async () => {
     const html = cleanSignature(sig);
     // Logo collé comme image intégrée : trop lourd pour être ajouté à chaque mail.
-    if (html.length > 400_000) return toast("Signature trop lourde : copie-la depuis un mail envoyé (logo en lien), pas depuis une capture.");
+    if (html.length > 400_000) return toast("Signature trop lourde. Copie-la depuis un mail déjà envoyé.");
     setSaving(true);
     const r = await saveMailSettings({ signatureHtml: html, signatureOn: on, delaySec: delay });
     setSaving(false);
@@ -135,7 +140,7 @@ export function MailSettingsDialog({ open, onClose }: { open: boolean; onClose: 
           </section>
           <section>
             <div className="mb-1 text-[13px] font-semibold text-foreground">Délai d'annulation</div>
-            <p className="mb-2 text-[12px] text-muted-foreground">Le mail part après ce délai : tu as le temps de cliquer sur « Annuler » si tu as fait une erreur. Garde l'app ouverte pendant ce temps.</p>
+            <p className="mb-2 text-[12px] text-muted-foreground">Le temps pour annuler un envoi. Garde l'app ouverte pendant ce temps.</p>
             <Tabs
               size="sm"
               label="Délai d'annulation"
@@ -169,11 +174,11 @@ function IgnoredSendersSection() {
     <section>
       <div className="mb-1 text-[13px] font-semibold text-foreground">Pas à traiter</div>
       <p className="mb-2 text-[12px] text-muted-foreground">
-        Les mails de ces adresses restent dans la boîte de réception, mais pas dans « À traiter », et ne créent pas de tâche. Liste commune à toute l'équipe.
+        Leurs mails ne vont pas dans « À traiter ». La liste est la même pour toute l'équipe.
       </p>
       {list.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border px-3 py-2.5 text-[12px] text-faint">
-          Aucune adresse. Sur un mail de « À traiter », clique sur « Pas à traiter ».
+          Aucune adresse.
         </p>
       ) : (
         <ul className="max-h-56 divide-y divide-border overflow-y-auto rounded-xl border border-border">
@@ -316,6 +321,8 @@ export function ReplyBox({
   const sig = settings.signatureOn;
   const sender = useSender(box, initial?.from ?? "");
   const from = sender.from;
+  // Exactement ce que l'envoi ajoute sous le texte.
+  const signature = sig ? senderSignature(sender.sender, settings.signatureHtml) : "";
   // Menu « De : » dans la réponse seulement s'il y a un alias (sinon, rien de plus à l'écran).
   const showSender = sender.aliases.length > 0 || (sender.unverified && !sender.loading);
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -339,6 +346,9 @@ export function ReplyBox({
       }}
     />
   );
+  // Un document signé depuis une pièce de ce fil (src/lib/docASigner.ts).
+  const { setFiles } = att;
+  useEffect(() => ecouterPieces((p) => setFiles((l) => [...l, p])), [setFiles]);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -423,7 +433,7 @@ export function ReplyBox({
     if (hidden.bad.length) return toast(`Adresse en copie cachée invalide : ${hidden.bad[0]}`);
     if (sender.unverified) return toast(UNVERIFIED_FROM);
     const alias = sender.sender;
-    const html = buildHtml(body, { signature: sig ? senderSignature(alias, settings.signatureHtml) : "" });
+    const html = buildHtml(body, { signature });
     const files = att.files;
     const snap = { text, cc, bcc, replyAll, ...(alias ? { from: alias.email } : {}) };
     if (draftKey) {
@@ -469,6 +479,8 @@ export function ReplyBox({
               </button>
             </div>
           )}
+          {/* Téléphone : « À : » passe à la ligne avec l'adresse, il restait seul en bout de rangée. */}
+          {replyAllCc.length > 0 && <span aria-hidden className="basis-full sm:hidden" />}
           <span className="shrink-0 text-muted-foreground">À :</span>
           {to && <span title={toTitle} className="min-w-0 truncate rounded-md bg-muted px-2 py-0.5 font-medium text-foreground">{to}</span>}
           <span className="flex-1" />
@@ -501,7 +513,8 @@ export function ReplyBox({
           aria-label="Ta réponse"
           className="block max-h-80 min-h-[96px] w-full resize-none bg-transparent px-4 py-3 text-[13px] leading-relaxed text-foreground outline-none [field-sizing:content] placeholder:text-faint"
         />
-        {att.files.length > 0 && <div className="px-3.5 pb-2.5"><AttachChips files={att.files} onRemove={att.remove} /></div>}
+        {!sender.unverified && <ApercuSignature html={signature} replie className="px-4 pb-3" />}
+        {att.files.length > 0 && <div className="px-3.5 pb-2.5"><AttachChips files={att.files} onRemove={att.remove} onRename={att.rename} /></div>}
         {claude && aiOpen && !ai.waiting && <ClaudeConsigne withThread={!!claude.messages?.length} onStart={(c, a) => void ai.start(c, a)} onCopy={(c, a) => void ai.copy(c, a)} onClose={() => setAiOpen(false)} />}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border px-3.5 py-2 text-[12px] text-muted-foreground">
           <AttachButton onFiles={(f) => void att.add(f)} total={att.total} />
@@ -539,7 +552,7 @@ export function ReplyBox({
         <AddressInput value={bcc} onChange={setBcc} placeholder="Cci (invisible pour les autres) : adresse@exemple.com" className={field} autoFocus inputMode="email" />
       )}
       {showSender && <SenderLine s={sender} className="px-1" />}
-      <AttachChips files={att.files} onRemove={att.remove} />
+      <AttachChips files={att.files} onRemove={att.remove} onRename={att.rename} />
       <div className="flex items-end gap-2 rounded-xl border border-border bg-surface p-1.5 pl-3.5 focus-within:border-primary">
         <textarea
           ref={ref}
@@ -562,6 +575,7 @@ export function ReplyBox({
           <Send className="h-4 w-4" />
         </button>
       </div>
+      {!sender.unverified && <ApercuSignature html={signature} replie className="px-1" />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-[12px] text-muted-foreground">
         <button type="button" onClick={() => setCcOpen((v) => !v)} className={cn("font-medium hover:text-foreground", ccOpen && "text-foreground")}>
           Cc
@@ -624,7 +638,10 @@ function ForwardPanel({
   const [note, setNote] = useState(d?.note ?? "");
   const [box, setBox] = useState<MailBox>(d?.box ?? defaultBox);
   const sig = settings.signatureOn; // celle des Réglages Mails, d'office
+  const signature = sig ? settings.signatureHtml : "";
   const [ask, setAsk] = useState(false);
+  const phone = useIosPhone();
+  const [copyOpen, setCopyOpen] = useState(!!(d?.cc || d?.bcc));
   useEffect(() => {
     const files = getDraftFiles(key);
     if (files.length) att.setFiles(files);
@@ -664,7 +681,7 @@ function ForwardPanel({
     if (hidden.bad.length) return toast(`Adresse en copie cachée invalide : ${hidden.bad[0]}`);
     const header = `<p style="color:#71717a;font-size:12px">---------- Message transféré ----------<br>De : ${esc(message.from)} &lt;${esc(message.fromEmail)}&gt;<br>Date : ${esc(new Date(message.ts).toLocaleString("fr-FR"))}<br>Objet : ${esc(subject)}<br>À : ${esc(message.to)}</p>`;
     const original = message.html || `<pre style="white-space:pre-wrap;font:inherit">${esc(message.text)}</pre>`;
-    const html = buildHtml(note, { signature: sig ? settings.signatureHtml : "", quoted: header + original });
+    const html = buildHtml(note, { signature, quoted: header + original });
     const forward = withOriginal ? { box: sourceBox ?? box, messageId: message.id } : undefined;
     const files = att.files;
     writeDraft(key, { to, cc, bcc, note, box, keepOriginal, sig, at: Date.now() } satisfies FwdDraft);
@@ -688,6 +705,20 @@ function ForwardPanel({
     onClose();
   };
 
+  const origine = (
+    <div className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-[12px] text-muted-foreground">
+      Message transféré : <span className="font-medium text-foreground">{message.from}</span>, {fmtDay(message.ts)}
+      {canKeep ? (
+        <label className="mt-1.5 flex cursor-pointer select-none items-center gap-1.5">
+          <input type="checkbox" checked={keepOriginal} onChange={(e) => setKeepOriginal(e.target.checked)} className="h-3.5 w-3.5 accent-[var(--color-primary)]" />
+          Joindre ses pièces jointes ({originals.map((a) => a.filename).join(", ")})
+        </label>
+      ) : originals.length > 0 ? (
+        <span className="block text-faint">Les pièces jointes d'origine ne sont pas transférées.</span>
+      ) : null}
+    </div>
+  );
+
   return (
     <Overlay className="fixed inset-0 z-[120] flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onClose={requestClose} label="Transférer">
       <div className="flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl border border-border bg-surface shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
@@ -698,6 +729,41 @@ function ForwardPanel({
             <X className="h-4 w-4" />
           </button>
         </div>
+        {phone ? (
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            <div className={row}>
+              <span className="w-10 shrink-0 text-[12.5px] text-muted-foreground">De</span>
+              <BoxPicker value={box} onChange={setBox} />
+            </div>
+            <div className={row}>
+              <span aria-hidden className="w-10 shrink-0 text-[12.5px] text-muted-foreground">À</span>
+              <AddressInput value={to} onChange={setTo} placeholder="adresse@exemple.com ou @nom" className={bare} autoFocus inputMode="email" aria-label="Destinataire" />
+              <button type="button" onClick={() => setCopyOpen((v) => !v)} aria-expanded={copyOpen}
+                className={cn("shrink-0 rounded px-1 text-[12px] font-medium", copyOpen ? "text-foreground" : "text-muted-foreground")}>
+                Cc · Cci
+              </button>
+            </div>
+            {copyOpen && (
+              <>
+                <label className={row}>
+                  <span className="w-10 shrink-0 text-[12.5px] text-muted-foreground">Cc</span>
+                  <AddressInput value={cc} onChange={setCc} placeholder="Facultatif, @nom pour chercher" className={bare} inputMode="email" aria-label="Copie" />
+                </label>
+                <label className={row}>
+                  <span className="w-10 shrink-0 text-[12.5px] text-muted-foreground">Cci</span>
+                  <AddressInput value={bcc} onChange={setBcc} placeholder="Facultatif, invisible pour les autres" className={bare} inputMode="email" aria-label="Copie cachée" />
+                </label>
+              </>
+            )}
+            <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ajoute un mot (facultatif)…" aria-label="Message"
+              className="block min-h-[96px] w-full shrink-0 resize-none bg-transparent px-4 py-3 text-[13px] leading-relaxed text-foreground outline-none [field-sizing:content] placeholder:text-faint" />
+            <div className="space-y-3 px-4 pb-4">
+              <ApercuSignature html={signature} />
+              {origine}
+              <AttachChips files={att.files} onRemove={att.remove} onRename={att.rename} />
+            </div>
+          </div>
+        ) : (
         <div className="flex-1 space-y-2.5 overflow-y-auto px-5 py-4">
           <AddressInput value={to} onChange={setTo} placeholder="À : adresse@exemple.com ou @nom" className={field} autoFocus inputMode="email" aria-label="Destinataire" />
           <div className="grid gap-2.5 sm:grid-cols-2">
@@ -715,24 +781,16 @@ function ForwardPanel({
             aria-label="Message"
             className="w-full resize-y rounded-md border border-border bg-surface px-3 py-2 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-primary"
           />
-          <div className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-[12px] text-muted-foreground">
-            Message transféré : <span className="font-medium text-foreground">{message.from}</span>, {fmtDay(message.ts)}
-            {canKeep ? (
-              <label className="mt-1.5 flex cursor-pointer select-none items-center gap-1.5">
-                <input type="checkbox" checked={keepOriginal} onChange={(e) => setKeepOriginal(e.target.checked)} className="h-3.5 w-3.5 accent-[var(--color-primary)]" />
-                Joindre ses pièces jointes ({originals.map((a) => a.filename).join(", ")})
-              </label>
-            ) : originals.length > 0 ? (
-              <span className="block text-faint">Les pièces jointes d'origine ne sont pas transférées.</span>
-            ) : null}
-          </div>
-          <AttachChips files={att.files} onRemove={att.remove} />
+          <ApercuSignature html={signature} />
+          {origine}
+          <AttachChips files={att.files} onRemove={att.remove} onRename={att.rename} />
         </div>
+        )}
         {ask ? (
           <KeepDraftBar onKeep={onClose} onDiscard={() => { writeDraft(key, null); onClose(); }} />
         ) : (
           <div className="flex flex-wrap items-center gap-3 border-t border-border px-5 py-3">
-            <BoxPicker value={box} onChange={setBox} />
+            {!phone && <BoxPicker value={box} onChange={setBox} />}
             <AttachButton onFiles={(f) => void att.add(f)} total={att.total} className="text-[12px] text-muted-foreground" />
             <button type="button" onClick={send}
               className="ml-auto flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-medium text-primary-foreground hover:opacity-90 disabled:opacity-40">
@@ -812,6 +870,11 @@ const NO_FILES: OutAttachment[] = [];
  * nom a changé, marque ou créateur corrigé).
  */
 const prefillFiles = new WeakSet<OutAttachment>();
+/**
+ * Pièce d'office renommée à la main → la pièce telle que préparée : son titre est repris
+ * quand la même préparation est rouverte (envoi annulé ou échoué), sans la joindre deux fois.
+ */
+const prefillRenamed = new WeakMap<OutAttachment, OutAttachment>();
 /** Mêmes pièces jointes (nom et taille), dans le même ordre. */
 const sameFiles = (a: OutAttachment[], b: OutAttachment[]) => a.length === b.length && a.every((f, i) => f.filename === b[i].filename && f.size === b[i].size);
 
@@ -890,6 +953,7 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
   const sig = settings.signatureOn; // celle des Réglages Mails, d'office (ou celle de l'alias choisi)
   const sender = useSender(box, local?.from ?? "");
   const from = sender.from;
+  const signature = sig ? senderSignature(sender.sender, settings.signatureHtml) : "";
   const [ask, setAsk] = useState(false);
   // Pièces jointes : celles du mail pré-rempli (le PDF tout juste fabriqué du document), plus
   // celles que Marc a jointes lui-même à ce brouillon (gardées en mémoire), jamais un PDF
@@ -899,7 +963,18 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
     for (const f of files) prefillFiles.add(f);
     return files;
   });
-  const att = useAttachments(() => [...seedFiles, ...getDraftFiles(dkey).filter((f) => !prefillFiles.has(f))]);
+  const att = useAttachments(() => {
+    const kept = getDraftFiles(dkey);
+    return [...seedFiles.map((f) => kept.find((k) => prefillRenamed.get(k) === f) ?? f), ...kept.filter((f) => !prefillFiles.has(f))];
+  });
+  // Titre donné à une pièce : une pièce d'office renommée reste une pièce d'office.
+  const renameFile = (i: number, titre: string) => {
+    const before = att.files[i];
+    const renamed = att.rename(i, titre);
+    if (!renamed || !prefillFiles.has(before)) return;
+    prefillFiles.add(renamed);
+    prefillRenamed.set(renamed, prefillRenamed.get(before) ?? before);
+  };
 
   const hasContent = !!(to.trim() || cc.trim() || bcc.trim() || subject.trim() || body.trim() || att.files.length);
   // Brouillon Gmail : une copie locale n'est gardée que s'il a été modifié sur cet appareil.
@@ -925,7 +1000,7 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
     }
     if (gmailDraft) {
       // Le brouillon reste dans Gmail ; les modifications faites ici restent sur cet appareil.
-      if (changed) toast("Modifications gardées sur cet appareil (le brouillon Gmail n'est pas modifié)");
+      if (changed) toast("Gardé sur cet appareil");
       return onClose();
     }
     if (ask) return onClose(); // 2ᵉ demande : on garde le brouillon
@@ -944,14 +1019,14 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
     const dest = parseEmails(to);
     const copy = parseEmails(cc);
     const hidden = parseEmails(bcc);
-    if (dest.ok.length !== 1 || dest.bad.length) return toast("Indique une adresse de destinataire valide (une seule, les autres en Cc)");
+    if (dest.ok.length !== 1 || dest.bad.length) return toast("Écris une adresse valide. Les autres vont en Cc.");
     if (copy.bad.length) return toast(`Adresse en copie invalide : ${copy.bad[0]}`);
     if (hidden.bad.length) return toast(`Adresse en copie cachée invalide : ${hidden.bad[0]}`);
     if (!subject.trim() || !body.trim()) return toast("Objet et message requis");
     if (sender.unverified) return toast(UNVERIFIED_FROM);
     // Alias choisi : sa signature Gmail (comme Gmail), sinon celle des Réglages Mails.
     const alias = sender.sender;
-    const html = buildHtml(body, { signature: sig ? senderSignature(alias, settings.signatureHtml) : "" });
+    const html = buildHtml(body, { signature });
     const params = {
       to: dest.ok[0], cc: copy.ok, bcc: hidden.ok, subject: subject.trim(), html, box,
       attachments: att.files, source: "manual", ...(alias ? { from: alias.email } : {}),
@@ -982,7 +1057,7 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
       const del = await deleteGmailDraft({ id: gmailDraft.draftId, box: gmailDraft.box });
       toast(del.ok
         ? `Mail envoyé depuis ${fromLabel} ✓`
-        : "Mail envoyé ✓ Le brouillon Gmail n'a pas pu être supprimé : retire-le depuis Brouillons.");
+        : "Mail envoyé ✓ Pense à retirer le brouillon.");
       onGmailDraftDone?.(gmailDraft, del.ok);
     }, { onCancel: reopen });
     onClose();
@@ -991,8 +1066,8 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
   // Brouillon Gmail : ce que l'app ne reprend pas (pièces jointes, fin d'un texte très long).
   const gmailNotes = gmailDraft
     ? [
-        gmailDraft.attachments.length ? `Pièces jointes du brouillon Gmail non reprises (${gmailDraft.attachments.join(", ")}) : joins-les de nouveau avant d'envoyer.` : "",
-        gmailDraft.bodyCut ? "Brouillon très long : le texte a été coupé, vérifie-le avant d'envoyer." : "",
+        gmailDraft.attachments.length ? `Joins de nouveau : ${gmailDraft.attachments.join(", ")}` : "",
+        gmailDraft.bodyCut ? "Texte trop long, coupé. Relis-le avant d'envoyer." : "",
       ].filter(Boolean)
     : [];
   const gmailNote = gmailNotes.length > 0 && (
@@ -1012,7 +1087,7 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
   };
   const guessedTo = !!prefill?.toNote && !!to.trim() && to.trim().toLowerCase() === prefill.to.trim().toLowerCase();
   const prefillNotes = [
-    staleSeed ? "Le document a changé depuis ce brouillon : relis le destinataire, l'objet et le texte avant d'envoyer." : "",
+    staleSeed ? "Le document a changé. Relis tout avant d'envoyer." : "",
     guessedTo ? (prefill?.toNote ?? "") : "",
   ].filter(Boolean);
   const prefillNote = prefillNotes.length > 0 && (
@@ -1035,9 +1110,60 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
   );
   const title = gmailDraft ? "Brouillon Gmail" : d ? "Brouillon" : "Nouveau message";
 
+  const lignes = (
+    <>
+      {phone && (
+        <div className={row}>
+          <span className="w-10 shrink-0 text-[12.5px] text-muted-foreground">De</span>
+          <BoxPicker value={box} onChange={setBox} />
+        </div>
+      )}
+      {(!phone || sender.aliases.length > 0 || (sender.unverified && !sender.loading)) && <SenderLine s={sender} className={cn(row, "gap-3")} labelClassName="w-10" />}
+      <div className={row}>
+        <span aria-hidden className="w-10 shrink-0 text-[12.5px] text-muted-foreground">À</span>
+        <AddressInput value={to} onChange={setTo} placeholder="adresse@exemple.com ou @nom" className={bare} autoFocus={!prefill} inputMode="email" aria-label="Destinataire" />
+        <button type="button" onClick={() => setCopyOpen((v) => !v)} aria-expanded={copyOpen}
+          className={cn("shrink-0 rounded px-1 text-[12px] font-medium hover:text-foreground", copyOpen ? "text-foreground" : "text-muted-foreground")}>
+          Cc · Cci
+        </button>
+      </div>
+      {copyOpen && (
+        <>
+          <label className={row}>
+            <span className="w-10 shrink-0 text-[12.5px] text-muted-foreground">Cc</span>
+            <AddressInput value={cc} onChange={setCc} placeholder="Facultatif, @nom pour chercher" className={bare} inputMode="email" aria-label="Copie" />
+          </label>
+          <label className={row}>
+            <span className="w-10 shrink-0 text-[12.5px] text-muted-foreground">Cci</span>
+            <AddressInput value={bcc} onChange={setBcc} placeholder="Facultatif, invisible pour les autres" className={bare} inputMode="email" aria-label="Copie cachée" />
+          </label>
+        </>
+      )}
+      <label className={row}>
+        <span className="w-10 shrink-0 text-[12.5px] text-muted-foreground">Objet</span>
+        <input value={subject} onChange={(e) => setSubject(e.target.value)} autoFocus={!!prefill && !prefill.subject} placeholder="Objet du mail" className={cn(bare, "font-medium")} aria-label="Objet" />
+      </label>
+      <textarea
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send();
+        }}
+        onFocus={(e) => {
+          // Mail pré-rempli : curseur après « Bonjour Prénom, ».
+          if (prefill) e.currentTarget.setSelectionRange(e.currentTarget.value.length, e.currentTarget.value.length);
+        }}
+        autoFocus={!!prefill?.subject}
+        placeholder="Ton message…"
+        aria-label="Message"
+        className="block min-h-[160px] w-full flex-1 resize-none [field-sizing:content] sm:min-h-[220px] bg-transparent px-4 py-3 text-[13px] leading-relaxed text-foreground outline-none placeholder:text-faint"
+      />
+      {!sender.unverified && <ApercuSignature html={signature} className="px-4 pb-4" />}
+      {att.files.length > 0 && <div className="px-4 pb-3"><AttachChips files={att.files} onRemove={att.remove} onOpen={(i) => openAttachment(att.files[i])} onRename={renameFile} /></div>}
+    </>
+  );
+
   if (float) {
-    const row = "flex min-h-10 items-center gap-3 border-b border-border px-4";
-    const bare = "h-9 min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-faint";
     return createPortal(
       <section
         role="dialog"
@@ -1074,47 +1200,7 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
               {gmailNote}
               {prefillNote}
-              <SenderLine s={sender} className={cn(row, "gap-3")} labelClassName="w-10" />
-              <div className={row}>
-                <span aria-hidden className="w-10 shrink-0 text-[12.5px] text-muted-foreground">À</span>
-                <AddressInput value={to} onChange={setTo} placeholder="adresse@exemple.com ou @nom" className={bare} autoFocus={!prefill} inputMode="email" aria-label="Destinataire" />
-                <button type="button" onClick={() => setCopyOpen((v) => !v)} aria-expanded={copyOpen}
-                  className={cn("shrink-0 rounded px-1 text-[12px] font-medium hover:text-foreground", copyOpen ? "text-foreground" : "text-muted-foreground")}>
-                  Cc · Cci
-                </button>
-              </div>
-              {copyOpen && (
-                <>
-                  <label className={row}>
-                    <span className="w-10 shrink-0 text-[12.5px] text-muted-foreground">Cc</span>
-                    <AddressInput value={cc} onChange={setCc} placeholder="Facultatif, @nom pour chercher" className={bare} inputMode="email" aria-label="Copie" />
-                  </label>
-                  <label className={row}>
-                    <span className="w-10 shrink-0 text-[12.5px] text-muted-foreground">Cci</span>
-                    <AddressInput value={bcc} onChange={setBcc} placeholder="Facultatif, invisible pour les autres" className={bare} inputMode="email" aria-label="Copie cachée" />
-                  </label>
-                </>
-              )}
-              <label className={row}>
-                <span className="w-10 shrink-0 text-[12.5px] text-muted-foreground">Objet</span>
-                <input value={subject} onChange={(e) => setSubject(e.target.value)} autoFocus={!!prefill && !prefill.subject} placeholder="Objet du mail" className={cn(bare, "font-medium")} aria-label="Objet" />
-              </label>
-              <textarea
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send();
-                }}
-                onFocus={(e) => {
-                  // Mail pré-rempli : curseur après « Bonjour Prénom, ».
-                  if (prefill) e.currentTarget.setSelectionRange(e.currentTarget.value.length, e.currentTarget.value.length);
-                }}
-                autoFocus={!!prefill?.subject}
-                placeholder="Ton message…"
-                aria-label="Message"
-                className="block min-h-[220px] w-full flex-1 resize-none bg-transparent px-4 py-3 text-[13px] leading-relaxed text-foreground outline-none placeholder:text-faint"
-              />
-              {att.files.length > 0 && <div className="px-4 pb-3"><AttachChips files={att.files} onRemove={att.remove} onOpen={(i) => openAttachment(att.files[i])} /></div>}
+              {lignes}
             </div>
             {ask ? (
               <KeepDraftBar onKeep={onClose} onDiscard={() => { writeDraft(dkey, null); onClose(); }} />
@@ -1148,6 +1234,7 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
         </div>
         {gmailNote}
         {prefillNote}
+        {phone ? <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{lignes}</div> : (
         <div className="flex-1 space-y-2.5 overflow-y-auto px-5 py-4">
           <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
             <span>Envoyer depuis</span>
@@ -1175,8 +1262,10 @@ function NewMailPanel({ draftKey: dkey, gmailDraft, onGmailDraftDone, defaultBox
             aria-label="Message"
             className="w-full resize-y rounded-md border border-border bg-surface px-3 py-2.5 text-[13px] leading-relaxed text-foreground outline-none placeholder:text-faint focus:border-primary"
           />
-          <AttachChips files={att.files} onRemove={att.remove} onOpen={(i) => openAttachment(att.files[i])} />
+          {!sender.unverified && <ApercuSignature html={signature} />}
+          <AttachChips files={att.files} onRemove={att.remove} onOpen={(i) => openAttachment(att.files[i])} onRename={renameFile} />
         </div>
+        )}
         {ask ? (
           <KeepDraftBar onKeep={onClose} onDiscard={() => { writeDraft(dkey, null); onClose(); }} />
         ) : (

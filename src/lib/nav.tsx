@@ -1,8 +1,8 @@
 import type { LucideIcon } from "@/components/icons";
 import {
   TtpBell, TtpBrief, TtpChecklist, TtpCollabs, TtpContacts, TtpContract, TtpDeadline, TtpExclu, TtpDm, TtpEngagement, TtpEvolution,
-  TtpFiles, TtpFolder, TtpHistory, TtpIdea, TtpInvoice, TtpLock, TtpMail, TtpMediakit, TtpPerson, TtpPipeline,
-  TtpPlanning, TtpPulse, TtpReport, TtpScouting, TtpSend, TtpSliders, TtpSourcing, TtpSearch, TtpSpider, TtpSpark, TtpStar, TtpStats, TtpTag,
+  TtpAgent, TtpFiles, TtpFolder, TtpHistory, TtpIdea, TtpInvoice, TtpLock, TtpMail, TtpMediakit, TtpPerson, TtpPipeline, TtpProposition,
+  TtpPlanning, TtpPulse, TtpReport, TtpScouting, TtpSend, TtpSliders, TtpSourcing, TtpSearch, TtpStar, TtpStats, TtpTag,
   TtpTarget, TtpTemplate, TtpToday, TtpTodo, TtpTransfer, TtpGains,
 } from "@/components/icons/ttp-icons";
 
@@ -23,7 +23,6 @@ export type ViewId =
   | "pricing"
   | "vivier"
   | "sourcing"
-  | "araignee"
   | "base"
   | "collabs"
   | "mediakit"
@@ -38,6 +37,7 @@ export type ViewId =
   | "messages"
   | "mails"
   | "prospection"
+  | "pagesvente"
   | "contrats"
   | "debrief"
   | "templates"
@@ -154,9 +154,9 @@ export const NAV: NavFamily[] = [
         ],
       },
       { id: "prospection", label: "Pipeline", icon: TtpPipeline },
+      { id: "pagesvente", label: "Pages de vente", icon: TtpProposition },
       { id: "sourcing", label: "Sourcing", icon: TtpSourcing },
       { id: "base", label: "Base créateurs", icon: TtpSearch },
-      { id: "araignee", label: "Araignée", icon: TtpSpider },
     ],
   },
   {
@@ -173,8 +173,10 @@ export const NAV: NavFamily[] = [
           { id: "marque", label: "Marque × Créateur" },
           { id: "repr", label: "Représentation" },
           { id: "ugc", label: "Contrat UGC" },
+          { id: "apporteur", label: "Apporteur d'affaires" },
           { id: "echeances", label: "Fins de contrat", icon: TtpDeadline, pinnable: true },
           { id: "exclusivites", label: "Exclusivités", icon: TtpExclu, pinnable: true },
+          { id: "modeles", label: "Modèles" },
         ],
       },
       { id: "debrief", label: "Debrief", icon: TtpReport },
@@ -214,7 +216,7 @@ export const NAV: NavFamily[] = [
     label: "Agence",
     icon: TtpFolder,
     items: [
-      { id: "agent", label: "Agents", icon: TtpSpark },
+      { id: "agent", label: "Agents", icon: TtpAgent },
       { id: "documents", label: "Documents", icon: TtpFiles },
       { id: "templates", label: "Modèles", icon: TtpTemplate },
       { id: "checklist", label: "Checklist", icon: TtpChecklist },
@@ -231,7 +233,7 @@ export const NAV: NavFamily[] = [
         icon: TtpLock,
         children: [
           { id: "comptes", label: "Comptes app" },
-          { id: "emails", label: "E-mails créateurs" },
+          { id: "emails", label: "Boîtes mail" },
         ],
       },
       { id: "parametres", label: "Paramètres", icon: TtpSliders },
@@ -310,5 +312,5 @@ export function viewTitle(id: string): string {
   const it = ALL_ITEMS.find((i) => i.id === id);
   if (it) return it.label;
   for (const i of ALL_ITEMS) for (const c of i.children ?? []) if (c.id === id) return c.label;
-  return id === "corbeille" ? "Corbeille" : "Aujourd'hui";
+  return id === "corbeille" ? "Corbeille" : id === "gifting" ? "Gifting" : "Aujourd'hui";
 }

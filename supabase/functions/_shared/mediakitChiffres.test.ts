@@ -16,6 +16,8 @@ describe("chiffres du media kit", () => {
     expect(nombre("12 345")).toBe(12345);
     expect(nombre("12,3k")).toBe(12300);
     expect(nombre("1.2M")).toBe(1200000);
+    // Une capture d'Instagram écrit les milliers avec des virgules.
+    expect([nombre("343,072"), nombre("1,102,713"), nombre("12.345"), nombre("1,2M"), nombre("1,102k"), nombre("0,125"), nombre("1,2,3")]).toEqual([343072, 1102713, 12345, 1200000, 1102, 0, null]);
     expect(nombre("beaucoup")).toBeNull();
     expect(pourcentage(4.256)).toBe("4,26%");
     expect(pourcentage("3,5 %")).toBe("3,50%");

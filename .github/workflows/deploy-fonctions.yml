@@ -29,6 +29,10 @@ name: Déploiement des fonctions
 # Tant que le secret de dépôt existe, ce workflow marche comme avant (un secret de dépôt est lu
 # aussi dans un environnement).
 #
+# Dépôt PRIVÉ : GitHub n'offre l'approbation (« Required reviewers ») aux comptes Free, Pro et Team
+# que sur un dépôt public. Elle est alors remplacée par l'étape « Compte autorisé » : seul le compte
+# propriétaire peut lancer ou relancer un déploiement (docs/depot-prive.md).
+#
 # Version de la CLI Supabase figée (SUPABASE_CLI) : jamais « la dernière publiée » avec le
 # jeton dans l'environnement. Pour monter de version : changer ce numéro dans une PR.
 on:
@@ -64,10 +68,13 @@ jobs:
           GROUPE: ${{ secrets.TELEGRAM_VALIDATION_CHAT }}
           FONCTIONS: ${{ inputs.fonctions }}
           LIEN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # Dépôt privé : pas d'approbation possible, le message annonce seulement le déploiement.
+          TITRE: ${{ github.event.repository.private && 'Déploiement lancé' || 'Déploiement à approuver' }}
+          BOUTON: ${{ github.event.repository.private && 'Voir sur GitHub' || 'Approuver sur GitHub' }}
         run: |
           set -euo pipefail
           if [ -z "$JETON" ] || [ -z "$GROUPE" ]; then echo "Secrets Telegram absents : rien n'est envoyé."; exit 0; fi
-          corps=$(jq -n --arg chat "$GROUPE" --arg f "$FONCTIONS" --arg url "$LIEN" '{chat_id: $chat, parse_mode: "HTML", text: ("<b>Déploiement à approuver</b>\n" + ($f | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;"))), reply_markup: {inline_keyboard: [[{text: "Approuver sur GitHub", url: $url}]]}}')
+          corps=$(jq -n --arg chat "$GROUPE" --arg f "$FONCTIONS" --arg url "$LIEN" --arg titre "$TITRE" --arg bouton "$BOUTON" '{chat_id: $chat, parse_mode: "HTML", text: ("<b>" + $titre + "</b>\n" + ($f | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;"))), reply_markup: {inline_keyboard: [[{text: $bouton, url: $url}]]}}')
           curl -fsS --max-time 20 -H "Content-Type: application/json" -d "$corps" "https://api.telegram.org/bot${JETON}/sendMessage" > /dev/null || echo "Telegram n'a pas répondu (sans effet sur le déploiement)."
 
   deployer:
@@ -87,6 +94,13 @@ jobs:
         if: github.ref != 'refs/heads/main'
         run: |
           echo "::error::Le déploiement part seulement de main (reçu : $GITHUB_REF)."
+          exit 1
+
+      # Remplace l'approbation quand le dépôt est privé. triggering_actor : qui relance aussi.
+      - name: Compte autorisé (dépôt privé)
+        if: github.event.repository.private && (github.actor != github.repository_owner || github.triggering_actor != github.repository_owner)
+        run: |
+          echo "::error::Dépôt privé : seul le compte propriétaire peut déployer. Demander à Marc."
           exit 1
 
       - uses: actions/checkout@v7

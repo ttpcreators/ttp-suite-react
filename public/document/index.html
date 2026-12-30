@@ -6,16 +6,40 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <!-- Le document affiché vient du stockage : aucun script ne doit pouvoir y tourner (seul voir.js, d'ici). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://zizvggziggswhrbuyhuo.supabase.co; style-src 'unsafe-inline' https:; font-src https: data:; img-src https: data: blob:; base-uri 'none'; form-action 'none'">
-<title>Document · TTP Creators</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://zizvggziggswhrbuyhuo.supabase.co; style-src 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data: blob:; media-src https://zizvggziggswhrbuyhuo.supabase.co; base-uri 'none'; form-action 'none'">
+<title>Document partagé · TTP Creators</title>
+<meta name="description" content="Un document de TTP Creators, à ouvrir ou à télécharger.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TTP Creators">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Document partagé">
+<meta property="og:description" content="Un document de TTP Creators, à ouvrir ou à télécharger.">
+<meta property="og:image" content="https://app.ttpcreators.pro/document/apercu.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon-32.png">
 <style>
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: system-ui, -apple-system, sans-serif; background: #faf9f7; color: #1c1917; }
-  p { font-size: 15px; padding: 24px; text-align: center; max-width: 420px; line-height: 1.5; }
-  @media (prefers-color-scheme: dark) { body { background: #111; color: #eee; } }
+  @font-face { font-family: "Bricolage Grotesque"; src: url(/fonts/bricolage-grotesque.woff) format("woff"); font-weight: 200 800; font-display: swap; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; gap: 40px; padding: clamp(20px, 4vw, 48px); font: 400 17px/1.5 "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif; letter-spacing: -.01em; background: #fff; color: #0B0B0D; -webkit-font-smoothing: antialiased; }
+  .logo { width: 40px; height: 51px; object-fit: contain; }
+  main { margin: auto 0; width: 100%; max-width: 760px; }
+  h1, p, ol { margin: 0; padding: 0; }
+  h1 { font-weight: 400; font-size: clamp(34px, 6vw, 60px); line-height: 1.05; letter-spacing: -.03em; text-wrap: balance; overflow-wrap: anywhere; }
+  .vue { display: block; max-width: 100%; max-height: 62vh; margin-bottom: 28px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 28px 0 20px; }
+  .b { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 12px 28px; border: 1px solid #49060E; border-radius: 4px; color: #49060E; font-weight: 500; text-decoration: none; }
+  .b.p { background: #49060E; color: #fff; }
+  .g { color: #6E6E73; }
+  :focus-visible { outline: 2px solid #49060E; outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  @media (max-width: 480px) { .b { flex: 1 1 100%; } }
 </style>
 </head>
 <body>
-<p id="msg">Ouverture du document…</p>
-<script src="voir.js"></script>
+<img class="logo" src="/proposition/logo-bordeaux.png" alt="TTP Creators">
+<main id="carte"><p id="msg" role="status">Un instant…</p></main>
+<script src="voir.js?v=2"></script>
 </body>
 </html>

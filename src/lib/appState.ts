@@ -48,14 +48,22 @@ function parseRow(data: unknown[] | null): AppState {
 // MÊME objet (pas de JSON.parse de ~250 Ko, et les vues ne se redessinent pas).
 let _lastRaw: string | null = null;
 let _lastParsed: AppState | null = null;
+// Heure de départ de la dernière lecture réussie, et compteur d'écritures à ce moment-là.
+let _luA = 0;
+let _luGen = -1;
 const rawOf = (data: unknown[] | null) => String((data?.[0] as { a?: string } | undefined)?.a ?? "");
 
 async function loadAppState(): Promise<AppState> {
+  const debut = Date.now();
+  const gen = _writeGen;
   const [app, fin] = await Promise.all([readRow("__app_state__"), readRow("__finance_state__")]);
   // Lecture ratée ≠ ligne absente (y compris la ligne finance : une clé argent lue vide
   // serait réécrite à partir de rien).
   if (app.error) throw app.error;
   if (fin.error) throw fin.error;
+  // Bloc vide (lecture partie avant la session) : jamais compté comme une lecture récente.
+  _luA = rawOf(app.data) ? debut : 0;
+  _luGen = gen;
   const raw = `${rawOf(app.data)}\u0000${rawOf(fin.data)}`;
   if (raw === _lastRaw && _lastParsed) return _lastParsed;
   const parsed = { ...parseRow(app.data), ...parseRow(fin.data) };
@@ -109,8 +117,13 @@ export function invalidateAppState() {
 // la déduplication saute et on déclenche N fetch réseau par tick. Ici, tous
 // les abonnés d'un même tick partagent UNE seule requête.
 let _refreshing: Promise<AppState> | null = null;
-export function refreshAppState(): Promise<AppState> {
+/**
+ * `ageMax` (ms) : une lecture réussie plus récente, sans écriture de ce poste depuis, suffit.
+ * Au lancement, la cloche relisait ainsi tout le bloc juste après les pages.
+ */
+export function refreshAppState(ageMax = 0): Promise<AppState> {
   if (_refreshing) return _refreshing;
+  if (ageMax > 0 && _cache && _luGen === _writeGen && Date.now() - _luA < ageMax) return Promise.resolve(_cache);
   // On garde l'ancien cache pendant le fetch (le vider laissait une écriture
   // concurrente créer un cache partiel, puis écrasé par un snapshot pré-écriture).
   const gen = _writeGen;

@@ -21,8 +21,7 @@
 -- L'app marche avant et après ce SQL (src/lib/radarLoad.ts lit déjà en deux temps).
 -- Création des index : quelques secondes, pendant lesquelles les écritures du radar
 -- attendent ; éviter les passages du radar (à :40 des heures paires, UTC).
--- Pas encore reporté dans SETUP.sql (qui crée encore ces règles avec is_agency() seul) :
--- à faire avec la mise à jour de SETUP.sql.
+-- Replié dans SETUP.sql le 2026-12-29.
 -- Relançable sans risque.
 -- ============================================================================
 

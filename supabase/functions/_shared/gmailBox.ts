@@ -10,6 +10,7 @@
 // Les jetons ne quittent jamais le serveur.
 // ============================================================================
 
+import { gfetch } from "./gfetch.ts";
 import { getAccessToken, getServiceClient } from "./google.ts";
 
 export type Box = "partnerships" | "talent";
@@ -38,12 +39,16 @@ function b64url(bytes: Uint8Array | string): string {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** Jeton du compte de service pour `subject`, limité à `scope` (JWT RS256). */
-export async function serviceAccountToken(scope: string): Promise<string> {
+/**
+ * Jeton du compte de service, limité à `scope` (JWT RS256). Au nom de talent@, sauf `sujet` (un
+ * administrateur du domaine, pour créer un alias : _shared/aliasGoogle.ts).
+ */
+export async function serviceAccountToken(scope: string, sujet?: string): Promise<string> {
   const rawKey = Deno.env.get("GMAIL_SA_KEY");
-  const subject = Deno.env.get("GMAIL_IMPERSONATE");
+  const subject = sujet || Deno.env.get("GMAIL_IMPERSONATE");
   if (!rawKey || !subject) throw new Error("talent_non_configure");
-  const hit = saCache.get(scope);
+  const cle = `${subject.trim().toLowerCase()} ${scope}`;
+  const hit = saCache.get(cle);
   if (hit && hit.exp > Date.now() + 60_000) return hit.token;
   const key = JSON.parse(rawKey) as { client_email: string; private_key: string };
   const pem = key.private_key.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
@@ -71,7 +76,7 @@ export async function serviceAccountToken(scope: string): Promise<string> {
   const d = await r.json().catch(() => ({}));
   // unauthorized_client = ce champ d'application n'est pas autorisé dans admin.google.com.
   if (!r.ok || !d.access_token) throw new Error(d.error === "unauthorized_client" ? "talent_droit_manquant" : "talent_jeton_echoue");
-  saCache.set(scope, { token: d.access_token, exp: Date.now() + Number(d.expires_in ?? 3600) * 1000 });
+  saCache.set(cle, { token: d.access_token, exp: Date.now() + Number(d.expires_in ?? 3600) * 1000 });
   return d.access_token;
 }
 
@@ -79,6 +84,19 @@ export async function serviceAccountToken(scope: string): Promise<string> {
 export function boxToken(sb: ReturnType<typeof getServiceClient>, box: Box, mode: "read" | "send" | "modify"): Promise<string> {
   if (box === "talent") return serviceAccountToken(SCOPE[mode]);
   return getAccessToken(sb);
+}
+
+/**
+ * Envoie un mail déjà écrit (mimeMessage, _shared/backup.ts) depuis la boîte du jeton. Envoi
+ * « media » : jusqu'à 35 Mo, pièces jointes comprises (le format JSON raw s'arrête à 5 Mo). Retenté
+ * sur 429 seulement : après un délai dépassé ou une erreur du serveur, Gmail a pu l'envoyer.
+ */
+export function envoyerMime(token: string, mime: string, delai = 30_000): Promise<Response> {
+  return gfetch("https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "message/rfc822" },
+    body: mime,
+  }, { timeoutMs: delai, retries: 2, retryStatuses: [429], retryNetwork: false });
 }
 
 /** Message d'erreur lisible pour l'app selon la cause. */

@@ -1,3 +1,5 @@
+import { DEMO_SANS_COMPTE, roleDemo } from "./demo/role";
+import { ouvrirConnexion, pageRetour } from "@/lib/appNative";
 import { supabase } from "./supabase";
 
 /**
@@ -40,11 +42,12 @@ export const ytWhyText = (why?: string | null) => (why ? YT_WHY[why] ?? `YouTube
 
 /** Lance la connexion YouTube d'une créatrice (redirige vers Google). */
 export async function ytConnect(creator?: string): Promise<string | null> {
-  const origin = window.location.origin + window.location.pathname;
+  if (roleDemo()) return DEMO_SANS_COMPTE;
+  const origin = pageRetour();
   const { data, error } = await supabase.functions.invoke("yt-connect", { body: { action: "start", origin, creator } });
   const url = (data as { url?: string } | null)?.url;
   if (!error && url) {
-    window.location.href = url;
+    await ouvrirConnexion(url);
     return null;
   }
   const why = (data as { error?: string } | null)?.error;

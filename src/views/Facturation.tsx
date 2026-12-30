@@ -1,3 +1,5 @@
+import { FeuilleA4 } from "@/components/ui/feuille-a4";
+import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { peekInvoicePrefill, putInvoicePrefill, takeInvoicePrefill } from "@/lib/invoicePrefill";
 import { addDaysISO, collabAProposer, collabDepuisDevis, nextQuoteRef, quoteShownStatus, QUOTE_STATUS_LABEL, QUOTE_STATUS_OPTIONS, QUOTE_VALIDITY_DAYS, type QuoteShownStatus, type QuoteStatus } from "@/lib/quotes";
 import { requestIntent, useIntent } from "@/lib/openIntent";
@@ -77,6 +79,7 @@ import { NewMailDialog, type MailPrefill } from "@/components/mail-tools";
 import { htmlToPdfAttachment } from "@/lib/htmlPdf";
 import { brandNames, docMailKey, docMailText, firstEmail } from "@/lib/docMail";
 import { brandContactEmail, markQuoteSent as markQuoteSentInBlob } from "@/lib/docMailDb";
+import { LoadingRows } from "@/components/ui/loading";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -219,6 +222,9 @@ const STATUS_OPTIONS: { value: InvoiceStatus; label: string }[] = [
   { value: "retard", label: "En retard" },
   { value: "annulee", label: "Annulée" },
 ];
+// Pastille de couleur de chaque statut dans les filtres (demande de Marc, 20 décembre 2026).
+const STATUS_DOT: Record<InvoiceStatus, string> = { brouillon: "bg-faint/40", attente: "bg-wait", payee: "bg-ok", retard: "bg-late", annulee: "bg-faint/40" };
+const QUOTE_DOT: Record<"brouillon" | "envoye" | "accepte" | "refuse" | "expire", string> = { brouillon: "bg-faint/40", envoye: "bg-wait", accepte: "bg-ok", refuse: "bg-danger", expire: "bg-faint" };
 
 /** Statuts proposés : une facture émise ne redevient jamais un brouillon (numéro définitif). */
 function statusOptionsFor(row: { status: string; ref: string } | null | undefined) {
@@ -543,7 +549,7 @@ function Modal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3.5">
-          <div className="text-sm font-semibold text-foreground">{title}</div>
+          <div className="text-sm font-medium text-foreground">{title}</div>
           <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full text-faint transition-colors hover:bg-rowhover hover:text-foreground">
             <X className="h-4 w-4" />
           </button>
@@ -556,13 +562,13 @@ function Modal({
 }
 
 const primaryBtn =
-  "rounded-lg bg-primary px-4 py-2 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90";
+  "rounded-lg bg-primary px-4 py-2 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90";
 const editorBtn =
   "inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover";
 const editorPrimaryBtn =
-  "inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60";
+  "inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60";
 const ghostBtn =
-  "rounded-lg border border-border bg-surface px-4 py-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground";
+  "rounded-lg border border-border bg-surface px-4 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground";
 
 /**
  * Badge de statut cliquable (liste des factures) : un clic ouvre les 4 statuts. Le badge
@@ -747,6 +753,9 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   const [statusFilter, setStatusFilter] = useStickyState<InvoiceStatus | "Tous">("facturation:statut", ["Tous", "brouillon", "attente", "payee", "retard", "annulee"], "Tous");
   const [quoteFilter, setQuoteFilter] = useStickyState<QuoteShownStatus | "Tous">("devis:statut", ["Tous", "brouillon", "envoye", "accepte", "refuse", "expire"], "Tous");
   const [period, setPeriod] = useState("");
+  // Téléphone : la liste d'abord, la marge de l'agence sur demande.
+  const iosPhone = useIosPhone();
+  const [margeVue, setMargeVue] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [issuerDraft, setIssuerDraft] = useState<Issuer | null>(null);
   // Émetteur en base à l'ouverture de la fenêtre : l'écriture est refusée s'il a changé depuis.
@@ -921,9 +930,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   }
   if (!rows) {
     return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <AnimatedBadge status="loading" size="sm">Chargement…</AnimatedBadge>
-      </div>
+      <LoadingRows label="Chargement" />
     );
   }
 
@@ -961,7 +968,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   const filtered = rows.filter(
     (r) => matchQuery(query, r.ref, r.party, r.creator, r.status) && (statusFilter === "Tous" || shownStatusOf(r) === statusFilter) && inPeriod(r.date, period),
   );
-  const statusChips: { value: InvoiceStatus | "Tous"; label: string }[] = [{ value: "Tous", label: "Tous" }, ...STATUS_OPTIONS];
+  const statusChips: { value: InvoiceStatus | "Tous"; label: string; dot?: string }[] = [{ value: "Tous", label: "Tous" }, ...STATUS_OPTIONS.map((o) => ({ ...o, dot: STATUS_DOT[o.value] }))];
 
   // ── Synthèse (bento) : suit le filtre Période (pas le Statut : c'est une ventilation par statut).
   // Sans période : encaissé de l'année + mois courant, impayés sur TOUTES les factures.
@@ -1402,7 +1409,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       const collabId = draft.collabId || invoices.find((x) => x.id === id)?.collab_id || null;
       const brand = draft.brand.trim();
       if (brand && factureDonneReversement({ kind: draft.kind, collabId }, (appData?.collabCashMode as Record<string, string> | undefined) ?? {}))
-        notifyCreator("brand-paid", draft.creator, texteMarqueAPaye(brand), undefined, brand);
+        notifyCreator("brand-paid", draft.creator, texteMarqueAPaye(brand), collabId ?? undefined, brand);
     }
     // Facture d'une collab passée « Payée » : la collab atteint « Paiement marque reçu » (jamais bloquant).
     if (!wasPaid && draft.status === "payee" && id) void autoFacturePayee(id, draft.collabId).then((msgs) => msgs.forEach((m) => toast(m)));
@@ -1752,7 +1759,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       return (
         <div>
           {bar}
-          <div className="grid place-items-center rounded-[22px] bg-surface py-20">
+          <div className="grid place-items-center rounded-[20px] bg-surface py-20">
             <Loader variant="dots" size={18} className="text-faint" label={`Ouverture du ${isQuote ? "devis" : "document"}`} />
           </div>
         </div>
@@ -1786,7 +1793,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
         {/* Titre + actions */}
         <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">
-            <h2 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] text-foreground md:text-[28px]">
+            <h2 className="text-[24px] font-medium leading-tight tracking-[-0.02em] text-foreground md:text-[28px]">
               {draft.id ? `${isQuote ? "Devis" : "Facture"} ${numeroAffiche(draft.ref, "brouillon")}` : isQuote ? "Nouveau devis" : "Nouvelle facture"}
             </h2>
             <p className="mt-1 text-[14px] text-muted-foreground">{subtitle}</p>
@@ -1857,7 +1864,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                   <CollabField value={draft.collabId ?? ""} onChange={(v) => setDraft({ ...draft, collabId: v || undefined })} creator={draft.creator} />
                 )}
                 <TextField label="Client (nom ou société)" value={draft.clientName} onChange={(v) => setDraft({ ...draft, clientName: v })} />
-                <TextField label="Email du client" type="email" value={draft.clientEmail} onChange={(v) => setDraft({ ...draft, clientEmail: v })} placeholder="compta@marque.com" />
+                <TextField label="Mail du client" type="email" value={draft.clientEmail} onChange={(v) => setDraft({ ...draft, clientEmail: v })} placeholder="compta@marque.com" />
                 <TextField label="Adresse de facturation" value={draft.clientAddress} onChange={(v) => setDraft({ ...draft, clientAddress: v })} className="sm:col-span-2" />
                 <TextField label="SIRET du client" value={draft.clientSiret} onChange={(v) => setDraft({ ...draft, clientSiret: v })} keyboard="numeric" />
                 <TextField label="N° TVA du client" value={draft.clientVat} onChange={(v) => setDraft({ ...draft, clientVat: v })} />
@@ -2065,7 +2072,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                 <dl className="order-1 w-full sm:order-2 sm:max-w-[300px]">
                   {sumRow("Sous-total HT", inCur(draftTotals.ht))}
                   {sumRow(draft.franchise ? "TVA non applicable" : `TVA ${fmtRate(draft.vatRate)} %`, inCur(draftTotals.tva))}
-                  {sumRow("Total TTC", inCur(draftTotals.ttc), "mt-1 border-t border-border pt-2.5 text-[15px] [&_dd]:font-semibold [&_dt]:font-semibold [&_dt]:text-foreground")}
+                  {sumRow("Total TTC", inCur(draftTotals.ttc), "mt-1 border-t border-border pt-2.5 text-[15px] [&_dd]:font-medium [&_dt]:font-medium [&_dt]:text-foreground")}
                 </dl>
               </div>
             </EditorSection>
@@ -2125,7 +2132,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
     const accepted = quotes.filter((q) => q.status === "accepte");
     const answered = quotes.filter((q) => ["accepte", "refuse", "expire"].includes(shown(q)));
     const sumHT = (l: Quote[]) => l.reduce((a, q) => a + htOfQuote(q).ht, 0);
-    const chips = [{ value: "Tous", label: "Tous" }, ...(["brouillon", "envoye", "accepte", "refuse", "expire"] as const).map((v) => ({ value: v, label: QUOTE_STATUS_LABEL[v] }))];
+    const chips = [{ value: "Tous", label: "Tous" }, ...(["brouillon", "envoye", "accepte", "refuse", "expire"] as const).map((v) => ({ value: v, label: QUOTE_STATUS_LABEL[v], dot: QUOTE_DOT[v] }))];
     const aRelancer = relancesAFaire(quotes, today);
     const tiles = [
       { label: "En attente de réponse", value: euroUi(sumHT(pending)), foot: `${pending.length} devis envoyé${pending.length > 1 ? "s" : ""}, HT` },
@@ -2139,16 +2146,16 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
             {quotes.length} devis
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => openIssuer()} className={cn(ghostBtn, "ios-phone-hide flex items-center gap-1.5")} title="Informations émetteur">
+            <button type="button" onClick={() => openIssuer()} className={cn(ghostBtn, "ios-phone-hide flex items-center gap-1.5")} title="Tes infos sur les factures">
               <Settings2 className="h-3.5 w-3.5" />
-              <span>Émetteur</span>
+              <span>Mes infos</span>
             </button>
             <AddButton label="Devis" onClick={openCreate} />
           </div>
         </PageHeaderRow>
 
         {quotes.length > 0 && (
-          <div className="mb-5 grid grid-cols-1 gap-x-4 gap-y-5 rounded-[22px] bg-surface p-5 sm:grid-cols-3 sm:p-6">
+          <div className="mb-5 grid grid-cols-1 gap-x-4 gap-y-5 rounded-[20px] bg-surface p-5 sm:grid-cols-3 sm:p-6">
             {tiles.map((k) => (
               <div key={k.label} className="flex min-w-0 flex-col px-1 py-1">
                 <span className="text-[12px] leading-snug text-muted-foreground sm:text-[13px]">{k.label}</span>
@@ -2161,8 +2168,8 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
 
         {/* Devis à relancer aujourd'hui (J+2, J+5, J+10 après l'envoi), une seule ligne par devis. */}
         {aRelancer.length > 0 && (
-          <section className="mb-5 rounded-[22px] bg-surface p-4">
-            <div className="mb-2 text-[14px] font-semibold text-foreground">À relancer aujourd'hui · {aRelancer.length}</div>
+          <section className="mb-5 rounded-[20px] bg-surface p-4">
+            <div className="mb-2 text-[14px] font-medium text-foreground">À relancer aujourd'hui · {aRelancer.length}</div>
             <div className="flex flex-col">
               {aRelancer.map((r, i) => {
                 const q = quotes.find((x) => x.id === r.id);
@@ -2175,7 +2182,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                         Relance {r.relance} · envoyé le {frDate(r.envoyeLe)} · {euroUi(htOfQuote(q).ht)} HT{r.expire ? " · validité dépassée" : ""}
                       </div>
                     </div>
-                    <button type="button" onClick={() => relanceQuote(q, r.relance)} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-[12px] font-semibold text-background transition-opacity hover:opacity-90">
+                    <button type="button" onClick={() => relanceQuote(q, r.relance)} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-[12px] font-medium text-background transition-opacity hover:opacity-90">
                       <Send className="h-3.5 w-3.5" /> Préparer la relance
                     </button>
                   </div>
@@ -2189,7 +2196,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
           <FilterBar value={quoteFilter} onChange={(v) => setQuoteFilter(v as QuoteShownStatus | "Tous")} options={chips} className="min-w-0 flex-1 md:min-w-auto md:flex-initial" />
         </div>
 
-        <div className="overflow-hidden rounded-[22px] bg-surface">
+        <div className="lignes overflow-hidden rounded-[20px] bg-surface">
           <div className="hidden grid-cols-[1.1fr_2fr_1fr_1fr_1.1fr_1.4fr] gap-3 border-b border-border px-4 py-3 text-[12px] text-muted-foreground md:grid">
             <span>Réf.</span>
             <span>Marque × Créateur</span>
@@ -2221,8 +2228,8 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                     e.stopPropagation();
                     collabFromQuote(q);
                   }}
-                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-primary px-2.5 text-[11px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-                  title="Ouvre le formulaire de collab prérempli. Le prospect de la marque passe « Signé » à la création."
+                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-primary px-2.5 text-[11px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                  title="Crée la collab, déjà remplie."
                 >
                   <Handshake className="h-3.5 w-3.5" /> Créer la collab
                 </button>
@@ -2280,14 +2287,14 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                         <div className="flex items-center gap-1.5 text-[10px] font-medium text-faint">
                           <FileText className="h-3 w-3" /> #{q.ref}
                         </div>
-                        <div className="mt-0.5 truncate text-[15px] font-semibold text-foreground">{party || "—"}</div>
+                        <div className="mt-0.5 truncate text-[15px] font-medium text-foreground">{party || "—"}</div>
                         {linked}
                       </div>
                       {badge}
                     </div>
                     <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
                       <span className="flex flex-col">
-                        <span className="text-lg font-semibold tracking-tight text-foreground">{euroUi(t.ht)} <span className="text-[11px] font-medium text-muted-foreground">HT</span></span>
+                        <span className="text-lg font-medium tracking-tight text-foreground">{euroUi(t.ht)} <span className="text-[11px] font-medium text-muted-foreground">HT</span></span>
                         <span className="text-[11px] font-medium text-muted-foreground">Valable jusqu'au {uiDate(q.dueDate)}</span>
                       </span>
                       <span className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
@@ -2311,7 +2318,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       {/* Téléphone : la facture s'ouvre en feuille (comme les autres « + »), pas dans la page. */}
       {editing && phone ? (
         <IosSheet onClose={() => closeEditor()} label={draft?.id ? `${isQuote ? "Devis" : "Facture"} ${numeroAffiche(draft.ref, "brouillon")}` : isQuote ? "Nouveau devis" : "Nouvelle facture"}>
-          <div className="max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-[22px] bg-background px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-7">{renderEditor()}</div>
+          <div className="max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-[24px] bg-background px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-7">{renderEditor()}</div>
         </IosSheet>
       ) : null}
       {editing && !phone ? renderEditor() : quoteMode ? renderQuotes() : (<>
@@ -2323,15 +2330,15 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
         <div className="flex items-center gap-2">
           <PhoneMenu items={[
             { key: "comptes", label: "Comptes bancaires", icon: Landmark, onClick: openBanks },
-            { key: "emetteur", label: "Émetteur", icon: Settings2, onClick: () => openIssuer() },
+            { key: "emetteur", label: "Mes infos sur les factures", icon: Settings2, onClick: () => openIssuer() },
           ]} />
           <button type="button" onClick={openBanks} className={cn(ghostBtn, "ios-phone-hide flex items-center gap-1.5")} title="Comptes bancaires">
             <Landmark className="h-3.5 w-3.5" />
-            <span>Comptes</span>
+            <span>Banque</span>
           </button>
-          <button type="button" onClick={() => openIssuer()} className={cn(ghostBtn, "ios-phone-hide flex items-center gap-1.5")} title="Informations émetteur">
+          <button type="button" onClick={() => openIssuer()} className={cn(ghostBtn, "ios-phone-hide flex items-center gap-1.5")} title="Tes infos sur les factures">
             <Settings2 className="h-3.5 w-3.5" />
-            <span>Émetteur</span>
+            <span>Mes infos</span>
           </button>
           <AddButton label="Facture" onClick={openCreate} />
         </div>
@@ -2339,7 +2346,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
 
       {/* Période : pilote les chiffres ci-dessous ET la liste */}
       {periods.length > 0 && (
-        <div className="mb-4 flex justify-end">
+        <div className="mb-4 flex justify-end iphone:mt-3">
           <PeriodFilter value={period} onChange={setPeriod} periods={periods} allLabel="Toutes échéances" forward className="shrink-0" />
         </div>
       )}
@@ -2373,8 +2380,13 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       )}
 
       {/* Marge agence (sur le HT), séparée du TTC */}
-      {billed.length > 0 && (
-        <div className="mb-5 grid grid-cols-2 gap-x-4 gap-y-5 rounded-[22px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
+      {billed.length > 0 && iosPhone && (
+        <button type="button" onClick={() => setMargeVue(!margeVue)} aria-expanded={margeVue} className="-mt-2 mb-3 h-11 px-1 text-[14px] text-primary">
+          {margeVue ? "Masquer la marge" : "Voir la marge"}
+        </button>
+      )}
+      {billed.length > 0 && (!iosPhone || margeVue) && (
+        <div className="tuiles mb-5 grid grid-cols-2 gap-x-4 gap-y-5 rounded-[20px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
           {[
             { label: "Facturé HT", value: euroUi(finBilled.ht), foot: `${euroUi(finBilled.ttc)} TTC · TVA ${euroUi(finBilled.tva)}` },
             { label: "Commission TTP (HT)", value: euroUi(finBilled.commission), foot: `${fmtRate(Math.round(margePct * 10) / 10)} % du HT en moyenne` },
@@ -2405,7 +2417,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
 
       {/* Liste */}
       {/* Tableau dans UN panneau blanc (style B) */}
-      <div className="overflow-hidden rounded-[22px] bg-surface">
+      <div className="lignes overflow-hidden rounded-[20px] bg-surface">
         <div className="hidden grid-cols-[0.8fr_2fr_1fr_1.1fr_1fr_1fr_1.4fr] gap-3 border-b border-border px-4 py-3 text-[12px] text-muted-foreground md:grid">
           <span>Réf.</span>
           <span>Marque × Créateur</span>
@@ -2488,7 +2500,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
               // Une facture émise ne se supprime pas (numérotation continue, obligation légale) :
               // elle s'annule et garde son numéro. Seul un brouillon part à la corbeille.
               r.status === "brouillon"
-                ? { key: "delete", label: "Mettre à la corbeille", icon: Trash2, danger: true, onClick: del, confirm: { title: "Mettre à la corbeille", message: `Déplacer ce brouillon (${r.party}) vers la corbeille ? Tu pourras le restaurer.`, confirmLabel: "Mettre à la corbeille" } }
+                ? { key: "delete", label: "Mettre à la corbeille", icon: Trash2, danger: true, onClick: del, confirm: { title: "Mettre à la corbeille", message: `Déplacer ce brouillon (${r.party}) vers la corbeille ?`, confirmLabel: "Mettre à la corbeille" } }
                 : avoir
                   ? { key: "avoir", label: "Voir l'avoir", icon: FileText, onClick: () => voirAvoir(avoir) }
                   : avoirPossible(r, false)
@@ -2527,25 +2539,25 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                 </div>
 
                 {/* Mobile : carte compacte */}
-                <div onClick={() => setFinView(r)} className="flex cursor-pointer flex-col gap-2 px-3 py-3 md:hidden">
+                <div onClick={() => setFinView(r)} className="flex cursor-pointer flex-col gap-2 px-3 py-3 iphone:px-4 iphone:py-3.5 md:hidden">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 text-[10px] font-medium text-faint">
+                      <div className="flex items-center gap-1.5 text-[10px] font-medium text-faint iphone:hidden">
                         <FileText className="h-3 w-3" /> {r.ref ? `#${r.ref}` : "Brouillon"}{avoir && ` · ${avoir.ref}`}
                       </div>
-                      <div className="mt-0.5 truncate text-[15px] font-semibold text-foreground">{r.party}</div>
+                      <div className="mt-0.5 truncate text-[15px] font-medium text-foreground">{r.party}</div>
                     </div>
                     <StatusPicker row={r} onPick={(st) => void pickStatus(st)} />
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex flex-col">
-                      <span className="text-lg font-semibold tracking-tight text-foreground">{euroUi(fin.ht)} <span className="text-[11px] font-medium text-muted-foreground">HT</span></span>
+                      <span className="text-lg font-medium tracking-tight text-foreground">{euroUi(fin.ht)} <span className="text-[11px] font-medium text-muted-foreground">HT</span></span>
                       {fin.tva > 0 && <span className="text-[11px] text-muted-foreground">{euroUi(fin.ttc)} TTC</span>}
                     </span>
                     {margeChip}
                   </div>
-                  <div className="mt-0.5 flex items-center justify-between border-t border-border pt-2.5">
-                    <span className="text-[11px] font-medium text-muted-foreground">Échéance · {uiDate(r.date)}</span>
+                  <div className="mt-0.5 flex items-center justify-between border-t border-border pt-2.5 iphone:-mb-2.5 iphone:mt-0 iphone:border-0 iphone:pt-0">
+                    <span className="text-[11px] font-medium text-muted-foreground"><span className="hidden iphone:inline">{r.ref} · </span>Échéance · {uiDate(r.date)}</span>
                     <span onClick={(e) => e.stopPropagation()}>
                       <ActionMenu items={menuItems} />
                     </span>
@@ -2568,7 +2580,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
         const line = (label: string, value: string, opts?: { strong?: boolean; accent?: boolean; muted?: boolean }) => (
           <div className="flex items-center justify-between gap-3 py-2.5">
             <span className={cn("text-[13px]", opts?.muted ? "text-muted-foreground" : "text-foreground")}>{label}</span>
-            <span className={cn("tabular-nums", opts?.strong ? "text-[16px] font-semibold" : "text-[13px] font-medium", "text-foreground")}>{value}</span>
+            <span className={cn("tabular-nums", opts?.strong ? "text-[16px] font-medium" : "text-[13px] font-medium", "text-foreground")}>{value}</span>
           </div>
         );
         return (
@@ -2605,7 +2617,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
               {underFloor
                 ? "Pas de commission : la facture est sous 100 € HT (seuil du contrat). "
                 : "La commission se calcule sur le HT, jamais sur la TVA (reversée à l'État). "}
-              {d?.items?.length ? "Calcul à partir des lignes de la facture." : "Ancienne facture sans détail : le montant enregistré est traité comme HT, sans TVA. Ouvre « Modifier » pour préciser."}
+              {d?.items?.length ? "Calcul à partir des lignes de la facture." : "Ancienne facture : montant lu comme HT, sans TVA. Corrige avec « Modifier »."}
             </p>
           </Modal>
         );
@@ -2651,7 +2663,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
             {reemission.confirmer && (
               <ConfirmDialog
                 title="Émettre la facture"
-                message={`Émettre la facture (${r.party}), échéance le ${frDate(due)} ? Elle reçoit le numéro suivant de la suite. C'est définitif : une facture émise ne se supprime plus, elle peut seulement être annulée.${manqueTexte(r, detailsFor(r))}`}
+                message={`Émettre la facture (${r.party}), échéance le ${frDate(due)} ? Elle reçoit le numéro suivant de la suite. Ensuite, tu pourras l'annuler mais plus la supprimer.${manqueTexte(r, detailsFor(r))}`}
                 confirmLabel="Émettre"
                 onConfirm={() => void go()}
                 onCancel={() => setReemission({ ...reemission, confirmer: false })}
@@ -2718,10 +2730,10 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
             <TextField label="RCS" value={issuerDraft.rcs} onChange={(v) => setIssuerDraft({ ...issuerDraft, rcs: v })} className="min-w-[130px] flex-1" />
             <TextField label="APE / NAF" value={issuerDraft.ape} onChange={(v) => setIssuerDraft({ ...issuerDraft, ape: v })} className="min-w-[120px] flex-1" />
             <TextField label="N° TVA intracom." value={issuerDraft.vat} onChange={(v) => setIssuerDraft({ ...issuerDraft, vat: v })} className="min-w-[150px] flex-1" />
-            <TextField label="Email" type="email" value={issuerDraft.email} onChange={(v) => setIssuerDraft({ ...issuerDraft, email: v })} className="min-w-[170px] flex-1" />
+            <TextField label="Mail" type="email" value={issuerDraft.email} onChange={(v) => setIssuerDraft({ ...issuerDraft, email: v })} className="min-w-[170px] flex-1" />
             <TextField label="Téléphone" value={issuerDraft.phone} onChange={(v) => setIssuerDraft({ ...issuerDraft, phone: v })} className="min-w-[150px] flex-1" type="tel" />
           </div>
-          <p className="mt-3 text-[11px] text-faint">Ces informations apparaissent en en-tête de chaque facture (mentions légales obligatoires).</p>
+          <p className="mt-3 text-[11px] text-faint">En haut de chaque facture. La loi les demande.</p>
         </Modal>
       )}
 
@@ -2756,7 +2768,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
             <button
               type="button"
               onClick={() => setBanksDraft([...banksDraft, { id: uid(), label: "", holder: issuer.name, bank: "", iban: "", bic: "" }])}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2.5 text-[12px] font-semibold text-primary transition-colors hover:bg-rowhover"
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2.5 text-[12px] font-medium text-primary transition-colors hover:bg-rowhover"
             >
               <Plus className="h-4 w-4" /> Ajouter un compte
             </button>
@@ -2796,7 +2808,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
             </>
           }
         >
-          <iframe title={`Document ${preview.ref}`} srcDoc={preview.html} sandbox="" className="h-[62vh] w-full rounded-lg border border-border bg-white" />
+          <FeuilleA4 title={`Document ${preview.ref}`} html={preview.html} className="h-[62vh] rounded-lg border border-border" />
         </Modal>
       )}
     </>

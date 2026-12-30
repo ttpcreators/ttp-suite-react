@@ -32,3 +32,19 @@ export type PayoutsMap = Record<string, Payout[]>;
 export type RevRow = SharedRow<Payout>;
 
 export const reversementRows = (input: Parameters<typeof sharedRows<Payout>>[0]): RevRow[] => sharedRows<Payout>(input);
+
+/**
+ * Note d'un virement en version courte pour la ligne (le texte entier reste au clic) :
+ * sans parenthèses, coupée à la première virgule, « : » ou « · », puis à `max` caractères
+ * sur un mot. `coupee` dit s'il y a plus à lire.
+ */
+export function noteCourte(note: string | undefined, max = 40): { court: string; coupee: boolean } {
+  const plein = String(note ?? "").replace(/\s+/g, " ").trim();
+  if (!plein) return { court: "", coupee: false };
+  let court = plein.replace(/\s*\([^)]*\)/g, "").split(/\s*[,;:·]\s|\s[–—-]\s/)[0].trim();
+  if (court.length > max) {
+    const cut = court.slice(0, max);
+    court = `${(cut.lastIndexOf(" ") > max / 2 ? cut.slice(0, cut.lastIndexOf(" ")) : cut).replace(/[\s,.;:]+$/, "")}…`;
+  }
+  return { court, coupee: court !== plein };
+}

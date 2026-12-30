@@ -62,6 +62,7 @@ Entrée : `{ to, cc?, subject, inReplyTo, references?, threadId?, box?, reaction
 - Alias refusé (= talent@, boîte partagée, ou utilisé par un autre créateur) → `configured: false`.
 - Section désactivée : toute action autre que `list` → 403 `{ error: "section_desactivee" }`.
 - `list` accepte `fresh: true` (ignore le cache) ; liste incomplète → `partial: true`, jamais mise en cache.
+- `list` (2026-12-29) : `pageTokens` demande la suite (l'objet `{ adresses?, libelle? }` rendu par l'appel d'avant, 40 échanges par source) ; `q` cherche dans toute la boîte du créateur, texte des mails compris (25 par page, mots simples seulement : `motsCherches`). Réponse : `nextPageTokens` toujours présent (null = tout est lu) et `q` en écho d'une recherche. Sans eux, l'app sait qu'elle parle à une ancienne version : ni « Voir plus », ni recherche au-delà de la liste. Une recherche ne révèle jamais un brouillon, un message interne de l'agence ni le mail du soir.
 - Notes renvoyées avec `by_role` et `author_name`.
 
 ## Fonctions sans changement d'interface

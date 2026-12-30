@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Copy, FileText, Search, Image as ImageIcon } from "@/components/icons";
+import { Copy, FileDown, FileText, Search, Image as ImageIcon } from "@/components/icons";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { HelpTip } from "@/components/ui/help-tip";
@@ -20,14 +20,21 @@ import { putInvoicePrefill } from "@/lib/invoicePrefill";
 import { mergeRates, type RatesMerge } from "@/lib/mediakitRates";
 import { readKit, writeKitRates } from "@/lib/mediakitRatesDb";
 import { KitRatesDialog } from "@/components/kit-rates-dialog";
+import { FicheTarifsDialog } from "@/components/fiche-tarifs-dialog";
+import { NewMailDialog, type MailPrefill } from "@/components/mail-tools";
+import { TitreChamp } from "@/components/ui/titre-champ";
+import { cleMailFiche, mailFiche } from "@/lib/ficheTarifs";
+import { readSettings } from "@/lib/compta";
 
 /*
  * Onglet « Grille » de la page Tarifs : le prix Instagram de chaque créateur du roster et du
  * scouting, format par format, et les packs. Méthode : src/lib/prixGrille.ts.
  * Lecture seule : rien n'est écrit, aucun prix ne part vers une marque sans Marc.
+ * « Fiche PDF » (créateurs du roster) : la fiche de prix à envoyer à une marque, sans le
+ * plancher (components/fiche-tarifs-dialog.tsx, lib/ficheTarifs.ts).
  */
 
-const BLOCK = "rounded-[22px] bg-surface p-5";
+const BLOCK = "rounded-[24px] bg-surface p-5";
 const SMALL = "text-[11px] text-muted-foreground";
 const ORIGINE_LABEL: Record<ProfilPrix["origine"], string> = { roster: "Roster", scouting: "Scouting", sportifs: "Scouting sportif" };
 /** Au-delà, on demande d'affiner la recherche (la liste reste fluide). */
@@ -50,6 +57,11 @@ export function PricingGrille() {
   // « Mettre au kit » : lignes calculées → grille du media kit (créateur du roster).
   const [kitPlan, setKitPlan] = useState<{ id: string; nom: string; computed: ReturnType<typeof lignesKit>; merge: RatesMerge } | null>(null);
   const [kitBusy, setKitBusy] = useState(false);
+  // « Fiche PDF » : le profil dont la fenêtre est ouverte, puis le mail préparé avec le PDF joint.
+  const [fiche, setFiche] = useState<string | null>(null);
+  const [mail, setMail] = useState<(MailPrefill & { n: number }) | null>(null);
+  // Franchise de TVA de l'agence (Compta) : la fiche rappelle que la TVA ne s'applique pas.
+  const { data: franchise } = useAppState((st) => readSettings(st.comptaSettings).vatRegime !== "assujetti");
   // Options des devis : pourcentages du barème de l'agence (les mêmes que l'onglet Influence).
   const { data: rates } = useAppState((st) => (st.pricingRates as Record<string, unknown> | undefined) ?? {});
   const taux: Taux = useMemo(() => readTarifGrid(rates?.ttp), [rates]);
@@ -84,6 +96,7 @@ export function PricingGrille() {
   }, [source, recherche, vuesSaisies, origine, maintenant]);
 
   const sel = lignes.find((l) => l.p.cle === choisi) ?? null;
+  const ficheDe = fiche ? lignes.find((l) => l.p.cle === fiche) ?? null : null;
   const visibles = lignes.slice(0, MAX_LIGNES);
 
   const prepareKit = async (l: Ligne) => {
@@ -123,6 +136,7 @@ export function PricingGrille() {
       onCopier={(texte) => setACopier({ nom: l.p.nom, texte })}
       onDevis={(lines) => createQuote(l, lines)}
       onKit={l.p.origine === "roster" ? () => void prepareKit(l) : undefined}
+      onFiche={l.p.origine === "roster" && l.g ? () => setFiche(l.p.cle) : undefined}
       kitBusy={kitBusy}
     />
   );
@@ -219,6 +233,33 @@ export function PricingGrille() {
           onClose={() => setKitPlan(null)}
         />
       )}
+      {ficheDe?.g && (
+        <FicheTarifsDialog
+          key={ficheDe.p.cle}
+          profil={{ nom: ficheDe.p.nom, handle: ficheDe.p.compteIg ?? ficheDe.p.handle, photo: ficheDe.p.photo, abonnes: ficheDe.p.abonnes }}
+          g={ficheDe.g}
+          // Régime pas encore lu : la fiche dit seulement « hors taxes », jamais une mention à tort.
+          franchise={franchise === true}
+          onMail={(pdf, f) => {
+            const now = Date.now();
+            setFiche(null);
+            setMail({ key: cleMailFiche(ficheDe.p.cle, f.marque), to: "", ...mailFiche(f), attachments: [pdf], rev: now, n: now });
+          }}
+          onClose={() => setFiche(null)}
+        />
+      )}
+      {/* « Envoyer par mail » : rédacteur de mails de l'app, fiche PDF jointe. */}
+      <NewMailDialog
+        open={!!mail}
+        floating
+        expandKey={mail?.n}
+        defaultBox="partnerships"
+        prefill={mail}
+        onClose={() => setMail(null)}
+        // Le `mail` de ce rendu : l'envoi garde les fonctions du moment où il part. Une fiche
+        // refaite depuis (plus récente) reste devant.
+        onReopen={mail ? () => setMail((cur) => (cur && cur.key === mail.key && (cur.rev ?? 0) > (mail.rev ?? 0) ? { ...cur, n: Date.now() } : { ...mail, n: Date.now() })) : undefined}
+      />
       {aCopier && (
         <ConfirmDialog
           title="Prix validé par Marc ?"
@@ -236,6 +277,10 @@ export function PricingGrille() {
   );
 }
 
+/** Boutons du bas du panneau : côte à côte s'ils tiennent, sinon à la ligne, toujours pleine largeur. */
+const BOUTON_BAS =
+  "flex h-10 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-surface px-4 text-[13px] font-medium text-foreground ring-1 ring-border transition-colors hover:bg-rowhover disabled:opacity-50 max-md:h-11";
+
 const FORMATS_COMPO: { f: FormatCompo; label: string }[] = [
   { f: "reel", label: "Reels" },
   { f: "post", label: "Posts" },
@@ -244,7 +289,7 @@ const FORMATS_COMPO: { f: FormatCompo; label: string }[] = [
   { f: "ugc", label: "Contenus UGC" },
 ];
 
-function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, kitBusy }: {
+function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, onFiche, kitBusy }: {
   l: Ligne;
   taux: Taux;
   vues: string;
@@ -252,6 +297,8 @@ function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, kitBusy }: {
   onCopier: (texte: string) => void;
   onDevis: (lines: { label: string; unit: number }[]) => void;
   onKit?: () => void;
+  /** Créateur du roster avec un prix : sa fiche tarifs en PDF, pour une marque. */
+  onFiche?: () => void;
   kitBusy: boolean;
 }) {
   const { p, g } = l;
@@ -325,8 +372,8 @@ function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, kitBusy }: {
             <div className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-foreground">
               Devis sur mesure
               <HelpTip title="Devis sur mesure">
-                <p>Ajoute les contenus demandés par la marque avec + et −, ou pars d'un pack en le touchant.</p>
-                <p>Remise de volume : 2 contenus −15 %, 3 à 5 −20 %, 6 et plus −25 % (3 stories comptent pour un contenu, l'UGC n'est pas remisé). Les options suivent le barème de l'agence.</p>
+                <p>Ajoute les contenus avec + et −, ou touche un pack.</p>
+                <p>Remise : 2 contenus −15 %, 3 à 5 −20 %, 6 et plus −25 %. 3 stories comptent pour 1. Pas de remise sur l'UGC.</p>
               </HelpTip>
             </div>
             <div className="flex flex-col gap-1.5">
@@ -429,9 +476,9 @@ function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, kitBusy }: {
             </ul>
             <label className="mt-3 flex flex-col gap-1">
               <span className={cn(SMALL, "flex items-center gap-1")}>
-                Vues médianes d'un reel
+                <TitreChamp>Vues médianes d'un reel</TitreChamp>
                 <HelpTip title="Vues d'un reel">
-                  <p>À remplir avec une capture de ses statistiques Instagram (moins de 60 jours), surtout quand les likes sont masqués. Non enregistré.</p>
+                  <p>Recopie ses statistiques Instagram, surtout si ses likes sont cachés. Rien n'est enregistré.</p>
                 </HelpTip>
               </span>
               <input inputMode="numeric" value={vues} onChange={(e) => onVues(e.target.value)} placeholder={p.vues ? String(p.vues) : "Ex : 8 000"} className={T_INPUT} />
@@ -444,11 +491,11 @@ function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, kitBusy }: {
             </ul>
           )}
 
-          <div className={cn("grid gap-2", onKit ? "grid-cols-2" : "grid-cols-1")}>
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => onCopier(texteGrille(p.nom, g, packs, formatEuro))}
-              className="flex h-10 items-center justify-center gap-1.5 rounded-full bg-surface px-4 text-[13px] font-medium text-foreground ring-1 ring-border transition-colors hover:bg-rowhover max-md:h-11"
+              className={BOUTON_BAS}
             >
               <Copy className="h-4 w-4" /> Copier
             </button>
@@ -457,9 +504,14 @@ function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, kitBusy }: {
                 type="button"
                 disabled={kitBusy}
                 onClick={onKit}
-                className="flex h-10 items-center justify-center gap-1.5 rounded-full bg-surface px-4 text-[13px] font-medium text-foreground ring-1 ring-border transition-colors hover:bg-rowhover disabled:opacity-50 max-md:h-11"
+                className={BOUTON_BAS}
               >
                 <ImageIcon className="h-4 w-4" /> Mettre au kit
+              </button>
+            )}
+            {onFiche && (
+              <button type="button" onClick={onFiche} title="Sa fiche de prix en PDF, à envoyer à une marque (sans le plancher)" className={BOUTON_BAS}>
+                <FileDown className="h-4 w-4" /> Fiche PDF
               </button>
             )}
           </div>

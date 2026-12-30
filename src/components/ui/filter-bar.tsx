@@ -2,7 +2,8 @@ import { cn } from "@/lib/utils";
 import { Select, SelectTrigger, SelectContent, SelectItem } from "./select";
 import { Tabs } from "./animated-tabs";
 
-export type FilterOpt = { value: string; label: string };
+/** `dot` : classe de couleur d'une pastille devant le libellé (bg-ok, bg-wait…), comme sur les onglets classeur. */
+export type FilterOpt = { value: string; label: string; dot?: string };
 
 /**
  * Barre de filtres responsive : onglets segmentés sur desktop, sélecteur
@@ -49,7 +50,7 @@ export function FilterBar({
         wrap={!nowrap}
         value={value}
         onValueChange={onChange}
-        items={options.map((o) => ({ value: o.value, label: o.label }))}
+        items={options.map((o) => ({ value: o.value, label: o.label, dot: o.dot }))}
       />
     </>
   );
