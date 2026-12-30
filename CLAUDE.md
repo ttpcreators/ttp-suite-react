@@ -265,6 +265,9 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   un nombre déjà lisible dans la liste n'est pas répété en haut.
 - **Le thème Verre sur iPhone** est un verre dépoli posé sur une photo floue (`fond-soir.webp`, bloc
   `.app-iphone[data-theme="verre"]` de `index.css`) : tout texte y garde un contraste de 4,5.
+- **Le rapport du mois sur fond clair** (Marc, 30 déc. 2026 : « sur fond gris ou blanc, pas une photo ») : le
+  nom, le mois et la phrase se posent sur le fond gris de la page, l'argent dans `CarteTotal` avec la jauge en
+  petits traits. Ne plus poser une nouvelle carte sur une photo floue.
 - **Une phrase d'aide par page** (`src/lib/viewHints.ts`, `TAB_HINTS` côté créateur), en mots
   simples, derrière le « ? » à côté du titre (`PageFrame`), jamais affichée en permanence.
 - **Règles d'écriture de l'interface** (Marc, 2026-10-22), à respecter partout :
