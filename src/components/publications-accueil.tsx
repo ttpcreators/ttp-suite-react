@@ -61,7 +61,7 @@ function Barres() {
 
 /**
  * Une publication, en pastille allongée (Marc, 30/12/2026 : la forme du lecteur de musique de
- * l'iPhone, en verre gris) : l'image, combien de fois l'habituel, le nom et les vues, puis la flèche :
+ * l'iPhone, en verre clair) : l'image, combien de fois l'habituel, le nom et les vues, puis la flèche :
  * toucher ouvre la publication dans l'app du réseau.
  */
 function Carte({ p, seule }: { p: Publication; seule: boolean }) {

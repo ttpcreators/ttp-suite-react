@@ -126,7 +126,7 @@ function Rond({ n }: { n: number }) {
 }
 
 /**
- * Une demi-tuile de l'accueil, en verre gris (Marc, 30/12/2026) : le titre et son nombre, une phrase,
+ * Une demi-tuile de l'accueil, en verre clair (Marc, 30/12/2026) : le titre et son nombre, une phrase,
  * un dessin en bas à droite. Deux tuiles côte à côte laissent voir les reflets de la même photo :
  * `cote` dit laquelle des deux moitiés (`.tuile-verre`, index.css).
  */

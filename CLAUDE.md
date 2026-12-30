@@ -255,8 +255,8 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
 - **Verre liquide, jamais de noir sur du blanc** (Marc, 30 déc. 2026) : une carte mise en avant sur une
   page blanche est en verre liquide (`.verre-liquide`, posé sur la photo floue ; ses boutons et tuiles :
   `.vitre`), pas une carte noire. Sur l'accueil iPhone, les publications qui marchent
-  (`publications-accueil.tsx`) et les deux tuiles du bas sont en verre gris (`.tuile-verre`), sans la
-  couleur de la photo. Les pastilles de statut prennent `--pill-ok`, `--pill-wait` et
+  (`publications-accueil.tsx`) et les deux tuiles du bas sont en verre clair et transparent
+  (`.tuile-verre`) : presque pas de teinte, c'est le bord qui les dessine. Les pastilles de statut prennent `--pill-ok`, `--pill-wait` et
   `--pill-late` : un vert, un orange et un rouge vifs, de même force.
 - **Les placements sur iPhone** (Marc, 30 déc. 2026) : le premier bloc commence à la même hauteur sur
   chaque page ; une ligne de liste a un titre de 15 px sans gras et un détail de 13 px ; un avatar est un

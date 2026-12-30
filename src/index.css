@@ -1224,38 +1224,42 @@ body {
 }
 /*
  * Les tuiles de verre de l'accueil : « À valider », « Mails » et les publications qui marchent (Marc,
- * 30/12/2026 : « liquid glass, fond gris »). Un verre gris clair : la photo floue, sans sa couleur,
- * lui donne ses reflets, et le bord accroche la lumière. Clair : texte noir. Noir : le même, sombre.
- * Dans le thème Verre, c'est la photo de l'app qu'on voit au travers.
+ * 30/12/2026 : « liquid glass », puis « moins gris et plus transparent »). Un verre clair, presque
+ * sans teinte : on voit la page au travers, et c'est le bord qui le dessine (lumière en haut à gauche
+ * et en bas à droite, ombre fine à l'intérieur). La photo floue n'y laisse qu'un léger reflet, sans
+ * sa couleur. Dans le thème Verre, c'est la photo de l'app qu'on voit au travers.
  */
 .tuile-verre {
-  --muted-foreground: #43484e;
-  position: relative; isolation: isolate; overflow: hidden; color: var(--foreground); background-color: #d0d4d9;
-  box-shadow: 0 0 0 0.5px rgba(40, 48, 58, 0.1), 0 14px 26px -18px rgba(24, 30, 38, 0.5);
+  --muted-foreground: #55595f;
+  position: relative; isolation: isolate; overflow: hidden; color: var(--foreground); background-color: rgba(255, 255, 255, 0.34);
+  box-shadow: 0 0 0 0.5px rgba(40, 48, 58, 0.09), 0 10px 24px -14px rgba(24, 30, 38, 0.26);
 }
 .tuile-verre::before {
   content: ""; position: absolute; inset: -22px; z-index: -1;
   background: url("./assets/verre/fond-soir.webp") 22% 62% / 330% auto no-repeat;
-  filter: blur(16px) grayscale(1) contrast(0.5) brightness(1.5); opacity: 0.55;
+  filter: blur(16px) grayscale(1) contrast(0.8) brightness(1.5); opacity: 0.1;
 }
 .tuile-verre[data-cote="droite"]::before { background-position: 78% 62%; }
 .tuile-verre[data-cote="long"]::before { background-position: 50% 58%; background-size: 170% auto; }
 .tuile-verre[data-cote]::after { inset: 0 !important; } /* la zone de toucher des liens agrandit leur « ::after » : ici, c'est le bord du verre */
-/* L'épaisseur du verre : la lumière entre par le haut, le bord accroche. */
+/* L'épaisseur du verre : le bord accroche la lumière, et s'assombrit à peine juste après. */
 .tuile-verre::after {
   content: ""; position: absolute; inset: 0; z-index: 0; border-radius: inherit; pointer-events: none;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.1) 34%, rgba(255, 255, 255, 0) 62%, rgba(255, 255, 255, 0.28) 100%);
-  box-shadow: inset 1px 1.5px 0.5px rgba(255, 255, 255, 0.95), inset -1px -1px 0.5px rgba(255, 255, 255, 0.75), inset 0 0 12px rgba(255, 255, 255, 0.42), inset 0 -8px 14px -10px rgba(255, 255, 255, 0.8);
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0) 72%, rgba(255, 255, 255, 0.45) 100%);
+  box-shadow: inset 1.5px 1.5px 0.5px -0.5px #fff, inset -1.5px -1.5px 0.5px -0.5px #fff, inset 0 0 0 1px rgba(255, 255, 255, 0.55), inset 0 0 9px 1px rgba(70, 82, 98, 0.13), inset 0 -10px 16px -13px rgba(70, 82, 98, 0.22);
 }
-[data-theme="noir"] .tuile-verre { --muted-foreground: #c9ccd1; background-color: #2b2d30; box-shadow: none; }
-[data-theme="noir"] .tuile-verre::before { filter: blur(16px) grayscale(1) contrast(0.6) brightness(0.5); opacity: 0.8; }
+[data-theme="noir"] .tuile-verre { --muted-foreground: #b9bdc3; background-color: rgba(255, 255, 255, 0.07); box-shadow: none; }
+[data-theme="noir"] .tuile-verre::before { filter: blur(16px) grayscale(1) contrast(0.8) brightness(0.8); opacity: 0.14; }
 [data-theme="noir"] .tuile-verre::after {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.03) 40%, rgba(255, 255, 255, 0.07) 100%);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 1px 1.5px 0.5px rgba(255, 255, 255, 0.36), inset -1px -1px 0.5px rgba(255, 255, 255, 0.16);
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0) 32%, rgba(255, 255, 255, 0) 74%, rgba(255, 255, 255, 0.07) 100%);
+  box-shadow: inset 1.5px 1.5px 0.5px -0.5px rgba(255, 255, 255, 0.42), inset -1.5px -1.5px 0.5px -0.5px rgba(255, 255, 255, 0.26), inset 0 0 0 1px rgba(255, 255, 255, 0.09), inset 0 0 10px rgba(255, 255, 255, 0.05);
 }
-.app-iphone[data-theme="verre"] .tuile-verre { --muted-foreground: rgb(255 255 255 / 0.9); background-color: rgba(22, 25, 27, 0.34); }
+.app-iphone[data-theme="verre"] .tuile-verre { --muted-foreground: rgb(255 255 255 / 0.9); background-color: rgba(22, 25, 27, 0.2); }
 .app-iphone[data-theme="verre"] .tuile-verre::before { content: none; }
-.app-iphone[data-theme="verre"] .tuile-verre::after { background: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.02) 40%); box-shadow: none; }
+.app-iphone[data-theme="verre"] .tuile-verre::after {
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 34%, rgba(255, 255, 255, 0) 74%, rgba(255, 255, 255, 0.08) 100%);
+  box-shadow: inset 1.5px 1.5px 0.5px -0.5px rgba(255, 255, 255, 0.5), inset -1.5px -1.5px 0.5px -0.5px rgba(255, 255, 255, 0.3);
+}
 
 /*
  * Le verre liquide (Marc, 30/12/2026 : « j'aime pas le noir sur le blanc ») : une grande carte claire,
