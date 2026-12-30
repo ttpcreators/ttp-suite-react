@@ -24,6 +24,7 @@ import {
   alertesExclu, daysLeft, excluState, fromAppContract, phraseDouteuse, readContract, type Exclusivite, type ExcluState,
 } from "../../supabase/functions/_shared/exclusivites.ts";
 import { durationToMonths } from "@/lib/contractDuration";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 /**
  * EXCLUSIVITÉS : qui est engagé en exclusivité avec quelle marque, jusqu'à quand, contre
@@ -48,17 +49,14 @@ const CONCURRENTS_MONTRES = 12;
 
 const initiales = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((m) => m[0]?.toUpperCase() ?? "").join("") || "?";
 
-/** « Montant : Article 6 … » → libellé en avant, texte en gris (2 lignes, la suite au toucher). */
+/** « Montant : Article 6 … » → libellé en avant, texte en gris (2 lignes, puis « Voir plus »). */
 function PointCle({ texte }: { texte: string }) {
-  const [ouvert, setOuvert] = useState(false);
   const m = texte.match(/^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’ -]{1,22})\s?:\s?(.+)$/s);
   const [label, corps] = m ? [m[1].trim(), m[2].trim()] : [null, texte];
   return (
     <li>
-      <button type="button" onClick={() => setOuvert((v) => !v)} className="w-full text-left">
-        {label && <span className="block text-[13px] font-medium text-foreground">{label}</span>}
-        <span className={cn("block text-[13px] leading-snug text-muted-foreground", !ouvert && "line-clamp-2")}>{corps}</span>
-      </button>
+      {label && <span className="block text-[13px] font-medium text-foreground">{label}</span>}
+      <TexteRepliable lignes={2} className="text-[13px] leading-snug text-muted-foreground">{corps}</TexteRepliable>
     </li>
   );
 }

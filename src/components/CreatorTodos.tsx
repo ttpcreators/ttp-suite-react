@@ -32,6 +32,7 @@ import { agencyAwaits, appendPoint, latestPoint, parsePoints } from "@/lib/todoP
 import { clip45, ctDroits, ctGroups, ctKpis, ctLateDays, ctMatchFilter, ctPeutRetirer, ctPoint, ctPostpone, ctSorte, ctStatus, type CtFilter, type CtKpi, type CtPriority } from "@/lib/creatorTodos";
 import { pourToi } from "@/lib/todoVisibility";
 import { haptic } from "@/lib/haptics";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 /*
  * « À faire » de l'espace créateur, avec le design de la To-do agence (src/views/Todo.tsx) :
@@ -405,7 +406,7 @@ export function CreatorTodos(p: Props) {
             </div>
           </div>
 
-          {td.descr && <p className="-mt-2 whitespace-pre-wrap text-[14px] leading-relaxed text-muted-foreground">{td.descr}</p>}
+          {td.descr && <div className="-mt-2"><TexteRepliable className="text-[14px] leading-relaxed text-muted-foreground">{td.descr}</TexteRepliable></div>}
 
           {/* Où j'en suis : le dernier point ; un message de l'agence ressort en bleu. Tâche suivie
               par l'agence : « Où ça en est » (on ne lui demande pas où il en est d'un travail de l'agence). */}
@@ -591,7 +592,7 @@ export function CreatorTodos(p: Props) {
                           {[whoLabel(pt.who), pt.date].filter(Boolean).join(" · ")}
                         </span>
                       )}
-                      <span className="whitespace-pre-wrap text-[13px] leading-relaxed text-foreground [overflow-wrap:anywhere]">{pt.text}</span>
+                      <TexteRepliable className="text-[13px] leading-relaxed text-foreground">{pt.text}</TexteRepliable>
                     </li>
                   ))}
                 </ol>

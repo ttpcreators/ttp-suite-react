@@ -47,6 +47,7 @@ import { Tabs } from "@/components/ui/animated-tabs";
 import { TitreChamp } from "@/components/ui/titre-champ";
 import { useLocale, useT, type Vars } from "@/lib/i18n";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 type T = (fr: string, vars?: Vars) => string;
 
@@ -334,7 +335,7 @@ function Feed({ items, mode, creatorName }: { items: FeedItem[]; mode: Mode; cre
                 mine ? "self-end rounded-br-md" : "self-start rounded-bl-md",
               )}>
               {author && <p className="mb-0.5 text-[12px] font-semibold text-muted-foreground">{author}</p>}
-              <p className="whitespace-pre-wrap text-[13px] text-foreground [overflow-wrap:anywhere]">{n.body}</p>
+              <TexteRepliable lignes={6} className="text-[13px] text-foreground">{n.body}</TexteRepliable>
               <p className="mt-1 text-[12px] text-muted-foreground">
                 {fmtStamp(it.at, locale)}
                 {known && !asAgency && !byAgency && (n.agency_read_at ? ` · ${t("lu")}` : ` · ${t("envoyé")}`)}

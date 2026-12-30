@@ -39,6 +39,7 @@ import { PageHeaderRow } from "@/components/ui/page-header";
 import { ChiffresCles } from "@/components/accueil-blocs";
 import { LoadingRows } from "@/components/ui/loading";
 import { TitreChamp } from "@/components/ui/titre-champ";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 /**
  * Section « Agents » (Espace Agence, fondateurs) : les agents de TTP, créés et réglés
@@ -795,7 +796,7 @@ export function AgentView() {
             {!cockpitJour && (
               <div className="mb-2 text-[12px] text-amber">Pas encore de cockpit aujourd'hui, voici le dernier ({fmtDayAny(dernierCockpit.jour)}).</div>
             )}
-            <div className="whitespace-pre-wrap rounded-[16px] bg-background px-4 py-3 text-[14px] leading-relaxed text-foreground">{dernierCockpit.contenu}</div>
+            <div className="rounded-[16px] bg-background px-4 py-3"><TexteRepliable lignes={8} className="text-[14px] leading-relaxed text-foreground">{dernierCockpit.contenu}</TexteRepliable></div>
           </div>
         ) : (
           <Empty text="Rien pour l'instant." />

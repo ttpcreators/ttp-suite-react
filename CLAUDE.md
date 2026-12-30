@@ -298,7 +298,9 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   comprend sans la phrase, elle s'enlève.
 - **Des lignes à ouvrir plutôt qu'un mur de texte** (Marc, 30 déc. 2026) : dès qu'une page explique plusieurs
   choses, on lit les titres et le texte s'ouvre d'un toucher, un seul à la fois (`Accordeon`,
-  `src/components/ui/accordeon.tsx`).
+  `src/components/ui/accordeon.tsx`). Un seul long texte (note, description, bio) montre ses premières lignes
+  puis « Voir plus » : `TexteRepliable` (`src/components/ui/texte-repliable.tsx`), jamais un texte coupé sans
+  moyen de lire la suite.
 - **L'anglais** (Marc, 29 déc. 2026) : tout ce que voit un créateur ou une marque existe en anglais,
   page de connexion, réservation d'une visio (`/rdv/?l=en`), pages de vente et pages de retour
   comprises. Avant la connexion, la langue vient du dernier espace ouvert, sinon de l'appareil
@@ -336,6 +338,10 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
     versements, commissions) vit dans la ligne `__finance_state__`, réservée aux
     fondateurs : lue et écrite automatiquement par les mêmes fonctions (voir
     `docs/ARCHITECTURE.md`). Côté serveur, lire le blob avec `_shared/appState.ts`.
+- **Ne relire que ce qui a changé** (30 déc. 2026) : `src/lib/lectures.ts`, sous le client Supabase, ressert
+  une liste dont la table n'a pas bougé (compteurs de la fonction SQL `compteurs_tables`) et n'envoie que huit
+  lectures à la fois. Une page n'a rien à faire. Toute écriture fait tout oublier, une Edge Function aussi : en
+  ajouter une qui ne fait que lire à `SERVEUR_LECTURE`, une fonction SQL à `FONCTIONS_LECTURE`.
 - **Événements Agenda** : toute modification depuis l'app repasse par `src/lib/db.ts` (qui
   pose `sync_source = 'agence'` pour la synchro Google, puis la relance quelques secondes
   après : `synchroAgendaApresEcriture` de `src/lib/googleCalendar.ts`). Une écriture faite
@@ -502,6 +508,9 @@ Tous les PDF de l'app partagent UNE identité, celle des media kits du site (dir
 - Polices Instrument Serif et Sans dans `public/fonts/`.
 - Le rapport du mois (`src/lib/rapportPdf.ts`) suit la direction de la page de vente (bordeaux ou blanc,
   Bricolage Grotesque, coins droits : `docs/pages-de-vente.md`), pas « Éditorial » (Marc, 30 déc. 2026).
+- Le brief remis au créateur (`src/lib/briefCreateurPdf.ts`) suit la même charte que le rapport (`charteCss`) : la
+  date, ce qu'il fait face à ce qu'il évite, ce qu'il livre, le script. Jamais de budget. Celui de la marque
+  reste dans `src/views/Briefs.tsx`.
 - Impression via `printHtml` (`src/lib/printPdf.ts`), qui attend polices et images. Dans l'app
   iPhone, le même document devient un vrai PDF (`ios/App/App/TTPPdf.swift`). À l'écran, un document
   s'affiche avec `FeuilleA4` (`src/components/ui/feuille-a4.tsx`), jamais dans un iframe nu.

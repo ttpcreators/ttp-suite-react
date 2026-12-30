@@ -37,6 +37,7 @@ import { BrandTile, DetailRows, MasterList } from "@/components/brand-tile";
 import { firstNameOf, giftCounts } from "@/lib/gifting";
 import { LoadingBar, LoadingRows } from "@/components/ui/loading";
 import { TitreChamp } from "@/components/ui/titre-champ";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 type GView = "detail" | "cards" | "list";
 
@@ -490,7 +491,7 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
                   </div>
                 )}
 
-                {g.note && <p className="mt-2.5 text-[12px] leading-relaxed text-faint">{g.note}</p>}
+                {g.note && <TexteRepliable lignes={3} className="mt-2.5 text-[12px] leading-relaxed text-faint">{g.note}</TexteRepliable>}
 
                 <div className="mt-3 flex items-center justify-end gap-1 border-t border-border pt-2.5" onClick={(e) => e.stopPropagation()}>{actions(g)}</div>
               </article>
@@ -602,7 +603,7 @@ function GiftDetail({ g, onClose, onEdit }: { g: GiftRow; onClose: () => void; o
           {g.note && (
             <div className="mb-3">
               <div className="mb-1 text-[11px] font-medium text-muted-foreground">Note</div>
-              <p className="text-[13px] leading-relaxed text-muted-foreground">{g.note}</p>
+              <TexteRepliable className="text-[13px] leading-relaxed text-muted-foreground">{g.note}</TexteRepliable>
             </div>
           )}
         </div>
@@ -713,7 +714,7 @@ function GiftPanel({ g, photoUrl, onStatus, onEdit, onRemove, onLinked }: {
       {g.note && (
         <div>
           <div className="mb-1 text-[13px] font-medium text-muted-foreground"><TitreChamp>Note</TitreChamp></div>
-          <p className="text-[14px] leading-relaxed text-foreground">{g.note}</p>
+          <TexteRepliable className="text-[14px] leading-relaxed text-foreground">{g.note}</TexteRepliable>
         </div>
       )}
 

@@ -14,6 +14,7 @@ import { briefForCollab, conceptState, type BriefConcept } from "@/lib/briefConc
 import { loadBriefConcepts, reachConceptStep, validateConcept } from "@/lib/briefConceptDb";
 import { hasStats, platformLabel, POST_METRICS, type CollabPost } from "@/lib/collabPosts";
 import { loadCollabPosts } from "@/lib/collabPostsDb";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 /*
  * Fiche collab (agence) : ce que le créateur a fait depuis son espace.
@@ -108,7 +109,7 @@ export function CollabCreatorPanel({ collab, onStepReached }: { collab: Collab; 
                 <span className="text-[13px] text-muted-foreground">Concept{concept.concept_at ? ` du ${fmtDay(concept.concept_at)}` : ""}</span>
                 <StatusPill tone={cs === "valide" ? "ok" : "wait"} size="xs" className="ml-auto">{cs === "valide" ? "Validé" : "À valider"}</StatusPill>
               </div>
-              <p className="mt-2 whitespace-pre-wrap text-[14px] leading-relaxed text-foreground [overflow-wrap:anywhere]">{concept.concept}</p>
+              <TexteRepliable className="mt-2 text-[14px] leading-relaxed text-foreground">{concept.concept}</TexteRepliable>
               {concept.concept_link && (
                 <a href={concept.concept_link} target="_blank" rel="noreferrer" className="mt-1.5 flex w-fit max-w-full items-center gap-1.5 text-[13px] font-semibold text-primary hover:opacity-80">
                   <ExternalLink className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{concept.concept_link}</span>

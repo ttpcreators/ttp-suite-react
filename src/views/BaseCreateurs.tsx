@@ -23,6 +23,7 @@ import { TextField } from "@/components/ui/form";
 import { Fenetre } from "@/components/nouvelles";
 import { hasardSlug, moisCourant, moisDecale, moisLabel } from "../../supabase/functions/_shared/disposDuMois.ts";
 import { genererDisposDuMois } from "../../supabase/functions/_shared/disposDuMoisDb.ts";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 /**
  * La « Base créateurs » de TTP, façon Kolsquare : tous les comptes Instagram que l'agence a
@@ -515,7 +516,7 @@ function CreatorDetail({ c, onMeta, onScouting, onRetirer, onRemettre }: Paramet
   return (
     <div className="grid gap-4 border-t border-border bg-background/40 px-4 py-4 sm:grid-cols-[1fr_260px]">
       <div className="flex min-w-0 flex-col gap-3 text-[13px]">
-        {d.bio && <p className="whitespace-pre-line text-foreground">{d.bio}</p>}
+        {d.bio && <TexteRepliable className="text-foreground">{d.bio}</TexteRepliable>}
         <dl className="grid grid-cols-[120px_1fr] gap-x-3 gap-y-1 text-[12px]">
           <dt className="text-muted-foreground"><TitreChamp lecture>Abonnés</TitreChamp></dt>
           <dd className="tabular-nums text-foreground">

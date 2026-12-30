@@ -29,6 +29,7 @@ import { TitreChamp } from "@/components/ui/titre-champ";
 import { Accordeon } from "@/components/ui/accordeon";
 import { HelpTip } from "@/components/ui/help-tip";
 import { useIsPhone } from "@/lib/iosUi";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 const LBL = "mb-1 block text-[12px] font-medium text-muted-foreground";
 
@@ -219,7 +220,7 @@ export function EditorialProfileCard({ name }: { name: string }) {
             )}
             {cur.objectifs90 && (
               <Ligne label="Objectifs 90 jours">
-                <p className="whitespace-pre-wrap">{cur.objectifs90}</p>
+                <TexteRepliable>{cur.objectifs90}</TexteRepliable>
               </Ligne>
             )}
             {recoTotal > 0 && (
@@ -516,7 +517,7 @@ export function MonthlyTracking({ name }: { name: string }) {
                     ))}
                   </dl>
                 )}
-                {m.faits && <p className="mt-3.5 whitespace-pre-wrap text-[14px] leading-relaxed text-foreground">{m.faits}</p>}
+                {m.faits && <TexteRepliable className="mt-3.5 text-[14px] leading-relaxed text-foreground">{m.faits}</TexteRepliable>}
                 {m.derive && m.deriveNote && (
                   <div className="mt-3 flex items-start gap-2 rounded-[12px] bg-wait-soft px-3 py-2.5 text-[13px] leading-relaxed text-wait">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> <span>{m.deriveNote}</span>
@@ -711,11 +712,11 @@ export function JournalCard({ name }: { name: string }) {
                     <span className="text-[13px] tabular-nums text-muted-foreground">{frDMY(e.date)}</span>
                     {e.prochainPoint && <span className="ml-auto text-[12px] text-muted-foreground">Prochain point : <span className="font-medium tabular-nums text-foreground">{frDMY(e.prochainPoint)}</span></span>}
                   </div>
-                  {e.resume && <p className="whitespace-pre-wrap text-[14px] leading-relaxed text-foreground">{e.resume}</p>}
+                  {e.resume && <TexteRepliable className="text-[14px] leading-relaxed text-foreground">{e.resume}</TexteRepliable>}
                   {(e.decisions || e.actions) && (
                     <div className="mt-3 grid grid-cols-1 gap-x-5 gap-y-3 @md:grid-cols-2">
-                      {e.decisions && <div className="min-w-0"><div className={LBL}>Décisions</div><p className="whitespace-pre-wrap text-[13px] leading-relaxed text-foreground">{e.decisions}</p></div>}
-                      {e.actions && <div className="min-w-0"><div className={LBL}>Actions à suivre</div><p className="whitespace-pre-wrap text-[13px] leading-relaxed text-foreground">{e.actions}</p></div>}
+                      {e.decisions && <div className="min-w-0"><div className={LBL}>Décisions</div><TexteRepliable className="text-[13px] leading-relaxed text-foreground">{e.decisions}</TexteRepliable></div>}
+                      {e.actions && <div className="min-w-0"><div className={LBL}>Actions à suivre</div><TexteRepliable className="text-[13px] leading-relaxed text-foreground">{e.actions}</TexteRepliable></div>}
                     </div>
                   )}
                 </div>
@@ -1030,7 +1031,7 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
           {rm.objectifs90 && (
             <div className="px-1">
               <p className="text-[13px] leading-[1.35] text-muted-foreground">{t("Objectifs 90 jours")}</p>
-              <p className="mt-1 whitespace-pre-wrap text-[17px] font-medium leading-snug text-foreground">{rm.objectifs90}</p>
+              <TexteRepliable className="mt-1 text-[17px] font-medium leading-snug text-foreground">{rm.objectifs90}</TexteRepliable>
             </div>
           )}
           {recoTot > 0 && (
@@ -1105,7 +1106,7 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
                 <div className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
                   <Flag className="h-3.5 w-3.5" /> {t("Objectifs 90 jours")}
                 </div>
-                <p className="whitespace-pre-wrap text-[14px] font-medium leading-relaxed text-foreground">{rm.objectifs90}</p>
+                <TexteRepliable className="text-[14px] font-medium leading-relaxed text-foreground">{rm.objectifs90}</TexteRepliable>
               </div>
             )}
 
@@ -1207,7 +1208,7 @@ function BentoField({ icon: Icon, label, children }: { icon: LucideIcon; label: 
       <div className="mb-1.5 flex items-center gap-1.5 text-[12px] text-muted-foreground">
         <Icon className="h-3.5 w-3.5" /> {label}
       </div>
-      <p className="whitespace-pre-wrap text-[15px] font-medium leading-snug text-foreground">{children}</p>
+      <TexteRepliable className="text-[15px] font-medium leading-snug text-foreground">{children}</TexteRepliable>
     </div>
   );
 }

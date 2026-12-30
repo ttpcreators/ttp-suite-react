@@ -33,7 +33,8 @@ const POLL_MS = 20000;
 // coup sur coup → sans garde, chaque vue re-fetchait DEUX fois. On ignore tout tick
 // qui suit le précédent de moins de MIN_GAP_MS (le poll de 20 s n'est pas affecté).
 const MIN_GAP_MS = 5000;
-let lastFire = 0;
+/** L'ouverture vient de tout lire : elle compte pour un tick. */
+let lastFire = Date.now();
 /** Sans geste depuis IDLE_MS, l'app est « au repos » : plus de poll. */
 export const IDLE_MS = 2 * 60_000;
 let lastActivity = Date.now();
@@ -51,7 +52,7 @@ export function appInUse(): boolean {
 
 /** Un tick complet au moins chaque minute, même si la base n'a pas bougé. */
 const PLEIN_MS = 60_000;
-/** La base a-t-elle bougé, et comment tout relire (branché par src/lib/supabase.ts). */
+/** La base a-t-elle bougé, et comment tout relire (branché par src/main.tsx). */
 let base: { duNouveau: () => Promise<boolean>; oublier: () => void } | null = null;
 export function brancherNouveau(b: typeof base): void {
   base = b;

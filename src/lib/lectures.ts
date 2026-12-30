@@ -110,6 +110,7 @@ export function creerLectures(b: { envoyer: typeof fetch; compteurs: () => Promi
       .then((c) => {
         demande = null;
         derniers = c;
+        annonces ??= c; // l'ouverture vient de tout lire : « du nouveau » se compte à partir d'ici
         vusA = heure();
         if (!c) pause = heure() + PAUSE_MS;
         return c;

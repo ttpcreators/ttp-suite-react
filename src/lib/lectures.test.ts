@@ -150,9 +150,7 @@ describe("duNouveau", () => {
     const b = banc();
     await b.lire();
     await b.l.fetch(`${U}nav_seen?select=page`);
-    expect(await b.l.duNouveau()).toBe(true);
-    b.avancer(20_000);
-    expect(await b.l.duNouveau()).toBe(false);
+    expect(await b.l.duNouveau()).toBe(false); // l'ouverture vient de tout lire
     b.ailleurs("public.nav_seen");
     b.ailleurs("public.briefs"); // jamais lue par cet écran
     b.avancer(20_000);
