@@ -85,8 +85,7 @@ NOTES
   Anthropic is named in the privacy policy.
 - No purchases, no ads, no tracking. Amounts shown are the agency's own invoices and payouts for
   services performed outside the app.
-- Google, Instagram, TikTok and YouTube connections are optional and are used only to show the
-  person's own data.
+- Google and TikTok connections are optional and are used only to show the person's own data.
 ```
 
 ## Confidentialité (réponses à donner)

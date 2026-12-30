@@ -1,5 +1,11 @@
 # Connexion Instagram des créateurs : parcours, échecs et réglages Meta
 
+> **Retirée de l'app le 30 décembre 2026 (Marc).** Un créateur ne connecte plus son Instagram : ses stats
+> viennent des captures qu'il envoie (« Envoyer mes stats »), qu'Alfred lit pour remplir son media kit.
+> Interrupteur : `FEATURES.connect.instagram` (`src/lib/features.ts`), à `false`. Le code, les fonctions et
+> l'accord de Meta restent en place : `true` remet tout. Un compte déjà relié continue de se remplir et garde
+> « Déconnecter ». Ce document sert si on la remet un jour, ou si Marc demande un lien pour une personne.
+
 Pour qui : Marc (réglages Meta) et toute session qui reprend « Connecter mon Instagram ».
 Complète [`meta-app-review.md`](meta-app-review.md) (historique, textes anglais de l'examen) :
 ici, le parcours tel qu'il est dans le code, chaque cause d'échec relevée, et la checklist du

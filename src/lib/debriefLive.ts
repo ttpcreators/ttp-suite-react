@@ -121,7 +121,7 @@ export function missingOf(x: {
   budget: string;
   deliverables?: string | null;
   creator?: string | null;
-  /** Posts relevés par la synchro Instagram sans leurs vues (compte du créateur pas connecté). */
+  /** Posts relevés par la synchro Instagram sans leurs vues (Meta ne les donne que pour un compte relié). */
   igWithoutViews?: number;
 }): Missing[] {
   const out: Missing[] = [];
@@ -132,7 +132,7 @@ export function missingOf(x: {
     out.push({
       key: "views",
       label: "Vues",
-      hint: x.igWithoutViews ? `Compte Instagram de ${who} pas connecté : demande ses captures à 7 jours` : `Demande les captures à 7 jours à ${who}`,
+      hint: x.igWithoutViews ? `Instagram ne donne pas les vues : demande les captures à 7 jours à ${who}` : `Demande les captures à 7 jours à ${who}`,
     });
   }
   const b = parseAmountStrict(x.budget);
