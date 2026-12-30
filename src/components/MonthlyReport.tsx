@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Check, ChevronLeft, ChevronRight, Download } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { cn, initials, titleCase } from "@/lib/utils";
@@ -9,7 +9,7 @@ import { printHtml } from "@/lib/printPdf";
 import { rapportPdf } from "@/lib/rapportPdf";
 import { buildMonthlyReport, currentMonth, monthLabel, phraseDuMois, shiftMonth, type MonthlyReport as Report, type PlatformStat, type ReportData } from "@/lib/monthlyReport";
 import { useLang, useT, type Lang } from "@/lib/i18n";
-import { AnneauLueur } from "@/components/ui/anneau-lueur";
+import { JaugeObjectif } from "@/components/jauge-objectif";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingRows } from "@/components/ui/loading";
@@ -26,7 +26,7 @@ import { StatusPill } from "@/components/ui/status-pill";
  */
 const cap = (s: string) => s.charAt(0).toLocaleUpperCase("fr") + s.slice(1);
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${fmtCompact(Math.abs(n))}`;
-const CARTE = "rounded-[24px] bg-surface p-4 md:border md:border-border md:p-5 md:shadow-card";
+const CARTE = "rounded-[24px] bg-surface px-5 py-4 md:border md:border-border md:py-5 md:shadow-card";
 
 function Partie({ titre, children }: { titre: string; children: ReactNode }) {
   return (
@@ -54,32 +54,23 @@ function Marque({ nom, detail, premiere, children }: { nom: string; detail?: str
 }
 
 /**
- * La couverture, en verre liquide sur la photo du créateur (`.verre-liquide`, index.css) : le mois et
- * ses flèches, sa part, et l'anneau qui se referme à mesure que l'argent rentre. Un mois sans facture montre à la place ce qui s'y est passé : jamais une carte vide.
+ * Le haut du rapport, posé sur le fond de la page (Marc, 30 déc. 2026 : « sur fond gris ou blanc, mais pas une
+ * photo ») : à qui il est, le mois et ses flèches, puis ce qui s'y est passé, en plus grand quand il n'y a pas d'argent à montrer.
  */
-function Couverture({ r, nom, photo, argent, mois, lang, onMois, onPdf, children }: {
-  r: Report | null; nom: string; photo?: string | null; argent: boolean; mois: string; lang: Lang;
-  onMois: (m: string) => void; onPdf: () => void; children?: ReactNode;
+function EnTete({ r, nom, photo, grand, mois, lang, onMois, onPdf }: {
+  r: Report | null; nom: string; photo?: string | null; grand: boolean; mois: string; lang: Lang; onMois: (m: string) => void; onPdf: () => void;
 }) {
   const t = useT();
   const [nomMois, an] = monthLabel(mois, lang).split(" ");
-  const e = r?.earnings;
-  const part = e && e.share > 0 ? e.cashed / e.share : 0;
-  const montre = !!e && argent && (e.share > 0 || e.paidOut > 0);
-  const [noir, gris] = r && !r.empty ? phraseDuMois(r, t) : ["", ""];
-  const lignes = !e ? [] : [
-    e.cashed ? { l: t("Encaissé"), v: e.cashed } : null,
-    e.pending ? { l: t("En attente"), v: e.pending } : null,
-    e.paidOut ? { l: t("Versé ce mois"), v: e.paidOut } : null,
-  ].filter((x): x is { l: string; v: number } => !!x);
-  const fleche = "grid h-11 w-11 place-items-center vitre rounded-full text-foreground transition-opacity active:opacity-60 disabled:opacity-35";
+  const [noir, gris] = !r ? ["", ""] : r.empty ? ["", t("Rien d'enregistré pour {month}.", { month: r.label })] : phraseDuMois(r, t);
+  const fleche = "grid h-11 w-11 place-items-center rounded-full bg-surface text-foreground transition-opacity active:opacity-60 disabled:opacity-40 md:border md:border-border";
   return (
-    <section className="verre-liquide rounded-[28px] p-4 md:p-5" style={photo ? { "--photo": `url("${photo.replace(/["\\\n]/g, encodeURIComponent)}")` } as CSSProperties : undefined}>
+    <header className="px-1 pb-1.5 md:px-0">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <CreatorAvatar name={nom} photoUrl={photo} className="vitre h-11 w-11 shrink-0 rounded-[14px] text-[14px] text-foreground!" />
+          <CreatorAvatar name={nom} photoUrl={photo} className="h-11 w-11 shrink-0 rounded-[14px] bg-surface text-[14px]" />
           <div className="min-w-0">
-            <p className="truncate text-[17px] font-medium leading-tight tracking-[-0.01em]">{nom}</p>
+            <p className="truncate text-[17px] font-medium leading-tight tracking-[-0.01em] text-foreground">{nom}</p>
             <p className="mt-0.5 truncate text-[13px] text-muted-foreground">{t("Rapport mensuel")}</p>
           </div>
         </div>
@@ -88,42 +79,42 @@ function Couverture({ r, nom, photo, argent, mois, lang, onMois, onPdf, children
           <Download className="h-4 w-4" /> PDF
         </button>
       </div>
-      <div className="mt-9 flex items-end justify-between gap-3">
-        <p aria-live="polite" className="min-w-0 text-[46px] font-medium leading-[0.96] tracking-[-0.045em] @sm:text-[54px]">{cap(nomMois)}<span className="block text-muted-foreground">{an}</span></p>
+      <div className="mt-6 flex items-center justify-between gap-3">
+        <p aria-live="polite" className="min-w-0 truncate text-[30px] font-medium leading-[1.15] tracking-[-0.035em] text-foreground">{cap(nomMois)} <span className="text-muted-foreground">{an}</span></p>
         <div className="flex shrink-0 gap-2">
           <button type="button" data-haptic="nav" aria-label={t("Mois précédent")} onClick={() => onMois(shiftMonth(mois, -1))} className={fleche}><ChevronLeft className="h-4 w-4" /></button>
           <button type="button" data-haptic="nav" aria-label={t("Mois suivant")} disabled={mois >= currentMonth()} onClick={() => onMois(shiftMonth(mois, 1))} className={fleche}><ChevronRight className="h-4 w-4" /></button>
         </div>
       </div>
-      {montre && (
-        <>
-          <div className="vitre mt-6 flex items-center justify-between gap-4 rounded-[22px] p-4">
-            <div className="min-w-0">
-              <p className="text-[13px] text-muted-foreground">{t("Ta part, après commission")}</p>
-              <p className="mt-1.5 truncate text-[40px] font-medium leading-none tracking-[-0.04em] tabular-nums">{formatEuro(e.share)}</p>
-              {e.billed > 0 && <p className="mt-2 text-[13px] leading-snug text-muted-foreground">{t("sur {amount} facturés · commission {rate} %", { amount: formatEuro(e.billed), rate: e.rate })}</p>}
-            </div>
-            {e.share > 0 && (
-              <AnneauLueur ton={part >= 1 ? "ok" : "encours"} etat={part >= 1 ? "ferme" : part} taille={80} trait={3.4}>
-                {part >= 1 ? <Check className="h-7 w-7 text-foreground" /> : <span className="text-[17px] font-medium tabular-nums leading-none text-foreground">{Math.round(part * 100)} %</span>}
-              </AnneauLueur>
-            )}
-          </div>
-          {lignes.length > 0 && (
-            <dl className="mt-2 flex gap-2">
-              {lignes.map((x) => (
-                <div key={x.l} className="min-w-0 flex-1 vitre rounded-[18px] px-3 py-2.5">
-                  <dt className="truncate text-[12px] text-muted-foreground">{x.l}</dt>
-                  <dd className="mt-0.5 truncate text-[17px] font-medium tabular-nums tracking-[-0.02em]">{formatEuro(x.v)}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </>
+      {(noir || gris) && (
+        <p className={cn("mt-2 text-balance text-foreground", grand ? "text-[24px] font-medium leading-[1.18] tracking-[-0.025em]" : "text-[15px] leading-snug")}>
+          {noir}{gris && <span className="text-muted-foreground"> {gris}</span>}
+        </p>
       )}
-      {noir && <p className={cn("text-balance px-1 font-medium", montre ? "mb-1 mt-4 text-[17px] leading-snug tracking-[-0.01em]" : "mb-1 mt-7 text-[24px] leading-[1.18] tracking-[-0.025em]")}>{noir}{gris && <span className="text-muted-foreground"> {gris}</span>}</p>}
-      {children}
-    </section>
+    </header>
+  );
+}
+
+/** Sa part du mois : ce qui est encaissé en traits vifs, ce qui est attendu en traits pâles. Un mois où il a seulement été payé montre ce versement. */
+function SaPart({ e }: { e: Report["earnings"] }) {
+  const t = useT();
+  const cadre = "md:border md:border-border md:py-5 md:shadow-card";
+  if (!e.share) return <CarteTotal label={t("Versé ce mois")} valeur={formatEuro(e.paidOut)} className={cadre} />;
+  const blocs = [
+    { label: t("Encaissé"), n: e.cashed },
+    { label: t("En attente"), n: e.pending },
+    { label: t("Versé ce mois"), n: e.paidOut },
+  ].filter((b) => b.n > 0).map((b) => ({ label: b.label, valeur: formatEuro(b.n) }));
+  // Un seul bloc redirait le montant du dessus : une pastille au bout de la jauge dit s'il est encaissé ou attendu.
+  const seul = blocs.length === 1;
+  return (
+    <CarteTotal label={t("Ta part, après commission")} valeur={formatEuro(e.share)} blocs={seul ? [] : blocs} className={cadre}
+      note={e.billed > 0 ? t("sur {amount} facturés · commission {rate} %", { amount: formatEuro(e.billed), rate: e.rate }) : undefined}>
+      <div className="mt-4 flex items-center gap-3 px-1">
+        <JaugeObjectif signe={e.cashed} cible={e.share} haut={28} attendu className="min-w-0 flex-1" />
+        {seul && <StatusPill tone={e.cashed > 0 ? "ok" : "wait"}>{e.cashed > 0 ? t("Encaissé") : t("En attente")}</StatusPill>}
+      </div>
+    </CarteTotal>
   );
 }
 
@@ -225,20 +216,19 @@ export function MonthlyReport({ name, photo = null, agencyView = false }: { name
   const r = useMemo(() => (data ? buildMonthlyReport(data, month, new Date(), lang) : null), [data, month, lang]);
   const argent = data?.money !== false;
   const nom = titleCase(data?.creator.name || name);
+  const montre = !!r && argent && (r.earnings.share > 0 || r.earnings.paidOut > 0);
 
   return (
     <section className={cn("@container flex flex-col gap-3", !agencyView && "md:pt-4")}>
       {/* Côté créateur, le titre de la page suffit ; dans la feuille du téléphone, celui de la feuille. */}
       {agencyView && (
-        <div className="max-md:hidden">
+        <div className="mb-4 max-md:hidden">
           <h2 className="text-[17px] font-medium leading-tight text-foreground">{t("Rapport du mois")}</h2>
           <p className="mt-0.5 text-[13px] text-muted-foreground">{t("Ce que {name} voit dans son espace", { name: titleCase(name) })}</p>
         </div>
       )}
-      <Couverture r={r} nom={nom} photo={photo} argent={argent} mois={month} lang={lang} onMois={setMonth}
-        onPdf={() => r && printHtml(rapportPdf(r, nom, t, lang, { argent, photo: image }))}>
-        {r?.empty && <p className="mb-1 mt-7 px-1 text-[17px] text-muted-foreground">{t("Rien d'enregistré pour {month}.", { month: r.label })}</p>}
-      </Couverture>
+      <EnTete r={r} nom={nom} photo={photo} grand={!!r && !r.empty && !montre} mois={month} lang={lang} onMois={setMonth}
+        onPdf={() => r && printHtml(rapportPdf(r, nom, t, lang, { argent, photo: image }))} />
       {err ? (
         <div className={CARTE}><EmptyState bare title={t("Le rapport n'a pas pu être chargé")} action={{ label: t("Réessayer"), onClick: () => setRetry((n) => n + 1) }} /></div>
       ) : !r ? (
@@ -246,6 +236,7 @@ export function MonthlyReport({ name, photo = null, agencyView = false }: { name
       ) : r.empty ? null : (
         /* Deux colonnes qui se remplissent l'une après l'autre : pas de trou sous une carte courte. */
         <div className="flex flex-col gap-3 @2xl:block @2xl:columns-2 @2xl:gap-3 @2xl:*:mb-3 @2xl:*:break-inside-avoid">
+          {montre && <SaPart e={r.earnings} />}
           {argent && r.annee.filter((x) => x.share > 0).length > 1 && <Annee r={r} lang={lang} onMois={setMonth} />}
           {argent && r.invoices.length > 0 && (
             <Partie titre={t("Tes factures")}>

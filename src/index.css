@@ -1478,6 +1478,18 @@ textarea[rows="1"]::placeholder {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Jauge de l'objectif (src/components/jauge-objectif.tsx) : chaque trait grandit et s'allume à son tour. */
+.trait-jauge {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scaleY(0.3);
+  opacity: 0;
+  transition: opacity 0.28s ease-out, transform 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+.trait-jauge[data-allume="true"] {
+  transform: none;
+  opacity: 1;
+}
 /* Bandeau « Hors connexion » affiché (offline-banner.tsx) : les messages se posent au-dessus. */
 @media (max-width: 767px) {
   body:has(.bandeau-reseau) .ios-toasts {
@@ -1543,18 +1555,6 @@ textarea[rows="1"]::placeholder {
     font-size: clamp(20px, calc((100vw - 8rem - var(--barre-droite, 0px)) / (var(--lettres, 10) * 0.54)), var(--t-page));
   }
   /* La phrase du haut (accueil, collabs, fiche marque) : une taille sous le grand titre. */
-  /* Jauge de l'objectif (src/components/jauge-objectif.tsx) : chaque trait grandit et s'allume à son tour. */
-  .trait-jauge {
-    transform-box: fill-box;
-    transform-origin: center;
-    transform: scaleY(0.3);
-    opacity: 0;
-    transition: opacity 0.28s ease-out, transform 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.15);
-  }
-  .trait-jauge[data-allume="true"] {
-    transform: none;
-    opacity: 1;
-  }
   .ios-ui .page-phrase {
     font-size: 22px;
     line-height: 1.25;
