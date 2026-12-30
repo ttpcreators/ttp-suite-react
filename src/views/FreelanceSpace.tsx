@@ -9,6 +9,7 @@ import { SidebarBrand, SidebarLogo, SidebarNav, SidebarUser, sbRailCls, sbRailSh
 import { IosBackButton, IosGroup, IosNavBar, IosRow, IosTabBar } from "@/components/mobile/ios-shell";
 import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { PageFrame } from "@/components/ui/page-header";
+import { PastilleMiseAJour } from "@/components/pastille-maj";
 import { MesTaches, sousTitre, type TacheCarte } from "@/components/mes-taches";
 import { StatusPill } from "@/components/ui/status-pill";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
@@ -633,6 +634,7 @@ export function FreelanceSpace({ dark, onToggleTheme, onLogout }: { dark: boolea
                   <ArrowLeft className="h-4 w-4" /> Mes créateurs
                 </button>
               )}
+              {page === "accueil" && !fiche && <PastilleMiseAJour />}
               <PageFrame title={titre} hint={fiche || page === "plus" ? undefined : FL_AIDES[page]} hideHead={!!fiche}>
                 {contenu()}
               </PageFrame>

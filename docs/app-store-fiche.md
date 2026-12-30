@@ -119,9 +119,13 @@ des visuels » :
 
 ## Envoyer une version
 
-1. Augmenter `CURRENT_PROJECT_VERSION`, puis `VITE_NOTIFS_IPHONE=1 npx vite build` et `npx cap sync ios`.
+1. Augmenter `CURRENT_PROJECT_VERSION` (et `MARKETING_VERSION` si la version d'avant est déjà sortie),
+   puis `VITE_NOTIFS_IPHONE=1 npx vite build` et `npx cap sync ios`.
 2. Faire l'archive (`xcodebuild archive`, équipe donnée en ligne de commande, jamais dans le dépôt).
 3. L'ouvrir dans Xcode, fenêtre Organizer : « Distribute App », « App Store Connect ». L'envoi en ligne de
    commande (`-exportArchive`, destination `upload`) échoue avec ce compte (« providerId »).
 4. Attendre la fin du traitement (TestFlight), choisir le build sur la page de la version, puis
    « Ajouter pour vérification ».
+5. Une fois la version **sortie** dans l'App Store, jamais avant : écrire son numéro dans
+   `public/app-iphone.json`, par une PR. La pastille « Mettre à jour » apparaît alors, en haut de
+   l'accueil, chez ceux qui ont encore l'ancienne.

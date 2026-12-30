@@ -1,4 +1,5 @@
 import Capacitor
+import StoreKit
 import UIKit
 import UniformTypeIdentifiers
 import UserNotifications
@@ -31,6 +32,8 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "agenda", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "raccourcis", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "symboles", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "version", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "ouvrirAppStore", returnType: CAPPluginReturnPromise),
     ]
     private var barreMenu: TTPBarre?
 
@@ -336,6 +339,27 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
         let raison = (n.object as? Error)?.localizedDescription ?? "refus"
         demandesJeton.forEach { $0.reject(raison) }
         demandesJeton = []
+    }
+
+    /// Le numéro installé, comparé à celui de la dernière version publiée. « essai » : posée par câble.
+    @objc func version(_ call: CAPPluginCall) {
+        call.resolve([
+            "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
+            "essai": Bundle.main.bundleIdentifier?.hasSuffix(".test") ?? false,
+        ])
+    }
+
+    /// Ouvre la page de TTP Suite dans l'App Store. L'app n'est pas répertoriée : son lien reste privé,
+    /// donc écrit nulle part ici (le dépôt est public). Son numéro vient du reçu remis par Apple.
+    @objc func ouvrirAppStore(_ call: CAPPluginCall) {
+        Task { @MainActor in
+            var adresse = "itms-apps://apps.apple.com"
+            if case .verified(let recu)? = try? await AppTransaction.shared, let id = recu.appID, id > 0 {
+                adresse += "/app/id\(id)"
+            }
+            guard let url = URL(string: adresse) else { return call.resolve(["ouvert": false]) }
+            call.resolve(["ouvert": await UIApplication.shared.open(url)])
+        }
     }
 
     @objc func pastille(_ call: CAPPluginCall) {

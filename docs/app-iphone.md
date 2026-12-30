@@ -14,6 +14,12 @@ Le site et l'app installée depuis Safari ou Android ne changent pas.
   est faux et rien ne change.
 - Pas de service worker dans l'app (iOS ne le permet pas à cette adresse) : aucun conflit de cache.
   `version.json` est embarqué lui aussi, donc `appUpdate.ts` ne recharge jamais l'app pour rien.
+- **Pastille « Mettre à jour »** (Marc, 30 décembre 2026), en haut de l'accueil, dans l'app seulement :
+  l'app lit en ligne `public/app-iphone.json` (le numéro de la dernière version sortie dans l'App
+  Store) et le compare au sien (`src/lib/miseAJour.ts`, `useMiseAJour.ts`,
+  `src/components/pastille-maj.tsx`). Le bouton ouvre l'App Store, le « i » dit comment faire. Rien
+  pendant une démonstration ni dans une version d'essai. Le lien de l'app n'est écrit nulle part :
+  il est privé, et `TTPNatif.ouvrirAppStore` retrouve son numéro dans le reçu remis par Apple.
 - Liens externes, mail, téléphone, WhatsApp : confiés à iOS. Accords Google, Instagram, TikTok,
   YouTube : fenêtre Safari par-dessus l'app, qui se recharge quand on la ferme.
 
