@@ -1,4 +1,5 @@
 import { EmptyState } from "@/components/ui/empty-state";
+import { useAssistant } from "@/lib/useAssistant";
 import { SesNouvelles } from "@/components/nouvelles";
 import { estMiseEnPageIphone, origineWeb } from "@/lib/appNative";
 import { useStickyState } from "@/lib/useStickyState";
@@ -316,6 +317,7 @@ export function CreatorDetail({
   // « dossier » sur ordinateur, sélecteur collé sous la barre de titre sur téléphone.
   // Section choisie gardée sur l'appareil, la même pour les deux affichages.
   const iosPhone = useIosPhone();
+  const assistant = useAssistant();
   const [phoneSeg, setPhoneSeg] = useStickyState("fiche-createur:section", ["suivi", "infos", "activite", "mails"] as const, "suivi");
   const segHide = (seg: typeof phoneSeg) => (phoneSeg !== seg ? "hidden" : "");
   // App iPhone : une fiche façon Contacts (components/fiche-createur-iphone.tsx) ; ce qui est long s'ouvre dans une feuille.
@@ -1341,7 +1343,7 @@ export function CreatorDetail({
           </Liste>
           {founder && (
             <div className="mt-3">
-              <Liste><LigneFiche titre="Demander à Alfred" icon={Bot} action onClick={() => parlerAlfred(`${titleCase(name)} : `)} /></Liste>
+              <Liste><LigneFiche titre={`Demander à ${assistant.nom}`} icon={Bot} action onClick={() => parlerAlfred(`${titleCase(name)} : `)} /></Liste>
             </div>
           )}
         </div>

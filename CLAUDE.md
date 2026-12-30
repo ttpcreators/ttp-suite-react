@@ -246,6 +246,13 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   blanc (`TONE_PILL`) ; une section vide disparaît, une page vide montre `EmptyState` ; pas de cadre en
   pointillés ; le bas d'une fiche a de vrais boutons (classe `pied-fiche`), et ses actions sont des
   carrés avec icône (`ActionsFiche`), jamais des mots gris alignés.
+- **La pastille noire et son anneau de lumière** (Marc, 30 déc. 2026) : « quelque chose vient de se
+  passer » ou « voilà où tu en es » (message, annuler, envoi, hors connexion, tirer pour actualiser).
+  Toujours `AnneauLueur` (`src/components/ui/anneau-lueur.tsx`) et `PASTILLE_MESSAGE` (`toast.tsx`),
+  jamais une lueur ailleurs. L'accueil iPhone montre les publications qui marchent dans la même forme
+  (`publications-accueil.tsx`, calcul dans `src/lib/publications.ts`).
+- **Le thème Verre sur iPhone** est un verre dépoli posé sur une photo floue (`fond-soir.webp`, bloc
+  `.app-iphone[data-theme="verre"]` de `index.css`) : tout texte y garde un contraste de 4,5.
 - **Une phrase d'aide par page** (`src/lib/viewHints.ts`, `TAB_HINTS` côté créateur), en mots
   simples, derrière le « ? » à côté du titre (`PageFrame`), jamais affichée en permanence.
 - **Règles d'écriture de l'interface** (Marc, 2026-10-22), à respecter partout :
@@ -375,6 +382,12 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
     des crédits mensuels limités : annoncer le coût et attendre l'accord de l'utilisateur, jamais
     d'appel en boucle ni de tâche planifiée sans décision de Marc. Hunter est mis de côté depuis
     le 24/11 : ne pas créer de compte.
+- **Un assistant par fondateur** (30 déc. 2026) : Alfred est celui de Marc. L'app n'écrit jamais
+  « Alfred » en dur dans un texte qui parle de l'assistant de la personne connectée : `useAssistant()`
+  (`src/lib/useAssistant.ts`, règles dans `assistant.ts`) donne son nom, rangé dans
+  `agent.agents.reglages.assistants`. Le nom reste écrit quand Alfred a vraiment fait la chose.
+- **Cloche des créateurs** (30 déc. 2026) : `cloche-createur.tsx`, liste calculée par
+  `src/lib/notifCreateur.ts` à partir de ce que l'espace a déjà lu, jamais une donnée de plus.
 - **Alfred** (`agents/alfred/`, voir son `LISEZ-MOI.md`) : l'agent autonome de l'agence. Il
   tourne sur l'iMac avec l'abonnement Claude de Marc et agit dans l'app par le connecteur.
   - Il ne reçoit que le dossier `agents/alfred` de `main` : `mise-a-jour.sh` le télécharge

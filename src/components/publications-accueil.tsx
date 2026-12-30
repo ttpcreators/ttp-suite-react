@@ -1,0 +1,115 @@
+import { useEffect, useMemo, useState } from "react";
+import { CreatorAvatar } from "@/components/ui/creator-avatar";
+import { PlatformIcon } from "@/components/ui/platform-icon";
+import { useLiveKey } from "@/lib/useLive";
+import { getCache, setCache } from "@/lib/viewCache";
+import { publicationsQuiMarchent, type CompteCreateur, type Publication } from "@/lib/publications";
+import { supabase } from "@/lib/supabase";
+import { fmtCompact } from "@/lib/timeSeries";
+import { cn, titleCase } from "@/lib/utils";
+
+type Ligne = { id: string; name: string; status: string | null; photo_url?: string | null; ig_posts?: unknown; tt_posts?: unknown; yt_posts?: unknown; ig?: { feed?: unknown } | null; tt?: { recent?: unknown } | null; yt?: { recent?: unknown } | null };
+const tableau = (v: unknown) => (Array.isArray(v) ? v : null);
+
+/** Les dernières publications de chaque créateur, déjà relevées chaque jour par l'app (rien n'est demandé aux réseaux ici). */
+function useComptes(actif: boolean): CompteCreateur[] | null {
+  const live = useLiveKey();
+  const [comptes, setComptes] = useState<CompteCreateur[] | null>(() => getCache("aujourdhui:publications"));
+  useEffect(() => {
+    if (!actif) return;
+    let vivant = true;
+    void supabase.from("creators").select("id,name,status,photo_url,ig_posts:ig->feed,tt_posts:tt->recent,yt_posts:yt->recent").then(({ data, error }) => {
+      if (!vivant || error) return;
+      const lus = ((data as unknown as Ligne[] | null) ?? [])
+        .filter((l) => l.status !== "inactif")
+        .map((l) => ({
+          id: l.id,
+          nom: l.name,
+          photo: l.photo_url ?? null,
+          posts: { instagram: tableau(l.ig_posts ?? l.ig?.feed), tiktok: tableau(l.tt_posts ?? l.tt?.recent), youtube: tableau(l.yt_posts ?? l.yt?.recent) },
+        }));
+      setComptes(lus);
+      setCache("aujourdhui:publications", lus);
+    });
+    return () => {
+      vivant = false;
+    };
+  }, [actif, live]);
+  return comptes;
+}
+
+const imageDe = (p: Publication): string | null => (p.image ? supabase.storage.from("avatars").getPublicUrl(p.image).data.publicUrl : (p.couverture ?? null));
+
+/** Le rond du réseau, à sa couleur, au bout de la pastille. */
+const ROND_RESEAU: Record<Publication["reseau"], string> = {
+  instagram: "bg-[var(--brand-instagram)] text-white",
+  tiktok: "bg-white text-black",
+  youtube: "bg-[#ff0033] text-white",
+};
+
+/** Les trois petites barres vertes : ça monte. Elles bougent doucement, sauf si l'appareil demande moins d'animations. */
+function Barres() {
+  return (
+    <span aria-hidden className="barres-son flex h-[18px] items-end gap-[3px]">
+      <i style={{ height: "45%" }} />
+      <i style={{ height: "100%" }} />
+      <i style={{ height: "70%" }} />
+    </span>
+  );
+}
+
+/**
+ * Une publication, en pastille noire allongée (Marc, 30/12/2026, forme du lecteur de musique de
+ * l'iPhone) : l'image, combien de fois l'habituel, le nom et les vues, puis le réseau. Toucher l'ouvre.
+ */
+function Carte({ p, seule }: { p: Publication; seule: boolean }) {
+  const [cassee, setCassee] = useState(false);
+  const src = cassee ? null : imageDe(p);
+  const fois = `×${String(p.ratio >= 10 ? Math.round(p.ratio) : p.ratio).replace(".", ",")}`;
+  const prenom = titleCase(p.nom).split(" ")[0];
+  const chiffre = `${fmtCompact(p.score)} ${p.mesure === "vues" ? "vues" : "réactions"}`;
+  return (
+    <a
+      href={p.url}
+      target="_blank"
+      rel="noreferrer"
+      data-haptic="nav"
+      aria-label={`${prenom}, ${chiffre}, ${fois} l'habituel. Ouvrir la publication.`}
+      className={cn("pastille-publication flex h-[76px] shrink-0 snap-start items-center gap-3 rounded-full pe-3.5 ps-[18px] text-white transition-opacity active:opacity-70", seule ? "w-full" : "w-[300px]")}
+    >
+      {/* Pas d'image : la photo du créateur ou ses initiales tiennent la place, jamais un cadre vide. */}
+      {src ? (
+        <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setCassee(true)} className="h-12 w-12 shrink-0 rounded-[12px] object-cover" />
+      ) : (
+        <CreatorAvatar name={p.nom} photoUrl={p.photo} alt="" className="h-12 w-12 shrink-0 rounded-[12px]" />
+      )}
+      <span className="flex shrink-0 items-center gap-1.5">
+        <Barres />
+        <span className="text-[17px] tabular-nums leading-none">{fois}</span>
+      </span>
+      <span className="min-w-0 flex-1 ps-1">
+        <span className="block truncate text-[16px] font-medium leading-tight">{prenom}</span>
+        <span className="mt-0.5 block truncate text-[13px] leading-tight tabular-nums text-white/65">{chiffre}</span>
+      </span>
+      <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-full", ROND_RESEAU[p.reseau])}>
+        <PlatformIcon platform={p.reseau} className="h-[22px] w-[22px]" />
+      </span>
+    </a>
+  );
+}
+
+/** La rangée des publications qui font mieux que d'habitude (accueil de l'app iPhone). Rien ne ressort : pas de rangée. */
+export function RangeePublications({ className }: { className?: string }) {
+  const comptes = useComptes(true);
+  const liste = useMemo(() => publicationsQuiMarchent(comptes ?? [], new Date()), [comptes]);
+  if (!liste.length) return null;
+  return (
+    <section aria-label="Publications qui marchent" className={className}>
+      <div className="-mx-4 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {liste.map((p) => (
+          <Carte key={p.cle} p={p} seule={liste.length === 1} />
+        ))}
+      </div>
+    </section>
+  );
+}

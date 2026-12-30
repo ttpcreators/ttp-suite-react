@@ -38,7 +38,9 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { dbInsert, dbUpdate, dbDelete, nextOrder } from "@/lib/db";
 import { writeTodoStatus } from "@/lib/todoStatus";
 import { namePattern, sameName } from "@/lib/nameMatch";
-import { toast } from "@/components/ui/toast";
+import { ClocheCreateur } from "@/components/cloche-createur";
+import { AnneauLueur } from "@/components/ui/anneau-lueur";
+import { PASTILLE_MESSAGE, toast } from "@/components/ui/toast";
 import { openExternal, openLater } from "@/lib/openLater";
 import { consumeIgReturn, etatConnexion, igConnect, igDisconnect, MESSAGES_RAISON, useIgConnexions, type IgCreator, type Raison } from "@/lib/instagram";
 import { IgConnexionBanner, IgIncitationCarte } from "@/components/ig-connexion-banner";
@@ -125,6 +127,7 @@ import { selectTodosFor } from "@/lib/todoCreatorsDb";
 import { evenementInterne, pourCreateurColumnMissing, pourToi, visibiliteColumnMissing, visibleDansSonEspace } from "@/lib/todoVisibility";
 import { ctDroits, ctPeutRetirer } from "@/lib/creatorTodos";
 import { infosPatch } from "@/lib/creatorInfos";
+import { notifsCreateur } from "@/lib/notifCreateur";
 import { countsByPage, keepOpen, sameOpenObjects, throttlePush, unreadKeys, type OpenObjects } from "@/lib/activityEvents";
 import { agencyAwaits, progressColumnMissing } from "@/lib/todoProgress";
 import { CreatorTodos } from "@/components/CreatorTodos";
@@ -1088,6 +1091,24 @@ export function CreatorSpace({
       alive = false;
     };
   }, [name, live]);
+
+  // Sa cloche : tout ce qui est nouveau pour lui, depuis ce que l'espace a déjà chargé (rien dans l'aperçu agence).
+  const nouveautes = useMemo(
+    () =>
+      preview
+        ? []
+        : notifsCreateur({
+            t,
+            aujourdhui: todayISO(),
+            reperes: activity.events,
+            mails: mailBadgeOn ? mailUnseen : [],
+            documents: docs,
+            versements: (money?.payouts ?? []).map((p) => ({ date: p.date, amount: formatEuro(p.amount) })),
+            rendezVous: events,
+          }),
+    [preview, t, activity.events, mailBadgeOn, mailUnseen, docs, money, events],
+  );
+  const cloche = (variant: "bar" | "sidebar") => (preview ? null : <ClocheCreateur items={nouveautes} variant={variant} onReglages={() => setTab("profil")} />);
 
   const firstName = titleCase(name).split(" ")[0];
   // Media kit public du créateur : adresse calculée EXACTEMENT comme le build du site
@@ -3337,6 +3358,7 @@ export function CreatorSpace({
               ))}
             </nav>
             <div className="mt-auto flex w-full flex-col items-center gap-1 pt-2">
+              {cloche("sidebar")}
               <button
                 type="button"
                 disabled={!creator}
@@ -3368,7 +3390,8 @@ export function CreatorSpace({
               footer={
                 <>
                 <div className="flex items-center justify-between gap-2 px-3 pb-2">
-                  <span className="text-[12px] text-muted-foreground">{t("Langue")}</span>
+                  {cloche("sidebar")}
+                  <span className="me-auto text-[12px] text-muted-foreground">{t("Langue")}</span>
                   <LangSwitch compact lang={lang} disabled={!creator} onChange={(l) => void setSpaceLang(l)} />
                 </div>
                 <SidebarUser
@@ -3427,6 +3450,7 @@ export function CreatorSpace({
                     {invUploading ? t("Envoi…") : t("Déposer une facture")}
                   </button>
                 )}
+                {tab === "accueil" && !openMission && cloche("bar")}
                 {/* La langue se choisit dans Menu › Paramètres (plus de petit FR / EN sur chaque page). */}
                 {tab !== "profil" && !(estMiseEnPageIphone() && (openMission || !isMainTab(tab))) ? (
                   <button
@@ -5678,16 +5702,19 @@ export function CreatorSpace({
       <input ref={contentFileRef} type="file" accept="image/*,video/*" multiple className="hidden" onChange={(e) => { const f = e.target.files; void sendContentFiles(f).finally(() => { e.target.value = ""; }); }} />
       {contentUp && (
         <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[1302] flex justify-center px-4 md:bottom-6">
-          <div className={cn("w-full max-w-[440px] rounded-[16px] border border-input bg-popover px-4 py-3.5 shadow-[var(--shadow-float)]", contentUp.etat === "pause" && "pointer-events-auto")}>
-            <div className="flex items-center gap-2.5">
-              {contentUp.done ? (
-                <span className="grid h-7 w-7 place-items-center rounded-full bg-[var(--st-ok,#16a34a)] text-white"><Check className="h-4 w-4" strokeWidth={3} /></span>
-              ) : contentUp.etat === "pause" || contentUp.etat === "reprise" ? (
-                <WifiOff className="h-5 w-5 text-muted-foreground" />
-              ) : (
-                <Upload className="h-5 w-5 text-primary" />
-              )}
-              <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-foreground">
+          <div className={cn(PASTILLE_MESSAGE, "flex-col items-stretch gap-0 pe-5", contentUp.etat === "pause" ? "w-full p-3" : "pointer-events-none")}>
+            {/* L'anneau se remplit avec l'envoi, et se referme en vert à l'arrivée. */}
+            <div className="flex items-center gap-3">
+              <AnneauLueur ton={contentUp.done ? "ok" : contentUp.etat === "pause" || contentUp.etat === "reprise" ? "calme" : "encours"} etat={contentUp.done ? "ferme" : contentUp.pct} taille={44} trait={3.4}>
+                {contentUp.done ? (
+                  <Check className="h-5 w-5 text-white" />
+                ) : contentUp.etat === "pause" || contentUp.etat === "reprise" ? (
+                  <WifiOff className="h-[18px] w-[18px] text-white" />
+                ) : (
+                  <span className="text-[13px] font-semibold tabular-nums leading-none text-white">{Math.round(contentUp.pct * 100)}</span>
+                )}
+              </AnneauLueur>
+              <span className="min-w-0 flex-1 text-[15px] leading-snug">
                 {contentUp.done
                   ? t("Contenu envoyé à ton agence")
                   : contentUp.etat === "pause"
@@ -5695,20 +5722,15 @@ export function CreatorSpace({
                     : contentUp.etat === "reprise"
                       ? t("Réseau coupé, nouvel essai…")
                       : t("Envoi pour {brand}…", { brand: contentUp.brand })}
+                {!contentUp.done && <span className="sr-only"> {Math.round(contentUp.pct * 100)} %</span>}
               </span>
-              {!contentUp.done && <span className="text-[14px] font-medium tabular-nums text-muted-foreground">{Math.round(contentUp.pct * 100)} %</span>}
             </div>
-            {!contentUp.done && (
-              <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-field">
-                <div className={cn("h-full rounded-full transition-[width] duration-200 ease-out", contentUp.etat === "pause" ? "bg-muted-foreground" : "bg-primary")} style={{ width: `${Math.round(contentUp.pct * 100)}%` }} />
-              </div>
-            )}
             {/* Pause après une coupure : ce qui est arrivé reste, la suite repart de là. */}
             {contentUp.etat === "pause" && (
               <>
-                <p className="mt-2 text-[13px] text-muted-foreground">{t("Réseau coupé. L'envoi reprend tout seul dès qu'il revient.")}</p>
+                <p className="mt-2.5 px-1 text-[14px] leading-snug text-white/70">{t("Réseau coupé. L'envoi reprend tout seul dès qu'il revient.")}</p>
                 <div className="mt-3 flex gap-2">
-                  <button type="button" onClick={cancelContent} className="h-11 flex-1 rounded-full bg-field px-4 text-[15px] font-medium text-foreground transition-transform duration-200 ease-out active:scale-[0.98]">
+                  <button type="button" onClick={cancelContent} className="h-11 flex-1 rounded-full bg-white/15 px-4 text-[15px] font-medium text-white transition-transform duration-200 ease-out active:scale-[0.98]">
                     {t("Annuler")}
                   </button>
                   <button type="button" onClick={resumeContent} className="h-11 flex-1 rounded-full bg-primary px-4 text-[15px] font-medium text-primary-foreground transition-transform duration-200 ease-out active:scale-[0.98]">

@@ -1106,6 +1106,97 @@ body {
   animation: ttp-pulse 1.6s infinite;
 }
 
+/* L'anneau de lumière (src/components/ui/anneau-lueur.tsx) et la pastille noire des messages.
+   La lumière ne se voit que sur du sombre : halo dans la pastille, dans une tuile noire et dans
+   les thèmes sombres ; sur une carte claire, l'anneau reste net, avec les couleurs des statuts. */
+.anneau-lueur {
+  --lueur-ok: var(--st-ok);
+  --lueur-erreur: var(--dangertext);
+  --lueur-info: var(--primary);
+  --lueur-calme: var(--faint);
+}
+:is(.pastille-message, .bg-tuile-noire, .rond-noir) .anneau-lueur,
+[data-theme="noir"] .anneau-lueur,
+[data-theme="verre"] .anneau-lueur {
+  --lueur-ok: #1ff09a;
+  --lueur-erreur: #ff6a5c;
+  --lueur-info: color-mix(in oklab, var(--primary) 72%, white);
+  --lueur-calme: #d6d6db;
+}
+.pastille-message,
+.rond-noir {
+  background: #232224;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
+    0 22px 44px -14px rgba(0, 0, 0, 0.5);
+}
+.pastille-message .anneau-lueur::before,
+.bg-tuile-noire .anneau-lueur::before,
+.rond-noir .anneau-lueur::before,
+[data-theme="noir"] .anneau-lueur::before,
+[data-theme="verre"] .anneau-lueur::before {
+  /* La lumière que l'anneau jette autour de lui, un peu vers la droite et le bas. */
+  content: "";
+  position: absolute;
+  inset: -4px -14px -10px -2px;
+  border-radius: 999px;
+  background: var(--lueur);
+  opacity: 0.3;
+  filter: blur(14px);
+}
+:is(.pastille-message, .bg-tuile-noire, .rond-noir) .anneau-trait,
+[data-theme="noir"] .anneau-trait,
+[data-theme="verre"] .anneau-trait {
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--lueur) 70%, transparent));
+}
+.anneau-ferme {
+  animation: anneau-ferme 0.55s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+.anneau-compte {
+  animation: anneau-compte var(--duree) linear forwards;
+}
+.anneau-part {
+  transition: stroke-dasharray 0.6s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+.anneau-tourne {
+  animation: anneau-tourne 1s linear infinite;
+}
+@keyframes anneau-ferme {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+@keyframes anneau-compte {
+  to {
+    stroke-dashoffset: 100;
+  }
+}
+@keyframes anneau-tourne {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .anneau-ferme,
+  .anneau-compte {
+    animation: none;
+  }
+  .anneau-tourne {
+    animation-duration: 3s;
+  }
+  .anneau-part {
+    transition: none;
+  }
+}
+/* Les publications qui marchent (accueil) : pastille noire et petites barres vertes qui bougent. */
+.pastille-publication { background-color: #000; }
+[data-theme="noir"] .pastille-publication { background-color: #1c1c1e; }
+[data-theme="verre"] .pastille-publication { background-color: rgba(0, 0, 0, 0.62); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+.barres-son > i { width: 3px; border-radius: 2px; background: #32d74b; transform-origin: bottom; animation: barres-son 1.5s ease-in-out infinite alternate; }
+.barres-son > i:nth-child(2) { animation-duration: 1.1s; animation-delay: -0.5s; }
+.barres-son > i:nth-child(3) { animation-duration: 1.3s; animation-delay: -0.9s; }
+@keyframes barres-son { from { transform: scaleY(0.55); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .barres-son > i { animation: none; } }
 @keyframes ttp-toast-in {
   from {
     opacity: 0;
@@ -1758,6 +1849,62 @@ html[data-theme="verre"] {
   border-color: var(--glass-solid);
 }
 
+/* App iPhone : le vrai verre dépoli (Marc, 30/12/2026, image à l'appui). La photo reste nette
+   derrière la page ; ce sont les cartes qui la floutent, avec un fin bord de lumière en haut.
+   - La photo : le paysage du soir (même dessin, ?soir=1), car il faut de la couleur derrière un
+     verre ; celle de l'équipe passe devant. Un voile sombre la rend lisible sous le texte : 0.5
+     tient 4,5:1 au point le plus clair du paysage du soir (mesuré), --voile-choisi est calculé
+     pour une photo d'équipe (voilePhoto, lib/fondVerre.ts, qui reprend la teinte et l'encre).
+   - Le flou ne va que sur une carte sans fenêtre ouverte dedans (:has(.fixed), règle 1), et
+     jamais sur une carte posée dans une autre : le premier verre suffit. */
+.app-iphone[data-theme="verre"] {
+  --voile-teinte: 10 12 14;
+  --voile-photo: rgb(var(--voile-teinte) / var(--voile-choisi, 0.5));
+  --photo-tel: var(--fond-net-choisi, url("./assets/verre/fond-soir.webp"));
+  --glass-carte: blur(28px) saturate(170%);
+  --segment: rgba(255, 255, 255, 0.11);
+  --glass-float: rgba(30, 33, 36, 0.6);
+  --glass-rim: rgba(255, 255, 255, 0.16);
+  --muted-foreground: rgb(255 255 255 / 0.84);
+  --faint: rgb(255 255 255 / 0.84);
+  --badge: #2468dc;
+  --card: rgba(22, 25, 27, 0.34);
+  --surface: rgba(22, 25, 27, 0.34);
+  --border: rgba(255, 255, 255, 0.14);
+  /* Sur un verre plus clair, les couleurs de texte montent d'un ton. */
+  --st-late: #ffaba3;
+  --st-ok: #6ff0ae;
+  --st-wait: rgb(255 255 255 / 0.8);
+  --destructive: #ffaba3;
+}
+.app-iphone[data-theme="verre"] .text-primary {
+  color: color-mix(in oklab, var(--primary) 50%, white);
+}
+html.app-iphone[data-theme="verre"] {
+  background-image: linear-gradient(var(--voile-photo), var(--voile-photo)), var(--photo-tel);
+}
+.app-iphone[data-theme="verre"] .shell-panel {
+  background-image: linear-gradient(var(--voile-photo), var(--voile-photo)), var(--photo-tel);
+}
+.app-iphone[data-theme="verre"] .shell-panel :is(.bg-surface, .bg-card, .bg-tuile-noire):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-\[26px\], .rounded-\[28px\], .rounded-2xl, .rounded-3xl, .rounded-full):not(.bg-surface *, .bg-card *, .fixed, .sticky, :has(.fixed)) {
+  border-color: transparent;
+  -webkit-backdrop-filter: var(--glass-carte);
+  backdrop-filter: var(--glass-carte);
+  /* Le bord de lumière : vif en haut, à peine là ailleurs, comme une tranche de verre. */
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.4),
+    0 16px 32px -20px rgba(0, 0, 0, 0.55);
+}
+/* Dans une feuille, déjà sombre : les cartes s'éclaircissent, sinon on ne les voit plus. */
+.app-iphone[data-theme="verre"] .ios-sheet-panel > * :is(.bg-surface, .bg-card):not(.bg-surface *, .bg-card *, .fixed, .sticky) {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+/* La tuile noire de l'accueil : un verre plus fumé que les autres. */
+.app-iphone[data-theme="verre"] .shell-panel .bg-tuile-noire {
+  background-color: rgba(6, 8, 9, 0.5);
+}
+
 /* Règle 2 : au-dessus du contenu, verre épais. */
 [data-theme="verre"] :is(.fixed, .sticky, .absolute, [class*=":fixed"], [class*=":sticky"], [class*=":absolute"]):is(.bg-surface, .bg-card):not(.shadow-card),
 [data-theme="verre"] :is(.fixed, .sticky, [class*=":fixed"], [class*=":sticky"]):is(.bg-panel, .bg-background, .bg-panel\/95, .bg-background\/95, .bg-background\/90),
@@ -1814,6 +1961,16 @@ html[data-theme="verre"] {
   html[data-theme="verre"],
   [data-theme="verre"] aside.bg-nav,
   [data-theme="verre"] .shell-panel {
+    background-image: none;
+  }
+  .app-iphone[data-theme="verre"] {
+    --glass-carte: none;
+    --glass-float: #25282b;
+    --card: #17191b;
+    --surface: #17191b;
+  }
+  html.app-iphone[data-theme="verre"],
+  .app-iphone[data-theme="verre"] .shell-panel {
     background-image: none;
   }
   [data-theme="verre"] aside.bg-nav {

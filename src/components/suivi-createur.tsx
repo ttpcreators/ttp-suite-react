@@ -293,7 +293,7 @@ export function ASavoir({ name }: { name: string }) {
             <SelectField label="Catégorie" value={categorie} onChange={setCategorie} options={[...MEMOIRE_CATEGORIES]} />
             <TextAreaField label="Ce qu'il faut retenir" value={info} onChange={(v) => setInfo(v.slice(0, MEMOIRE_INFO_MAX))} placeholder="Une marque refusée, une envie, une absence…" />
             <TextField label="Date, s'il y en a une" type="date" value={date} onChange={setDate} />
-            <p className="px-1 text-[13px] leading-snug text-muted-foreground">Alfred lit ces notes. Rien sur la santé ni la vie privée.</p>
+            <p className="px-1 text-[13px] leading-snug text-muted-foreground">Les assistants lisent ces notes. Rien sur la santé ni la vie privée.</p>
           </FeuilleFormulaire>
         )}
       </>
@@ -351,7 +351,7 @@ export function ASavoir({ name }: { name: string }) {
             />
           </label>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <p className="text-[12px] leading-snug text-muted-foreground">Alfred lit ces notes. Rien sur la santé ni la vie privée.</p>
+            <p className="text-[12px] leading-snug text-muted-foreground">Les assistants lisent ces notes. Rien sur la santé ni la vie privée.</p>
             <button type="submit" disabled={envoi} className={BTN_BLEU}>{envoi ? "…" : "Enregistrer"}</button>
           </div>
         </form>

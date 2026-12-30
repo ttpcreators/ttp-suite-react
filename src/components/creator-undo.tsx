@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { toast } from "@/components/ui/toast";
+import { Undo2 } from "@/components/icons";
+import { AnneauLueur } from "@/components/ui/anneau-lueur";
+import { BOUTON_MESSAGE, PASTILLE_MESSAGE, toast } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n";
 
 /*
@@ -81,14 +83,13 @@ export function UndoBar() {
         <div
           key={i.id}
           role="status"
-          className="pointer-events-auto flex w-full max-w-[440px] animate-[ttp-toast-in_.2s_ease-out] items-center gap-3 rounded-[16px] border border-input bg-popover py-1.5 pl-4 pr-1.5 text-foreground shadow-[var(--shadow-float)]"
+          className={`${PASTILLE_MESSAGE} animate-[ttp-toast-in_.2s_ease-out]`}
         >
-          <span className="min-w-0 flex-1 truncate text-[15px]">{i.label}</span>
-          <button
-            type="button"
-            onClick={() => cancel(i.id)}
-            className="h-11 shrink-0 rounded-[12px] px-4 text-[15px] font-medium text-primary transition-colors duration-200 ease-out hover:bg-field active:scale-95"
-          >
+          <AnneauLueur ton="ok" etat="compte" duree={DELAY_MS}>
+            <Undo2 className="h-4 w-4 text-white" />
+          </AnneauLueur>
+          <span className="min-w-0 flex-1 text-[15px] leading-snug">{i.label}</span>
+          <button type="button" onClick={() => cancel(i.id)} className={BOUTON_MESSAGE}>
             {t("Annuler")}
           </button>
         </div>

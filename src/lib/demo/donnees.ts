@@ -2,6 +2,8 @@
  * Les exemples de la démonstration (voir `etat.ts`). Tout est inventé : personnes, marques,
  * montants et messages. Les dates suivent le jour où on l'ouvre.
  */
+import paysageSoir from "@/assets/verre/fond-soir.webp";
+import paysage from "@/assets/verre/fond.webp";
 import { langueAppareil } from "@/lib/i18n";
 import { STEP_COUNT } from "../collabs";
 import { bilanDemo, donneesAgence } from "./agence";
@@ -45,13 +47,27 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
     ["Lina Faure", "Natation", 143_000, "4,1 %", "Nice"],
   ];
   const enK = (n: number) => `${Math.round(n / 1000)}K`;
+  // Publications récentes (accueil « ce qui marche ») : une seule sort de l'ordinaire par compte. Les images sont les paysages dessinés pour l'app.
+  const PUBLICATIONS: [string, number, string | null][] = [
+    ["Sortie longue avant le lever du jour : 28 km, et le plus beau moment est à la fin.", 3.4, paysageSoir],
+    ["Trois erreurs que tout le monde fait en garde.", 2.1, null],
+    ["Ma routine de cinq minutes, sans matériel.", 1.6, paysage],
+    ["Le col que je voulais faire depuis deux ans.", 4.2, paysage],
+    ["Respirer avant d'accélérer : la séance du dimanche.", 1.2, null],
+    ["Première voie en tête de la saison.", 2.7, paysageSoir],
+    ["Nager en eau froide : ce que j'aurais aimé savoir.", 1.9, null],
+  ];
+  const publicationsDe = (i: number, abonnes: number) => PUBLICATIONS[i] && Array.from({ length: 6 }, (_, k) => ({
+    id: `demo${i}-${k}`, url: "https://www.instagram.com/", at: iso(-1 - k * 3 - (i % 3)), likes: Math.round(abonnes * 0.04), comments: 40 + k, views: Math.round(abonnes * 0.3 * (k === 0 ? PUBLICATIONS[i][1] : 0.94 + k * 0.02)),
+    caption: k === 0 ? PUBLICATIONS[i][0] : "Séance du jour.", ...(k === 0 && PUBLICATIONS[i][2] ? { cover: PUBLICATIONS[i][2] } : {}),
+  }));
   const creators = CREATEURS.map(([name, niche, abonnes, er, ville], i) => ({
     id: uid("1", i + 1), sort_order: i, name, handle: `@${sansAccent(name)}.demo`, niche, platform: "Instagram", followers: enK(abonnes), reach: enK(abonnes * 0.42), er, ca: null,
     status: "actif", tone: "cyan", trend: 3 + (i % 4), ville, phone: null, email: `${sansAccent(name.split(" ")[0])}@example.com`, address: null, siren: null, birth: null, exclu: i % 2 === 0, commission: "20 %",
     stats: { instagram: { followers: enK(abonnes), reach: enK(abonnes * 0.42), engagement: er } }, stats_month: null, stats_history: null,
     followers_history: Array.from({ length: 8 }, (_, k) => ({ date: jour(-7 * (7 - k)), ig: Math.round(abonnes * (0.93 + k * 0.01)) })),
     photo_url: null, email_pro: null, instagram: `@${sansAccent(name)}.demo`, tiktok: null, lang: langueAppareil(), rappels_matin: true, mail_du_soir: true, created_at: iso(-300 + i),
-    ig: { followers: abonnes, username: `${sansAccent(name)}.demo` }, tt: null, yt: null,
+    ig: { followers: abonnes, username: `${sansAccent(name)}.demo`, feed: publicationsDe(i, abonnes) }, tt: null, yt: null,
     mediakit: {
       slug: sansAccent(name), bio: `${name.split(" ")[0]} partage son quotidien autour de la discipline « ${niche} » : entraînements, conseils simples et coulisses.`, tags: [niche, "Lifestyle", ville],
       audience: { age: [{ label: "18-24", value: "31" }, { label: "25-34", value: "46" }, { label: "35-44", value: "15" }], gender: { femmes: "58", hommes: "42" }, pays: [{ country: "France", value: "78" }, { country: "Belgique", value: "9" }] },
@@ -185,6 +201,7 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
   const journal = Object.fromEntries([echange(0, -6, jour(8)), echange(3, -41, ""), echange(6, -12, jour(3))]);
   // Alfred et ce qu'il a préparé : la page Agents et le bloc « Équipe » de l'accueil.
   const agents: Ligne[] = [{ id: uid("9", 1), slug: "talent-manager", nom: "Alfred", role: "Prépare les mails, les relances et les briefs.", actif: true, sort_order: 0, routines: [], vu_le: maintenant.toISOString(), passage: "point du matin", passage_le: iso(0, 9), reglages: {}, created_at: iso(-60) }];
+  const mcp_grants: Ligne[] = [{ id: uid("9", 2), user_id: COMPTE_DEMO.agency, client_name: "Claude (Alfred)", agent: true, revoked_at: null }];
   const actions: Ligne[] = ([
     ["brouillon_mail", "Cime Équipement", "Répondre à leur contre-proposition", "Bonjour Louis, merci pour votre retour. Nous pouvons partir sur une vidéo et deux stories."],
     ["brouillon_mail", "Brise Eyewear", "Relance : visuels attendus depuis 5 jours", "Bonjour, avez-vous pu avancer sur les visuels ? Le tournage est prévu cette semaine."],
@@ -227,11 +244,15 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
   const ig_messages = DMS.flatMap(([, , , , j, h, l], i) => l.map(([me, text], k) => ({ id: `dm${i + 1}-${k}`, thread_id: `dm${i + 1}`, at: new Date(Date.parse(iso(j, h)) - (l.length - 1 - k) * 420_000).toISOString(), me, text, media: null })));
   const ig_sync_state = [{ key: "inbox", data: { ok: true, threads: DMS.length, left: 0, me: "agence.demo" }, at: iso(0, 9) }];
   const creator_mail_settings = [{ creator: nom(0), alias: "nina@example.com", aliases: null, label_id: null, label_name: null, enabled: true }];
-  const tous: Tables = { ...suite.tables, creator_mail_settings, agents, actions, ig_threads, ig_messages, ig_sync_state, messages: nouvelles, profiles: [profil], creators, collabs, todos, events, briefs, contacts, invoices, ideas, gifting, module_rows, prospects, documents, agency_activity, creator_roadmap };
+  const tous: Tables = { ...suite.tables, creator_mail_settings, agents, mcp_grants, actions, ig_threads, ig_messages, ig_sync_state, messages: nouvelles, profiles: [profil], creators, collabs, todos, events, briefs, contacts, invoices, ideas, gifting, module_rows, prospects, documents, agency_activity, creator_roadmap };
   // Côté créateur, les règles de la base ne laissent voir que ses lignes : même chose ici.
   const tables: Tables = role === "agency" ? tous : {
     ...tous, creators: creators.slice(0, 1), collabs: collabs.filter(aMoi), events: events.filter(aMoi), briefs: briefs.filter(aMoi), messages: nouvelles.filter(aMoi), invoices: invoices.filter(aMoi), documents: documents.filter(aMoi), agents: [], actions: [], ig_threads: [], ig_messages: [], ig_sync_state: [], prospects: [], contacts: [], module_rows: [], agency_activity: [],
     public_mediakit: [{ name: nom(0), mediakit: creators[0].mediakit, sort_order: 0 }],
+    // Sa cloche : ce que l'agence vient de faire pour elle.
+    activity_events: [["todo", todos[1].id, "Envoyer deux idées de miniature", "new", 0, 9], ["todo", todos[0].id, "Filmer la séance de fractionné pour Maison Alba", "progress", 0, 8], ["brief", briefs.find(aMoi)?.id, "Maison Alba", "text", -1, 17]].map(([object_type, object_id, object_title, what, j, h], i) => ({
+      id: uid("e", 50 + i), target: "creator", creator: nom(0), object_type, object_id, object_title, what, actor: "Camille", excerpt: null, count: 1, read_at: null, updated_at: iso(j as number, h as number),
+    })),
     // Le statut rangé par l'agence : sans cette ligne, « À valider » redevenait « Nouvelle demande ».
     creator_mail_threads: [{ creator: nom(0), thread_id: idFil(0), status: "a_valider", brand: "Maison Alba", decided_by: "agency", decided_at: iso(0), updated_at: iso(0) }],
   };

@@ -1,4 +1,5 @@
 import { emojiDuJour } from "@/lib/salut";
+import { useAssistant } from "@/lib/useAssistant";
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback, type ComponentType, type MouseEvent as ReactMouseEvent } from "react";
 import { oublierEnvoi } from "@/lib/envoiInterrompu";
 import { estAppNative, estMiseEnPageIphone } from "@/lib/appNative";
@@ -1143,6 +1144,7 @@ export default function App() {
 
   // ── Affichage iPhone (téléphone) ──
   const iosPhone = useIsPhone();
+  const assistant = useAssistant();
   const scrollRef = useRef<HTMLDivElement>(null);
   // Onglets du bas (refonte du 21 déc. 2026) : Accueil, Collabs, Alfred, Messages, Créateurs.
   // Un membre sans accès aux agents a sa To-do à la place d'Alfred. Le reste de l'app est dans
@@ -1735,7 +1737,7 @@ export default function App() {
                 // Sur sa propre page, l'action de la page remplace le raccourci (pas deux fois « Tâche »).
                 ...PHONE_CREER.filter((c) => inNav(c.view) && !(actionPage && !phoneScreen && c.view === active)).map((c) => ({ id: c.id as string, label: c.label, icon: c.icon, onClick: () => { requestIntent(c.id); phoneSelect(c.view); } })),
                 { id: "signer", label: "Signer un document", icon: FileSignature, onClick: choisirASigner },
-                ...(estMiseEnPageIphone() && canSee("agent") && inNav("agent") ? [{ id: "alfred", label: "Demander à Alfred", icon: Bot, onClick: () => parlerAlfred() }] : []),
+                ...(estMiseEnPageIphone() && canSee("agent") && inNav("agent") ? [{ id: "alfred", label: `Demander à ${assistant.nom}`, icon: Bot, onClick: () => parlerAlfred() }] : []),
               ],
             }}
             onSelect={(id) => phoneSelect(id as ViewId)}

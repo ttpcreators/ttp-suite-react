@@ -1,4 +1,7 @@
 import { telechargerFichier } from "@/lib/fichierNavigateur";
+import { AlfredMark } from "@/components/ui/alfred-mark";
+import { reglerAssistant } from "@/components/parler-alfred";
+import { useAssistant } from "@/lib/useAssistant";
 import { longueurTitre } from "@/components/ui/page-header";
 import { estAppNative } from "@/lib/appNative";
 import { roleDemo } from "@/lib/demo/role";
@@ -986,8 +989,23 @@ function ClaudePane({ fondateur }: { fondateur: boolean | null }) {
     toast("Accès coupé ✓");
     void load();
   };
+  const lui = useAssistant();
   return (
     <>
+      {fondateur && (
+        <Card title="Ton assistant" hint={lui.nomme ? undefined : "Donne son prénom et son nom sur Telegram."}>
+          <div className="flex items-center gap-3">
+            <AlfredMark className="h-10 w-10 rounded-full" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] text-foreground">{lui.nomme ? lui.nom : "Sans prénom"}</span>
+              {lui.bot && <span className="block truncate text-[13px] text-muted-foreground">@{lui.bot}</span>}
+            </span>
+            <button type="button" onClick={reglerAssistant} className="h-11 shrink-0 rounded-full bg-field px-4 text-[15px] text-foreground transition-colors hover:bg-rowhover md:h-9 md:text-[13px]">
+              Modifier
+            </button>
+          </div>
+        </Card>
+      )}
       <Card anchor="Assistants IA" title="Adresse du connecteur">
         <div className="flex items-center gap-2">
           <code className="min-w-0 flex-1 truncate rounded-[14px] bg-field px-3 py-2 text-[12px]">{MCP_URL}</code>

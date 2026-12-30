@@ -133,7 +133,7 @@ export function TuileDuo({ titre, nombre, texte, dessin, noire, bleue, onOpen }:
         <span className="min-w-0 truncate text-[17px] font-medium leading-tight">{titre}</span>
         <Rond n={nombre} clair={bleue} />
       </span>
-      <span className={cn("mt-1 max-w-[128px] text-pretty text-[13px] leading-snug", noire ? "text-white/65" : bleue ? "opacity-85" : "text-muted-foreground")}>{texte}</span>
+      <span className={cn("relative z-[1] mt-1 text-pretty text-[13px] leading-snug", noire ? "max-w-[92px] text-white/65" : "max-w-[128px]", noire ? null : bleue ? "opacity-85" : "text-muted-foreground")}>{texte}</span>
       <span aria-hidden className={cn("absolute bottom-3.5 right-3.5", noire ? "text-white/80" : bleue ? "opacity-90" : "text-foreground/45")}>{dessin}</span>
     </button>
   );

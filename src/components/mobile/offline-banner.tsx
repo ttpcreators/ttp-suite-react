@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { WifiOff } from "@/components/icons";
+import { AnneauLueur } from "@/components/ui/anneau-lueur";
+import { PASTILLE_MESSAGE } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { copyAgeLabel } from "@/lib/viewCopy";
 
 /** Réseau lent : la mention « À jour à … » n'apparaît qu'après ce délai (rien si les données arrivent avant). */
@@ -56,8 +59,11 @@ export function OfflineBanner({ copyAt = null, forced = false }: { copyAt?: numb
   return (
     <div role="status" className="bandeau-reseau pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-[1250] flex flex-col items-center gap-1.5 px-4 md:bottom-auto md:top-2">
       {offline && (
-        <span className="flex items-center gap-2 rounded-full bg-foreground px-3.5 py-1.5 text-[12px] font-medium text-background shadow-lg">
-          <WifiOff className="h-3.5 w-3.5" /> {t("Hors connexion : rien ne s'enregistre")}
+        <span className={cn(PASTILLE_MESSAGE, "min-h-12 py-2 pe-5")}>
+          <AnneauLueur ton="calme" etat="tourne" taille={30}>
+            <WifiOff className="h-3.5 w-3.5 text-white" />
+          </AnneauLueur>
+          <span className="text-[15px] leading-snug">{t("Hors connexion : rien ne s'enregistre")}</span>
         </span>
       )}
       {showCopy && (

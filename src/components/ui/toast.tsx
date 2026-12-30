@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { CircleAlert, CircleCheck, Info, TriangleAlert, X } from "@/components/icons";
+import { useEffect, useRef, useState } from "react";
+import { Check, X } from "@/components/icons";
 import type { AlertVariant } from "@/components/ui/alert";
+import { AnneauLueur, type TonAnneau } from "@/components/ui/anneau-lueur";
 import { enDict } from "@/lib/i18n";
 import { haptic } from "@/lib/haptics";
 
 /*
- * Notifications du bas (agence + créateur) : carte blanche à bord fin (#18181b en
- * noir), comme les autres cartes de l'app (Marc, 22/12 : « rends-les jolies »). Icône
- * de couleur à gauche (vert réussi, rouge erreur, bleu info), croix pour fermer. Un
- * même message déjà affiché n'est pas empilé une deuxième fois : il reste et son
- * minuteur repart. Le type est déduit du message
+ * Messages du bas (agence + créateur) : une pastille noire, et un anneau de lumière à gauche
+ * (Marc, 30/12/2026, d'après une image qu'il a montrée). L'anneau dit deux choses : sa couleur, le
+ * résultat (vert réussi, rouge erreur, couleur principale pour une info) ; et, quand le message
+ * propose « Annuler », le temps qu'il reste pour le faire. Un même message déjà affiché n'est pas
+ * empilé une deuxième fois : il reste et son minuteur repart. Le type est déduit du message
  * (✓ → réussi, « erreur / impossible / échec… » → erreur, « attention / aucun… » →
  * avertissement), ou forcé via toast(message, { variant }).
  */
@@ -22,7 +23,8 @@ export function toast(message: string, opts?: ToastOpts) {
   window.dispatchEvent(new CustomEvent("ttp-toast", { detail: { message, ...opts } }));
 }
 
-type Item = { id: number; message: string; variant: AlertVariant; action?: ToastAction };
+/** `tour` change quand le minuteur repart : l'anneau repart avec lui. */
+type Item = { id: number; message: string; variant: AlertVariant; action?: ToastAction; duree: number; tour: number };
 let seq = 0;
 
 const ERROR_RE = /erreur|impossible|échou|échec|indisponible|refus|invalide|introuvable|bloqu|non enregistr|n'a pas (pu|été)/i;
@@ -68,13 +70,20 @@ function inferVariant(raw: string): AlertVariant {
   return "info";
 }
 
-const ICONS: Record<AlertVariant, ReactNode> = {
-  success: <CircleCheck className="shrink-0 text-[var(--st-ok)]" size={18} strokeWidth={2} />,
-  error: <CircleAlert className="shrink-0 text-[var(--st-late)]" size={18} strokeWidth={2} />,
-  warning: <TriangleAlert className="shrink-0 text-muted-foreground" size={18} strokeWidth={2} />,
-  info: <Info className="shrink-0 text-primary" size={18} strokeWidth={2} />,
-  default: <Info className="shrink-0 text-primary" size={18} strokeWidth={2} />,
-};
+const TON: Record<AlertVariant, TonAnneau> = { success: "ok", error: "erreur", warning: "calme", info: "encours", default: "encours" };
+
+/** L'anneau du message : il se referme quand c'est fait, ou se vide tant qu'on peut annuler. */
+function Anneau({ variant, compte }: { variant: AlertVariant; compte: number | null }) {
+  return (
+    <AnneauLueur ton={TON[variant]} etat={compte === null ? "ferme" : "compte"} duree={compte ?? 0}>
+      {variant === "success" ? <Check className="h-4 w-4 text-white" /> : <span className="text-[16px] font-semibold leading-none text-white">{variant === "info" || variant === "default" ? "i" : "!"}</span>}
+    </AnneauLueur>
+  );
+}
+
+/** La pastille noire de tous les messages (celui-ci, « Annuler », l'envoi d'un mail, hors connexion). */
+export const PASTILLE_MESSAGE = "pastille-message pointer-events-auto flex min-h-[56px] w-fit max-w-[min(440px,100%)] items-center gap-3 rounded-[28px] py-2.5 pe-2.5 ps-3 text-white";
+export const BOUTON_MESSAGE = "relative ms-1 h-9 shrink-0 rounded-full bg-white/15 px-4 text-[15px] font-medium text-white transition-colors after:absolute after:-inset-1.5 after:content-[''] hover:bg-white/25 active:bg-white/25";
 
 export function Toaster() {
   const [items, setItems] = useState<Item[]>([]);
@@ -102,11 +111,11 @@ export function Toaster() {
       const id = same ? same.id : ++seq;
       if (same) {
         window.clearTimeout(live.get(id));
-        if (action) setItems((l) => l.map((i) => (i.id === id ? { ...i, action } : i)));
+        setItems((l) => l.map((i) => (i.id === id ? { ...i, action: action ?? i.action, duree: duration, tour: i.tour + 1 } : i)));
       } else {
         // 3 notifications max à l'écran : la plus ancienne laisse sa place.
         setItems((l) => {
-          const next = [...l, { id, message, variant, action }];
+          const next = [...l, { id, message, variant, action, duree: duration, tour: 0 }];
           for (const old of next.slice(0, -3)) {
             window.clearTimeout(live.get(old.id));
             live.delete(old.id);
@@ -141,31 +150,32 @@ export function Toaster() {
         <div
           key={i.id}
           role={i.variant === "error" ? "alert" : "status"}
-          className="pointer-events-auto flex w-full max-w-[440px] items-center gap-3 rounded-[16px] border border-input bg-popover py-2.5 pe-2 ps-3.5 text-popover-foreground shadow-[var(--shadow-float)] animate-[ttp-toast-in_.2s_ease]"
+          className={`${PASTILLE_MESSAGE} animate-[ttp-toast-in_.2s_ease]`}
         >
-          {ICONS[i.variant]}
-          <p className="min-w-0 flex-1 text-[14px] leading-snug">{i.message}</p>
-          {i.action && (
+          <Anneau key={i.tour} variant={i.variant} compte={i.action ? i.duree : null} />
+          <p className="min-w-0 flex-1 text-[15px] leading-snug">{i.message}</p>
+          {i.action ? (
             <button
               type="button"
               onClick={() => {
                 close(i.id);
                 i.action?.onClick();
               }}
-              className="relative shrink-0 rounded-[10px] px-2.5 py-1.5 text-[14px] font-medium text-primary transition-colors after:absolute after:-inset-1.5 after:content-[''] hover:bg-field"
+              className={BOUTON_MESSAGE}
             >
               {i.action.label}
             </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => close(i.id)}
+              aria-label="Fermer la notification"
+              // Zone de toucher de 44 px (le rond visible reste de 28 px).
+              className="relative grid h-7 w-7 shrink-0 place-items-center rounded-full text-white/55 transition-colors after:absolute after:-inset-2 after:content-[''] hover:bg-white/15 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
           )}
-          <button
-            type="button"
-            onClick={() => close(i.id)}
-            aria-label="Fermer la notification"
-            // Zone de toucher de 44 px (le rond visible reste de 28 px).
-            className="relative grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors after:absolute after:-inset-2 after:content-[''] hover:bg-field hover:text-foreground"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
         </div>
       ))}
     </div>
