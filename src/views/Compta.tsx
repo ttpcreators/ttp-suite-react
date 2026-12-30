@@ -1,3 +1,4 @@
+import { loadAvoirs, type Avoir } from "@/lib/avoir";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Settings2, X } from "@/components/icons";
 import { useAppState, mergeAppStateKey, formatEuro, type AppState } from "@/lib/appState";
@@ -21,6 +22,7 @@ import { haptic } from "@/lib/haptics";
 import { fmtDay } from "@/lib/dates";
 import { cn, titleCase } from "@/lib/utils";
 import { CONCENTRATION_MAX, concentration, delaisParMarque, tresorerie90, type Tranche } from "@/lib/tresorerie";
+import { acomptesDuDevis, lignesAcompte } from "@/lib/devisPlus";
 import { totalsOf, type LineItem } from "@/lib/invoice";
 import type { Emetteur, Versements } from "@/lib/comptaAnnee";
 import { useStickyState } from "@/lib/useStickyState";
@@ -46,6 +48,7 @@ export function Compta() {
   const live = useLiveKey();
   const creators = useCreators();
   const { data: app } = useAppState<AppState>();
+  const [avoirs, setAvoirs] = useState<Avoir[] | null>(null);
   const [invoices, setInvoices] = useState<ComptaInvoice[] | null>(() => getCache<ComptaInvoice[]>("comptaInvoices"));
   const [collabs, setCollabs] = useState<ComptaCollab[]>(() => getCache<ComptaCollab[]>("comptaCollabs") ?? []);
   const [error, setError] = useState(false);
@@ -65,6 +68,7 @@ export function Compta() {
 
   useEffect(() => {
     let alive = true;
+    void loadAvoirs().then((a) => { if (alive) setAvoirs(a); });
     void Promise.all([loadComptaInvoices(), loadComptaCollabs()]).then(([inv, rows]) => {
       if (!alive) return;
       if (inv) {
@@ -126,10 +130,11 @@ export function Compta() {
       .filter((x) => x.t.commission > 0)
       .sort((a, b) => Number(a.t.received) - Number(b.t.received) || b.t.commission - a.t.commission);
     // Lot 2 (2026-12-01) : trésorerie à 90 jours, marque trop lourde, marques qui paient en retard.
-    type QuoteLite = { ref?: string; brand?: string; status?: string; invoiceId?: string; items?: LineItem[]; franchise?: boolean; vatRate?: number; commissionRate?: number };
-    const accepted = (((app?.quotes as QuoteLite[] | undefined) ?? []).filter((q) => q.status === "accepte" && !q.invoiceId))
+    type QuoteLite = { id: string; ref?: string; brand?: string; status?: string; invoiceId?: string; items?: LineItem[]; franchise?: boolean; vatRate?: number; commissionRate?: number };
+    const accepted = (((app?.quotes as QuoteLite[] | undefined) ?? []).filter((q) => q.status === "accepte" && !invoices.some((f) => f.id === q.invoiceId && f.status !== "annulee")))
       .map((q) => {
-        const t = totalsOf(q.items ?? [], !!q.franchise, q.vatRate ?? 20, q.commissionRate ?? DEFAULT_COMMISSION);
+        // Reste à facturer : le devis, moins l'acompte déjà facturé.
+        const t = totalsOf([...(q.items ?? []), ...lignesAcompte(acomptesDuDevis(q.id, invoices, details))], !!q.franchise, q.vatRate ?? 20, q.commissionRate ?? DEFAULT_COMMISSION);
         return { label: `${q.brand || "Devis"} ${q.ref ?? ""}`.trim(), ttc: t.ttc, owedCreator: t.reversal };
       });
     const tva = box.pending.filter((p) => p.kind === "tva").reduce((a, p) => a + p.amount, 0);
@@ -212,6 +217,7 @@ export function Compta() {
         <ComptaAnnee
           lines={lines}
           invoices={invoices ?? []}
+          avoirs={avoirs}
           details={details}
           payouts={(app?.creatorPayouts as Versements) ?? {}}
           settings={settings}

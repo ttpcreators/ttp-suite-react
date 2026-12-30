@@ -107,7 +107,7 @@ export function Relances() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     {/* Réf. toujours sur sa propre ligne sous le titre : mise en page identique quelle que soit la longueur du nom */}
-                    <div className="truncate text-sm font-semibold text-foreground">{iv.party || "—"}</div>
+                    <div className="truncate text-sm font-titre text-foreground">{iv.party || "—"}</div>
                     <div className="mt-1">
                       <span className="inline-block rounded-full bg-rowhover px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">#{iv.ref}</span>
                     </div>

@@ -6,7 +6,8 @@ calme, l'usage réel de chaque page reste au centre (ce n'est pas un simple tabl
 > **Depuis la refonte des 21 et 22 décembre 2026** (règles validées par Marc, appliquées par le
 > tour visuel, PR 610 à 620) : bleu pour l'action et les sélections (plus de noir), cartes
 > blanches à bord fin, coins de 20 px et `shadow-card`, graisses 400 et 500, rouge pour tout
-> retard. Quand une règle ci-dessous dit autre chose (orange des retards, cartes sans bordure,
+> retard. Depuis le 30 décembre 2026, les titres des pages Facturation et Documents (ligne,
+> fiche, section) sont en gras : `font-titre`. Quand une règle ci-dessous dit autre chose (orange des retards, cartes sans bordure,
 > boutons et repères noirs), c'est la refonte qui gagne.
 
 ## Les règles

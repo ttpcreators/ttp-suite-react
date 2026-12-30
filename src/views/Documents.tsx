@@ -21,6 +21,7 @@ import { toast } from "@/components/ui/toast";
 import { useCreators } from "@/lib/useCreators";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { demanderDocument, signable } from "@/lib/docASigner";
+import { documentsEmis } from "@/lib/factureFigeeDb";
 import { notifyCreator } from "@/lib/push";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { NewDot } from "@/components/ui/new-dot";
@@ -48,6 +49,8 @@ type Row = {
   sort_order: number;
   /** Collab du dépôt d'un créateur fait depuis une mission (SQL 2026-11-27 ; absente avant). */
   collab_id?: string | null;
+  /** Facture émise ou avoir (fondateurs) : gardé tel quel, ni signé ni supprimé. */
+  emis?: true;
 };
 
 type TypeMeta = { label: string; icon: LucideIcon; className: string; tagClassName: string };
@@ -122,7 +125,9 @@ async function signedDocUrl(row: Row, ttl: number): Promise<string | null> {
 const typeDossier = (t: string | null | undefined) => (t && t in DOC_TYPE_META && t !== "autre" ? t : "autre");
 
 export function Documents() {
-  const [rows, setRows] = useState<Row[] | null>(() => getCache<Row[]>("documents"));
+  const [fiches, setRows] = useState<Row[] | null>(() => getCache<Row[]>("documents"));
+  const [emis, setEmis] = useState<Row[]>([]);
+  const rows = fiches && [...fiches, ...emis];
   const [error, setError] = useState(false);
   const { query } = useSearch();
   const [pageQ, setPageQ] = useState("");
@@ -155,7 +160,7 @@ export function Documents() {
   const [aVoir, setAVoir] = useState<string | null>(null);
   useIntent("document:voir", (id) => id && setAVoir(id));
   useEffect(() => {
-    const d = aVoir ? (rows ?? []).find((r) => r.id === aVoir) : undefined;
+    const d = aVoir ? (fiches ?? []).find((r) => r.id === aVoir) : undefined;
     if (!d) return;
     setAVoir(null);
     setPageQ("");
@@ -163,7 +168,7 @@ export function Documents() {
     setCreatorFilter("");
     setOpenType(typeDossier(d.type));
     viserObjet(d.id);
-  }, [aVoir, rows]);
+  }, [aVoir, fiches]);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -183,6 +188,9 @@ export function Documents() {
       setCache("documents", list);
       setRows(list);
     })();
+    void documentsEmis().then((l) => {
+      if (active) setEmis(l.map((d) => ({ id: d.id, name: d.nom, type: "facture", size: "", creator: d.createur, path: d.chemin, created_at: `${d.jour}T12:00:00`, sort_order: 0, emis: true })));
+    });
     return () => {
       active = false;
     };
@@ -213,7 +221,7 @@ export function Documents() {
       size: humanSize(file.size),
       creator: docCreator || "",
       path,
-      sort_order: nextOrder(rows ?? []),
+      sort_order: nextOrder(fiches ?? []),
     };
     const created = await dbInsert("documents", row);
     setBusy(false);
@@ -224,7 +232,7 @@ export function Documents() {
       toast("Échec de l'enregistrement, réessaie");
       return;
     }
-    setRows([created as unknown as Row, ...(rows ?? [])]);
+    setRows([created as unknown as Row, ...(fiches ?? [])]);
     // Push au créateur concerné (s'il a activé les notifs sur son téléphone).
     if (docCreator) notifyCreator("document", docCreator, file.name, (created as { id: string }).id);
     toast("Document ajouté ✓");
@@ -240,7 +248,7 @@ export function Documents() {
       toast("Fichier indisponible");
       return;
     }
-    void markActivityRead("document", row.id);
+    if (!row.emis) void markActivityRead("document", row.id);
     if (isExternalUrl(row.path)) {
       openExternal(row.path);
       return;
@@ -263,7 +271,7 @@ export function Documents() {
       toast("Fichier indisponible");
       return;
     }
-    void markActivityRead("document", row.id);
+    if (!row.emis) void markActivityRead("document", row.id);
     if (isExternalUrl(row.path)) {
       // Lien externe (Drive, Canva…) : souvent non intégrable en iframe → carte « Ouvrir ».
       setPreviewDoc({ name: row.name, url: row.path, kind: "other" });
@@ -420,7 +428,7 @@ export function Documents() {
           )}
         </div>
         <button type="button" onClick={() => openDoc(row)} className="min-w-0 flex-1 text-left" title="Ouvrir / télécharger">
-          <div className="truncate text-[13px] font-semibold text-foreground hover:underline max-md:line-clamp-2 max-md:whitespace-normal max-md:leading-snug">
+          <div className="truncate text-[13px] font-titre text-foreground hover:underline max-md:line-clamp-2 max-md:whitespace-normal max-md:leading-snug">
             {isNew(row) && <NewDot label="Envoyé par le créateur, pas encore vu" className="mr-1.5 align-middle" />}
             {row.name}
           </div>
@@ -439,12 +447,12 @@ export function Documents() {
             ...(row.path
               ? [
                   { key: "preview", label: "Prévisualiser", icon: Eye, onClick: () => preview(row) },
-                  ...(signable(row.path) && !isExternalUrl(row.path) ? [{ key: "sign", label: "Signer", icon: FileSignature, onClick: () => signer(row) }] : []),
+                  ...(!row.emis && signable(row.path) && !isExternalUrl(row.path) ? [{ key: "sign", label: "Signer", icon: FileSignature, onClick: () => signer(row) }] : []),
                   { key: "share", label: "Partager le lien", icon: Share2, onClick: () => share(row) },
                   { key: "download", label: "Télécharger", icon: Download, onClick: () => openDoc(row) },
                 ]
               : []),
-            { key: "delete", label: "Supprimer", icon: Trash2, danger: true, onClick: () => del(row), confirm: { title: "Supprimer le document", message: `Supprimer « ${row.name} » ? Cette action est irréversible.` } },
+            ...(row.emis ? [] : [{ key: "delete", label: "Supprimer", icon: Trash2, danger: true, onClick: () => del(row), confirm: { title: "Supprimer le document", message: `Supprimer « ${row.name} » ? Cette action est irréversible.` } }]),
           ]}
         />
       </li>
@@ -526,7 +534,7 @@ export function Documents() {
             >
               <ChevronLeft className="h-3.5 w-3.5" /> Tous les dossiers
             </button></RetourFiche>
-            <div className="mb-3 flex items-center gap-3 text-sm font-semibold text-foreground">
+            <div className="mb-3 flex items-center gap-3 text-sm font-titre text-foreground">
               <FileCard formatFile={TYPE_FMT[openType] ?? "doc"} />
               <span>{metaFor(openType).label} <span className="font-normal text-faint">· {typeCount[openType] ?? 0}</span></span>
             </div>
@@ -546,7 +554,7 @@ export function Documents() {
                 >
                   <div className="shrink-0 pr-1"><FileCard formatFile={TYPE_FMT[t] ?? "doc"} /></div>
                   <div className="min-w-0">
-                    <div className="truncate text-[13px] font-semibold text-foreground">
+                    <div className="truncate text-[13px] font-titre text-foreground">
                       {newCount[t] ? <NewDot label="Du nouveau d'un créateur" className="mr-1.5 align-middle" /> : null}
                       {M.label}
                     </div>
@@ -569,7 +577,7 @@ export function Documents() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-              <span className="truncate text-[13px] font-semibold text-foreground">{previewDoc.name}</span>
+              <span className="truncate text-[13px] font-titre text-foreground">{previewDoc.name}</span>
               <div className="flex shrink-0 items-center gap-1">
                 {previewDoc.kind === "html" ? (
                   <button

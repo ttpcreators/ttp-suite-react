@@ -33,6 +33,11 @@ describe("docMailText", () => {
     expect(m.body).toContain("la facture 2026-185 : 1 273,00 €, à régler avant le 30/12/2026.");
     expect(m.body.startsWith("Bonjour,\n\n")).toBe(true);
   });
+  it("facture d'acompte : le mail porte le même nom que le document", () => {
+    const m = docMailText({ kind: "facture", acompte: true, ref: "2026-186", issuerName: "TTP Creators", amount: "500,00 €", date: "30/12/2026" });
+    expect(m.subject).toBe("Facture d'acompte 2026-186 · TTP Creators");
+    expect(m.body).toContain("Voici la facture d'acompte 2026-186 : 500,00 €");
+  });
   it("devis : validité et bon pour accord", () => {
     const m = docMailText({ kind: "devis", ref: "D-2026-004", issuerName: "", amount: "900,00 € HT", date: "15/12/2026" });
     expect(m.subject).toBe("Devis D-2026-004 · TTP Creators");
@@ -63,5 +68,13 @@ describe("isPdfAttachment", () => {
     expect(isPdfAttachment({ mimeType: "text/html" })).toBe(false);
     expect(isPdfAttachment({ mimeType: "image/svg+xml" })).toBe(false);
     expect(isPdfAttachment({ mimeType: "" })).toBe(false);
+  });
+});
+
+describe("mail d'un avoir", () => {
+  it("cite la facture annulée", () => {
+    const m = docMailText({ kind: "avoir", ref: "AV-2026-001", factureRef: "2026-010", issuerName: "Agence Essai", amount: "1 200,00 €", date: "16/12/2026" });
+    expect(m.subject).toBe("Avoir AV-2026-001 · Agence Essai");
+    expect(m.body).toContain("annule la facture 2026-010");
   });
 });

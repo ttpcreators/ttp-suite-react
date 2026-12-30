@@ -215,7 +215,8 @@ Le site ne change pas : tout tient à la classe `app-iphone`, posée sur `<html>
   - textes : 28 le titre de la page, 30 le montant du mois, 20 la phrase du haut, 18 une section, 15
     une ligne, 13 un détail, 12 au plus petit (jetons `--t-*` de `src/index.css`, réduits le 30
     décembre 2026 : Marc trouvait les textes trop grands). Un champ de saisie reste à 16, sinon
-    l'iPhone zoome ; deux graisses seulement (400 et 500).
+    l'iPhone zoome ; deux graisses seulement (400 et 500), sauf les titres des
+    pages Facturation et Documents, en gras (`font-titre`, Marc, 30 décembre 2026).
 - **Haut de l'écran** : sur un onglet du bas de l'agence, un seul bouton, le logo (`BoutonLogo`). Il
   ouvre le Menu, où sont la recherche et les notifications ; leur nombre est posé dessus.
 - **Retour d'une fiche** : `RetourFiche` (`src/components/mobile/retour-fiche.tsx`) met le bouton
