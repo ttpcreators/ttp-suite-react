@@ -1384,14 +1384,14 @@ export function Aujourdhui() {
             {resultats && <CarteObjectif mois={nomDuMois} signe={resultats.signeHt} cible={resultats.cible} onOpen={() => go("objectifs")} />}
             <div className="grid grid-cols-2 gap-2.5">
               {canAgent ? (
-                <TuileDuo noire titre="À valider" nombre={accords?.n ?? 0} texte={texteAccords(accords?.n ?? 0, !!accords?.propositions.some((x) => vientDeLui(x, assistant)), assistant)} dessin={<BouleGrains taille={128} vive={!!accords?.n} className="-mb-11 -mr-12" repli={<AlfredMark className="h-11 w-11 rounded-full" />} />} onOpen={() => {
+                <TuileDuo cote="gauche" titre="À valider" nombre={accords?.n ?? 0} texte={texteAccords(accords?.n ?? 0, !!accords?.propositions.some((x) => vientDeLui(x, assistant)), assistant)} dessin={<BouleGrains taille={128} vive={!!accords?.n} className="-mb-11 -mr-12" repli={<AlfredMark className="h-11 w-11 rounded-full" />} />} onOpen={() => {
                   if (accords?.n) requestIntent("agents:valider");
                   go("agent");
                 }} />
               ) : (
-                <TuileDuo noire titre="Agenda" nombre={rdvDuJour.length} texte={noteRdv ?? "Rien de prévu"} dessin={<CalendarDays className="h-8 w-8" />} onOpen={() => go("planning")} />
+                <TuileDuo cote="gauche" titre="Agenda" nombre={rdvDuJour.length} texte={noteRdv ?? "Rien de prévu"} dessin={<CalendarDays className="h-8 w-8" />} onOpen={() => go("planning")} />
               )}
-              <TuileDuo bleue titre="Mails" nombre={nonLus} texte={nonLus ? "à lire dans les deux boîtes" : "Tout est lu"} dessin={<Mail className="h-8 w-8" />} onOpen={() => go("mails")} />
+              <TuileDuo cote="droite" titre="Mails" nombre={nonLus} texte={nonLus ? "à lire dans les deux boîtes" : "Tout est lu"} dessin={<Mail className="h-8 w-8" />} onOpen={() => go("mails")} />
             </div>
           </div>
         </>

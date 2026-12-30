@@ -120,21 +120,25 @@ export function CarteRdv({ titre, detail, quand, trait, fait, onClick }: {
 }
 
 /** Le nombre d'un titre, dans un rond bleu (« Collabs 9 »). Rien à zéro. */
-function Rond({ n, clair }: { n: number; clair?: boolean }) {
+function Rond({ n, verre }: { n: number; verre?: boolean }) {
   if (!n) return null;
-  return <span className={cn("grid h-[22px] min-w-[22px] shrink-0 place-items-center rounded-full px-1.5 text-[12px] font-medium leading-none tabular-nums", clair ? "bg-primary-foreground text-primary" : "bg-primary text-primary-foreground")}>{n > 99 ? "99+" : n}</span>;
+  return <span className={cn("grid h-[22px] min-w-[22px] shrink-0 place-items-center rounded-full px-1.5 text-[12px] font-medium leading-none tabular-nums", verre ? "bg-white text-[#101418]" : "bg-primary text-primary-foreground")}>{n > 99 ? "99+" : n}</span>;
 }
 
-/** Une demi-tuile de l'accueil : le titre et son nombre, une phrase grise, un dessin en bas à droite. `noire` : une seule par écran, la plus importante ; `bleue` : dans la couleur principale. */
-export function TuileDuo({ titre, nombre, texte, dessin, noire, bleue, onOpen }: { titre: string; nombre: number; texte: string; dessin: ReactNode; noire?: boolean; bleue?: boolean; onOpen: () => void }) {
+/**
+ * Une demi-tuile de l'accueil, en verre dépoli sur une photo floue (Marc, 30/12/2026) : le titre et
+ * son nombre, une phrase, un dessin en bas à droite. Deux tuiles côte à côte laissent voir la même
+ * photo : `cote` dit laquelle des deux moitiés (`.tuile-verre`, index.css).
+ */
+export function TuileDuo({ titre, nombre, texte, dessin, cote, onOpen }: { titre: string; nombre: number; texte: string; dessin: ReactNode; cote: "gauche" | "droite"; onOpen: () => void }) {
   return (
-    <button type="button" data-haptic="nav" onClick={onOpen} className={cn("relative flex h-[132px] min-w-0 flex-col items-start overflow-hidden rounded-[24px] p-4! text-left transition-opacity active:opacity-80", noire ? "bg-tuile-noire text-white" : bleue ? "bg-primary text-primary-foreground" : "bg-surface text-foreground")}>
-      <span className="flex max-w-full items-center gap-2">
+    <button type="button" data-haptic="nav" data-cote={cote} onClick={onOpen} className="tuile-verre relative flex h-[132px] min-w-0 flex-col items-start overflow-hidden rounded-[24px] p-4! text-left text-white transition-opacity active:opacity-80">
+      <span className="relative z-[2] flex max-w-full items-center gap-2">
         <span className="min-w-0 truncate text-[17px] font-medium leading-tight">{titre}</span>
-        <Rond n={nombre} clair={bleue} />
+        <Rond n={nombre} verre />
       </span>
-      <span className={cn("relative z-[1] mt-1 text-pretty text-[13px] leading-snug", noire ? "max-w-[92px] text-white/65" : "max-w-[128px]", noire ? null : bleue ? "opacity-85" : "text-muted-foreground")}>{texte}</span>
-      <span aria-hidden className={cn("absolute bottom-3.5 right-3.5", noire ? "text-white/80" : bleue ? "opacity-90" : "text-foreground/45")}>{dessin}</span>
+      <span className={cn("relative z-[2] mt-1 text-pretty text-[13px] leading-snug text-white/90", cote === "gauche" ? "max-w-[92px]" : "max-w-[112px]")}>{texte}</span>
+      <span aria-hidden className="absolute bottom-3.5 right-3.5 z-[1] text-white">{dessin}</span>
     </button>
   );
 }

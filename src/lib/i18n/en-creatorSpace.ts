@@ -1052,4 +1052,9 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Tu es à jour": "You're all caught up",
   "Rien de nouveau pour toi.": "Nothing new for you.",
   "Déjà vues": "Seen",
+  "Tout est fait": "All done",
+  "{n} pour aujourd'hui": "{n} for today",
+  "{n} faites cette semaine": "{n} done this week",
+  "{n} faite cette semaine": "{n} done this week",
+  "Rien pour aujourd'hui": "Nothing for today",
 };

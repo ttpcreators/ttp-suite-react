@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { ArrowUpRight } from "@/components/icons";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { useLiveKey } from "@/lib/useLive";
@@ -40,7 +41,7 @@ function useComptes(actif: boolean): CompteCreateur[] | null {
 
 const imageDe = (p: Publication): string | null => (p.image ? supabase.storage.from("avatars").getPublicUrl(p.image).data.publicUrl : (p.couverture ?? null));
 
-/** Le rond du réseau, à sa couleur, au bout de la pastille. */
+/** La flèche qui emmène vers la publication, dans la couleur du réseau (Marc, 30/12/2026). */
 const ROND_RESEAU: Record<Publication["reseau"], string> = {
   instagram: "bg-[var(--brand-instagram)] text-white",
   tiktok: "bg-white text-black",
@@ -60,7 +61,8 @@ function Barres() {
 
 /**
  * Une publication, en pastille noire allongée (Marc, 30/12/2026, forme du lecteur de musique de
- * l'iPhone) : l'image, combien de fois l'habituel, le nom et les vues, puis le réseau. Toucher l'ouvre.
+ * l'iPhone) : l'image, combien de fois l'habituel, le nom et les vues, puis la flèche : toucher ouvre la publication
+ * dans l'app du réseau.
  */
 function Carte({ p, seule }: { p: Publication; seule: boolean }) {
   const [cassee, setCassee] = useState(false);
@@ -75,7 +77,7 @@ function Carte({ p, seule }: { p: Publication; seule: boolean }) {
       rel="noreferrer"
       data-haptic="nav"
       aria-label={`${prenom}, ${chiffre}, ${fois} l'habituel. Ouvrir la publication.`}
-      className={cn("pastille-publication flex h-[76px] shrink-0 snap-start items-center gap-3 rounded-full pe-3.5 ps-[18px] text-white transition-opacity active:opacity-70", seule ? "w-full" : "w-[300px]")}
+      className={cn("pastille-publication flex h-[76px] shrink-0 snap-start items-center gap-3 rounded-full pe-3.5 ps-[18px] text-white transition-opacity active:opacity-70", seule ? "w-full" : "w-[322px]")}
     >
       {/* Pas d'image : la photo du créateur ou ses initiales tiennent la place, jamais un cadre vide. */}
       {src ? (
@@ -89,10 +91,13 @@ function Carte({ p, seule }: { p: Publication; seule: boolean }) {
       </span>
       <span className="min-w-0 flex-1 ps-1">
         <span className="block truncate text-[16px] font-medium leading-tight">{prenom}</span>
-        <span className="mt-0.5 block truncate text-[13px] leading-tight tabular-nums text-white/65">{chiffre}</span>
+        <span className="mt-1 flex min-w-0 items-center gap-1 text-[13px] leading-tight tabular-nums text-white/65">
+          <PlatformIcon platform={p.reseau} className="h-[13px] w-[13px] shrink-0" />
+          <span className="truncate">{chiffre}</span>
+        </span>
       </span>
       <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-full", ROND_RESEAU[p.reseau])}>
-        <PlatformIcon platform={p.reseau} className="h-[22px] w-[22px]" />
+        <ArrowUpRight className="h-[22px] w-[22px]" />
       </span>
     </a>
   );

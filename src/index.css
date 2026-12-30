@@ -1188,6 +1188,28 @@ body {
     transition: none;
   }
 }
+/*
+ * Les deux tuiles de l'accueil : du verre dépoli (Marc, 30/12/2026). Hors du thème Verre il n'y a rien
+ * de coloré derrière elles : elles portent donc leur photo, floue, la même pour les deux moitiés.
+ * Dans le thème Verre, c'est la photo de l'app qu'on voit au travers.
+ */
+.tuile-verre { background-color: #24343d; isolation: isolate; box-shadow: 0 14px 28px -18px rgba(12, 28, 40, 0.6); }
+.tuile-verre::before {
+  content: ""; position: absolute; inset: -22px; z-index: -1;
+  background: url("./assets/verre/fond-soir.webp") 22% 62% / 330% auto no-repeat;
+  filter: blur(9px) saturate(1.7) brightness(0.68);
+}
+.tuile-verre[data-cote="droite"]::before { background-position: 78% 62%; }
+/* L'épaisseur du verre : la lumière entre par le haut, le bord accroche. */
+.tuile-verre::after {
+  content: ""; position: absolute; inset: 0; z-index: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.07) 34%, rgba(10, 18, 24, 0.12) 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22), inset 0 1.5px 1px rgba(255, 255, 255, 0.55), inset 0 -10px 18px -12px rgba(255, 255, 255, 0.35);
+}
+.app-iphone[data-theme="verre"] .tuile-verre { background-color: rgba(22, 25, 27, 0.34); }
+.app-iphone[data-theme="verre"] .tuile-verre::before { content: none; }
+.app-iphone[data-theme="verre"] .tuile-verre::after { background: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.02) 40%); box-shadow: none; }
+
 /* Les publications qui marchent (accueil) : pastille noire et petites barres vertes qui bougent. */
 .pastille-publication { background-color: #000; }
 [data-theme="noir"] .pastille-publication { background-color: #1c1c1e; }
@@ -1886,7 +1908,7 @@ html.app-iphone[data-theme="verre"] {
 .app-iphone[data-theme="verre"] .shell-panel {
   background-image: linear-gradient(var(--voile-photo), var(--voile-photo)), var(--photo-tel);
 }
-.app-iphone[data-theme="verre"] .shell-panel :is(.bg-surface, .bg-card, .bg-tuile-noire):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-\[26px\], .rounded-\[28px\], .rounded-2xl, .rounded-3xl, .rounded-full):not(.bg-surface *, .bg-card *, .fixed, .sticky, :has(.fixed)) {
+.app-iphone[data-theme="verre"] .shell-panel :is(.bg-surface, .bg-card, .bg-tuile-noire, .tuile-verre):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-\[26px\], .rounded-\[28px\], .rounded-2xl, .rounded-3xl, .rounded-full):not(.bg-surface *, .bg-card *, .fixed, .sticky, :has(.fixed)) {
   border-color: transparent;
   -webkit-backdrop-filter: var(--glass-carte);
   backdrop-filter: var(--glass-carte);
@@ -1895,6 +1917,15 @@ html.app-iphone[data-theme="verre"] {
     inset 0 0 0 1px rgba(255, 255, 255, 0.12),
     inset 0 1px 0.5px rgba(255, 255, 255, 0.4),
     0 16px 32px -20px rgba(0, 0, 0, 0.55);
+}
+/* Une liste rend ses coins aux lignes du haut et du bas : sans les siens, le bord de lumière était carré. */
+.app-iphone[data-theme="verre"] .shell-panel :is(.divide-y, .lignes):is(.bg-surface, .bg-card):is([class*="rounded-"]):not(:has(> [data-titre])) {
+  border-radius: var(--tuile);
+}
+.app-iphone[data-theme="verre"] .shell-panel :is(.divide-y, .lignes):is(.bg-surface, .bg-card):is([class*="rounded-"]):has(> [data-titre]):not(.fixed, .sticky) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
 }
 /* Dans une feuille, déjà sombre : les cartes s'éclaircissent, sinon on ne les voit plus. */
 .app-iphone[data-theme="verre"] .ios-sheet-panel > * :is(.bg-surface, .bg-card):not(.bg-surface *, .bg-card *, .fixed, .sticky) {
