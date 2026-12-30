@@ -37,6 +37,8 @@ type Pont = {
   symboles(o: { noms: string[]; cote: number; poids: "regular" | "medium" }): Promise<{ images: Record<string, string> }>;
   /** Le numéro installé (« 1.0 »). `essai` : version posée par câble, qui ne vient pas de l'App Store. */
   version(): Promise<{ version: string; essai: boolean }>;
+  /** Un lien dans l'app du réseau (`app` : son adresse propre), dans Safari si elle n'est pas installée. */
+  ouvrirLien(o: { lien: string; app?: string }): Promise<{ ouvert: boolean }>;
   /** La page de TTP Suite dans l'App Store. */
   ouvrirAppStore(): Promise<{ ouvert: boolean }>;
   /** Un fichier partagé vers l'app depuis une autre (Mail, Fichiers, WhatsApp), en base64. */

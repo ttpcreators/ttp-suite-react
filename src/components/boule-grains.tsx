@@ -84,7 +84,13 @@ function grains(): Float32Array {
   return x;
 }
 
-function monter(toile: HTMLCanvasElement, teinte: [number, number, number]) {
+/** Les grains prennent la couleur du texte autour d'eux : noirs sur un verre clair, blancs sur un verre sombre. */
+function couleurDe(el: Element): [number, number, number] {
+  const n = getComputedStyle(el).color.match(/^rgba?\((\d+), (\d+), (\d+)/);
+  return n ? [+n[1] / 255, +n[2] / 255, +n[3] / 255] : [1, 1, 1];
+}
+
+function monter(toile: HTMLCanvasElement) {
   const gl = toile.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: "low-power" });
   if (!gl) return null;
   const programme = gl.createProgram();
@@ -109,10 +115,11 @@ function monter(toile: HTMLCanvasElement, teinte: [number, number, number]) {
   const u = (n: string) => gl.getUniformLocation(programme, n);
   const temps = u("t");
   const force = u("force");
-  gl.uniform3fv(u("teinte"), teinte);
+  const teinte = u("teinte");
   gl.uniform1f(u("taille"), Math.max(1.2, toile.width / 220));
   gl.viewport(0, 0, toile.width, toile.height);
   return {
+    teindre: () => gl.uniform3fv(teinte, couleurDe(toile)),
     dessiner(t: number, f: number) {
       gl.uniform1f(temps, t);
       gl.uniform1f(force, f);
@@ -138,7 +145,7 @@ export function BouleGrains({ taille, vive, repli, className }: { taille: number
   useEffect(() => {
     const el = toile.current;
     if (!el || !actif) return;
-    const scene = (montee.current ??= monter(el, [1, 1, 1]));
+    const scene = (montee.current ??= monter(el));
     if (!scene) return setSans(true);
     const calme = window.matchMedia("(prefers-reduced-motion: reduce)");
     let force = etat.current.vive ? 1 : 0.55;
@@ -159,8 +166,14 @@ export function BouleGrains({ taille, vive, repli, className }: { taille: number
       avant = 0;
       if (visible && !document.hidden && !calme.matches) image = requestAnimationFrame(boucle);
     };
-    scene.dessiner(temps.current, force);
+    const teindre = () => {
+      scene.teindre();
+      scene.dessiner(temps.current, force);
+    };
+    teindre();
     regler();
+    const theme = new MutationObserver(teindre);
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     const vue = new IntersectionObserver(([x]) => {
       visible = x.isIntersecting;
       regler();
@@ -177,6 +190,7 @@ export function BouleGrains({ taille, vive, repli, className }: { taille: number
     return () => {
       cancelAnimationFrame(image);
       vue.disconnect();
+      theme.disconnect();
       document.removeEventListener("visibilitychange", regler);
       calme.removeEventListener("change", regler);
       el.removeEventListener("webglcontextlost", perdue);
