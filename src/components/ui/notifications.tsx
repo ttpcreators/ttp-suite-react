@@ -49,7 +49,8 @@ export const NOTIF_KINDS: { value: NotifKind; label: string }[] = [
 function PushRow({ discret }: { discret?: boolean }) {
   const { state, busy, enable, disable, sendTest } = usePush();
   const [testing, setTesting] = React.useState(false);
-  if (state === "unsupported" || (discret && state === "enabled")) return null;
+  // Rien à régler ici, ou déjà en marche quand la rangée doit rester discrète.
+  if (state === "unsupported" || state === "dans-app" || (discret && state === "enabled")) return null;
   const runTest = async () => {
     if (testing) return;
     setTesting(true);

@@ -45,7 +45,7 @@ import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { useCreators } from "@/lib/useCreators";
 import { useLiveKey } from "@/lib/useLive";
-import { fmtDayAny } from "@/lib/dates";
+import { fmtDay, fmtDayAny, todayISO } from "@/lib/dates";
 import { getCache, setCache } from "@/lib/viewCache";
 import { STEPS, STEP_COUNT, PHASES, PAYOUT_STEP, ETAPES_REFONTE, etapeRefonte, stepDef, phaseOf, isDone, isInProgress, payoutNotedSince, type EtapeRefonte, type PhaseKey } from "@/lib/collabs";
 import { ETAPE_BG } from "@/components/accueil-blocs";
@@ -61,6 +61,8 @@ import { igRefresh, igWhyText, postKind, useIgColumn, type IgCollab } from "@/li
 import type { TtCollab } from "@/lib/tiktok";
 import type { YtCollab } from "@/lib/youtube";
 import { CreatorPickerField } from "@/components/ui/creator-picker";
+import { DateInput } from "@/components/ui/date-range-picker";
+import { lireAvecPublication, publicationAttendue } from "../../supabase/functions/_shared/publication.ts";
 import { nomDuRoster } from "../../supabase/functions/_shared/nomRoster.ts";
 import { useBlockedCreators } from "@/lib/useExclusivites";
 import { CollabLinkedPanel, useCollabAutoTasks } from "@/components/collab-links";
@@ -105,6 +107,8 @@ type Row = {
   note: string | null;
   sort_order: number;
   updated_at?: string | null;
+  /** Jour de publication (SQL 2026-12-30) ; absent tant que la colonne manque. */
+  publication_le?: string | null;
 };
 type StepRow = { collab_id: string; step: number; reached_at: string };
 
@@ -262,6 +266,9 @@ export function Collabs() {
   // Montant tapé illisible dans le champ Cachet : enregistrement bloqué (cachet jamais vidé).
   const [cachetBad, setCachetBad] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  // Date de publication : le champ n'apparaît qu'une fois la colonne créée (SQL 2026-12-30).
+  const [avecDate, setAvecDate] = useState(false);
+  const [publi, setPubli] = useState("");
   // « Nouvelle collab » de la palette ⌘K : ouvre le formulaire de création. « Créer la collab »
   // d'un devis accepté (Facturation › Devis) le préremplit : marque, créateur, livrables, cachet.
   useIntent("collab:new", (data) => {
@@ -293,6 +300,7 @@ export function Collabs() {
   const [eCachetBad, setECachetBad] = useState<string | null>(null);
   const [eCreator, setECreator] = useState("");
   const [eNote, setENote] = useState("");
+  const [ePubli, setEPubli] = useState("");
   const [eSite, setESite] = useState("");
   // Sites des marques saisis par l'agence (blob partagé `brandSites` : clé = nom de marque
   // en minuscules → domaine). Sert à afficher le logo quand aucun contact ne le donne.
@@ -302,10 +310,8 @@ export function Collabs() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const res = await supabase
-        .from("collabs")
-        .select("id, brand, creator, contact, title, deliverables, cachet, step, status, note, sort_order, updated_at")
-        .order("sort_order");
+      const res = await lireAvecPublication("id,brand,creator,contact,title,deliverables,cachet,step,status,note,sort_order,updated_at", (cols) =>
+        supabase.from("collabs").select(cols).order("sort_order"));
       if (!active) return;
       if (res.error) {
         // 42P01 = table inexistante → la migration n'a pas encore été appliquée.
@@ -316,7 +322,8 @@ export function Collabs() {
         setRows((prev) => prev ?? []);
         return;
       }
-      const list = (res.data as Row[]) ?? [];
+      const list = (res.data as unknown as Row[]) ?? [];
+      setAvecDate(res.avecDate);
       setError(false);
       setCache("collabs", list);
       setRows(list);
@@ -481,7 +488,7 @@ export function Collabs() {
   };
 
   const resetForm = () => {
-    setBrand(""); setCreator(""); setContact(""); setTitle(""); setDeliverables(""); setCachet(""); setCachetBad(null); setNote("");
+    setBrand(""); setCreator(""); setContact(""); setTitle(""); setDeliverables(""); setCachet(""); setCachetBad(null); setNote(""); setPubli("");
   };
 
   // Créateur hors roster (texte provisoire, nom mal écrit) : refusé, il serait invisible pour le
@@ -502,6 +509,7 @@ export function Collabs() {
       title: title.trim() || null, deliverables: deliverables.trim() || null,
       cachet: cachet.trim() || null, note: note.trim() || null,
       step: 1, status: "active", sort_order: nextOrder(rows ?? []),
+      ...(avecDate ? { publication_le: publi || null } : {}),
     };
     const created = await dbInsert("collabs", row);
     if (!created) return toast("Erreur, réessaie");
@@ -527,6 +535,7 @@ export function Collabs() {
     setECachetBad(null);
     setECreator(row.creator ?? "");
     setENote(row.note ?? "");
+    setEPubli(row.publication_le ?? "");
     setESite(siteOf(row.brand));
   };
   const saveEdit = async (id: string) => {
@@ -539,6 +548,7 @@ export function Collabs() {
       brand: eBrand.trim(), contact: eContact.trim() || null, title: eTitle.trim() || null,
       deliverables: eDeliverables.trim() || null, cachet: eCachet.trim() || null,
       creator: eCreator || null, note: eNote.trim() || null,
+      ...(avecDate ? { publication_le: ePubli || null } : {}),
     };
     if (!(await dbUpdate("collabs", id, patch))) return toast("Erreur, réessaie");
     setRows((rows ?? []).map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -552,6 +562,16 @@ export function Collabs() {
     }
     toast("Collab mise à jour ✓");
     setEditId(null);
+  };
+
+  // La date de publication se choisit aussi depuis la fiche, sans passer par « Modifier ».
+  const setPublication = async (row: Row, le: string) => {
+    const avant = row.publication_le ?? null;
+    const poser = (v: string | null) => setRows((rs) => (rs ?? []).map((r) => (r.id === row.id ? { ...r, publication_le: v } : r)));
+    poser(le || null);
+    if (await dbUpdate("collabs", row.id, { publication_le: le || null })) return toast(le ? `Publication le ${fmtDay(le)} ✓` : "Date retirée ✓");
+    poser(avant);
+    toast("Erreur, réessaie");
   };
 
   // Tâche créée à chaque étape franchie (réglage d'équipe, activé par défaut).
@@ -961,6 +981,7 @@ export function Collabs() {
           <Groupe>
             <TextField label="Livrables" value={eDeliverables} onChange={setEDeliverables} placeholder="3 posts, 1 reel" />
             <CachetField value={eCachet} onChange={setECachet} onInvalid={setECachetBad} />
+            {avecDate && <TextField label="Publication" type="date" value={ePubli} onChange={setEPubli} />}
           </Groupe>
           <Groupe note="Il sert à trouver son logo.">
             <TextField label="Site de la marque" value={eSite} onChange={setESite} placeholder="marque.fr" keyboard="url" />
@@ -1459,7 +1480,7 @@ export function Collabs() {
         {action && <CarteAction action={action} pret={!!faits} busy={occupee === row.id} onAction={() => agir(row, action)} onFait={() => void setStep(row, row.step + 1)} />}
         <EtapesCollab step={row.step} ouvert={expanded.has(row.id)} onToggle={() => toggleExpand(row.id)}>{stepsListFor(row)}</EtapesCollab>
 
-        {(facts.length > 0 || row.note || row.step >= 4) && (
+        {(facts.length > 0 || row.note || row.step >= 4 || avecDate) && (
           <div className="flex flex-col gap-1.5 rounded-[20px] bg-surface p-4">
             <h3 className="mb-1.5 text-[17px] font-medium text-foreground">La collab</h3>
             {facts.map((f) => (
@@ -1469,6 +1490,22 @@ export function Collabs() {
                 <span className="ml-auto truncate text-[13px] font-medium text-foreground">{f.value}</span>
               </div>
             ))}
+            {avecDate && (
+              <div className="flex items-center gap-2.5 rounded-[14px] bg-panel px-3 py-2">
+                <TtpPlanning className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <span className="text-[13px] text-muted-foreground">Publication</span>
+                <DateInput
+                  value={row.publication_le ?? ""}
+                  onChange={(v) => void setPublication(row, v)}
+                  placeholder="Choisir"
+                  ariaLabel="Date de publication"
+                  className={cn(
+                    "relative ml-auto text-[13px] font-medium before:absolute before:-inset-2.5 [&>svg]:hidden",
+                    !row.publication_le ? "[&>span]:text-primary" : publicationAttendue(row) && publicationAttendue(row) < todayISO() ? "text-wait" : "text-foreground",
+                  )}
+                />
+              </div>
+            )}
             {row.note && (
               <div className="flex items-start gap-2 rounded-[14px] bg-panel px-3 py-2 text-[13px] text-foreground/80">
                 <TtpNote className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
@@ -1691,6 +1728,7 @@ export function Collabs() {
         <Groupe>
           <TextField label="Livrables" value={deliverables} onChange={setDeliverables} placeholder="3 posts, 1 reel" />
           <CachetField value={cachet} onChange={setCachet} onInvalid={setCachetBad} />
+          {avecDate && <TextField label="Publication" type="date" value={publi} onChange={setPubli} />}
         </Groupe>
         <AutoGrowTextField label="Note" value={note} onChange={setNote} placeholder="Contexte, angle, points d'attention…" className="min-w-full" mentions={creators} />
       </InlineForm>

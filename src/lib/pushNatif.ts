@@ -1,3 +1,4 @@
+import { uaAppIphone } from "./ancienneIcone";
 import { roleDemo } from "./demo/role";
 import { natif } from "./natif";
 import type { EtatPush } from "./notifIncitation";
@@ -77,9 +78,11 @@ async function inscrire(): Promise<boolean> {
   // Un simulateur ne s'inscrit jamais dans la vraie base.
   if (!j.simulateur) {
     const { data } = await supabase.auth.getUser();
+    // L'ancienne icône du même iPhone attend ce signe pour se taire (ancienneIcone.ts).
+    const affiche = (await natif((p) => p.etatNotifs()))?.etat === "granted";
     const { error } = await supabase
       .from("push_subscriptions")
-      .upsert({ endpoint, p256dh: "", auth: "", user_id: data.user?.id ?? null, ua: "TTP Suite iPhone" }, { onConflict: "endpoint" });
+      .upsert({ endpoint, p256dh: "", auth: "", user_id: data.user?.id ?? null, ua: uaAppIphone(affiche) }, { onConflict: "endpoint" });
     if (error) return false;
   }
   noter(endpoint);

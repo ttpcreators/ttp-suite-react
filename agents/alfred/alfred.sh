@@ -102,6 +102,7 @@ if [[ "$1" != "--reponse" ]]; then
   garder "$LOG" 3000
   garder etat/conversation.md 400
   garder etat/suivi.md 600
+  garder etat/dates-a-caler.txt 100
   garder etat/mises-a-jour.log 500
   garder etat/conso.log 6000
   # Le journal de l'écoute reste ouvert par elle : raccourci sur place (sinon elle écrirait dans le vide).
@@ -328,12 +329,20 @@ reglage() { grep -m1 "^$1=" config.env | cut -d= -f2- | tr -d "\"' " }
 # Resserré le 2026-11-17 (Alfred trop lent) : seulement une vraie négociation ou le tour complet.
 # « collab », « relance », « non », « € », « propose » seuls ne suffisent plus (le modèle rapide s'en charge).
 VENTE='^/tour|nego|négo|prix|tarif|budget|devis|contrat|contre.?offre|refus|remise|réduc|j.en suis|répondre à qui|qu.est.ce qui m.attend'
-if [[ "$mode" == "la réponse à Marc" ]] && grep -qiE "$VENTE" "$RECU" 2>/dev/null; then
+# La carte citée sous un simple « ok » ne compte pas (passage.mjs a-juger ; si node rate, tout le fichier compte).
+if [[ "$mode" == "la réponse à Marc" ]] && { node passage.mjs a-juger "$RECU" 2>> "$LOG" || cat "$RECU"; } | grep -iE "$VENTE" > /dev/null; then
   modele=$(reglage ALFRED_MODELE_VENTE)
   modele=${modele:-opus}
 elif [[ "$mode" == "la réponse à Marc" ]]; then
   modele=$(reglage ALFRED_MODELE_REPONSE)
   modele=${modele:-sonnet}
+  # Moins de réflexion pour une demande simple (Marc, 30 décembre 2026 : « hyper lent »). Mesuré sur le
+  # même message : premier message en 13 s au lieu de 23, réponses justes. Une négociation, un prix ou un
+  # contrat (au dessus) garde la réflexion complète. Réglable : ALFRED_EFFORT_REPONSE (low, medium, high).
+  # Une variable, pas l'option --effort : une ancienne version de Claude l'ignore au lieu de refuser de partir.
+  effort=$(reglage ALFRED_EFFORT_REPONSE)
+  [[ "$effort" == (low|medium|high) ]] || effort=low
+  export CLAUDE_CODE_EFFORT_LEVEL=$effort
 elif [[ "$mode" == "la veille" || "$mode" == "le bilan du soir" || "$mode" == "les nouvelles de l'app" || "$mode" == "la préparation de nuit" || "$mode" == "le contrôle des données de la semaine" ]]; then
   modele=$(reglage ALFRED_MODELE_VEILLE)
   modele=${modele:-sonnet}
@@ -513,7 +522,8 @@ elif (( recus > 0 )); then
 else
   messages="Marc ne t'a rien écrit depuis la dernière fois."
 fi
-(( recus > 0 )) && messages="$messages Ses messages sont numérotés (message n° 1, n° 2…) : tu traites CHACUN, et s'il y en a plusieurs, une réponse par message, qui cite la question en une ligne. À la fin, écris $TRAITES avec l'outil Write, une ligne par numéro : « n° 1 · répondu », « n° 2 · fait », « n° 3 · rien à répondre ». Un numéro absent te sera redonné."
+# Un seul message : rien à cocher (le rattrapage ne regarde qu'à partir de deux), une étape de moins.
+(( recus > 1 )) && messages="$messages Ses messages sont numérotés (message n° 1, n° 2…) : tu traites CHACUN, et s'il y en a plusieurs, une réponse par message, qui cite la question en une ligne. À la fin, écris $TRAITES avec l'outil Write, une ligne par numéro : « n° 1 · répondu », « n° 2 · fait », « n° 3 · rien à répondre ». Un numéro absent te sera redonné."
 (( delegue )) && messages="$messages Une délégation avec envoi autorisé est en cours (etat/delegations.md) : tu prépares tout ce qu'elle couvre. Un mail attend quand même le toucher de Marc (sa décision du 23 décembre 2026)."
 (( ${#rdv_dus} > 0 )) && messages="$messages Rendez-vous dans environ une heure, à préparer (voir « La fiche avant chaque rendez-vous ») : ${(j:; :)rdv_dus}."
 (( recus == 0 && ! delegue && ! envoi_valide )) && messages="$messages Tu ne peux envoyer aucun mail pendant ce passage."

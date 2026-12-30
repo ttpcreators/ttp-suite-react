@@ -9,6 +9,8 @@
 // Dédoublonnage : clé fil + sujet dans le blob (`mailTaskKeys`, 120 jours), et pas de
 // tâche si la même est déjà ouverte. Réglage : `notifPrefs.mailTasks === false` coupe tout.
 // Expéditeur marqué « Pas à traiter » dans l'app (`mailIgnoredSenders`) : aucune tâche.
+// Une date de visio, d'appel ou de rendez-vous écrite dans le mail est aussi notée au journal d'Alfred
+// (_shared/dateProposee.ts) : il la redit à Marc tant qu'elle n'est pas à l'agenda.
 // Expéditeur : l'adresse réelle de l'en-tête From et son nom affiché (_shared/mailRecu.ts) ; la
 // fiche contact est cherchée par adresse exacte (_shared/ilikeExact.ts, « * » refusé).
 // ============================================================================
@@ -19,6 +21,7 @@ import { brandMatcher, norm } from "../_shared/brandmatch.ts";
 import { creatorsForMail, type CreatorMailSetting, type NewMail } from "../_shared/mailNotif.ts";
 import { brandFromEmail, ignoredSender, kindOfTitle, mailTasks, replyThatDoes, taskKey } from "../_shared/mailTasks.ts";
 import { IGNORED_SENDERS_KEY, isIgnoredSender, readIgnoredSenders } from "../_shared/mailIgnore.ts";
+import { ACTION_DATE, detailDate, rdvProposes } from "../_shared/dateProposee.ts";
 import { adresseDe, nomAffiche } from "../_shared/mailRecu.ts";
 import { ilikeExact } from "../_shared/ilikeExact.ts";
 import { couper } from "../_shared/texteSur.ts";
@@ -121,6 +124,14 @@ export async function tasksFromMails(
     if (!brand) brand = collabs.find((c) => c.brand && brandMatcher(c.brand, [])(text))?.brand ?? "";
     if (!brand) brand = domainBrand ?? "";
     const who = brand || name;
+
+    // Une date de rendez-vous proposée : notée, quel que soit le reste du mail.
+    const rdv = rdvProposes({ subject: m.subject, body, receivedAt: m.ts });
+    if (rdv) {
+      const qui = brand && norm(brand) !== norm(name) ? `${name} (${brand})` : name;
+      const { error } = await sb.schema("agent").from("journal").insert({ action: ACTION_DATE, detail: detailDate({ ...rdv, qui, email, fil: m.threadId, boite: m.box }) });
+      if (error) console.error("gmail-poll date proposée", error.message);
+    }
 
     // Collab en cours de cette marque (celle du créateur destinataire en priorité).
     const forCreators = creatorsForMail(m, settings, agencyDomain).map((c) => norm(c));

@@ -34,16 +34,16 @@ export type Ev = {
   /** Idée de contenu reliée (events.idea_id, SQL 2026-12-18) : lien « Ouvrir l'idée » côté agence. */
   ideaId?: string | null;
   /** Catégorie de la puce. Par défaut "event" (vrai rendez-vous, modifiable).
-   *  "brief" / "todo" / "facture" / "contrat" / "exclu" / "anniv" = échéances superposées en
+   *  "brief" / "publication" / "todo" / "facture" / "contrat" / "exclu" / "anniv" = échéances superposées en
    *  LECTURE SEULE (clic = navigation). */
   kind?: Kind;
 };
 
-type Kind = "event" | "brief" | "todo" | "facture" | "post" | "contrat" | "exclu" | "anniv";
+type Kind = "event" | "brief" | "publication" | "todo" | "facture" | "post" | "contrat" | "exclu" | "anniv";
 /** Puces superposées : jamais modifiables ici, un clic ouvre leur page. */
 export type OverlayKind = Exclude<Kind, "event">;
 /** Catégories affichées seulement quand il y en a (agenda agence, pas l'espace créateur). */
-const OPTIONAL_KINDS: Kind[] = ["post", "contrat", "exclu", "anniv"];
+const OPTIONAL_KINDS: Kind[] = ["publication", "post", "contrat", "exclu", "anniv"];
 
 type View = "day" | "week" | "month" | "list";
 
@@ -72,7 +72,7 @@ function evKind(e: Ev): Kind {
  *  (brief, to-do, facture, lecture seule), rose Instagram pour un post. */
 function chipBg(e: Ev) {
   if (e.kind === "brief" || e.kind === "todo" || e.kind === "facture" || e.kind === "contrat" || e.kind === "exclu") return "bg-zinc-300 dark:bg-zinc-600";
-  if (e.kind === "post") return "bg-stage-publication";
+  if (e.kind === "post" || e.kind === "publication") return "bg-stage-publication";
   if (e.kind === "anniv") return "bg-yellow-400";
   return traitRdv(e.type);
 }
@@ -82,6 +82,7 @@ function chipText(_e: Ev) {
 }
 function chipLabel(e: Ev, t: T) {
   if (e.kind === "brief") return t("Brief");
+  if (e.kind === "publication") return t("Publication");
   if (e.kind === "todo") return t("To-do");
   if (e.kind === "facture") return t("Facture");
   if (e.kind === "post") return t("Post Instagram");
@@ -94,6 +95,7 @@ function chipLabel(e: Ev, t: T) {
 const KIND_META: { id: Kind; label: string; dot: string }[] = [
   { id: "event", label: "Événements", dot: "bg-primary" },
   { id: "brief", label: "Briefs", dot: "bg-info" },
+  { id: "publication", label: "Publications", dot: "bg-stage-publication" },
   { id: "todo", label: "To-do", dot: "bg-indigo" },
   { id: "facture", label: "Factures", dot: "bg-signal" },
   { id: "post", label: "Posts Instagram", dot: "bg-stage-publication" },
@@ -262,7 +264,7 @@ export function EventCalendar({
     onFocusDone?.();
   }, [focusId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Filtres de catégorie (événements / briefs / to-do) — actifs par défaut.
-  const [kinds, setKinds] = useState<Record<Kind, boolean>>({ event: true, brief: true, todo: true, facture: true, post: true, contrat: true, exclu: true, anniv: true });
+  const [kinds, setKinds] = useState<Record<Kind, boolean>>({ event: true, brief: true, publication: true, todo: true, facture: true, post: true, contrat: true, exclu: true, anniv: true });
 
   const tKey = todayKey();
 
@@ -827,7 +829,7 @@ function MonthView({
                   >
                     <span aria-hidden className={cn("absolute inset-y-1 left-1 w-[3px] rounded-full", chipBg(e))} />
                     {e.time && e.time !== "—" && <span className="shrink-0 tabular-nums text-muted-foreground">{e.time}</span>}
-                    {e.kind && e.kind !== "event" && !e.title.toLowerCase().startsWith(chipLabel(e, t).toLowerCase()) && (
+                    {e.kind && e.kind !== "event" && e.kind !== "publication" && !e.title.toLowerCase().startsWith(chipLabel(e, t).toLowerCase()) && (
                       <span className="shrink-0 text-muted-foreground">{chipLabel(e, t)}</span>
                     )}
                     <span className="truncate">{e.title}</span>
@@ -1345,8 +1347,10 @@ function TimeGridView({
               {list.slice(0, 3).map((e) => (
                 <button key={e.id} type="button" onClick={() => onEventClick(e)} className={cn("relative truncate rounded-[6px] border border-border bg-surface py-1 pl-3 pr-1.5 text-left font-medium text-foreground transition-colors hover:bg-rowhover", compact ? "min-h-11 text-[12px]" : "text-[11px]")} title={`${chipLabel(e, t)} · ${e.title}`}>
                   <span aria-hidden className={cn("absolute inset-y-1 left-1 w-[3px] rounded-full", chipBg(e))} />
-                  <span className="mr-1 font-normal text-muted-foreground">{chipLabel(e, t)}</span>
+                  {/* Publication : la marque d'abord, elle ne tient pas après le mot dans une colonne étroite. */}
+                  {e.kind !== "publication" && <span className="mr-1 font-normal text-muted-foreground">{chipLabel(e, t)}</span>}
                   {e.title}
+                  {e.kind === "publication" && <span className="ml-1 font-normal text-muted-foreground">{chipLabel(e, t)}</span>}
                 </button>
               ))}
               {list.length > 3 && <span className={cn("px-1 text-muted-foreground", compact ? "text-[12px]" : "text-[11px]")}>+{list.length - 3}</span>}

@@ -7,9 +7,9 @@
  *   2. « activer » : notifications possibles sur cet appareil mais pas encore actives (iPhone
  *      installé, Android, ordinateur).
  *   3. « bloquees » : refusées dans le téléphone, la carte dit où les autoriser.
- * Rien quand elles sont actives, impossibles (navigateur incompatible), coupées exprès par le
- * créateur (« Désactiver »), dans l'aperçu de l'agence, ou pendant « Plus tard » (3 jours, sur cet
- * appareil).
+ * Rien quand elles sont actives, impossibles (navigateur incompatible), déjà reçues dans l'app iPhone
+ * (ancienneIcone.ts), coupées exprès par le créateur (« Désactiver »), dans l'aperçu de l'agence, ou
+ * pendant « Plus tard » (3 jours, sur cet appareil).
  *
  * D'office (Marc, 29 déc. 2026) : la demande s'ouvre toute seule à la première arrivée, puis tous
  * les 3 jours (`feuilleNotif`), et un appareil déjà autorisé se réabonne sans rien demander
@@ -19,7 +19,7 @@
  */
 
 /** Même liste que PushState (src/lib/push.ts), recopiée pour garder ce module pur. */
-export type EtatPush = "unsupported" | "needs-install" | "default" | "denied" | "enabled" | "disabled" | "discret";
+export type EtatPush = "unsupported" | "needs-install" | "default" | "denied" | "enabled" | "disabled" | "discret" | "dans-app";
 
 export type EtapeNotif = "installer" | "activer" | "bloquees";
 
@@ -73,7 +73,11 @@ export const CLE_FEUILLE_NOTIF = "ttp:notif-incitation:feuille";
 
 /** Ouvrir la demande sans attendre un toucher ? À la première arrivée, puis tous les 3 jours. */
 export function feuilleNotif(etape: EtapeNotif | null, derniere: string | null | undefined, now = Date.now()): boolean {
-  if (etape !== "activer" && etape !== "installer") return false;
+  return (etape === "activer" || etape === "installer") && aRemontrer(derniere, now);
+}
+
+/** Une fenêtre qui s'ouvre d'elle-même : jamais vue, ou vue il y a 3 jours au moins. */
+export function aRemontrer(derniere: string | null | undefined, now = Date.now()): boolean {
   const vue = Number(String(derniere ?? "").trim());
   return !derniere || !Number.isFinite(vue) || vue > now || now - vue >= PLUS_TARD_NOTIF_MS;
 }

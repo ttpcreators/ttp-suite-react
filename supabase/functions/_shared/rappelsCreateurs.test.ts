@@ -231,3 +231,25 @@ describe("textes", () => {
     expect(jourParis("pas une date")).toBe("");
   });
 });
+
+describe("publication", () => {
+  const c = (step: number, publication_le: string | null, status = "active") => collab({ id: "c1", step, status, publication_le });
+
+  it("contenu validé : la veille et le jour même, vers la collab", () => {
+    const auj = choisirRappel(vide({ collabs: [c(5, AUJ)] }))!;
+    expect(auj).toMatchObject({ type: "publication", jours: 0, item: "c1", onglet: "missions" });
+    expect(texteRappel(auj, "fr").title).toBe("Aujourd'hui : publie ton contenu Alpha");
+    expect(texteRappel(choisirRappel(vide({ collabs: [c(5, "2026-11-19")] }))!, "en").title).toBe("Tomorrow: post your Alpha content");
+  });
+
+  it("pas encore validé, déjà publié, autre jour, collab perdue ou sans date : rien", () => {
+    for (const x of [c(4, AUJ), c(6, AUJ), c(5, "2026-11-17"), c(5, "2026-11-20"), c(5, AUJ, "perdue"), c(5, null)]) {
+      expect(choisirRappel(vide({ collabs: [x] }))).toBeNull();
+    }
+  });
+
+  it("un contenu à rendre passe avant", () => {
+    const e = vide({ briefs: [brief({ id: "b1", brand: "Beta", due: AUJ })], collabs: [c(5, AUJ)] });
+    expect(rappelsPossibles(e).map((r) => r.type)).toEqual(["rendu", "publication"]);
+  });
+});

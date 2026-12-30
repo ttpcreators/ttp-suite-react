@@ -43,7 +43,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { appelEnCours, boutonAppel, demandeAppel, demandeFiche, demandeRanger, finirAppel, messageAccord, viderAppel } from "./appel.mjs";
-import { boutonAlarme, boutonVisio, creerAlarmes, demandeRetard, noterFait } from "./alarmes.mjs";
+import { boutonAlarme, boutonDate, boutonVisio, creerAlarmes, demandeRetard, lireFaits, lireReperees, noterFait } from "./alarmes.mjs";
 import { pieceAutorisee } from "./spark.mjs";
 import { noterEnvoi, noterGeste } from "./tri.mjs";
 import { discussionsEnAttente, lirePontLog } from "./whatsapp.mjs";
@@ -2516,6 +2516,30 @@ export function trierEvenements(evenements) {
   return { reveil, discrets };
 }
 
+/**
+ * Le passage des nouvelles de l'app, SANS bloquer l'écoute (30 décembre 2026). Avant, l'écoute attendait
+ * sa fin : un message de Marc arrivé pendant ce temps restait sans 👀, jusqu'à plusieurs minutes (46 s
+ * d'attente en moyenne avant qu'Alfred commence). Il a déjà son verrou et ses dossiers (alfred.sh). Un
+ * seul à la fois ; raté, les nouvelles reviennent dans la file. Renvoie la promesse du passage, ou null.
+ */
+export function passageDesNouvelles({ fichierEv, lu, lancer }) {
+  let enCours = null;
+  return () => {
+    if (enCours || !existsSync(fichierEv) || !readFileSync(fichierEv, "utf8").trim()) return null;
+    writeFileSync(lu, readFileSync(fichierEv, "utf8"));
+    rmSync(fichierEv, { force: true });
+    enCours = Promise.resolve(lancer())
+      .catch(() => 1)
+      .then((c) => {
+        if (c !== 0) appendFileSync(fichierEv, readFileSync(lu, "utf8"));
+      })
+      .finally(() => {
+        enCours = null;
+      });
+    return enCours;
+  };
+}
+
 // ── L'alerte LinkedIn (demande de Marc, 15 décembre 2026) ───────────────────
 // Quand LinkedIn prévient par mail d'un nouveau message, Marc reçoit une alerte avec un bouton. Le
 // programme l'envoie seul : Claude n'est pas réveillé et LinkedIn n'est jamais ouvert avant le toucher.
@@ -3261,6 +3285,17 @@ async function main() {
         kept.push({ ...m, text: visio });
         continue;
       }
+      // Une date absente de l'agenda (alarmes.mjs) : « C'est réglé » ne réveille pas Alfred ; un créneau
+      // touché est le « oui » de Marc pour l'ajouter. Pas ajouté : le rappel revient le lendemain.
+      const date = boutonDate(t.data, lireFaits(here));
+      if (date) {
+        if (date.regle) noterFait(here, date.cle, "regle");
+        const liens = t.clavier.map((l) => l.filter((b) => b.url)).filter((l) => l.length);
+        await clavierDe(t, [...liens, [{ text: date.regle ? "✅ Réglé" : date.demande ? "✅ Demandé" : "Date passée", callback_data: "deja-envoye" }]]);
+        await repondre(t, date.demande ? "Alfred l'ajoute à ton agenda." : date.perdu ? "Ce rappel est trop vieux." : "Je ne te le redemande plus.");
+        if (date.demande) kept.push({ ...m, text: date.demande });
+        continue;
+      }
       // Modifier sous un texte WhatsApp : Alfred demande les consignes en réponse ; le texte d'origine
       // ne pourra plus partir dès qu'elles arrivent (plus bas). Pas de bulle (exigence E2).
       const modifWa = lireModifierWa(t.data);
@@ -3514,6 +3549,7 @@ async function main() {
     // Pendant un passage, l'écoute attend : un signe de vie par minute, pour que l'app ne le croie pas tombé.
     const vivant = () => pont(env, { action: "vivant" });
     const fichierEv = join(here, "etat/evenements.txt");
+    const nouvelles = passageDesNouvelles({ fichierEv, lu: join(here, "etat/evenements-lus.txt"), lancer: () => lancer(["--evenements"]) });
     // Stabilité (coupure du 20 novembre 2026, 4 h à 10 h, après la mise à jour de nuit) :
     // 1. une seule écoute à la fois : deux écoutes qui lisent Telegram en même temps se font
     //    refuser toutes les deux (erreur 409), et plus rien ne passe ;
@@ -3525,7 +3561,7 @@ async function main() {
     // 4. les alarmes de rendez-vous et les rappels sonnent à la minute, même pendant un passage.
     const alarmes = creerAlarmes({
       here,
-      lireApp: () => pont(env, { action: "rdv" }),
+      lireApp: () => pont(env, { action: "rdv", reperees: lireReperees(here) }),
       absent: (jour) => existsSync(join(here, "etat/vacances.txt")) && enVacances(readFileSync(join(here, "etat/vacances.txt"), "utf8"), jour),
       envoyer: async (msg) => {
         await send(token, chatId, msg);
@@ -3589,17 +3625,9 @@ async function main() {
       // toute seule à l'heure prévue, tant que des messages de Marc attendent (passage.mjs).
       const reprise = n ? null : repriseDue(here);
       if (!n && !reprise) {
-        // Seulement des nouvelles de l'app : un passage court et silencieux (rien à dire, rien n'arrive à Marc).
-        if (existsSync(fichierEv) && readFileSync(fichierEv, "utf8").trim()) {
-          const lu = join(here, "etat/evenements-lus.txt");
-          writeFileSync(lu, readFileSync(fichierEv, "utf8"));
-          rmSync(fichierEv, { force: true });
-          const coeur = setInterval(vivant, 60_000);
-          const c = await lancer(["--evenements"]);
-          clearInterval(coeur);
-          // Raté : les nouvelles reviennent dans la file pour le prochain essai.
-          if (c !== 0) appendFileSync(fichierEv, readFileSync(lu, "utf8"));
-        }
+        // Seulement des nouvelles de l'app : un passage court et silencieux (rien à dire, rien n'arrive à
+        // Marc), à côté de l'écoute.
+        nouvelles();
         continue;
       }
       const debutFil = existsSync(fil) ? readFileSync(fil, "utf8").length : 0;

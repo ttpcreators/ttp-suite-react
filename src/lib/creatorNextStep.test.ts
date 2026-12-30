@@ -246,3 +246,21 @@ describe("prochaine étape du créateur", () => {
     expect(steps.find((s) => s.id === "event:e")).toMatchObject({ title: "Rendez-vous", vars: {} });
   });
 });
+
+describe("publier le jour prévu", () => {
+  const col = (step: number, publication_le: string | null): NsCollab => ({ id: "c1", brand: "Marque X", step, status: "active", brief_id: null, publication_le });
+  const etapes = (c: NsCollab) => creatorSteps({ ...base, collabs: [c] });
+
+  it("seulement une fois le contenu validé, dans les 14 jours", () => {
+    expect(etapes(col(5, "2026-10-21"))).toMatchObject([{ id: "publi:c1", kind: "publication", title: "Publier ton contenu {brand}", days: 1, bucket: 1, target: { tab: "missions", collabId: "c1" } }]);
+    expect(etapes(col(5, "2026-10-30"))).toMatchObject([{ bucket: 4 }]);
+    expect(etapes(col(5, "2026-11-30"))).toEqual([]);
+    expect(etapes(col(4, "2026-10-21"))).toEqual([]);
+    expect(etapes(col(5, null))).toEqual([]);
+  });
+
+  it("date passée : reste tant que rien n'est en ligne", () => {
+    expect(etapes(col(5, "2026-10-18"))).toMatchObject([{ days: -2, bucket: 1 }]);
+    expect(etapes(col(6, "2026-10-18"))).toEqual([]);
+  });
+});

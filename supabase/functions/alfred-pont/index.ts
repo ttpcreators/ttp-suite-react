@@ -45,6 +45,8 @@
 //       décembre 2026) ; le lien Meet, lu dans Google Agenda, seulement pour ceux qui approchent.
 //       Vers 19 h, en plus : aDebriefer [{ id, jour, heure, titre }], les visios finies dont le
 //       résultat n'est pas noté, à redemander à Marc (27 décembre 2026, _shared/apresVisio.ts)
+//       En journée, en plus : aCaler, les dates proposées par mail ou repérées par Alfred
+//       ({ reperees: [lignes de etat/dates-a-caler.txt] }) absentes de l'agenda (_shared/dateProposee.ts)
 //   { action: "noter_envoi", canal, … }   → un envoi fait hors du connecteur (WhatsApp parti par le
 //       pont de l'iMac, brouillon fait par spark.mjs dans une boîte) noté dans mcp_log au nom de la
 //       connexion d'Alfred, même format que le connecteur : l'anti-doublon d'équipe le voit
@@ -59,6 +61,7 @@ import { meetLinkOf } from "../_shared/meetEvent.ts";
 import { paris } from "../_shared/rdv.ts";
 import { capturesDuKit, createurNomme, nouvellesCaptures, CLE_WHATSAPP_ATTENTE, LIEN_JOURS, STATUTS_OUVERTS, attenteWhatsApp, TYPES_A_COPIER, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lienVisio, lireSuiviWhatsApp, minutesEntre, placeCapture, poserCapture, propositionDeRef, rappelsPropres, rdvDuJour, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
 import { ACTION_VISIO, aRedemander, visiosSansSuite } from "../_shared/apresVisio.ts";
+import { ACTION_DATE, datesACaler, datesDuJournal, datesReperees } from "../_shared/dateProposee.ts";
 import { capturable } from "../_shared/capturesStats.ts";
 import { creerLien } from "../_shared/lienCourtDb.ts";
 import { ligneJournal } from "../_shared/mcpJournal.ts";
@@ -323,7 +326,18 @@ Deno.serve(async (req: Request) => {
       // Une lecture ratée : rien à redemander, plutôt qu'une question sur une visio déjà racontée.
       if (!passes.error && !notes.error) aDebriefer = aRedemander(visiosSansSuite((passes.data as Record<string, unknown>[] | null) ?? [], (notes.data as Record<string, unknown>[] | null) ?? [], { jour, heure }), jour);
     }
-    return json({ ok: true, jour, rdv, ...(aDebriefer?.length ? { aDebriefer } : {}) });
+    // Les dates proposées par mail (ou repérées par Alfred) qui ne sont pas à l'agenda : l'iMac le redit.
+    let aCaler: ReturnType<typeof datesACaler> = [];
+    if (heure >= "08:00" && heure < "21:00") {
+      const [agenda, proposees] = await Promise.all([
+        sb.from("events").select("date, time, title, type, who, description, deleted, created_at").gte("date", jour).eq("deleted", false).order("date").limit(1000),
+        db.from("journal").select("action, detail, cree_le").eq("action", ACTION_DATE).gte("cree_le", new Date(Date.now() - 120 * 86_400_000).toISOString()).order("cree_le", { ascending: false }).limit(500),
+      ]);
+      // Agenda illisible : on se tait, plutôt que de réclamer un rendez-vous déjà noté.
+      if (agenda.error || proposees.error) console.warn("alfred-pont dates à caler", agenda.error?.message ?? proposees.error?.message);
+      else aCaler = datesACaler([...datesDuJournal((proposees.data as Record<string, unknown>[] | null) ?? []), ...datesReperees(body.reperees)], (agenda.data as Record<string, unknown>[] | null) ?? [], { jour, heure });
+    }
+    return json({ ok: true, jour, rdv, ...(aDebriefer?.length ? { aDebriefer } : {}), ...(aCaler.length ? { aCaler } : {}) });
   }
 
   // Un envoi hors connecteur, noté dans mcp_log comme une ligne du connecteur d'Alfred (lot 4).

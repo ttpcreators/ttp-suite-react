@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 // @ts-expect-error module .mjs sans types
-import { alarmesDues, boutonAlarme, boutonVisio, creerAlarmes, demandeRetard, fusionRdv, messageAlarme, messageVisios, noterFait, parisMaintenant, rdvDuFichier, visiosDuSoir } from "../alarmes.mjs";
+import { alarmesDues, boutonAlarme, boutonDate, boutonVisio, cleDate, creerAlarmes, datesARappeler, demandeRetard, fusionRdv, lireFaits, lireReperees, messageAlarme, messageDate, messageVisios, noterFait, parisMaintenant, rdvDuFichier, visiosDuSoir } from "../alarmes.mjs";
 // @ts-expect-error module .mjs sans types
 import { dueReminders, remettreRappel } from "../telegram.mjs";
 
@@ -159,5 +159,101 @@ describe("l'installation sur l'iMac", () => {
       expect(inst, f).toContain(`"$SRC/${f}"`);
       expect(garde, f).toContain(f);
     }
+  });
+});
+
+describe("une date proposée qui n'est pas à l'agenda", () => {
+  const date = { cle: "1a2b93c7fcd93700", qui: "Paul <Nova>", phrase: "Une visio mardi 5 à 14 h ?", fil: "1a2b93c7fcd93700", boite: "partnerships", vuLe: "2026-12-29T09:00:00Z", options: [{ jour: "2027-01-05", heure: "14:00" }, { jour: "2027-01-07", heure: "" }] };
+  const demain = { ...date, options: [{ jour: "2026-12-30", heure: "10:30" }] };
+  // Heures de Paris : UTC + 1 en décembre.
+  const a = (utc: string, d: object = date, faits = {}, absent = false) => {
+    const now = new Date(utc);
+    return datesARappeler([d], faits, parisMaintenant(now), now.getTime(), absent).length;
+  };
+
+  it("attend 2 heures, 30 minutes si c'est pour demain, jamais la nuit", () => {
+    expect(a("2026-12-29T10:30:00Z")).toBe(0);
+    expect(a("2026-12-29T11:00:00Z")).toBe(1);
+    expect(a("2026-12-29T09:20:00Z", demain)).toBe(0);
+    expect(a("2026-12-29T09:30:00Z", demain)).toBe(1);
+    expect(a("2026-12-29T20:00:00Z")).toBe(0);
+    expect(a("2026-12-30T07:30:00Z")).toBe(0);
+  });
+  it("revient chaque jour à 18 h, dès 9 h la veille, jusqu'à ce que ce soit réglé", () => {
+    const fait = (d: { options: { jour: string }[] }, x: object) => ({ [cleDate(d)]: x });
+    const hier = { demande: Date.parse("2026-12-29T11:00:00Z") };
+    expect(a("2026-12-29T17:30:00Z", date, fait(date, hier))).toBe(0);
+    expect(a("2026-12-30T10:00:00Z", date, fait(date, hier))).toBe(0);
+    expect(a("2026-12-30T17:00:00Z", date, fait(date, hier))).toBe(1);
+    expect(a("2026-12-30T08:00:00Z", demain, fait(demain, hier))).toBe(1);
+    expect(a("2026-12-30T17:00:00Z", date, fait(date, { ...hier, regle: 1 }))).toBe(0);
+  });
+  it("en vacances : seulement aujourd'hui ou demain", () => {
+    expect(a("2026-12-29T12:00:00Z", date, {}, true)).toBe(0);
+    expect(a("2026-12-29T12:00:00Z", demain, {}, true)).toBe(1);
+  });
+  it("une ligne illisible de l'app ne casse rien", () => {
+    expect(datesARappeler([null, {}, { cle: "x y", options: [] }, { ...date, options: [{ jour: "bientôt" }] }], {}, { jour: JOUR, heure: "15:00" })).toEqual([]);
+    expect(datesARappeler(undefined, {}, { jour: JOUR, heure: "15:00" })).toEqual([]);
+  });
+
+  it("le message : qui, quand, un bouton par créneau, le mail, « C'est réglé »", () => {
+    const m = messageDate({ ...date, options: [{ ...date.options[0], pris: "Tournage" }, date.options[1]] });
+    expect(m.plain).toBe("PAS DANS TON AGENDA\nPaul <Nova> propose :\n📅 mardi 5 janvier à 14 h\n🔴 tu as déjà « Tournage » à cette heure\n📅 jeudi 7 janvier (heure pas dite)\n\n« Une visio mardi 5 à 14 h ? »");
+    expect(m.text).toContain("Paul &lt;Nova&gt;");
+    expect(m.boutons.flat().map((b: { text: string }) => b.text)).toEqual(["Ajouter mar. 5 janv. 14 h", "Ajouter jeu. 7 janv.", "Voir le mail", "C'est réglé"]);
+    for (const b of messageDate({ ...date, cle: "m".repeat(40) }).boutons.flat()) if (b.callback_data) expect(Buffer.byteLength(b.callback_data)).toBeLessThanOrEqual(64);
+  });
+  it("les boutons : Alfred reçoit le fil et le créneau, jamais le nom venu du mail", () => {
+    const faits = { [cleDate(date)]: { demande: 1, date: { options: date.options, fil: date.fil, boite: date.boite } } };
+    const oui = boutonDate(`agenda-oui:${date.cle}:0`, faits);
+    expect(oui.demande).toContain(`fil ${date.fil}, boîte partnerships`);
+    expect(oui.demande).toContain("mardi 5 janvier à 14 h (2027-01-05 14:00)");
+    expect(oui.demande).not.toContain("Paul");
+    expect(boutonDate(`agenda-oui:${date.cle}:1`, faits).demande).toContain("heure à trouver");
+    expect(boutonDate(`agenda-ok:${date.cle}`, faits)).toEqual({ regle: true, cle: cleDate(date) });
+    expect(boutonDate(`agenda-oui:${date.cle}:2`, faits)).toEqual({ perdu: true });
+    expect(boutonDate(`agenda-ok:${date.cle}`, {})).toEqual({ perdu: true });
+    expect(boutonDate("rdv-la:autre", faits)).toBeNull();
+  });
+
+  describe("sur l'iMac", () => {
+    let here = "";
+    beforeEach(() => {
+      here = mkdtempSync(join(tmpdir(), "alfred-dates-"));
+      mkdirSync(join(here, "etat"));
+    });
+    afterEach(() => rmSync(here, { recursive: true, force: true }));
+    const tour = (aCaler: unknown[], envoyer: (m: unknown) => Promise<void>) => creerAlarmes({ here, lireApp: async () => ({ jour: JOUR, rdv: [], aCaler }), envoyer });
+
+    it("part une fois dans la journée, et garde de quoi répondre au bouton", async () => {
+      const envois: unknown[] = [];
+      const t = tour([date], async (m) => void envois.push(m));
+      await t(new Date("2026-12-29T11:00:00Z"));
+      await t(new Date("2026-12-29T17:30:00Z"));
+      expect(envois).toHaveLength(1);
+      expect(boutonDate(`agenda-oui:${date.cle}:0`, lireFaits(here)).demande).toContain("2027-01-05 14:00");
+    });
+    it("un envoi raté repart au tour suivant", async () => {
+      let n = 0;
+      const t = tour([date], async () => {
+        if (!n++) throw new Error("Telegram");
+      });
+      expect(await t(new Date("2026-12-29T11:00:00Z"))).toEqual([]);
+      expect(await t(new Date("2026-12-29T11:01:00Z"))).toHaveLength(1);
+    });
+    it("une ligne d'Alfred (sans heure de mail) compte depuis sa première lecture", async () => {
+      const envois: unknown[] = [];
+      const t = tour([{ ...date, cle: "m202701051400paul", fil: "", boite: "", vuLe: "" }], async (m) => void envois.push(m));
+      await t(new Date("2026-12-29T11:00:00Z"));
+      expect(envois).toHaveLength(0);
+      await t(new Date("2026-12-29T13:00:00Z"));
+      expect(envois).toHaveLength(1);
+    });
+    it("lit les lignes d'Alfred", () => {
+      expect(lireReperees(here)).toEqual([]);
+      writeFileSync(join(here, "etat/dates-a-caler.txt"), "# notes\n2027-01-05 14:00 · Zoé · WhatsApp\n\n");
+      expect(lireReperees(here)).toEqual(["2027-01-05 14:00 · Zoé · WhatsApp"]);
+    });
   });
 });

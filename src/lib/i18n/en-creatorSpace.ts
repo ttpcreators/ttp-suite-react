@@ -96,8 +96,8 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Tes favoris s'affichent en haut du menu, sur ordinateur.": "Your favorites show at the top of the menu, on desktop.",
   // Réglages › « Rappels du matin » et « Mail du soir » (src/components/rappels-matin.tsx).
   "Rappels du matin": "Morning reminders",
-  "Chaque matin, au plus une notification : un contenu à rendre, tes stats à envoyer ou un brief à lire. Il faut que les notifications soient activées.":
-    "Every morning, at most one notification: content due, stats to send or a brief to read. Notifications must be turned on.",
+  "Chaque matin, au plus une notification : un contenu à rendre ou à publier, tes stats à envoyer ou un brief à lire. Il faut que les notifications soient activées.":
+    "Every morning, at most one notification: content due or ready to post, stats to send or a brief to read. Notifications must be turned on.",
   "Mail du soir": "Evening email",
   "Si aucune notification ne t'arrive, un mail te dit à 18 h ce qu'il y a de nouveau et ce qui est à rendre demain. Un seul par jour, sans les nouveautés que tu as déjà vues.":
     "If no notification reaches you, an email at 6 pm tells you what's new and what's due tomorrow. One a day at most, without the updates you've already seen.",
@@ -592,6 +592,11 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Étape {n} sur {total} · {label}": "Step {n} of {total} · {label}",
   "Brief · {status}": "Brief · {status}",
   "Prochaine échéance": "Next deadline",
+  "publication le {date}": "goes live {date}",
+  "Attends que la marque ait validé ton contenu avant de publier.": "Wait until the brand has approved your content before posting.",
+  "Publier ton contenu {brand}": "Post your {brand} content",
+  "Une fois en ligne, ajoute ton lien.": "Once it's live, add your link.",
+  "Voir la collab": "View the collab",
   "Le brief": "The brief",
   "Livrables": "Deliverables",
   "Le brief de cette collab arrive bientôt : ton agence te le transmet.": "The brief for this collab is coming soon: your agency will send it to you.",

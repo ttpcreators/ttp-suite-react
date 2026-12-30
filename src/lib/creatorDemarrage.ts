@@ -81,7 +81,7 @@ export function etapesDepart(x: {
     out.push({ id: "instagram", etat: echec && ATTENTE_AGENCE.has(String(d.raison ?? "")) ? "attente" : "a_faire", echec });
   }
 
-  if (x.push === "enabled") out.push({ id: "notifications", etat: "fait" });
+  if (x.push === "enabled" || x.push === "dans-app") out.push({ id: "notifications", etat: "fait" });
   else if (x.push === "denied") out.push({ id: "notifications", etat: "attente", push: "bloquees" });
   else if (x.push === "needs-install") out.push({ id: "notifications", etat: "a_faire", push: "installer" });
   else if (x.push === "default" || (x.push === "disabled" && !x.pushCoupees)) out.push({ id: "notifications", etat: "a_faire" });

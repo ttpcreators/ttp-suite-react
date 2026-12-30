@@ -1584,6 +1584,8 @@ export function Parametres() {
                   </button>
                 </div>
               </div>
+            ) : state === "dans-app" ? (
+              <p className="text-[13px] leading-relaxed text-muted-foreground">Les notifications arrivent dans l'app iPhone.</p>
             ) : state === "needs-install" ? (
               <p className="text-[13px] leading-relaxed text-muted-foreground">
                 Sur iPhone : ouvre l'app depuis son <span className="font-medium text-foreground">icône sur l'écran d'accueil</span> pour
