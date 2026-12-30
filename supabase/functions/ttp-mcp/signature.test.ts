@@ -77,7 +77,7 @@ describe("signer_document", () => {
     expect((await b.lance({ document: "Contrat Velta", apercu: true })).text).toMatch(/alors que le document en demande/);
     expect(signes()).toEqual([]);
     expect(b.t.documents).toHaveLength(1);
-  });
+  }, 60_000); // le premier charge le lecteur de PDF : plus de 5 s quand la machine est occupée
 
   it("signe une copie rangée comme l'original, qui ne change pas", async () => {
     const avant = b.fichiers["a/contrat.pdf"].slice();
