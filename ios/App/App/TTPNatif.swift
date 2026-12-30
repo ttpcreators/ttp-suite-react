@@ -65,15 +65,19 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
         if let a = actif { a.notifyListeners("ouvrir", data: donnees, retainUntilConsumed: true) } else { enAttente = donnees }
     }
 
-    /// Un widget a été touché (« ttpsuite://ouvrir?vers=/?open=… »). Vrai si l'adresse est à nous.
+    /// Un widget a été touché (« ttpsuite://ouvrir?vers=/?open=…&action=raccourci:agence/todo:new »).
+    /// Vrai si l'adresse est à nous.
     static func ouvrir(url: URL) -> Bool {
         if url.isFileURL {
             recevoir(fichier: url)
             return true
         }
         guard url.scheme == "ttpsuite" else { return false }
-        let vers = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "vers" }?.value
-        if let vers, vers.hasPrefix("/") { ouvrir(["url": vers, "action": ""]) }
+        let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+        let vers = q?.first { $0.name == "vers" }?.value
+        // Seulement un raccourci (ouvrir un écran), jamais l'action d'une notification (« fait », « lu »).
+        let geste = q?.first { $0.name == "action" }?.value.flatMap { $0.hasPrefix("raccourci:") ? $0 : nil } ?? ""
+        if let vers, vers.hasPrefix("/") { ouvrir(["url": vers, "action": geste]) }
         return true
     }
 

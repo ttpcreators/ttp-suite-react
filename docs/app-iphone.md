@@ -91,38 +91,67 @@ Codés et essayés dans le simulateur le 29 décembre 2026. Règles :
   (mail), « Voir », « Valider » (contenu), « C'est fait », « Demain » (tâche) ;
 - agence : mail, contenu envoyé, tâche donnée, accord attendu par Alfred, résumé du matin ;
 - créateur : contenu validé, nouveau brief, rappel de publication, versement envoyé, évènement ;
-- widgets agence : Prochain, À encaisser (fondateurs seulement), Ma journée (moyen, grand),
-  À traiter ; widgets créateur : À publier, Mes gains, Mes missions, À faire ;
+- les mêmes widgets pour l'agence et pour les créateurs, chacun rempli avec ses chiffres (tableau
+  ci-dessous) ;
 - écran verrouillé : « Prochain » (sous l'heure, ou en une ligne au-dessus), « Ma journée » et deux
   ronds, voir plus bas ;
 - montants masqués quand l'iPhone est verrouillé ; tâches à cocher dans le widget.
 
-**Dessin des widgets** (refait le 29 décembre 2026, sur un modèle donné par Marc) : une phrase en
-grand sur fond noir, les mots qui comptent en blanc, les mots de liaison en gris, une petite icône
-d'iOS dans la phrase. Une seule couleur : rouge pour l'argent en retard. Le texte prend la plus
-grande taille qui tient (`Ajuste`), rien n'est jamais coupé.
+| Widget | Tailles | Agence | Créateur |
+|---|---|---|---|
+| Prochain | petit | le prochain rendez-vous et le temps qui reste | pareil, ou le prochain contenu à rendre ou à publier |
+| Argent | petit, moyen | fondateurs : le signé du mois face à la cible, ce qui reste à encaisser ; membre : les collabs | gagné ce mois, ou à venir et le jour prévu |
+| Ma journée | moyen, grand | rendez-vous et tâches à cocher ; en grand, la semaine au-dessus | pareil, avec ses contenus |
+| Ma semaine | moyen | sept jours, un trait par chose prévue | pareil |
+| À traiter | petit, moyen | accords, contenus à valider, mails, tâches | à publier, à rendre, tâches |
+| Collabs | moyen | une colonne par grande étape | ses collabs et leurs cinq étapes |
+| Mails envoyés | petit | ceux de l'agence, sur 30 jours | ceux envoyés pour lui |
+| Raccourcis | moyen | tâche, rendez-vous, mail, contacts | nouvelles, rendez-vous, gains, media kit |
 
-- Réglage « Fond : Noir ou Verre » : appui long sur le widget › Modifier le widget.
+**Dessin des widgets** (refait le 30 décembre 2026, à l'image de l'accueil de l'app) : des petits
+traits pour tout ce qui se compte, un anneau de lumière sur fond sombre, la tirelire de la page Gains,
+la couleur principale choisie dans l'app. Un trait de la semaine porte la couleur de son type dans le
+Planning. Rouge : l'argent en retard, et les rendez-vous « deadline », comme dans l'app. Un widget sans
+rien à dire montre ce qui vient après, jamais une case vide. Un titre se lit en entier (jusqu'à trois
+lignes) : le widget montre une chose de moins plutôt qu'un nom coupé.
+
+- Réglage « Fond » (appui long sur le widget › Modifier le widget) : « Clair ou sombre » suit
+  l'iPhone, « Noir », « Verre » (une photo de verre dépoli).
+- Écran d'accueil « Teinté » ou « Transparent » : iOS impose une seule couleur, le dessin reste lisible
+  (`Encre.uni`).
+- L'agence y voit ses tâches et les libres, jamais celles confiées à quelqu'un d'autre ni la liste
+  d'un créateur.
+- L'app écrit deux semaines d'avance : la semaine reste juste sept jours sans ouvrir l'app.
+- Le temps qui reste est préparé d'avance, minute par minute dans la dernière heure (`Instant.moments`).
+  Au-delà de ce qui est préparé, le widget dit l'heure du rendez-vous (`compte` faux), puis iOS
+  redemande la suite.
+- Le rond d'une tâche se remplit dès le toucher (`Coche`) : un seul symbole qui change de nom. Avec deux
+  dessins, il restait pâle en « Transparent ». Les compteurs des autres widgets suivent.
 - Vrai verre d'Apple (le fond d'écran se voit à travers) : seulement si l'écran d'accueil de l'iPhone
   est en « Transparent » (appui long › Modifier › Personnaliser). iOS ne laisse aucune app le forcer.
-  Sinon, « Verre » donne un gris dépoli opaque (vu dans le simulateur, iOS 27).
 
 **Écran verrouillé** (refait le 29 décembre 2026) : une icône d'Apple au trait, ce qui compte en gras,
 le reste en doux. Jamais de montant. `Etat.suivant` choisit quoi dire : le prochain rendez-vous
-d'aujourd'hui ou de demain, sinon la prochaine publication (elle passe devant si elle tombe un jour
+de la semaine, sinon le prochain contenu à rendre ou à publier (il passe devant s'il tombe un jour
 avant), sinon la tâche la plus urgente. Dans l'heure qui précède un rendez-vous, une barre avance
 toute seule jusqu'à son début. Un titre long prend deux lignes au lieu d'être coupé. Toucher un
 rendez-vous ouvre sa fiche dans le planning, même app fermée (`event:open` côté agence,
-`planningFocus` côté créateur). Ronds : agence, tâches du jour et mails ; créateur, jours avant sa
-publication (l'arc se remplit la dernière semaine) et ce qu'il a à faire. Pour les mettre : appui long
-sur l'écran verrouillé › Personnaliser › Écran verrouillé, puis toucher la zone sous l'heure.
+`planningFocus` côté créateur).
+
+- « Ma journée » (30 décembre 2026) : le même ordre que sur l'écran d'accueil, trois choses si leurs
+  titres sont courts, sinon deux, sinon une seule, avec le compte de ce qui attend en gris.
+- Rond « Tâches » : ce qui reste à faire, pour tout le monde. Rond « Compteur » : les mails non lus
+  (agence), ou les jours avant le prochain contenu (créateur), dont les traits s'allument la dernière
+  semaine.
+- Pour les mettre : appui long sur l'écran verrouillé › Personnaliser, puis toucher la zone des widgets.
 
 ### Où est le code
 
 - `ios/App/TTPWidgets/` : l'extension des widgets (iOS 17 ou plus ; l'app reste en iOS 16).
-  `Style.swift` : les phrases (`Mot`, `Phrase`, `Ajuste`) et les deux fonds (`Encre`). `Vues.swift` :
-  ce que dit chaque widget. `Verrou.swift` : l'écran verrouillé. `TTPWidgets.swift` : la liste des
-  widgets, leur réglage et l'heure de mise à jour.
+  `Style.swift` : les couleurs (`Encre`), les fonds et les traits (`Traits`, `Tour`, `Jauge`).
+  `Vues.swift` : chaque widget. `Verrou.swift` : l'écran verrouillé. `TTPWidgets.swift` : la liste des
+  widgets, leur réglage et l'heure de mise à jour. `Images.xcassets` : le verre, la tirelire et sa
+  pièce. Icônes : les symboles d'iOS, jamais un symbole réservé par Apple (`icons.test.ts`).
   `ios/App/Partage/Magasin.swift` : ce que l'app et les widgets se partagent (App Group
   `group.pro.ttpcreators.suite`).
 - `src/lib/widgetsApp.ts` : ce qui s'affiche, calculé dans l'app (testé). L'app l'écrit quand ses
@@ -162,6 +191,8 @@ chacune reçoit les notifications de son côté. Règles dans `src/lib/ancienneI
 
 ### À savoir
 
+- Un raccourci touché dans un widget passe par la même porte que l'appui long sur l'icône
+  (`src/lib/raccourcis.ts`) : il ouvre un écran, il ne fait jamais l'action d'une notification.
 - Un widget montre ce que l'app a lu à sa dernière ouverture. Une tâche cochée dans un widget est
   enregistrée à la prochaine ouverture de l'app.
 - « Valider » un contenu ouvre la fiche de la collab : jamais d'étape avancée depuis l'écran

@@ -74,16 +74,18 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
   ];
   /** Les collabs qui ont un brief, dans l'ordre de BRIEFS (la dernière donne une date à « À publier »). */
   const AVEC_BRIEF = [0, 1, 2, 3, 8];
+  /** Jour de publication convenu avec la marque, par rang dans COLLABS. */
+  const PUBLIE_LE: Record<number, number> = { 1: 2, 5: 6, 8: 4 };
   const euros = (n: number) => `${n.toLocaleString("fr-FR").replace(/\u202f/g, " ")} €`;
   const collabs = COLLABS.map(([brand, c, title, step, montant, deliverables], i) => ({
-    id: uid("2", i + 1), brand, creator: nom(c), contact: null, title, deliverables, cachet: euros(montant), step, status: "active", brief_id: AVEC_BRIEF.includes(i) ? uid("5", AVEC_BRIEF.indexOf(i) + 1) : null, note: null, sort_order: i, created_at: iso(-30 + i * 2), updated_at: iso(-(i % 5)),
+    id: uid("2", i + 1), brand, creator: nom(c), contact: null, title, deliverables, cachet: euros(montant), step, status: "active", brief_id: AVEC_BRIEF.includes(i) ? uid("5", AVEC_BRIEF.indexOf(i) + 1) : null, note: null, sort_order: i, created_at: iso(-30 + i * 2), updated_at: iso(-(i % 5)), publication_le: i in PUBLIE_LE ? jour(PUBLIE_LE[i]) : null,
   }));
 
   // Des collabs terminées, sur les cinq mois d'avant : les six barres de l'accueil racontent une histoire.
   const TERMINEES: [string, number, string, number, number][] = [["Maison Alba", 1, "Collection d'automne", 4200, 1], ["Alpa Outdoor", 0, "Carnet de sentier", 3100, 1], ["Orizon Nutrition", 5, "Rentrée active", 5400, 2], ["Brise Eyewear", 2, "Lumière d'octobre", 3600, 3], ["Studio Velta", 3, "Cours en plein air", 4800, 4], ["Lueur Bien-être", 6, "Été doux", 2600, 5]];
   const auMois = (n: number) => { const d = new Date(iso(0)); d.setDate(10); d.setMonth(d.getMonth() - n); return d.toISOString(); };
   collabs.push(...TERMINEES.map(([brand, c, title, montant, mois], i) => ({
-    id: uid("2", 50 + i), brand, creator: nom(c), contact: null, title, deliverables: "1 Reel", cachet: euros(montant), step: STEP_COUNT, status: "active", brief_id: null, note: null, sort_order: 50 + i, created_at: auMois(mois), updated_at: auMois(mois),
+    id: uid("2", 50 + i), brand, creator: nom(c), contact: null, title, deliverables: "1 Reel", cachet: euros(montant), step: STEP_COUNT, status: "active", brief_id: null, note: null, sort_order: 50 + i, created_at: auMois(mois), updated_at: auMois(mois), publication_le: null,
   })));
 
   const TACHES: [string, number, number | null, "haute" | "moyenne" | "basse", boolean?][] = [
@@ -227,10 +229,12 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
   const ig_messages = DMS.flatMap(([, , , , j, h, l], i) => l.map(([me, text], k) => ({ id: `dm${i + 1}-${k}`, thread_id: `dm${i + 1}`, at: new Date(Date.parse(iso(j, h)) - (l.length - 1 - k) * 420_000).toISOString(), me, text, media: null })));
   const ig_sync_state = [{ key: "inbox", data: { ok: true, threads: DMS.length, left: 0, me: "agence.demo" }, at: iso(0, 9) }];
   const creator_mail_settings = [{ creator: nom(0), alias: "nina@example.com", aliases: null, label_id: null, label_name: null, enabled: true }];
-  const tous: Tables = { ...suite.tables, creator_mail_settings, agents, actions, ig_threads, ig_messages, ig_sync_state, messages: nouvelles, profiles: [profil], creators, collabs, todos, events, briefs, contacts, invoices, ideas, gifting, module_rows, prospects, documents, agency_activity, creator_roadmap };
+  // Les mails partis de l'agence depuis un mois : seul leur nombre sert, dans un widget.
+  const email_activity = Array.from({ length: 128 }, (_, i) => ({ id: uid("e", i + 1), direction: "out", source: "manual", contact_email: null, thread_id: null, subject: null, created_at: iso(-(i % 30)) }));
+  const tous: Tables = { ...suite.tables, email_activity, creator_mail_settings, agents, actions, ig_threads, ig_messages, ig_sync_state, messages: nouvelles, profiles: [profil], creators, collabs, todos, events, briefs, contacts, invoices, ideas, gifting, module_rows, prospects, documents, agency_activity, creator_roadmap };
   // Côté créateur, les règles de la base ne laissent voir que ses lignes : même chose ici.
   const tables: Tables = role === "agency" ? tous : {
-    ...tous, creators: creators.slice(0, 1), collabs: collabs.filter(aMoi), events: events.filter(aMoi), briefs: briefs.filter(aMoi), messages: nouvelles.filter(aMoi), invoices: invoices.filter(aMoi), documents: documents.filter(aMoi), agents: [], actions: [], ig_threads: [], ig_messages: [], ig_sync_state: [], prospects: [], contacts: [], module_rows: [], agency_activity: [],
+    ...tous, creators: creators.slice(0, 1), collabs: collabs.filter(aMoi), events: events.filter(aMoi), briefs: briefs.filter(aMoi), messages: nouvelles.filter(aMoi), invoices: invoices.filter(aMoi), documents: documents.filter(aMoi), agents: [], actions: [], ig_threads: [], ig_messages: [], ig_sync_state: [], prospects: [], contacts: [], module_rows: [], agency_activity: [], email_activity: [],
     public_mediakit: [{ name: nom(0), mediakit: creators[0].mediakit, sort_order: 0 }],
     // Le statut rangé par l'agence : sans cette ligne, « À valider » redevenait « Nouvelle demande ».
     creator_mail_threads: [{ creator: nom(0), thread_id: idFil(0), status: "a_valider", brand: "Maison Alba", decided_by: "agency", decided_at: iso(0), updated_at: iso(0) }],

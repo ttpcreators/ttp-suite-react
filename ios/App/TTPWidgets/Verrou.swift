@@ -34,9 +34,6 @@ func sansMontant(_ s: String) -> String {
 }
 
 extension Etat {
-    private static let icones = ["call": "video", "reunion": "person.2", "meeting": "person.2", "shoot": "camera", "voyage": "airplane", "deadline": "flag"]
-    private func icone(_ r: RendezVous) -> String { Etat.icones[r.genre ?? ""] ?? "calendar" }
-
     /// Ce qui reste à faire aujourd'hui (créateur : tout ce qu'il a à faire), sans ce qui vient d'être coché.
     func aFaire(_ faites: Set<String>, _ maintenant: Date) -> Int {
         let cochees = taches.filter { t in
@@ -48,21 +45,21 @@ extension Etat {
     func enTaches(_ n: Int) -> String { mots.t("\(n) tâche\(n > 1 ? "s" : "")", "\(n) task\(n > 1 ? "s" : "")") }
 
     /// Le prochain rendez-vous, sauf si une publication tombe un jour avant lui.
-    func suivant(_ maintenant: Date, _ faites: Set<String>) -> Suivant {
+    func suivant(_ maintenant: Date, _ faites: Set<String>, compte: Bool = true) -> Suivant {
         let m = mots, r = aVenir(maintenant).first
         if let p = publicationDabord(maintenant), let d = Mots.date(p.jour) {
             let j = m.jour(p.jour, maintenant, court: false), n = Mots.jours(de: maintenant, a: d)
             let quand = n > 6 ? m.t("le \(j)", "on \(j)") : anglais && n > 1 ? j : m.bas(j)
-            return Suivant(icone: "paperplane", quand: m.t("À publier \(quand)", "To post \(quand)"), titre: sansMontant(p.titre), detail: p.detail, ligne: "\(j) · \(sansMontant(p.titre))", url: p.url)
+            return Suivant(icone: p.etape == 0 ? "arrow.up.circle" : "paperplane", quand: p.echeance(m, quand), titre: sansMontant(p.titre), detail: p.detail, ligne: "\(j) · \(sansMontant(p.titre))", url: p.url)
         }
         if let r {
-            let demain = Mots.jours(de: maintenant, a: r.date) > 0, heure = m.heure(r.date)
-            let minutes = r.date.timeIntervalSince(maintenant) / 60, quand = m.dans(r, maintenant)
+            let n = Mots.jours(de: maintenant, a: r.date), heure = m.heure(r.date)
+            let minutes = r.date.timeIntervalSince(maintenant) / 60, quand = m.dans(r, maintenant, compte: compte)
             return Suivant(
-                icone: icone(r), quand: quand,
-                quandHeure: r.journee || minutes <= 60 ? nil : quand + (demain ? " " : " · ") + heure, titre: sansMontant(r.titre),
+                icone: Etat.icone(r.genre), quand: quand,
+                quandHeure: r.journee || compte && minutes <= 60 ? nil : quand + (n > 0 ? " " : " · ") + heure, titre: sansMontant(r.titre),
                 detail: r.journee ? m.t("Toute la journée", "All day") : [heure, r.detail].filter { !$0.isEmpty }.joined(separator: " · "),
-                ligne: (demain ? m.t("Demain ", "Tomorrow ") : "") + (r.journee ? "" : heure + " ") + sansMontant(r.titre),
+                ligne: (n > 1 ? m.jourBref(Mots.iso(r.date), maintenant) + " " : n > 0 ? m.t("Demain ", "Tomorrow ") : "") + (r.journee ? "" : heure + " ") + sansMontant(r.titre),
                 url: r.url, debut: !r.journee && minutes > 0 && minutes <= 60 ? r.date : nil
             )
         }
@@ -74,17 +71,20 @@ extension Etat {
         return Suivant(icone: "calendar", quand: m.t("Aujourd'hui", "Today"), titre: rien, detail: "", ligne: rien, url: createur ? "/?open=cs-tab&tab=planning" : "/?open=view&view=planning")
     }
 
-    /// Trois lignes au plus : les rendez-vous du jour, les publications, les tâches, puis demain.
+    /// Dans le même ordre que sur l'écran d'accueil. Le jour n'est dit que s'il n'est pas aujourd'hui.
     func rangs(_ maintenant: Date, _ faites: Set<String>) -> [Rang] {
-        let m = mots, l = aVenir(maintenant)
-        func rdv(_ r: RendezVous, _ jour: String) -> Rang {
-            Rang(icone: icone(r), fort: [jour, r.journee ? "" : m.heure(r.date)].filter { !$0.isEmpty }.joined(separator: " "), texte: sansMontant(r.titre))
+        let m = mots
+        func plusTard(_ iso: String?) -> String {
+            guard let d = Mots.date(iso), Mots.jours(de: maintenant, a: d) > 0 else { return "" }
+            return m.jourBref(iso, maintenant)
         }
-        let duJour = l.filter { Mots.jours(de: maintenant, a: $0.date) <= 0 }.prefix(2).map { rdv($0, "") }
-        let demain = l.filter { Mots.jours(de: maintenant, a: $0.date) > 0 }.map { rdv($0, m.t("Dem.", "Tmrw")) }
-        let publier = missions.prefix(2).map { Rang(icone: "paperplane", fort: m.jourBref($0.jour, maintenant), texte: sansMontant($0.titre)) }
-        let reste = taches.filter { !faites.contains($0.id) }.map { Rang(icone: "circle", fort: "", texte: sansMontant($0.texte)) }
-        let tout = Array((duJour + publier + reste + demain).prefix(3))
+        let tout: [Rang] = moments(maintenant).compactMap { x in
+            switch x {
+            case .rdv(let r): Rang(icone: Etat.icone(r.genre), fort: [plusTard(Mots.iso(r.date)), r.journee ? "" : m.heure(r.date)].filter { !$0.isEmpty }.joined(separator: " "), texte: sansMontant(r.titre))
+            case .mission(let p): Rang(icone: p.etape == 0 ? "arrow.up.circle" : "paperplane", fort: m.jourBref(p.jour, maintenant), texte: sansMontant(p.titre))
+            case .tache(let t): faites.contains(t.id) ? nil : Rang(icone: "circle", fort: plusTard(t.jour), texte: sansMontant(t.texte))
+            }
+        }
         return tout.isEmpty ? [Rang(icone: "calendar", fort: "", texte: m.t("Rien de prévu", "Nothing planned"))] : tout
     }
 }
@@ -143,26 +143,48 @@ private extension View {
     func sansPeser() -> some View { frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading) }
 }
 
-/// « Ma journée » : trois lignes, chacune avec son icône.
+/// « Ma journée » : chaque titre en entier. Trois choses si leurs titres sont courts, sinon deux, sinon la
+/// première seule, avec le compte de ce qui attend, en gris, s'il reste de la place.
 struct VerrouJourneeVue: View {
     let rangs: [Rang]
+    /// « 1 collab · 4 tâches ».
+    let bilan: String
     let vers: String
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            ForEach(Array(rangs.enumerated()), id: \.offset) { _, r in
-                HStack(spacing: 6) {
-                    Image(systemName: r.icone).font(.system(size: 12, weight: .semibold)).frame(width: 17).widgetAccentable().accessibilityHidden(true)
-                    Text("\(Text(r.fort).fontWeight(.semibold))\(r.fort.isEmpty ? "" : " ")\(r.texte)").font(.system(size: 14)).allowsTightening(true)
-                }
-            }
+        ViewThatFits(in: .vertical) {
+            liste(3, 14)
+            liste(3, 13)
+            avecBilan(2)
+            liste(2, 13)
+            avecBilan(1, lignes: 3)
         }
-        .lineLimit(1)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .widgetURL(lien(vers))
     }
+
+    private func avecBilan(_ n: Int, lignes: Int? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            liste(n, 13, lignes: lignes)
+            if !bilan.isEmpty { Text(bilan).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1).padding(.leading, 21) }
+        }
+    }
+
+    private func liste(_ n: Int, _ corps: CGFloat, lignes: Int? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach(Array(rangs.prefix(n).enumerated()), id: \.offset) { _, r in
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Image(systemName: r.icone).font(.system(size: 12, weight: .semibold)).frame(width: 16).widgetAccentable().accessibilityHidden(true)
+                    Text("\(Text(r.fort).fontWeight(.bold))\(r.fort.isEmpty ? "" : " ")\(r.texte)").font(.system(size: corps, weight: .medium))
+                        .lineLimit(lignes).allowsTightening(true).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
 }
 
-/// Un rond : l'icône, puis le nombre. `part` : un arc qui se remplit (les jours avant une publication).
+/// Un rond : l'icône, puis le nombre. `part` : le cadran de « Prochain », dont les traits s'allument
+/// jusqu'au jour dit.
 struct VerrouRond: View {
     let icone: String
     let nombre: String
@@ -172,27 +194,25 @@ struct VerrouRond: View {
     var part: Double?
 
     var body: some View {
-        Group {
+        ZStack {
             if let part {
-                Gauge(value: part) {
-                    Image(systemName: icone).font(.system(size: 13, weight: .semibold))
-                } currentValueLabel: {
-                    Text(nombre).font(.system(size: 21, weight: .semibold)).minimumScaleFactor(0.6)
-                }
-                .gaugeStyle(.accessoryCircular)
+                traits(0, 42).opacity(0.3)
+                traits(0, Int((part * 42).rounded()))
             } else {
-                ZStack {
-                    AccessoryWidgetBackground()
-                    VStack(spacing: 0) {
-                        Image(systemName: icone).font(.system(size: 15, weight: .semibold)).frame(height: 18)
-                        Text(nombre).font(.system(size: 23, weight: .semibold)).minimumScaleFactor(0.6).lineLimit(1)
-                    }
-                    .padding(.horizontal, 6)
-                }
+                AccessoryWidgetBackground()
             }
+            VStack(spacing: 0) {
+                Image(systemName: icone).font(.system(size: part == nil ? 15 : 11, weight: .semibold)).frame(height: part == nil ? 18 : 12)
+                Text(nombre).font(.system(size: part == nil ? 23 : 17.5, weight: .semibold)).minimumScaleFactor(0.6).lineLimit(1)
+            }
+            .padding(.horizontal, part == nil ? 6 : 11)
         }
         .widgetAccentable()
         .widgetURL(lien(vers))
         .accessibilityElement(children: .ignore).accessibilityLabel(dit)
+    }
+
+    private func traits(_ de: Int, _ a: Int) -> some View {
+        Tour(nombre: 42, de: de, a: a, rayon: .infinity, long: 5, large: 2).padding(0.5)
     }
 }

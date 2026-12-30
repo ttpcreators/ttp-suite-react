@@ -3515,7 +3515,7 @@ export function CreatorSpace({
           {/* App iPhone : les données de ses widgets (jamais dans l'aperçu de l'agence). */}
           {estAppNative() && !preview && ready.todos && (
             <Suspense fallback={null}>
-              <WidgetsCreateur pret={ready.collabs && ready.briefs} lang={lang} missions={missions} todos={todos} events={events} gains={real} t={t} terminer={terminerDepuisWidget} />
+              <WidgetsCreateur pret={ready.collabs && ready.briefs} lang={lang} missions={missions} todos={todos} events={events} gains={real} mails={mailsPourToi} t={t} terminer={terminerDepuisWidget} />
             </Suspense>
           )}
           <ErrorBoundary variant="inline" label="Cette page" resetKey={tab}>
