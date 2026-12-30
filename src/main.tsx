@@ -14,6 +14,8 @@ import { estAppNative, initAppNative } from './lib/appNative'
 import { initBarreNative } from './lib/barreNative'
 import { Tooltips } from './components/ui/tooltips'
 import { initDemo } from './lib/demo/etat'
+import { lectures } from './lib/supabase'
+import { brancherNouveau } from './lib/useLive'
 import { poserInsecables } from './lib/typographie'
 
 // Police de secours (Windows, Android) chargée sans bloquer l'affichage : Mac et iPhone ont
@@ -41,6 +43,8 @@ initDeepLinks()
 // App iPhone seulement : les liens externes passent par iOS.
 initAppNative()
 initBarreNative()
+// Ne redessiner et ne relire que ce qui a changé (src/lib/lectures.ts).
+brancherNouveau(lectures)
 // Démonstration ouverte depuis l'écran de connexion : données inventées, rien ne part au serveur.
 initDemo()
 if (estAppNative()) import('./lib/notifNative').then((m) => m.initNotifsNatives()).catch(() => {})

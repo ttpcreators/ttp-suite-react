@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { brancherAttente, fetchAttente } from "./attenteDb";
+import { creerLectures, type Compteurs } from "./lectures";
 import { lireSessionGardee, requeteBloquee } from "./sessionHorsLigne";
 
 // Nouveau projet Supabase (migration egress). La clé anon est publique par
@@ -87,6 +88,19 @@ const guardedFetch: typeof fetch = (input, init) => {
   return fetch(input, init);
 };
 
+/**
+ * Une liste qui n'a pas changé n'est pas relue (src/lib/lectures.ts). Les compteurs viennent de la
+ * fonction SQL `compteurs_tables` (sql/2026-12-30-app-plus-rapide.sql) ; tant qu'elle n'est pas en
+ * place, l'app relit comme avant.
+ */
+export const lectures = creerLectures({
+  envoyer: guardedFetch,
+  compteurs: async () => {
+    const { data, error } = await supabase.rpc("compteurs_tables");
+    return !error && data && typeof data === "object" && !Array.isArray(data) ? (data as Compteurs) : null;
+  },
+});
+
 /** Refus de la base (réponse ≥ 400 de /rest/v1/), lu par le journal des bugs (`errorReport.ts`). */
 export type DbFailureInfo = { status: number; url: string; method: string; body: unknown };
 let onDbFailure: ((f: DbFailureInfo) => void) | null = null;
@@ -101,7 +115,7 @@ export function watchDbFailures(fn: (f: DbFailureInfo) => void): void {
  * journal. On lit une copie de la réponse, sans retarder ni modifier celle de l'app.
  */
 const watchedFetch: typeof fetch = async (input, init) => {
-  const res = await guardedFetch(input, init);
+  const res = await lectures.fetch(input, init);
   const cb = onDbFailure;
   if (cb && res.status >= 400) {
     try {
@@ -134,6 +148,16 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
     storage: authStorage,
     storageKey: AUTH_STORAGE_KEY,
   },
+});
+
+// Un autre compte ne voit jamais les listes du précédent. « SIGNED_IN » revient à chaque retour dans
+// l'app : on ne repart que si la personne a changé.
+let quiLit: string | null | undefined;
+supabase.auth.onAuthStateChange((_evt, s) => {
+  const uid = s?.user.id ?? null;
+  if (uid === quiLit) return;
+  quiLit = uid;
+  lectures.repartir();
 });
 
 /*

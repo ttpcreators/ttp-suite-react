@@ -17,6 +17,10 @@ import { signalBell } from "./bellRefresh";
  *     cette garde, elle relisait toute la base toutes les 20 s, du matin au soir.
  *     Au retour (fenêtre reprise, premier geste après une pause), UNE resynchro.
  *
+ * Depuis le 30/12/2026, un tick ne réveille les pages que si la base a bougé (`brancherNouveau`,
+ * src/lib/lectures.ts) : relire et redessiner toute l'app pour rien la faisait saccader. Au plus une
+ * minute sans tick, pour ce qui ne vient pas de la base (les mails non lus, dans Gmail).
+ *
  * Résultat : ce qu'un créateur ajoute apparaît côté agence (et inversement)
  * en quelques secondes, sur tous les appareils.
  */
@@ -45,8 +49,29 @@ export function appInUse(): boolean {
   return pollAllowed({ visible: document.visibilityState === "visible", focused: document.hasFocus(), lastActivity, now: Date.now() });
 }
 
+/** Un tick complet au moins chaque minute, même si la base n'a pas bougé. */
+const PLEIN_MS = 60_000;
+/** La base a-t-elle bougé, et comment tout relire (branché par src/lib/supabase.ts). */
+let base: { duNouveau: () => Promise<boolean>; oublier: () => void } | null = null;
+export function brancherNouveau(b: typeof base): void {
+  base = b;
+}
+let regarde = false;
+
+/** Un tick, seulement s'il y a du nouveau. */
+export async function fireSiNouveau(): Promise<void> {
+  if (!base || Date.now() - lastFire >= PLEIN_MS) return fireAll();
+  if (regarde || (typeof document !== "undefined" && document.visibilityState === "hidden") || Date.now() - lastFire < MIN_GAP_MS) return;
+  regarde = true;
+  try {
+    if (await base.duNouveau()) fireAll();
+  } finally {
+    regarde = false;
+  }
+}
+
 function pollTick() {
-  if (appInUse()) fireAll();
+  if (appInUse()) void fireSiNouveau();
 }
 
 /** Geste de l'utilisateur : premier geste après une pause → une resynchro. */
@@ -54,7 +79,7 @@ function onActivity() {
   const now = Date.now();
   const wasIdle = now - lastActivity >= IDLE_MS;
   lastActivity = now;
-  if (wasIdle) fireAll();
+  if (wasIdle) void fireSiNouveau();
 }
 
 function fireAll() {
@@ -75,6 +100,7 @@ function fireAll() {
 /** Rafraîchit tout de suite toutes les vues (ex. « tirer pour actualiser » sur iPhone). */
 export function refreshNow() {
   lastFire = 0;
+  base?.oublier(); // demandé exprès : on relit vraiment
   fireAll();
   signalBell(); // la cloche aussi, sans attendre sa minute (src/lib/bellRefresh.ts)
 }
@@ -84,7 +110,7 @@ function ensureStarted() {
   started = true;
   const back = () => {
     lastActivity = Date.now();
-    fireAll();
+    void fireSiNouveau();
   };
   window.addEventListener("focus", back);
   window.addEventListener("online", fireAll);

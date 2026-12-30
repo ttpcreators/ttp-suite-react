@@ -29,7 +29,7 @@ export function CarteTotal({ label, valeur, note, retard, aide, droite, blocs = 
         <div className="min-w-0">
           <div className="flex items-center gap-1 text-[15px] leading-snug text-muted-foreground">{label}{aide}</div>
           {/* Un très gros montant rétrécit au lieu d'être coupé. */}
-          <div className={cn("montant whitespace-nowrap font-medium tracking-[-0.03em] tabular-nums text-foreground", valeur.length > 12 ? "text-[28px]/[1.2]" : "text-[36px]/[1.2]")}>{valeur}</div>
+          <div key={valeur} className={cn("montant whitespace-nowrap font-medium tracking-[-0.03em] tabular-nums text-foreground", valeur.length > 12 ? "text-[28px]/[1.2]" : "text-[36px]/[1.2]")}>{valeur}</div>
           {note && <p className="text-[13px] leading-snug text-muted-foreground">{note}</p>}
           {retard && <p className="text-[13px] leading-snug text-late">{retard}</p>}
         </div>
