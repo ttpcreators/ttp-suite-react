@@ -17,26 +17,31 @@ describe("heure de Paris", () => {
 
 describe("creneauxLibres", () => {
   const c = creneauxLibres(cfg, NOW, []);
-  it("mardi après-midi et jeudi matin, toutes les 30 min, dans l'ordre", () => {
+  it("mardi après-midi et jeudi matin, un créneau par heure, dans l'ordre", () => {
     expect(c[0]).toMatchObject({ jour: "2026-11-24", heure: "14:00" });
-    expect(c.filter((x) => x.jour === "2026-11-24").map((x) => x.heure)).toEqual(["14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30"]);
-    expect(c.filter((x) => x.jour === "2026-11-26").map((x) => x.heure)).toEqual(["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00"]);
+    expect(c.filter((x) => x.jour === "2026-11-24").map((x) => x.heure)).toEqual(["14:00", "15:00", "16:00", "17:00"]);
+    expect(c.filter((x) => x.jour === "2026-11-26").map((x) => x.heure)).toEqual(["09:00", "10:00", "11:00", "12:00"]);
     expect(c.every((x) => ["2026-11-24", "2026-11-26", "2026-12-01", "2026-12-03"].includes(x.jour))).toBe(true);
   });
   it("retire les rendez-vous déjà pris (même partiellement)", () => {
     const occupe = [{ debut: instantParis("2026-11-24", "14:15"), fin: instantParis("2026-11-24", "15:00") }];
     const mardi = creneauxLibres(cfg, NOW, occupe).filter((x) => x.jour === "2026-11-24").map((x) => x.heure);
     expect(mardi).not.toContain("14:00");
-    expect(mardi).not.toContain("14:30");
-    expect(mardi[0]).toBe("15:00");
+    expect(mardi[0]).toBe("16:00"); // 15 h commencerait 45 min après celui de 14 h 15
+  });
+  it("un rendez-vous par heure : jamais collé à un rendez-vous déjà pris", () => {
+    const mardi = (debut: string, fin: string) => creneauxLibres(cfg, NOW, [{ debut: instantParis("2026-11-24", debut), fin: instantParis("2026-11-24", fin) }])
+      .filter((x) => x.jour === "2026-11-24").map((x) => x.heure);
+    expect(mardi("15:30", "16:00")).toEqual(["14:00", "17:00"]);
+    expect(mardi("15:00", "15:30")).toEqual(["14:00", "16:00", "17:00"]);
   });
   it("respecte le délai minimum", () => {
     const lundiSoir = new Date("2026-11-23T19:00:00Z"); // 20 h à Paris : mardi 14 h est à 18 h, sous 20 h
     expect(creneauxLibres(cfg, lundiSoir, [])[0]).toMatchObject({ jour: "2026-11-24", heure: "16:00" });
   });
   it("creneauOk", () => {
-    expect(creneauOk(cfg, NOW, [], "2026-11-24", "14:30")).toBe(true);
-    expect(creneauOk(cfg, NOW, [], "2026-11-24", "14:15")).toBe(false);
+    expect(creneauOk(cfg, NOW, [], "2026-11-24", "15:00")).toBe(true);
+    expect(creneauOk(cfg, NOW, [], "2026-11-24", "14:30")).toBe(false);
     expect(creneauOk(cfg, NOW, [], "2026-11-25", "14:00")).toBe(false);
   });
   it("ne propose jamais un jour férié", () => {
