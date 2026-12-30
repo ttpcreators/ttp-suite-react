@@ -1,6 +1,7 @@
 import type { Avoir } from "@/lib/avoir";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useMemo, useState } from "react";
-import { ChevronDown, Download } from "@/components/icons";
+import { ChevronDown, Download, Check } from "@/components/icons";
 import { HelpTip } from "@/components/ui/help-tip";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -115,7 +116,7 @@ export function ComptaAnnee({ lines, invoices, details, payouts, settings, regle
       <section className="flex flex-col gap-2">
         <h3 className="px-1 text-[15px] font-semibold text-foreground">Livre des recettes</h3>
         {recettes.length === 0 ? (
-          <div className="rounded-2xl bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Aucune</div>
+          <EmptyState title="Aucune recette" />
         ) : (
           <div className="overflow-hidden rounded-[24px] bg-surface">
             {recettes.map((r) => (
@@ -165,7 +166,7 @@ function TableauMois({ mois, total, annee, settings, today }: { mois: Mois[]; to
         </HelpTip>
       </h3>
       {visibles.length === 0 ? (
-        <div className="rounded-2xl bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Rien d'encaissé ni de versé cette année</div>
+        <EmptyState title="Rien d'encaissé ni de versé cette année" />
       ) : (
         <>
           {/* Ordinateur : tableau complet */}
@@ -319,7 +320,7 @@ function PointsSection({ points, annee }: { points: Point[]; annee: string }) {
         </HelpTip>
       </h3>
       {points.length === 0 ? (
-        <div className="rounded-2xl bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Aucun</div>
+        <EmptyState icon={Check} title="Aucun point à revoir" />
       ) : (
         <div className="overflow-hidden rounded-[24px] bg-surface">
           {points.map((p) => {

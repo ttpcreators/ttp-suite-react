@@ -7,8 +7,10 @@
  * Refonte (lot 6, 22 déc. 2026, toile Design « Agents ») : Alfred est un carré noir « A »
  * (AlfredMark : carré noir avec un robot) ; « Demander à Alfred » se lit comme une conversation.
  */
+import { parlerAlfred } from "@/components/parler-alfred";
+import { useAssistant } from "@/lib/useAssistant";
 import { useCallback, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
-import { ArrowUp, Bell, Binoculars, Clapperboard, Eye, Keyboard, ListChecks, Moon, Sunrise } from "@/components/icons";
+import { ArrowUp, Bell, Binoculars, ChevronRight, Clapperboard, Eye, Keyboard, ListChecks, Moon, Sunrise } from "@/components/icons";
 import { AlfredMark } from "@/components/ui/alfred-mark";
 import { supabase } from "@/lib/supabase";
 import { toast } from "@/components/ui/toast";
@@ -289,13 +291,30 @@ export function ReglagesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow | n
 type Ligne = { quand: string; quoi: string; qui?: string | null };
 
 /** L'historique d'un dossier (une collab) : étapes et actions de l'équipe, ce qu'Alfred a fait, tâches, factures, échanges, demandes. */
+/** L'assistant de ce compte n'est pas relié à l'app : la demande s'écrit chez lui, sur Telegram. */
+function EcrireAssistant({ nom, message }: { nom: string; message: string }) {
+  return (
+    <button
+      type="button"
+      onClick={() => parlerAlfred(message)}
+      className="flex w-full items-center gap-3 rounded-[20px] border border-border bg-surface p-4 text-left shadow-card transition-opacity active:opacity-70 md:p-5"
+    >
+      <AlfredMark className="h-8 w-8 rounded-[12px]" />
+      <span className="min-w-0 flex-1 text-[17px] font-medium leading-tight text-foreground">Demander à {nom}</span>
+      <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-faint" />
+    </button>
+  );
+}
+
 /** Sur la fiche d'une collab : l'historique du dossier et « Demander à Alfred » (fondateurs seulement). */
 export function AlfredSurCollab({ collab }: { collab: { id: string; brand: string; creator: string | null; created_at?: string | null } }) {
   const fondateur = useEstFondateur();
+  const lui = useAssistant();
   if (!fondateur) return null;
+  const contexte = `Collab ${collab.brand}${collab.creator ? ` × ${collab.creator}` : ""}`;
   return (
     <>
-      <DemanderAlfred titre="Demander à Alfred sur ce dossier" contexte={`Collab ${collab.brand}${collab.creator ? ` × ${collab.creator}` : ""}`} lien={collabDeepLink(collab.id)} />
+      {lui.alfred === false ? <EcrireAssistant nom={lui.nom} message={`${contexte} : `} /> : <DemanderAlfred titre="Demander à Alfred sur ce dossier" contexte={contexte} lien={collabDeepLink(collab.id)} />}
       <DossierCollab collab={collab} />
     </>
   );
@@ -308,7 +327,9 @@ export function AlfredSurCollab({ collab }: { collab: { id: string; brand: strin
  */
 export function AlfredSurFiche({ contexte, lien, exemple }: { contexte: string; lien: string; exemple: string }) {
   const fondateur = useEstFondateur();
+  const lui = useAssistant();
   if (!fondateur) return null;
+  if (lui.alfred === false) return <EcrireAssistant nom={lui.nom} message={`${contexte} : `} />;
   return <DemanderAlfred contexte={contexte} lien={lien} exemple={exemple} />;
 }
 

@@ -313,7 +313,7 @@ export function Idees() {
   return (
     <div>
       <PageHeaderRow>
-        <div className="text-sm text-muted-foreground">
+        <div className="text-sm text-muted-foreground iphone:hidden">
           {rows === null
             ? <LoadingBar className="inline-block h-3 w-24 align-middle" />
             : `${rows.length} idée${rows.length > 1 ? "s" : ""}`}

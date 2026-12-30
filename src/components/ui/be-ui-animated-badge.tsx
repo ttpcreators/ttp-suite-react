@@ -1,6 +1,7 @@
 "use client";
 import { Loader } from "@/components/ui/loader";
 import { usePageActive } from "@/lib/useLive";
+import { TONE_PILL } from "@/lib/statusTone";
 
 import {
   Check,
@@ -65,18 +66,18 @@ export interface AnimatedBadgeProps
 }
 
 const STATUS_CLASS: Record<AnimatedBadgeStatus, string> = {
-  // Statuts de l'app (lib/statusTone.ts) : capsules plates, un sens par couleur.
-  neutral: "border-transparent bg-closed-soft text-closed",
-  info: "border-transparent bg-progress-soft text-progress",
-  success: "border-transparent bg-ok-soft text-ok",
-  warning: "border-transparent bg-wait-soft text-wait",
-  danger: "border-transparent bg-late-soft text-late",
-  loading: "border-transparent bg-closed-soft text-closed",
+  // Statuts de l'app (lib/statusTone.ts) : la même petite pastille que StatusPill.
+  neutral: TONE_PILL.closed,
+  info: TONE_PILL.progress,
+  success: TONE_PILL.ok,
+  warning: TONE_PILL.wait,
+  danger: TONE_PILL.late,
+  loading: TONE_PILL.closed,
 };
 
 const SIZE_CLASS: Record<AnimatedBadgeSize, string> = {
-  sm: "h-6 gap-1.5 px-2.5 text-[12px]",
-  md: "h-8 gap-2 px-3.5 text-[13px]",
+  sm: "h-[22px] gap-1 px-2 text-[12px]",
+  md: "h-6 gap-1.5 px-2.5 text-[12px]",
 };
 
 const ICON_CLASS: Record<AnimatedBadgeSize, string> = {
@@ -154,7 +155,8 @@ export function AnimatedBadge({
   size = "md",
   children,
   icon,
-  showIcon = true,
+  // Le mot et sa couleur suffisent ; seul un chargement garde son dessin.
+  showIcon = status === "loading",
   pulse = status === "loading",
   contentKey,
   className,
@@ -176,7 +178,7 @@ export function AnimatedBadge({
       layout
       transition={SPRING_LAYOUT}
       className={cn(
-        "relative inline-flex shrink-0 items-center overflow-hidden whitespace-nowrap rounded-full border font-medium [font-variant-numeric:tabular-nums]",
+        "relative inline-flex shrink-0 items-center overflow-hidden whitespace-nowrap rounded-full font-medium leading-none [font-variant-numeric:tabular-nums]",
         "transition-colors duration-300",
         STATUS_CLASS[status],
         SIZE_CLASS[size],

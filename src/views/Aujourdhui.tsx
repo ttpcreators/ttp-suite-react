@@ -1,10 +1,13 @@
 import { useIsPhone } from "@/lib/iosUi";
+import { BouleGrains } from "@/components/boule-grains";
+import { texteAccords, vientDeLui } from "@/lib/assistant";
+import { useAssistant } from "@/lib/useAssistant";
 import { fmtDay } from "@/lib/dates";
 import { traitRdv } from "@/lib/couleurRdv";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { TtpMail, TtpSpark } from "@/components/icons/ttp-icons";
 import { createPortal } from "react-dom";
-import { ArrowUpRight, Banknote, Check, ChevronRight, Pencil, Plus, Sun, X } from "@/components/icons";
+import { ArrowUpRight, Banknote, CalendarDays, Check, ChevronRight, Mail, Pencil, Plus, Sun, X } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { dbUpdate } from "@/lib/db";
 import { TitreChamp } from "@/components/ui/titre-champ";
@@ -23,7 +26,8 @@ import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { cachetAmount, collabIdMissing } from "@/lib/collabLinks";
 import { openLater } from "@/lib/openLater";
 import { depotsEnAttente, type Depot } from "../../supabase/functions/_shared/depots.ts";
-import { EquipeAccueil } from "@/components/equipe-accueil";
+import { useAccords } from "@/components/equipe-accueil";
+import { RangeePublications } from "@/components/publications-accueil";
 import { requestIntent } from "@/lib/openIntent";
 import { MesTaches, sousTitre, type TacheCarte } from "@/components/mes-taches";
 import { aLaColonne, libelleResponsable, mesTaches, nomDe, type AvecResponsable, type Personne } from "@/lib/todoResponsable";
@@ -79,7 +83,7 @@ import { CheminPaiement, PhraseDuJour } from "@/components/chemin-paiement";
 import { AgendaDuJour, ChiffresCles, CollabsParEtape, type ChiffreCle, type RdvDuJour } from "@/components/accueil-blocs";
 import { AlfredMark } from "@/components/ui/alfred-mark";
 import { estMiseEnPageIphone } from "@/lib/appNative";
-import { collabsParEtape, isInProgress } from "@/lib/collabs";
+import { collabsParEtape, ETAPES_REFONTE, isInProgress } from "@/lib/collabs";
 import { QuiAttend } from "@/components/qui-attend";
 import { NouvellesEquipe } from "@/components/nouvelles";
 import { EnvoisDuJour } from "@/components/envois-du-jour";
@@ -90,7 +94,8 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { Kbd } from "@/components/ui/kbd";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { toast } from "@/components/ui/toast";
-import { BlocAccueil, CarteObjectif, CarteRdv } from "@/components/accueil-iphone";
+import { BlocAccueil, CarteCollabs, CarteObjectif, CarteRdv, TuileDuo } from "@/components/accueil-iphone";
+import { parlerAlfred } from "@/components/parler-alfred";
 import { formatEuro } from "@/lib/money";
 import { resultatsMois } from "@/lib/apporteurs";
 import { cheminPaiement, marquesDuJour, phraseCourte, phraseDuJour, type MarqueDevis, type Palier } from "@/lib/marquesDuJour";
@@ -661,6 +666,8 @@ export function Aujourdhui() {
     [pendingDeclarations, declaredNow],
   );
   const mails = useMailUnread();
+  const accords = useAccords(canAgent && estMiseEnPageIphone());
+  const assistant = useAssistant();
 
   // Mêmes requêtes que To-do, Planning (agenda) et Aperçu (briefs).
   const [todos, setTodos] = useState<AujTodo[] | null>(() => getCache<AujTodo[]>("todos"));
@@ -1231,13 +1238,13 @@ export function Aujourdhui() {
         {canAgent && !estMiseEnPageIphone() && (
           <button
             type="button"
-            onClick={() => go("agent")}
+            onClick={() => (assistant.alfred === false ? parlerAlfred() : go("agent"))}
             className="flex h-10 shrink-0 items-center gap-2 rounded-[14px] border border-border bg-surface px-3 text-[14px] text-foreground transition-colors hover:bg-rowhover max-sm:w-10 max-sm:justify-center max-sm:px-0"
-            aria-label="Demander à Alfred"
-            title="Demander à Alfred"
+            aria-label={`Demander à ${assistant.nom}`}
+            title={`Demander à ${assistant.nom}`}
           >
             <AlfredMark />
-            <span className="max-sm:hidden">Demander à Alfred</span>
+            <span className="max-sm:hidden">Demander à {assistant.nom}</span>
           </button>
         )}
         {/* Téléphone : « Tâche » est dans le « + » de la barre du bas. */}
@@ -1327,6 +1334,7 @@ export function Aujourdhui() {
     ...aTraiter,
     mois: resultats?.cible ? { nom: nomDuMois, signe: resultats.signeHt, cible: resultats.cible } : null,
   });
+  const nonLus = (mails ?? []).reduce((n, b) => n + b.count, 0);
   const paliers = cheminPaiement({ prospects: canPipeline ? prospects : null, collabs, factures: money ? invoices : null });
   const ouvrirPalier = (id: Palier["id"]) => {
     if (id === "contactees" || id === "negociation") return go("prospection");
@@ -1382,8 +1390,23 @@ export function Aujourdhui() {
       {header}
       {natif ? (
         <>
-          <PhraseDuJour className="mb-4 mt-1 text-wrap" morceaux={phraseCourte({ ...aTraiter, rdv: rdvDuJour.length })} />
-          {resultats && <CarteObjectif mois={nomDuMois} signe={resultats.signeHt} cible={resultats.cible} onOpen={() => go("objectifs")} />}
+          {/* Ce qui marche chez les créateurs, à la place des visages (Marc, 30/12/2026), puis la phrase. */}
+          <RangeePublications className="mb-6 mt-1" />
+          <PhraseDuJour className="text-wrap" morceaux={phraseCourte({ ...aTraiter, rdv: rdvDuJour.length })} />
+          <div className="mt-4 flex flex-col gap-2.5">
+            {resultats && <CarteObjectif mois={nomDuMois} signe={resultats.signeHt} cible={resultats.cible} onOpen={() => go("objectifs")} />}
+            <div className="grid grid-cols-2 gap-2.5">
+              {canAgent ? (
+                <TuileDuo cote="gauche" titre="À valider" nombre={accords?.n ?? 0} texte={texteAccords(accords?.n ?? 0, !!accords?.propositions.some((x) => vientDeLui(x, assistant)), assistant)} dessin={<BouleGrains taille={128} vive={!!accords?.n} className="-mb-11 -mr-12" repli={<AlfredMark className="h-11 w-11 rounded-full" />} />} onOpen={() => {
+                  if (accords?.n) requestIntent("agents:valider");
+                  go("agent");
+                }} />
+              ) : (
+                <TuileDuo cote="gauche" titre="Agenda" nombre={rdvDuJour.length} texte={noteRdv ?? "Rien de prévu"} dessin={<CalendarDays className="h-8 w-8" />} onOpen={() => go("planning")} />
+              )}
+              <TuileDuo cote="droite" titre="Mails" nombre={nonLus} texte={nonLus ? "à lire dans les deux boîtes" : "Tout est lu"} dessin={<Mail className="h-8 w-8" />} onOpen={() => go("mails")} />
+            </div>
+          </div>
         </>
       ) : (
         <>
@@ -1409,22 +1432,7 @@ export function Aujourdhui() {
               </div>
             </BlocAccueil>
           )}
-          {natif && (
-            <EquipeAccueil
-              taches={respRows}
-              personnes={personnes}
-              moi={moi}
-              agents={canAgent}
-              onAgents={(aValider) => {
-                if (aValider) requestIntent("agents:valider");
-                go("agent");
-              }}
-              onPersonne={(id) => {
-                requestIntent("todo:qui", id);
-                go("todo");
-              }}
-            />
-          )}
+          {natif && <div className="mt-6"><CarteCollabs etapes={ETAPES_REFONTE.map((e) => ({ label: e.key === "publication" ? "Publié" : e.label, n: parEtape[e.key] }))} onOpen={() => go("collabs")} /></div>}
           <NouvellesEquipe creators={creators} />
           <QuiAttend voitAgent={canAgent} />
           {canAgent && <EnvoisDuJour />}
@@ -1503,7 +1511,7 @@ export function Aujourdhui() {
           {!isLg && (
             <div className="mb-6 mt-4 flex flex-col gap-5">
               {!natif && <AgendaDuJour rdv={rdvDuJour} onOpen={() => go("planning")} />}
-              <CollabsParEtape compte={parEtape} onOpen={() => go("collabs")} />
+              {!natif && <CollabsParEtape compte={parEtape} onOpen={() => go("collabs")} />}
               <CheminPaiement paliers={paliers} onOpen={ouvrirPalier} />
             </div>
           )}

@@ -12,7 +12,7 @@ import { Apercu, Bloc, ChiffresChamps, DeuxTitres, IdeeChamps, LanguePicker, Lis
 import { fmtDay, fmtDayTime } from "@/lib/dates";
 import { DEAL_MINIMUM_HT } from "@/lib/devisPlus";
 import { createurPourPage, ecrireFicheVente, ecrirePage, lireFicheVente, prixFormules, publier, relirePage, type Proposition, type SuiviLigne } from "@/lib/pagesVenteDb";
-import { TONE_SOFT, type StatusTone } from "@/lib/statusTone";
+import { TONE_PILL, TONE_SOFT, type StatusTone } from "@/lib/statusTone";
 import { supabase } from "@/lib/supabase";
 import { dbTrash } from "@/lib/trash";
 import type { CreatorLite } from "@/lib/useCreators";
@@ -193,8 +193,8 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
             <div className="min-w-0 flex-1">
               <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]">{p.marque || "Sans nom"}</h2>
               <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
-                <span className={cn("rounded-full px-2.5 py-1 text-[12px] font-semibold", TONE_SOFT[ETATS[e].tone])}>{ETATS[e].label}</span>
-                {actif && changee && <span className={cn("rounded-full px-2.5 py-1 text-[12px] font-semibold", TONE_SOFT.wait)}>Changements pas en ligne</span>}
+                <span className={cn("rounded-full px-2.5 py-1 text-[12px] font-semibold", TONE_PILL[ETATS[e].tone])}>{ETATS[e].label}</span>
+                {actif && changee && <span className={cn("rounded-full px-2.5 py-1 text-[12px] font-semibold", TONE_PILL.wait)}>Changements pas en ligne</span>}
                 <span role="status">{etat === "ok" ? "Enregistré" : etat === "attente" ? "Enregistrement…" : "Pas enregistré"}</span>
                 {etat === "erreur" && <button type="button" onClick={() => void sauver()} className="min-h-8 font-semibold text-primary">Réessayer</button>}
               </div>

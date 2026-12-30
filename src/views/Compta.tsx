@@ -1,4 +1,5 @@
 import { loadAvoirs, type Avoir } from "@/lib/avoir";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Settings2, X } from "@/components/icons";
 import { useAppState, mergeAppStateKey, formatEuro, type AppState } from "@/lib/appState";
@@ -345,7 +346,7 @@ export function Compta() {
           </HelpTip>
         </h3>
         {takes.length === 0 ? (
-          <div className="rounded-2xl bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Aucune</div>
+          <EmptyState title="Aucune" />
         ) : (
           <div className="lignes overflow-hidden rounded-[20px] bg-surface">
             {takes.map(({ c, t, billing }) => {
@@ -421,7 +422,7 @@ function Declarations({ pending, recent, settings, busy, onDeclare }: {
         </HelpTip>
       </h3>
       {pending.length === 0 && recent.length === 0 ? (
-        <div className="rounded-2xl bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Aucune</div>
+        <EmptyState title="Aucune" />
       ) : (
         <div className="lignes overflow-hidden rounded-[20px] bg-surface">
           {pending.map((d) => {

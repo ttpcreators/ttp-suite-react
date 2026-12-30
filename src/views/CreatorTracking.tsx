@@ -42,7 +42,7 @@ const BTN_SUPPR = "grid h-9 w-9 shrink-0 place-items-center rounded-[12px] text-
 const CHAMP = "w-full rounded-[12px] border border-input bg-surface px-3 py-2 text-sm text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-primary/15";
 const NOMBRE = "h-10 w-full min-w-0 rounded-[12px] border border-input bg-surface px-2 text-center text-sm tabular-nums text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-primary/15";
 const PUCE = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium";
-const VIDE = "rounded-[14px] bg-field px-4 py-6 text-center text-[13px] leading-relaxed text-muted-foreground";
+const VIDE = "py-2 text-[14px] leading-relaxed text-muted-foreground";
 const LIEN = "font-medium text-primary underline-offset-2 hover:underline";
 /** Un mois, un échange : l'un sous l'autre, séparés par un filet. */
 const ENTREE = "py-4 first:pt-0 last:pb-0";
@@ -449,12 +449,12 @@ export function MonthlyTracking({ name }: { name: string }) {
   const enTete = (m: MonthEntry) => {
     const realTotal = cadenceTotal(m.cadence);
     const ratio = recoTotal > 0 ? realTotal / recoTotal : 1;
-    const badge = recoTotal === 0 ? "bg-field text-muted-foreground" : ratio >= 1 ? "bg-ok-soft text-ok" : "bg-wait-soft text-wait";
+    const badge = recoTotal === 0 ? "bg-field text-muted-foreground" : ratio >= 1 ? "bg-pill-ok text-white" : "bg-pill-wait text-white";
     return (
       <>
         <h3 className="text-[14px] font-medium text-foreground">{monthLabel(m.month)}</h3>
         <span className={cn(PUCE, "tabular-nums", badge)}>{realTotal}{recoTotal > 0 ? ` / ${recoTotal}` : ""} contenus</span>
-        {m.derive && <span className={cn(PUCE, "bg-wait-soft text-wait")}><AlertTriangle className="h-3.5 w-3.5" /> Dérive</span>}
+        {m.derive && <span className={cn(PUCE, "bg-pill-wait text-white")}><AlertTriangle className="h-3.5 w-3.5" /> Dérive</span>}
       </>
     );
   };
@@ -820,7 +820,7 @@ export function RosterTracking({ onOpen }: { onOpen?: (name: string) => void }) 
       {/* Téléphone : une carte par créateur (le tableau de 720 px ne tient pas). Toucher ouvre la fiche. */}
       <div className="flex flex-col gap-2.5 md:hidden">
         {rows.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-border bg-surface px-4 py-10 text-center text-[13px] text-muted-foreground">Aucun créateur au roster.</div>
+          <EmptyState icon={Users} title="Aucun créateur au roster" />
         )}
         {rows.map((r) => {
           const body = (
@@ -838,7 +838,7 @@ export function RosterTracking({ onOpen }: { onOpen?: (name: string) => void }) 
               {r.alerts.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1">
                   {r.alerts.map((a, i) => (
-                    <span key={i} className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", a.level === "danger" ? "bg-wait-soft text-wait" : "bg-muted text-muted-foreground")}>
+                    <span key={i} className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", a.level === "danger" ? "bg-pill-wait text-white" : "bg-muted text-muted-foreground")}>
                       {a.label}
                     </span>
                   ))}
@@ -894,7 +894,7 @@ export function RosterTracking({ onOpen }: { onOpen?: (name: string) => void }) 
                     ) : (
                       <div className="flex flex-wrap gap-1">
                         {r.alerts.map((a, i) => (
-                          <span key={i} className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", a.level === "danger" ? "bg-wait-soft text-wait" : "bg-muted text-muted-foreground")}>
+                          <span key={i} className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", a.level === "danger" ? "bg-pill-wait text-white" : "bg-muted text-muted-foreground")}>
                             {a.label}
                           </span>
                         ))}

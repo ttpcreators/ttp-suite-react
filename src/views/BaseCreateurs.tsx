@@ -1,6 +1,7 @@
 import { askConfirm } from "@/components/ui/action-menu";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
+import { Tabs } from "@/components/ui/animated-tabs";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
 import { Spin } from "@/components/ui/loader";
@@ -238,7 +239,18 @@ export function BaseCreateurs() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="hidden iphone:block">
+        <Tabs
+          label="Base créateurs"
+          items={[
+            { value: "base", label: "La base", count: rows ? creators.filter((c) => !c.excluded).length : undefined },
+            { value: "listes", label: "Listes", count: lists.length || undefined },
+          ]}
+          value={tab}
+          onValueChange={(v) => setTab(v as "base" | "listes")}
+        />
+      </div>
+      <div className="flex flex-wrap items-center gap-2 iphone:hidden">
         {(["base", "listes"] as const).map((t) => (
           <button
             key={t}
@@ -427,9 +439,9 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 function Avatar({ src, name }: { src?: string; name: string }) {
   const [bad, setBad] = useState(false);
   return src && !bad ? (
-    <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} className="h-9 w-9 shrink-0 rounded-full object-cover" />
+    <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} className="h-9 w-9 shrink-0 rounded-[32%] object-cover" />
   ) : (
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-background text-[12px] font-semibold text-muted-foreground">{name.slice(0, 1).toUpperCase()}</span>
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[32%] bg-background text-[12px] font-semibold text-muted-foreground">{name.slice(0, 1).toUpperCase()}</span>
   );
 }
 

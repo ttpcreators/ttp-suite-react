@@ -38,4 +38,11 @@ describe("icônes : un seul style partout", () => {
     expect(dessins.filter((d) => d[3] === "null" && !SANS_SYMBOLE.has(d[1])).map((d) => d[1])).toEqual([]);
     expect(dessins.filter((d) => d[4] && RESERVES.test(d[4])).map((d) => `${d[1]} : ${d[4]}`)).toEqual([]);
   });
+
+  it("les widgets iPhone n'utilisent pas non plus de symbole réservé", () => {
+    const swift = Object.values(import.meta.glob<string>("/ios/App/TTPWidgets/*.swift", { query: "?raw", import: "default", eager: true })).join("\n");
+    const symboles = [...swift.matchAll(/"([a-z0-9]+(?:\.[a-z0-9]+)*)"/g)].map((m) => m[1]);
+    expect(symboles).toContain("paperplane");
+    expect(symboles.filter((s) => RESERVES.test(s))).toEqual([]);
+  });
 });

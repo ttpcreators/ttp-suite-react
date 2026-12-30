@@ -26,7 +26,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { dbInsert, dbUpdate } from "@/lib/db";
 import { useAppState, useAppStateKey, getAppStateKey, mergeAppStateKey, type AppState } from "@/lib/appState";
 import { guessSport } from "@/lib/niche";
-import { TONE_DOT, TONE_SOFT, TONE_TEXT } from "@/lib/statusTone";
+import { TONE_DOT, TONE_PILL, TONE_TEXT } from "@/lib/statusTone";
 import { PEPITE, scoreBreakdown, scoreOf, scoreTone, type ScoreBreakdown } from "@/lib/sourcingScore";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { fmtCompact } from "@/lib/timeSeries";
@@ -1543,9 +1543,9 @@ function postType(p: RadarPost): PostType {
   return "spontane";
 }
 const TYPE_META: Record<PostType, { label: string; cls: string; tip: string }> = {
-  paye: { label: "Payé", cls: "bg-ok-soft text-ok", tip: "Le post dit #ad, publicité, collaboration commerciale, sponsorisé…" },
-  offert: { label: "Offert / code", cls: "bg-info-soft text-info", tip: "La marque offre des produits ou paie à la vente" },
-  spontane: { label: "Spontané", cls: "bg-closed-soft text-closed", tip: "Aucun signe de partenariat dans le texte" },
+  paye: { label: "Payé", cls: "bg-pill-ok text-white", tip: "Le post dit #ad, publicité, collaboration commerciale, sponsorisé…" },
+  offert: { label: "Offert / code", cls: "bg-pill-info text-white", tip: "La marque offre des produits ou paie à la vente" },
+  spontane: { label: "Spontané", cls: "bg-pill-closed text-white", tip: "Aucun signe de partenariat dans le texte" },
 };
 /** Extrait du texte centré sur la marque, avec la marque en évidence. */
 function Excerpt({ text, brand, name }: { text: string; brand: string; name?: string }) {
@@ -1882,7 +1882,7 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
     toast(`@${handle} ajouté au Scouting ✓`);
   };
   const srcTag = (p: RadarPost) =>
-    rosterNames[p.c] || p.roster ? { t: "Roster", c: "bg-foreground/[0.07] text-foreground" } : poolUsers.has(p.c) ? { t: "Scouting", c: TONE_SOFT.info } : { t: "Hors agence", c: "bg-surface text-muted-foreground" };
+    rosterNames[p.c] || p.roster ? { t: "Roster", c: "bg-foreground/[0.07] text-foreground" } : poolUsers.has(p.c) ? { t: "Scouting", c: TONE_PILL.info } : { t: "Hors agence", c: "bg-surface text-muted-foreground" };
 
   return (
     <RadarFrame
@@ -1998,7 +1998,7 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
           {view.map(({ row, posts, types, warm, creators, lastAt, known, prof }) => {
             const open = openRows.has(row.brand);
             const list = dedupe(posts);
-            const verdict = types.paye || types.offert ? { t: "Client potentiel", c: "bg-field text-foreground" } : warm ? { t: "Contact chaud", c: TONE_SOFT.ok } : { t: "Citée", c: TONE_SOFT.closed };
+            const verdict = types.paye || types.offert ? { t: "Client potentiel", c: "bg-field text-foreground" } : warm ? { t: "Contact chaud", c: TONE_PILL.ok } : { t: "Citée", c: TONE_PILL.closed };
             const unsure = !prof?.isBrand;
             const summary = [
               types.paye ? `${types.paye} payé${types.paye > 1 ? "s" : ""}` : "",
@@ -2014,7 +2014,7 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="truncate text-[14px] font-semibold text-foreground">{prof?.name || `@${row.brand}`}</span>
                         <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", verdict.c)}>{verdict.t}</span>
-                        {unsure && <span title="L'app n'est pas sûre que ce compte soit une marque : vérifie avant d'écrire" className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", TONE_SOFT.wait)}>À confirmer</span>}
+                        {unsure && <span title="L'app n'est pas sûre que ce compte soit une marque : vérifie avant d'écrire" className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", TONE_PILL.wait)}>À confirmer</span>}
                         {known && <span className="rounded-full bg-field px-2 py-0.5 text-[10px] font-medium text-muted-foreground">{dmHandles.has(row.brand) ? "Déjà en DM" : "Déjà en contact"}</span>}
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
@@ -2038,7 +2038,7 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
                         <Plus className="h-3.5 w-3.5" /> Pipeline
                       </button>
                     ) : (
-                      <span className={cn("flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-medium", TONE_SOFT.ok)}><Check className="h-3.5 w-3.5" /> Au Pipeline</span>
+                      <span className={cn("flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-medium", TONE_PILL.ok)}><Check className="h-3.5 w-3.5" /> Au Pipeline</span>
                     )}
                     <button type="button" onClick={() => setMailFor({ row, post: posts.find((p) => p.roster && postType(p) === "spontane") ?? posts[0] })} className="flex items-center gap-1 rounded-full bg-field px-2.5 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:bg-rowhover">
                       <Send className="h-3.5 w-3.5" /> Écrire
@@ -2071,7 +2071,7 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
                                 {adding === p.c ? <Spin size={12} /> : <Plus className="h-3 w-3" />} Scouting
                               </button>
                             )}
-                            <span title={tp.tip} className={cn("ml-auto shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold", tp.cls)}>{tp.label}</span>
+                            <span title={tp.tip} className={cn("ml-auto shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium", tp.cls)}>{tp.label}</span>
                             {p.url && <a href={p.url} target="_blank" rel="noreferrer" title="Ouvrir le post" className="text-faint hover:text-foreground"><ExternalLink className="h-3.5 w-3.5" /></a>}
                           </div>
                           <div className="mt-0.5 text-[12px] leading-snug text-muted-foreground"><Excerpt text={p.cap || "Sans légende"} brand={row.brand} name={prof?.name} /></div>

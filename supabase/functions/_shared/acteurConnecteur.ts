@@ -13,7 +13,8 @@
 // signée « Alfred » dans le journal d'activité. Branché dans ttp-mcp le 6 déc. 2026 (lot 3 de
 // docs/DONNEES-ET-ALFRED.md, callTool : outils qui écrivent) : en attendant un libellé de
 // connexion (colonne à créer, réglée dans Paramètres › Connexions Claude), la connexion
-// « agent autonome » passe le libellé « Alfred », seul agent de l'agence aujourd'hui.
+// « agent autonome » passe le libellé « Alfred ». Un second agent, entré avec une clé (Muse, 30 déc.
+// 2026), passe « claude: » et son nom dans x-ttp-agent.
 // La base le lit dans activity_actor() et activity_actor_name() (SQL de la vague 1,
 // 2026-11-27), SEULEMENT pour une requête service_role sans compte connecté : un compte
 // connecté normalement ne peut pas s'en servir pour se faire passer pour l'agence.
@@ -24,6 +25,8 @@
 
 /** Nom de l'en-tête (PostgREST le range en minuscules dans request.headers). */
 export const ENTETE_ACTEUR = "x-ttp-acteur";
+/** Le nom d'un second agent (Muse), à part : une base sans le SQL 2026-12-30-second-agent l'ignore et écrit « Claude ». */
+export const ENTETE_AGENT = "x-ttp-agent";
 
 /** Qui écrit : Alfred (connexion au libellé « Alfred ») ou le Claude d'un membre de l'équipe. */
 export type ActeurConnecteur = "alfred" | "claude";
@@ -43,6 +46,6 @@ export function valeurActeur(c: { libelle?: string | null; userId: string }): st
 }
 
 /** En-têtes à donner au client Supabase du connecteur (createClient, option global.headers). */
-export function entetesActeur(c: { libelle?: string | null; userId: string }): Record<string, string> {
-  return { [ENTETE_ACTEUR]: valeurActeur(c) };
+export function entetesActeur(c: { libelle?: string | null; userId: string; agent?: string | null }): Record<string, string> {
+  return { [ENTETE_ACTEUR]: valeurActeur(c), ...(c.agent ? { [ENTETE_AGENT]: c.agent } : {}) };
 }

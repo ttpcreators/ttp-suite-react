@@ -1,6 +1,7 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { EMPTY, fmtDay } from "@/lib/dates";
 import { useEffect, useRef, useState } from "react";
-import { Trash2, RefreshCw, Copy, X, Crown, KeyRound, Pencil } from "@/components/icons";
+import { Trash2, RefreshCw, Copy, X, Crown, KeyRound, Pencil, Search } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { titleCase } from "@/lib/utils";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
@@ -501,7 +502,7 @@ export function Acces() {
       {section === "comptes" && (
       <>
       <PageHeaderRow>
-        <div className="text-sm text-muted-foreground">
+        <div className="text-sm text-muted-foreground iphone:hidden">
           {loading ? <LoadingBar className="inline-block h-3 w-24 align-middle" /> : `${rows.length} accès`}
         </div>
         <AddButton label="Accès" onClick={() => setFormOpen(true)} />
@@ -586,9 +587,7 @@ export function Acces() {
           Aucun accès.
         </div>
       ) : query.trim() && filtered.length === 0 ? (
-        <div className="rounded-xl bg-card">
-          <div className="px-4 py-8 text-center text-sm text-muted-foreground">Aucun résultat pour « {query} »</div>
-        </div>
+        <EmptyState icon={Search} title={`Aucun résultat pour « ${query} »`} />
       ) : (
         <div className="overflow-hidden rounded-[24px] bg-surface divide-y divide-border">
           {filtered.map((a, i) => (

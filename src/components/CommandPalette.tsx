@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { parlerAlfred } from "@/components/parler-alfred";
+import { useAssistant } from "@/lib/useAssistant";
 import { TtpAgent, TtpCollabs, TtpInvoice, TtpMail, TtpRepeat, TtpToday, TtpTodo } from "@/components/icons/ttp-icons";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -48,7 +50,7 @@ type Entry = {
   exec?: () => void;
 };
 
-const GROUP_LABEL: Record<Group, string> = { actions: "Actions", pages: "Aller à", results: "Résultats", agent: "Demander à Alfred" };
+const GROUP_LABEL: Record<Group, string> = { actions: "Actions", pages: "Aller à", results: "Résultats", agent: "Demander" };
 
 const go = (id: string) => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: id }));
 
@@ -80,6 +82,7 @@ export function CommandPalette({
   const reduce = useReducedMotion();
   const money = !restricted.includes("relances");
   const canAgent = !restricted.includes("agent");
+  const lui = useAssistant();
 
   const close = () => {
     setOpen(false);
@@ -88,8 +91,8 @@ export function CommandPalette({
   };
 
   // ⌘K ouvre / ferme, ⌘J ouvre Alfred (page Agents), partout dans l'espace agence.
-  const state = useRef({ open, canAgent });
-  state.current = { open, canAgent };
+  const state = useRef({ open, canAgent, lui });
+  state.current = { open, canAgent, lui };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
@@ -101,7 +104,9 @@ export function CommandPalette({
       } else if (k === "j" && state.current.canAgent) {
         e.preventDefault();
         close();
-        go("agent");
+        // Alfred répond dans la page Agents ; un autre assistant, sur Telegram.
+        if (state.current.lui.alfred === false) parlerAlfred();
+        else go("agent");
       }
     };
     const onOpen = () => setOpen(true);
@@ -219,10 +224,10 @@ export function CommandPalette({
 
     // ── Alfred ──
     if (canAgent && query) {
-      out.push({ key: "agent", group: "agent", label: `« ${query} »`, meta: "⌘ J", icon: TtpAgent, tone: "info", run: () => go("agent") });
+      out.push({ key: "agent", group: "agent", label: `« ${query} »`, meta: "⌘ J", icon: TtpAgent, tone: "info", run: () => (lui.alfred === false ? parlerAlfred(query) : go("agent")) });
     }
     return out;
-  }, [q, invoices, money, canAgent, hidden, rawHits, liveRem, localRem, onSelect, onGoto, onOpenCreator, setQuery]);
+  }, [q, invoices, money, canAgent, lui, hidden, rawHits, liveRem, localRem, onSelect, onGoto, onOpenCreator, setQuery]);
 
   // La sélection revient en tête quand la liste change de nature (nouvelle frappe).
   useEffect(() => setIndex(0), [q]);
@@ -338,7 +343,7 @@ export function CommandPalette({
               <span>↑ ↓ naviguer</span>
               <span>↵ ouvrir</span>
               <span>⌘ ↵ exécuter sans ouvrir</span>
-              {canAgent && <span className="ml-auto">Alfred : ⌘ J</span>}
+              {canAgent && <span className="ml-auto">{lui.Nom} : ⌘ J</span>}
             </div>
           </motion.div>
         </div>

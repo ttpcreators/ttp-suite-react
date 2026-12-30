@@ -12,7 +12,7 @@ export function BrandIgInline({ ig, className }: { ig?: IgBrand | null; classNam
   if (!ig?.followers) return null;
   return (
     <span className={className} title={`Instagram @${ig.username ?? ""} · donné par Meta ${fmtAgo(ig.ok)}`}>
-      <PlatformIcon platform="instagram" className="mr-1 inline h-3 w-3 align-[-2px]" />
+      <PlatformIcon platform="instagram" className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />
       {fmtCompact(ig.followers)}
       {ig.perWeek != null && ` · ${fmtPerWeek(ig.perWeek)}`}
       {ig.lastPost && ` · dernier post ${fmtAgo(ig.lastPost.at)}`}

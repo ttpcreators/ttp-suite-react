@@ -3550,6 +3550,24 @@ create or replace function public.activity_actor() returns text
 $$;
 revoke all on function public.activity_actor() from public, anon;
 
+-- Le nom d'un second agent (Muse), dans l'en-tête x-ttp-agent du connecteur ; null sinon
+-- (sql/2026-12-30-second-agent.sql). Lu seulement après acteur_connecteur(), donc par la clé
+-- service_role : un compte connecté ne peut pas s'en servir.
+create or replace function public.agent_du_connecteur() returns text
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+  v text;
+begin
+  if public.acteur_connecteur() is null then
+    return null;
+  end if;
+  v := btrim(nullif(current_setting('request.headers', true), '')::json ->> 'x-ttp-agent');
+  return case when v ~ '^[A-Za-z][A-Za-z0-9 .-]{1,23}$' then v end;
+exception when others then
+  return null;
+end $$;
+revoke all on function public.agent_du_connecteur() from public, anon, authenticated;
+
 -- Nom affiché de l'auteur dans un repère.
 create or replace function public.activity_actor_name() returns text
   language plpgsql stable security definer set search_path = public, pg_temp as $$
@@ -3568,7 +3586,9 @@ begin
     exception when others then
       v_nom := null; -- id illisible
     end;
-    return left(case when v_nom is null then 'Claude' else 'Claude · ' || v_nom end, 60);
+    -- Un second agent (Muse) signe de son nom, donné par le connecteur (sql/2026-12-30-second-agent.sql).
+    v := coalesce(public.agent_du_connecteur(), 'Claude');
+    return left(case when v_nom is null then v else v || ' · ' || v_nom end, 60);
   end if;
   return (select coalesce(nullif(btrim(p.display_name), ''), case when p.role = 'agency' then 'Agence' else p.creator_name end)
             from public.profiles p where p.user_id = auth.uid());
@@ -5048,10 +5068,11 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- Marc, Claude et les automatismes ne réveillent pas Alfred (il le sait déjà).
--- search_path : celui posé par sql/2026-11-27-securite-lot2.sql.
+-- search_path : celui posé par sql/2026-11-27-securite-lot2.sql. « Muse · Marc » : ce que fait un
+-- second agent, Alfred le lit à son passage suivant, sans être réveillé (sql/2026-12-30-second-agent.sql).
 create or replace function agent.est_marc(nom text) returns boolean
 language sql immutable set search_path = public, pg_temp as $$
-  select coalesce(nom, '') ~* '^(marc|claude|automatique|alfred)' ;
+  select coalesce(nom, '') ~* '^(marc|claude|automatique|alfred)|^[a-z0-9 .-]+ · ' ;
 $$;
 
 -- Nombre de pièces d'une tâche (0 si le champ n'est pas une liste).
@@ -5518,7 +5539,10 @@ create trigger alfred_action_validation before insert or update on agent.actions
 create or replace function agent.action_validee() returns trigger
 language plpgsql security definer set search_path = public, agent as $$
 begin
-  if new.statut = 'valide' and coalesce(old.statut, '') <> 'valide' and new.valide_par is not null then
+  -- Pas pour la proposition d'un second agent (Muse, clé « cle_… ») : la validation ne sert qu'à sa
+  -- connexion, Alfred essaierait pour rien (sql/2026-12-30-second-agent.sql).
+  if new.statut = 'valide' and coalesce(old.statut, '') <> 'valide' and new.valide_par is not null
+    and not exists (select 1 from public.mcp_grants g where g.id = new.grant_id and g.client_id like 'cle\_%') then
     insert into agent.evenements (type, cible, detail, lien, auteur)
     values ('valide_dans_app', new.cible, coalesce(new.contexte, '') || ' [action ' || new.id || ']', '/?open=view&view=agent',
       coalesce(agent.qui_agit(), (select coalesce(nullif(trim(p.display_name), ''), 'Marc') from public.profiles p where p.user_id = new.valide_par limit 1)));

@@ -17,19 +17,19 @@ export function EmptyState({ icon: Icon, title, text, action, bare = false, clas
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col items-center justify-center gap-2 px-6 py-10 text-center", !bare && "rounded-[20px] bg-surface", className)}>
+    <div className={cn("flex flex-col items-center justify-center gap-1.5 px-6 py-10 text-center", !bare && "rounded-[20px] bg-surface", className)}>
       {Icon && (
-        <span className="mb-1 grid h-11 w-11 place-items-center rounded-full bg-panel">
-          <Icon className="h-5 w-5 text-muted-foreground" />
+        <span className="mb-2 grid h-14 w-14 place-items-center rounded-full bg-field">
+          <Icon className="h-6 w-6 text-muted-foreground" />
         </span>
       )}
-      <p className="text-[15px] font-medium text-foreground">{title}</p>
-      {text && <p className="max-w-[360px] text-pretty text-[13px] leading-snug text-muted-foreground">{typeof text === "string" ? insecable(text) : text}</p>}
+      <p className="text-pretty text-[17px] font-medium leading-snug text-foreground">{title}</p>
+      {text && <p className="max-w-[360px] text-pretty text-[14px] leading-snug text-muted-foreground">{typeof text === "string" ? insecable(text) : text}</p>}
       {action && (
         <button
           type="button"
           onClick={action.onClick}
-          className="mt-2 flex h-10 items-center rounded-[14px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 max-sm:h-11"
+          className="mt-3 flex h-10 items-center rounded-[14px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 max-sm:h-11"
         >
           {action.label}
         </button>

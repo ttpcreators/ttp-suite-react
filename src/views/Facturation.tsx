@@ -1,5 +1,9 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { useIosPhone } from "@/components/mobile/ios-sheet";
+import { ActionsFiche } from "@/components/ui/actions-fiche";
+import { CarteTotal } from "@/components/ui/carte-total";
+import { HelpTip } from "@/components/ui/help-tip";
 import { peekInvoicePrefill, putInvoicePrefill, takeInvoicePrefill } from "@/lib/invoicePrefill";
 import { addDaysISO, collabAProposer, collabDepuisDevis, nextQuoteRef, quoteShownStatus, QUOTE_STATUS_LABEL, QUOTE_STATUS_OPTIONS, QUOTE_VALIDITY_DAYS, type QuoteShownStatus, type QuoteStatus } from "@/lib/quotes";
 import { requestIntent, useIntent } from "@/lib/openIntent";
@@ -31,6 +35,7 @@ import {
   BadgeCheck,
   Copy,
   Lock,
+  Search,
 } from "@/components/icons";
 import { StatsBento } from "@/components/ui/stats-bento";
 import { brouillonsLegende, encaisserLegende, encaisserResume } from "@/lib/facturationResume";
@@ -40,6 +45,9 @@ import { cn, titleCase } from "@/lib/utils";
 import { parseDecimal, parseFxRate } from "@/lib/money";
 import { parseAmount, formatEuro, useAppState, saveAppStateKeyIf, updateAppStateKey, cachedAppStateValue, mergeAppStateKey, listAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
+import { brandInitials } from "@/lib/mailAvatar";
+import { actionDrive } from "@/components/voir-drive";
+import { useDrive } from "@/lib/driveDb";
 import type { AnimatedBadgeStatus } from "@/components/ui/be-ui-animated-badge";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
@@ -63,12 +71,9 @@ import { parisDay, readSettings } from "@/lib/compta";
 import { printHtml } from "@/lib/printPdf";
 import { partyBrand } from "@/lib/brandRecord";
 import { changerStatutFacture, lireFacture } from "@/lib/factureStatutDb";
-import { actionDrive } from "@/components/voir-drive";
-import { useDrive } from "@/lib/driveDb";
 import { estFigee, figerFacture, lirePdf, loadFigees, rangerPdf } from "@/lib/factureFigeeDb";
 import { detailsDepuis, docAvoir, docFigee, htmlAvoir, htmlFigee, type DocEmis, type FactureFigee } from "@/lib/factureFigee";
 import { FactureSuivi } from "@/components/facture-suivi";
-import { HelpTip } from "@/components/ui/help-tip";
 import { dejaEmise, numeroAffiche, numeroDe, passeEmise, retourBrouillonInterdit } from "../../supabase/functions/_shared/factureNumero.ts";
 import { avoirPossible, creerAvoir, loadAvoirs, type Avoir } from "@/lib/avoir";
 import { mentionsManquantes, REGLEMENTS } from "@/lib/factureMentions";
@@ -180,7 +185,7 @@ const STATUS_OPTIONS: { value: InvoiceStatus; label: string }[] = [
   { value: "annulee", label: "Annulée" },
 ];
 // Pastille de couleur de chaque statut dans les filtres (demande de Marc, 20 décembre 2026).
-const STATUS_DOT: Record<InvoiceStatus, string> = { brouillon: "bg-faint/40", attente: "bg-wait", payee: "bg-ok", retard: "bg-late", annulee: "bg-faint/40" };
+const STATUS_DOT: Record<InvoiceStatus, string> = { brouillon: "bg-faint/40", attente: "bg-pill-wait", payee: "bg-ok", retard: "bg-late", annulee: "bg-faint/40" };
 const QUOTE_DOT: Record<"brouillon" | "envoye" | "accepte" | "refuse" | "expire", string> = { brouillon: "bg-faint/40", envoye: "bg-wait", accepte: "bg-ok", refuse: "bg-danger", expire: "bg-faint" };
 
 /** Statuts proposés : une facture émise ne redevient jamais un brouillon (numéro définitif). */
@@ -273,18 +278,22 @@ function Modal({
   children,
   footer,
   wide,
+  fondGris,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  /** Téléphone : fond gris, pour des cartes blanches posées dessus. */
+  fondGris?: boolean;
 }) {
   return (
     <Overlay className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-sm sm:p-6" onClose={onClose}>
       <div
         className={cn(
           "my-2 w-full rounded-2xl border border-border bg-card shadow-2xl",
+          fondGris && "iphone:bg-background",
           wide ? "max-w-3xl" : "max-w-lg",
         )}
         onClick={(e) => e.stopPropagation()}
@@ -297,7 +306,7 @@ function Modal({
         </div>
         <div className="max-h-[70vh] overflow-y-auto px-5 py-4">{children}</div>
         {/* Téléphone : boutons de même largeur, 44 px de haut, jamais un libellé sur deux lignes. */}
-        {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-5 py-3.5 max-sm:[&>button]:min-h-11 max-sm:[&>button]:flex-1 max-sm:[&>button]:px-3 max-sm:[&>button]:text-[13px] max-sm:[&>button]:whitespace-nowrap">{footer}</div>}
+        {footer && <div className="pied-fiche flex flex-wrap items-center justify-end gap-2 border-t border-border px-5 py-3.5 max-sm:[&>button]:min-h-11 max-sm:[&>button]:flex-1 max-sm:[&>button]:px-3 max-sm:[&>button]:text-[13px] max-sm:[&>button]:whitespace-nowrap">{footer}</div>}
       </div>
     </Overlay>
   );
@@ -327,7 +336,7 @@ function StatusPicker({ row, onPick }: { row: { status: string; date: string | n
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" onClick={(e) => e.stopPropagation()} title="Changer le statut" aria-label={`Statut : ${meta.label}. Changer`} className="rounded-full transition-opacity hover:opacity-80">
+        <button type="button" onClick={(e) => e.stopPropagation()} title="Changer le statut" aria-label={`Statut : ${meta.label}. Changer`} className="h-[22px] rounded-full transition-opacity hover:opacity-80">
           <AnimatedBadge status={meta.badge} size="sm">{meta.label}</AnimatedBadge>
         </button>
       </PopoverTrigger>
@@ -359,13 +368,34 @@ const QUOTE_BADGE: Record<QuoteShownStatus, AnimatedBadgeStatus> = {
   expire: "warning",
 };
 
+/** Téléphone : une facture ou un devis. La marque à gauche, le montant et son statut à droite. */
+function LignePiece({ titre, detail, montant, statut, menu, onOpen, children }: { titre: string; detail: string; montant: string; statut: ReactNode; menu?: ReactNode; onOpen: () => void; children?: ReactNode }) {
+  return (
+    <div onClick={onOpen} className="cursor-pointer px-4 py-3 iphone:[--retrait:70px] md:hidden">
+      <div className="flex items-center gap-3">
+        <span aria-hidden className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[13px] bg-field text-[13px] text-muted-foreground">{brandInitials(titre)}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[15px] font-titre leading-snug text-foreground">{titre}</span>
+          <span className="block truncate text-[13px] leading-snug text-muted-foreground">{detail}</span>
+        </span>
+        <span className="flex shrink-0 flex-col items-end gap-1">
+          <span className="text-[15px] font-medium leading-snug tabular-nums text-foreground">{montant} <span className="text-[11px] font-normal text-muted-foreground">HT</span></span>
+          {statut}
+        </span>
+        {menu && <span className="-mr-2 shrink-0" onClick={(e) => e.stopPropagation()}>{menu}</span>}
+      </div>
+      {children && <div className="mt-2 flex flex-wrap items-center gap-2 pl-[54px]" onClick={(e) => e.stopPropagation()}>{children}</div>}
+    </div>
+  );
+}
+
 /** Badge de statut d'un devis, cliquable comme celui des factures (« Expiré » est calculé, pas choisi). */
 function QuoteStatusPicker({ status, shown, onPick }: { status: QuoteStatus; shown: QuoteShownStatus; onPick: (s: QuoteStatus) => void }) {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" onClick={(e) => e.stopPropagation()} title="Changer le statut" aria-label={`Statut : ${QUOTE_STATUS_LABEL[shown]}. Changer`} className="rounded-full transition-opacity hover:opacity-80">
+        <button type="button" onClick={(e) => e.stopPropagation()} title="Changer le statut" aria-label={`Statut : ${QUOTE_STATUS_LABEL[shown]}. Changer`} className="h-[22px] rounded-full transition-opacity hover:opacity-80">
           <AnimatedBadge status={QUOTE_BADGE[shown]} size="sm">{QUOTE_STATUS_LABEL[shown]}</AnimatedBadge>
         </button>
       </PopoverTrigger>
@@ -1924,7 +1954,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
     return (
       <>
         <PageHeaderRow>
-          <div className="text-sm text-muted-foreground">
+          <div className="text-sm text-muted-foreground iphone:hidden">
             {quotes.length} devis
           </div>
           <div className="flex items-center gap-2">
@@ -1974,7 +2004,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
           </section>
         )}
 
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="mb-4 flex iphone:mt-4 flex-wrap items-center justify-between gap-3">
           <FilterBar value={quoteFilter} onChange={(v) => setQuoteFilter(v as QuoteShownStatus | "Tous")} options={chips} className="min-w-0 flex-1 md:min-w-auto md:flex-initial" />
         </div>
 
@@ -1988,14 +2018,9 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
             <span className="text-right">Statut</span>
           </div>
           {quotes.length === 0 ? (
-            <div className="px-4 py-8 text-center">
-              <div className="text-sm font-medium text-foreground">Aucun devis</div>
-              <div className="mt-1.5 text-xs text-faint">Crée ton premier devis avec « + Devis », ou depuis Tarifs avec « Créer le devis ».</div>
-            </div>
+            <EmptyState bare icon={FileText} title="Aucun devis" text="Touche « + » pour créer le premier." />
           ) : list.length === 0 ? (
-            <div className="px-4 py-8 text-center text-sm text-muted-foreground">
-              {query.trim() ? `Aucun résultat pour « ${query} »` : "Aucun devis pour ce filtre."}
-            </div>
+            <EmptyState bare icon={Search} title={query.trim() ? `Aucun résultat pour « ${query} »` : "Aucun devis pour ce filtre"} />
           ) : (
             list.map((q) => {
               const t = htOfQuote(q);
@@ -2064,28 +2089,16 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                       </span>
                     </span>
                   </div>
-                  <div onClick={() => void openEditQuote(q)} className="flex cursor-pointer flex-col gap-2 px-3 py-3 md:hidden">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 text-[10px] font-medium text-faint">
-                          <FileText className="h-3 w-3" /> #{q.ref}
-                        </div>
-                        <div className="mt-0.5 truncate text-[15px] font-titre text-foreground">{party || "—"}</div>
-                        {linked}
-                      </div>
-                      {badge}
-                    </div>
-                    <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
-                      <span className="flex flex-col">
-                        <span className="text-lg font-medium tracking-tight text-foreground">{euroUi(t.ht)} <span className="text-[11px] font-medium text-muted-foreground">HT</span></span>
-                        <span className="text-[11px] font-medium text-muted-foreground">Valable jusqu'au {uiDate(q.dueDate)}</span>
-                      </span>
-                      <span className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                        {collabBtn}
-                        <ActionMenu items={items} />
-                      </span>
-                    </div>
-                  </div>
+                  <LignePiece
+                    titre={party || "—"}
+                    detail={`${q.ref} · jusqu'au ${uiDate(q.dueDate)}`}
+                    montant={euroUi(t.ht)}
+                    statut={badge}
+                    menu={<ActionMenu items={items} />}
+                    onOpen={() => void openEditQuote(q)}
+                  >
+                    {linked || collabBtn ? <>{linked}{collabBtn}</> : null}
+                  </LignePiece>
                 </div>
               );
             })
@@ -2095,9 +2108,72 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
     );
   }
 
+  /** Les actions d'une facture : menu de la ligne (ordinateur) et de la fiche (téléphone). `avant` ferme la fiche. */
+  const actionsFacture = (r: Row, avant?: () => void) => {
+    const del = async () => {
+      // Seul un brouillon part à la corbeille (dbTrash relit aussi le statut en base).
+      if (r.status !== "brouillon") return toast("Une facture émise ne se supprime pas : passe-la en Annulée");
+      if (await dbTrash("invoices", r.id, r.party, formatEuro(parseAmount(r.amount)))) {
+        setRows(invoices.filter((x) => x.id !== r.id));
+        toast("Déplacé dans la corbeille");
+      } else {
+        toast("Suppression impossible, réessaie");
+      }
+    };
+    // Changement de statut depuis le badge : affiché tout de suite, annulé si la base refuse.
+    // Écriture et suites (la marque a payé, constat W15 : « ton versement arrive » au créateur,
+    // sans montant ni numéro ; collab à « Paiement marque reçu », jamais bloquant) :
+    // changerStatutFacture (lib/factureStatutDb.ts), partagé avec « Payée » d'Aujourd'hui.
+    const avoir = avoirs?.[r.id];
+    const figee = figees?.[r.id];
+    const pickStatus = async (status: InvoiceStatus) => {
+      const before = r.status;
+      if (status === before) return;
+      if (avoir) return toast(`Facture annulée par l'avoir ${avoir.ref} : elle ne change plus`);
+      // Une facture émise s'annule par un avoir (document numéroté), jamais d'un simple statut.
+      if (status === "annulee" && dejaEmise(r)) {
+        if (before === "payee") return toast("Facture payée : repasse-la « En attente » si c'est une erreur. Pour un remboursement, vois d'abord avec ton comptable.", { variant: "warning" });
+        return setAvoirPour({ row: r, motif: "" });
+      }
+      if (retourBrouillonInterdit(r, status)) return toast(`Facture ${r.ref} émise : elle ne redevient pas un brouillon`);
+      // Un brouillon qui passe émis : numéro, copie figée et PDF, après confirmation.
+      if (passeEmise(r, status)) return void emettre(r, { statut: status });
+      setRows((list) => list?.map((x) => (x.id === r.id ? { ...x, status } : x)) ?? list);
+      const collabModes = (appData?.collabCashMode as Record<string, string> | undefined) ?? {};
+      const facture = { id: r.id, ref: r.ref, before, creator: r.creator, party: r.party, kind: detailsFor(r).kind, collabId: r.collab_id };
+      if (!(await changerStatutFacture(facture, status, collabModes, (m) => toast(m)))) {
+        setRows((list) => list?.map((x) => (x.id === r.id ? { ...x, status: before } : x)) ?? list);
+        return toast("Statut non enregistré, réessaie");
+      }
+      toast(`Facture ${numeroAffiche(r.ref)} : ${metaOf(status).label}`);
+    };
+    const menuItems = ([
+      r.status === "brouillon" ? { key: "emit", label: "Émettre", icon: BadgeCheck, onClick: () => void emettrePuisVoir(r) } : null,
+      !figee ? { key: "edit", label: "Modifier", icon: Pencil, onClick: () => void openEdit(r) } : null,
+      figee && avoirPossible(r, !!avoir) && r.status !== "annulee" ? { key: "fix", label: "Corriger", icon: Pencil, onClick: () => setAvoirPour({ row: r, motif: MOTIF_CORRECTION, corriger: true }) } : null,
+      { key: "preview", label: "Aperçu", icon: Eye, onClick: () => setPreview({ html: buildHTML(r), ref: r.ref, emis: emisDe(r) }) },
+      r.status !== "annulee" ? { key: "send", label: "Envoyer au client", icon: Send, onClick: () => void sendInvoice(r) } : null,
+      { key: "download", label: "Enregistrer en PDF", icon: Download, onClick: () => void enregistrerPdf(buildHTML(r), emisDe(r)) },
+      ...actionDrive(drive.lien(figee?.pdf_path)),
+      { key: "copy", label: "Dupliquer", icon: Copy, onClick: () => dupliquer(r) },
+      // Une facture émise ne se supprime pas (numérotation continue, obligation légale) :
+      // elle s'annule et garde son numéro. Seul un brouillon part à la corbeille.
+      r.status === "brouillon"
+        ? { key: "delete", label: "Mettre à la corbeille", icon: Trash2, danger: true, onClick: del, confirm: { title: "Mettre à la corbeille", message: `Déplacer ce brouillon (${r.party}) vers la corbeille ?`, confirmLabel: "Mettre à la corbeille" } }
+        : avoir
+          ? { key: "avoir", label: "Voir l'avoir", icon: FileText, onClick: () => voirAvoir(avoir) }
+          : avoirPossible(r, false)
+            ? { key: "make-avoir", label: "Créer l'avoir", icon: Ban, danger: true, onClick: () => setAvoirPour({ row: r, motif: "" }) }
+            : null,
+      r.status === "annulee" && !avoir ? { key: "restore", label: "Réactiver", icon: Undo2, onClick: () => void pickStatus("attente") } : null,
+      avoir ? { key: "send-avoir", label: "Envoyer l'avoir", icon: Send, onClick: () => sendAvoir(avoir, r) } : null,
+    ] as (ActionItem | null)[]).filter((x): x is ActionItem => x !== null);
+    return { pickStatus, menuItems: menuItems.map((it) => ({ ...it, onClick: () => { avant?.(); it.onClick(); } })) };
+  };
+
   return (
     <>
-      <div ref={editorTop} className="scroll-mt-4" />
+      <div ref={editorTop} className="scroll-mt-4 iphone:-mb-4" />
       {/* Téléphone : la facture s'ouvre en feuille (comme les autres « + »), pas dans la page. */}
       {editing && phone ? (
         <IosSheet onClose={() => closeEditor()} label={draft?.id ? `${isQuote ? "Devis" : "Facture"} ${numeroAffiche(draft.ref, "brouillon")}` : isQuote ? "Nouveau devis" : "Nouvelle facture"}>
@@ -2107,10 +2183,14 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       {editing && !phone ? renderEditor() : quoteMode ? renderQuotes() : (<>
       {/* En-tête */}
       <PageHeaderRow>
-        <div className="text-sm text-muted-foreground">
+        <div className="text-sm text-muted-foreground iphone:hidden">
           {rows.length} facture{rows.length > 1 ? "s" : ""}
         </div>
         <div className="flex items-center gap-2">
+          {/* Période : pilote les chiffres ET la liste (téléphone : à côté du filtre, sous la carte) */}
+          {periods.length > 0 && !iosPhone && (
+            <PeriodFilter value={period} onChange={setPeriod} periods={periods} allLabel="Toutes échéances" forward className="shrink-0" />
+          )}
           <PhoneMenu items={[
             { key: "comptes", label: "Comptes bancaires", icon: Landmark, onClick: openBanks },
             { key: "emetteur", label: "Mes infos sur les factures", icon: Settings2, onClick: () => openIssuer() },
@@ -2127,17 +2207,10 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
         </div>
       </PageHeaderRow>
 
-      {/* Période : pilote les chiffres ci-dessous ET la liste */}
-      {periods.length > 0 && (
-        <div className="mb-4 flex justify-end iphone:mt-3">
-          <PeriodFilter value={period} onChange={setPeriod} periods={periods} allLabel="Toutes échéances" forward className="shrink-0" />
-        </div>
-      )}
-
       {/* Synthèse (bento) */}
       {rows.length > 0 && (
         <StatsBento phoneStrip
-          className="mb-5"
+          className="mb-5 iphone:mt-4"
           primary={{
             eyebrow: `Encaissé HT · ${period ? periodName : nowY}`,
             value: formatEuro(encaisse),
@@ -2159,15 +2232,23 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
             icon: FileText,
             caption: brouillonsLegende(resume.nbBrouillons),
           }}
+          telephone={{
+            label: period ? `À encaisser TTC · ${periodName}` : "À encaisser TTC",
+            valeur: formatEuro(resume.aEncaisser),
+            note: encaisserLegende(resume),
+            droite: billed.length > 0 ? (
+              <button type="button" onClick={() => setMargeVue(!margeVue)} aria-expanded={margeVue} className="h-9 rounded-full bg-field px-3.5 text-[13px] text-foreground">Marge</button>
+            ) : undefined,
+            blocs: [
+              { label: barsLabel, valeur: formatEuro(barsValue) },
+              { label: `Encaissé HT · ${period ? periodName : nowY}`, valeur: formatEuro(encaisse) },
+              ...(resume.nbBrouillons > 0 ? [{ label: "Brouillons TTC", valeur: formatEuro(resume.brouillons) }] : []),
+            ],
+          }}
         />
       )}
 
       {/* Marge agence (sur le HT), séparée du TTC */}
-      {billed.length > 0 && iosPhone && (
-        <button type="button" onClick={() => setMargeVue(!margeVue)} aria-expanded={margeVue} className="-mt-2 mb-3 h-11 px-1 text-[14px] text-primary">
-          {margeVue ? "Masquer la marge" : "Voir la marge"}
-        </button>
-      )}
       {billed.length > 0 && (!iosPhone || margeVue) && (
         <div className="tuiles mb-5 grid grid-cols-2 gap-x-4 gap-y-5 rounded-[20px] bg-surface p-5 sm:p-6 lg:grid-cols-4">
           {[
@@ -2196,6 +2277,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
           options={statusChips}
           className="min-w-0 flex-1 md:min-w-auto md:flex-initial"
         />
+        {periods.length > 0 && iosPhone && <PeriodFilter value={period} onChange={setPeriod} periods={periods} allLabel="Toutes dates" forward className="shrink-0" />}
       </div>
 
       {/* Liste */}
@@ -2212,83 +2294,16 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
         </div>
 
         {rows.length === 0 ? (
-          <div className="px-4 py-8 text-center">
-            <div className="text-sm font-medium text-foreground">Aucune facture</div>
-            <div className="mt-1.5 text-xs text-faint">Crée ta première facture avec « + Facture ».</div>
-          </div>
+          <EmptyState bare icon={FileText} title="Aucune facture" text="Touche « + » pour créer la première." />
         ) : filtered.length === 0 ? (
-          <div className="px-4 py-8 text-center text-sm text-muted-foreground">
-            {query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune facture pour ces filtres."}
-          </div>
+          <EmptyState bare icon={Search} title={query.trim() ? `Aucun résultat pour « ${query} »` : "Aucune facture pour ces filtres"} />
         ) : (
           filtered.map((r) => {
             // Taux de CETTE facture si un taux spécifique a été saisi (invoiceDetails),
             // sinon le taux vivant du roster. Cohérent avec Reversements (paie).
             const fin = finOf(r);
             const rate = fin.rate;
-            const del = async () => {
-              // Seul un brouillon part à la corbeille (dbTrash relit aussi le statut en base).
-              if (r.status !== "brouillon") return toast("Une facture émise ne se supprime pas : passe-la en Annulée");
-              if (await dbTrash("invoices", r.id, r.party, formatEuro(parseAmount(r.amount)))) {
-                setRows(invoices.filter((x) => x.id !== r.id));
-                toast("Déplacé dans la corbeille");
-              } else {
-                toast("Suppression impossible, réessaie");
-              }
-            };
-            // Changement de statut depuis le badge : affiché tout de suite, annulé si la base refuse.
-            // Écriture et suites (la marque a payé, constat W15 : « ton versement arrive » au créateur,
-            // sans montant ni numéro ; collab à « Paiement marque reçu », jamais bloquant) :
-            // changerStatutFacture (lib/factureStatutDb.ts), partagé avec « Payée » d'Aujourd'hui.
             const avoir = avoirs?.[r.id];
-            const figee = figees?.[r.id];
-            const pickStatus = async (status: InvoiceStatus) => {
-              const before = r.status;
-              if (status === before) return;
-              if (avoir) return toast(`Facture annulée par l'avoir ${avoir.ref} : elle ne change plus`);
-              // Une facture émise s'annule par un avoir (document numéroté), jamais d'un simple statut.
-              if (status === "annulee" && dejaEmise(r)) {
-                if (before === "payee") return toast("Facture payée : repasse-la « En attente » si c'est une erreur. Pour un remboursement, vois d'abord avec ton comptable.", { variant: "warning" });
-                return setAvoirPour({ row: r, motif: "" });
-              }
-              if (retourBrouillonInterdit(r, status)) return toast(`Facture ${r.ref} émise : elle ne redevient pas un brouillon`);
-              // Un brouillon qui passe émis : numéro, copie figée et PDF, après confirmation.
-              if (passeEmise(r, status)) return void emettre(r, { statut: status });
-              setRows((list) => list?.map((x) => (x.id === r.id ? { ...x, status } : x)) ?? list);
-              const collabModes = (appData?.collabCashMode as Record<string, string> | undefined) ?? {};
-              const facture = { id: r.id, ref: r.ref, before, creator: r.creator, party: r.party, kind: detailsFor(r).kind, collabId: r.collab_id };
-              if (!(await changerStatutFacture(facture, status, collabModes, (m) => toast(m)))) {
-                setRows((list) => list?.map((x) => (x.id === r.id ? { ...x, status: before } : x)) ?? list);
-                return toast("Statut non enregistré, réessaie");
-              }
-              toast(`Facture ${numeroAffiche(r.ref)} : ${metaOf(status).label}`);
-            };
-            const menuItems = ([
-              r.status === "brouillon" ? { key: "emit", label: "Émettre", icon: BadgeCheck, onClick: () => void emettrePuisVoir(r) } : null,
-              !figee ? { key: "edit", label: "Modifier", icon: Pencil, onClick: () => void openEdit(r) } : null,
-              figee && avoirPossible(r, !!avoir) && r.status !== "annulee" ? { key: "fix", label: "Corriger", icon: Pencil, onClick: () => setAvoirPour({ row: r, motif: MOTIF_CORRECTION, corriger: true }) } : null,
-              { key: "preview", label: "Aperçu", icon: Eye, onClick: () => setPreview({ html: buildHTML(r), ref: r.ref, emis: emisDe(r) }) },
-              r.status !== "annulee" ? { key: "send", label: "Envoyer au client", icon: Send, onClick: () => void sendInvoice(r) } : null,
-              { key: "download", label: "Enregistrer en PDF", icon: Download, onClick: () => void enregistrerPdf(buildHTML(r), emisDe(r)) },
-              ...actionDrive(drive.lien(figee?.pdf_path)),
-              { key: "copy", label: "Dupliquer", icon: Copy, onClick: () => dupliquer(r) },
-              // Une facture émise ne se supprime pas (numérotation continue, obligation légale) :
-              // elle s'annule et garde son numéro. Seul un brouillon part à la corbeille.
-              r.status === "brouillon"
-                ? { key: "delete", label: "Mettre à la corbeille", icon: Trash2, danger: true, onClick: del, confirm: { title: "Mettre à la corbeille", message: `Déplacer ce brouillon (${r.party}) vers la corbeille ?`, confirmLabel: "Mettre à la corbeille" } }
-                : avoir
-                  ? { key: "avoir", label: "Voir l'avoir", icon: FileText, onClick: () => voirAvoir(avoir) }
-                  : avoirPossible(r, false)
-                    ? { key: "make-avoir", label: "Créer l'avoir", icon: Ban, danger: true, onClick: () => setAvoirPour({ row: r, motif: "" }) }
-                    : null,
-              r.status === "annulee" && !avoir ? { key: "restore", label: "Réactiver", icon: Undo2, onClick: () => void pickStatus("attente") } : null,
-              avoir ? { key: "send-avoir", label: "Envoyer l'avoir", icon: Send, onClick: () => sendAvoir(avoir, r) } : null,
-            ] as (ActionItem | null)[]).filter((x): x is ActionItem => x !== null);
-            const margeChip = (
-              <span className="inline-block whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                Commission {euroUi(fin.commission)} · {fmtRate(rate)} %
-              </span>
-            );
             return (
               <div key={r.id} className="border-b border-border last:border-0">
                 {/* Desktop : ligne type tableau */}
@@ -2306,38 +2321,21 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                   <span className="text-right text-[12px] tabular-nums text-muted-foreground">{euroUi(fin.ttc)}</span>
                   <span className="whitespace-nowrap text-center text-[11px] font-medium text-muted-foreground">{uiDate(r.date)}</span>
                   <span className="flex items-center justify-end gap-2">
-                    <StatusPicker row={r} onPick={(st) => void pickStatus(st)} />
+                    <StatusPicker row={r} onPick={(st) => void actionsFacture(r).pickStatus(st)} />
                     <span onClick={(e) => e.stopPropagation()}>
-                      <ActionMenu items={menuItems} />
+                      <ActionMenu items={actionsFacture(r).menuItems} />
                     </span>
                   </span>
                 </div>
 
-                {/* Mobile : carte compacte */}
-                <div onClick={() => setFinView(r)} className="flex cursor-pointer flex-col gap-2 px-3 py-3 iphone:px-4 iphone:py-3.5 md:hidden">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 text-[10px] font-medium text-faint iphone:hidden">
-                        <FileText className="h-3 w-3" /> {r.ref ? `#${r.ref}` : "Brouillon"}{avoir && ` · ${avoir.ref}`}
-                      </div>
-                      <div className="mt-0.5 truncate text-[15px] font-titre text-foreground">{r.party}</div>
-                    </div>
-                    <StatusPicker row={r} onPick={(st) => void pickStatus(st)} />
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex flex-col">
-                      <span className="text-lg font-medium tracking-tight text-foreground">{euroUi(fin.ht)} <span className="text-[11px] font-medium text-muted-foreground">HT</span></span>
-                      {fin.tva > 0 && <span className="text-[11px] text-muted-foreground">{euroUi(fin.ttc)} TTC</span>}
-                    </span>
-                    {margeChip}
-                  </div>
-                  <div className="mt-0.5 flex items-center justify-between border-t border-border pt-2.5 iphone:-mb-2.5 iphone:mt-0 iphone:border-0 iphone:pt-0">
-                    <span className="text-[11px] font-medium text-muted-foreground"><span className="hidden iphone:inline">{numeroAffiche(r.ref)} · </span>Échéance · {uiDate(r.date)}</span>
-                    <span onClick={(e) => e.stopPropagation()}>
-                      <ActionMenu items={menuItems} />
-                    </span>
-                  </div>
-                </div>
+                {/* Téléphone : commission, TVA et actions sont dans la fiche, ouverte d'un appui. */}
+                <LignePiece
+                  titre={r.party}
+                  detail={[numeroAffiche(r.ref), avoir?.ref, uiDate(r.date)].filter(Boolean).join(" · ")}
+                  montant={euroUi(fin.ht)}
+                  statut={<StatusPicker row={r} onPick={(st) => void actionsFacture(r).pickStatus(st)} />}
+                  onOpen={() => setFinView(r)}
+                />
               </div>
             );
           })
@@ -2360,11 +2358,40 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
             <span className={cn("tabular-nums", opts?.strong ? "text-[16px] font-medium" : "text-[13px] font-medium", "text-foreground")}>{value}</span>
           </div>
         );
+        const apercu = () => { setFinView(null); setPreview({ html: buildHTML(r), ref: r.ref, emis: emisDe(r) }); };
+        const explication = (underFloor
+          ? "Pas de commission : la facture est sous 100 € HT (seuil du contrat). "
+          : "La commission se calcule sur le HT, jamais sur la TVA (reversée à l'État). ")
+          + (d?.items?.length ? "Calcul à partir des lignes de la facture." : "Ancienne facture : montant lu comme HT, sans TVA. Complète-la avec « Modifier ».");
+        const { menuItems, pickStatus } = actionsFacture(r, () => setFinView(null));
+        // iPhone : l'action qui compte en bas de la fiche, trois carrés, le reste derrière « Plus ».
+        const brouillon = r.status === "brouillon";
+        const CARRES: Record<string, string> = brouillon ? { preview: "Aperçu", download: "PDF", edit: "Modifier" } : { send: "Envoyer", download: "PDF", fix: "Corriger", edit: "Modifier", avoir: "Avoir" };
+        const carres = menuItems.flatMap((it) => (CARRES[it.key ?? ""] && it.icon ? [{ mot: CARRES[it.key ?? ""], nom: String(it.label), icone: it.icon, onClick: it.onClick }] : []));
+        const emise = g && (
+          <span className="inline-flex items-center gap-1.5">
+            <Lock className="h-3.5 w-3.5" /> Émise le {uiDate(g.contenu.details.issueDate)}
+            <HelpTip title="Facture émise">
+              <p>Elle ne change plus, et son PDF est gardé.</p>
+              {r.status === "payee" ? (
+                <p>Pour la corriger, repasse-la d'abord « En attente ».</p>
+              ) : (
+                r.status !== "annulee" && <p>« Corriger » l'annule par un avoir, puis prépare la nouvelle facture.</p>
+              )}
+            </HelpTip>
+          </span>
+        );
+        const suivi = g && d && <FactureSuivi key={r.id} id={r.id} creator={r.creator} commissionRate={d.commissionRate} currency={d.currency} fxRate={d.fxRate} onSave={(x) => enregistrerSuivi(r, x)} />;
         return (
           <Modal
             title={`Facture ${r.ref ? `#${r.ref}` : "brouillon"} · ${r.party}`}
             onClose={() => setFinView(null)}
-            footer={
+            fondGris
+            footer={iosPhone ? (
+              brouillon
+                ? <button type="button" className={primaryBtn} onClick={puis(() => void emettrePuisVoir(r))}>Émettre</button>
+                : <button type="button" className={primaryBtn} onClick={apercu}>Aperçu</button>
+            ) :
               <>
                 {!g && <button type="button" className={ghostBtn} onClick={puis(() => void openEdit(r))}>Modifier</button>}
                 {g && r.status !== "annulee" && avoirPossible(r, !!avoirs?.[r.id]) && (
@@ -2377,22 +2404,29 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
               </>
             }
           >
+            {iosPhone ? (
+              <>
+                <CarteTotal
+                  label="Montant HT"
+                  aide={<HelpTip title="Commission">{explication}</HelpTip>}
+                  valeur={euroUi(f.ht)}
+                  note={[r.creator, `échéance ${uiDate(r.date)}`].filter(Boolean).join(" · ")}
+                  droite={<StatusPicker row={r} onPick={(st) => void pickStatus(st)} />}
+                  blocs={[
+                    { label: `Commission ${fmtRate(f.rate)} %`, valeur: euroUi(f.commission) },
+                    { label: "Part créateur", valeur: euroUi(f.reversal) },
+                    ...(f.tva > 0 ? [{ label: "Total TTC", valeur: euroUi(f.ttc) }] : []),
+                  ]}
+                />
+                <ActionsFiche className="mt-2.5" actions={carres} plus={menuItems.filter((it) => it.key !== (brouillon ? "emit" : "preview") && !CARRES[it.key ?? ""])} />
+                {emise && <div className="mt-3 px-2 text-[13px] text-muted-foreground">{emise}</div>}
+                {suivi && <section className="mt-2.5 rounded-[24px] bg-surface px-4 pb-4 pt-px">{suivi}</section>}
+              </>
+            ) : (<>
             <div className="mb-3 flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
               <AnimatedBadge status={shownMetaOf(r).badge} size="sm">{shownMetaOf(r).label}</AnimatedBadge>
               <span>{[`Échéance ${uiDate(r.date)}`, r.creator].filter(Boolean).join(" · ")}</span>
-              {g && (
-                <span className="inline-flex items-center gap-1.5">
-                  <Lock className="h-3.5 w-3.5" /> Émise le {uiDate(g.contenu.details.issueDate)}
-                  <HelpTip title="Facture émise">
-                    <p>Elle ne change plus, et son PDF est gardé.</p>
-                    {r.status === "payee" ? (
-                      <p>Pour la corriger, repasse-la d'abord « En attente ».</p>
-                    ) : (
-                      r.status !== "annulee" && <p>« Corriger » l'annule par un avoir, puis prépare la nouvelle facture.</p>
-                    )}
-                  </HelpTip>
-                </span>
-              )}
+              {emise}
             </div>
             <div className="divide-y divide-border rounded-xl border border-border px-4">
               {line("Montant HT", euroUi(f.ht))}
@@ -2403,13 +2437,9 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
               {line(`Commission TTP · ${fmtRate(f.rate)} % du HT`, euroUi(f.commission), { strong: true, accent: true })}
               {line("Part créateur (HT − commission)", euroUi(f.reversal))}
             </div>
-            <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">
-              {underFloor
-                ? "Pas de commission : la facture est sous 100 € HT (seuil du contrat). "
-                : "La commission se calcule sur le HT, jamais sur la TVA (reversée à l'État). "}
-              {d?.items?.length ? "Calcul à partir des lignes de la facture." : "Ancienne facture : montant lu comme HT, sans TVA. Complète-la avec « Modifier »."}
-            </p>
-            {g && d && <FactureSuivi key={r.id} id={r.id} creator={r.creator} commissionRate={d.commissionRate} currency={d.currency} fxRate={d.fxRate} onSave={(x) => enregistrerSuivi(r, x)} />}
+            <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">{explication}</p>
+            {suivi}
+            </>)}
           </Modal>
         );
       })()}

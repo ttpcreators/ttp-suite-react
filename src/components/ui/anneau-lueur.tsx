@@ -1,0 +1,56 @@
+import type { CSSProperties, ReactNode } from "react";
+import { cn } from "@/lib/utils";
+
+/*
+ * L'anneau de lumière (Marc, 30/12/2026) : la marque de l'app quand il vient de se passer quelque
+ * chose, ou pour dire où on en est. Un seul dessin, quatre façons de l'utiliser :
+ *   « ferme »  il se referme : c'est fait ;
+ *   « compte » il se vide : le temps qu'il reste pour annuler ;
+ *   un nombre  il se remplit : la part faite, de 0 à 1 ;
+ *   « tourne » on attend.
+ * Sa couleur dit le résultat, comme les statuts : vert fait, rouge erreur, couleur principale en
+ * cours, gris rien de spécial. La lumière ne se voit que sur du sombre : sur une carte claire,
+ * c'est le même anneau, sans halo (voir `.anneau-lueur` dans index.css).
+ */
+export type TonAnneau = "ok" | "erreur" | "encours" | "calme";
+
+const COULEUR: Record<TonAnneau, string> = {
+  ok: "var(--lueur-ok)",
+  erreur: "var(--lueur-erreur)",
+  encours: "var(--lueur-info)",
+  calme: "var(--lueur-calme)",
+};
+
+export function AnneauLueur({ ton = "encours", etat, duree = 0, taille = 36, trait = 4, className, children }: {
+  ton?: TonAnneau;
+  etat: "ferme" | "compte" | "tourne" | number;
+  /** « compte » : le temps donné, en millisecondes. */
+  duree?: number;
+  taille?: number;
+  trait?: number;
+  className?: string;
+  children?: ReactNode;
+}) {
+  const part = typeof etat === "number" ? Math.max(0, Math.min(1, etat)) : null;
+  // Rien de fait : pas d'arc du tout, sinon le bout rond laisse un point.
+  const arc = part === null ? (etat === "tourne" ? 28 : 100) : part * 100;
+  return (
+    <span aria-hidden className={cn("anneau-lueur relative grid shrink-0 place-items-center", className)} style={{ width: taille, height: taille, "--lueur": COULEUR[ton], "--duree": `${duree}ms` } as CSSProperties}>
+      <svg viewBox="0 0 36 36" className={cn("absolute inset-0 h-full w-full overflow-visible", etat === "tourne" ? "anneau-tourne" : "-rotate-90")} fill="none" strokeWidth={trait} strokeLinecap="round">
+        <circle cx={18} cy={18} r={15} stroke="var(--lueur)" opacity={0.28} />
+        {arc > 0 && (
+          <circle
+            cx={18}
+            cy={18}
+            r={15}
+            stroke="var(--lueur)"
+            pathLength={100}
+            strokeDasharray={part === null && etat !== "tourne" ? "100 100" : `${arc} 100`}
+            className={cn("anneau-trait", etat === "ferme" && "anneau-ferme", etat === "compte" && "anneau-compte", part !== null && "anneau-part")}
+          />
+        )}
+      </svg>
+      {children}
+    </span>
+  );
+}

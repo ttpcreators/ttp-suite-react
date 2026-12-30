@@ -14,14 +14,14 @@ import type { PageTokens } from "@/lib/creatorMailPages";
 export type MailStatus = "nouvelle" | "demarchee" | "negociation" | "a_verifier" | "a_valider" | "valide" | "refuse";
 
 export const MAIL_STATUS: { value: MailStatus; label: string; short: string; dot: string; badge: string }[] = [
-  { value: "nouvelle", short: "Nouvelles", label: "Nouvelle demande", dot: "bg-info", badge: "bg-info-soft text-info" },
+  { value: "nouvelle", short: "Nouvelles", label: "Nouvelle demande", dot: "bg-info", badge: "bg-pill-info text-white" },
   // Fil lancé par l'agence (démarchage), la marque n'a pas encore répondu.
-  { value: "demarchee", short: "Démarchées", label: "Démarchée par l'agence", dot: "bg-progress", badge: "bg-progress-soft text-progress" },
-  { value: "negociation", short: "Négociation", label: "En négociation", dot: "bg-progress", badge: "bg-progress-soft text-progress" },
-  { value: "a_verifier", short: "À vérifier", label: "À vérifier", dot: "bg-wait", badge: "bg-wait-soft text-wait" },
-  { value: "a_valider", short: "À valider", label: "À valider", dot: "bg-wait", badge: "bg-wait-soft text-wait" },
-  { value: "valide", short: "Validés", label: "Validé", dot: "bg-ok", badge: "bg-ok-soft text-ok" },
-  { value: "refuse", short: "Refusés", label: "Refusé", dot: "bg-closed", badge: "bg-closed-soft text-closed" },
+  { value: "demarchee", short: "Démarchées", label: "Démarchée par l'agence", dot: "bg-progress", badge: "bg-pill-progress text-white" },
+  { value: "negociation", short: "Négociation", label: "En négociation", dot: "bg-progress", badge: "bg-pill-progress text-white" },
+  { value: "a_verifier", short: "À vérifier", label: "À vérifier", dot: "bg-wait", badge: "bg-pill-wait text-white" },
+  { value: "a_valider", short: "À valider", label: "À valider", dot: "bg-wait", badge: "bg-pill-wait text-white" },
+  { value: "valide", short: "Validés", label: "Validé", dot: "bg-ok", badge: "bg-pill-ok text-white" },
+  { value: "refuse", short: "Refusés", label: "Refusé", dot: "bg-closed", badge: "bg-pill-closed text-white" },
 ];
 export const statusMeta = (s: string) => MAIL_STATUS.find((x) => x.value === s) ?? MAIL_STATUS[0];
 

@@ -1,11 +1,14 @@
-import { InstagramGlyph, WhatsAppGlyph } from "@/components/ui/canal-icons";
+import { EmptyState } from "@/components/ui/empty-state";
+import { parlerAlfred } from "@/components/parler-alfred";
+import { useAssistant } from "@/lib/useAssistant";
+import { InstagramGlyph, LinkedInGlyph, WhatsAppGlyph } from "@/components/ui/canal-icons";
 import { useStickyState } from "@/lib/useStickyState";
 import { useIntent } from "@/lib/openIntent";
 import { supabase } from "@/lib/supabase";
 import { Picker } from "@/components/ui/form";
 import { cn, titleCase } from "@/lib/utils";
 import {
-  Send, Mail, BriefcaseBusiness, TriangleAlert, Check, X,
+  Send, Mail, TriangleAlert, Check, X,
   ChevronDown, Trash2, Plus, AlarmClock, UserRound, Settings2, ListChecks,
   type LucideIcon,
 } from "@/components/icons";
@@ -96,7 +99,7 @@ const NEW_AGENT: AgentDraft = { nom: "", emoji: "🤖", role: "", moteur: "claud
 const ACTION_META: Record<string, { label: string; icon: LucideIcon }> = {
   brouillon_mail: { label: "Brouillon mail", icon: Mail },
   whatsapp: { label: "WhatsApp", icon: WhatsAppGlyph },
-  linkedin: { label: "LinkedIn", icon: BriefcaseBusiness },
+  linkedin: { label: "LinkedIn", icon: LinkedInGlyph },
   instagram: { label: "Instagram", icon: InstagramGlyph },
   alerte: { label: "Alerte", icon: TriangleAlert },
   avancer_collab: { label: "Étape de collab", icon: ListChecks },
@@ -231,6 +234,9 @@ function sortByOrder<T extends { value: string }>(items: T[], order: string[]): 
 export function AgentView() {
   // Alfred relié à l'app (demande de Marc, 17 novembre 2026) : voyant, demandes, réglages.
   const { alfred, recharger: rechargerAlfred } = useAlfred();
+  // Alfred est l'assistant de Marc : un fondateur qui a le sien ne voit pas son onglet (30/12/2026).
+  const lui = useAssistant();
+  const ongletAlfred = !!alfred && lui.alfred !== false;
   const live = useLiveKey();
   const [notExposed, setNotExposed] = useState(false);
   const [error, setError] = useState(false);
@@ -674,9 +680,7 @@ export function AgentView() {
   );
 
   const agentsTab = agentsMissing ? (
-    <div className="rounded-[20px] border border-border bg-surface px-5 py-10 text-center text-[14px] text-muted-foreground shadow-card">
-      Les réglages des agents arrivent bientôt.
-    </div>
+    <EmptyState title="Bientôt disponible" />
   ) : editing ? (
     <AgentEditor
       agent={editing}
@@ -710,10 +714,10 @@ export function AgentView() {
   const hasProspection = proposes.length + suivis.length + cercleProposes.length + cercleValides.length > 0;
   // Onglet gardé sur l'appareil mais plus affiché (prospection vide, Alfred pas relié) : retour à
   // la vue d'ensemble.
-  const tab: Tab = (tabPicked === "prospection" && !hasProspection) || (tabPicked === "alfred" && !alfred) ? "apercu" : tabPicked;
+  const tab: Tab = (tabPicked === "prospection" && !hasProspection) || (tabPicked === "alfred" && !ongletAlfred) ? "apercu" : tabPicked;
   const enAttenteAlfred = alfred ? queue.filter((a) => a.agent_id === alfred.id).length : 0;
   const tabItems: { value: Tab; label: string; count?: number }[] = [
-    ...(alfred ? [{ value: "alfred" as const, label: "Alfred", count: enAttenteAlfred || undefined }] : []),
+    ...(ongletAlfred ? [{ value: "alfred" as const, label: "Alfred", count: enAttenteAlfred || undefined }] : []),
     { value: "apercu", label: "Aperçu" },
     { value: "valider", label: "À valider", count: queue.length || undefined },
     { value: "agents", label: "Agents" },
@@ -743,9 +747,7 @@ export function AgentView() {
       {tab === "apercu" && (
         <>
           {agentsMissing ? (
-            <div className="rounded-2xl border border-dashed border-border px-5 py-6 text-center text-[13px] text-muted-foreground">
-              Les réglages des agents arrivent bientôt.
-            </div>
+            <EmptyState title="Bientôt disponible" />
           ) : overview}
       {/* Rappels et délégations d'Alfred (agent.rappels) : Gianni voit ce qui est délégué */}
       {rappelsAlfred && (() => {
@@ -774,16 +776,18 @@ export function AgentView() {
                     </div>
                   </div>
                 ))}
-                {g.majLe && <div className="px-1 pt-1 text-[12px] text-faint">Envoyé par Alfred le {fmtDayTime(g.majLe)}</div>}
+                {g.majLe && <div className="px-1 pt-1 text-[12px] text-faint">Mis à jour le {fmtDayTime(g.majLe)}</div>}
               </div>
             )}
           </Section>
         );
       })()}
       {/* La fiabilité d'Alfred : refus du serveur, erreurs qui reviennent, permis à points */}
-      <Section title="Fiabilité d'Alfred" collapsible defaultOpen={false}>
-        <FiabiliteAlfred />
-      </Section>
+      {ongletAlfred && (
+        <Section title="Fiabilité d'Alfred" collapsible defaultOpen={false}>
+          <FiabiliteAlfred />
+        </Section>
+      )}
       {/* 1) Le cockpit du jour */}
       <Section title="Cockpit du jour">
         {dernierCockpit ? (
@@ -865,7 +869,7 @@ export function AgentView() {
           <span className="text-[13px] tabular-nums text-muted-foreground">{shownQueue.length}</span>
         </div>
         {shownQueue.length === 0 ? (
-          <div className="rounded-[20px] border border-border bg-surface px-4 py-8 text-center text-[14px] text-muted-foreground shadow-card">{traiteesSemaine > 0 ? `Rien à valider. ${traiteesSemaine} action${traiteesSemaine > 1 ? "s" : ""} traitée${traiteesSemaine > 1 ? "s" : ""} ces 7 derniers jours.` : "Rien à valider pour le moment."}</div>
+          <EmptyState icon={Check} title="Rien à valider" text={traiteesSemaine > 0 ? `${traiteesSemaine} action${traiteesSemaine > 1 ? "s" : ""} traitée${traiteesSemaine > 1 ? "s" : ""} cette semaine.` : undefined} />
         ) : (
           <AValiderFile
             cible={cible}
@@ -1179,6 +1183,7 @@ export function AgentView() {
   );
   // « Demander à Alfred » dans l'en-tête (toile « Agents ») : l'onglet Alfred, curseur dans sa case.
   const demander = () => {
+    if (!ongletAlfred) return parlerAlfred();
     setTab("alfred");
     const viser = (essai: number) => requestAnimationFrame(() => {
       const el = document.getElementById("demander-alfred-texte");
@@ -1195,7 +1200,7 @@ export function AgentView() {
         <PageHeaderRow>
           <button type="button" onClick={demander}
             className="flex h-11 items-center gap-2 rounded-[14px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 md:h-10">
-            Demander à Alfred
+            Demander à {lui.nom}
           </button>
         </PageHeaderRow>
       )}
