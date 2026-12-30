@@ -23,7 +23,7 @@ import { toast } from "@/components/ui/toast";
 import { useCreators } from "@/lib/useCreators";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { demanderDocument, signable } from "@/lib/docASigner";
-import { actionDrive, BoutonDrive } from "@/components/voir-drive";
+import { actionDrive, CarteDrive } from "@/components/voir-drive";
 import { useDrive } from "@/lib/driveDb";
 import { documentsEmis } from "@/lib/factureFigeeDb";
 import { notifyCreator } from "@/lib/push";
@@ -471,10 +471,7 @@ export function Documents() {
         <div className="text-sm text-muted-foreground iphone:hidden">
           {rows === null ? <LoadingBar className="inline-block h-3 w-24 align-middle" /> : `${rows.length} document${rows.length > 1 ? "s" : ""}`}
         </div>
-        <div className="flex items-center gap-2">
-          <BoutonDrive dossier={drive.dossier} />
-          <AddButton label="Document" onClick={() => setFormOpen(true)} />
-        </div>
+        <AddButton label="Document" onClick={() => setFormOpen(true)} />
       </PageHeaderRow>
 
       <InlineForm open={formOpen} title="Ajouter un document" onClose={() => setFormOpen(false)} onSubmit={submit} submitLabel={busy ? "Envoi…" : "Téléverser"}>
@@ -575,6 +572,7 @@ export function Documents() {
                 </button>
               );
             })}
+            <CarteDrive dossier={drive.dossier} />
           </div>
         )}
       </div>
