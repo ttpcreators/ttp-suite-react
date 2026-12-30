@@ -11,7 +11,8 @@ verrou_mort() {
   pid=$(cat "$v/pid" 2>/dev/null)
   if [[ "$pid" == <-> ]]; then
     # Après un redémarrage, un autre programme peut porter le même numéro : on regarde aussi son nom.
-    [[ "$(ps -o command= -p "$pid" 2>/dev/null)" == *alfred.sh* ]] && return 1
+    # (mise-a-jour.sh les prend tous pendant l'installation : aucun passage ne démarre au milieu.)
+    [[ "$(ps -o command= -p "$pid" 2>/dev/null)" == *(alfred|mise-a-jour).sh* ]] && return 1
     return 0
   fi
   # Sans numéro (ancienne version, ou coupure à l'instant même) : mort après 60 minutes.

@@ -14,6 +14,26 @@ REPO="ttpcreators/ttp-suite-react"
 mkdir -p "$DEST/etat"
 LOG="$DEST/etat/mises-a-jour.log"
 note() { echo "$(date '+%Y-%m-%d %H:%M') $*" >> "$LOG"; }
+dire() { (cd "$DEST" && node telegram.mjs texte "$1" >> "$LOG" 2>&1); }
+# Marc a demandé « /maj » : il sait toujours ce qui se passe. La nuit, seulement le journal.
+dire_si_demande() { [[ -z "$ALFRED_MAJ_DEMANDEE" ]] || dire "$1"; }
+
+# Une seule mise à jour à la fois (31 décembre 2026 : trois « /maj » attendaient en même temps, sans un
+# mot). La seconde laisse une marque : la première revérifie à la fin s'il y a plus récent.
+source "$DEST/verrou.sh" || { note "verrou.sh manquant"; exit 1; }
+VERROU_MAJ="$DEST/etat/verrou-maj"
+if ! prendre_verrou "$VERROU_MAJ"; then
+  touch "$DEST/etat/maj-encore"
+  attend=$(cat "$DEST/etat/maj-attend" 2>/dev/null)
+  dire_si_demande "Ma mise à jour est déjà en cours${attend:+ : je finis d'abord $attend}. Tu n'as rien à refaire, je te dis quand c'est bon."
+  exit 0
+fi
+rm -f "$DEST/etat/maj-encore" "$DEST/etat/maj-attend"
+tmp=""
+pris=()
+rendre_tout() { local v; for v in $pris; do rendre_verrou "$v"; done; pris=(); }
+trap 'rendre_tout; rendre_verrou "$VERROU_MAJ"; rm -f "$DEST/etat/maj-attend"; [[ -n "$tmp" ]] && rm -rf "$tmp"' EXIT
+trap 'exit 143' TERM INT HUP
 
 # Appel à GitHub, avec la clé si elle est réglée. Elle passe par l'entrée de curl, jamais dans la
 # liste des programmes en cours, et curl ne la suit pas vers un autre site.
@@ -24,7 +44,7 @@ github() {
 }
 
 # Dernière version publiée du dossier agents/alfred.
-reponse=$(github --max-time 30 -w '\n%{http_code}' "https://api.github.com/repos/$REPO/commits?path=agents/alfred&sha=main&per_page=1") || { note "GitHub injoignable"; exit 0; }
+reponse=$(github --max-time 30 -w '\n%{http_code}' "https://api.github.com/repos/$REPO/commits?path=agents/alfred&sha=main&per_page=1") || { note "GitHub injoignable"; dire_si_demande "Je n'arrive pas à joindre GitHub, donc pas de mise à jour. Je réessaie cette nuit à 4 h."; exit 0; }
 code="${reponse##*$'\n'}"
 info="${reponse%$'\n'*}"
 if [[ "$code" != 200 ]]; then
@@ -33,13 +53,15 @@ if [[ "$code" != 200 ]]; then
   # que personne ne le sache. Une seule fois par panne, ou à chaque « /maj » de Marc.
   if [[ "$code" == (401|404) || ( "$code" == 403 && -n "$jeton" ) ]] && { [[ -n "$ALFRED_MAJ_DEMANDEE" ]] || [ ! -f "$DEST/etat/maj-acces-refuse" ]; }; then
     (cd "$DEST" && node telegram.mjs texte "Je ne peux plus lire mes mises à jour sur GitHub : ma clé manque ou a expiré. Je tourne sur la version actuelle. À refaire sur l'iMac : ALFRED_GITHUB_TOKEN dans config.env (marche à suivre dans docs/depot-prive.md)." >> "$LOG" 2>&1) && touch "$DEST/etat/maj-acces-refuse"
+  else
+    dire_si_demande "GitHub ne me répond pas bien (code $code), donc pas de mise à jour. Je réessaie cette nuit à 4 h."
   fi
   exit 0
 fi
 rm -f "$DEST/etat/maj-acces-refuse"
 sha=$(print -r -- "$info" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const c=JSON.parse(s)[0];console.log(c.sha)}catch{}})')
 titre=$(print -r -- "$info" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s)[0].commit.message.split("\n")[0])}catch{}})')
-[[ "$sha" =~ '^[0-9a-f]{40}$' ]] || { note "réponse GitHub illisible"; exit 0; }
+[[ "$sha" =~ '^[0-9a-f]{40}$' ]] || { note "réponse GitHub illisible"; dire_si_demande "Je n'ai pas compris la réponse de GitHub, donc pas de mise à jour. Je réessaie cette nuit à 4 h."; exit 0; }
 # Déjà la dernière : rien à faire. Sur « /maj » de Marc (ALFRED_MAJ_DEMANDEE), il le sait.
 if [[ "$(cat "$DEST/etat/version-programme" 2>/dev/null)" == "$sha" ]]; then
   [[ -n "$ALFRED_MAJ_DEMANDEE" ]] && (cd "$DEST" && node telegram.mjs texte "Déjà à jour : ${titre:-dernière version}." >> "$LOG" 2>&1)
@@ -48,31 +70,54 @@ fi
 
 # Téléchargement de cette version précise, dans un dossier temporaire.
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/alfred-maj.XXXXXX")
-trap 'rm -rf "$tmp"' EXIT
 # L'archive de l'API (et pas codeload) : la seule qui accepte la clé d'un dépôt privé.
 if ! github -f --max-time 300 "https://api.github.com/repos/$REPO/tarball/$sha" | tar -xz -C "$tmp" --strip-components=2 "*/agents/alfred"; then
   note "téléchargement raté ($sha)"
+  dire_si_demande "Le téléchargement de ma mise à jour a raté. Rien n'est cassé, renvoie /maj dans quelques minutes."
   exit 0
 fi
 neuf="$tmp/alfred"
 # Contrôle avant d'installer : les fichiers attendus sont là et lisibles.
 for f in installer.sh alfred.sh verrou.sh ecoute.sh telegram.mjs spark.mjs passage.mjs contrats.mjs texte.mjs photo.mjs fiche.mjs CLAUDE.md mise-a-jour.sh fiches/points.md; do
-  [ -s "$neuf/$f" ] || { note "version $sha incomplète ($f manquant), pas installée"; exit 0; }
+  [ -s "$neuf/$f" ] || { note "version $sha incomplète ($f manquant), pas installée"; dire_si_demande "Cette mise à jour est incomplète, je ne l'installe pas. Je reste sur ma version actuelle."; exit 0; }
 done
-zsh -n "$neuf/alfred.sh" && zsh -n "$neuf/verrou.sh" && zsh -n "$neuf/installer.sh" && node --check "$neuf/telegram.mjs" && node --check "$neuf/spark.mjs" && node --check "$neuf/passage.mjs" && node --check "$neuf/contrats.mjs" && node --check "$neuf/texte.mjs" && node --check "$neuf/photo.mjs" && node --check "$neuf/fiche.mjs" && { [ ! -f "$neuf/whatsapp.mjs" ] || node --check "$neuf/whatsapp.mjs"; } && { [ ! -f "$neuf/alarmes.mjs" ] || node --check "$neuf/alarmes.mjs"; } && { [ ! -f "$neuf/araignee.mjs" ] || node --check "$neuf/araignee.mjs"; } && { [ ! -f "$neuf/formulaires.mjs" ] || node --check "$neuf/formulaires.mjs"; } || { note "version $sha illisible, pas installée"; exit 0; }
+zsh -n "$neuf/alfred.sh" && zsh -n "$neuf/verrou.sh" && zsh -n "$neuf/installer.sh" && node --check "$neuf/telegram.mjs" && node --check "$neuf/spark.mjs" && node --check "$neuf/passage.mjs" && node --check "$neuf/contrats.mjs" && node --check "$neuf/texte.mjs" && node --check "$neuf/photo.mjs" && node --check "$neuf/fiche.mjs" && { [ ! -f "$neuf/whatsapp.mjs" ] || node --check "$neuf/whatsapp.mjs"; } && { [ ! -f "$neuf/alarmes.mjs" ] || node --check "$neuf/alarmes.mjs"; } && { [ ! -f "$neuf/araignee.mjs" ] || node --check "$neuf/araignee.mjs"; } && { [ ! -f "$neuf/formulaires.mjs" ] || node --check "$neuf/formulaires.mjs"; } || { note "version $sha illisible, pas installée"; dire_si_demande "Cette mise à jour contient une erreur, je ne l'installe pas. Je reste sur ma version actuelle."; exit 0; }
 
-# On attend qu'Alfred ait fini son passage en cours, point ou réponse rapide (30 minutes au plus).
-# Un verrou laissé par une coupure ne compte pas (verrou.sh de la nouvelle version).
+# On attend qu'Alfred ait fini, puis on prend tous ses verrous le temps de l'installation : un passage
+# qui démarre à ce moment-là patiente au lieu d'être coupé. Tous ou aucun : pendant l'attente, Marc a
+# ses réponses. Un verrou laissé par une coupure ne compte pas. Au bout d'une heure, le passage est
+# figé (les plus longs durent un quart d'heure) : la mise à jour, qui peut le réparer, s'installe.
 source "$neuf/verrou.sh"
-occupe() { [ -d "$1" ] && ! verrou_mort "$1"; }
-for i in {1..180}; do
-  occupe "$DEST/etat/verrou" || occupe "$DEST/etat/verrou-reponse" || occupe "$DEST/etat/verrou-nouvelles" || break
-  sleep 10
+typeset -A nom_verrou=(
+  verrou-reponse "la réponse en cours" verrou "le passage en cours"
+  verrou-nouvelles "les nouvelles de l'app" verrou-examen "mon examen de la semaine"
+)
+prendre_tout() {
+  local v
+  for v in ${(k)nom_verrou}; do
+    prendre_verrou "$DEST/etat/$v" && { pris+=("$DEST/etat/$v"); continue; }
+    rendre_tout
+    occupe=$v
+    return 1
+  done
+}
+limite=$(( $(date +%s) + ${ALFRED_MAJ_ATTENTE:-3600} ))
+until prendre_tout; do
+  (( $(date +%s) >= limite )) && { note "toujours occupé (${nom_verrou[$occupe]}) : installation quand même"; break; }
+  if [ ! -f "$DEST/etat/maj-attend" ]; then
+    print -r -- "${nom_verrou[$occupe]}" > "$DEST/etat/maj-attend"
+    dire_si_demande "Nouvelle version trouvée. Je finis d'abord ${nom_verrou[$occupe]}, puis je m'installe. Tu n'as rien à refaire, je te dis quand c'est bon."
+  fi
+  sleep ${ALFRED_MAJ_PAUSE:-5}
 done
+rm -f "$DEST/etat/maj-attend"
 
 mkdir -p "$SRC"
 rsync -a --delete --exclude "*.test.ts" "$neuf/" "$SRC/"
-if ALFRED_MAJ=1 zsh "$SRC/installer.sh" >> "$LOG" 2>&1; then
+ALFRED_MAJ=1 zsh "$SRC/installer.sh" >> "$LOG" 2>&1
+installe=$?
+rendre_tout
+if (( installe == 0 )); then
   echo "$sha" > "$DEST/etat/version-programme"
   # L'écoute doit repartir (coupure du 20 novembre 2026 : muette de 4 h à 10 h après une mise à
   # jour). Elle note l'heure dans etat/ecoute-vu dès son démarrage : 2 minutes sans signe, elle est
@@ -98,5 +143,14 @@ if ALFRED_MAJ=1 zsh "$SRC/installer.sh" >> "$LOG" 2>&1; then
   (cd "$DEST" && node telegram.mjs texte "${ALFRED_MAJ_DEMANDEE:+✅ }Mis à jour. Nouveauté : ${titre:-version du $(date '+%d/%m')}." >> "$LOG" 2>&1)
 else
   note "installation ratée ($sha)"
-  (cd "$DEST" && node telegram.mjs texte "Ma mise à jour automatique a échoué cette nuit. Rien n'est cassé, je tourne sur l'ancienne version. Détail dans etat/mises-a-jour.log sur l'iMac." >> "$LOG" 2>&1)
+  (cd "$DEST" && node telegram.mjs texte "Ma mise à jour a échoué. Je reste sur l'ancienne version. Détail dans etat/mises-a-jour.log sur l'iMac." >> "$LOG" 2>&1)
+fi
+
+# Un « /maj » reçu pendant celle-ci : une version encore plus récente s'installe dans la foulée.
+if [ -f "$DEST/etat/maj-encore" ] && (( installe == 0 )); then
+  rm -f "$DEST/etat/maj-encore"
+  rendre_verrou "$VERROU_MAJ"
+  rm -rf "$tmp"
+  unset ALFRED_MAJ_DEMANDEE
+  exec /bin/zsh "$DEST/mise-a-jour.sh"
 fi
