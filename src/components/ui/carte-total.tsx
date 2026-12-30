@@ -20,9 +20,11 @@ export type CarteTotalProps = {
   droite?: ReactNode;
   blocs?: BlocTotal[];
   className?: string;
+  /** Sous le chiffre, avant les blocs : une jauge. */
+  children?: ReactNode;
 };
 
-export function CarteTotal({ label, valeur, note, retard, aide, droite, blocs = [], className }: CarteTotalProps) {
+export function CarteTotal({ label, valeur, note, retard, aide, droite, blocs = [], className, children }: CarteTotalProps) {
   return (
     <section data-cote="long" className={cn("tuile-verre rounded-[24px] p-4", className)}>
       <div className="flex items-start justify-between gap-3 px-1">
@@ -35,6 +37,7 @@ export function CarteTotal({ label, valeur, note, retard, aide, droite, blocs = 
         </div>
         {droite && <div className="shrink-0">{droite}</div>}
       </div>
+      {children}
       {blocs.length > 0 && (
         <div className="mt-4 grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(blocs.length, 3)}, minmax(0, 1fr))` }}>
           {blocs.map((b) => (

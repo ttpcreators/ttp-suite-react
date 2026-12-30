@@ -26,24 +26,27 @@ const PAS = 8;
 const LARGE = 5.2;
 const HAUT = 38;
 
-/** Toute la largeur de la carte. Le montant et le pourcentage sont écrits à côté : la jauge est muette pour VoiceOver. */
-export function JaugeObjectif({ signe, cible, className }: { signe: number; cible: number; className?: string }) {
+/**
+ * Toute la largeur de la carte. Le montant et le pourcentage sont écrits à côté : la jauge est muette pour VoiceOver.
+ * `attendu` : ce qui manque est déjà promis (une facture envoyée), ses traits sont pâles au lieu de gris.
+ */
+export function JaugeObjectif({ signe, cible, haut = HAUT, attendu, className }: { signe: number; cible: number; haut?: number; attendu?: boolean; className?: string }) {
   const degrade = useId().replace(/[^a-zA-Z0-9]/g, "");
   const allume = useAllumage();
   const pleins = traitsAllumes(signe, cible, TRAITS);
   const traits = Array.from({ length: TRAITS }, (_, i) => i);
   return (
-    <svg aria-hidden viewBox={`0 0 ${TRAITS * PAS - (PAS - LARGE)} ${HAUT}`} className={cn("block w-full", className)}>
+    <svg aria-hidden viewBox={`0 0 ${TRAITS * PAS - (PAS - LARGE)} ${haut}`} className={cn("block w-full", className)}>
       <linearGradient id={degrade} gradientUnits="userSpaceOnUse" x1="0" x2={Math.max(1, pleins) * PAS}>
         <stop offset="0" stopColor="var(--jauge-1)" />
         <stop offset="0.55" stopColor="var(--jauge-2)" />
         <stop offset="1" stopColor="var(--jauge-3)" />
       </linearGradient>
       {traits.map((i) => (
-        <rect key={i} x={i * PAS} width={LARGE} height={HAUT} rx="2" className="fill-foreground/[0.09]" />
+        <rect key={i} x={i * PAS} width={LARGE} height={haut} rx="2" className={attendu ? "fill-primary/25" : "fill-foreground/[0.09]"} />
       ))}
       {traits.map((i) => (
-        <rect key={i} x={i * PAS} width={LARGE} height={HAUT} rx="2" fill={`url(#${degrade})`} className="trait-jauge" data-allume={allume && i < pleins} style={{ transitionDelay: `${i * 16}ms` }} />
+        <rect key={i} x={i * PAS} width={LARGE} height={haut} rx="2" fill={`url(#${degrade})`} className="trait-jauge" data-allume={allume && i < pleins} style={{ transitionDelay: `${i * 16}ms` }} />
       ))}
     </svg>
   );
