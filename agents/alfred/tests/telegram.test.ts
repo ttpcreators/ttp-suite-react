@@ -285,12 +285,12 @@ describe("Alfred : pièces jointes des mails", () => {
 });
 
 describe("Alfred : envoi au fil de l'eau", () => {
-  it("n'envoie que les fichiers finis depuis 3 secondes, dans l'ordre des noms", () => {
+  it("n'envoie que les fichiers finis, dans l'ordre des noms", () => {
     const t = 1_000_000;
     const entrees = [
       { name: "02-copier.txt", size: 120, mtimeMs: t - 3_500 },
       { name: "01-resume.txt", size: 40, mtimeMs: t - 9_000 },
-      { name: "03-mail.txt", size: 300, mtimeMs: t - 1_000 },
+      { name: "03-mail.txt", size: 300, mtimeMs: t - 200 },
       { name: "04-vide.txt", size: 0, mtimeMs: t - 9_000 },
       { name: ".deja-cite", size: 1, mtimeMs: t - 9_000 },
     ];

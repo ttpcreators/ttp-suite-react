@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
+// @ts-expect-error : module JavaScript d'Alfred, sans types.
+import { fichiersPrets, messagesOublies, surveillerReponse } from "../telegram.mjs";
 
 // Le blocage des 29 et 30 décembre 2026 : l'iMac coupé en pleine réponse, le verrou resté, et chaque message
 // de Marc qui attendait 20 minutes pour rien. Le vrai alfred.sh tourne ici avec un faux Claude et un faux
@@ -13,7 +15,7 @@ const surMac = process.platform === "darwin" && existsSync("/bin/zsh");
 const dossiers: string[] = [];
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function banc() {
+function banc(plus: Record<string, string> = {}) {
   const home = mkdtempSync(join(tmpdir(), "alfred-verrou-"));
   dossiers.push(home);
   const d = join(home, "Code/TTPAlfred");
@@ -22,7 +24,7 @@ function banc() {
   mkdirSync(bin);
   writeFileSync(
     join(bin, "claude"),
-    `#!/bin/zsh\n[ -f etat/figer ] && exec sleep 60\ncat "$ALFRED_RECU" >> etat/lu-par-claude\nmkdir -p "$ALFRED_ENVOI"; echo Voilà > "$ALFRED_ENVOI/01.txt"\necho '{"type":"result","subtype":"success","is_error":false,"result":"Voilà","num_turns":1,"duration_ms":10}'\n`,
+    `#!/bin/zsh\n[ -f etat/figer ] && { echo '{"type":"system"}'; exec sleep 60; }\ncat "$ALFRED_RECU" >> etat/lu-par-claude\nmkdir -p "$ALFRED_ENVOI"; echo Voilà > "$ALFRED_ENVOI/01.txt"\necho '{"type":"result","subtype":"success","is_error":false,"result":"Voilà","num_turns":1,"duration_ms":10}'\n`,
   );
   chmodSync(join(bin, "claude"), 0o755);
   for (const f of ["verrou.sh", "passage.mjs", "fiche.mjs", "CLAUDE.md", "fiches"]) cpSync(join(ici, f), join(d, f), { recursive: true });
@@ -30,7 +32,7 @@ function banc() {
   writeFileSync(join(d, "alfred.sh"), readFileSync(join(ici, "alfred.sh"), "utf8").replace('export PATH="', `export PATH="${bin}:${node}:`));
   writeFileSync(join(d, "telegram.mjs"), "");
   writeFileSync(join(d, "config.env"), "ALFRED_CONNECTEUR=ttp-agent\nTELEGRAM_CHAT_ID=1\nALFRED_BOT_TOKEN=x\n");
-  const env = { HOME: home, PATH: "/usr/bin:/bin", TMPDIR: tmpdir() };
+  const env = { HOME: home, PATH: "/usr/bin:/bin", TMPDIR: tmpdir(), ...plus };
   return {
     d,
     verrou: join(d, "etat/verrou-reponse"),
@@ -87,6 +89,17 @@ describe.skipIf(!surMac).concurrent("un verrou laissé par une coupure", () => {
     process.kill(await enRoute(b), "SIGTERM");
     await fin;
     expect(existsSync(b.verrou)).toBe(false);
+    expect(readFileSync(join(b.d, "etat/file-recue.txt"), "utf8")).toContain("bonjour");
+  });
+
+  it("Claude figé : arrêté, et le message est gardé", { timeout: 60_000 }, async () => {
+    const b = banc({ ALFRED_SILENCE_MAX: "2", ALFRED_PAUSE_ESSAI: "1" });
+    writeFileSync(join(b.d, "etat/figer"), "");
+    b.ecrire("figé");
+    await new Promise((r) => b.lancer().on("exit", r));
+    expect(readFileSync(join(b.d, "etat/passages.log"), "utf8")).toContain("Claude figé depuis 2 s");
+    expect(existsSync(b.verrou)).toBe(false);
+    expect(readFileSync(join(b.d, "etat/file-recue.txt"), "utf8")).toContain("figé");
   });
 
   it("un passage bien vivant garde son verrou", { timeout: 30_000 }, async () => {
@@ -100,5 +113,32 @@ describe.skipIf(!surMac).concurrent("un verrou laissé par une coupure", () => {
     const fin = new Promise((r) => p.on("exit", r));
     process.kill(pid, "SIGTERM");
     await fin;
+  });
+});
+
+describe("la surveillance d'une réponse", () => {
+  const depuis = 1_000_000;
+  const a = (min: number) => depuis + min * 60_000;
+  it("prévient Marc une fois à 3 minutes, relance à 20, se tait dès qu'il a répondu", () => {
+    expect(surveillerReponse({ depuis, repondu: false, prevenu: false, maintenant: a(2) })).toBe(null);
+    expect(surveillerReponse({ depuis, repondu: false, prevenu: false, maintenant: a(3) })).toBe("patience");
+    expect(surveillerReponse({ depuis, repondu: false, prevenu: true, maintenant: a(10) })).toBe(null);
+    expect(surveillerReponse({ depuis, repondu: false, prevenu: true, maintenant: a(20) })).toBe("relancer");
+    expect(surveillerReponse({ depuis, repondu: true, prevenu: false, maintenant: a(25) })).toBe(null);
+  });
+  it("un message resté dans la file est repris, sauf si une reprise est déjà prévue", () => {
+    const d = mkdtempSync(join(tmpdir(), "alfred-file-"));
+    dossiers.push(d);
+    mkdirSync(join(d, "etat"));
+    expect(messagesOublies(d)).toBe(false);
+    writeFileSync(join(d, "etat/file-recue.txt"), "[30/12/2026 23:00] coucou\n");
+    expect(messagesOublies(d)).toBe(true);
+    writeFileSync(join(d, "etat/reprise.json"), "{}");
+    expect(messagesOublies(d)).toBe(false);
+  });
+  it("un message part presque tout de suite, un document attend 3 secondes", () => {
+    const e = (name: string, age: number) => ({ name, size: 5, mtimeMs: 10_000 - age });
+    expect(fichiersPrets([e("01-resume.txt", 700), e("02-devis.pdf", 700)], 10_000)).toEqual(["01-resume.txt"]);
+    expect(fichiersPrets([e("02-devis.pdf", 3000)], 10_000)).toEqual(["02-devis.pdf"]);
   });
 });

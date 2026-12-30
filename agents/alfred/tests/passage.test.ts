@@ -11,6 +11,13 @@ const a = (h: number, m = 0, jour = 12) => new Date(2026, 10, jour, h, m).getTim
 const sortie = (o: Record<string, unknown>) => JSON.stringify({ type: "result", subtype: "success", is_error: false, result: "", ...o });
 
 describe("Alfred : le bilan d'un passage de Claude", () => {
+  it("lit le bilan à la fin des étapes (stream-json), et ne montre jamais une étape à Marc", () => {
+    const etape = JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: "secret" }] } });
+    expect(lireSortie(`${etape}\n${sortie({ result: "Fait." })}`)).toMatchObject({ type: "ok", texte: "Fait." });
+    expect(lireSortie(`${etape}\n${etape.slice(0, 40)}`, { code: 143 }).raison).toBe("Claude s'est arrêté sans rien dire, code 143");
+    expect(lireSortie("Error: boum", { code: 1 }).raison).toBe("Error: boum");
+  });
+
   it("reconnaît un passage réussi et garde le dernier texte de Claude", () => {
     expect(lireSortie(sortie({ result: " Fait. " }))).toMatchObject({ type: "ok", texte: "Fait." });
   });
