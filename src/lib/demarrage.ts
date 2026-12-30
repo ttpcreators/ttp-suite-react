@@ -10,6 +10,10 @@ import { lireSessionGardee } from "./sessionHorsLigne";
 /** Temps laissé au chargement avant de dire ce qui se passe. */
 export const ATTENTE_HORS_LIGNE_MS = 1_200;
 export const ATTENTE_SILENCE_MS = 8_000;
+/** Toujours rien : on le dit franchement, avec une sortie (Se déconnecter). */
+export const ATTENTE_ABANDON_MS = 25_000;
+/** Déconnexion : temps laissé au serveur, puis l'appareil oublie la session tout seul. */
+export const DELAI_DECONNEXION_MS = 4_000;
 /** Lecture du profil : sans réponse au bout de ce temps, on recommence. */
 export const DELAI_PROFIL_MS = 10_000;
 

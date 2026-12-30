@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { WifiOff } from "@/components/icons";
-import { TEXTES_ATTENTE, delaiAvantMessage, raisonAttente } from "@/lib/demarrage";
+import { ATTENTE_ABANDON_MS, TEXTES_ATTENTE, delaiAvantMessage, raisonAttente } from "@/lib/demarrage";
 import { LangProvider, langueAppareil, useT } from "@/lib/i18n";
 
 /**
@@ -10,14 +10,20 @@ import { LangProvider, langueAppareil, useT } from "@/lib/i18n";
 export function AttenteDemarrage({ echec = false, onRetry, onLogout, children }: { echec?: boolean; onRetry: () => void; onLogout: () => void; children: ReactNode }) {
   const [essai, setEssai] = useState(0);
   const [montre, setMontre] = useState(false);
+  const [abandon, setAbandon] = useState(false);
   const [enLigne, setEnLigne] = useState(() => navigator.onLine !== false);
   const relancer = useRef(onRetry);
   relancer.current = onRetry;
 
   useEffect(() => {
     setMontre(false);
+    setAbandon(false);
     const t = setTimeout(() => setMontre(true), delaiAvantMessage(enLigne));
-    return () => clearTimeout(t);
+    const fin = setTimeout(() => setAbandon(true), ATTENTE_ABANDON_MS);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(fin);
+    };
   }, [essai, enLigne]);
   useEffect(() => {
     const revenu = () => {
@@ -37,7 +43,7 @@ export function AttenteDemarrage({ echec = false, onRetry, onLogout, children }:
   return (
     <LangProvider lang={langueAppareil()}>
       <Ecran
-        raison={raisonAttente(enLigne, echec)}
+        raison={raisonAttente(enLigne, echec || abandon)}
         onRetry={() => {
           setEssai((n) => n + 1);
           onRetry();

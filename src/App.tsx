@@ -52,7 +52,7 @@ import { setTeamSession } from "@/lib/team";
 import { seDeconnecter } from "@/lib/push";
 import { forgetStoredSession, isDataBlocked, setDataBlocked, storedSessionRaw, supabase } from "@/lib/supabase";
 import { compteHorsLigne, jetonExpire, lireSessionGardee } from "@/lib/sessionHorsLigne";
-import { DELAI_PROFIL_MS, sessionEnAttente } from "@/lib/demarrage";
+import { DELAI_DECONNEXION_MS, DELAI_PROFIL_MS, sessionEnAttente } from "@/lib/demarrage";
 import { AttenteDemarrage } from "@/components/attente-demarrage";
 import { setReportRole } from "@/lib/errorReport";
 import { SearchContext } from "@/lib/search";
@@ -1046,7 +1046,15 @@ export default function App() {
       });
       return;
     }
-    void seDeconnecter();
+    // Serveur muet ou en panne : signOut() n'efface rien et le bouton semblait mort. Passé un délai,
+    // l'appareil oublie la session lui-même.
+    void Promise.race([seDeconnecter().catch(() => {}), new Promise((r) => setTimeout(r, DELAI_DECONNEXION_MS))]).then(() => {
+      if (!storedSessionRaw()) return;
+      void wipeCopies().finally(() => {
+        forgetStoredSession();
+        window.location.reload();
+      });
+    });
   };
   // Stable : les pages gardées ouvertes sur iPhone (PhoneKeptView) ne se redessinent pas pour elle.
   const openDetail = useCallback((name: string) => {
