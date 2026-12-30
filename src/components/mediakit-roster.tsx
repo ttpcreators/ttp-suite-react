@@ -120,7 +120,7 @@ export function MediakitRoster({
               }}
               className={cn("flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-rowhover", i > 0 && "border-t border-border", inactif && "opacity-60")}
             >
-              <CreatorAvatar name={c.name} photoUrl={c.photo_url} className="h-9 w-9 shrink-0 rounded-full" />
+              <CreatorAvatar name={c.name} photoUrl={c.photo_url} className="h-9 w-9 shrink-0 rounded-[32%] iphone:h-10 iphone:w-10" />
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="truncate text-[14px] font-semibold text-foreground">{titleCase(c.name)}</span>

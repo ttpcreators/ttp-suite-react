@@ -80,5 +80,18 @@ export function PageHeaderRow({ children }: { children: ReactNode }) {
   // Contexte « en-tête de page » : sur iPhone, le bouton « + » qui s'y trouve monte dans la barre de titre.
   const body = <InPageHeaderContext.Provider value>{children}</InPageHeaderContext.Provider>;
   if (slot) return createPortal(body, slot);
-  return <div className="mb-4 flex flex-wrap items-center justify-between gap-3">{body}</div>;
+  return <RangeeEnTete>{body}</RangeeEnTete>;
+}
+
+/** L'en-tête écrit sur place. Téléphone : souvent plus rien à y voir (le « + » est dans la barre) : aucun écart. */
+function RangeeEnTete({ children }: { children: ReactNode }) {
+  const [vide, setVide] = useState(false);
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setVide(el.offsetHeight === 0));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [el]);
+  return <div ref={setEl} className={`flex flex-wrap items-center justify-between gap-3 ${vide ? "" : "mb-4"}`}>{children}</div>;
 }

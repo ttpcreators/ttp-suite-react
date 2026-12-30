@@ -452,10 +452,11 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
       <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
         {rows === null || showError ? null : (
           <>
-            <span>{`${rows.length} marque${rows.length > 1 ? "s" : ""} en cours`}</span>
+            <span className="iphone:hidden">{`${rows.length} marque${rows.length > 1 ? "s" : ""} en cours`}</span>
             {immobiles > 0 && (
               <>
-                <span className={TONE_TEXT.wait}>{`· ${immobiles} immobile${immobiles > 1 ? "s" : ""} depuis ${IMMOBILE_JOURS} j ou +`}</span>
+                <span className="iphone:hidden">·</span>
+                <span className={TONE_TEXT.wait}>{`${immobiles} immobile${immobiles > 1 ? "s" : ""} depuis ${IMMOBILE_JOURS} j ou +`}</span>
                 <HelpTip title="Marques immobiles">
                   <p>Aucun échange ni changement depuis {IMMOBILE_JOURS} jours.</p>
                 </HelpTip>

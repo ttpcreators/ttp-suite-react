@@ -14,6 +14,7 @@ import { TONE_TEXT } from "@/lib/statusTone";
 import { invoiceHT, type InvoiceDetailLike } from "@/lib/invoice";
 import { fmtCompact } from "@/lib/timeSeries";
 import { useSearch, matchQuery, matchWords } from "@/lib/search";
+import { ACoteDesOnglets } from "@/components/ui/folder-tabs";
 import { PillSearch } from "@/components/ui/pill-search";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
@@ -131,7 +132,7 @@ const statusDot = (status: string): string =>
   status === "inactif" ? "bg-neutral-400" : status === "pause" ? "bg-amber" : status === "live" ? "bg-danger" : "bg-signal";
 
 /** `onShow` : ramène la page sur l'onglet Liste (clic sur « + Créateur » depuis un autre onglet). */
-export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; onShow?: () => void }) {
+export function Roster({ onOpen, onShow, visible = true }: { visible?: boolean; onOpen?: (name: string) => void; onShow?: () => void }) {
   const [rows, setRows] = useState<Creator[] | null>(() => getCache<Creator[]>("roster"));
   const [error, setError] = useState(false);
   const { query } = useSearch();
@@ -422,8 +423,8 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
       </InlineForm>
 
       {rows.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <PillSearch value={pageQ} onChange={setPageQ} placeholder="Rechercher" />
+        <div className="mb-3 flex flex-wrap items-center gap-2 empty:hidden">
+          <ACoteDesOnglets actif={visible}><PillSearch className="iphone:max-w-none" value={pageQ} onChange={setPageQ} placeholder="Rechercher" /></ACoteDesOnglets>
           {FEATURES.connect.instagram && (
             <FilterPanel
               groups={[

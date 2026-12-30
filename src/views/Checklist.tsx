@@ -278,7 +278,7 @@ export function Checklist() {
     return (
       <div>
         <PageHeaderRow>
-          <div className="text-sm text-muted-foreground">
+          <div className="text-sm text-muted-foreground iphone:hidden">
             {shown.length} en cours
           </div>
           <div className="flex items-center gap-2">

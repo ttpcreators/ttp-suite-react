@@ -455,7 +455,7 @@ export function Documents() {
   return (
     <div>
       <PageHeaderRow>
-        <div className="text-sm text-muted-foreground">
+        <div className="text-sm text-muted-foreground iphone:hidden">
           {rows === null ? <LoadingBar className="inline-block h-3 w-24 align-middle" /> : `${rows.length} document${rows.length > 1 ? "s" : ""}`}
         </div>
         <AddButton label="Document" onClick={() => setFormOpen(true)} />

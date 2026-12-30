@@ -53,6 +53,7 @@
 // (ALFRED_BOT_TOKEN), le même est posé côté Supabase ; le jeton lui-même ne circule jamais.
 // ============================================================================
 
+import { SANS_CLE } from "../_shared/cleAgent.ts";
 import { CALENDAR_ID, gcalFetch, getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
 import { meetLinkOf } from "../_shared/meetEvent.ts";
 import { paris } from "../_shared/rdv.ts";
@@ -331,7 +332,7 @@ Deno.serve(async (req: Request) => {
     if (!e) return json({ error: "envoi illisible" }, 400);
     const sb = getServiceClient();
     // La connexion « agent autonome » d'Alfred : son compte et son identifiant, comme ses appels du connecteur.
-    const { data: gr, error: eGr } = await sb.from("mcp_grants").select("id, user_id").eq("agent", true).is("revoked_at", null).order("last_used_at", { ascending: false, nullsFirst: false }).limit(1);
+    const { data: gr, error: eGr } = await sb.from("mcp_grants").select("id, user_id").eq("agent", true).is("revoked_at", null).or(SANS_CLE).order("last_used_at", { ascending: false, nullsFirst: false }).limit(1);
     const g = ((gr as { id: string; user_id: string }[] | null) ?? [])[0];
     if (eGr || !g) return json({ ok: false, error: eGr?.message ?? "connexion d'Alfred introuvable" }, 200);
     const ligne = ligneJournal({ userId: g.user_id, grantId: g.id, tool: e.tool, args: e.args, res: { text: "", isError: false } });

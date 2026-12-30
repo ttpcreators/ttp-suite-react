@@ -66,8 +66,8 @@ export function QuiEstCe({ marque, className = "", fond = "bg-surface" }: { marq
 
   if (!fiche) {
     return (
-      <section aria-label="Qui est-ce ?" className={`flex items-center justify-between gap-3 rounded-[20px] ${fond} px-4 py-3 ${className}`}>
-        <div className="min-w-0">
+      <section aria-label="Qui est-ce ?" className={`flex flex-wrap items-center justify-between gap-3 rounded-[20px] ${fond} px-4 py-3 ${className}`}>
+        <div className="min-w-[170px] flex-1">
           <p className="text-[13px] font-semibold text-foreground">Qui est-ce ?</p>
           {ttp && <p className={LIGNE}>{ttp}</p>}
         </div>

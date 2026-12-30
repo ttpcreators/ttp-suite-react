@@ -14,6 +14,7 @@ import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { ExpandableActionBar } from "@/components/ui/expandable-action-bar";
 import { Loader, Spin } from "@/components/ui/loader";
 import { Mail, MailOpen, ArrowDownLeft, ArrowUpRight, ArrowLeft, Archive, Inbox, Search, PenLine, Reply, Forward, Settings2, RefreshCw, Send, Copy, MessageSquareText, Trash2, Undo2, BookUser, UsersRound, ChevronLeft, ChevronRight, ChevronDown, CircleAlert, Keyboard, RotateCw, X, FilePen, Smartphone, CircleSlash, type LucideIcon, UserRound } from "@/components/icons";
+import { GmailIcon } from "@/components/ui/canal-icons";
 import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
 import {
   deleteGmailDraft, draftBodyText, draftDeleteErrText, gmailDraftLocalKey, isReplyDraft, parseDraftsRes, parseReplyDraftKey, seedReplyDraft,
@@ -2738,7 +2739,7 @@ export function Mails() {
           <>
             {gmailDraftsShown.length > 0 && (
               <>
-                {deviceDrafts.length > 0 && sectionHead(<Mail className="h-3.5 w-3.5" />, "Dans Gmail")}
+                {deviceDrafts.length > 0 && sectionHead(<GmailIcon className="h-3.5 w-3.5" />, "Dans Gmail")}
                 <ul className={mailCardListCls}>{gmailDraftsShown.map(gmailDraftItem)}</ul>
               </>
             )}

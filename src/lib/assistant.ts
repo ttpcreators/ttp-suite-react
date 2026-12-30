@@ -7,6 +7,7 @@
  * - `assistants` : { [compte]: { nom, bot } }, un champ à part pour qu'une ancienne version de l'app
  *   n'efface rien quand elle réécrit `telegram`.
  */
+import { secondAgent } from "../../supabase/functions/_shared/connexionsClaude.ts";
 import { choixDe, lireTelegram, nomDuBot, type ChoixAlfred } from "./alfredTelegram";
 
 export type Assistant = {
@@ -61,7 +62,8 @@ export function assistantDe(compte: string, ligne: { id?: string; nom?: string |
     bot,
     choix: choixDe({ bot, comptes: telegram.comptes }, compte),
     alfred,
-    connexions: connexions.map((c) => c.id),
+    // Un second agent (Muse) dépose les siennes sous son nom : ce n'est pas « Alfred attend ».
+    connexions: connexions.filter((c) => c.client_name === nom || !secondAgent({ nom: c.client_name, agent: c.agent })).map((c) => c.id),
     alfredId: ligne?.id ?? null,
   };
 }

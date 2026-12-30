@@ -148,13 +148,13 @@
   --st-closed-bg: var(--field); /* clôturé, écarté */
   --st-closed: #55555a;
 
-  /* Petites pastilles de statut (Marc, 30/12) : fond de carte, trait fin, seul le mot porte la
-     couleur. Vert un peu plus profond et « en attente » en ambre, pour rester lisibles si petits. */
-  --pill-ok: #12873f;
+  /* Petites pastilles de statut, pleines, texte blanc (Marc, 30/12 : le vert vif des chiffres, et un
+     orange et un rouge du même ton). Le vert est celui de --st-ok ; les trois ont la même force. */
+  --pill-ok: #16a34a;
   --pill-progress: #0a66d0;
   --pill-info: #0b6f7a;
-  --pill-wait: #c05600;
-  --pill-late: #d92d20;
+  --pill-wait: #ea6a00;
+  --pill-late: #f03b2e;
   --pill-closed: #6b6b70;
 
   --on-status: #ffffff; /* texte posé sur un aplat de statut */
@@ -516,6 +516,36 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
 .app-iphone .tuiles > [aria-pressed="true"] {
   box-shadow: inset 0 0 0 1.5px var(--accent-texte);
 }
+/* Quatre cases dans une carte : le filtre choisi se dit par sa couleur, pas par un cadre qui serait coupé. */
+.app-iphone .tuiles.quatre > [aria-pressed="true"] {
+  box-shadow: none;
+
+  & > :first-child,
+  & > :nth-child(2) {
+    color: var(--accent-texte);
+  }
+}
+/* La valeur d'abord, son nom dessous, comme dans Briefs. */
+.app-iphone .tuiles.quatre > button > :nth-child(2) {
+  order: -1;
+  margin: 0;
+  padding-top: 0;
+}
+/*
+ * Une ligne de liste, la même partout (Marc, 30/12/2026) : le titre en 15 normal, le détail en 13 gris.
+ * Avant, la graisse changeait d'une page à l'autre (Contacts en gras, Roster en normal).
+ */
+.app-iphone main :is(li, [role="button"], [role="row"], .divide-y > *, button, a) :is(.text-\[13px\], .text-\[14px\], .text-\[15px\]):is(.font-semibold, .font-medium).truncate.text-foreground:not(.tabular-nums, .rounded-full) {
+  font-size: var(--t-ligne);
+  font-weight: 400;
+}
+.app-iphone main :is(li, [role="button"], [role="row"], .divide-y > *, button, a) :is(.text-\[11px\], .text-\[11\.5px\], .text-\[12px\], .text-\[12\.5px\]).truncate.text-muted-foreground:not(.tabular-nums:is(span), .rounded-full, .text-center *) {
+  font-size: var(--t-detail);
+}
+/* Filtres posés sur la page : la même gélule blanche sans trait, qu'ils ouvrent un menu ou un calendrier. */
+.app-iphone:not([data-theme="verre"]) .shell-panel :is(button, .champ).bg-surface.border:is(.border-input, .border-border):not(.bg-surface *, .bg-card *) {
+  border-color: transparent;
+}
 /* Commandes : en gélule, comme la barre du bas. */
 .app-iphone :is(button, a, [role="combobox"]):is(.bg-surface, .bg-primary, .bg-field, .bg-muted, .border):is(.h-8, .h-9, .h-10, .h-11, .h-12):not([role="option"], [role="menuitem"]) {
   border-radius: 999px;
@@ -738,7 +768,7 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
 .app-iphone:not([data-theme="verre"]) .feuille-form .champ:not(.bg-surface *, .bg-card *) {
   background: var(--surface);
 }
-.app-iphone:not([data-theme="verre"]) .bg-surface :is(button, a, select, span).border.bg-surface:not(.rounded-\[20px\]) {
+.app-iphone:not([data-theme="verre"]) :is(.bg-surface, .bg-card) :is(button, a, select, span).border.bg-surface:not(.rounded-\[20px\]) {
   border-color: transparent;
   background: var(--field);
   box-shadow: none;
@@ -820,6 +850,10 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
 }
 .app-iphone .page-head {
   margin-bottom: 1.25rem;
+}
+/* Le premier bloc commence toujours à la même hauteur, qu'il soit dans l'en-tête ou dessous. */
+.app-iphone .page-head:not(.gap-y-0) {
+  row-gap: 1.25rem;
 }
 .app-iphone .barre-titre[data-seul] ~ * .page-head > :has(> .surtitre) {
   flex-direction: column;
@@ -1209,6 +1243,40 @@ body {
 .app-iphone[data-theme="verre"] .tuile-verre { background-color: rgba(22, 25, 27, 0.34); }
 .app-iphone[data-theme="verre"] .tuile-verre::before { content: none; }
 .app-iphone[data-theme="verre"] .tuile-verre::after { background: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.02) 40%); box-shadow: none; }
+
+/*
+ * Le verre liquide (Marc, 30/12/2026 : « j'aime pas le noir sur le blanc ») : une grande carte claire,
+ * posée sur sa photo floue (`--photo`), et des vitres dessus (`.vitre`) pour ce qu'on lit ou touche.
+ * Clair : photo éclaircie, texte noir. Noir et Verre : la même photo assombrie, texte blanc.
+ * Dans ces cartes, `text-foreground` et `text-muted-foreground` suivent tout seuls.
+ */
+.verre-liquide {
+  --photo: url("./assets/verre/fond-soir.webp");
+  --voile: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.62));
+  --vitre: linear-gradient(160deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.42));
+  --vitre-bord: inset 0 0 0 1px rgba(255, 255, 255, 0.6), inset 0 1.5px 0.5px rgba(255, 255, 255, 0.95), inset 0 -8px 14px -10px rgba(255, 255, 255, 0.9), 0 10px 24px -14px rgba(20, 34, 48, 0.4);
+  --muted-foreground: #3c4248;
+  position: relative; isolation: isolate; overflow: hidden; color: var(--foreground); background-color: #e6ebef;
+  box-shadow: 0 18px 40px -26px rgba(20, 34, 48, 0.55);
+}
+.verre-liquide::before {
+  content: ""; position: absolute; inset: -60px; z-index: -2;
+  background: var(--photo) center / cover no-repeat; filter: blur(30px) saturate(1.9) brightness(1.12);
+}
+.verre-liquide::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background: var(--voile);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), inset 0 2px 1px rgba(255, 255, 255, 0.9);
+}
+.vitre { background: var(--vitre); box-shadow: var(--vitre-bord); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); }
+:is([data-theme="noir"], [data-theme="verre"]) .verre-liquide {
+  --voile: linear-gradient(180deg, rgba(12, 15, 18, 0.5), rgba(12, 15, 18, 0.62));
+  --vitre: linear-gradient(160deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.07));
+  --vitre-bord: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 1.5px 0.5px rgba(255, 255, 255, 0.36), 0 10px 24px -14px rgba(0, 0, 0, 0.6);
+  --foreground: #fff; --muted-foreground: #d5d9de;
+  background-color: #1b2025; box-shadow: none;
+}
+:is([data-theme="noir"], [data-theme="verre"]) .verre-liquide::before { filter: blur(30px) saturate(1.7) brightness(0.62); }
+:is([data-theme="noir"], [data-theme="verre"]) .verre-liquide::after { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 1.5px 1px rgba(255, 255, 255, 0.3); }
 
 /* Les publications qui marchent (accueil) : pastille noire et petites barres vertes qui bougent. */
 .pastille-publication { background-color: #000; }

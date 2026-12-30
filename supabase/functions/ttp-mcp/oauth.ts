@@ -23,10 +23,14 @@
 //     SQL 2026-11-28-comptes-connexions-claude) ; les jetons expirés sont effacés au passage.
 //     Un changement de mot de passe ou une récupération coupe les connexions du compte
 //     (déclencheur du même SQL, et l'app le fait aussi).
+//   • Depuis le 2026-12-30 : un assistant sans page d'accord (Muse) entre avec une clé créée par un
+//     fondateur (/cle, creerCle) : toujours une connexion d'agent, avec les mêmes verrous et la
+//     même coupure (_shared/cleAgent.ts).
 // ============================================================================
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { adresseRetourAutorisee, alerteNouvelleConnexion, reutilisationSuspecte } from "../_shared/oauthRetour.ts";
+import { CLE_JOURS, clientDeCle, idClientDeCle, nomDeCle, PREFIXE_CLE, prolongation } from "../_shared/cleAgent.ts";
+import { adresseRetourAutorisee, alerteNouvelleCle, alerteNouvelleConnexion, reutilisationSuspecte } from "../_shared/oauthRetour.ts";
 import { makePayload, pushReady, sendTo } from "../_shared/push.ts";
 import { couper } from "../_shared/texteSur.ts";
 
@@ -45,6 +49,8 @@ export type Ctx = {
   userId: string; grantId: string; founder: boolean; name: string;
   /** Connexion d'un agent autonome (Alfred) : envois et actions irréversibles validés dans l'app (verrou.ts). */
   agent: boolean;
+  /** Le nom d'un second agent, entré avec une clé (Muse) ; absent pour Alfred et pour Claude. */
+  nomAgent?: string | null;
   /**
    * Seul compte dont la validation compte pour cette connexion (mcp_grants.valideur, réglé dans
    * Paramètres › Connexions Claude, SQL 2026-11-27-verrou-connexions) ; null = tout compte agence.
@@ -221,7 +227,7 @@ export async function approve(sb: SupabaseClient, jwt: string, body: Json): Prom
     code_hash: await sha256hex(code), grant_id: grant.id, client_id: c.client_id, redirect_uri: redirect, code_challenge: challenge, expires_at: inSeconds(CODE_TTL),
   });
   if (ce) return oauthErr("server_error", "Connexion impossible, réessaie.", 500);
-  await prevenirFondateurs(sb, u.user.id, redirect, agent);
+  await prevenirFondateurs(sb, u.user.id, (nom) => alerteNouvelleConnexion(nom, redirect, agent));
   const url = new URL(redirect);
   url.searchParams.set("code", code);
   if (body.state) url.searchParams.set("state", String(body.state));
@@ -234,10 +240,10 @@ export async function approve(sb: SupabaseClient, jwt: string, body: Json): Prom
  * ALFRED_BOT_TOKEN et TELEGRAM_CHAT_ID, comme agent-watchdog). Au mieux : un échec
  * n'empêche jamais la connexion, et l'attente est bornée.
  */
-async function prevenirFondateurs(sb: SupabaseClient, userId: string, redirect: string, agent: boolean): Promise<void> {
+async function prevenirFondateurs(sb: SupabaseClient, userId: string, alerte: (nom: string) => { titre: string; texte: string }): Promise<void> {
   try {
     const { data: p } = await sb.from("profiles").select("display_name").eq("user_id", userId).maybeSingle<{ display_name: string | null }>();
-    const a = alerteNouvelleConnexion(p?.display_name ?? "", redirect, agent);
+    const a = alerte(p?.display_name ?? "");
     const envois: Promise<unknown>[] = [];
     if (pushReady()) {
       envois.push(sendTo(sb as unknown as Parameters<typeof sendTo>[0], { agency: true, audience: "founders" }, makePayload({ kind: "digest", title: a.titre, body: a.texte, tag: "connexion-claude", url: "/?open=view&view=parametres" })));
@@ -254,6 +260,49 @@ async function prevenirFondateurs(sb: SupabaseClient, userId: string, redirect: 
   } catch (e) {
     console.warn("ttp-mcp: alerte de nouvelle connexion non envoyée", e);
   }
+}
+
+/**
+ * Clé d'un second agent (Muse), créée par un fondateur connecté : { nom } → { cle }, montrée une
+ * seule fois. Toujours une connexion d'agent. Une nouvelle clé du même nom remplace l'ancienne,
+ * coupée seulement une fois la nouvelle enregistrée.
+ */
+export async function creerCle(sb: SupabaseClient, jwt: string, body: Json): Promise<Out> {
+  const { data: u, error: ue } = await sb.auth.getUser(jwt);
+  if (ue || !u?.user) return oauthErr("access_denied", "Session expirée : reconnecte-toi.", 401);
+  const compte = u.user.id;
+  const { data: prof } = await sb.from("profiles").select("role, agency_role").eq("user_id", compte).maybeSingle<{ role: string; agency_role: string | null }>();
+  if (prof?.role !== "agency" || prof.agency_role !== "founder") return oauthErr("access_denied", "Réservé aux fondateurs.", 403);
+  const nom = nomDeCle(body.nom);
+  if (!nom) return oauthErr("invalid_request", "Ce nom n'est pas possible.");
+  const rate = oauthErr("server_error", "Clé non créée, réessaie.", 500);
+  const clientId = idClientDeCle(b64url(crypto.getRandomValues(new Uint8Array(16))));
+  const { error: e1 } = await sb.from("mcp_clients").insert({ client_id: clientId, client_name: nom, redirect_uris: [] });
+  if (e1) return rate;
+  // agent: true d'office : sans la colonne qui le marque, l'écriture échoue et rien n'est créé.
+  const { data: grant, error: e2 } = await sb.from("mcp_grants").insert({ user_id: compte, client_id: clientId, client_name: nom, agent: true }).select("id").single<{ id: string }>();
+  if (e2 || !grant) return rate;
+  const cle = randomToken(PREFIXE_CLE);
+  const { error: e3 } = await sb.from("mcp_tokens").insert({ token_hash: await sha256hex(cle), kind: "access", grant_id: grant.id, client_id: clientId, expires_at: inSeconds(CLE_JOURS * 86400) });
+  if (e3) {
+    await sb.from("mcp_grants").update({ revoked_at: new Date().toISOString() }).eq("id", grant.id);
+    return rate;
+  }
+  await sb.from("mcp_grants").update({ revoked_at: new Date().toISOString() })
+    .eq("user_id", compte).eq("client_name", nom).like("client_id", "cle_%").neq("id", grant.id).is("revoked_at", null);
+  // Sa fiche dans la page Agents, à côté d'Alfred : son journal et ses propositions s'y rangent.
+  const agents = sb.schema("agent").from("agents");
+  const { data: fiches } = await agents.select("nom, sort_order");
+  const lues = (fiches as { nom: string; sort_order: number }[] | null) ?? [];
+  if (fiches && !lues.some((f) => f.nom.toLowerCase() === nom.toLowerCase())) {
+    const { error } = await sb.schema("agent").from("agents").insert({
+      slug: nom.toLowerCase().replace(/[^a-z0-9]+/g, "-"), nom, role: "Travaille à côté d'Alfred, avec les mêmes données.", moteur: "externe",
+      sort_order: Math.max(0, ...lues.map((f) => f.sort_order)) + 1,
+    });
+    if (error) console.warn("ttp-mcp: fiche d'agent non créée", nom, error.message);
+  }
+  await prevenirFondateurs(sb, compte, (qui) => alerteNouvelleCle(qui, nom));
+  return { status: 200, body: { cle, nom, jours: CLE_JOURS } };
 }
 
 /** Ménage au passage (1 appel sur 20 environ) : les jetons expirés depuis plus d'un jour. */
@@ -354,21 +403,27 @@ export async function revoke(sb: SupabaseClient, form: URLSearchParams): Promise
 
 /** Jeton d'accès → compte agence (null = refusé). */
 export async function authenticate(sb: SupabaseClient, bearer: string): Promise<Ctx | null> {
-  if (!bearer.startsWith("ttp_at_")) return null;
+  const parCle = bearer.startsWith(PREFIXE_CLE);
+  if (!parCle && !bearer.startsWith("ttp_at_")) return null;
   const { data: tok } = await sb.from("mcp_tokens").select("grant_id, expires_at, revoked_at")
     .eq("token_hash", await sha256hex(bearer)).eq("kind", "access").maybeSingle<{ grant_id: string; expires_at: string; revoked_at: string | null }>();
   if (!tok || tok.revoked_at || Date.parse(tok.expires_at) < Date.now()) return null;
   // « * » : la colonne `agent` n'existe qu'après le SQL 2026-11-27-securite-alfred, `valideur`
   // qu'après le SQL 2026-11-27-verrou-connexions ; avant, rien ne change.
-  const { data: g } = await sb.from("mcp_grants").select("*").eq("id", tok.grant_id).maybeSingle<{ user_id: string; revoked_at: string | null; last_used_at: string | null; agent?: boolean | null; valideur?: string | null }>();
+  const { data: g } = await sb.from("mcp_grants").select("*").eq("id", tok.grant_id).maybeSingle<{ user_id: string; client_id: string | null; client_name: string | null; revoked_at: string | null; last_used_at: string | null; agent?: boolean | null; valideur?: string | null }>();
   if (!g || g.revoked_at) return null;
   const { data: prof } = await sb.from("profiles").select("role, agency_role, display_name").eq("user_id", g.user_id).maybeSingle<{ role: string; agency_role: string | null; display_name: string | null }>();
   if (prof?.role !== "agency") return null;
+  if (parCle) {
+    const fin = prolongation(tok.expires_at);
+    if (fin) await sb.from("mcp_tokens").update({ expires_at: fin }).eq("token_hash", await sha256hex(bearer)).then(() => {}, () => {});
+  }
   if (!g.last_used_at || Date.now() - Date.parse(g.last_used_at) > 5 * 60_000) {
     await sb.from("mcp_grants").update({ last_used_at: new Date().toISOString() }).eq("id", tok.grant_id);
   }
   return {
-    userId: g.user_id, grantId: tok.grant_id, founder: prof.agency_role === "founder", name: prof.display_name ?? "", agent: g.agent === true,
+    userId: g.user_id, grantId: tok.grant_id, founder: prof.agency_role === "founder", name: prof.display_name ?? "", agent: g.agent === true || parCle,
+    nomAgent: clientDeCle(g.client_id) ? g.client_name || "L'autre agent" : null,
     valideur: typeof g.valideur === "string" && g.valideur ? g.valideur : null,
   };
 }

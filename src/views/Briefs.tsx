@@ -650,7 +650,7 @@ export function Briefs() {
               <span className="ml-auto shrink-0 text-[12px] tabular-nums text-muted-foreground">{due}</span>
             </button>
             <ActionMenu items={menuItems(row)} />
-            <ChevronRight className={cn("h-4 w-4 shrink-0 text-faint transition-transform duration-200", isOpen && "rotate-90")} />
+            <ChevronRight className={cn("h-4 w-4 shrink-0 text-faint transition-transform duration-200 iphone:hidden", isOpen && "rotate-90")} />
           </div>
         </SwipeRow>
         {isOpen && renderCard(row, true)}
@@ -727,7 +727,7 @@ export function Briefs() {
       {/* Input caché pour joindre un PDF à un brief (cible = attachTargetRef) */}
       <input ref={pdfInputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => onPdfPicked(e.target.files)} />
       <PageHeaderRow>
-        <div className="text-sm text-muted-foreground">{rows === null ? <LoadingBar className="inline-block h-3 w-24 align-middle" /> : rows.length ? `${rows.length} brief${rows.length > 1 ? "s" : ""}` : ""}</div>
+        <div className="text-sm text-muted-foreground iphone:hidden">{rows === null ? <LoadingBar className="inline-block h-3 w-24 align-middle" /> : rows.length ? `${rows.length} brief${rows.length > 1 ? "s" : ""}` : ""}</div>
         <AddButton label="Brief" onClick={() => setFormOpen(true)} />
       </PageHeaderRow>
 

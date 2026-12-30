@@ -37,7 +37,7 @@ export function RosterTabs({ onOpen }: { onOpen?: (name: string) => void }) {
       {/* Liste toujours montée : elle tient l'en-tête de la page (compte, « + Créateur »),
           visible sur tous les onglets ; « + Créateur » ramène sur la Liste. */}
       <div hidden={tab !== "liste"}>
-        <Roster onOpen={onOpen} onShow={() => setNavSub("liste")} />
+        <Roster onOpen={onOpen} visible={tab === "liste"} onShow={() => setNavSub("liste")} />
       </div>
       {visited.includes("accompagnement") && (
         <div hidden={tab !== "accompagnement"}>

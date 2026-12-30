@@ -2049,14 +2049,14 @@ export function Todo() {
           {/* Pendant le chargement : les mêmes quatre cases, à la même hauteur (rien ne saute). */}
           {rows === null && (
             <CardB className="mb-4 p-2 iphone:mb-1 iphone:bg-transparent iphone:p-0! sm:p-3">
-              <div aria-hidden className="tuiles grid grid-cols-2 gap-1 sm:grid-cols-4">
+              <div aria-hidden className="tuiles quatre grid grid-cols-2 gap-1 iphone:grid-cols-4 sm:grid-cols-4">
                 {KPIS.map((k) => <LoadingStat key={k.id} />)}
               </div>
             </CardB>
           )}
           {rows !== null && rows.length > 0 && (
             <CardB className="mb-4 p-2 iphone:mb-1 iphone:bg-transparent iphone:p-0! sm:p-3">
-              <div className="tuiles grid grid-cols-2 gap-1 sm:grid-cols-4">
+              <div className="tuiles quatre grid grid-cols-2 gap-1 iphone:grid-cols-4 sm:grid-cols-4">
                 {KPIS.map((k) => (
                   <BigStat
                     key={k.id}

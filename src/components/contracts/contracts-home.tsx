@@ -15,6 +15,8 @@ import { toast } from "@/components/ui/toast";
 import { AddMenuButton, Picker } from "@/components/ui/form";
 import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
 import { PageHeaderRow } from "@/components/ui/page-header";
+import { ACoteDesOnglets } from "@/components/ui/folder-tabs";
+import { useIsPhone } from "@/lib/iosUi";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { MotionTabs, MotionTabsList, MotionTabsTrigger } from "@/components/ui/motion-tabs";
 import { PhoneDropdown } from "@/components/ui/phone-dropdown";
@@ -62,7 +64,7 @@ const primaryBtn =
 
 /** Colonnes de la liste, communes à l'en-tête et aux lignes : tout tombe au même endroit. */
 const LINE_COLS =
-  "grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,2.2fr)_88px_minmax(0,1fr)_minmax(0,1.4fr)_140px] md:items-center md:gap-4";
+  "grid grid-cols-1 gap-3 iphone:gap-1.5 md:grid-cols-[minmax(0,2.2fr)_88px_minmax(0,1fr)_minmax(0,1.4fr)_140px] md:items-center md:gap-4";
 
 /** « léa martin » → « Léa Martin » (les noms sont parfois saisis en minuscules ou en capitales). */
 function nameCase(v: string): string {
@@ -204,21 +206,27 @@ export function ContractsHome({
   };
 
   const pending = counts.pending;
+  const telephone = useIsPhone();
+
+  const recherche = (
+    <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-border bg-surface px-3.5 iphone:h-11 transition-shadow focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 sm:w-64 sm:flex-none">
+      <Search className="h-4 w-4 shrink-0 text-faint" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher…" aria-label="Rechercher un contrat (marque, créateur, référence)" className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-faint" />
+      {q && (
+        <button type="button" onClick={() => setQ("")} aria-label="Effacer la recherche" className="grid h-5 w-5 place-items-center rounded-full text-faint hover:text-foreground">
+          <X className="h-3.5 w-3.5" />
+        </button>
+      )}
+    </label>
+  );
 
   return (
     <>
+      {telephone && <ACoteDesOnglets actif={active}>{recherche}</ACoteDesOnglets>}
       {active && (
         <PageHeaderRow>
           <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
-            <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-border bg-surface px-3.5 iphone:h-11 transition-shadow focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 sm:w-64 sm:flex-none">
-              <Search className="h-4 w-4 shrink-0 text-faint" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher…" aria-label="Rechercher un contrat (marque, créateur, référence)" className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-faint" />
-              {q && (
-                <button type="button" onClick={() => setQ("")} aria-label="Effacer la recherche" className="grid h-5 w-5 place-items-center rounded-full text-faint hover:text-foreground">
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </label>
+            {!telephone && recherche}
             <AddMenuButton
               label="Nouveau contrat"
               items={CT_TYPES.map((t) => ({ key: t, label: TYPE_META[t].label, hint: TYPE_META[t].hint, icon: FileText, onClick: () => onNew(t) }))}
@@ -280,10 +288,10 @@ export function ContractsHome({
       </div>
 
       {/* ── Tes contrats ── */}
-      <section className="-mt-4 md:mt-8">
+      <section className="-mt-4 iphone:mt-0 md:mt-8">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <h2 className="text-[16px] font-medium text-foreground">Tes contrats</h2>
-          <span className="text-[12.5px] tabular-nums text-muted-foreground">{visible.length}</span>
+          <span className="text-[12.5px] tabular-nums text-muted-foreground iphone:hidden">{visible.length}</span>
           <div className="ml-auto flex items-center gap-2">
             {/* Téléphone : le statut à côté des filtres, sur la même ligne que le titre. */}
             <PhoneDropdown
@@ -298,7 +306,7 @@ export function ContractsHome({
                 dot: t === "pending" && pending > 0 ? "bg-wait" : undefined,
               }))}
             />
-            <button type="button" onClick={() => setFilterOpen((o) => !o)} aria-expanded={filterOpen} className={cn(outlineBtn, "h-8 px-3", activeFilters > 0 && "border-foreground")}>
+            <button type="button" onClick={() => setFilterOpen((o) => !o)} aria-expanded={filterOpen} className={cn(outlineBtn, "h-8 px-3 iphone:h-11 iphone:px-4 iphone:text-[15px]!", activeFilters > 0 && "border-foreground")}>
               <ListFilter className="h-3.5 w-3.5" /> Filtres
               {activeFilters > 0 && <span className="text-[12px] tabular-nums text-muted-foreground">{activeFilters}</span>}
             </button>
@@ -430,15 +438,15 @@ function ContractLine({
 }) {
   const main =
     row.status === "pending" ? (
-      <button type="button" onClick={onRelance} className={outlineBtn}>
+      <button type="button" onClick={onRelance} className={cn(outlineBtn, "iphone:h-9! iphone:min-h-9!")}>
         <Send className="h-3.5 w-3.5 max-md:hidden" /> Relancer
       </button>
     ) : row.status === "changes" ? (
-      <button type="button" onClick={onEdit} className={outlineBtn}>
+      <button type="button" onClick={onEdit} className={cn(outlineBtn, "iphone:h-9! iphone:min-h-9!")}>
         <PenLine className="h-3.5 w-3.5 max-md:hidden" /> Modifier
       </button>
     ) : (
-      <button type="button" onClick={onView} className={outlineBtn}>
+      <button type="button" onClick={onView} className={cn(outlineBtn, "iphone:hidden")}>
         <Eye className="h-3.5 w-3.5 max-md:hidden" /> Voir
       </button>
     );

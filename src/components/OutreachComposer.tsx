@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Spin } from "@/components/ui/loader";
-import { Copy, ExternalLink, Mail, Send, X } from "@/components/icons";
+import { Copy, Mail, Send, X } from "@/components/icons";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { PlatformIcon } from "@/components/ui/platform-icon";
@@ -126,7 +126,7 @@ export function OutreachComposer({ title, to: toInit, subject: subjectInit, body
                 </button>
               )}
               <button type="button" onClick={() => void openDm()} className="flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-2 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
-                <ExternalLink className="h-3.5 w-3.5" /> Copier et ouvrir Instagram
+                <PlatformIcon platform="instagram" className="h-4 w-4" /> Copier et ouvrir Instagram
               </button>
             </div>
           </div>

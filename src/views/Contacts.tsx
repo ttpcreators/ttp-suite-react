@@ -2,7 +2,7 @@ import { TtpPlanning } from "@/components/icons/ttp-icons";
 import { carreAction } from "@/components/ui/carre-action";
 import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { contexte, programmer } from "@/lib/programmer";
-import { InstagramGlyph, WhatsAppGlyph } from "@/components/ui/canal-icons";
+import { GmailIcon, InstagramGlyph, WhatsAppGlyph } from "@/components/ui/canal-icons";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { supabase } from "@/lib/supabase";
@@ -252,19 +252,6 @@ type Att = { filename: string; mimeType: string; contentBase64: string; size: nu
 const MAX_ATT = 8 * 1024 * 1024; // 8 Mo au total
 function fmtSize(b: number): string {
   return b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} Mo` : `${Math.max(1, Math.round(b / 1024))} Ko`;
-}
-
-/** Logo Gmail officiel (multicolore). */
-function GmailLogo({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 256 193" className={className} aria-hidden="true">
-      <path fill="#4285F4" d="M58.182 192.05V93.14L27.507 65.077 0 49.504v125.091c0 9.658 7.825 17.455 17.455 17.455z" />
-      <path fill="#34A853" d="M197.818 192.05h40.727c9.659 0 17.455-7.826 17.455-17.455V49.505l-31.156 17.837-27.026 25.798z" />
-      <path fill="#EA4335" d="M58.182 93.14l-4.174-38.647 4.174-36.989L128 69.868l69.818-52.364 4.669 34.992-4.669 40.644L128 145.504z" />
-      <path fill="#FBBC04" d="M197.818 17.504V93.14L256 49.504V26.231c0-21.585-24.64-33.89-41.89-20.945z" />
-      <path fill="#C5221F" d="M0 49.504l26.759 20.07L58.182 93.14V17.504L41.89 5.286C24.61-7.66 0 4.646 0 26.231z" />
-    </svg>
-  );
 }
 
 // Liste FERMÉE (supabase/functions/_shared/contactTags.ts, partagée avec l'outil Claude) :
@@ -1442,7 +1429,12 @@ export function Contacts() {
               ) : (
                 <div className="truncate text-[14px] font-semibold text-foreground" title={title}>{title}</div>
               )}
-              {sub && <div className="mt-0.5 truncate text-[12px] text-muted-foreground"><span className="md:hidden">{sub.split(" · ")[0]}</span><span className="max-md:hidden">{sub}</span></div>}
+              {(sub || row.tag) && (
+                <div className={cn("mt-0.5 truncate text-[12px] text-muted-foreground", !sub && "md:hidden")}>
+                  <span className="md:hidden">{[sub?.split(" · ")[0], row.tag].filter(Boolean).join(" · ")}</span>
+                  <span className="max-md:hidden">{sub}</span>
+                </div>
+              )}
               {fav && tagFilter === FAV_FILTER && (
                 <div className="mt-0.5 truncate text-[12px] text-foreground" title={fav.remarques.map((n) => `${n.qui} : ${n.note}`).join("\n") || undefined}>
                   <span className="font-medium">{listeNoms(fav.qui)}</span>
@@ -1450,8 +1442,8 @@ export function Contacts() {
                 </div>
               )}
               <BrandIgInline ig={row.ig} className="mt-0.5 block truncate text-[11px] text-faint" />
-              {/* Colonne étroite : dernier échange et catégorie passent sous le nom */}
-              <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] @2xl:hidden">
+              {/* Colonne étroite : dernier échange et catégorie passent sous le nom. App iPhone : deux lignes, l'échange à droite. */}
+              <div className="mt-1 flex iphone:hidden min-w-0 items-center gap-1.5 text-[12px] @2xl:hidden">
                 <span className="min-w-0 truncate @lg:hidden">{last}</span>
                 {row.tag && <span className="max-w-[45%] shrink-0 truncate rounded-full bg-field px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{row.tag}</span>}
                 {origineLabel(row.origine) && (
@@ -1473,7 +1465,7 @@ export function Contacts() {
             )}
 
             {/* Dernier échange */}
-            <div className="hidden w-14 shrink-0 whitespace-nowrap text-right text-[12px] @lg:block">{last}</div>
+            <div className="hidden w-14 shrink-0 whitespace-nowrap text-right text-[12px] iphone:block iphone:w-auto iphone:text-[13px] @lg:block">{last}</div>
 
             {/* Catégorie */}
             {row.tag && (
@@ -2151,7 +2143,7 @@ export function Contacts() {
                 aria-pressed={tagFilter === FAV_FILTER}
                 onClick={() => setTagFilter(tagFilter === FAV_FILTER ? ALL_TAGS : FAV_FILTER)}
                 className={cn(
-                  "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors",
+                  "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors iphone:text-[15px]! iphone:font-normal",
                   tagFilter === FAV_FILTER ? "bg-primary text-primary-foreground" : "bg-surface text-foreground hover:bg-rowhover",
                 )}
               >
@@ -2489,7 +2481,7 @@ export function Contacts() {
                   size="sm"
                   label="Envoyer via"
                   items={[
-                    { value: "gmail", label: "Gmail", icon: <GmailLogo className="h-3.5 w-3.5" /> },
+                    { value: "gmail", label: "Gmail", icon: <GmailIcon className="h-3.5 w-3.5" /> },
                     {
                       value: "resend",
                       label: "Envoi automatique TTP",

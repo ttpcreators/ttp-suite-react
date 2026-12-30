@@ -1,108 +1,198 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronLeft, ChevronRight, Download } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
-import { cn, titleCase } from "@/lib/utils";
+import { cn, initials, titleCase } from "@/lib/utils";
 import { formatEuro } from "@/lib/money";
 import { fmtCompact } from "@/lib/timeSeries";
+import { photoDocument } from "@/lib/photoDocument";
 import { printHtml } from "@/lib/printPdf";
-import { docTitle, esc, pdfFileTitle, pdfKpis, pdfMeta, pdfSection, pdfShell, pdfTicks } from "@/lib/pdfDoc";
-import { buildMonthlyReport, currentMonth, shiftMonth, type MonthlyReport as Report, type ReportData } from "@/lib/monthlyReport";
-import { useLang, useT, type Lang, type Vars } from "@/lib/i18n";
-import { LoadingRows } from "@/components/ui/loading";
-import { TONE_PILL } from "@/lib/statusTone";
+import { rapportPdf } from "@/lib/rapportPdf";
+import { buildMonthlyReport, currentMonth, monthLabel, phraseDuMois, shiftMonth, type MonthlyReport as Report, type PlatformStat, type ReportData } from "@/lib/monthlyReport";
+import { useLang, useT, type Lang } from "@/lib/i18n";
+import { AnneauLueur } from "@/components/ui/anneau-lueur";
+import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingRows } from "@/components/ui/loading";
+import { PlatformIcon } from "@/components/ui/platform-icon";
+import { StatusPill } from "@/components/ui/status-pill";
 
 /**
- * Rapport mensuel d'un créateur (espace créateur + fiche créateur côté agence) :
- * ses gains, ses collabs, l'évolution de ses chiffres et ce que l'agence lui a
- * apporté, avec export PDF. Données : fonction serveur `creator-report`.
+ * Rapport mensuel d'un créateur (espace créateur + fiche créateur côté agence) : sa part, son
+ * année, ses collabs, son audience et ce que l'agence lui a apporté. L'écran et le PDF
+ * (src/lib/rapportPdf.ts) racontent la même chose dans le même ordre. Données : fonction serveur
+ * `creator-report`. Une partie sans rien n'apparaît pas.
  */
-type T = (fr: string, vars?: Vars) => string;
 const cap = (s: string) => s.charAt(0).toLocaleUpperCase("fr") + s.slice(1);
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${fmtCompact(Math.abs(n))}`;
-const pct = (n: number | null, lang: Lang) => {
-  if (n == null) return "";
-  const sign = n > 0 ? "+" : n < 0 ? "−" : "";
-  const v = Math.abs(n).toFixed(1);
-  return lang === "en" ? `${sign}${v}%` : `${sign}${v.replace(".", ",")} %`;
-};
+const CARTE = "rounded-[24px] bg-surface p-4 md:border md:border-border md:p-5 md:shadow-card";
 
-function collabLines(r: Report, t: T): string[] {
-  return [
-    ...r.newCollabs.map((c) => t("Nouvelle collab : {brand}", { brand: c.brand }) + (c.cachet ? ` (${c.cachet})` : "")),
-    ...r.published.map((c) => t("Publiée : {brand}", { brand: c.brand }) + (c.deliverables ? ` · ${c.deliverables}` : "")),
-  ];
-}
-function statLines(r: Report, t: T, lang: Lang): string[] {
-  return [
-    ...r.stats.map((s) => t("{platform} : {start} → {end} abonnés", { platform: s.label, start: fmtCompact(s.start), end: fmtCompact(s.end) }) + ` (${signed(s.delta)}${s.pct != null ? `, ${pct(s.pct, lang)}` : ""})`),
-    ...(r.reach ? [t("Instagram, 28 derniers jours : {n} personnes touchées", { n: fmtCompact(r.reach.reach) }) + (r.reach.views ? t(", {n} vues", { n: fmtCompact(r.reach.views) }) : "")] : []),
-    ...(r.engagement ? [t("Taux d'engagement {platform} : {er}", { platform: r.engagement.label, er: r.engagement.er }) + (r.engagement.prev ? t(" (le mois d'avant : {er})", { er: r.engagement.prev }) : "")] : []),
-  ];
-}
-
-/** PDF du rapport (même identité que le brief et le bilan). */
-function monthlyReportPdf(r: Report, name: string, t: T, lang: Lang): string {
-  const e = r.earnings;
-  const collabs = collabLines(r, t);
-  const stats = statLines(r, t, lang);
-  const money =
-    `<div class="money"><span><span class="k">${esc(t("Facturé"))}</span><b>${esc(formatEuro(e.billed))}</b></span>` +
-    `<span class="arrow">→</span><span><span class="k">${esc(t("Ta part"))}</span><b>${esc(formatEuro(e.share))}</b></span>` +
-    `<span class="roi"><span class="k">${esc(t("Depuis janvier"))}</span><b>${esc(formatEuro(e.yearShare))}</b></span></div>`;
-  const body =
-    money +
-    pdfMeta([
-      [t("Commission agence"), e.billed ? (lang === "en" ? `${e.rate}%` : `${e.rate} %`) : ""],
-      [t("Déjà encaissé"), e.cashed ? formatEuro(e.cashed) : ""],
-      [t("En attente de paiement"), e.pending ? formatEuro(e.pending) : ""],
-      [t("Versé sur ton compte ce mois"), e.paidOut ? formatEuro(e.paidOut) : ""],
-    ]) +
-    (collabs.length || r.ongoing ? pdfSection(t("Tes collabs"), pdfKpis([
-      { l: t("Nouvelles"), v: String(r.newCollabs.length) },
-      { l: t("Publiées"), v: String(r.published.length) },
-      { l: t("En cours"), v: String(r.ongoing) },
-    ]) + (collabs.length ? `<div style="margin-top:7mm">${pdfTicks(collabs)}</div>` : "")) : "") +
-    (stats.length ? pdfSection(t("Tes chiffres"), pdfTicks(stats)) : "") +
-    (r.agency.length ? pdfSection(t("Ce que l'agence t'a apporté"), pdfTicks(r.agency)) : "");
-  return pdfShell({
-    title: pdfFileTitle(t("Rapport {month} {name}", { month: r.label, name: titleCase(name) })),
-    eyebrow: t("Rapport mensuel"),
-    heading: docTitle(cap(r.label), titleCase(name)),
-    sub: r.inProgress ? t("Mois en cours : les chiffres continuent d'arriver.") : undefined,
-    body,
-    lang,
-  });
-}
-
-/** Une partie du rapport : son titre, puis son contenu ; les parties se suivent, séparées par un filet. */
-function Block({ title, children }: { title: string; children: ReactNode }) {
+function Partie({ titre, children }: { titre: string; children: ReactNode }) {
   return (
-    <div className="py-4 first:pt-0 last:pb-0">
-      <h3 className="mb-3 text-[14px] font-medium text-foreground">{title}</h3>
+    <section className={CARTE}>
+      <h3 className="mb-2 text-[17px] font-medium tracking-[-0.01em] text-foreground">{titre}</h3>
       {children}
-    </div>
+    </section>
   );
 }
-const TUILE = "min-w-0 rounded-[12px] bg-field px-3 py-2.5";
-const TUILE_LIBELLE = "text-[12px] leading-snug text-muted-foreground";
-const TUILE_VALEUR = "text-[16px] font-medium tabular-nums tracking-tight";
-function Mini({ label, value, tone }: { label: string; value: string; tone?: "good" | "muted" }) {
+
+/** Une marque : ses initiales, son nom, le détail, et à droite son état ou son montant. */
+function Marque({ nom, detail, premiere, children }: { nom: string; detail?: string; premiere: boolean; children: ReactNode }) {
   return (
-    <div className={TUILE}>
-      <div className={cn("truncate", TUILE_LIBELLE)}>{label}</div>
-      <div className={cn("mt-0.5 truncate", TUILE_VALEUR, tone === "good" ? "text-signaltext" : tone === "muted" ? "text-muted-foreground" : "text-foreground")}>{value}</div>
+    <li className="flex items-center gap-3">
+      <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-field text-[13px] font-medium text-muted-foreground">{initials(nom)}</span>
+      <div className={cn("flex min-h-[60px] min-w-0 flex-1 items-center justify-between gap-3 py-2.5", !premiere && "border-t border-border")}>
+        <div className="min-w-0">
+          <p className="truncate text-[16px] leading-snug text-foreground">{nom}</p>
+          {detail && <p className="mt-0.5 truncate text-[13px] text-muted-foreground">{detail}</p>}
+        </div>
+        {children}
+      </div>
+    </li>
+  );
+}
+
+/**
+ * La couverture, en verre liquide sur la photo du créateur (`.verre-liquide`, index.css) : le mois et
+ * ses flèches, sa part, et l'anneau qui se referme à mesure que l'argent rentre. Un mois sans facture montre à la place ce qui s'y est passé : jamais une carte vide.
+ */
+function Couverture({ r, nom, photo, argent, mois, lang, onMois, onPdf, children }: {
+  r: Report | null; nom: string; photo?: string | null; argent: boolean; mois: string; lang: Lang;
+  onMois: (m: string) => void; onPdf: () => void; children?: ReactNode;
+}) {
+  const t = useT();
+  const [nomMois, an] = monthLabel(mois, lang).split(" ");
+  const e = r?.earnings;
+  const part = e && e.share > 0 ? e.cashed / e.share : 0;
+  const montre = !!e && argent && (e.share > 0 || e.paidOut > 0);
+  const [noir, gris] = r && !r.empty ? phraseDuMois(r, t) : ["", ""];
+  const lignes = !e ? [] : [
+    e.cashed ? { l: t("Encaissé"), v: e.cashed } : null,
+    e.pending ? { l: t("En attente"), v: e.pending } : null,
+    e.paidOut ? { l: t("Versé ce mois"), v: e.paidOut } : null,
+  ].filter((x): x is { l: string; v: number } => !!x);
+  const fleche = "grid h-11 w-11 place-items-center vitre rounded-full text-foreground transition-opacity active:opacity-60 disabled:opacity-35";
+  return (
+    <section className="verre-liquide rounded-[28px] p-4 md:p-5" style={photo ? { "--photo": `url("${photo.replace(/["\\\n]/g, encodeURIComponent)}")` } as CSSProperties : undefined}>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <CreatorAvatar name={nom} photoUrl={photo} className="vitre h-11 w-11 shrink-0 rounded-[14px] text-[14px] text-foreground!" />
+          <div className="min-w-0">
+            <p className="truncate text-[17px] font-medium leading-tight tracking-[-0.01em]">{nom}</p>
+            <p className="mt-0.5 truncate text-[13px] text-muted-foreground">{t("Rapport mensuel")}</p>
+          </div>
+        </div>
+        <button type="button" data-haptic="nav" disabled={!r || r.empty} onClick={onPdf}
+          className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-4 text-[15px] font-medium text-primary-foreground transition-opacity hover:opacity-90 active:opacity-80 disabled:opacity-40">
+          <Download className="h-4 w-4" /> PDF
+        </button>
+      </div>
+      <div className="mt-9 flex items-end justify-between gap-3">
+        <p aria-live="polite" className="min-w-0 text-[46px] font-medium leading-[0.96] tracking-[-0.045em] @sm:text-[54px]">{cap(nomMois)}<span className="block text-muted-foreground">{an}</span></p>
+        <div className="flex shrink-0 gap-2">
+          <button type="button" data-haptic="nav" aria-label={t("Mois précédent")} onClick={() => onMois(shiftMonth(mois, -1))} className={fleche}><ChevronLeft className="h-4 w-4" /></button>
+          <button type="button" data-haptic="nav" aria-label={t("Mois suivant")} disabled={mois >= currentMonth()} onClick={() => onMois(shiftMonth(mois, 1))} className={fleche}><ChevronRight className="h-4 w-4" /></button>
+        </div>
+      </div>
+      {montre && (
+        <>
+          <div className="vitre mt-6 flex items-center justify-between gap-4 rounded-[22px] p-4">
+            <div className="min-w-0">
+              <p className="text-[13px] text-muted-foreground">{t("Ta part, après commission")}</p>
+              <p className="mt-1.5 truncate text-[40px] font-medium leading-none tracking-[-0.04em] tabular-nums">{formatEuro(e.share)}</p>
+              {e.billed > 0 && <p className="mt-2 text-[13px] leading-snug text-muted-foreground">{t("sur {amount} facturés · commission {rate} %", { amount: formatEuro(e.billed), rate: e.rate })}</p>}
+            </div>
+            {e.share > 0 && (
+              <AnneauLueur ton={part >= 1 ? "ok" : "encours"} etat={part >= 1 ? "ferme" : part} taille={80} trait={3.4}>
+                {part >= 1 ? <Check className="h-7 w-7 text-foreground" /> : <span className="text-[17px] font-medium tabular-nums leading-none text-foreground">{Math.round(part * 100)} %</span>}
+              </AnneauLueur>
+            )}
+          </div>
+          {lignes.length > 0 && (
+            <dl className="mt-2 flex gap-2">
+              {lignes.map((x) => (
+                <div key={x.l} className="min-w-0 flex-1 vitre rounded-[18px] px-3 py-2.5">
+                  <dt className="truncate text-[12px] text-muted-foreground">{x.l}</dt>
+                  <dd className="mt-0.5 truncate text-[17px] font-medium tabular-nums tracking-[-0.02em]">{formatEuro(x.v)}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </>
+      )}
+      {noir && <p className={cn("text-balance px-1 font-medium", montre ? "mb-1 mt-4 text-[17px] leading-snug tracking-[-0.01em]" : "mb-1 mt-7 text-[24px] leading-[1.18] tracking-[-0.025em]")}>{noir}{gris && <span className="text-muted-foreground"> {gris}</span>}</p>}
+      {children}
+    </section>
+  );
+}
+
+/** L'année en douze barres : on touche un mois pour l'ouvrir. */
+function Annee({ r, lang, onMois }: { r: Report; lang: Lang; onMois: (m: string) => void }) {
+  const t = useT();
+  const max = Math.max(1, ...r.annee.map((x) => x.share));
+  const loc = lang === "en" ? "en-GB" : "fr-FR";
+  return (
+    <section className={CARTE}>
+      <p className="text-[13px] text-muted-foreground">{t("Depuis janvier")}</p>
+      <p className="mt-1.5 text-[34px] font-medium leading-none tracking-[-0.035em] tabular-nums text-foreground">{formatEuro(r.earnings.yearShare)}</p>
+      <div className="mt-5 flex h-[132px] items-stretch gap-1.5">
+        {r.annee.map((x) => {
+          const ici = x.month === r.month;
+          const futur = x.month > currentMonth();
+          return (
+            <button
+              key={x.month}
+              type="button"
+              disabled={futur}
+              data-haptic="nav"
+              aria-current={ici || undefined}
+              aria-label={`${cap(monthLabel(x.month, lang))}, ${formatEuro(x.share)}`}
+              onClick={() => onMois(x.month)}
+              className="group flex min-w-0 flex-1 flex-col justify-end gap-2 text-center"
+            >
+              <span aria-hidden className={cn("block w-full rounded-[7px] transition-[height,background-color] duration-300", ici ? "bg-primary" : x.share ? "bg-primary/25 group-hover:bg-primary/40" : "bg-field")} style={{ height: x.share ? `${Math.max(8, (x.share / max) * 100)}px` : "6px" }} />
+              <span aria-hidden className={cn("text-[12px] leading-none", ici ? "font-medium text-foreground" : "text-muted-foreground")}>{new Date(`${x.month}-15T12:00:00`).toLocaleDateString(loc, { month: "narrow" })}</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function Trace({ points }: { points: PlatformStat["points"] }) {
+  if (points.length < 2) return null;
+  const v = points.map((p) => p.f);
+  const bas = Math.min(...v);
+  const ecart = Math.max(...v) - bas || 1;
+  const xy = v.map((f, i) => [(i / (v.length - 1)) * 300, 6 + (1 - (f - bas) / ecart) * 58] as const);
+  const d = xy.map(([x, y], i) => (i ? `C${(xy[i - 1][0] + x) / 2} ${xy[i - 1][1]} ${(xy[i - 1][0] + x) / 2} ${y} ${x} ${y}` : `M${x} ${y}`)).join("");
+  return (
+    <svg viewBox="0 0 300 76" preserveAspectRatio="none" aria-hidden className="mt-3 block h-[68px] w-full overflow-visible text-primary">
+      <path d={`${d}L300 76L0 76Z`} fill="currentColor" opacity={0.12} />
+      <path d={d} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+function Chiffre({ label, valeur, note }: { label: string; valeur: string; note?: string }) {
+  return (
+    <div className={cn(CARTE, "min-w-0")}>
+      <p className="truncate text-[13px] text-muted-foreground">{label}</p>
+      <p className="mt-1.5 truncate text-[26px] font-medium leading-none tracking-[-0.03em] tabular-nums text-foreground">{valeur}</p>
+      {note && <p className="mt-1.5 truncate text-[13px] text-muted-foreground">{note}</p>}
     </div>
   );
 }
 
-export function MonthlyReport({ name, agencyView = false }: { name: string; agencyView?: boolean }) {
+export function MonthlyReport({ name, photo = null, agencyView = false }: { name: string; photo?: string | null; agencyView?: boolean }) {
   const t = useT();
   const lang = useLang();
   const [month, setMonth] = useState(() => currentMonth());
   const [data, setData] = useState<ReportData | null>(null);
   const [err, setErr] = useState(false);
   const [retry, setRetry] = useState(0);
+  // La photo de la couverture, préparée d'avance : le PDF s'ouvre dans le geste.
+  const [image, setImage] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -121,133 +211,92 @@ export function MonthlyReport({ name, agencyView = false }: { name: string; agen
     };
   }, [name, retry]);
 
+  useEffect(() => {
+    let alive = true;
+    void photoDocument(photo, 1240, 862).then((x) => alive && setImage(x));
+    return () => {
+      alive = false;
+    };
+  }, [photo]);
+
   const r = useMemo(() => (data ? buildMonthlyReport(data, month, new Date(), lang) : null), [data, month, lang]);
-  const isNow = month === currentMonth();
-  const e = r?.earnings;
+  const argent = data?.money !== false;
+  const nom = titleCase(data?.creator.name || name);
 
   return (
-    <section className="@container rounded-[20px] border border-border bg-surface p-4 shadow-card md:p-5">
-      {/* Écran large : le titre et le choix du mois sur une ligne, la précision dessous. Téléphone :
-          le titre, la précision, puis le choix du mois (d'où les `order`). */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        {/* Côté créateur, le titre de la page suffit : on garde seulement le choix du mois. */}
-        {agencyView && <h2 className="order-1 text-[17px] font-medium leading-tight text-foreground">{t("Rapport du mois")}</h2>}
-        {agencyView && <div className="order-2 w-full text-[12px] text-muted-foreground sm:order-3">{t("Ce que {name} voit dans son espace", { name: titleCase(name) })}</div>}
-        <div className="order-3 flex w-full items-center gap-1.5 sm:order-2 sm:w-auto">
-          <button type="button" aria-label={t("Mois précédent")} onClick={() => setMonth((m) => shiftMonth(m, -1))}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] border border-input text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-md:h-10 max-md:w-10">
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <span className="flex-1 whitespace-nowrap text-center text-[13px] font-medium text-foreground sm:min-w-[118px] sm:flex-none">{cap(r?.label ?? new Date(`${month}-15T12:00:00`).toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR", { month: "long", year: "numeric" }))}{isNow && <span className="ml-1 font-normal text-muted-foreground max-md:hidden">{t("(en cours)")}</span>}</span>
-          <button type="button" aria-label={t("Mois suivant")} disabled={isNow} onClick={() => setMonth((m) => shiftMonth(m, 1))}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] border border-input text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-30 max-md:h-10 max-md:w-10">
-            <ChevronRight className="h-4 w-4" />
-          </button>
-          <button type="button" disabled={!r || r.empty} onClick={() => r && printHtml(monthlyReportPdf(r, data?.creator.name || name, t, lang))}
-            className="ml-1 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[12px] bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40 max-md:h-11 max-md:text-[14px]">
-            <Download className="h-3.5 w-3.5" /> PDF
-          </button>
+    <section className={cn("@container flex flex-col gap-3", !agencyView && "md:pt-4")}>
+      {/* Côté créateur, le titre de la page suffit ; dans la feuille du téléphone, celui de la feuille. */}
+      {agencyView && (
+        <div className="max-md:hidden">
+          <h2 className="text-[17px] font-medium leading-tight text-foreground">{t("Rapport du mois")}</h2>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">{t("Ce que {name} voit dans son espace", { name: titleCase(name) })}</p>
         </div>
-      </div>
-
+      )}
+      <Couverture r={r} nom={nom} photo={photo} argent={argent} mois={month} lang={lang} onMois={setMonth}
+        onPdf={() => r && printHtml(rapportPdf(r, nom, t, lang, { argent, photo: image }))}>
+        {r?.empty && <p className="mb-1 mt-7 px-1 text-[17px] text-muted-foreground">{t("Rien d'enregistré pour {month}.", { month: r.label })}</p>}
+      </Couverture>
       {err ? (
-        <EmptyState bare title={t("Le rapport n'a pas pu être chargé")} action={{ label: t("Réessayer"), onClick: () => setRetry((n) => n + 1) }} />
-      ) : !r || !e ? (
-        <LoadingRows label={t("Chargement du rapport")} />
-      ) : r.empty ? (
-        <EmptyState bare title={t("Rien d'enregistré pour {month}.", { month: r.label })} />
-      ) : (
-        <div className="divide-y divide-border">
-          {data?.money !== false && <Block title={t("Gains")}>
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <div className="text-[12px] text-muted-foreground">{t("Ta part, après commission")}</div>
-                <div className="mt-0.5 text-[28px] font-medium leading-tight tabular-nums tracking-title text-foreground">{formatEuro(e.share)}</div>
-                <div className="mt-0.5 text-[12px] text-muted-foreground">{e.billed ? t("sur {amount} facturés · commission {rate} %", { amount: formatEuro(e.billed), rate: e.rate }) : t("aucune facture émise ce mois-ci")}</div>
-              </div>
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 @xl:grid-cols-4">
-              <Mini label={t("Encaissé")} value={formatEuro(e.cashed)} tone={e.cashed ? "good" : "muted"} />
-              <Mini label={t("En attente")} value={formatEuro(e.pending)} tone={e.pending ? undefined : "muted"} />
-              <Mini label={t("Versé ce mois")} value={formatEuro(e.paidOut)} tone={e.paidOut ? "good" : "muted"} />
-              <Mini label={t("Depuis janvier")} value={formatEuro(e.yearShare)} />
-            </div>
-            {r.invoices.length > 0 && (
-              <ul className="mt-3 divide-y divide-border">
+        <div className={CARTE}><EmptyState bare title={t("Le rapport n'a pas pu être chargé")} action={{ label: t("Réessayer"), onClick: () => setRetry((n) => n + 1) }} /></div>
+      ) : !r ? (
+        <div className={CARTE}><LoadingRows label={t("Chargement du rapport")} /></div>
+      ) : r.empty ? null : (
+        /* Deux colonnes qui se remplissent l'une après l'autre : pas de trou sous une carte courte. */
+        <div className="flex flex-col gap-3 @2xl:block @2xl:columns-2 @2xl:gap-3 @2xl:*:mb-3 @2xl:*:break-inside-avoid">
+          {argent && r.annee.filter((x) => x.share > 0).length > 1 && <Annee r={r} lang={lang} onMois={setMonth} />}
+          {argent && r.invoices.length > 0 && (
+            <Partie titre={t("Tes factures")}>
+              <ul className="-mb-2">
                 {r.invoices.map((i, k) => (
-                  <li key={k} className="flex items-center justify-between gap-3 py-2.5 text-[13px]">
-                    <span className="min-w-0 truncate text-foreground">{i.party || i.ref}</span>
-                    <span className="flex shrink-0 items-center gap-2">
-                      <span className={cn("rounded-full px-2 py-0.5 text-[12px] font-medium", i.status === "payee" ? TONE_PILL.ok : TONE_PILL.wait)}>
-                        {i.status === "payee" ? t("Payée") : t("En attente")}
-                      </span>
-                      <span className="tabular-nums font-medium text-foreground">{formatEuro(i.share)}</span>
-                    </span>
-                  </li>
+                  <Marque key={k} nom={i.party || i.ref} detail={formatEuro(i.share)} premiere={!k}>
+                    <StatusPill tone={i.status === "payee" ? "ok" : "wait"}>{i.status === "payee" ? t("Payée") : t("En attente")}</StatusPill>
+                  </Marque>
                 ))}
               </ul>
-            )}
-          </Block>}
-
-          <Block title={t("Collabs")}>
-            <div className="grid grid-cols-3 gap-2">
-              <Mini label={t("Nouvelles")} value={String(r.newCollabs.length)} tone={r.newCollabs.length ? undefined : "muted"} />
-              <Mini label={t("Publiées")} value={String(r.published.length)} tone={r.published.length ? undefined : "muted"} />
-              <Mini label={t("En cours")} value={String(r.ongoing)} tone={r.ongoing ? undefined : "muted"} />
-            </div>
-            {collabLines(r, t).length > 0 && (
-              <ul className="mt-3 space-y-1.5">
-                {collabLines(r, t).map((l, k) => <li key={k} className="text-[13px] leading-snug text-muted-foreground">{l}</li>)}
-              </ul>
-            )}
-          </Block>
-
-          {(r.stats.length > 0 || r.reach || r.engagement) && (
-            <Block title={t("Chiffres")}>
-              <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
-                {r.stats.map((s) => (
-                  <div key={s.label} className={TUILE}>
-                    <div className={TUILE_LIBELLE}>{t("Abonnés {platform}", { platform: s.label })}</div>
-                    <div className="mt-0.5 flex items-baseline gap-2">
-                      <span className={cn(TUILE_VALEUR, "text-foreground")}>{fmtCompact(s.end)}</span>
-                      <span className={cn("text-[12px] font-medium tabular-nums", s.delta > 0 ? "text-signaltext" : s.delta < 0 ? "text-amber" : "text-muted-foreground")}>
-                        {signed(s.delta)}{s.pct != null && ` (${pct(s.pct, lang)})`}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-                {r.reach && (
-                  <div className={TUILE}>
-                    <div className={TUILE_LIBELLE}>{t("Instagram, 28 derniers jours")}</div>
-                    <div className={cn("mt-0.5 text-foreground", TUILE_VALEUR)}>
-                      {fmtCompact(r.reach.reach)} <span className="text-[12px] font-normal tracking-normal text-muted-foreground">{t("personnes touchées")}</span>
-                    </div>
-                  </div>
-                )}
-                {r.engagement && (
-                  <div className={TUILE}>
-                    <div className={TUILE_LIBELLE}>{t("Engagement {platform}", { platform: r.engagement.label })}</div>
-                    <div className="mt-0.5 flex items-baseline gap-2">
-                      <span className={cn(TUILE_VALEUR, "text-foreground")}>{r.engagement.er}</span>
-                      {r.engagement.prev && <span className="text-[12px] text-muted-foreground">{t("avant : {er}", { er: r.engagement.prev })}</span>}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </Block>
+            </Partie>
           )}
-
-          {r.agency.length > 0 && (
-            <Block title={t("Ce que l'agence t'a apporté")}>
-              <ul className="space-y-1.5">
-                {r.agency.map((a, k) => (
-                  <li key={k} className="flex items-start gap-2 text-[13px] leading-snug text-foreground">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-signaltext" aria-hidden />
-                    <span className="flex-1">{a}</span>
+          {r.marques.length > 0 && (
+            <Partie titre={t("Tes collabs")}>
+              <ul className="-mb-2">
+                {r.marques.map((m, k) => (
+                  <Marque key={k} nom={m.brand} detail={m.detail} premiere={!k}>
+                    <StatusPill tone={m.publiee ? "ok" : "progress"}>{m.publiee ? t("Publiée") : t("Signée")}</StatusPill>
+                  </Marque>
+                ))}
+              </ul>
+            </Partie>
+          )}
+          {r.stats.map((s) => (
+            <section key={s.label} className={CARTE}>
+              <p className="flex items-center gap-2 text-[13px] text-muted-foreground"><PlatformIcon platform={s.label} className="h-[18px] w-[18px]" />{t("Abonnés {platform}", { platform: s.label })}</p>
+              <p className="mt-2 flex items-baseline gap-2.5">
+                <span className="text-[34px] font-medium leading-none tracking-[-0.035em] tabular-nums text-foreground">{fmtCompact(s.end)}</span>
+                {s.delta !== 0 && <span className={cn("text-[15px] font-medium tabular-nums", s.delta > 0 ? "text-ok" : "text-muted-foreground")}>{signed(s.delta)}</span>}
+              </p>
+              <Trace points={s.points} />
+            </section>
+          ))}
+          {(r.reach || r.engagement) && (
+            <div className="grid grid-cols-2 gap-3 [&>*:last-child:nth-child(odd)]:col-span-2">
+              {!!r.reach?.reach && <Chiffre label={t("Personnes touchées")} valeur={fmtCompact(r.reach.reach)} note={t("28 derniers jours")} />}
+              {!!r.reach?.views && <Chiffre label={t("Vues")} valeur={fmtCompact(r.reach.views)} note={t("28 derniers jours")} />}
+              {r.engagement && <Chiffre label={t("Engagement {platform}", { platform: r.engagement.label })} valeur={r.engagement.er} note={r.engagement.prev ? t("avant : {er}", { er: r.engagement.prev }) : undefined} />}
+            </div>
+          )}
+          {r.apports.length > 0 && (
+            <Partie titre={t("Ce qu'on a fait pour toi")}>
+              <ul className="flex flex-col gap-4 pt-1.5">
+                {r.apports.map((a) => (
+                  <li key={a.titre} className="flex items-start gap-3">
+                    <span aria-hidden className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-foreground text-background"><Check className="h-3.5 w-3.5" /></span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[16px] leading-6 text-foreground">{a.titre}</p>
+                      {a.texte && <p className="mt-0.5 text-pretty text-[14px] leading-snug text-muted-foreground">{a.texte}</p>}
+                    </div>
                   </li>
                 ))}
               </ul>
-            </Block>
+            </Partie>
           )}
         </div>
       )}

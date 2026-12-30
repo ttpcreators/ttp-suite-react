@@ -502,7 +502,7 @@ export function Acces() {
       {section === "comptes" && (
       <>
       <PageHeaderRow>
-        <div className="text-sm text-muted-foreground">
+        <div className="text-sm text-muted-foreground iphone:hidden">
           {loading ? <LoadingBar className="inline-block h-3 w-24 align-middle" /> : `${rows.length} accès`}
         </div>
         <AddButton label="Accès" onClick={() => setFormOpen(true)} />

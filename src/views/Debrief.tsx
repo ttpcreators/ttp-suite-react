@@ -805,7 +805,7 @@ export function Debrief() {
     <div className="space-y-4">
       {/* En-tête : résumé + action */}
       <PageHeaderRow>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground iphone:hidden">
           {loading ? (
             <LoadingBar className="w-24" />
           ) : (

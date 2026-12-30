@@ -272,7 +272,7 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
       {/* En-tête */}
       <PageHeaderRow>
         <div className="flex w-full items-center justify-between gap-3 sm:w-auto">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground iphone:hidden">
           {loading ? (
             <LoadingBar className="w-24" />
           ) : (
@@ -318,7 +318,7 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
         const c = giftCounts(shown);
         return (
           <StatsBento phoneStrip
-            primary={{ eyebrow: "Cadeaux reçus", value: String(c.total), caption: period ? "sur la période choisie." : "au total." }}
+            primary={{ eyebrow: "Cadeaux reçus", value: String(c.total), caption: period ? "sur la période choisie." : "depuis le début." }}
             bars={{ label: "Contenus attendus", value: String(c.expected), series: GIFT_STATUS.map((st) => shown.filter((g) => (g.status ?? "recu") === st.value).length) }}
             small={{ value: String(c.waiting), label: "Contenus en attente" }}
             accent={{ value: String(c.published), label: "Contenus publiés", icon: ShieldCheck }}

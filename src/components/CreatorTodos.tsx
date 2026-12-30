@@ -810,13 +810,13 @@ export function CreatorTodos(p: Props) {
     <div>
       {/* Téléphone : où il en est, en un coup d'œil, avec les filtres au bout (le bouton seul faisait vide). */}
       {iosPhone && rows.length > 0 && (
-        <section className="flex items-center gap-3.5 rounded-[26px] bg-tuile-noire p-4 text-white">
+        <section className="flex items-center gap-3.5 verre-liquide rounded-[26px] p-4">
           <AnneauLueur ton={point.reste ? "encours" : "ok"} etat={point.reste ? point.part : "ferme"} taille={60} trait={3.6}>
-            {point.reste ? <span className="text-[15px] font-medium tabular-nums leading-none text-white">{point.faites}/{point.reste + point.faites}</span> : <Check className="h-6 w-6 text-white" />}
+            {point.reste ? <span className="text-[15px] font-medium tabular-nums leading-none text-foreground">{point.faites}/{point.reste + point.faites}</span> : <Check className="h-6 w-6 text-foreground" />}
           </AnneauLueur>
           <div className="min-w-0 flex-1">
             <p className="text-[20px] font-medium leading-tight tracking-[-0.01em]">{point.reste ? t("{n} à faire", { n: point.reste }) : t("Tout est fait")}</p>
-            <p className="mt-1 text-pretty text-[13px] leading-snug text-white/70">
+            <p className="mt-1 text-pretty text-[13px] leading-snug text-muted-foreground">
               {[
                 point.retard ? t("{n} en retard", { n: point.retard }) : null,
                 point.aujourdhui ? t("{n} pour aujourd'hui", { n: point.aujourdhui }) : null,

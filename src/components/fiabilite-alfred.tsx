@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { lireConnexionsClaude } from "@/lib/connexionsClaudeDb";
+import { secondAgent } from "../../supabase/functions/_shared/connexionsClaude.ts";
 import { TONE_PILL } from "@/lib/statusTone";
 import { cn } from "@/lib/utils";
 import { semaine, type Appel, type Semaine } from "../../supabase/functions/_shared/qualiteAgent.ts";
@@ -26,7 +27,7 @@ export function FiabiliteAlfred() {
     (async () => {
       const lc = await lireConnexionsClaude();
       if (lc.etat !== "ok") return vivant && setE({ etat: "erreur", message: lc.etat === "sql" ? "Mise à jour de la base en attente." : lc.message });
-      const ids = lc.liste.filter((c) => c.agent && !c.coupeeLe).map((c) => c.id);
+      const ids = lc.liste.filter((c) => c.agent && !c.coupeeLe && !secondAgent(c)).map((c) => c.id);
       if (!ids.length) return vivant && setE({ etat: "vide" });
       const maintenant = Date.now();
       const d14 = new Date(maintenant - 14 * 86400000).toISOString();

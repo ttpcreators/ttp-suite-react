@@ -357,7 +357,7 @@ export function Collabs() {
       <div className="mt-2 rounded-xl bg-panel px-3 py-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-            <PlatformIcon platform="instagram" className="h-3 w-3" /> Publications repérées
+            <PlatformIcon platform="instagram" className="h-3.5 w-3.5" /> Publications repérées
             {(expected > 0 || total > 0) && (
               <span className={cn("font-semibold", expected > 0 && total >= expected ? "text-signaltext" : "text-foreground")}>
                 · {total}{expected > 0 ? ` / ${expected}` : ""}
@@ -390,7 +390,7 @@ export function Collabs() {
             ))}
             {ttPosts.map((p) => (
               <a key={`tt${p.id}`} href={p.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg bg-surface px-2 py-1.5 text-[11px] transition-colors hover:bg-rowhover">
-                <span className="flex shrink-0 items-center gap-1 font-semibold text-foreground"><PlatformIcon platform="tiktok" className="h-3 w-3" />TikTok</span>
+                <span className="flex shrink-0 items-center gap-1 font-semibold text-foreground"><PlatformIcon platform="tiktok" className="h-3.5 w-3.5" />TikTok</span>
                 <span className="shrink-0 text-faint">{fmtDayAny(p.at)}</span>
                 <span className="ml-auto flex shrink-0 items-center gap-2 tabular-nums text-muted-foreground">
                   {p.views != null && <span title="Vues">{fmtCompact(p.views)} vues</span>}
@@ -402,7 +402,7 @@ export function Collabs() {
             ))}
             {ytPosts.map((p) => (
               <a key={`yt${p.id}`} href={p.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg bg-surface px-2 py-1.5 text-[11px] transition-colors hover:bg-rowhover">
-                <span className="flex shrink-0 items-center gap-1 font-semibold text-foreground"><PlatformIcon platform="youtube" className="h-3 w-3" />{p.short ? "Short" : "YouTube"}</span>
+                <span className="flex shrink-0 items-center gap-1 font-semibold text-foreground"><PlatformIcon platform="youtube" className="h-3.5 w-3.5" />{p.short ? "Short" : "YouTube"}</span>
                 <span className="shrink-0 text-faint">{fmtDayAny(p.at)}</span>
                 <span className="ml-auto flex shrink-0 items-center gap-2 tabular-nums text-muted-foreground">
                   {p.views != null && <span title="Vues">{fmtCompact(p.views)} vues</span>}
@@ -1165,17 +1165,17 @@ export function Collabs() {
               {reached && <div className="mt-1 text-[10px] text-faint">Depuis le {fmtDayAny(reached)}</div>}
               {(igCollabs[row.id]?.posts?.length ?? 0) > 0 && (
                 <div className="mt-1 flex items-center gap-1 text-[10px] font-medium text-signaltext">
-                  <PlatformIcon platform="instagram" className="h-3 w-3" /> {igCollabs[row.id]?.posts?.length} publication{(igCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""} repérée{(igCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""}
+                  <PlatformIcon platform="instagram" className="h-3.5 w-3.5" /> {igCollabs[row.id]?.posts?.length} publication{(igCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""} repérée{(igCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""}
                 </div>
               )}
               {(ttCollabs[row.id]?.posts?.length ?? 0) > 0 && (
                 <div className="mt-1 flex items-center gap-1 text-[10px] font-medium text-signaltext">
-                  <PlatformIcon platform="tiktok" className="h-3 w-3" /> {ttCollabs[row.id]?.posts?.length} vidéo{(ttCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""} TikTok repérée{(ttCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""}
+                  <PlatformIcon platform="tiktok" className="h-3.5 w-3.5" /> {ttCollabs[row.id]?.posts?.length} vidéo{(ttCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""} TikTok repérée{(ttCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""}
                 </div>
               )}
               {(ytCollabs[row.id]?.posts?.length ?? 0) > 0 && (
                 <div className="mt-1 flex items-center gap-1 text-[10px] font-medium text-signaltext">
-                  <PlatformIcon platform="youtube" className="h-3 w-3" /> {ytCollabs[row.id]?.posts?.length} vidéo{(ytCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""} YouTube repérée{(ytCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""}
+                  <PlatformIcon platform="youtube" className="h-3.5 w-3.5" /> {ytCollabs[row.id]?.posts?.length} vidéo{(ytCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""} YouTube repérée{(ytCollabs[row.id]?.posts?.length ?? 0) > 1 ? "s" : ""}
                 </div>
               )}
             </div>
@@ -1573,7 +1573,7 @@ export function Collabs() {
       {(onglet === "payees" || phone) && (
         <PageHeaderRow>
           <div className="flex min-w-0 items-center gap-3">
-            <span className="text-[13px] text-muted-foreground">
+            <span className="text-[13px] text-muted-foreground iphone:hidden">
               {rows === null ? <LoadingBar className="inline-block h-3 w-36 align-middle" /> : `${actives} collab${actives > 1 ? "s" : ""} active${actives > 1 ? "s" : ""} · ${mois}`}
             </span>
             {/* Téléphone : « Collab » est dans le « + » de la barre du bas. */}

@@ -3,6 +3,7 @@ import { EMPTY } from "@/lib/dates";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Loader, Spin } from "@/components/ui/loader";
 import { AtSign, Check, ChevronLeft, Contact, Copy, EyeOff, Inbox, Mail, MessagesSquare, Plus, RefreshCw, Search, Send, Tag, X } from "@/components/icons";
+import { InstagramGlyph, InstagramIcon } from "@/components/ui/canal-icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
 import { SwipeRow } from "@/components/mobile/swipe-row";
@@ -112,7 +113,7 @@ const vus = new Set<string>();
 function Avatar({ t, size = 40 }: { t: Pick<Thread, "picture" | "name" | "username">; size?: number }) {
   const [ok, setOk] = useState(true);
   return (
-    <div className="relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-panel text-[12px] font-medium text-foreground" style={{ width: size, height: size }}>
+    <div className="relative grid shrink-0 place-items-center overflow-hidden rounded-[32%] bg-panel text-[12px] font-medium text-foreground" style={{ width: size, height: size }}>
       {initials(t.name || t.username || "?")}
       {t.picture && ok && (
         <img
@@ -173,7 +174,7 @@ function ListeEnAttente() {
       <div className="overflow-hidden rounded-[24px] bg-surface">
         {[62, 44, 70, 52, 58, 40, 66].map((w, i) => (
           <div key={i} className="flex animate-pulse items-start gap-3 px-4 py-3 motion-reduce:animate-none">
-            <span className="size-[52px] shrink-0 rounded-full bg-field" />
+            <span className="size-11 shrink-0 rounded-[32%] bg-field" />
             <span className="flex flex-1 flex-col gap-2.5 pt-1.5"><span className="h-3.5 rounded-full bg-field" style={{ width: `${w - 14}%` }} /><span className="h-3 rounded-full bg-field" style={{ width: `${w + 22}%` }} /></span>
           </div>
         ))}
@@ -464,7 +465,7 @@ export function Messages() {
                         ? { key: "voir", label: "Réafficher", icon: Inbox, tone: "gray", onClick: () => void masquer(t, false) }
                         : { key: "masquer", label: "Masquer", icon: EyeOff, tone: "gray", onClick: () => void masquer(t, true) }]}>
                         <button type="button" onClick={() => setSel(t.id)} className="flex w-full items-start gap-3 px-4 py-3 text-left">
-                          <Avatar t={t} size={52} />
+                          <Avatar t={t} size={44} />
                           <span className="flex min-w-0 flex-1 flex-col">
                             <span className="flex items-baseline gap-2">
                               <span className={cn("min-w-0 flex-1 truncate text-[16px] leading-[22px] text-foreground", attend && "font-medium")}>{display(t)}</span>
@@ -956,7 +957,7 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
 
   // Téléphone : ces actions tiennent dans « ⋯ », la conversation garde la place.
   const phoneActions: ActionItem[] = [
-    ...(t.username ? [{ key: "ig", label: "Répondre sur Instagram", icon: Send, onClick: () => void window.open(`https://ig.me/m/${encodeURIComponent(t.username ?? "")}`, "_blank", "noopener") }] : []),
+    ...(t.username ? [{ key: "ig", label: "Répondre sur Instagram", icon: InstagramGlyph, onClick: () => void window.open(`https://ig.me/m/${encodeURIComponent(t.username ?? "")}`, "_blank", "noopener") }] : []),
     contact
       ? { key: "fiche", label: `Fiche : ${contact.brand}`, icon: Contact, onClick: () => void window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "contacts" })) }
       : { key: "fiche", label: "Créer la fiche contact", icon: Contact, onClick: () => void (busy || createContact()) },
@@ -983,7 +984,7 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
           <div className="md:hidden"><ActionMenu items={phoneActions} buttonClassName="h-11 w-11 text-foreground" /></div>
           <div className="hidden md:contents">
           {t.username && (
-            <a href={`https://ig.me/m/${encodeURIComponent(t.username)}`} target="_blank" rel="noreferrer" className={BTN}><Send className="h-3 w-3" /> Répondre sur Instagram</a>
+            <a href={`https://ig.me/m/${encodeURIComponent(t.username)}`} target="_blank" rel="noreferrer" className={BTN}><InstagramIcon className="h-4 w-4" /> Répondre sur Instagram</a>
           )}
           {contact ? (
             <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "contacts" }))} className={BTN}><Check className="h-3 w-3" /> Fiche : {contact.brand}</button>

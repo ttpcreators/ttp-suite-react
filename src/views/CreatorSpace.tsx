@@ -344,17 +344,15 @@ const MENU_GROUPS: { id: string; title: string; items: Tab[] }[] = [
 ];
 
 /** Carte animée (identique à l'Aperçu agence : entrée douce + délai décalé). */
-function Card({ children, className = "", index = 0, onClick }: { children: ReactNode; className?: string; index?: number; onClick?: () => void }) {
+/** Sans entrée glissée : la carte restait parfois 14 px trop bas (30/12/2026). */
+function Card({ children, className = "", onClick }: { children: ReactNode; className?: string; index?: number; onClick?: () => void }) {
   return (
-    <motion.div
-      initial={{ y: 14 }}
-      animate={{ y: 0 }}
-      transition={{ delay: index * 0.04, duration: 0.4, ease: "easeOut" }}
+    <div
       onClick={onClick}
       className={"rounded-[20px] border border-border bg-surface shadow-card p-5 " + (onClick ? "cursor-pointer transition-colors hover:bg-rowhover " : "") + className}
     >
       {children}
-    </motion.div>
+    </div>
   );
 }
 
@@ -3202,7 +3200,7 @@ export function CreatorSpace({
               </div>
 
               <PageHeaderRow>
-                <div className="text-xs text-muted-foreground">
+                <div className="text-xs text-muted-foreground iphone:hidden">
                   <span className="font-medium text-foreground">{gifts.length}</span> {isOne(gifts.length) ? t("cadeau") : t("cadeaux")}
                 </div>
                 <AddButton navBar label={t("Signaler un cadeau")} onClick={() => setGiOpen(true)} />
@@ -3249,14 +3247,14 @@ export function CreatorSpace({
                       </div>
 
                       {g.content_expected && (
-                        <div className="mt-2.5 rounded-lg bg-foreground/[0.06] px-3 py-2 text-[12px] font-medium text-amber">
+                        <div className="mt-2.5 rounded-lg bg-foreground/[0.06] px-3 py-2 text-[12px] font-medium text-amber iphone:bg-transparent iphone:p-0 iphone:text-[14px]! iphone:font-normal iphone:text-foreground">
                           {g.deliverables ? t("Contenu attendu par la marque : {items}", { items: g.deliverables }) : t("Contenu attendu par la marque")}
                         </div>
                       )}
 
                       {/* Mention propre à ce cadeau seulement (la règle générale est en haut, derrière « ? ») */}
-                      {g.mentions && g.mentions.trim() && g.mentions !== DEFAULT_MENTIONS && (
-                        <div className="mt-2.5 flex items-start gap-1.5 rounded-lg bg-field px-3 py-2 text-[13px] leading-snug text-foreground">
+                      {g.mentions && g.mentions.trim() && g.mentions !== DEFAULT_MENTIONS && !(g.mentions.length <= 60 && /produit offert/i.test(g.mentions)) && (
+                        <div className="mt-2.5 flex items-start gap-1.5 rounded-lg bg-field px-3 py-2 text-[13px] leading-snug text-foreground iphone:bg-transparent iphone:p-0">
                           <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                           <span>{insecable(g.mentions)}</span>
                         </div>
@@ -3855,7 +3853,7 @@ export function CreatorSpace({
           )}
 
           {/* Rapport mensuel : gains, collabs, chiffres et apport de l'agence */}
-          {tab === "rapport" && <MonthlyReport name={name} agencyView={!!preview} />}
+          {tab === "rapport" && <MonthlyReport name={name} photo={creator?.photo_url} agencyView={!!preview} />}
 
           {/* Debrief (bilans de campagne de l'agence — lecture seule) */}
           {tab === "debrief" &&
@@ -3988,7 +3986,7 @@ export function CreatorSpace({
                 );
               })()}
               <PageHeaderRow>
-                <div className="text-sm text-muted-foreground">
+                <div className="text-sm text-muted-foreground iphone:hidden">
                   {ideas.length > 0 && plural(ideas.length, "{n} idée", "{n} idées")}
                 </div>
                 <div className="flex items-center gap-2">

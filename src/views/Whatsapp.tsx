@@ -422,7 +422,7 @@ export function WhatsappView() {
   return (
     <div>
       <PageHeaderRow>
-        <div className="text-sm text-muted-foreground">
+        <div className="text-sm text-muted-foreground iphone:hidden">
           {pool.length} contact{pool.length > 1 ? "s" : ""}
         </div>
         <PhoneMenu items={[{ key: "modeles", label: "Modèles de mails", onClick: () => { setComposeFor(null); setComposerOpen(true); } }]} />

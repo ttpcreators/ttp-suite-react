@@ -2040,7 +2040,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
     return (
       <>
         <PageHeaderRow>
-          <div className="text-sm text-muted-foreground">
+          <div className="text-sm text-muted-foreground iphone:hidden">
             {quotes.length} devis
           </div>
           <div className="flex items-center gap-2">
@@ -2252,10 +2252,14 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       {editing && !phone ? renderEditor() : quoteMode ? renderQuotes() : (<>
       {/* En-tête */}
       <PageHeaderRow>
-        <div className="text-sm text-muted-foreground">
+        <div className="text-sm text-muted-foreground iphone:hidden">
           {rows.length} facture{rows.length > 1 ? "s" : ""}
         </div>
         <div className="flex items-center gap-2">
+          {/* Période : pilote les chiffres ET la liste (téléphone : à côté du filtre, sous la carte) */}
+          {periods.length > 0 && !iosPhone && (
+            <PeriodFilter value={period} onChange={setPeriod} periods={periods} allLabel="Toutes échéances" forward className="shrink-0" />
+          )}
           <PhoneMenu items={[
             { key: "comptes", label: "Comptes bancaires", icon: Landmark, onClick: openBanks },
             { key: "emetteur", label: "Mes infos sur les factures", icon: Settings2, onClick: () => openIssuer() },
@@ -2271,13 +2275,6 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
           <AddButton label="Facture" onClick={openCreate} />
         </div>
       </PageHeaderRow>
-
-      {/* Période : pilote les chiffres ci-dessous ET la liste (téléphone : à côté du filtre, sous la carte) */}
-      {periods.length > 0 && !iosPhone && (
-        <div className="mb-4 flex justify-end iphone:mt-3">
-          <PeriodFilter value={period} onChange={setPeriod} periods={periods} allLabel="Toutes échéances" forward className="shrink-0" />
-        </div>
-      )}
 
       {/* Synthèse (bento) */}
       {rows.length > 0 && (

@@ -38,6 +38,13 @@ describe("chaque fondateur a son assistant", () => {
     expect(assistantDe("gianni", ligne, deGianni)).toMatchObject({ bot: "", choix: null });
   });
 
+  it("ce que propose un second agent (Muse) n'est pas mis sur le compte d'Alfred", () => {
+    const marc = assistantDe("marc", ALFRED, [...deMarc, { id: "g-muse", client_name: "Muse", agent: true }]);
+    expect(marc).toMatchObject({ nom: "Alfred", connexions: ["g-alfred", "g-marc"] });
+    expect(vientDeLui({ grant_id: "g-muse", agent_id: "muse" }, marc)).toBe(false);
+    expect(vientDeLui({ grant_id: "g-alfred" }, marc)).toBe(true);
+  });
+
   it("refuse un prénom qui n'en est pas un", () => {
     expect(prenomAssistant("Bruno")).toBe("Bruno");
     expect(prenomAssistant("@bot")).toBe("");

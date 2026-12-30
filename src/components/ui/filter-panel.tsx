@@ -47,7 +47,7 @@ export function FilterPanel({
   /** Contrôle libre sous les groupes (ex. sélecteur de créatrice). */
   extra?: ReactNode;
   className?: string;
-  /** Téléphone : un rond avec l'icône seule, posé sur une carte sombre. */
+  /** Téléphone : un rond avec l'icône seule, posé sur une carte en verre. */
   rond?: boolean;
 }) {
   const [sheet, setSheet] = useState(false);
@@ -61,7 +61,7 @@ export function FilterPanel({
           type="button"
           onClick={() => setSheet(true)}
           aria-label={rond ? title : undefined}
-          className={rond ? cn("grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors", activeCount > 0 ? "bg-white text-black" : "bg-white/15 text-white active:bg-white/25") : cn(
+          className={rond ? cn("grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors", activeCount > 0 ? "bg-primary text-primary-foreground" : "vitre text-foreground active:opacity-60") : cn(
             "inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-[15px] font-medium",
             activeCount > 0 ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface text-foreground",
           )}
