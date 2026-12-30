@@ -37,6 +37,7 @@ import { dateIdeeAuPlanning } from "@/lib/ideesPlanningDb";
 import { ORIGINE_LABEL, etatEcheance, lireOrigine } from "../../supabase/functions/_shared/idees.ts";
 import { LoadingBar, LoadingRows } from "@/components/ui/loading";
 import { TitreChamp } from "@/components/ui/titre-champ";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 type Row = {
   id: string;
@@ -473,10 +474,10 @@ export function Idees() {
                 ) : (
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="whitespace-pre-wrap text-sm font-medium leading-relaxed text-foreground max-md:text-[15px] max-md:leading-snug">
+                      <TexteRepliable className="text-sm font-medium leading-relaxed text-foreground max-md:text-[15px] max-md:leading-snug">
                         {activity.keys.has(`idea:${row.id}`) && <NewDot label="Du nouveau d'un créateur" className="mr-1.5 align-middle" />}
                         {row.text}
-                      </div>
+                      </TexteRepliable>
                       <div className="mt-0.5 text-xs text-muted-foreground max-md:mt-1 max-md:text-[13px]">
                         {row.creator ? titleCase(row.creator) : "Idée générale"} ·{" "}
                         {row.source === "creator" ? "Proposée par le créateur" : "Ajoutée par l'agence"}
@@ -539,7 +540,7 @@ export function Idees() {
                     title="Modifier le commentaire"
                   >
                     <MessageSquarePlus className="mt-0.5 h-3.5 w-3.5 shrink-0 text-faint" />
-                    <span className="whitespace-pre-wrap text-[13px] leading-relaxed text-muted-foreground">{notes[row.id]}</span>
+                    <span className="line-clamp-3 whitespace-pre-wrap text-[13px] leading-relaxed text-muted-foreground">{notes[row.id]}</span>
                   </button>
                 ) : telephone ? null : (
                   <button

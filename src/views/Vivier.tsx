@@ -52,6 +52,7 @@ import { useNavSub, useSetNavSub } from "@/lib/navSub";
 import { CREATOR_NICHES, SPORTS, guessNiche } from "@/lib/niche";
 import { LoadingRows } from "@/components/ui/loading";
 import { TitreChamp } from "@/components/ui/titre-champ";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 /**
  * VIVIER créateurs (hors roster) : répertoire de créateurs à SOLLICITER pour des
@@ -806,7 +807,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
           )}
 
           {/* Bio, site, note */}
-          {t?.igBio?.trim() && <div className="mt-3 whitespace-pre-line rounded-[20px] bg-panel px-3.5 py-2.5 text-[12px] leading-relaxed text-foreground">{t.igBio.trim()}</div>}
+          {t?.igBio?.trim() && <div className="mt-3 rounded-[20px] bg-panel px-3.5 py-2.5"><TexteRepliable className="text-[12px] leading-relaxed text-foreground">{t.igBio.trim()}</TexteRepliable></div>}
           {siteHref && (
             <a href={siteHref} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-2.5 rounded-full bg-panel px-3.5 py-2.5 text-[12px] font-medium text-primary transition-colors hover:bg-rowhover">
               <Globe className="h-4 w-4 shrink-0" /><span className="truncate">{site.replace(/^https?:\/\//i, "").replace(/\/$/, "")}</span>
@@ -815,7 +816,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
           {r.note && (
             <div className="mt-3 rounded-[20px] bg-panel px-3.5 py-2.5">
               <div className="text-[11px] text-muted-foreground">Note</div>
-              <div className="mt-0.5 whitespace-pre-line text-[12px] leading-relaxed text-foreground">{r.note}</div>
+              <TexteRepliable className="mt-0.5 text-[12px] leading-relaxed text-foreground">{r.note}</TexteRepliable>
             </div>
           )}
 

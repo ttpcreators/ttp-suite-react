@@ -11,6 +11,7 @@ import { fmtDay, toISODate } from "@/lib/dates";
 import { latestPoint } from "@/lib/todoProgress";
 import { visiblePourCreateur } from "@/lib/todoVisibility";
 import { JOURS_REPORT, JOURS_SANS_REPONSE, estTacheRelance, gesteTri, joursDeRetard, type TriTodo } from "@/lib/todoTri";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 /*
  * Mode « À trier » de la To-do de l'agence (src/views/Todo.tsx) : les tâches ouvertes en
@@ -195,7 +196,7 @@ export function TodoTri<T extends TriTodo>(p: {
               <span>· échéance {fmtDay(toISODate(courante.due))}</span>
               {vuParCreateur ? <span>· visible par le créateur</span> : estTacheRelance(courante) ? <span>· relance</span> : null}
             </div>
-            {courante.descr && <p className="line-clamp-3 whitespace-pre-wrap text-[13px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{courante.descr}</p>}
+            {courante.descr && <TexteRepliable lignes={3} className="text-[13px] leading-relaxed text-muted-foreground">{courante.descr}</TexteRepliable>}
             {dernier && (
               <p className="line-clamp-2 text-[12.5px] leading-snug text-foreground [overflow-wrap:anywhere]">
                 <span className="font-semibold text-muted-foreground">Dernier point{dernier.date ? ` · ${dernier.date}` : ""} : </span>

@@ -12,7 +12,7 @@ import { motion, AnimatePresence } from "motion/react";
 import NumberFlow from "@number-flow/react";
 import { fmtCompact, nombresEnAnglais } from "@/lib/timeSeries";
 import { cumulativeFollowers, type LiveOther } from "@/lib/rosterAudience";
-import { LayoutDashboard, FileSignature, MessageCircle, ListChecks, SquareCheckBig, ChevronLeft, ChevronRight, FileText, Sparkles, CalendarDays, Files, Image as ImageIcon, Upload, Mail, ShieldCheck, Package, LogOut, Moon, Sun, Pencil, Check, Trash2, TrendingUp, ExternalLink, BarChart3, Contact, X, Copy, List, Columns3, PanelLeftOpen, Share, Share2, Plus, Eye, ArrowLeft, WifiOff, Lightbulb, Clapperboard, PenLine, Phone } from "@/components/icons";
+import { LayoutDashboard, FileSignature, MessageCircle, ListChecks, SquareCheckBig, ChevronLeft, ChevronRight, FileText, Sparkles, CalendarDays, Files, Image as ImageIcon, Upload, Mail, ShieldCheck, Package, LogOut, Moon, Sun, Pencil, Check, Trash2, TrendingUp, ExternalLink, FileDown, BarChart3, Contact, X, Copy, List, Columns3, PanelLeftOpen, Share, Share2, Plus, Eye, ArrowLeft, WifiOff, Lightbulb, Clapperboard, PenLine, Phone } from "@/components/icons";
 import { supabase, SUPABASE_URL } from "@/lib/supabase";
 import { endpointResumable, envoyerParMorceaux, estDoublon, estDoublonErreur, metadonneesTus, peutRelancerSeul, RELANCE_PAUSE_MS, typeFichier, utiliserResumable } from "@/lib/envoiResumable";
 import { envoyerSigneXhr, transportXhr } from "@/lib/envoiResumableXhr";
@@ -101,6 +101,9 @@ import { discussionStage, normalizeMissionTab, sortDiscussions, type CreatorDisc
 import { StaticFolderTabs } from "@/components/ui/folder-tabs";
 import { hasResume, parseResume, type BriefResume } from "@/lib/briefResume";
 import { briefPdfDoc, type BriefPdfLink } from "@/lib/briefPdf";
+import { briefCreateurPdf, PHOTO_BRIEF } from "@/lib/briefCreateurPdf";
+import { photoDocument } from "@/lib/photoDocument";
+import { printHtml } from "@/lib/printPdf";
 import { brandInitial, briefKey, buildMissions, CREATOR_STAGES, creatorStage, missionAction, missionState, type Mission, type MissionCollab } from "@/lib/creatorMissions";
 import { BriefBlocks, MissionCard, MissionStages } from "@/components/creator-missions";
 import { SkeletonCard, SkeletonFigure, SkeletonList } from "@/components/creator-skeleton";
@@ -170,6 +173,7 @@ import { useAppBadge, useCloseMailNotifications } from "@/lib/appBadge";
 import { LoadingFigures, LoadingPhrase, LoadingRows } from "@/components/ui/loading";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TitreChamp } from "@/components/ui/titre-champ";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 
 type Creator = {
@@ -209,7 +213,7 @@ type Todo = { id: string; text: string; descr: string | null; due: string | null
 let _stid = 0;
 const stid = () => `st${Date.now().toString(36)}${(_stid += 1)}`;
 type Idea = { id: string; text: string; status: string | null; sort_order?: number; subtasks?: Subtask[] | null };
-type Brief = { id: string; brand: string | null; deliverables: string | null; due: string | null; status: string | null; consignes: string | null; resume?: BriefResume | null; pdf?: BriefPdfLink };
+type Brief = { id: string; brand: string | null; deliverables: string | null; due: string | null; status: string | null; consignes: string | null; objectif?: string | null; resume?: BriefResume | null; pdf?: BriefPdfLink };
 type Ev = { id: string; date: string | null; day: number | null; time: string | null; title: string | null; type: string | null; who?: string | null; description?: string | null };
 // collab_id : collab du dépôt fait depuis une mission (SQL 2026-11-27 ; absente avant).
 type Doc = { id: string; name: string; type: string | null; size: string | null; path: string | null; created_at: string | null; collab_id?: string | null };
@@ -1022,8 +1026,8 @@ export function CreatorSpace({
     supabase.from("ideas").select("id,text,status,sort_order,subtasks").eq("creator", name).order("sort_order").then(({ data, error }) => apply(error) && setIdeas((data as Idea[]) ?? []));
     // Colonne `resume` absente (SQL pas encore lancé) : on recharge sans elle.
     const briefsQ = (cols: string) => supabase.from("briefs").select(cols).eq("creator", name).order("created_at", { ascending: false });
-    void briefsQ("id,brand,deliverables,due,status,consignes,resume,pdf")
-      .then((r) => (r.error && /resume/i.test(r.error.message) ? briefsQ("id,brand,deliverables,due,status,consignes,pdf") : r))
+    void briefsQ("id,brand,deliverables,due,status,consignes,objectif,resume,pdf")
+      .then((r) => (r.error && /resume/i.test(r.error.message) ? briefsQ("id,brand,deliverables,due,status,consignes,objectif,pdf") : r))
       .then(({ data, error }) => {
         noterEchec(error);
         if (alive) markReady("briefs");
@@ -2226,9 +2230,11 @@ export function CreatorSpace({
         >
           {/* Téléphone : « … » en face du texte, le statut en pastille et « Découper » en bouton rond. */}
           <div className={natif ? "flex items-start gap-2" : "contents"}>
-            <div className="min-w-0 flex-1 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground">
+            <div className="min-w-0 flex-1">
+              <TexteRepliable className="text-[15px] leading-relaxed text-foreground">
               {activity.keys.has(`idea:${x.id}`) && <NewDot label={t("Du nouveau de ton agence")} className="mr-1.5 align-middle" />}
               {x.text}
+            </TexteRepliable>
             </div>
             {natif && <div className="-mr-2 -mt-2">{menuIdee(x)}</div>}
           </div>
@@ -3329,7 +3335,7 @@ export function CreatorSpace({
                         </a>
                       )}
                       {!natif && g.received_on && <div className="mt-1.5 text-[13px] text-muted-foreground">{t("Reçu le {date}", { date: fmtDay(g.received_on, locale) })}</div>}
-                      {g.note && <p className="mt-2 text-[12px] leading-relaxed text-faint">{g.note}</p>}
+                      {g.note && <TexteRepliable lignes={3} className="mt-2 text-[12px] leading-relaxed text-faint">{g.note}</TexteRepliable>}
                       {natif && (
                         <div className="mt-3 flex items-center justify-between gap-3">
                           <StatusSelect pastille value={g.status ?? "recu"} options={opts.gift} onChange={(v) => setGiftStatus(g.id, v)} />
@@ -4480,7 +4486,7 @@ export function CreatorSpace({
                 </button>
               ) : (
                 <>
-                  <p className="whitespace-pre-wrap rounded-[16px] bg-field px-3 py-2.5 text-[14px] leading-relaxed text-foreground [overflow-wrap:anywhere]">{c?.concept}</p>
+                  <div className="rounded-[16px] bg-field px-3 py-2.5"><TexteRepliable lignes={6} className="text-[14px] leading-relaxed text-foreground">{c?.concept}</TexteRepliable></div>
                   {c?.concept_link && (
                     <a href={c.concept_link} target="_blank" rel="noreferrer" className="mt-2 flex w-fit max-w-full items-center gap-1.5 text-[14px] font-medium text-primary hover:opacity-80">
                       <ExternalLink className="h-4 w-4 shrink-0" /> <span className="truncate">{t("Ouvrir le lien")}</span>
@@ -4528,7 +4534,7 @@ export function CreatorSpace({
             ) : (
               <>
                 {b.consignes ? (
-                  <p className="mb-3 whitespace-pre-wrap rounded-[16px] bg-field px-3 py-2.5 text-[14px] leading-relaxed text-foreground [overflow-wrap:anywhere]">{b.consignes}</p>
+                  <div className="mb-3 rounded-[16px] bg-field px-3 py-2.5"><TexteRepliable lignes={6} className="text-[14px] leading-relaxed text-foreground">{b.consignes}</TexteRepliable></div>
                 ) : (
                   <p className="mb-3 text-[13px] text-muted-foreground">{t("Ton agence le voit dès que tu l'enregistres.")}</p>
                 )}
@@ -4706,6 +4712,17 @@ export function CreatorSpace({
                         className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-field px-4 text-[15px] font-medium text-foreground transition-transform duration-200 ease-out active:scale-[0.98]"
                       >
                         <FileText className="h-4 w-4" /> {t("Brief complet")}
+                      </button>
+                    )}
+                    {/* Le brief mis en page par TTP : ce qu'il publie, oui et non, son script, la suite. */}
+                    {(hasResume(b.resume) || !!b.consignes) && (
+                      <button
+                        type="button"
+                        aria-label={t("Télécharger le brief en PDF")}
+                        onClick={() => void photoDocument(creator?.photo_url, ...PHOTO_BRIEF).then((photo) => printHtml(briefCreateurPdf(b, titleCase(name), t, lang, { photo })))}
+                        className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-field px-4 text-[15px] font-medium text-foreground transition-transform duration-200 ease-out active:scale-[0.98]"
+                      >
+                        <FileDown className="h-4 w-4" /> {t("Télécharger")}
                       </button>
                     )}
                     <dl className="mt-3 flex flex-col gap-2.5 text-[14px]">
@@ -6112,8 +6129,8 @@ export function CreatorSpace({
               {taskView.text}
             </div>
             {taskView.descr && (
-              <div className="mt-3 whitespace-pre-wrap break-words border-t border-border pt-3 text-sm leading-relaxed text-muted-foreground">
-                {taskView.descr}
+              <div className="mt-3 border-t border-border pt-3">
+                <TexteRepliable lignes={6} className="text-sm leading-relaxed text-muted-foreground">{taskView.descr}</TexteRepliable>
               </div>
             )}
             {taskView.due && taskView.due !== "—" && (

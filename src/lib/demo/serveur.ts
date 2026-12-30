@@ -146,6 +146,8 @@ function reglages(tables: Tables, a: Ligne): { ok: true } {
 
 export function serveurDemo(role: RoleDemo): (req: Request, url: URL) => Promise<Response> {
   const d = donneesDemo(role, new Date());
+  /** Comme la vraie base : un compteur par table, qui bouge à chaque écriture (src/lib/lectures.ts). */
+  const ecrits: Record<string, number> = {};
   return async (req, url) => {
     const chemin = url.pathname;
     if (chemin.startsWith("/auth/v1/user")) return json(sessionDemo(role).user);
@@ -153,10 +155,16 @@ export function serveurDemo(role: RoleDemo): (req: Request, url: URL) => Promise
     if (chemin.startsWith("/rest/v1/rpc/")) {
       const nom = chemin.slice("/rest/v1/rpc/".length);
       if (nom === "is_founder") return json(role === "agency");
+      if (nom === "compteurs_tables") return json(Object.fromEntries(Object.keys(d.tables).flatMap((t) => ["public", "agent"].map((s) => [`${s}.${t}`, String(ecrits[t] ?? 0)]))));
       if (nom === "taches_personnes") return json([{ user_id: COMPTE_DEMO.agency, nom: "Camille", genre: "agence" }, { user_id: ASSOCIE_DEMO, nom: "Alex", genre: "agence" }]);
       if (nom === "creator_mails_envoyes") return json({ j30: { mails: 128, marques: 74, reponses: 12 }, j7: { mails: 34, marques: 29, reponses: 3 } });
+      if (nom.startsWith("app_state_")) ecrits.module_rows = (ecrits.module_rows ?? 0) + 1;
       if (nom.startsWith("app_state_")) return json(reglages(d.tables, ((await req.json().catch(() => ({}))) ?? {}) as Ligne));
       return json(null);
+    }
+    if (chemin.startsWith("/rest/v1/") && req.method !== "GET" && req.method !== "HEAD") {
+      const t = chemin.slice("/rest/v1/".length);
+      ecrits[t] = (ecrits[t] ?? 0) + 1;
     }
     if (chemin.startsWith("/rest/v1/")) return table(d.tables, chemin.slice("/rest/v1/".length), req, url);
     if (chemin.startsWith("/functions/v1/")) {

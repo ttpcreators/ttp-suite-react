@@ -25,6 +25,7 @@ import { myDisplayName } from "@/lib/team";
 import { useCreators } from "@/lib/useCreators";
 import { useLiveKey } from "@/lib/useLive";
 import { cn } from "@/lib/utils";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 // Les classes des cartes de l'onglet (CreatorTracking.tsx) : une seule allure pour toute la fiche.
 const CARTE = "@container rounded-[20px] border border-border bg-surface p-4 shadow-card md:p-5";
@@ -82,7 +83,7 @@ function Ligne({ l }: { l: LigneSuivi }) {
       </dt>
       <dd className="min-w-0 max-w-[36rem]">
         <p className={cn("text-pretty text-[14px] leading-relaxed", l.vide ? "text-muted-foreground" : "text-foreground")}>{l.texte}</p>
-        {l.note && <p className={cn("mt-0.5 text-pretty text-[13px] leading-relaxed text-muted-foreground", COUPE)}>{l.note}</p>}
+        {l.note && <TexteRepliable lignes={3} className={cn("mt-0.5 text-pretty text-[13px] leading-relaxed text-muted-foreground", COUPE)}>{l.note}</TexteRepliable>}
         {l.points && l.points.length > 0 && (
           <ul className={cn("mt-2 flex flex-col", l.points.some((p) => p.note) ? "gap-2.5" : "gap-1.5")}>
             {l.points.map((p, i) => <Point key={i} p={p} />)}
@@ -279,8 +280,8 @@ export function ASavoir({ name }: { name: string }) {
           {visibles.map(({ n, libelle }) => (
             <SwipeRow key={n.id} actions={[{ key: "suppr", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void askConfirm({ title: "Supprimer cette note ?", message: "Alfred ne la lira plus.", confirmLabel: "Supprimer", danger: true }).then((oui) => { if (oui) void supprimer(n, libelle); }) }]}>
               <div className="px-4 py-3">
-                <p className="whitespace-pre-wrap text-[17px] leading-snug text-foreground [overflow-wrap:anywhere]">{n.texte}</p>
-                <p className="mt-0.5 text-[15px] leading-snug text-muted-foreground">{[libelle, n.date && fmtDay(n.date), n.source].filter(Boolean).join(" · ")}</p>
+                <TexteRepliable lignes={3} className="text-[15px] leading-snug text-foreground">{n.texte}</TexteRepliable>
+                <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{[libelle, n.date && fmtDay(n.date), n.source].filter(Boolean).join(" · ")}</p>
               </div>
             </SwipeRow>
           ))}
@@ -386,7 +387,7 @@ export function ASavoir({ name }: { name: string }) {
                     onConfirme={() => void supprimer(n, libelle)}
                   />
                 </div>
-                <p className={cn("max-w-[40rem] whitespace-pre-wrap text-pretty text-[14px] leading-relaxed text-foreground", COUPE)}>{n.texte}</p>
+                <TexteRepliable className={cn("max-w-[40rem] text-pretty text-[14px] leading-relaxed text-foreground", COUPE)}>{n.texte}</TexteRepliable>
                 <p className="mt-1 text-[12px] leading-snug text-muted-foreground">Noté le {fmtDay(n.cree_le)}{n.source ? ` par ${n.source}` : ""}</p>
               </li>
             ))}

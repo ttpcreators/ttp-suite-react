@@ -90,6 +90,7 @@ import { useIsPhone, useIsWide } from "@/lib/iosUi";
 import { haptic } from "@/lib/haptics";
 import { LoadingBar, LoadingBoard, LoadingPhrase, LoadingRows, LoadingToolbar } from "@/components/ui/loading";
 import { EmptyState } from "@/components/ui/empty-state";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 /** Chargée au premier mail : la page reste légère. */
 const NewMailDialog = lazy(() => import("@/components/mail-tools").then((m) => ({ default: m.NewMailDialog })));
@@ -1509,7 +1510,7 @@ export function Collabs() {
             {row.note && (
               <div className="flex items-start gap-2 rounded-[14px] bg-panel px-3 py-2 text-[13px] text-foreground/80">
                 <TtpNote className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                <span className="whitespace-pre-line">{row.note}</span>
+                <TexteRepliable lignes={3}>{row.note}</TexteRepliable>
               </div>
             )}
             {igBlockFor(row)}

@@ -19,6 +19,7 @@ import {
   aPrevenir, commentaireDe, filDe, morceaux, tacheMention, type Commentaire, type CommentaireId,
 } from "../../supabase/functions/_shared/commentaires.ts";
 import { porteurDeNom, porteurLabel } from "../../supabase/functions/_shared/dealsEquipe.ts";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 const EQUIPE = [{ name: "Marc" }, { name: "Gianni" }] as const;
 const maintenantIso = () => new Date().toISOString();
@@ -147,9 +148,9 @@ export function FilCommentaires({
                   </button>
                 )}
               </div>
-              <p className="mt-0.5 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-foreground">
+              <TexteRepliable lignes={5} className="mt-0.5 text-[13px] leading-relaxed text-foreground">
                 {morceaux(c.texte).map((m, i) => (m.mention ? <b key={i} className="font-semibold">{m.t}</b> : <span key={i}>{m.t}</span>))}
-              </p>
+              </TexteRepliable>
             </li>
           ))}
         </ul>

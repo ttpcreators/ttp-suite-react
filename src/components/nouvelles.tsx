@@ -14,6 +14,7 @@ import { cn, titleCase } from "@/lib/utils";
 import { TONE_TEXT } from "@/lib/statusTone";
 import { ETATS_NOUVELLE, ecrireNouvelle, lireNouvelle, rangerNouvelles, type EtatNouvelle, type Nouvelle } from "@/lib/nouvelles";
 import { envoyerNouvelle, useNouvelles } from "@/lib/nouvellesDb";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 /*
  * « Donner des nouvelles » (Marc, 29/12/2026) : le créateur dit où il en est en deux touches, sans
@@ -171,7 +172,7 @@ export function FenetreFilNouvelles({ creator, onClose, onRepondu }: { creator: 
       {liste.length === 0 && <p className="py-4 text-center text-[14px] text-muted-foreground">Aucune nouvelle pour l'instant.</p>}
       {[...liste].slice(0, 12).reverse().map((n) => (
         <div key={n.id} className={cn("max-w-[86%] rounded-[18px] px-3.5 py-2.5", n.sender === "agence" ? "self-end bg-primary text-primary-foreground" : "self-start bg-surface text-foreground")}>
-          <p className="whitespace-pre-wrap text-[14px] leading-snug [overflow-wrap:anywhere]">{n.body}</p>
+          <TexteRepliable lignes={5} className="text-[14px] leading-snug">{n.body}</TexteRepliable>
           <p className={cn("mt-1 text-[12px]", n.sender === "agence" ? "opacity-80" : "text-muted-foreground")}>{fmtDayTime(n.created_at)}</p>
         </div>
       ))}

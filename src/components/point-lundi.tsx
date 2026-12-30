@@ -11,6 +11,7 @@ import { HelpTip } from "@/components/ui/help-tip";
 import { FilCommentaires } from "@/components/comment-thread";
 import { cibleLundi } from "../../supabase/functions/_shared/commentaires.ts";
 import { TITRE_NOTE_ALFRED, lundiDuPoint, plusJours, pointLundi } from "../../supabase/functions/_shared/pointLundi.ts";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 const maintenantMs = () => Date.now();
 
@@ -87,7 +88,7 @@ export function PointLundi() {
           <p className="mt-1 text-[12px] text-muted-foreground">Chargement…</p>
         ) : note ? (
           <>
-            <p className="mt-1 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-foreground">{note.detail}</p>
+            <TexteRepliable className="mt-1 text-[13px] leading-relaxed text-foreground">{note.detail}</TexteRepliable>
             <p className="mt-1 text-[11px] text-muted-foreground">Noté le {fmtDayTime(note.at)}</p>
           </>
         ) : (

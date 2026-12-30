@@ -162,7 +162,7 @@ export function ChiffresIphone({ items }: { items: { label: string; valeur: stri
           )}
         >
           <dt className="truncate text-[13px] leading-snug text-muted-foreground">{x.label}</dt>
-          <dd className="mt-0.5 truncate text-[22px] font-medium leading-tight tracking-tight tabular-nums text-foreground">{x.valeur}</dd>
+          <dd key={x.valeur} className="mt-0.5 truncate text-[22px] font-medium leading-tight tracking-tight tabular-nums text-foreground">{x.valeur}</dd>
         </div>
       ))}
     </dl>

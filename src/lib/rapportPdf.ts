@@ -16,7 +16,8 @@ import { phraseDuMois, type MonthlyReport, type PlatformStat } from "./monthlyRe
 
 type T = (fr: string, vars?: Record<string, string | number>) => string;
 
-const css = () => `
+/** La charte de la page de vente, pour un document à remettre (rapport du mois, brief d'un créateur). */
+export const charteCss = () => `
 @font-face{font-family:"Bricolage Grotesque";src:url("${esc(appAssetUrl("fonts/bricolage-grotesque.woff"))}") format("woff");font-weight:200 800;font-display:block}
 @page{size:A4;margin:0;@bottom-right{content:none}}
 body{font:400 12pt/1.45 "Bricolage Grotesque","Helvetica Neue",Arial,sans-serif;letter-spacing:-.01em;color:#0b0b0d}
@@ -72,14 +73,14 @@ h3{font-size:16pt;line-height:1.2;letter-spacing:-.02em}
 const DEBUT = "\u0001";
 const FIN = "\u0002";
 /** Deux tons dans une phrase : l'information (entre marques) en noir ou en blanc, le reste en gris. */
-const fort = (x: string) => `${DEBUT}${x}${FIN}`;
-const tons = (phrase: string) => esc(phrase).replaceAll(DEBUT, "<b>").replaceAll(FIN, "</b>");
+export const fort = (x: string) => `${DEBUT}${x}${FIN}`;
+export const tons = (phrase: string) => esc(phrase).replaceAll(DEBUT, "<b>").replaceAll(FIN, "</b>");
 
 /** « de novembre », « d'octobre ». */
 export const deMois = (mois: string) => (/^[aeiouyàâéèêîôûh]/i.test(mois) ? `d'${mois}` : `de ${mois}`);
 
 /** Corps d'un mot géant (en points) pour qu'il tienne sur une ligne de `largeur` millimètres. */
-const corps = (mot: string, largeur: number, max: number) => Math.min(max, Math.floor(largeur / (mot.length * 0.52) / 0.3528));
+export const corps = (mot: string, largeur: number, max: number) => Math.min(max, Math.floor(largeur / (mot.length * 0.52) / 0.3528));
 
 /** Un chiffre géant : l'espace fine de « 3 440 » se ferme à cette taille, on la prend entière. */
 const large = (x: string) => x.replace(/\u202f/g, "\u00a0");
@@ -183,7 +184,7 @@ export function rapportPdf(r: MonthlyReport, nom: string, t: T, lang: "fr" | "en
     : "";
 
   return (
-    docHead(pdfFileTitle(t("Rapport {month} {name}", { month: r.label, name: nom })), css()) +
+    docHead(pdfFileTitle(t("Rapport {month} {name}", { month: r.label, name: nom })), charteCss()) +
     `<body class="plein">${ouverture}${argent}${activite}${apports}</body></html>`
   );
 }

@@ -20,6 +20,7 @@ import { PasswordSettings } from "@/components/password-form";
 import { Loader } from "@/components/ui/loader";
 import { cn, titleCase } from "@/lib/utils";
 import { EMPTY, fmtDay } from "@/lib/dates";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 import {
   FL_AIDES, FL_BARRE, FL_PAGES, etapeCollab, etatBrouillon, flLabel, nombreCourt, rdvAVenir, resumeCreateur,
   tacheEnRetard, tachesOuvertes, toneCollab, collabOuverte, type FlPage, type FlTache,
@@ -167,8 +168,8 @@ function ListeBriefs({ d, filtre }: { d: FlDonnees; filtre: string | null }) {
           {ouvert === b.id && (
             <div className="space-y-2 border-t border-border px-4 py-3 text-[13px] leading-relaxed text-foreground/85">
               {b.objectif && <p><span className="text-muted-foreground">Objectif · </span>{b.objectif}</p>}
-              {b.consignes && <p className="whitespace-pre-line"><span className="text-muted-foreground">Consignes · </span>{b.consignes}</p>}
-              {b.concept && <p className="whitespace-pre-line"><span className="text-muted-foreground">Concept · </span>{b.concept}</p>}
+              {b.consignes && <TexteRepliable lignes={6}><span className="text-muted-foreground">Consignes · </span>{b.consignes}</TexteRepliable>}
+              {b.concept && <TexteRepliable lignes={6}><span className="text-muted-foreground">Concept · </span>{b.concept}</TexteRepliable>}
               {!b.objectif && !b.consignes && !b.concept && <p className="text-muted-foreground">{EMPTY}</p>}
             </div>
           )}

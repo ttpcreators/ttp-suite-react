@@ -13,6 +13,9 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { printHtml } from "@/lib/printPdf";
+import { briefCreateurPdf, PHOTO_BRIEF } from "@/lib/briefCreateurPdf";
+import { photoDocument } from "@/lib/photoDocument";
+import { langOf, loadLang, translate } from "@/lib/i18n";
 import { pdfFileTitle, pdfShell, pdfHeading, pdfMeta, pdfSection } from "@/lib/pdfDoc";
 import { toast } from "@/components/ui/toast";
 import { toastTrashed } from "@/lib/trashUndo";
@@ -101,6 +104,15 @@ function briefHTML(row: Row): string {
     heading: pdfHeading(row.brand, row.creator ? titleCase(row.creator) : undefined),
     body,
   });
+}
+
+/** Le brief tel que le créateur le reçoit, dans sa langue. */
+async function pdfCreateur(row: Row) {
+  const { data } = await supabase.from("creators").select("lang,photo_url").eq("name", row.creator).maybeSingle();
+  const fiche = data as { lang?: unknown; photo_url?: string | null } | null;
+  const lang = langOf(fiche?.lang);
+  const [photo] = await Promise.all([photoDocument(fiche?.photo_url, ...PHOTO_BRIEF), loadLang(lang)]);
+  printHtml(briefCreateurPdf(row, titleCase(row.creator), (fr, vars) => translate(lang, fr, vars), lang, { photo }));
 }
 
 export function Briefs() {
@@ -453,7 +465,8 @@ export function Briefs() {
   // ---- rendu d'une carte (compacte pour le board, riche pour la liste) ----
   const menuItems = (row: Row) => [
                   { key: "edit", label: "Modifier", icon: Pencil, onClick: () => startEdit(row) },
-                  { key: "pdf", label: "Télécharger le brief (PDF)", icon: FileDown, onClick: () => printHtml(briefHTML(row)) },
+                  { key: "pdfcrea", label: "PDF du créateur", icon: FileDown, onClick: () => void pdfCreateur(row) },
+                  { key: "pdf", label: "PDF de la marque", icon: FileDown, onClick: () => printHtml(briefHTML(row)) },
                   ...(row.pdf
                     ? [
                         { key: "pdfopen", label: "Ouvrir le PDF joint", icon: FileText, onClick: () => openPdf(row) },

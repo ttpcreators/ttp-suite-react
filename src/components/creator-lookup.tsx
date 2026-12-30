@@ -15,6 +15,7 @@ import { IgDmStart } from "@/components/ig-dm-start";
 import { TitreChamp } from "@/components/ui/titre-champ";
 import { sansFormule } from "@/lib/fichierSur";
 import { estMiseEnPageIphone } from "@/lib/appNative";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 /** Un post de collab (ig-sourcing mode « collabs ») et le résumé par marque. */
 type CollabPost = { id: string; url: string; at: string; kind: string; likes: number | null; comments: number; er: number | null; paid: boolean; brands: string[]; caption: string };
@@ -306,7 +307,7 @@ function StatsSheet({ u, s, roster, inScouting, adding, onClose, onAdd }: {
           {s.posts != null && <p className="mt-2 text-[12px] text-faint">{fmtCompact(s.posts)} publications · {s.following != null ? `${fmtCompact(s.following)} abonnements` : ""}</p>}
 
           {/* Bio, site, email */}
-          {s.bio && <p className="mt-5 whitespace-pre-line text-[14px] leading-relaxed text-foreground">{s.bio}</p>}
+          {s.bio && <TexteRepliable className="mt-5 text-[14px] leading-relaxed text-foreground">{s.bio}</TexteRepliable>}
           {s.website && <a href={/^https?:\/\//i.test(s.website) ? s.website : `https://${s.website}`} target="_blank" rel="noreferrer" className="mt-1 inline-block max-w-full truncate text-[13px] text-primary hover:underline">{s.website.replace(/^https?:\/\/(www\.)?/i, "")}</a>}
           <div className="mt-4 flex items-center gap-3 rounded-[20px] bg-field px-3.5 py-3">
             <span className="shrink-0 text-[13px] text-muted-foreground"><TitreChamp lecture>Mail</TitreChamp></span>

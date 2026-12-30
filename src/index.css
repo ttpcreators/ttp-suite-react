@@ -1305,6 +1305,11 @@ html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
   background: linear-gradient(150deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0) 72%, rgba(255, 255, 255, 0.45) 100%);
   box-shadow: inset 1.5px 1.5px 0.5px -0.5px #fff, inset -1.5px -1.5px 0.5px -0.5px #fff, inset 0 0 0 1px rgba(255, 255, 255, 0.55), inset 0 0 9px 1px rgba(70, 82, 98, 0.13), inset 0 -10px 16px -13px rgba(70, 82, 98, 0.22);
 }
+/* Un chiffre posé sur le verre a sa propre couche. L'iPhone redessine l'écran par carreaux : quand un
+   chiffre changeait juste après l'ouverture (« 4,1K » puis « 4,2K »), il lui arrivait de n'en refaire que
+   le haut, et on lisait un chiffre qui n'existe pas (Marc, 30/12/2026). Une petite couche se refait
+   toujours en entier. Vaut pour tout nouveau chiffre : lui donner « tabular-nums » suffit. */
+.app-iphone .tuile-verre .tabular-nums, .app-iphone .montant { will-change: transform; }
 /* Le vert de « Objectif dépassé », un peu plus foncé : sur le verre clair, il se lisait mal. */
 :root:not([data-theme="noir"], [data-theme="verre"]) .tuile-verre .text-ok { color: #137a39; }
 [data-theme="noir"] .tuile-verre { --muted-foreground: #b9bdc3; background-color: rgba(255, 255, 255, 0.07); box-shadow: none; }

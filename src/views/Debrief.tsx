@@ -40,6 +40,7 @@ import { keyboardProps } from "@/lib/inputKeyboard";
 import { CreatorPickerField } from "@/components/ui/creator-picker";
 import { LoadingBar, LoadingRows } from "@/components/ui/loading";
 import { TitreChamp } from "@/components/ui/titre-champ";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 /** Une petite statistique de campagne (label / valeur). */
 type Kpi = { l: string; v: string };
@@ -1393,7 +1394,7 @@ function DebriefCard({ d, missing, actions, onComplete }: { d: Debrief; missing:
         ))}
       </div>
 
-      {d.summary && d.summary !== "—" && <p className="mt-4 line-clamp-3 text-[13px] leading-relaxed text-muted-foreground">{d.summary}</p>}
+      {d.summary && d.summary !== "—" && <TexteRepliable lignes={3} className="mt-4 text-[13px] leading-relaxed text-muted-foreground">{d.summary}</TexteRepliable>}
 
       {d.highlights.length > 0 && (
         <ul className="mt-3 space-y-1">

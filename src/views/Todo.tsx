@@ -80,6 +80,7 @@ import { TodoTri } from "@/components/todo-tri";
 import { aTrier, autreTacheDansFiche, dateReport, estClassee, faitParSansMarque, ouvrirTache, relancesSansReponse, vueAAfficher } from "@/lib/todoTri";
 import { LoadingRows, LoadingStat } from "@/components/ui/loading";
 import { TitreChamp } from "@/components/ui/titre-champ";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 type Priority = "haute" | "moyenne" | "basse";
 type Source = "agency" | "creator";
@@ -168,32 +169,21 @@ const plusDaysISO = (iso: string, n: number) => {
 /** Jours de retard d'une tâche ouverte dont l'échéance est passée (0 sinon). */
 /**
  * Description d'une tâche, lisible (Marc, 22/12 : « trop d'infos ») : la partie « Action : … » (ce
- * qu'il faut faire) sort en premier, en noir ; le contexte reste en gris, coupé à 3 lignes avec « Lire tout ».
+ * qu'il faut faire) sort en premier, en noir ; le contexte reste en gris, coupé à 3 lignes avec « Voir plus ».
  */
 function DescriptionTache({ texte }: { texte: string }) {
-  const [ouvert, setOuvert] = useState(false);
   const m = texte.match(/^([\s\S]*?)\s*(?:Action|À faire)\s*:\s*([\s\S]+)$/);
   const action = m ? m[2].trim() : null;
   const contexte = (m ? m[1] : texte).trim();
-  const long = contexte.length > 180;
   return (
     <div className="-mt-2 flex flex-col gap-2.5">
       {action && (
         <div className="rounded-[14px] bg-field px-3 py-2.5">
           <span className="block text-[12px] text-muted-foreground">À faire</span>
-          <p className="mt-0.5 whitespace-pre-wrap text-[14px] leading-[1.5] text-foreground">{action}</p>
+          <TexteRepliable lignes={5} className="mt-0.5 text-[14px] leading-[1.5] text-foreground">{action}</TexteRepliable>
         </div>
       )}
-      {contexte && (
-        <div>
-          <p className={cn("whitespace-pre-wrap text-[13px] leading-[1.55] text-muted-foreground", !ouvert && long && "line-clamp-3")}>{contexte}</p>
-          {long && (
-            <button type="button" onClick={() => setOuvert((v) => !v)} className="mt-1 text-[13px] text-foreground/70 transition-colors hover:text-foreground">
-              {ouvert ? "Réduire" : "Lire tout"}
-            </button>
-          )}
-        </div>
-      )}
+      {contexte && <TexteRepliable lignes={3} className="text-[13px] leading-[1.55] text-muted-foreground">{contexte}</TexteRepliable>}
     </div>
   );
 }
@@ -1617,7 +1607,7 @@ export function Todo() {
                           {[p.date, p.who === "Créateur" ? "Le créateur" : p.who === "Agence" ? "L'agence" : null].filter(Boolean).join(" · ")}
                         </span>
                       )}
-                      <span className="whitespace-pre-wrap text-[13px] leading-relaxed text-foreground [overflow-wrap:anywhere]">{p.text}</span>
+                      <TexteRepliable className="text-[13px] leading-relaxed text-foreground">{p.text}</TexteRepliable>
                     </li>
                   ))}
                 </ol>

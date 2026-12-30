@@ -44,6 +44,7 @@ import { TikTokRadar } from "@/components/TikTokRadar";
 import { YouTubeRadar } from "@/components/YouTubeRadar";
 import { LoadingRows } from "@/components/ui/loading";
 import { TitreChamp } from "@/components/ui/titre-champ";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 /**
  * SOURCING (agence) : trois outils, toujours via l'outil officiel de Meta (comptes pro) :
@@ -926,7 +927,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
               {yt ? d?.name || handle : handle}
             </a>
             {d?.name && <div className="max-w-full truncate text-[13px] text-muted-foreground">{yt ? handle : d.name}</div>}
-            {d?.bio && <p className="mt-1.5 line-clamp-3 text-[13px] leading-snug text-muted-foreground">{d.bio}</p>}
+            {d?.bio && <TexteRepliable lignes={3} className="mt-1.5 text-[13px] leading-snug text-muted-foreground">{d.bio}</TexteRepliable>}
             <div className="mt-2.5 flex flex-wrap justify-center gap-1.5">
               {ok && x.p.score >= PEPITE && <StatusPill tone="ok" size="xs">Pépite</StatusPill>}
               {sec !== "trier" && (
