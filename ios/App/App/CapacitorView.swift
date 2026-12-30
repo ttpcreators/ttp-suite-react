@@ -70,8 +70,19 @@ final class TTPViewController: CAPBridgeViewController {
         }
     }
 
+    /// Sur iPad, l'app s'ouvre dans une fenêtre dont les trois boutons (fermer, réduire, agrandir) se
+    /// posent en haut à gauche, sur les titres et le bouton retour : la page commence sous eux. Le site
+    /// n'a rien à savoir, il suit déjà le bord du haut (`safe-area-inset-top`). Jamais sur iPhone.
+    private func laisserLaPlaceDesBoutonsIpad() {
+        guard #available(iOS 26.0, *), UIDevice.current.model.hasPrefix("iPad"), let fenetre = view.window else { return }
+        let boutons = fenetre.edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top
+        let manque = max(0, boutons - fenetre.safeAreaInsets.top)
+        if abs(additionalSafeAreaInsets.top - manque) > 0.5 { additionalSafeAreaInsets.top = manque }
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        laisserLaPlaceDesBoutonsIpad()
         // La page est la vue du contrôleur : le voile se pose sur la fenêtre de la page, sous la barre.
         if voile.superview == nil { view.addSubview(voile) }
         voile.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: view.safeAreaInsets.top)
