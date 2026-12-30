@@ -1330,7 +1330,7 @@ textarea[rows="1"]::placeholder {
 /* Bandeau « Hors connexion » affiché (offline-banner.tsx) : les messages se posent au-dessus. */
 @media (max-width: 767px) {
   body:has(.bandeau-reseau) .ios-toasts {
-    bottom: calc(8.5rem + env(safe-area-inset-bottom));
+    bottom: calc(9.75rem + env(safe-area-inset-bottom));
   }
 }
 .ios-ui:has([data-mail-open]) .ios-toasts {

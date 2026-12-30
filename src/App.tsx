@@ -19,7 +19,7 @@ import { CommandPalette } from "@/components/CommandPalette";
 import { openCommandPalette } from "@/lib/commandPalette";
 import { RestrictedViewsContext } from "@/lib/restrictedViews";
 import { Toaster, toast } from "@/components/ui/toast";
-import { ConfirmHost } from "@/components/ui/action-menu";
+import { ConfirmHost, askConfirm } from "@/components/ui/action-menu";
 import { UndoSendBar } from "@/components/ui/undo-send";
 import { FactureRelanceHost } from "@/components/facture-relance";
 import { PrevenirCreateurHost } from "@/components/prevenir-createur";
@@ -67,6 +67,8 @@ import { IosBackButton, IosBarIcon, IosNavBar, IosTabBar, type IosTab } from "@/
 import { MoreScreen } from "@/components/mobile/more-screen";
 import { PullToRefresh } from "@/components/mobile/pull-to-refresh";
 import { OfflineBanner } from "@/components/mobile/offline-banner";
+import { langueAppareil, translate } from "@/lib/i18n";
+import { demarrerAttente, etatAttente } from "@/lib/attenteDb";
 import { applyCopies, saveProfileCopy, startCopies, wipeCopies } from "@/lib/viewCache";
 import { COPY_READ_WAIT_MS, PAGE_COPY_KEYS, PROFILE_COPY_WAIT_MS, isNetworkFailure } from "@/lib/viewCopy";
 import { useCopyAge } from "@/lib/useCopyAge";
@@ -700,7 +702,7 @@ export default function App() {
     // Session gardée mais pas rafraîchie faute de réseau : l'app s'ouvre en lecture sur la copie
     // de CE compte, s'il a retenu son rôle agence sur l'appareil et sans code de double
     // authentification en attente (compteHorsLigne). Les requêtes de données sont coupées avant
-    // l'affichage (rien ne part avec la clé publique, rien ne s'enregistre).
+    // l'affichage (rien ne part avec la clé publique ; ce qu'on fait est gardé, attente.ts).
     let offlineTried = false;
     // Session gardée sur l'appareil, réseau absent : on attend qu'elle revienne (src/lib/demarrage.ts).
     let attendSession = false;
@@ -1028,6 +1030,11 @@ export default function App() {
     setDetailCreator(null);
     setSpace("agency");
   };
+  // Ce qui a été fait sans réseau part dès qu'une session est ouverte (src/lib/attente.ts).
+  const compteOuvert = session?.user.id;
+  useEffect(() => {
+    if (compteOuvert) demarrerAttente();
+  }, [compteOuvert]);
   // Clic droit sur un élément du menu (desktop) → menu contextuel.
   const onItemContext = (id: ViewId, e: ReactMouseEvent) => {
     e.preventDefault();
@@ -1038,7 +1045,13 @@ export default function App() {
   const toggleTheme = () => setTheme(dark ? "studio" : lastDark.current);
   // Ouverte en lecture sans session (hors connexion) : signOut() échouerait sans rien effacer.
   // La copie de l'appareil et la session gardée partent ici, puis l'app repart de zéro.
-  const logout = () => {
+  const logout = async () => {
+    // Du travail pas encore envoyé : il reste sur l'appareil, à ce compte, mais on le dit avant.
+    const { attente, soucis } = etatAttente();
+    if (attente + soucis > 0) {
+      const mots = (fr: string, v?: Record<string, string | number>) => translate(langueAppareil(), fr, v);
+      if (!(await askConfirm({ title: mots("{n} en attente", { n: attente + soucis }), message: mots("Pas encore envoyé. Ça partira quand tu te reconnecteras sur ce téléphone."), confirmLabel: mots("Se déconnecter") }))) return;
+    }
     if (!session && offlineUid) {
       setDataBlocked(false);
       void wipeCopies().finally(() => {
