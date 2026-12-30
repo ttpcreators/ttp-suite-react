@@ -20,17 +20,21 @@ export function SubtaskChecklist({
   onChange,
   label: labelProp,
   className,
+  ouvert,
 }: {
   value: Subtask[];
   onChange: (next: Subtask[]) => void;
   label?: string;
   className?: string;
+  /** La page a son propre bouton (carte d'une idée sur téléphone) : pas d'en-tête, elle ouvre et ferme. */
+  ouvert?: boolean;
 }) {
   const t = useT();
   const label = labelProp ?? t("Sous-tâches");
   const subs = value ?? [];
   const done = subs.filter((s) => s.done).length;
-  const [open, setOpen] = useState(false);
+  const [deplie, setOpen] = useState(false);
+  const open = ouvert ?? deplie;
   const [input, setInput] = useState("");
 
   const add = () => {
@@ -42,10 +46,11 @@ export function SubtaskChecklist({
   const toggle = (id: string) => onChange(subs.map((s) => (s.id === id ? { ...s, done: !s.done } : s)));
   const del = (id: string) => onChange(subs.filter((s) => s.id !== id));
 
+  if (ouvert === false) return null;
   return (
-    <div className={cn("rounded-xl border border-border bg-panel/40", className)}>
+    <div className={cn("rounded-xl border border-border bg-panel/40 max-md:rounded-[18px] max-md:border-0 max-md:bg-field", className)}>
       {/* En-tête repliable : compteur + barre de progression */}
-      <button
+      {ouvert === undefined && <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         className="flex w-full items-center gap-2 px-3 py-2 text-left"
@@ -61,10 +66,10 @@ export function SubtaskChecklist({
           </>
         )}
         <ChevronRight className={cn("ml-auto h-4 w-4 shrink-0 text-faint transition-transform", open && "rotate-90")} />
-      </button>
+      </button>}
 
       {open && (
-        <div className="flex flex-col gap-1.5 px-3 pb-3">
+        <div className={cn("flex flex-col gap-1.5 px-3 pb-3", ouvert && "pt-3")}>
           {subs.length > 0 && (
             <div className="mb-0.5 h-1.5 w-full overflow-hidden rounded-full bg-panel sm:hidden">
               <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(done / subs.length) * 100}%` }} />

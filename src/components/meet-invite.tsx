@@ -172,10 +172,10 @@ export function MeetDialog({ guests, title, who, onClose, onDone }: { guests: st
 }
 
 /** Bouton du pied de la zone de réponse. */
-export function MeetButton({ onClick }: { onClick: () => void }) {
+export function MeetButton({ onClick, tuile }: { onClick: () => void; /** Classe de la tuile « icône au-dessus du mot » (réponse sur téléphone). */ tuile?: string }) {
   return (
-    <button type="button" onClick={onClick} title="Proposer un rendez-vous avec lien Google Meet" className="flex shrink-0 items-center gap-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground">
-      <Video className="h-3.5 w-3.5" /> Rendez-vous
+    <button type="button" onClick={onClick} title="Proposer un rendez-vous avec lien Google Meet" className={tuile ?? "flex shrink-0 items-center gap-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground"}>
+      <Video className={tuile ? "h-5 w-5" : "h-3.5 w-3.5"} /> Rendez-vous
     </button>
   );
 }

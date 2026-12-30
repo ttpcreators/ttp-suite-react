@@ -170,7 +170,14 @@ export function useClaudeReply(opts: ClaudeThread | undefined, current: string, 
 }
 
 /** Bouton de la barre du bas de la zone de réponse (ouvre la ligne de consigne). */
-export function ClaudeReplyButton({ open, onToggle, waiting, onCancel }: { open: boolean; onToggle: () => void; waiting: boolean; onCancel: () => void }) {
+export function ClaudeReplyButton({ open, onToggle, waiting, onCancel, tuile }: { open: boolean; onToggle: () => void; waiting: boolean; onCancel: () => void; /** Classe de la tuile « icône au-dessus du mot » (réponse sur téléphone). */ tuile?: string }) {
+  if (tuile) {
+    return (
+      <button type="button" onClick={waiting ? onCancel : onToggle} aria-expanded={waiting ? undefined : open} aria-label={waiting ? "Arrêter d'attendre Claude" : "Rédiger avec Claude"} className={cn(tuile, open && "bg-primary/12 text-primary")}>
+        {waiting ? <X className="h-5 w-5" /> : <PenLine className="h-5 w-5" />} {waiting ? "Attente…" : "Claude"}
+      </button>
+    );
+  }
   if (waiting) {
     return (
       <span className="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground">

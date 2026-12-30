@@ -1,5 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
-import { Copy, FileDown, FileText, Search, Image as ImageIcon } from "@/components/icons";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, Copy, FileDown, FileText, Search, TriangleAlert, Image as ImageIcon } from "@/components/icons";
+import { FeuilleFiche } from "@/components/fiche-createur-iphone";
+import { IosSwitch } from "@/components/mobile/ios-shell";
+import { useIosPhone } from "@/components/mobile/ios-sheet";
+import { ActionsFiche } from "@/components/ui/actions-fiche";
+import { CarteTotal } from "@/components/ui/carte-total";
+import { StatusPill } from "@/components/ui/status-pill";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { HelpTip } from "@/components/ui/help-tip";
@@ -98,6 +104,7 @@ export function PricingGrille() {
   const sel = lignes.find((l) => l.p.cle === choisi) ?? null;
   const ficheDe = fiche ? lignes.find((l) => l.p.cle === fiche) ?? null : null;
   const visibles = lignes.slice(0, MAX_LIGNES);
+  const telephone = useIosPhone();
 
   const prepareKit = async (l: Ligne) => {
     if (!l.g || l.p.origine !== "roster" || kitBusy) return;
@@ -209,7 +216,7 @@ export function PricingGrille() {
                         <span className="text-right text-[12px] text-muted-foreground md:col-span-4">{EMPTY}</span>
                       )}
                     </button>
-                    {on && <div className="mb-2 mt-1 lg:hidden">{detail(l)}</div>}
+                    {on && !telephone && <div className="mb-2 mt-1 lg:hidden">{detail(l)}</div>}
                   </li>
                 );
               })}
@@ -222,6 +229,9 @@ export function PricingGrille() {
       <section className={cn(BLOCK, "hidden min-w-0 lg:sticky lg:top-4 lg:col-span-5 lg:block lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto")}>
         {sel ? detail(sel) : <div className="py-8 text-center text-[13px] text-muted-foreground">Choisis un profil pour voir ses prix et ses packs.</div>}
       </section>
+
+      {/* Téléphone : ses prix s'ouvrent dans leur feuille, au lieu de s'étirer au milieu de la liste. */}
+      {telephone && sel && <FeuilleFiche titre={sel.p.nom} onClose={() => setChoisi(null)}>{detail(sel)}</FeuilleFiche>}
 
       {kitPlan && (
         <KitRatesDialog
@@ -289,6 +299,21 @@ const FORMATS_COMPO: { f: FormatCompo; label: string }[] = [
   { f: "ugc", label: "Contenus UGC" },
 ];
 
+/** D'où vient le prix, en trois phrases : l'engagement, les vues, les reels déjà signés. */
+function phrasesCalcul(g: Grille): string[] {
+  return [
+    g.engagement.er === null
+      ? `Engagement : non mesuré (${g.engagement.raison}), pas d'ajustement`
+      : `Engagement ${g.engagement.source === "lisse" ? `lissé ${pct(g.engagement.er)} sur ${g.engagement.posts} posts` : `moyen ${pct(g.engagement.er)}`} : ${g.engagement.position === "fort" ? "quart le plus fort de sa taille, +15 %" : g.engagement.position === "faible" ? "quart le plus faible de sa taille, −15 %" : "dans la moyenne de sa taille, pas d'ajustement"}`,
+    g.vues.ratio === null
+      ? "Vues : inconnues, pas d'ajustement"
+      : `Vues : ${String(g.vues.ratio).replace(".", ",")} fois l'attendu (28 % des abonnés)${g.vues.coef > 1 ? ", +15 %" : g.vues.coef < 1 ? ", −15 %" : ", pas d'ajustement"}`,
+    g.dealMediane === null
+      ? "Reels signés : aucun sur 12 mois"
+      : `Reels signés sur 12 mois : médiane ${formatEuro(g.dealMediane)}${g.releveParDeals ? ", le prix est relevé à ce niveau" : ""}`,
+  ];
+}
+
 function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, onFiche, kitBusy }: {
   l: Ligne;
   taux: Taux;
@@ -309,6 +334,162 @@ function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, onFiche, kitB
   const setO = (patch: Partial<Options>) => setOpts((o) => ({ ...o, ...patch }));
   const devis = g ? composer(g, compo, opts, taux) : null;
   const vide = !devis || devis.lignes.length === 0;
+  const telephone = useIosPhone();
+  const zoneDevis = useRef<HTMLDivElement>(null);
+  const [calcul, setCalcul] = useState(false);
+  const manque = `Pas d'abonnés Instagram connus : aucun prix calculé.${p.origine === "roster" ? " Son Instagram n'est pas relu par l'app." : " Relis son profil depuis la page Scouting."}`;
+
+  // Téléphone : le prix du reel en grand, les actions, puis une carte blanche par sujet (Marc, 30/12/2026 :
+  // « rends plus beau »). Chaque ligne a son titre à gauche et sa commande à droite.
+  if (telephone) {
+    if (!g) return <p className="rounded-[24px] bg-surface px-4 py-3.5 text-[15px] text-muted-foreground">{manque}</p>;
+    const carte = "divide-y divide-border overflow-hidden rounded-[24px] bg-surface px-4";
+    const ligne = (titre: string, detail: string | null, droite: ReactNode) => (
+      <div key={titre} className="flex min-h-14 items-center justify-between gap-3 py-2">
+        <span className="min-w-0">
+          <span className="block text-[15px] leading-snug text-foreground">{titre}</span>
+          {detail && <span className="block text-[13px] leading-snug tabular-nums text-muted-foreground">{detail}</span>}
+        </span>
+        {droite}
+      </div>
+    );
+    const titre = "flex items-center gap-1 px-1 pb-2.5 pt-3 text-[17px] font-medium tracking-[-0.02em] text-foreground";
+    return (
+      <>
+        <CarteTotal
+          label="Un reel"
+          valeur={formatEuro(g.prix.reel)}
+          note={`Plancher ${formatEuro(g.prix.plancher)} · UGC ${formatEuro(g.prix.ugc)}`}
+          droite={<CreatorAvatar name={p.nom} photoUrl={p.photo} className="h-12 w-12" />}
+          blocs={[
+            { label: "Post", valeur: formatEuro(g.prix.post) },
+            { label: "Carrousel", valeur: formatEuro(g.prix.carrousel) },
+            { label: "3 stories", valeur: formatEuro(g.prix.stories) },
+          ]}
+        />
+        <ActionsFiche
+          actions={[
+            { mot: "Copier", icone: Copy, onClick: () => onCopier(texteGrille(p.nom, g, packs, formatEuro)) },
+            ...(onKit ? [{ mot: "Au kit", nom: "Mettre au kit", icone: ImageIcon, onClick: () => { if (!kitBusy) onKit(); } }] : []),
+            ...(onFiche ? [{ mot: "Fiche PDF", icone: FileDown, onClick: onFiche }] : []),
+          ]}
+        />
+        {g.aVerifier.map((x) => (
+          <p key={x} className="flex items-start gap-2 px-1 text-[13px] leading-snug text-muted-foreground"><TriangleAlert className="mt-px h-4 w-4 shrink-0 text-pill-wait" /> {x}</p>
+        ))}
+
+        <div>
+          <h3 className={titre}>Packs</h3>
+          <ul className={carte}>
+            {packs.map((k) => (
+              <li key={k.id}>
+                <button
+                  type="button"
+                  aria-label={`${k.nom} : partir de ce pack`}
+                  onClick={() => { setCompo({ ...COMPO_VIDE, ...k.contenu }); zoneDevis.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
+                  className="flex min-h-16 w-full items-center justify-between gap-3 py-2.5 text-left active:opacity-60"
+                >
+                  <span className="min-w-0">
+                    <span className="block text-[15px] leading-snug text-foreground">{k.nom}</span>
+                    <span className="line-clamp-2 text-[13px] leading-snug text-muted-foreground">{k.resume}</span>
+                  </span>
+                  <span className="flex shrink-0 flex-col items-end gap-1">
+                    <span className="text-[17px] font-medium leading-none tabular-nums text-foreground">{formatEuro(k.prix)}</span>
+                    <span className="flex items-center gap-1.5 text-[12px] tabular-nums text-muted-foreground"><s>{formatEuro(k.unitaire)}</s><StatusPill tone="ok" size="xs">−{k.remise} %</StatusPill></span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div ref={zoneDevis} role="group" aria-label="Devis sur mesure" className="scroll-mt-16">
+          <h3 className={titre}>
+            Devis sur mesure
+            <HelpTip title="Devis sur mesure">
+              <p>Ajoute les contenus avec + et −, ou touche un pack.</p>
+              <p>Remise : 2 contenus −15 %, 3 à 5 −20 %, 6 et plus −25 %. 3 stories comptent pour 1. Pas de remise sur l'UGC.</p>
+            </HelpTip>
+            {!vide && <button type="button" onClick={() => { setCompo(COMPO_VIDE); setOpts(SANS_OPTIONS); }} className="ml-auto text-[15px] font-normal text-primary active:opacity-60">Effacer</button>}
+          </h3>
+          <div className={carte}>
+            {FORMATS_COMPO.map(({ f, label }) => ligne(label, f === "stories" ? `${formatEuro(g.prix.stories)} les 3` : formatEuro(g.prix[f]), (
+              <Stepper serre label={LIBELLES[f]} value={compo[f]} max={f === "stories" ? 60 : 20} onChange={(n) => setCompo((c) => ({ ...c, [f]: n }))} />
+            )))}
+          </div>
+          <div className={cn(carte, "mt-3")}>
+            {ligne("Droits organiques", null, <Stepper serre label="Droits organiques" value={opts.droitsTranches} max={8} unit={(n) => (n ? `${n * 3} mois` : "Aucun")} onChange={(n) => setO({ droitsTranches: n })} />)}
+            {ligne("Paid media", null, <Stepper serre label="Paid media" value={opts.paidMois} max={12} unit={(n) => (n ? `${n} mois` : "Aucun")} onChange={(n) => setO({ paidMois: n })} />)}
+            {ligne("Exclusivité", null, (
+              <Picker
+                valeur
+                ariaLabel="Exclusivité"
+                className="[&_button]:text-[15px]!"
+                value={opts.exclusivite}
+                onChange={(v) => setO({ exclusivite: v as Options["exclusivite"], exclusiviteMois: v === "aucune" ? 0 : Math.max(1, opts.exclusiviteMois) })}
+                options={[{ value: "aucune", label: "Aucune" }, { value: "restreinte", label: "Restreinte" }, { value: "large", label: "Large" }]}
+              />
+            ))}
+            {opts.exclusivite !== "aucune" && ligne("Durée", null, <Stepper serre label="Durée de l'exclusivité" value={opts.exclusiviteMois} min={1} max={12} unit={(n) => `${n} mois`} onChange={(n) => setO({ exclusiviteMois: n })} />)}
+            {ligne("Urgence", `Publication sous ${taux.rushDays} jours`, <IosSwitch label="Urgence" checked={opts.urgence} onChange={(v) => setO({ urgence: v })} />)}
+            {ligne("Lien ou code promo", null, <IosSwitch label="Lien en bio ou code promo" checked={opts.lienCode} onChange={(v) => setO({ lienCode: v })} />)}
+          </div>
+          {devis && !vide && (
+            <div className="mt-3 rounded-[24px] bg-surface p-4">
+              <ul className="flex flex-col gap-1.5 text-[13px] leading-snug">
+                {lignesFacture(devis).map((x) => (
+                  <li key={x.label} className="flex justify-between gap-3">
+                    <span className="min-w-0 text-muted-foreground">{x.label}</span>
+                    <span className="shrink-0 tabular-nums text-foreground">{formatEuro(x.unit)}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-3 flex items-end justify-between gap-3 border-t border-border pt-3">
+                <span>
+                  <span className="block text-[15px] text-foreground">Total HT</span>
+                  <span className="block text-[13px] tabular-nums text-muted-foreground">Plancher {formatEuro(devis.plancher)}</span>
+                </span>
+                <span className="text-[28px] font-medium leading-none tracking-[-0.03em] tabular-nums text-foreground">{formatEuro(devis.total)}</span>
+              </div>
+              <div className="mt-4 flex gap-2">
+                <button type="button" aria-label="Copier le devis" onClick={() => onCopier(texteDevis(p.nom, devis, formatEuro))} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-field text-foreground active:opacity-60"><Copy className="h-5 w-5" /></button>
+                <button type="button" onClick={() => onDevis(lignesFacture(devis))} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-primary text-[16px] font-medium text-primary-foreground active:opacity-80"><FileText className="h-[18px] w-[18px]" /> Créer le devis</button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className={cn(carte, "mt-3")}>
+          <label className="flex min-h-14 items-center justify-between gap-3 py-2">
+            <span className="flex min-w-0 items-center gap-1 text-[15px] text-foreground">
+              Vues d'un reel
+              <HelpTip title="Vues d'un reel"><p>Recopie ses statistiques Instagram, surtout si ses likes sont cachés. Rien n'est enregistré.</p></HelpTip>
+            </span>
+            <input inputMode="numeric" aria-label="Vues médianes d'un reel" value={vues} onChange={(e) => onVues(e.target.value)} placeholder={p.vues ? String(p.vues) : "Ex : 8 000"} className="h-10 w-28 rounded-full bg-field px-3.5 text-right text-[16px] tabular-nums text-foreground outline-none placeholder:text-faint" />
+          </label>
+          <div>
+            <button type="button" onClick={() => setCalcul((v) => !v)} aria-expanded={calcul} className="flex min-h-14 w-full items-center justify-between gap-3 text-left text-[15px] text-foreground">
+              Détail du calcul <ChevronDown className={cn("h-5 w-5 text-faint transition-transform", calcul && "rotate-180")} />
+            </button>
+            {calcul && (
+              <ul className="flex flex-col gap-1.5 pb-4 text-[13px] leading-snug text-muted-foreground">
+                {detailTranches(g.abonnes).map((t) => (
+                  <li key={t.de} className="flex justify-between gap-3">
+                    <span>{`${t.de.toLocaleString("fr-FR")} à ${t.a.toLocaleString("fr-FR")} abonnés × ${t.eur} €`}</span>
+                    <span className="tabular-nums text-foreground">{formatEuro(Math.round(t.montant))}</span>
+                  </li>
+                ))}
+                <li className="flex justify-between gap-3 text-foreground"><span>Prix de base d'un reel</span><span className="tabular-nums">{formatEuro(Math.round(g.base))}</span></li>
+                {phrasesCalcul(g).map((x) => <li key={x}>{x}</li>)}
+              </ul>
+            )}
+          </div>
+        </div>
+        <p className="px-4 pb-2 text-center text-[13px] leading-snug text-muted-foreground">Prix HT, à faire valider par Marc avant tout envoi.</p>
+      </>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-3">
@@ -458,21 +639,7 @@ function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, onFiche, kitB
                 <span>Prix de base d'un reel</span>
                 <span className="tabular-nums">{formatEuro(Math.round(g.base))}</span>
               </li>
-              <li>
-                {g.engagement.er === null
-                  ? `Engagement : non mesuré (${g.engagement.raison}), pas d'ajustement`
-                  : `Engagement ${g.engagement.source === "lisse" ? `lissé ${pct(g.engagement.er)} sur ${g.engagement.posts} posts` : `moyen ${pct(g.engagement.er)}`} : ${g.engagement.position === "fort" ? "quart le plus fort de sa taille, +15 %" : g.engagement.position === "faible" ? "quart le plus faible de sa taille, −15 %" : "dans la moyenne de sa taille, pas d'ajustement"}`}
-              </li>
-              <li>
-                {g.vues.ratio === null
-                  ? "Vues : inconnues, pas d'ajustement"
-                  : `Vues : ${String(g.vues.ratio).replace(".", ",")} fois l'attendu (28 % des abonnés)${g.vues.coef > 1 ? ", +15 %" : g.vues.coef < 1 ? ", −15 %" : ", pas d'ajustement"}`}
-              </li>
-              <li>
-                {g.dealMediane === null
-                  ? "Reels signés : aucun sur 12 mois"
-                  : `Reels signés sur 12 mois : médiane ${formatEuro(g.dealMediane)}${g.releveParDeals ? ", le prix est relevé à ce niveau" : ""}`}
-              </li>
+              {phrasesCalcul(g).map((x) => <li key={x}>{x}</li>)}
             </ul>
             <label className="mt-3 flex flex-col gap-1">
               <span className={cn(SMALL, "flex items-center gap-1")}>

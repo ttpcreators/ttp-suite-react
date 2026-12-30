@@ -130,20 +130,24 @@ export function ObjectCollabLink({ table, id, creator, className, withLabel, asR
       toast("Lien non enregistré, réessaie");
     }
   };
-  const body = (
-    <div className={cn("flex min-w-0 flex-wrap items-center gap-2", !withLabel && !asRow && className)}>
-      {current && <CollabChip collab={current} />}
-      <Picker ariaLabel="Relier à une collab" size="sm" value={collabId ?? ""} onChange={(v) => void change(v)} options={options} className="min-w-[10rem]" />
-    </div>
-  );
+  // Ligne d'une fiche : la valeur et sa flèche ; reliée, la pastille dit déjà le nom, il ne reste que la flèche.
   if (asRow) {
     return (
       <div className={cn("flex min-h-11 items-center justify-between gap-3 px-3.5 py-2", className)}>
         <dt className="shrink-0 text-[13px] text-muted-foreground"><TitreChamp>Collab</TitreChamp></dt>
-        <dd className="flex min-w-0 items-center justify-end gap-2 text-right text-[13px] text-foreground">{body}</dd>
+        <dd className="flex min-w-0 items-center justify-end gap-2 text-right text-[13px] text-foreground">
+          {current && <CollabChip collab={current} />}
+          <Picker ariaLabel="Relier à une collab" size="sm" valeur value={collabId ?? ""} onChange={(v) => void change(v)} options={options} className={current ? "shrink-0 [&_button>span]:hidden" : undefined} />
+        </dd>
       </div>
     );
   }
+  const body = (
+    <div className={cn("flex min-w-0 flex-wrap items-center gap-2", !withLabel && className)}>
+      {current && <CollabChip collab={current} />}
+      <Picker ariaLabel="Relier à une collab" size="sm" value={collabId ?? ""} onChange={(v) => void change(v)} options={options} className="min-w-[10rem]" />
+    </div>
+  );
   if (!withLabel) return body;
   if (feuille)
     return (

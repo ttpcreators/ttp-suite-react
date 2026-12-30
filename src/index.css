@@ -898,6 +898,37 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
 .app-iphone [data-actions] button:not(:disabled) {
   color: var(--foreground);
 }
+/* Fiche avec ses propres boutons : son titre est dans la page, celui de la liste s'efface de la barre
+   (il se collait aux boutons). Précédent et suivant tiennent dans une seule capsule, comme dans Mail. */
+.app-iphone .barre-titre[data-fiche="actions"] [data-titre-barre] {
+  display: none;
+}
+.app-iphone .barre-groupe .paire {
+  display: flex;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+}
+.app-iphone .barre-groupe .paire button {
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* Réponse à un mail : l'adresse d'envoi est une ligne comme « À », pas une grosse gélule. */
+.de-tel > div {
+  max-width: none;
+  flex: 1;
+}
+.de-tel button[role="combobox"] {
+  height: 44px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  padding: 0;
+  font-size: 15px !important;
+}
 /* L'en-tête d'une feuille a la couleur de la feuille (sinon une bande noire en mode sombre). */
 .app-iphone:not([data-theme="verre"]) .ios-sheet .bg-panel > .ios-bar {
   background: color-mix(in srgb, var(--panel) 92%, transparent);
@@ -1004,8 +1035,8 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
   --color-tuile-noire: var(--tuile-noire);
   --color-brand: var(--brand);
   --color-tuile-mois: var(--brand-doux);
-  /* Priorité haute (tâches) : rouge vif, demandé par Marc. Même rouge que les pastilles de nombre. */
-  --color-priority: var(--badge);
+  /* Priorité haute (tâches) : rouge vif, demandé par Marc. Plus celui des pastilles de nombre, passées au bleu. */
+  --color-priority: var(--pill-late);
   --color-ring: var(--ring);
   --color-panel: var(--panel);
   --color-surface: var(--surface);

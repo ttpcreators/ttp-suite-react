@@ -31,16 +31,16 @@ function withinLimit(list: FileList, total: number): FileList {
  * Bouton trombone : ouvre le sélecteur de fichiers (plusieurs à la fois).
  * `total` (octets déjà joints) : les fichiers au-delà de la limite sont écartés ici.
  */
-export function AttachButton({ onFiles, label = "Joindre", className, total }: { onFiles: (f: FileList | null) => void; label?: string; className?: string; total?: number }) {
+export function AttachButton({ onFiles, label = "Joindre", className, tuile, total }: { onFiles: (f: FileList | null) => void; label?: string; className?: string; /** Classe de la tuile « icône au-dessus du mot » (réponse sur téléphone). */ tuile?: string; total?: number }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
       <button
         type="button"
         onClick={() => input.current?.click()}
-        className={cn("flex items-center gap-1 font-medium hover:text-foreground", className)}
+        className={tuile ?? cn("flex items-center gap-1 font-medium hover:text-foreground", className)}
       >
-        <Paperclip className="h-3.5 w-3.5" /> {label}
+        <Paperclip className={tuile ? "h-5 w-5" : "h-3.5 w-3.5"} /> {label}
       </button>
       <input
         ref={input}
