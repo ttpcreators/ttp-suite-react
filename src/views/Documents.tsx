@@ -428,7 +428,7 @@ export function Documents() {
           )}
         </div>
         <button type="button" onClick={() => openDoc(row)} className="min-w-0 flex-1 text-left" title="Ouvrir / télécharger">
-          <div className="truncate text-[13px] font-semibold text-foreground hover:underline max-md:line-clamp-2 max-md:whitespace-normal max-md:leading-snug">
+          <div className="truncate text-[13px] font-titre text-foreground hover:underline max-md:line-clamp-2 max-md:whitespace-normal max-md:leading-snug">
             {isNew(row) && <NewDot label="Envoyé par le créateur, pas encore vu" className="mr-1.5 align-middle" />}
             {row.name}
           </div>
@@ -534,7 +534,7 @@ export function Documents() {
             >
               <ChevronLeft className="h-3.5 w-3.5" /> Tous les dossiers
             </button></RetourFiche>
-            <div className="mb-3 flex items-center gap-3 text-sm font-semibold text-foreground">
+            <div className="mb-3 flex items-center gap-3 text-sm font-titre text-foreground">
               <FileCard formatFile={TYPE_FMT[openType] ?? "doc"} />
               <span>{metaFor(openType).label} <span className="font-normal text-faint">· {typeCount[openType] ?? 0}</span></span>
             </div>
@@ -554,7 +554,7 @@ export function Documents() {
                 >
                   <div className="shrink-0 pr-1"><FileCard formatFile={TYPE_FMT[t] ?? "doc"} /></div>
                   <div className="min-w-0">
-                    <div className="truncate text-[13px] font-semibold text-foreground">
+                    <div className="truncate text-[13px] font-titre text-foreground">
                       {newCount[t] ? <NewDot label="Du nouveau d'un créateur" className="mr-1.5 align-middle" /> : null}
                       {M.label}
                     </div>
@@ -577,7 +577,7 @@ export function Documents() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-              <span className="truncate text-[13px] font-semibold text-foreground">{previewDoc.name}</span>
+              <span className="truncate text-[13px] font-titre text-foreground">{previewDoc.name}</span>
               <div className="flex shrink-0 items-center gap-1">
                 {previewDoc.kind === "html" ? (
                   <button

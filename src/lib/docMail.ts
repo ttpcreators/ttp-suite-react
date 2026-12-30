@@ -47,6 +47,8 @@ export type DocMailInput = {
   kind: "facture" | "devis" | "avoir";
   /** Avoir : numéro de la facture annulée. */
   factureRef?: string;
+  /** Facture d'acompte : le mail le dit, comme le document. */
+  acompte?: boolean;
   ref: string;
   issuerName: string;
   /** Montant déjà mis en forme comme dans le document (« 1 273,00 € », « 900,00 € HT »). */
@@ -96,9 +98,10 @@ export function docMailText(o: DocMailInput): { subject: string; body: string } 
       ].join("\n"),
     };
   }
+  const quoi = o.acompte ? "facture d'acompte" : "facture";
   return {
-    subject: `Facture ${o.ref} · ${issuer}`,
-    body: ["Bonjour,", "", `Voici la facture ${o.ref} : ${o.amount}, à régler avant le ${o.date}.`, "", "Merci,", issuer].join("\n"),
+    subject: `${o.acompte ? "Facture d'acompte" : "Facture"} ${o.ref} · ${issuer}`,
+    body: ["Bonjour,", "", `Voici la ${quoi} ${o.ref} : ${o.amount}, à régler avant le ${o.date}.`, "", "Merci,", issuer].join("\n"),
   };
 }
 

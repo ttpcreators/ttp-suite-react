@@ -2,7 +2,7 @@ import type { LineItem, Totals } from "./invoice";
 import { titleCase } from "./utils";
 import { docHead, pdfFileTitle, ttpLogoImg } from "./pdfDoc";
 import { numeroAffiche } from "../../supabase/functions/_shared/factureNumero.ts";
-import { ligneSiret, nomAvecEI, parReglement } from "./factureMentions";
+import { lignesSiret, nomAvecEI, parReglement } from "./factureMentions";
 
 /*
  * Le document d'une facture, d'un devis ou d'un avoir (PDF). Une facture émise s'imprime à partir de
@@ -139,7 +139,7 @@ export function invoiceHTML(o: {
   const issuerLegal = [
     issuer.legalForm,
     issuer.address,
-    ligneSiret(issuer.siret),
+    ...lignesSiret(issuer.siret),
     issuer.rcs ? `RCS ${issuer.rcs}` : "",
     issuer.ape ? `APE ${issuer.ape}` : "",
     issuer.vat ? `TVA ${issuer.vat}` : "",
@@ -152,7 +152,7 @@ export function invoiceHTML(o: {
 
   const clientLegal = [
     d.clientAddress,
-    ligneSiret(d.clientSiret),
+    ...lignesSiret(d.clientSiret),
     d.clientVat ? `TVA ${d.clientVat}` : "",
     d.clientEmail,
   ]
@@ -176,11 +176,12 @@ export function invoiceHTML(o: {
     ? `<div class="tr note">TVA non applicable, art. 293 B du CGI</div>`
     : line(`TVA (${fmtRate(d.vatRate)} %)`, money(totals.tva, d.currency));
 
+  // À gauche du total, pour qu'une facture courte tienne sur une page.
   const bankBlock = bank
-    ? `<section class="sec"><h2>Coordonnées bancaires</h2>
+    ? `<div class="banque"><h3>Coordonnées bancaires</h3>
        <div>${esc(bank.holder || issuer.name)}${bank.bank ? " · " + esc(bank.bank) : ""}</div>
-       <div class="iban">IBAN ${esc(bank.iban)}${bank.bic ? " · BIC " + esc(bank.bic) : ""}</div></section>`
-    : "";
+       <div class="iban">IBAN ${esc(bank.iban)}</div>${bank.bic ? `<div class="iban">BIC ${esc(bank.bic)}</div>` : ""}</div>`
+    : "<div></div>";
 
   const notesBlock =
     !avoir && d.notes && d.notes.trim()
@@ -207,21 +208,28 @@ export function invoiceHTML(o: {
   indemnité forfaitaire pour frais de recouvrement de 40 € (art. L441-10 et D441-5 du Code de commerce).
   Pas d'escompte pour paiement anticipé.${d.franchise ? " TVA non applicable, art. 293 B du CGI." : ""}`;
 
+  // Espaces serrés : une facture de quelques lignes tient sur une page. Un bloc ne se coupe jamais en deux.
   const css = `
-.parties{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6mm;margin-top:10mm}
-.parties h3{margin:0 0 2.5mm;font-size:7pt;font-weight:600;letter-spacing:.24em;text-transform:uppercase;color:var(--grey)}
+.kicker{margin-top:8mm}
+.meta{margin-top:6mm}
+.meta .row{padding:1.4mm 0}
+.sec{margin-top:7mm;padding-top:4mm}
+.parties,.legal,.bas{break-inside:avoid}
+.parties{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6mm;margin-top:7mm}
+.parties h3,.banque h3{margin:0 0 2.5mm;font-size:7pt;font-weight:600;letter-spacing:.24em;text-transform:uppercase;color:var(--grey)}
 .parties .name{font-family:var(--serif);font-size:14pt;line-height:1.15;margin-bottom:1.5mm}
 .parties .addr{font-size:8.2pt;line-height:1.55;color:var(--grey)}
 .parties .tpo{margin-top:2mm;font-size:8.2pt}
 .parties .tpo span{color:var(--grey)}
-table.lines{width:100%;border-collapse:collapse;margin-top:10mm}
+table.lines{width:100%;border-collapse:collapse;margin-top:7mm}
 table.lines th{text-align:left;font-size:7pt;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--grey);
   padding:0 0 2.5mm;border-bottom:.8pt solid var(--ink)}
-table.lines td{padding:3mm 0;border-bottom:.5pt solid var(--soft);font-size:9.6pt;vertical-align:top}
+table.lines td{padding:2.5mm 0;border-bottom:.5pt solid var(--soft);font-size:9.6pt;vertical-align:top}
 table.lines td+td,table.lines th+th{padding-left:5mm}
 table.lines .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 table.lines tr{break-inside:avoid}
-.totals{margin:6mm 0 0 auto;width:86mm;break-inside:avoid}
+.bas{display:grid;grid-template-columns:1fr 82mm;gap:10mm;margin-top:4mm}
+.banque{padding-top:1.6mm;font-size:9pt}
 .tr{display:flex;align-items:baseline;gap:3mm;padding:1.6mm 0;font-size:9.6pt}
 .tr .lead{flex:1;border-bottom:.7pt dotted var(--faint);transform:translateY(-.9mm)}
 .tr .v{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -229,11 +237,11 @@ table.lines tr{break-inside:avoid}
 .tr.total{margin-top:2mm;padding-top:3mm;border-top:.8pt solid var(--ink);align-items:flex-end}
 .tr.total span:first-child{font-size:7pt;font-weight:600;letter-spacing:.24em;text-transform:uppercase}
 .tr.total .v{font-family:var(--serif);font-size:24pt;line-height:1;color:var(--accent)}
-.iban{margin-top:1mm;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.iban{font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .accord{break-inside:avoid}
 .sign{display:grid;grid-template-columns:1fr 2fr;gap:5mm;margin-top:2mm}
 .sign div{height:26mm;border:.5pt solid var(--soft);border-radius:2mm;padding:2.5mm 3mm;font-size:7.6pt;line-height:1.5;color:var(--grey)}
-.legal{margin-top:10mm;padding-top:3.5mm;border-top:.5pt solid var(--soft);font-size:7.6pt;line-height:1.6;color:var(--faint)}
+.legal{margin-top:7mm;padding-top:3.5mm;border-top:.5pt solid var(--soft);font-size:7.6pt;line-height:1.5;color:var(--grey)}
 `;
 
   // Nom de fichier proposé : « Facture TTP-2026-004 - Nike x Sarah ». Aucun statut
@@ -268,13 +276,15 @@ table.lines tr{break-inside:avoid}
   <tbody>${itemRows}</tbody>
 </table>
 
-<div class="totals">
+<div class="bas">
+  ${bankBlock}
+  <div>
   ${line("Total HT", money(totals.ht, d.currency))}
   ${vatBlock}
   ${line(avoir ? "Montant de l'avoir" : "Total TTC", money(totals.ttc, d.currency), " total")}
+  </div>
 </div>
 
-${bankBlock}
 ${notesBlock}
 ${accordBlock}
 

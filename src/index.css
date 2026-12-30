@@ -51,6 +51,7 @@
   /* Typographie (refonte 21 déc. 2026) : Neue Haas Grotesk, puis Helvetica Neue (Mac,
      iPhone), puis Inter Tight (chargée dans index.html pour Windows et Android).
      Jamais de graisse fine ni d'italique. Chiffres tabulaires partout. */
+  --graisse-titre: 700; /* titres en gras (font-titre) */
   --font-app: "Neue Haas Grotesk Text Pro", "Neue Haas Grotesk Display Pro", "Helvetica Neue", Helvetica, "Inter Tight", Arial, sans-serif;
   --fs-title: 40px; /* grand titre de page (34 px sur téléphone), regular */
   --fs-section: 17px; /* titre de carte ou de section, medium */
@@ -228,7 +229,7 @@
 }
 
 /* App iPhone : San Francisco, la police d'iOS, comme la barre de menu, les feuilles et le clavier
-   qui l'entourent. Toujours deux graisses, jamais de gras. Le site garde sa police. */
+   qui l'entourent. Deux graisses, plus le gras des titres (`font-titre`). Le site garde sa police. */
 .app-iphone {
   --font-app: -apple-system, system-ui, "Helvetica Neue", sans-serif;
   --ls-mid: -0.012em;
@@ -300,6 +301,7 @@ html:not([data-theme="verre"]) :is(.bg-surface, .bg-card) .border:is(.border-bor
   --joint: 10px;
   --font-weight-medium: 400;
   --font-weight-semibold: 500;
+  --graisse-titre: 600; /* comme les titres d'Apple */
   --filet: rgba(60, 60, 67, 0.18);
 }
 .app-iphone:not(.dark) {
@@ -866,6 +868,9 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
   --font-weight-bold: 500;
   --font-weight-extrabold: 500;
   --font-weight-black: 500;
+  /* Les titres sur lesquels on touche (ligne d'une liste, fiche, section d'un formulaire) sont en gras :
+     `font-titre` (Marc, 30 déc. 2026, Facturation et Documents). Le reste garde les deux graisses. */
+  --font-weight-titre: var(--graisse-titre);
   /* Étapes de collab : bg-stage-brief, text-stage-contenu… */
   --color-stage-brief: var(--stage-brief);
   --color-stage-contrat: var(--stage-contrat);
