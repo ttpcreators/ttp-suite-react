@@ -71,7 +71,7 @@ export function heureReprise(texte, maintenant = Date.now()) {
   return d.getTime();
 }
 
-/** Lit la sortie JSON de `claude -p --output-format json`.
+/** Lit la sortie JSON de `claude -p` (json, ou stream-json : une ligne par étape, le bilan à la fin).
  * type : ok, limite (abonnement), connexion (/login), surcharge (passager), tours (trop d'étapes), autre. */
 export function lireSortie(brut, { code = 0, maintenant = Date.now() } = {}) {
   const s = String(brut ?? "").trim();
@@ -87,7 +87,9 @@ export function lireSortie(brut, { code = 0, maintenant = Date.now() } = {}) {
       // ligne qui n'est pas du JSON : on passe à la précédente
     }
   }
-  if (!j) return { type: "autre", fin: null, raison: s ? court(s) : `Claude s'est arrêté sans rien dire, code ${code}`, texte: "" };
+  // Pas de bilan : Claude a été coupé. Ses étapes (stream-json) ne sont pas une raison à montrer à Marc.
+  const dit = s.split("\n").filter((l) => l.trim() && !/^\s*\{.*\}?\s*$/.test(l)).join(" ");
+  if (!j) return { type: "autre", fin: null, raison: dit ? court(dit) : `Claude s'est arrêté sans rien dire, code ${code}`, texte: "" };
   const texte = typeof j.result === "string" ? j.result.trim() : "";
   if (j.subtype === "success" && !j.is_error) return { type: "ok", fin: null, raison: "", texte };
   const message = [texte, ...(Array.isArray(j.errors) ? j.errors : [])].filter(Boolean).join(" · ");
