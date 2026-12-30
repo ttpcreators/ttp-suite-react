@@ -47,7 +47,7 @@ export const NOTIF_KINDS: { value: NotifKind; label: string }[] = [
 function PushRow() {
   const { state, busy, enable, disable, sendTest } = usePush();
   const [testing, setTesting] = React.useState(false);
-  if (state === "unsupported") return null;
+  if (state === "unsupported" || state === "dans-app") return null; // rien à régler ici
   const runTest = async () => {
     if (testing) return;
     setTesting(true);
