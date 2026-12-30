@@ -25,6 +25,7 @@ import { titleCase, cn, initials } from "@/lib/utils";
 import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
 import { UndoBar, undoable } from "@/components/creator-undo";
 import { HelpTip } from "@/components/ui/help-tip";
+import { AncienneIcone } from "@/components/ancienne-icone";
 import { PastilleMiseAJour } from "@/components/pastille-maj";
 import { fmtDay, fmtDayTitle, frDate, todayISO, toISODate } from "@/lib/dates";
 import { keyboardProps, type KeyboardKind } from "@/lib/inputKeyboard";
@@ -3447,6 +3448,7 @@ export function CreatorSpace({
           )}
           <NavActionSlotContext.Provider value={iosPhone ? navSlot : null}>
           {tab === "accueil" && !preview && <PastilleMiseAJour />}
+          {tab === "accueil" && !preview && <AncienneIcone />}
           {/* En-tête de l'accueil : une phrase (docs/PARCOURS.md, lot 2) + photo sur ordinateur.
               Les autres onglets affichent leur propre titre (TabFrame). */}
           {tab === "accueil" && (
