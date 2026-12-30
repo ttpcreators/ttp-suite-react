@@ -9,26 +9,41 @@
  * `break-inside: avoid` (ligne de tableau, totaux, bon pour accord), comme le fait Chrome.
  */
 
+/** Une page A4 et ses marges, en mm (celles de `@page` à l'impression). */
+export type PdfPage = { width: number; height: number; top: number; right: number; bottom: number; left: number };
 /** Page A4 et marges de `@page` dans `BASE_CSS` (`src/lib/pdfDoc.ts`) : 14 mm, 14 mm, 16 mm. */
-export const PDF_PAGE = { width: 210, height: 297, top: 14, right: 14, bottom: 16, left: 14 } as const;
+export const PDF_PAGE: PdfPage = { width: 210, height: 297, top: 14, right: 14, bottom: 16, left: 14 };
+/** Celles des contrats (`CONTRACT_CSS` les relit ici) : 16 mm, 17 mm, 18 mm. */
+export const PDF_PAGE_CONTRAT: PdfPage = { width: 210, height: 297, top: 16, right: 17, bottom: 18, left: 17 };
 /** Largeur du contenu imprimé (210 − 2 × 14 mm). */
-export const PDF_CONTENT_WIDTH = PDF_PAGE.width - PDF_PAGE.left - PDF_PAGE.right;
+export const pdfContentWidth = (p: PdfPage): number => p.width - p.left - p.right;
 /** Hauteur utile d'une page (297 − 14 − 16 mm). */
-export const PDF_CONTENT_HEIGHT = PDF_PAGE.height - PDF_PAGE.top - PDF_PAGE.bottom;
+export const pdfContentHeight = (p: PdfPage): number => p.height - p.top - p.bottom;
+export const PDF_CONTENT_WIDTH = pdfContentWidth(PDF_PAGE);
+export const PDF_CONTENT_HEIGHT = pdfContentHeight(PDF_PAGE);
+
+/** Bas de page d'un contrat : la place des initiales de chacun, à gauche. */
+export const PARAPHES = "Paraphes\u00a0:\u00a0\u00a0\u00a0_______________\u00a0\u00a0\u00a0_______________";
+
+/** Un contrat de l'app (mise en page d'acte, `CONTRACT_CSS`) : ses marges et son bas de page sont à part. */
+export const estContrat = (html: string): boolean => /@bottom-left\s*\{\s*content:\s*"Paraphes/.test(html);
 
 /** 1 px CSS = 25,4 / 96 mm ; 1 px CSS = 0,75 pt. */
 export const MM_PER_PX = 25.4 / 96;
 export const pxToMm = (px: number): number => px * MM_PER_PX;
 export const pxToPt = (px: number): number => px * 0.75;
 
-/** Les quatre polices embarquées dans le PDF (fichiers TTF de `public/fonts/`). */
-export type PdfFontKey = "serif" | "serifItalic" | "sans" | "sansBold";
+/** Les polices embarquées dans le PDF (fichiers TTF de `public/fonts/`) ; `livre` : celle des contrats. */
+export type PdfFontKey = "serif" | "serifItalic" | "sans" | "sansBold" | "livre";
 export const PDF_FONT_FILES: Record<PdfFontKey, string> = {
   serif: "fonts/instrument-serif-normal.ttf",
   serifItalic: "fonts/instrument-serif-italic.ttf",
   sans: "fonts/instrument-sans-regular.ttf",
   sansBold: "fonts/instrument-sans-semibold.ttf",
+  livre: "fonts/livre.ttf",
 };
+/** Nom CSS de la police des contrats (`@font-face` de `pdfDoc.ts`). */
+export const POLICE_LIVRE = "TTP Livre";
 
 export type Rgb = [number, number, number];
 
@@ -108,7 +123,7 @@ const EPS = 0.01;
 export function pageBreaks(keep: Span[], contentBottom: number, pageHeight: number): number[] {
   const cuts: number[] = [];
   let start = 0;
-  // Garde-fou : jamais plus de 200 pages (un document de l'app en fait 1 à 3).
+  // Garde-fou : jamais plus de 200 pages (un document de l'app en fait 1 à 10).
   while (contentBottom - start > pageHeight + EPS && cuts.length < 200) {
     let cut = start + pageHeight;
     for (let moved = true; moved; ) {
@@ -151,8 +166,42 @@ export function paginate(ops: PdfOp[], keep: Span[], pageHeight = PDF_CONTENT_HE
 }
 
 /**
- * Police du PDF pour un style calculé : Instrument Serif (droite ou italique) si la pile
- * commence par une police serif, sinon Instrument Sans (graisse 600 et plus : semi-gras).
+ * Lignes d'un paragraphe à garder ensemble autour d'un saut de page (`orphans` en bas de page,
+ * `widows` en haut de la suivante), comme à l'impression : jamais une ligne seule.
+ */
+export function lignesSolidaires(lignes: Span[], orphans: number, widows: number): Span[] {
+  const n = lignes.length;
+  const o = Math.max(1, orphans), w = Math.max(1, widows);
+  if (n < 2 || (o === 1 && w === 1)) return [];
+  if (n < o + w) return [{ top: lignes[0].top, bottom: lignes[n - 1].bottom }];
+  return [
+    ...(o > 1 ? [{ top: lignes[0].top, bottom: lignes[o - 1].bottom }] : []),
+    ...(w > 1 ? [{ top: lignes[n - w].top, bottom: lignes[n - 1].bottom }] : []),
+  ];
+}
+
+/**
+ * Début d'un mot coupé en fin de ligne : le navigateur ajoute un trait d'union à l'écran, pas dans
+ * le texte. Rien après un trait d'union déjà écrit, ni dans une adresse.
+ */
+export function finDeLigne(debut: string, suite: string): string {
+  const net = debut.replace(/\u00ad/g, "");
+  return /[\p{L}\u00ad]$/u.test(debut) && /^\p{L}/u.test(suite) ? `${net}-` : net;
+}
+
+/** Place d'une image dans sa boîte (`object-fit`, `object-position`), en parts de la boîte. */
+export function placeImage(boite: { l: number; h: number }, image: { l: number; h: number }, fit: string, position: string): { x: number; y: number; l: number; h: number } {
+  if (!/contain|cover|scale-down/.test(fit) || !image.l || !image.h || !boite.l || !boite.h) return { x: 0, y: 0, l: 1, h: 1 };
+  const kx = boite.l / image.l, ky = boite.h / image.h;
+  const k = fit === "cover" ? Math.max(kx, ky) : fit === "scale-down" ? Math.min(1, kx, ky) : Math.min(kx, ky);
+  const l = (image.l * k) / boite.l, h = (image.h * k) / boite.h;
+  const [px, py] = position.trim().split(/\s+/).map((v) => (/%$/.test(v) ? parseFloat(v) / 100 : 0.5));
+  return { x: (1 - l) * (Number.isFinite(px) ? px : 0.5), y: (1 - h) * (Number.isFinite(py) ? py : 0.5), l, h };
+}
+
+/**
+ * Police du PDF pour un style calculé : celle des contrats, Instrument Serif (droite ou italique)
+ * si la pile commence par une police serif, sinon Instrument Sans (graisse 600 et plus : semi-gras).
  */
 export function pdfFontKey(fontFamily: string, fontWeight: string | number, fontStyle: string): PdfFontKey {
   const first = String(fontFamily ?? "")
@@ -160,6 +209,7 @@ export function pdfFontKey(fontFamily: string, fontWeight: string | number, font
     .replace(/["']/g, "")
     .trim()
     .toLowerCase();
+  if (first === POLICE_LIVRE.toLowerCase()) return "livre";
   const serif = first.includes("serif") && !first.includes("sans") ? true : ["georgia", "times", "times new roman", "iowan old style"].includes(first);
   const italic = /italic|oblique/i.test(String(fontStyle ?? ""));
   if (serif) return italic ? "serifItalic" : "serif";
@@ -228,5 +278,5 @@ export function dashPattern(dash: PdfLine["dash"], width: number): number[] {
   return [];
 }
 
-/** Texte « 1 / 2 » du numéro de page (marge `@bottom-right` de `BASE_CSS`). */
-export const pageLabel = (i: number, n: number): string => `${i + 1} / ${n}`;
+/** Numéro de page : « 1 / 2 » (`BASE_CSS`), « Page 1 sur 2 » sur un contrat (`CONTRACT_CSS`). */
+export const pageLabel = (i: number, n: number, contrat = false): string => (contrat ? `Page ${i + 1} sur ${n}` : `${i + 1} / ${n}`);

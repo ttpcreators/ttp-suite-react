@@ -121,7 +121,7 @@ export function Relances() {
               <div key={iv.id} className="rounded-[24px] bg-surface p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-semibold text-foreground">{iv.party || "—"}</div>
+                    <div className="truncate text-sm font-titre text-foreground">{iv.party || "—"}</div>
                     <div className="mt-0.5 truncate text-[13px] text-muted-foreground">{iv.ref}</div>
                   </div>
                   <div className="flex shrink-0 flex-col items-end text-right">

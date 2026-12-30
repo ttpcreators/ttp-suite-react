@@ -114,15 +114,19 @@ function preparer(pages: PageLue[], a: Args, traces: { signature: Trace; paraphe
   const tampons: Tampon[] = [];
   let signe: Tampon | null = null;
   if (a.signature !== false) {
-    signe = placeSignature(pages, traces.signature);
+    let place = placeSignature(pages, traces.signature);
     if (a.page !== undefined) {
       const n = Math.round(Number(a.page));
       if (!(n >= 1 && n <= pages.length)) return { erreur: `Page ${str(a.page, 10)} : le document en a ${pages.length}.` };
-      if (signe.page !== n - 1) signe = { ...placeSignature([pages[n - 1]], traces.signature), page: n - 1 };
+      if (place.page !== n - 1) place = { ...placeSignature([pages[n - 1]], traces.signature), page: n - 1 };
     }
+    signe = place;
     const part = (v: unknown, d: number) => (v === undefined || !Number.isFinite(Number(v)) ? d : Math.max(1, Math.min(95, Number(v))) / 100);
-    signe = { ...signe, x: Math.min(part(a.x, signe.x), 0.99 - signe.l), y: part(a.y, signe.y) };
-    const avec = avecTextes(signe, pages[signe.page], traces.signature, { mention: str(a.mention, 60), date: a.date === false ? "" : dateDuJour(anglais) });
+    // Un endroit choisi dans l'appel remplace le cadre trouvé sur la page.
+    const choisi = a.x !== undefined || a.y !== undefined;
+    const cadre = choisi ? undefined : place.cadre;
+    signe = { page: signe.page, genre: "signature", l: signe.l, x: Math.min(part(a.x, signe.x), 0.99 - signe.l), y: part(a.y, signe.y) };
+    const avec = avecTextes({ ...signe, cadre }, pages[signe.page], traces.signature, { mention: str(a.mention, 60) || cadre?.mention, date: a.date === false ? "" : dateDuJour(anglais) });
     signe = avec.find((t) => t.genre === "signature") ?? signe;
     tampons.push(...avec);
   }

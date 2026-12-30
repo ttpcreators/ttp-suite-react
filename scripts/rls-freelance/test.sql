@@ -218,8 +218,8 @@ begin
     select string_agg('null', ', ') into args from generate_series(1, r.na);
     begin
       execute format('select coalesce((select json_agg(x)::text from (select %I.%I(%s) as x) z), '''')', r.s, r.f, coalesce(args, '')) into res;
-      -- Une structure vide ({"contrats": [], …}) ne contient aucune donnée.
-      if regexp_replace(res, '"[a-z_]+":\s*(\[\]|\{\}|null|0|false)', '', 'g') ~ '^[\[\]{},\s]*$' or res in ('', '[null]', '[[]]', '[{}]', '[""]', '[0]', '[false]', '[true]') then
+      -- Une structure vide ({"contrats": [], "j7": {"mails": 0}, …}) ne contient aucune donnée.
+      if regexp_replace(res, '"[a-z_0-9]+":\s*', '', 'g') ~ '^([\[\]{},\s]|null|0|false)*$' or res in ('', '[null]', '[[]]', '[{}]', '[""]', '[0]', '[false]', '[true]') then
         insert into resultats (ok, test) values (true, format('fonction %s(%s) : rien', r.f, r.ia));
       else
         insert into resultats (ok, test) values (false, format('fonction %s(%s) rend : %s', r.f, r.ia, left(res, 120)));

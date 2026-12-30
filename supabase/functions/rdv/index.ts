@@ -5,7 +5,9 @@
 //        (ses demi-journées réglées dans Paramètres, moins ce qui est déjà dans Google Agenda).
 // POST { jour, heure, nom, email, marque, message?, langue?, site? (piège à robots) } →
 //        rendez-vous Google Agenda avec lien Meet et invitation Google au contact (titre et
-//        texte fixes : INVITATION_RDV, rien de ce que le visiteur a écrit), tâche
+//        texte fixes : INVITATION_RDV, rien de ce que le visiteur a écrit), puis titre de
+//        l'agenda changé sans nouveau mail pour dire qui c'est (titreRdv : @ du carnet ou du
+//        scouting, sinon la marque, nettoyés), tâche
 //        « Visio : marque » avec la fiche pour Marc, push générique à l'agence, message Telegram
 //        à Marc (secrets ALFRED_BOT_TOKEN et TELEGRAM_CHAT_ID, comme agent-watchdog ; sans eux,
 //        rien) et mail à la boîte partnerships@ (qui, quand, lien Meet, message du contact).
@@ -29,7 +31,7 @@ import { LEAD_TAG } from "../_shared/siteLead.ts";
 import { envoyerAlerte } from "../_shared/validationBot.ts";
 import { ilikeExact, lignesExactes } from "../_shared/ilikeExact.ts";
 import {
-  INVITATION_RDV, INVITATION_RDV_EN, RDV_KEY, RDV_ORIGINS, creneauOk, creneauxLibres, lireRdv, lireReservation, mailRdv, occupeDepuisEvenements, quandFr, tacheRdv, texteTelegramRdv,
+  INVITATION_RDV, INVITATION_RDV_EN, RDV_KEY, RDV_ORIGINS, compteInsta, comptesPossibles, creneauOk, creneauxLibres, lireRdv, lireReservation, mailRdv, occupeDepuisEvenements, quandFr, tacheRdv, texteTelegramRdv, titreRdv,
   type CarnetRdv, type EvenementAgenda, type Occupe, type RdvConfig,
 } from "../_shared/rdv.ts";
 import { couper } from "../_shared/texteSur.ts";
@@ -75,6 +77,30 @@ async function occupe(sb: Sb, c: RdvConfig, now: Date): Promise<Occupe[]> {
   }
   // Agenda lu en partie seulement : mieux vaut ne rien proposer qu'un créneau déjà pris.
   throw new Error("agenda_trop_long");
+}
+
+/**
+ * Le compte Instagram de la personne : sa fiche du carnet, sinon le scouting (même adresse, ou
+ * compte qui correspond au nom saisi). Introuvable ou lecture ratée : "".
+ */
+async function compteDe(sb: Sb, contact: Record<string, unknown> | undefined, mail: string, marque: string): Promise<string> {
+  const connu = compteInsta(contact?.instagram);
+  if (connu) return connu;
+  const motif = ilikeExact(mail);
+  const candidats = comptesPossibles(marque).flatMap((x) => [`@${x}`, x]);
+  for (const table of ["creator_pool", "athlete_pool"]) {
+    if (motif) {
+      const { data } = await sb.from(table).select("handle, email").ilike("email", motif).limit(5);
+      const vu = lignesExactes((data ?? []) as Record<string, unknown>[], "email", mail).map((l) => compteInsta(l.handle)).find(Boolean);
+      if (vu) return vu;
+    }
+    if (candidats.length) {
+      const { data } = await sb.from(table).select("handle").in("handle", candidats).limit(1);
+      const vu = compteInsta((data as { handle?: string }[] | null)?.[0]?.handle);
+      if (vu) return vu;
+    }
+  }
+  return "";
 }
 
 Deno.serve(async (req: Request) => {
@@ -187,6 +213,13 @@ Deno.serve(async (req: Request) => {
     if (ajout) console.warn("rdv nouveau contact refusé", ajout.message);
     else carnet = { etat: "nouveau" };
   }
+
+  // Le titre dans l'agenda dit qui c'est (Planning, alarme d'Alfred). sendUpdates=none : aucun
+  // mail en plus. Raté : le rendez-vous garde son titre fixe.
+  const titre = titreRdv({ nom: r.nom, marque: r.marque, compte: await compteDe(sb, contact, mail, r.marque).catch(() => "") });
+  const renomme = await gcalFetch(sb, `${cal}/${encodeURIComponent(ev.id)}?sendUpdates=none`, { method: "PATCH", body: JSON.stringify({ summary: titre }) }, { maxRetries: 1 }).catch(() => null);
+  if (!renomme?.ok) console.warn("rdv titre", renomme?.status);
+  await renomme?.body?.cancel().catch(() => {});
 
   // Tâche « Visio : marque » avec la fiche avant l'appel. Une tâche de ce titre déjà ouverte n'est
   // jamais réécrite : la réservation fait alors sa propre tâche « Réservation : marque » (tacheRdv).

@@ -38,10 +38,10 @@ describe("nouvelleEcheance", () => {
 });
 
 describe("erreurEcheance", () => {
-  it("une date après aujourd'hui", () => {
+  it("une date pas encore passée", () => {
     expect(erreurEcheance("2026-12-29", AUJ)).toBeNull();
-    expect(erreurEcheance(AUJ, AUJ)).toMatch(/après aujourd'hui/);
-    expect(erreurEcheance("2026-11-01", AUJ)).toMatch(/après aujourd'hui/);
+    expect(erreurEcheance(AUJ, AUJ)).toBeNull();
+    expect(erreurEcheance("2026-11-01", AUJ)).toMatch(/déjà passée/);
     expect(erreurEcheance("", AUJ)).toMatch(/Choisis/);
   });
 });

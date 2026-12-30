@@ -8,7 +8,8 @@ type Objet = { chemin: string; contenu: string; mime: string; le: string; octets
 type Mail = { id: string; fil: string; le: string; de: string; a: string; objet: string; libelles?: string[]; pieces: { nom: string; contenu: string; mime?: string }[] };
 
 const NUIT = new Date("2026-12-30T01:10:00Z");
-let drive: { id: string; nom: string; parent: string | null; contenu?: string; marque: string }[];
+/** `envoye` : un fichier, visible une fois son contenu reçu. Un dossier l'est tout de suite. */
+let drive: { id: string; nom: string; parent: string | null; contenu?: string; envoye?: boolean; marque: string }[];
 let tables: Record<string, Ligne[]>;
 let stockage: Objet[];
 let mails: Mail[];
@@ -50,8 +51,9 @@ function requete(table: string) {
 }
 const registre = () => tables.fichiers_copies ?? [];
 /** La fonction SQL du même nom (essayée sur une vraie base : sql/2026-12-29-copie-fichiers.sql). */
-const aCopier = (max: number) => stockage
+const aCopier = (max: number, chemin?: string) => stockage
   .filter((o) => {
+    if (chemin && o.chemin !== chemin) return false;
     const l = registre().find((r) => r.cle === `app:${o.chemin}`);
     return !l || (l.etat === "echec" && Number(l.essais) < 5 && Date.now() - Date.parse(String(l.maj_le)) > 20 * 3_600_000);
   })
@@ -64,7 +66,7 @@ const base: Base = {
   from: requete,
   rpc: (f, a) => {
     const n = (e: string[]) => registre().filter((l) => e.includes(String(l.etat))).length;
-    if (f === "fichiers_a_copier") return Promise.resolve({ data: aCopier(Number(a?.p_max)), error: null });
+    if (f === "fichiers_a_copier") return Promise.resolve({ data: aCopier(Number(a?.p_max), a?.p_chemin as string | undefined), error: null });
     return Promise.resolve({ data: { fichiers: n(["copie"]), videos: n(["video"]), videosOctets: 0, echecs: n(["echec", "trop_lourd"]), restants: aCopier(500).length }, error: null });
   },
   storage: {
@@ -93,12 +95,12 @@ async function google(entree: string | URL | Request, init?: RequestInit): Promi
     }
     if (init?.method === "POST") {
       const c = JSON.parse(String(init.body)) as { name: string; parents?: string[]; appProperties: { ttp: string } };
-      const f = { id: `d${drive.length}`, nom: c.name, parent: c.parents?.[0] ?? null, marque: c.appProperties.ttp };
+      const f = { id: `d${drive.length}`, nom: c.name, parent: c.parents?.[0] ?? null, marque: c.appProperties.ttp, envoye: u.pathname.startsWith("/upload/") };
       drive.push(f);
       return u.pathname.startsWith("/upload/") ? new Response("", { headers: { location: `https://www.googleapis.com/upload/drive/v3/files?envoi=${f.id}` } }) : rep({ id: f.id });
     }
     const marque = /value='([^']+)'/.exec(u.searchParams.get("q") ?? "")?.[1];
-    return rep({ files: drive.filter((x) => x.marque === marque && (x.contenu !== undefined || x.nom.indexOf("·") !== 10)).map((x) => ({ id: x.id })) });
+    return rep({ files: drive.filter((x) => x.marque === marque && (!x.envoye || x.contenu !== undefined)).map((x) => ({ id: x.id })) });
   }
   if (panne.gmail) return rep({ error: "non" }, { status: 400 });
   const piece = /messages\/([^/]+)\/attachments\/(\d+)/.exec(u.pathname);
@@ -189,6 +191,38 @@ describe("une nuit de copie", () => {
       "/TTP Suite · Fichiers/Léa Exemple/Briefs/2026-12-10 · Brief.pdf", "/TTP Suite · Fichiers/Tom Essai/Briefs/2026-12-10 · Brief (2).pdf", "/TTP Suite · Fichiers/Tom Essai/Briefs/2026-12-10 · Brief.pdf",
     ]);
     expect(new Set(drive.filter((d) => d.contenu).map((d) => d.contenu))).toEqual(new Set(["brief commun", "un autre brief"]));
+  });
+
+  it("une facture émise et un contrat signé prennent leur nom, leur marque et leur date dans l'app", async () => {
+    depot("factures/2026/facture-2026-014-maison-alba-x-lea-exemple.pdf", "facture");
+    depot("contrats/signe-1766990000000.pdf", "signé", { creator: "LÉA EXEMPLE", type: "contract", name: "Contrat · Maison Alba × Léa (signé)" });
+    depot("contracts/c9.pdf", "signé sur papier");
+    await passage(acces({
+      fiches: new Map([
+        ["factures/2026/facture-2026-014-maison-alba-x-lea-exemple.pdf", { createur: "Léa Exemple", marque: "Maison Alba", nom: "Facture 2026-014", jour: "2026-12-08" }],
+        ["contrats/signe-1766990000000.pdf", { createur: "Léa Exemple", marque: "Maison Alba" }],
+        ["contracts/c9.pdf", { createur: "Léa Exemple", marque: null, nom: "Contrat de représentation · Léa Exemple", jour: "2026-07-01" }],
+      ]),
+    }), null);
+    expect(rangement()).toEqual([
+      "/TTP Suite · Fichiers/Léa Exemple/Contrats/2026-07-01 · Contrat de représentation · Léa Exemple.pdf",
+      "/TTP Suite · Fichiers/Léa Exemple/Contrats/2026-12-10 · Contrat · Maison Alba × Léa (signé).pdf",
+      "/TTP Suite · Fichiers/Léa Exemple/Factures/2026-12-08 · Maison Alba · Facture 2026-014.pdf",
+    ]);
+  });
+
+  it("un seul fichier, tout de suite : les autres attendent la nuit, et la nuit ne le refait pas", async () => {
+    depot("factures/2026/facture-2026-015.pdf", "facture");
+    depot("1766990000000-a.pdf", "a", { type: "autre", name: "A.pdf" });
+    mails.push({ id: "m1", fil: "f1", le: "2026-12-12T09:00:00Z", de: "paul@maison-alba.test", a: "talent@agence.test", objet: "Contrat", pieces: [{ nom: "contrat.pdf", contenu: "le contrat" }] });
+    const e = await passage(acces({ boites: {}, seul: "factures/2026/facture-2026-015.pdf" }), null);
+    expect(e.ok).toBe(true);
+    expect(rangement()).toEqual(["/TTP Suite · Fichiers/Agence/Factures/2026-12-10 · Facture 2026-015.pdf"]);
+    await passage(acces({ boites: {}, seul: "factures/2026/facture-2026-015.pdf" }), null);
+    expect(rangement()).toHaveLength(1);
+    await passage(acces(), null);
+    expect(rangement()).toHaveLength(3);
+    expect(drive.filter((d) => d.nom === "TTP Suite · Fichiers")).toHaveLength(1);
   });
 
   it("Marc déplace et renomme le dossier : la copie continue dedans", async () => {

@@ -30,7 +30,7 @@ export function EditorSection({ title, hint, right, children }: { title: string;
     <section className="px-4 py-5 sm:px-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-[16px] font-semibold leading-tight text-foreground">{title}</h3>
+          <h3 className="text-[16px] font-titre leading-tight text-foreground">{title}</h3>
           {hint && <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{hint}</p>}
         </div>
         {right}

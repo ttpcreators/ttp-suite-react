@@ -414,13 +414,14 @@ export function controler(input: ControleInput): Probleme[] {
     if (iv.status !== "brouillon") continue;
     const due = dateIso(iv.date, today);
     if (!due || due >= today) continue;
-    const ref = txt(iv.ref) || "sans numéro";
+    // Un brouillon n'a pas de numéro (donné à l'émission) : c'est son client qui le nomme.
+    const ref = txt(iv.ref) ? ` ${txt(iv.ref)}` : "";
     add({
       id: `brouillon_echu:${iv.id}`,
       regle: "brouillon_echu",
       gravite: "haute",
-      titre: `Brouillon échu : facture ${ref}`,
-      detail: `La facture ${ref}${txt(iv.party) ? ` (${txt(iv.party)})` : ""}${txt(iv.amount) ? `, ${txt(iv.amount)}` : ""} est encore en brouillon alors que son échéance du ${jourCourt(due)} est passée. L'émettre avec une nouvelle échéance, ou l'annuler.`,
+      titre: `Brouillon échu : facture${ref || (txt(iv.party) ? ` ${txt(iv.party)}` : "")}`,
+      detail: `La facture${ref}${txt(iv.party) ? ` (${txt(iv.party)})` : ""}${txt(iv.amount) ? `, ${txt(iv.amount)}` : ""} est encore en brouillon alors que son échéance du ${jourCourt(due)} est passée. L'émettre avec une nouvelle échéance, ou l'annuler.`,
       // item : le lien du contrôle ouvre directement la fiche de la facture (Facturation, « facture:open »).
       lien: { vue: "facturation", item: iv.id, recherche: txt(iv.ref) || undefined },
       correction: null,

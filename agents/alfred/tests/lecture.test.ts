@@ -30,7 +30,7 @@ const TABLES_APP = [
 const CLES_BLOB = [
   "accessAccounts", "agencyPhoto", "agencySignature", "athleteTracking", "backupStatus", "brandContractHistory", "brandSites",
   "checklists", "collabApporteur", "collabAutoTasks", "collabCashMode", "collabConformite", "collabDealOrigin", "commentaires", "comptaSettings",
-  "conformiteIncidents", "contractConfigs", "contractDeadlines", "contractDrafts", "contractHistory", "controleIgnores", "creatorCommission",
+  "conformiteIncidents", "contractConfigs", "contractDeadlines", "contractDrafts", "contractHistory", "contractRefs", "controleIgnores", "creatorCommission",
   "creatorExclusive", "creatorJournal", "creatorMonthly", "creatorPayouts", "creatorProfiles", "credVault", "customTemplates", "debriefData",
   "diagnosticHistory", "dmLabels", "dmThreadLabels", "engagementHistory", "exclusivites", "favoritesOrder", "feHistory", "folderFrameColors",
   "folderTabTones", "gianniCommission", "hiddenPages", "invoiceBankAccounts", "invoiceDetails", "invoiceIssuer", "invoiceReminders", "itemNotes",

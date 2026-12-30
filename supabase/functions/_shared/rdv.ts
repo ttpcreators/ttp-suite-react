@@ -174,6 +174,42 @@ export const INVITATION_RDV_EN = {
   texte: "Video call with the TTP Creators agency. The Google Meet link is in this invitation.",
 } as const;
 
+const COMPTE_RE = /^[a-z0-9_](?:[a-z0-9_.]{0,28}[a-z0-9_])?$/;
+/** Un compte Instagram lu dans un champ (« @nova », « instagram.com/nova »), sans @, ou "". */
+export function compteInsta(v: unknown): string {
+  const s = String(v ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^(www\.)?instagram\.com\//, "").replace(/^@/, "").replace(/[/?#].*$/, "");
+  return COMPTE_RE.test(s) ? s : "";
+}
+
+/** Les comptes possibles d'un nom saisi (« Les Secrets de Nova » : lessecretsdenova, les.secrets.de.nova…), cherchés au scouting. */
+export function comptesPossibles(nom: string): string[] {
+  const brut = String(nom ?? "").trim();
+  if (brut.startsWith("@")) return [compteInsta(brut)].filter(Boolean);
+  const mots = brut.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const colle = mots.join("");
+  // Trop court : « nova » tomberait sur quelqu'un d'autre.
+  if (colle.length < 6) return [];
+  return [...new Set([colle, mots.join("."), mots.join("_")])].filter((x) => COMPTE_RE.test(x));
+}
+
+// Lettres, chiffres, espaces, apostrophe, tiret et « & » : ni lien, ni adresse, ni mise en page.
+const motTitre = (v: string, max: number) => couper(String(v ?? "").replace(/[^\p{L}\p{M}\p{N} '’&-]/gu, " ").replace(/\s+/g, " ").trim(), max);
+
+/**
+ * Le titre du rendez-vous dans l'agenda, qui dit avec qui Marc a rendez-vous (demande de Gianni,
+ * 30 décembre 2026) : « Visio @compte (Prénom Nom) · TTP Creators », ou la marque sans compte connu.
+ * Posé après l'invitation, sans nouveau mail : l'invitation garde son titre fixe. Le nom et la
+ * marque viennent d'une page publique : réduits à des lettres et des chiffres, 40 caractères.
+ */
+export function titreRdv(o: { nom: string; marque: string; compte?: string }): string {
+  const compte = compteInsta(o.compte) || (o.marque.trim().startsWith("@") ? compteInsta(o.marque) : "");
+  const nom = motTitre(o.nom, 40);
+  const marque = motTitre(o.marque, 40);
+  const qui = compte ? `@${compte}` : marque || nom;
+  if (!qui) return INVITATION_RDV.titre;
+  return `Visio ${qui}${nom && nom.toLowerCase() !== qui.toLowerCase() ? ` (${nom})` : ""} · TTP Creators`;
+}
+
 /** Ce que le carnet de contacts a fait de l'adresse saisie : fiche existante (jamais modifiée), nouveau contact, ou rien (lecture ou écriture ratée). */
 export type CarnetRdv =
   | { etat: "fiche"; marque: string; historique: string; sequenceEnCours: boolean }

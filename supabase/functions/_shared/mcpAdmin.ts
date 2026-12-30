@@ -1,4 +1,5 @@
 import { normaliserChamps } from "./argsAlias.ts";
+import { dejaEmise } from "./factureNumero.ts";
 // ============================================================================
 // _shared/mcpAdmin.ts : « accès complet » de Claude à l'app (connecteur ttp-mcp, outils
 // réservés aux fondateurs). Règles PURES, testées par mcpAdmin.test.ts :
@@ -119,10 +120,10 @@ export function defaultFranchise(given: unknown, givenVat: unknown, prev: unknow
   return (comptaSettings as { vatRegime?: string } | null | undefined)?.vatRegime !== "assujetti";
 }
 
-/** Une facture émise (tout sauf brouillon) : Claude ne touche plus à ses lignes ni à ses taux. */
-export function lockedInvoiceChange(status: unknown, a: Record<string, unknown>): boolean {
-  if (String(status ?? "brouillon") === "brouillon") return false;
-  return Array.isArray(a.lignes) || typeof a.tva === "number" || typeof a.franchise === "boolean" || typeof a.commission === "number";
+/** Une facture émise ne change plus (sql/2026-12-30-factures-figees.sql) : Claude ne touche qu'à son statut et à sa collab. */
+const LIBRES_EMISE = ["id", "ref", "statut", "collab_id"];
+export function lockedInvoiceChange(f: { status?: unknown; ref?: unknown }, a: Record<string, unknown>): boolean {
+  return dejaEmise(f) && Object.keys(a).some((k) => !LIBRES_EMISE.includes(k));
 }
 
 // ── Factures (mêmes règles que la page Facturation et src/lib/invoice.ts) ─────
@@ -138,11 +139,7 @@ export function invoiceTotals(items: InvoiceLine[], franchise: boolean, vatRate:
   return { ht, tva, ttc, commission, reversal: cents(ht - commission) };
 }
 
-/** Prochain numéro « AAAA-NNN » (comme Facturation : le plus grand numéro + 1, à partir de 181). */
-export function nextInvoiceRef(refs: string[], year = new Date().getFullYear()): string {
-  const max = refs.reduce((m, ref) => Math.max(m, Number(String(ref).split("-").pop()) || 0), 180);
-  return `${year}-${String(max + 1).padStart(3, "0")}`;
-}
+// Numéro de facture : donné à l'émission par la base (_shared/factureNumero.ts).
 
 /** Prochain numéro de devis « D-AAAA-NNN » (comme l'onglet Devis : la suite de l'année, à partir de 001). */
 export function nextQuoteRef(refs: string[], year = new Date().getFullYear()): string {

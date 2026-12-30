@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
  */
 export function carreAction(etat: "principale" | "actif" | "verre" = "verre", className?: string): string {
   return cn(
-    "flex h-[68px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-[18px]! p-1! text-[13px] font-medium leading-none transition-opacity active:opacity-60",
+    "flex h-[68px] min-w-0 flex-col items-center justify-center gap-1 rounded-[18px]! p-1! text-[13px] font-medium leading-tight transition-opacity active:opacity-60",
     etat === "principale" ? "bg-primary text-primary-foreground" : etat === "actif" ? "bg-primary/15 text-primary dark:bg-primary/25" : "vitre carre-verre",
     className,
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressList, blockedSetting, euro2, invoiceParty, invoiceTotals, mailHtml, nextInvoiceRef, nextQuoteRef, pct, sparkLink, readableRow, writableFields } from "./mcpAdmin.ts";
+import { addressList, blockedSetting, euro2, invoiceParty, invoiceTotals, mailHtml, nextQuoteRef, pct, sparkLink, readableRow, writableFields } from "./mcpAdmin.ts";
 
 describe("accès complet de Claude", () => {
   it("champs modifiables : jamais l'id, la synchro Google ni un secret", () => {
@@ -38,8 +38,6 @@ describe("accès complet de Claude", () => {
   it("facture : mêmes calculs que Facturation", () => {
     expect(invoiceTotals([{ id: "1", label: "Reel", qty: 2, unit: 750 }], false, 20, 25)).toEqual({ ht: 1500, tva: 300, ttc: 1800, commission: 375, reversal: 1125 });
     expect(invoiceTotals([{ id: "1", label: "Story", qty: 1, unit: 80 }], true, 20, 25).commission).toBe(0);
-    expect(nextInvoiceRef(["2026-190", "2026-191", "brouillon"], 2026)).toBe("2026-192");
-    expect(nextInvoiceRef([], 2026)).toBe("2026-181");
     // Devis : suite de l'année en cours, à partir de 001, sans compter les autres années.
     expect(nextQuoteRef(["D-2026-004", "D-2025-120", "D-2026-011"], 2026)).toBe("D-2026-012");
     expect(nextQuoteRef(["D-2025-120"], 2026)).toBe("D-2026-001");
@@ -75,12 +73,12 @@ describe("factures préparées par Claude (audit 2026-11-11)", () => {
     expect(defaultFranchise(undefined, 20, undefined, { vatRegime: "franchise" })).toBe(false); // taux demandé
     expect(defaultFranchise(true, 20, false, { vatRegime: "assujetti" })).toBe(true); // demandé noir sur blanc
   });
-  it("facture émise : lignes, TVA et commission ne se modifient plus ici", async () => {
+  it("facture émise : seuls son statut et sa collab changent encore", async () => {
     const { lockedInvoiceChange, INVOICE_STATUSES } = await import("./mcpAdmin.ts");
-    expect(lockedInvoiceChange("brouillon", { lignes: [] })).toBe(false);
-    expect(lockedInvoiceChange("payee", { statut: "payee", notes: "ok" })).toBe(false);
-    expect(lockedInvoiceChange("attente", { lignes: [] })).toBe(true);
-    expect(lockedInvoiceChange("payee", { commission: 10 })).toBe(true);
+    const emise = { status: "attente", ref: "2026-014" };
+    expect(lockedInvoiceChange({ status: "brouillon", ref: null }, { lignes: [], notes: "x" })).toBe(false);
+    expect(lockedInvoiceChange(emise, { ref: "2026-014", statut: "payee", collab_id: "c1" })).toBe(false);
+    for (const k of ["lignes", "tva", "franchise", "commission", "client", "marque", "createur", "echeance", "date_emission", "notes"]) expect(lockedInvoiceChange(emise, { [k]: "x" })).toBe(true);
     expect(INVOICE_STATUSES).toContain("annulee");
   });
 });

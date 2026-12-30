@@ -56,6 +56,12 @@ echo "→ Migration « mails envoyés pour toi » (deux fois)"
 psql_local < "$RACINE/supabase/sql/2026-12-30-mails-pour-createur.sql" > /dev/null
 psql_local < "$RACINE/supabase/sql/2026-12-30-mails-pour-createur.sql" > /dev/null
 
+echo "→ Migrations « factures » : numéro à l'émission, avoirs, factures figées (deux fois)"
+for f in 2026-12-01-factures-numero-a-lemission 2026-12-16-factures-avoirs 2026-12-30-factures-figees; do
+  psql_local < "$RACINE/supabase/sql/$f.sql" > /dev/null
+  psql_local < "$RACINE/supabase/sql/$f.sql" > /dev/null
+done
+
 echo "→ Test SQL"
 psql_local -At < "$ICI/test.sql" | grep -Ev '^[0-9a-f-]{36}$|^$' | tee /tmp/rls-freelance-sql.txt | grep -Ev '^OK ' || true
 grep -q ", 0 échec(s)" /tmp/rls-freelance-sql.txt
@@ -71,6 +77,10 @@ grep -q "tests favoris, 0 échec(s)" /tmp/rls-favoris.txt
 echo "→ Test « mails envoyés pour toi »"
 psql_local -At < "$ICI/test-mails-createur.sql" | grep -E "^(OK|ÉCHEC)|tests mails du créateur" | grep -Ev '^OK ' | tee /tmp/rls-mails-createur.txt
 grep -q "tests mails du créateur, 0 échec(s)" /tmp/rls-mails-createur.txt
+
+echo "→ Test « factures émises »"
+psql_local -At < "$ICI/test-factures.sql" | grep -E "^(OK|ÉCHEC)|tests factures" | grep -Ev '^OK ' | tee /tmp/rls-factures.txt
+grep -q "tests factures, 0 échec(s)" /tmp/rls-factures.txt
 
 echo "→ Test API (HTTP)"
 eval "$(cd "$LOCAL" && supabase status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=' | sed 's/^/export /')"

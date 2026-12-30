@@ -9,11 +9,14 @@
 --      lourd, échec). Il évite de copier deux fois, et sert à l'outil `fichiers` d'Alfred.
 --   2. fichiers_a_copier() : les fichiers de l'app pas encore copiés, avec leur créateur, leur
 --      type et leur nom. Un fichier refusé est réessayé une fois par nuit, cinq nuits au plus.
+--      p_chemin : ce fichier seulement (facture émise ou contrat signé à l'instant).
 --   3. copie_fichiers_bilan() : les totaux affichés dans Paramètres, et l'état du dernier passage.
+--      liens_drive() : « Voir dans Drive » dans l'app, pour les fondateurs (30 décembre 2026).
 --   4. La tâche de nuit : toutes les 10 minutes de 1 h à 4 h 50 UTC (2 h à 5 h 50 à Paris en
 --      hiver). Dès que tout est copié, les passages suivants de la nuit s'arrêtent aussitôt.
 --
--- Tout est réservé au serveur (rôle service) : aucun compte de l'app n'y a accès.
+-- Tout est réservé au serveur (rôle service), sauf liens_drive() : un fondateur y lit seulement le chemin
+-- d'un fichier et son identifiant dans Drive.
 -- Rien n'est supprimé, ni dans l'app, ni dans Drive : un fichier supprimé dans l'app reste copié.
 -- Ordre : fusion, ce SQL, puis déploiement de `copie-fichiers` et de `ttp-mcp`. Avant la fonction,
 -- la tâche appelle une adresse vide, sans effet. Rien de destructif. Peut être relancé sans risque.
@@ -59,7 +62,8 @@ drop policy if exists sans_freelance on public.fichiers_copies;
 create policy sans_freelance on public.fichiers_copies as restrictive for all to authenticated
   using (not (select public.is_freelance())) with check (not (select public.is_freelance()));
 
-create or replace function public.fichiers_a_copier(p_max integer default 40)
+drop function if exists public.fichiers_a_copier(integer); -- première version, sans p_chemin
+create or replace function public.fichiers_a_copier(p_max integer default 40, p_chemin text default null)
 returns table (chemin text, octets bigint, mime text, depose_le timestamptz, createur text, type text, nom text, marque text, essais integer)
 language sql stable security definer set search_path = public, pg_temp as $$
   select o.name, nullif(o.metadata->>'size', '')::bigint, o.metadata->>'mimetype', o.created_at,
@@ -84,12 +88,15 @@ language sql stable security definer set search_path = public, pg_temp as $$
      -- Ni les logos des signatures de mails, ni la mémoire d'Alfred, ni les dossiers vides.
      and o.name !~ '^(signatures|alfred/(historique|dernier))/'
      and o.name !~ '(^|/)\.[^/]*$'
+     -- Un contrat pas encore signé est une page de l'app, illisible dans Drive : c'est son PDF signé qui y va.
+     and o.name !~ '^contracts/[^/]+\.html?$'
+     and (p_chemin is null or o.name = p_chemin)
      and (f.cle is null or (f.etat = 'echec' and f.essais < 5 and f.maj_le < now() - interval '20 hours'))
    order by coalesce(f.essais, 0), o.created_at, o.name
    limit greatest(1, least(coalesce(p_max, 40), 500));
 $$;
-revoke all on function public.fichiers_a_copier(integer) from public, anon, authenticated;
-grant execute on function public.fichiers_a_copier(integer) to service_role;
+revoke all on function public.fichiers_a_copier(integer, text) from public, anon, authenticated;
+grant execute on function public.fichiers_a_copier(integer, text) to service_role;
 
 create or replace function public.copie_fichiers_bilan() returns jsonb
   language sql stable security definer set search_path = public, pg_temp as $$
@@ -105,6 +112,22 @@ create or replace function public.copie_fichiers_bilan() returns jsonb
 $$;
 revoke all on function public.copie_fichiers_bilan() from public, anon, authenticated;
 grant execute on function public.copie_fichiers_bilan() to service_role;
+
+-- « Voir dans Drive » : pour un fondateur, où est chaque fichier de l'app dans Drive, par chemin et par
+-- document. Vide pour tout autre compte.
+create or replace function public.liens_drive() returns jsonb
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select coalesce(jsonb_object_agg(k.cle, f.drive_id), '{}'::jsonb)
+    from public.fichiers_copies f
+    cross join lateral (
+      select substr(f.cle, 5) as cle
+      union
+      select d.id::text from public.documents d where d.path = substr(f.cle, 5)
+    ) k
+   where f.source = 'app' and f.etat in ('copie', 'doublon') and f.drive_id is not null and (select public.is_founder());
+$$;
+revoke all on function public.liens_drive() from public, anon;
+grant execute on function public.liens_drive() to authenticated, service_role;
 
 -- La tâche de nuit. Le secret des crons est repris d'une tâche déjà en place (jamais écrit ici).
 do $do$
@@ -128,11 +151,11 @@ begin
   $cmd$, v_secret));
 end $do$;
 
--- Contrôle : attendu 1, 2, 0, 1. (Le nombre de fichiers à copier est donné à la suite, pour info.)
+-- Contrôle : attendu 1, 3, 0, 1. (Le nombre de fichiers à copier est donné à la suite, pour info.)
 select
   (select count(*) from pg_policies where schemaname = 'public' and tablename = 'fichiers_copies') as regle_freelance,
   (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'public' and p.proname in ('fichiers_a_copier', 'copie_fichiers_bilan')) as fonctions,
+    where n.nspname = 'public' and p.proname in ('fichiers_a_copier', 'copie_fichiers_bilan', 'liens_drive')) as fonctions,
   (select count(*) from information_schema.role_table_grants
     where table_schema = 'public' and table_name = 'fichiers_copies' and grantee in ('anon', 'authenticated')) as acces_de_l_app,
   (select count(*) from cron.job where jobname = 'copie-fichiers') as tache_de_nuit,

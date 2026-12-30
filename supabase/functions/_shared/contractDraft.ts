@@ -46,7 +46,7 @@ export type DraftForm = {
  */
 export const REPR_KEYS = [
   "variante", "contratTest", "titrePersonnalise", "lieuSignature", "dateSignature",
-  "talentNom", "talentDateNaissance", "talentAdresse", "talentSiret", "talentEmailPro", "talentStatutTva",
+  "talentNom", "talentDateNaissance", "talentAdresse", "talentSiret", "talentMail", "talentPays", "talentEmailPro", "talentStatutTva",
   "modeDuree", "dureeMois", "dateDebut", "dateFin", "taciteReconduction", "periodeReconductionMois", "preavisJours",
   "essaiActif", "essaiJours", "essaiParEmail", "resiliationLibre", "resiliationLibreJours",
   "modeCommission", "regimeFiscalComm", "commApportee", "commInitiee", "commUniforme", "commAutonome", "seuil",

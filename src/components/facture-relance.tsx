@@ -149,7 +149,7 @@ function FactureRelanceDialog({ demande }: { demande: RelanceDemande }) {
       >
         <div className="flex items-center gap-2 border-b border-border px-5 py-3">
           <BellRing className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-foreground">{titre}</span>
+          <span className="min-w-0 flex-1 truncate text-[14px] font-titre text-foreground">{titre}</span>
           <button type="button" onClick={fermer} aria-label="Fermer" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-faint hover:bg-rowhover hover:text-foreground sm:h-8 sm:w-8">
             <X className="h-4 w-4" />
           </button>

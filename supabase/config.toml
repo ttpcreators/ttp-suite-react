@@ -292,7 +292,7 @@ verify_jwt = false
 verify_jwt = false
 
 # copie-fichiers : les fichiers de l'app et les PDF des mails copiés chaque nuit dans Google Drive.
-# Appelé par pg_cron avec le CRON_SECRET ou par un fondateur depuis Paramètres ; l'auth est
-# vérifiée dans le code.
+# Appelé par pg_cron avec le CRON_SECRET, par un fondateur depuis Paramètres, ou par un compte de
+# l'agence pour un seul fichier (facture émise, contrat signé) ; l'auth est vérifiée dans le code.
 [functions.copie-fichiers]
 verify_jwt = false

@@ -446,8 +446,8 @@ function SauvegardeSemaineCard() {
 }
 
 /**
- * Copie des fichiers dans Google Drive (fonction copie-fichiers, chaque nuit) : contrats, factures,
- * captures et PDF des mails, rangés par créateur. Sous le titre : l'état du dernier passage (clé
+ * Copie des fichiers dans Google Drive (fonction copie-fichiers, chaque nuit ; tout de suite pour une
+ * facture émise ou un contrat signé, src/lib/driveDb.ts), rangés par créateur. Sous le titre : l'état du dernier passage (clé
  * `copieFichiers` du blob). « Copier » lance un passage tout de suite (fondateurs) : il avance d'un
  * morceau, la nuit fait le reste.
  */
@@ -476,7 +476,7 @@ function CopieFichiersCard() {
   return (
     <Card
       title="Copie des fichiers"
-      hint="Chaque nuit, tes contrats, tes factures et les PDF de tes mails arrivent dans ton Google Drive."
+      hint="Tes factures et tes contrats signés arrivent dans ton Google Drive tout de suite, les PDF de tes mails chaque nuit."
       right={
         <button
           type="button"

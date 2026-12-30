@@ -9,7 +9,8 @@ import { partyBrand, sameBrand, type BrandCollab, type BrandInvoice } from "./br
 import { actionCollab, type ActionCollab, type FaitsCollab } from "./collabAction";
 import { cachetAmount, cachetCurrency, firstNameOf } from "./collabLinks";
 import { isInProgress, stepDef } from "./collabs";
-import { STATUS_META, type ContractRow } from "./contractRegistry";
+import type { ContractRow } from "./contractRegistry";
+import { ETAPE_META } from "./contratCircuit";
 import { fmtDay, toISODate } from "./dates";
 import { dealKind } from "./dealKind";
 import { relancesAFaire } from "./devisPlus";
@@ -192,7 +193,7 @@ export function ficheMarque(o: {
     action,
     collabs: collabs.map((c) => ligneCollab(c, actions.get(c.id) ?? null)),
     argent: devis || factures ? [...(devis ?? []).map((d) => ligneDevis(d, o.today)), ...(factures ?? []).map((f) => ligneFacture(f, collabs, now))] : null,
-    contrats: contrats.map((c) => ({ id: c.id, titre: c.creatorLabel, detail: joindre([c.ref, c.ts > 0 && jour(c.ts)]), montant: STATUS_META[c.status].label, cible: { genre: "contrat", id: c.id } })),
+    contrats: contrats.map((c) => ({ id: c.id, titre: c.creatorLabel, detail: joindre([c.ref, c.ts > 0 && jour(c.ts)]), montant: ETAPE_META[c.etape].label, cible: { genre: "contrat", id: c.id } })),
     mails: mails.map((m) => ({ id: `${m.box}:${m.threadId}`, titre: m.subject.trim() || "Sans objet", detail: joindre([m.direction === "out" ? "Toi" : m.name || m.email, jour(m.ts)]), cible: { genre: "mail", threadId: m.threadId, box: m.box } })),
   };
 }

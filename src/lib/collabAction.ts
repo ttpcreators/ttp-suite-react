@@ -137,7 +137,7 @@ export function actionCollab(c: CollabPourAction, f: FaitsCollab, now: Date = ne
       if (f.gifting) return { chez: "toi", titre: "Rien à facturer", detail: "Cette collab est en produits offerts.", geste: "passer", bouton: "Continuer", court: "Continuer" };
       if (!f.fondateur) return FONDATEUR("Facture à créer");
       if (f.payeeAuCreateur && !f.facture) return { chez: "toi", titre: "Prépare ta commission", detail: `Elle reste en brouillon jusqu'à ce que ${marque} ait payé ${qui}.`, geste: "creer-facture", bouton: "Préparer la commission", court: "Préparer" };
-      if (f.payeeAuCreateur && f.facture?.status === "brouillon") return { chez: "toi", titre: "Ta commission est prête", detail: `${f.facture.ref} reste en brouillon jusqu'à ce que ${marque} ait payé ${qui}.`, geste: "passer", bouton: "Continuer", court: "Continuer", ligne: "Commission en brouillon" };
+      if (f.payeeAuCreateur && f.facture?.status === "brouillon") return { chez: "toi", titre: "Ta commission est prête", detail: `Elle reste en brouillon jusqu'à ce que ${marque} ait payé ${qui}.`, geste: "passer", bouton: "Continuer", court: "Continuer", ligne: "Commission en brouillon" };
       if (f.facture) return ouvrirFacture(f.facture);
       return { chez: "toi", titre: "Crée la facture", detail: "Le brouillon est prérempli. Tu le relis avant de l'envoyer.", geste: "creer-facture", bouton: "Créer la facture", court: "Facturer" };
     case 8: {
@@ -168,7 +168,7 @@ export function actionCollab(c: CollabPourAction, f: FaitsCollab, now: Date = ne
 function commission(iv: FactureFaits | null | undefined, qui: string, now: Date): ActionCollab {
   const paye = `La marque a payé ${qui}.`;
   if (iv === null) return { chez: "toi", titre: "Crée ta commission", detail: `${paye} Le brouillon est prérempli.`, geste: "creer-facture", bouton: "Créer la commission", court: "Facturer" };
-  if (iv?.status === "brouillon") return { chez: "toi", titre: "Envoie ta commission", detail: `${paye} ${iv.ref} peut partir.`, geste: "ouvrir-facture", bouton: "Ouvrir la facture", court: "Ouvrir", ligne: "Commission à envoyer" };
+  if (iv?.status === "brouillon") return { chez: "toi", titre: "Envoie ta commission", detail: `${paye} Elle peut partir.`, geste: "ouvrir-facture", bouton: "Ouvrir la facture", court: "Ouvrir", ligne: "Commission à envoyer" };
   if (!iv || iv.status === "payee") return { chez: "toi", titre: "Rien à verser", detail: iv ? `${paye} Ta commission est réglée.` : paye, geste: "passer", bouton: "Continuer", court: "Continuer" };
   const le = iv.date ? fmtDay(iv.date) : "";
   if (isOverdueInvoice(iv, now)) return { chez: "toi", titre: "Relance ta commission", detail: `${iv.ref} devait être réglée${le ? ` le ${le}` : ""}. Le mail est prêt.`, geste: "relancer-paiement", bouton: "Relancer le paiement", court: "Relancer", ligne: "Commission en retard" };
@@ -176,7 +176,7 @@ function commission(iv: FactureFaits | null | undefined, qui: string, now: Date)
 }
 
 function ouvrirFacture(iv: FactureFaits): ActionCollab {
-  if (iv.status === "brouillon") return { chez: "toi", titre: "Envoie la facture", detail: `${iv.ref} est encore en brouillon.`, geste: "ouvrir-facture", bouton: "Ouvrir la facture", court: "Ouvrir", ligne: "Facture en brouillon" };
+  if (iv.status === "brouillon") return { chez: "toi", titre: "Envoie la facture", detail: "Elle est encore en brouillon.", geste: "ouvrir-facture", bouton: "Ouvrir la facture", court: "Ouvrir", ligne: "Facture en brouillon" };
   return { chez: "toi", titre: "La facture existe déjà", detail: `${iv.ref} est reliée à cette collab. Vérifie qu'elle est partie.`, geste: "ouvrir-facture", bouton: "Ouvrir la facture", court: "Ouvrir", ligne: "Facture créée" };
 }
 

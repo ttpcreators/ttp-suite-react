@@ -1,38 +1,51 @@
 import type { jsPDF as JsPdf } from "jspdf";
-import { appAssetUrl } from "@/lib/pdfDoc";
+import { CONTRACT_CSS, appAssetUrl, livreFace } from "@/lib/pdfDoc";
 import type { OutAttachment } from "@/lib/mailSend";
 import {
-  PDF_CONTENT_WIDTH,
+  PARAPHES,
   PDF_FONT_FILES,
   PDF_PAGE,
+  PDF_PAGE_CONTRAT,
+  POLICE_LIVRE,
   applyTextTransform,
   dashPattern,
+  estContrat,
+  finDeLigne,
+  lignesSolidaires,
   pageLabel,
   paginate,
   parseCssColor,
   pdfAttachmentName,
+  pdfContentHeight,
+  pdfContentWidth,
   pdfFontKey,
+  placeImage,
   pxToMm,
   pxToPt,
   splitWords,
   type PdfFontKey,
   type PdfOp,
+  type PdfPage,
+  type Rgb,
   type Span,
 } from "@/lib/pdfLayout";
 
 /*
- * Un document de l'app (facture, devis) en VRAI fichier PDF, prêt à joindre à un mail.
+ * Un document de l'app (facture, devis, contrat) en VRAI fichier PDF, prêt à joindre à un mail
+ * ou à signer.
  *
  * Le HTML est exactement celui de l'impression (« Enregistrer en PDF ») : il est mis en
  * page par le navigateur dans un iframe caché, à la largeur d'une page A4 imprimée, avec
  * les mêmes polices. On relève la position de chaque mot, de chaque filet et du logo, puis
- * jsPDF (chargé à la demande) écrit le fichier : texte sélectionnable, polices Instrument
- * embarquées, pages A4 numérotées comme à l'impression. Rien n'est recalculé : le PDF
- * reprend le texte affiché, au caractère près.
+ * jsPDF (chargé à la demande) écrit le fichier : texte sélectionnable, polices embarquées,
+ * pages A4 numérotées comme à l'impression. Rien n'est recalculé : le PDF reprend le texte
+ * affiché, au caractère près. Un contrat garde ses marges, ses mots coupés en fin de ligne, ses
+ * tirets, « Paraphes » et « Page 1 sur 6 » en bas de page.
  *
- * Rendu : texte, filets (pleins, pointillés, tirets), cadres et fonds, images de la même
- * origine (logo). Non rendus : pseudo-éléments (`::before`), SVG en ligne, en-tête de tableau
- * répété sur chaque page. Les lettres sont posées sans crénage (jsPDF ne le gère pas).
+ * Rendu : texte (souligné compris), filets (pleins, pointillés, tirets), cadres et fonds, images
+ * de la même origine (logo, signature), textes posés en CSS (`::before`, `::after`). Non rendus :
+ * SVG en ligne, en-tête de tableau répété sur chaque page. Les lettres sont posées sans crénage
+ * (jsPDF ne le gère pas).
  */
 
 /** Délai max de fabrication (chargement de jsPDF et des polices compris). */
@@ -70,35 +83,38 @@ function loadJsPdf() {
   });
   return jsPdfMod;
 }
-let fontsMod: Promise<Record<PdfFontKey, string>> | null = null;
-function loadFonts(): Promise<Record<PdfFontKey, string>> {
-  fontsMod ??= Promise.all(
-    (Object.entries(PDF_FONT_FILES) as [PdfFontKey, string][]).map(async ([key, path]) => {
-      const res = await fetch(appAssetUrl(path));
-      if (!res.ok) throw new Error(`police ${path} : ${res.status}`);
-      return [key, toBase64(await res.arrayBuffer())] as const;
-    }),
-  )
-    .then((list) => Object.fromEntries(list) as Record<PdfFontKey, string>)
-    .catch((e) => {
-      fontsMod = null;
+const fontsMod = new Map<PdfFontKey, Promise<string>>();
+function loadFont(key: PdfFontKey): Promise<string> {
+  let p = fontsMod.get(key);
+  if (!p) {
+    p = (async () => {
+      const res = await fetch(appAssetUrl(PDF_FONT_FILES[key]));
+      if (!res.ok) throw new Error(`police ${PDF_FONT_FILES[key]} : ${res.status}`);
+      return toBase64(await res.arrayBuffer());
+    })().catch((e) => {
+      fontsMod.delete(key);
       throw e;
     });
-  return fontsMod;
+    fontsMod.set(key, p);
+  }
+  return p;
 }
 
 // ── Mise en page dans un iframe caché ───────────────────────────────────────
-function openFrame(html: string): Promise<HTMLIFrameElement> {
+function openFrame(html: string, page: PdfPage): Promise<HTMLIFrameElement> {
   return new Promise((resolve, reject) => {
     const iframe = document.createElement("iframe");
     iframe.setAttribute("aria-hidden", "true");
     iframe.tabIndex = -1;
     // Comme `printHtml` : aucun script du document ne s'exécute, polices et images lues depuis l'app.
     iframe.setAttribute("sandbox", "allow-same-origin");
-    iframe.style.cssText = `position:fixed;left:-10000px;top:0;width:${PDF_CONTENT_WIDTH}mm;height:${PDF_PAGE.height}mm;border:0;opacity:0;pointer-events:none`;
+    iframe.style.cssText = `position:fixed;left:-10000px;top:0;width:${pdfContentWidth(page)}mm;height:${page.height}mm;border:0;opacity:0;pointer-events:none`;
     iframe.onload = () => resolve(iframe);
     iframe.onerror = () => reject(new Error("iframe"));
-    iframe.srcdoc = withCss(html, PRINT_LIKE_CSS);
+    // Un contrat rangé avant le 30 décembre 2026 demande une police de l'appareil, qu'un PDF ne peut pas
+    // emporter : il prend la mise en page d'aujourd'hui (mêmes classes, même texte).
+    const ancien = page === PDF_PAGE_CONTRAT && !html.includes(`font-family:"${POLICE_LIVRE}"`);
+    iframe.srcdoc = withCss(html, (ancien ? livreFace() + CONTRACT_CSS : "") + PRINT_LIKE_CSS);
     document.body.appendChild(iframe);
   });
 }
@@ -119,6 +135,35 @@ async function settle(doc: Document): Promise<void> {
     img.complete ? Promise.resolve() : new Promise<void>((r) => { img.onload = img.onerror = () => r(); }),
   );
   await Promise.race([Promise.all([fonts, ...images]), new Promise((r) => setTimeout(r, 6000))]);
+}
+
+const COPIES = [
+  "position", "left", "right", "top", "bottom", "display", "color", "font-family", "font-size", "font-weight", "font-style", "line-height",
+  "letter-spacing", "text-transform", "margin-left", "margin-right", "margin-top", "margin-bottom", "padding-left", "padding-right",
+];
+/** Un tiret ou une puce posés en CSS deviennent de vrais éléments, au même endroit : le relevé ne lit que ceux-là. */
+function materialiser(doc: Document, win: Window): void {
+  const faits: { el: Element; ou: "before" | "after"; span: HTMLElement }[] = [];
+  for (const el of Array.from(doc.body.querySelectorAll("*"))) {
+    for (const ou of ["before", "after"] as const) {
+      const cs = win.getComputedStyle(el, `::${ou}`);
+      const texte = /^"((?:[^"\\]|\\.)+)"$/.exec(cs.content || "")?.[1];
+      if (!texte?.trim() || cs.display === "none") continue;
+      const span = doc.createElement("span");
+      span.textContent = texte.replace(/\\(.)/g, "$1");
+      for (const p of COPIES) span.style.setProperty(p, cs.getPropertyValue(p));
+      faits.push({ el, ou, span });
+    }
+  }
+  if (!faits.length) return;
+  const style = doc.createElement("style");
+  style.textContent = "[data-pdf-before]::before,[data-pdf-after]::after{content:none!important}";
+  doc.head.append(style);
+  for (const f of faits) {
+    f.el.setAttribute(`data-pdf-${f.ou}`, "");
+    if (f.ou === "before") f.el.prepend(f.span);
+    else f.el.append(f.span);
+  }
 }
 
 type Measure = {
@@ -154,17 +199,18 @@ function baselineProbe(doc: Document) {
   };
 }
 
-function imageDataUrl(img: HTMLImageElement, wPx: number, hPx: number): string | null {
+function imageDataUrl(img: HTMLImageElement, wPx: number, hPx: number, fit: string, position: string): string | null {
   try {
     if (!img.naturalWidth || !img.naturalHeight) return null;
-    // Assez net pour l'impression (environ 300 dpi), sans alourdir le fichier.
-    const scale = Math.min(4, Math.max(1, img.naturalWidth / Math.max(1, wPx)));
+    // Assez net pour l'impression (environ 300 dpi), sans alourdir le fichier. Un dessin (signature) l'est toujours.
+    const scale = /^data:image\/svg/.test(img.src) ? 4 : Math.min(4, Math.max(1, img.naturalWidth / Math.max(1, wPx)));
+    const p = placeImage({ l: wPx, h: hPx }, { l: img.naturalWidth, h: img.naturalHeight }, fit, position);
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(wPx * scale));
     canvas.height = Math.max(1, Math.round(hPx * scale));
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, p.x * canvas.width, p.y * canvas.height, p.l * canvas.width, p.h * canvas.height);
     return canvas.toDataURL("image/png");
   } catch {
     return null; // image d'une autre origine : ignorée
@@ -214,7 +260,7 @@ function measure(doc: Document, win: Window): Measure {
       // Espace qui suit le mot : écrit avec lui (invisible), pour un copier-coller lisible.
       const space = /\s/.test(raw[w.end] ?? "") ? " " : "";
       if (rects.length === 1) {
-        push(raw.slice(w.start, w.end) + space, rects[0]);
+        push(raw.slice(w.start, w.end).replace(/\u00ad/g, "") + space, rects[0]);
         continue;
       }
       // Mot coupé sur deux lignes (rare) : lettre par lettre, regroupées par ligne.
@@ -223,18 +269,32 @@ function measure(doc: Document, win: Window): Measure {
       for (let i = w.start; i < w.end; i++) {
         range.setStart(node, i);
         range.setEnd(node, i + 1);
-        const r = range.getClientRects()[0];
+        // Première lettre après la coupure : le navigateur donne aussi le bout de la ligne d'avant.
+        const r = Array.from(range.getClientRects()).findLast((x) => x.height > 0);
         if (!r) continue;
         if (first && Math.abs(r.top - first.top) > 1) {
-          push(run, first);
+          push(finDeLigne(run, raw.slice(i, w.end)), first);
           run = "";
           first = null;
         }
         if (!first) first = r;
         run += raw[i];
       }
-      if (first && run) push(run + space, first);
+      if (first && run) push(run.replace(/\u00ad/g, "") + space, first);
     }
+  };
+
+  /** Les lignes de texte d'un élément (haut et bas de chacune), dans l'ordre. */
+  const lignesDe = (el: Element): { top: number; bottom: number; left: number; right: number }[] => {
+    range.selectNodeContents(el);
+    const lignes: { top: number; bottom: number; left: number; right: number }[] = [];
+    for (const r of Array.from(range.getClientRects())) {
+      if (r.width <= 0 || r.height <= 0) continue;
+      const l = lignes.find((x) => r.top < x.bottom - 1 && r.bottom > x.top + 1);
+      if (l) Object.assign(l, { top: Math.min(l.top, r.top), bottom: Math.max(l.bottom, r.bottom), left: Math.min(l.left, r.left), right: Math.max(l.right, r.right) });
+      else lignes.push({ top: r.top, bottom: r.bottom, left: r.left, right: r.right });
+    }
+    return lignes.sort((a, b) => a.top - b.top);
   };
 
   const walk = (el: Element) => {
@@ -255,6 +315,22 @@ function measure(doc: Document, win: Window): Measure {
       const parent = el.parentElement;
       const top = parent && parent.firstElementChild === el && parent !== doc.body ? parent.getBoundingClientRect().top : r.top;
       keep.push({ top: Y(top), bottom: Y(next.getBoundingClientRect().top) + 1 });
+    }
+
+    // Un paragraphe ne laisse jamais une ligne seule de l'autre côté d'un saut de page.
+    if (!isRoot && /^(block|list-item)$/.test(cs.display) && Array.from(el.childNodes).some((n) => n.nodeType === 3 && (n as Text).data.trim()))
+      keep.push(...lignesSolidaires(lignesDe(el).map((l) => ({ top: Y(l.top), bottom: Y(l.bottom) })), parseInt(cs.orphans, 10) || 2, parseInt(cs.widows, 10) || 2));
+
+    if (visible && !isRoot && r.width > 0 && r.height > 0 && /underline/.test(cs.textDecorationLine || cs.textDecoration || "") && el.textContent?.trim()) {
+      const color = parseCssColor(cs.textDecorationColor) ?? parseCssColor(cs.color);
+      const px = parseFloat(cs.fontSize) || 16;
+      const width = pxToMm(parseFloat(cs.textDecorationThickness) || px / 18);
+      const ecart = parseFloat(cs.textUnderlineOffset) || px * 0.1;
+      if (color)
+        for (const l of lignesDe(el)) {
+          const y = Y(l.top + baseline(cs) * px + ecart) + width / 2;
+          ops.push({ kind: "line", x1: X(l.left), y1: y, x2: X(l.right), y2: y, width, color: color.rgb, dash: "solid" });
+        }
     }
 
     if (visible && !isRoot && r.width > 0 && r.height > 0) {
@@ -296,7 +372,7 @@ function measure(doc: Document, win: Window): Measure {
       }
 
       if (tag === "IMG") {
-        const dataUrl = imageDataUrl(el as HTMLImageElement, r.width, r.height);
+        const dataUrl = imageDataUrl(el as HTMLImageElement, r.width, r.height, cs.objectFit, cs.objectPosition);
         if (dataUrl) ops.push({ kind: "image", x: X(r.left), y: Y(r.top), w: pxToMm(r.width), h: pxToMm(r.height), radius, dataUrl });
       }
     }
@@ -353,10 +429,11 @@ function runsFor(text: string, font: PdfFontKey, glyphs: Glyphs): { text: string
   return out;
 }
 
-function draw(pdf: JsPdf, pages: PdfOp[][], names: Record<PdfFontKey, string>) {
+function draw(pdf: JsPdf, pages: PdfOp[][], names: Record<PdfFontKey, string>, page: PdfPage) {
   const glyphs = glyphChecker(pdf, names);
-  const ox = PDF_PAGE.left;
-  const oy = PDF_PAGE.top;
+  const ox = page.left;
+  const oy = page.top;
+  const contrat = page === PDF_PAGE_CONTRAT;
   pages.forEach((ops, i) => {
     if (i > 0) pdf.addPage("a4", "portrait");
     for (const op of ops) {
@@ -398,15 +475,19 @@ function draw(pdf: JsPdf, pages: PdfOp[][], names: Record<PdfFontKey, string>) {
         if (r > 0) pdf.restoreGraphicsState();
       }
     }
-    // Numéro de page en marge, comme `@bottom-right` à l'impression (Instrument Sans 7 pt).
-    const label = pageLabel(i, pages.length);
-    const size = 7;
-    const space = (size * 0.12 * 25.4) / 72;
-    pdf.setFont(names.sans, "normal");
+    // Bas de page en marge, comme à l'impression : le numéro à droite (Instrument Sans 7 pt) ; sur un
+    // contrat, « Paraphes » à gauche et « Page 1 sur 6 », dans la police du contrat.
+    const label = pageLabel(i, pages.length, contrat);
+    const size = contrat ? 6.8 : 7;
+    const space = contrat ? 0 : (size * 0.12 * 25.4) / 72;
+    const gris: Rgb = contrat ? [138, 138, 133] : [163, 163, 158];
+    const y = page.height - page.bottom / 2 + 0.9;
+    pdf.setFont(contrat ? names.livre : names.sans, "normal");
     pdf.setFontSize(size);
-    pdf.setTextColor(163, 163, 158);
+    pdf.setTextColor(gris[0], gris[1], gris[2]);
     const width = pdf.getTextWidth(label) + space * (label.length - 1);
-    pdf.text(label, PDF_PAGE.width - PDF_PAGE.right - width, PDF_PAGE.height - PDF_PAGE.bottom / 2 + 0.9, { baseline: "alphabetic", charSpace: space });
+    pdf.text(label, page.width - page.right - width, y, { baseline: "alphabetic", charSpace: space });
+    if (contrat) pdf.text(PARAPHES, page.left, y, { baseline: "alphabetic" });
   });
 }
 
@@ -417,11 +498,12 @@ function draw(pdf: JsPdf, pages: PdfOp[][], names: Record<PdfFontKey, string>) {
  */
 export async function htmlToPdfAttachment(html: string): Promise<OutAttachment> {
   let iframe: HTMLIFrameElement | null = null;
+  const page = estContrat(html) ? PDF_PAGE_CONTRAT : PDF_PAGE;
   const work = (async () => {
-    // jsPDF et les polices se chargent pendant la mise en page.
-    const libs = Promise.all([loadJsPdf(), loadFonts()]);
-    libs.catch(() => undefined);
-    iframe = await openFrame(html);
+    // jsPDF se charge pendant la mise en page.
+    const lib = loadJsPdf();
+    lib.catch(() => undefined);
+    iframe = await openFrame(html, page);
     const win = iframe.contentWindow;
     const doc = iframe.contentDocument;
     if (!win || !doc?.body) throw new Error("document vide");
@@ -429,21 +511,24 @@ export async function htmlToPdfAttachment(html: string): Promise<OutAttachment> 
     // Polices du document pas chargées (réseau) : la mise en page serait faite avec une police
     // de repli, et le PDF aurait des mots qui se chevauchent. On s'arrête (repli : impression).
     if (fontsOf(doc).some((f) => f.status !== "loaded")) throw new Error("polices du document non chargées");
+    materialiser(doc, win);
     const m = measure(doc, win);
     if (!m.ops.some((o) => o.kind === "text")) throw new Error("aucun texte relevé");
-    const [{ jsPDF }, fonts] = await libs;
+    // Les polices du document, plus Instrument Sans : elle dépanne d'une lettre que l'autre n'a pas.
+    const keys = [...new Set<PdfFontKey>(["sans", ...(page === PDF_PAGE_CONTRAT ? (["livre"] as const) : []), ...m.ops.flatMap((o) => (o.kind === "text" ? [o.font] : []))])];
+    const [{ jsPDF }, fonts] = await Promise.all([lib, Promise.all(keys.map(loadFont))]);
     const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true, putOnlyUsedFonts: true });
     const names = {} as Record<PdfFontKey, string>;
-    for (const key of Object.keys(PDF_FONT_FILES) as PdfFontKey[]) {
+    for (const [i, key] of keys.entries()) {
       const file = `ttp-${key}.ttf`;
-      pdf.addFileToVFS(file, fonts[key]);
+      pdf.addFileToVFS(file, fonts[i]);
       pdf.addFont(file, `ttp-${key}`, "normal", "normal", "Identity-H");
       names[key] = `ttp-${key}`;
     }
     const title = m.title || "Document";
     pdf.setProperties({ title, creator: "TTP Suite" });
     pdf.setLanguage("fr");
-    draw(pdf, paginate(m.ops, m.keep), names);
+    draw(pdf, paginate(m.ops, m.keep, pdfContentHeight(page)), names, page);
     const buf = pdf.output("arraybuffer");
     return { filename: pdfAttachmentName(title), mimeType: "application/pdf", contentBase64: toBase64(buf), size: buf.byteLength } satisfies OutAttachment;
   })();
