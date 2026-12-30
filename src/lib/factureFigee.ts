@@ -6,12 +6,17 @@ import { pdfAttachmentName } from "./pdfLayout";
 /*
  * Une facture émise ne change plus (supabase/sql/2026-12-30-factures-figees.sql) : la base garde une copie
  * de tout ce qu'elle imprime, et son PDF est rangé une seule fois. Pour la corriger : un avoir, puis une
- * nouvelle facture. Logique PURE, testée ; lectures et écritures : factureFigeeDb.ts.
+ * nouvelle facture ; seul un numéro faux se change, et le PDF est refait. Logique PURE, testée ; lectures
+ * et écritures : factureFigeeDb.ts.
  */
 
 /** La copie faite par la base (fonction facture_contenu). */
 export type ContenuFige = Omit<AvoirContenu, "issuer"> & { issuer: AvoirContenu["issuer"] | null; bank: BankAccount | null };
-export type FactureFigee = { invoice_id: string; ref: string; contenu: ContenuFige; figee_at: string; pdf_path: string | null };
+export type FactureFigee = {
+  invoice_id: string; ref: string; contenu: ContenuFige; figee_at: string; pdf_path: string | null;
+  /** Ses numéros d'avant, corrigés par « Changer le numéro » (`le` : date et heure). */
+  anciens?: { ref: string; pdf_path: string | null; le: string }[];
+};
 
 const totauxDe = (d: Details) => totalsOf(d.items, d.franchise, d.vatRate, d.commissionRate);
 
@@ -39,13 +44,15 @@ export const docAvoir = (a: Avoir<AvoirContenu>): DocEmis => ({ id: a.id, ref: a
 export const nomPdf = (html: string): string => pdfAttachmentName(/<title>([^<]*)<\/title>/i.exec(html)?.[1].replace(/&amp;/g, "&"));
 
 /**
- * Où ranger le PDF dans le stockage : « factures/2026/facture-2026-014-nike-x-sarah.pdf ». L'année vient du
- * numéro, sinon de la date du document. Même forme que le contrôle de la base (fonction facture_pdf).
+ * Où ranger le PDF dans le stockage : « factures/2026/facture-2026-014-nike-x-sarah-1a2b3c4d.pdf ». L'année
+ * vient du numéro, sinon de la date du document. La fin vient de l'identifiant : un numéro libéré par une
+ * correction peut revenir à une autre facture, qui ne doit pas retrouver l'ancien fichier. Même forme que
+ * le contrôle de la base (fonction facture_pdf).
  */
-export function cheminPdf(d: Pick<DocEmis, "html" | "ref" | "jour">): string {
+export function cheminPdf(d: Pick<DocEmis, "id" | "html" | "ref" | "jour">): string {
   const annee = /(20\d{2})-\d+$/.exec(d.ref.trim())?.[1] ?? /^\d{4}/.exec(d.jour)?.[0] ?? String(new Date().getFullYear());
   const nom = nomPdf(d.html).replace(/\.pdf$/i, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 140).replace(/^-+|-+$/g, "");
-  return `factures/${annee}/${nom || "facture"}.pdf`;
+  return `factures/${annee}/${nom || "facture"}-${d.id.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8)}.pdf`;
 }
 
 /** Première ligne écrite par « Corriger » dans les notes de la nouvelle facture. */

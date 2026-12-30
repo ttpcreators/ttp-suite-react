@@ -154,7 +154,7 @@ async function apresEmission(sb: SupabaseClient, id: string): Promise<string> {
 
 /** Ce qui se change encore sur une facture émise, et comment la corriger. */
 const FACTURE_EMISE = (ref: unknown) =>
-  `La facture ${numeroDe(ref)} est émise : elle ne change plus. Ici, seuls son statut et sa collab se modifient. Pour la corriger : Facturation, menu de la facture, « Corriger » (un avoir, puis une nouvelle facture). Sa commission se change sur sa fiche, dans l'app.`;
+  `La facture ${numeroDe(ref)} est émise : elle ne change plus. Ici, seuls son statut et sa collab se modifient. Pour la corriger : Facturation, menu de la facture, « Corriger » (un avoir, puis une nouvelle facture) ; si seul son numéro est faux, « Changer le numéro ». Sa commission se change sur sa fiche, dans l'app.`;
 const ANNULEE_SANS_AVOIR = "Facture annulée sans avoir : si elle a été envoyée au client, crée l'avoir dans Facturation (menu de la facture, « Créer l'avoir »).";
 
 const todayIso = () => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());

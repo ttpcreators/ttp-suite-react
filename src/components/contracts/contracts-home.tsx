@@ -3,7 +3,7 @@ import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, Eye, FileDown, FileSignature, FileText, ListFilter, PenLine, Search, Send, Trash2, Upload, UserRound, X } from "@/components/icons";
+import { Check, Eye, FileDown, FileSignature, FileText, Hash, ListFilter, PenLine, Search, Send, Trash2, Upload, UserRound, X } from "@/components/icons";
 import { cn, titleCase } from "@/lib/utils";
 import { fmtAgoSince, fmtDay } from "@/lib/dates";
 import { ETAPES, ETAPE_META, type EtapeContrat } from "@/lib/contratCircuit";
@@ -417,6 +417,7 @@ function ContractLine({ d, circuit, lienDrive, onView, onEdit, onDelete }: { d: 
         <ActionMenu
           items={[
             ...menu.filter((k) => k !== principale).map((k) => ({ key: k, ...actions[k] })),
+            ...(circuit.numeroCorrigeable(d) ? [{ key: "numero", label: "Changer le numéro", icon: Hash, onClick: () => circuit.changerNumero(d) }] : []),
             ...(etape !== "signe" || !row.docFinal ? [{ key: "ajouter", label: "Ajouter le signé", icon: Upload, onClick: () => circuit.ajouter(d) }] : []),
             ...(row.docSigne && row.creator && row.type !== "repr" && etape !== "signe" && !recu ? [{ key: "partager", label: `Partager avec ${titleCase(row.creatorLabel.split(" ")[0])}`, icon: UserRound, onClick: () => circuit.partager(d) }] : []),
             { key: "pdf", label: "Enregistrer en PDF", icon: FileDown, onClick: () => circuit.enregistrer(d) },

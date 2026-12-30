@@ -4741,8 +4741,10 @@ begin
     end if;
     if coalesce(trim(new.ref), '') = '' then
       new.ref := old.ref;
-    elsif new.ref is distinct from old.ref then
-      raise exception 'Facture % émise : son numéro ne change plus.', old.ref
+    elsif new.ref is distinct from old.ref
+      and coalesce(current_setting('ttp.facture_numero', true), '') <> old.id::text then
+      -- Seule facture_changer_numero pose ce réglage, le temps de sa correction.
+      raise exception 'Facture % émise : son numéro se corrige avec « Changer le numéro ».', old.ref
         using errcode = '42501';
     end if;
     return new;
@@ -4872,8 +4874,8 @@ grant execute on function public.facture_avoir(uuid, text, numeric, numeric, num
 
 -- Une facture émise ne change plus, et son PDF est gardé (sql/2026-12-30-factures-figees.sql). À
 -- l'émission, la base garde une copie de tout ce que la facture imprime ; la corriger, c'est un avoir
--- puis une nouvelle facture. Le statut, la date de paiement et la collab restent libres. Le rattrapage
--- du script daté (factures déjà émises) n'est pas repris ici.
+-- puis une nouvelle facture. Le statut, la date de paiement et la collab restent libres, et un numéro
+-- faux se change (facture_changer_numero). Le rattrapage du script daté n'est pas repris ici.
 
 -- 1) La copie ------------------------------------------------------------------
 create table if not exists public.factures_figees (
@@ -4882,7 +4884,8 @@ create table if not exists public.factures_figees (
   contenu jsonb not null,          -- { issuer, bank, details, brand, creator, creatorLegal } (src/lib/factureHtml.ts)
   figee_at timestamptz not null default now(),
   pdf_path text,                   -- bucket documents, dossier factures/
-  pdf_at timestamptz
+  pdf_at timestamptz,
+  anciens jsonb not null default '[]'::jsonb   -- numéros corrigés : [{ ref, pdf_path, le, par }]
 );
 alter table public.factures_figees enable row level security;
 revoke all on public.factures_figees from anon, authenticated;
@@ -4895,9 +4898,13 @@ create policy factures_figees_fondateurs on public.factures_figees for select to
 create or replace function public.factures_figees_garde()
 returns trigger language plpgsql set search_path = public, pg_temp as $$
 begin
-  -- Seule écriture permise : le chemin du PDF, une fois.
+  -- Deux écritures permises : le chemin du PDF, une fois ; le numéro, par facture_changer_numero.
   if tg_op = 'UPDATE' and old.pdf_path is null
-     and (new.invoice_id, new.ref, new.contenu, new.figee_at) is not distinct from (old.invoice_id, old.ref, old.contenu, old.figee_at) then
+     and (new.invoice_id, new.ref, new.contenu, new.figee_at, new.anciens) is not distinct from (old.invoice_id, old.ref, old.contenu, old.figee_at, old.anciens) then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' and coalesce(current_setting('ttp.facture_numero', true), '') = old.invoice_id::text
+     and (new.invoice_id, new.contenu, new.figee_at) is not distinct from (old.invoice_id, old.contenu, old.figee_at) then
     return new;
   end if;
   raise exception 'Facture % émise : sa copie ne se modifie pas et ne se supprime pas.', old.ref using errcode = '42501';
@@ -4974,6 +4981,11 @@ begin
   if devise <> 'EUR' and (new.party, new.creator, new.date, new.ref) is not distinct from (old.party, old.creator, old.date, old.ref) then
     return new;
   end if;
+  -- Le numéro seul, par facture_changer_numero.
+  if coalesce(current_setting('ttp.facture_numero', true), '') = old.id::text
+     and (new.party, new.creator, new.date, new.amount) is not distinct from (old.party, old.creator, old.date, old.amount) then
+    return new;
+  end if;
   raise exception 'Facture % émise : son contenu ne change plus. Pour la corriger, fais un avoir et une nouvelle facture.', old.ref using errcode = '42501';
 end $$;
 revoke execute on function public.invoices_figee() from public, anon, authenticated;
@@ -4984,7 +4996,8 @@ create trigger invoices_figee before update of party, creator, date, ref, amount
 -- 4) Le PDF gardé ----------------------------------------------------------------
 
 -- p_id : une facture figée ou un avoir. Le fichier doit déjà être dans le stockage. Rend le chemin
--- retenu : le premier déposé, jamais remplacé.
+-- retenu : le premier déposé, jamais remplacé. Le chemin d'une facture porte son numéro : un PDF
+-- fabriqué juste avant une correction de numéro n'est pas retenu.
 create or replace function public.facture_pdf(p_id uuid, p_path text)
 returns text language plpgsql security definer set search_path = public, pg_temp as $$
 declare
@@ -4999,7 +5012,8 @@ begin
   if not exists (select 1 from storage.objects o where o.bucket_id = 'documents' and o.name = p_path) then
     raise exception 'PDF absent du stockage.' using errcode = 'P0002';
   end if;
-  update public.factures_figees set pdf_path = p_path, pdf_at = now() where invoice_id = p_id and pdf_path is null;
+  update public.factures_figees set pdf_path = p_path, pdf_at = now()
+   where invoice_id = p_id and pdf_path is null and position('-' || regexp_replace(lower(ref), '[^a-z0-9]+', '-', 'g') || '-' in p_path) > 0;
   update public.avoirs set pdf_path = p_path where id = p_id and pdf_path is null;
   select coalesce((select g.pdf_path from public.factures_figees g where g.invoice_id = p_id),
                   (select a.pdf_path from public.avoirs a where a.id = p_id)) into garde;
@@ -5023,6 +5037,52 @@ create policy factures_sans_retouche on storage.objects as restrictive for updat
 drop policy if exists factures_sans_retrait on storage.objects;
 create policy factures_sans_retrait on storage.objects as restrictive for delete to authenticated
   using (bucket_id <> 'documents' or name not like 'factures/%');
+
+-- 6) Corriger un numéro --------------------------------------------------------------
+-- « Changer le numéro » de Facturation : le numéro seul, jamais le contenu. Refusé s'il est déjà pris,
+-- ou si un avoir cite la facture. L'ancien numéro et son PDF restent notés (anciens) ; le nouveau PDF
+-- est refait par l'app. Même verrou que l'émission : deux postes ne prennent jamais le même.
+create or replace function public.facture_changer_numero(p_invoice uuid, p_ref text)
+returns text language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  f public.invoices;
+  nouveau text := btrim(coalesce(p_ref, ''));
+  prise text;
+begin
+  if not public.is_founder() then
+    raise exception 'Réservé aux fondateurs.' using errcode = '42501';
+  end if;
+  if nouveau !~ '^20\d{2}-\d{3,6}$' or nouveau ~ '-0+$' then
+    raise exception 'Le numéro s''écrit comme 2026-014.' using errcode = '22023';
+  end if;
+  select * into f from public.invoices where id = p_invoice for update;
+  if not found then raise exception 'Facture introuvable.' using errcode = 'P0002'; end if;
+  if coalesce(btrim(f.ref), '') = '' or coalesce(f.status, 'brouillon') = 'brouillon' then
+    raise exception 'Facture pas encore émise.' using errcode = '22023';
+  end if;
+  if btrim(f.ref) = nouveau then return nouveau; end if;
+  if exists (select 1 from public.avoirs a where a.invoice_id = p_invoice) then
+    raise exception 'La facture % a un avoir qui la cite : son numéro ne change plus.', f.ref using errcode = '42501';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('public.invoices.ref'));
+  select coalesce(nullif(btrim(i.party), ''), 'une autre facture') into prise
+    from public.invoices i where btrim(i.ref) = nouveau and i.id <> p_invoice limit 1;
+  if found then
+    raise exception 'Le % est déjà pris : %.', nouveau, prise using errcode = '23505';
+  end if;
+  -- Pas encore copiée : elle l'est d'abord avec l'ancien numéro, pour qu'il reste noté.
+  if public.facture_contenu(p_invoice) is not null then perform public.facture_figer(p_invoice); end if;
+  perform set_config('ttp.facture_numero', p_invoice::text, true);
+  update public.invoices set ref = nouveau where id = p_invoice;
+  update public.factures_figees g
+     set ref = nouveau, pdf_path = null, pdf_at = null,
+         anciens = g.anciens || jsonb_build_array(jsonb_build_object('ref', g.ref, 'pdf_path', g.pdf_path, 'le', now(), 'par', auth.uid()))
+   where g.invoice_id = p_invoice;
+  perform set_config('ttp.facture_numero', '', true);
+  return nouveau;
+end $$;
+revoke execute on function public.facture_changer_numero(uuid, text) from public, anon;
+grant execute on function public.facture_changer_numero(uuid, text) to authenticated;
 
 -- Tâches internes privées (24/11) : un rendez-vous recopié d'une tâche (« Tâche : … ») est
 -- TOUJOURS interne, d'où qu'il vienne : Planning de l'app, Google Agenda ou connecteur

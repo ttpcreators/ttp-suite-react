@@ -36,12 +36,17 @@ describe("fichier rangé", () => {
   it("nom lisible, puis chemin par année de numéro (même forme que le contrôle de la base)", () => {
     const f = docFigee(figee);
     expect(nomPdf(f.html)).toBe("Facture 2026-014 - Marque Essai x Léna Essai.pdf");
-    expect(cheminPdf(f)).toBe("factures/2026/facture-2026-014-marque-essai-x-lena-essai.pdf");
-    expect(cheminPdf(docAvoir(avoir))).toBe("factures/2026/avoir-av-2026-001-marque-essai-x-lena-essai.pdf");
+    expect(cheminPdf(f)).toBe("factures/2026/facture-2026-014-marque-essai-x-lena-essai-f1.pdf");
+    expect(cheminPdf(docAvoir(avoir))).toBe("factures/2026/avoir-av-2026-001-marque-essai-x-lena-essai-a1.pdf");
     // L'année est celle du numéro, même si la date du document est de l'année suivante.
     expect(cheminPdf({ ...f, jour: "2027-01-02" })).toMatch(/^factures\/2026\//);
     // Ancien numéro libre : l'année de la date.
     expect(cheminPdf({ ...f, ref: "A12" })).toMatch(/^factures\/2026\//);
+  });
+  it("deux factures qui ont porté le même numéro n'ont jamais le même fichier", () => {
+    const id = "7c1f0a9e-0000-4000-8000-00000000e001";
+    expect(cheminPdf(docFigee({ ...figee, invoice_id: id }))).toBe("factures/2026/facture-2026-014-marque-essai-x-lena-essai-7c1f0a9e.pdf");
+    expect(cheminPdf(docFigee({ ...figee, invoice_id: id }))).not.toBe(cheminPdf(docFigee(figee)));
   });
   it("le chemin passe toujours le contrôle de la base, quel que soit le nom de la marque", () => {
     const regle = /^factures\/\d{4}\/[a-z0-9][a-z0-9-]{0,150}\.pdf$/;
