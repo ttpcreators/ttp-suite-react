@@ -5736,11 +5736,11 @@ export function CreatorSpace({
             <div className="flex items-center gap-3">
               <AnneauLueur ton={contentUp.done ? "ok" : contentUp.etat === "pause" || contentUp.etat === "reprise" ? "calme" : "encours"} etat={contentUp.done ? "ferme" : contentUp.pct} taille={44} trait={3.4}>
                 {contentUp.done ? (
-                  <Check className="h-5 w-5 text-white" />
+                  <Check className="h-5 w-5" />
                 ) : contentUp.etat === "pause" || contentUp.etat === "reprise" ? (
-                  <WifiOff className="h-[18px] w-[18px] text-white" />
+                  <WifiOff className="h-[18px] w-[18px]" />
                 ) : (
-                  <span className="text-[13px] font-semibold tabular-nums leading-none text-white">{Math.round(contentUp.pct * 100)}</span>
+                  <span className="text-[13px] font-semibold tabular-nums leading-none">{Math.round(contentUp.pct * 100)}</span>
                 )}
               </AnneauLueur>
               <span className="min-w-0 flex-1 text-[15px] leading-snug">
@@ -5757,9 +5757,9 @@ export function CreatorSpace({
             {/* Pause après une coupure : ce qui est arrivé reste, la suite repart de là. */}
             {contentUp.etat === "pause" && (
               <>
-                <p className="mt-2.5 px-1 text-[14px] leading-snug text-white/70">{t("Réseau coupé. L'envoi reprend tout seul dès qu'il revient.")}</p>
+                <p className="mt-2.5 px-1 text-[14px] leading-snug text-muted-foreground">{t("Réseau coupé. L'envoi reprend tout seul dès qu'il revient.")}</p>
                 <div className="mt-3 flex gap-2">
-                  <button type="button" onClick={cancelContent} className="h-11 flex-1 rounded-full bg-white/15 px-4 text-[15px] font-medium text-white transition-transform duration-200 ease-out active:scale-[0.98]">
+                  <button type="button" onClick={cancelContent} className="h-11 flex-1 rounded-full bg-foreground/10 px-4 text-[15px] font-medium text-foreground transition-transform duration-200 ease-out active:scale-[0.98]">
                     {t("Annuler")}
                   </button>
                   <button type="button" onClick={resumeContent} className="h-11 flex-1 rounded-full bg-primary px-4 text-[15px] font-medium text-primary-foreground transition-transform duration-200 ease-out active:scale-[0.98]">
