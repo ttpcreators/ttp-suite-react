@@ -7,7 +7,7 @@ import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/fetchAllRows";
-import { Copy, Files, X, Download, Upload, Trash2, Pencil, Mail, Send, ArrowDownLeft, ArrowUpRight, Paperclip, MapPin, MessageCircle, Phone, BriefcaseBusiness, Check, Plus, ChevronDown, ChevronRight, NotebookPen, Search, UserPlus, type LucideIcon } from "@/components/icons";
+import { Copy, Files, X, Download, Upload, Trash2, Pencil, Mail, Send, ArrowDownLeft, ArrowUpRight, Paperclip, MapPin, MessageCircle, Phone, BriefcaseBusiness, Check, Plus, ChevronDown, ChevronRight, PencilLine, Search, UserPlus, type LucideIcon } from "@/components/icons";
 import {
   parseTouches, sortTouches, lastTouch, needsRelance, nextKind, waLink, waHref, touchId, buildTouchesPatch, typeHandle,
   CANAL_LABELS, KIND_LABELS, RELANCE_DAYS, type Touch, type TouchCanal, type TouchKind, type WaMode, type ProspectSettings,
@@ -1623,7 +1623,7 @@ export function Contacts() {
       ...(!row.email ? [{ label: "Ajouter le mail", icon: Pencil, run: () => editRow(row) }] : []),
       ...(canFind ? [{ label: findingEmail === row.id ? "Recherche…" : "Trouver le mail", icon: Search, run: () => void (findingEmail === row.id || findEmail()) }] : []),
       { label: "Planifier", icon: TtpPlanning, run: () => planifier(row) },
-      { label: "Noter", icon: NotebookPen, run: () => setLogOpen((v) => !v), on: logOpen },
+      { label: "Noter", icon: PencilLine, run: () => setLogOpen((v) => !v), on: logOpen },
     ].slice(0, 5);
     const echanges = fiche && ficheTout !== row.id ? list.slice(0, 3) : list;
     const mails = history ? mergeMailHistory(history as BrandMail[], activity) : [];
@@ -1958,7 +1958,7 @@ export function Contacts() {
               logOpen ? "bg-primary text-primary-foreground" : "bg-field text-foreground hover:bg-rowhover",
             )}
           >
-            <NotebookPen className="h-4 w-4 shrink-0" /> Noter l'échange
+            <PencilLine className="h-4 w-4 shrink-0" /> Noter l'échange
           </button>
         </div>
         )}
