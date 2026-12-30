@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "re
 import { FeuilleFormulaire, TextAreaField } from "@/components/ui/form";
 import { Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
-import { ChevronRight, X } from "@/components/icons";
+import { ChevronRight, Clapperboard, HelpCircle, PenLine, TrendingUp, X } from "@/components/icons";
+import { ActionsFiche } from "@/components/ui/actions-fiche";
 import { BlocAccueil } from "@/components/accueil-iphone";
 import { estMiseEnPageIphone } from "@/lib/appNative";
 import { toast } from "@/components/ui/toast";
@@ -106,15 +107,34 @@ export function CarteNouvelles({ titre, dernier, onChoisir }: { titre: string; d
   const locale = useLocale();
   const lu = dernier ? lireNouvelle(dernier.body) : null;
   const reponse = dernier?.sender === "agence";
+  const telephone = useIosPhone();
+  const echange = dernier && lu && (
+    <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">
+      <span className={reponse ? "text-foreground" : undefined}>{reponse ? t("Ton agence") : t("Toi")}</span>
+      {`, ${fmtDayTime(dernier.created_at, locale)} : ${reponse ? dernier.body : [lu.sujet, lu.etat ? t(ETATS_NOUVELLE.find((e) => e.id === lu.etat)!.choix) : "", lu.texte].filter(Boolean).join(" · ")}`}
+    </p>
+  );
+  // Téléphone : quatre carrés de verre sous la question, comme les actions d'une fiche.
+  if (telephone)
+    return (
+      <section aria-label={titre} data-objet="nouvelles">
+        <h2 className="px-1 text-[17px] font-medium leading-tight text-foreground">{titre}</h2>
+        {echange && <div className="px-1">{echange}</div>}
+        <ActionsFiche
+          className="mt-3"
+          actions={[
+            { mot: t("Ça avance"), icone: TrendingUp, onClick: () => onChoisir("avance") },
+            { mot: t("C'est tourné"), icone: Clapperboard, onClick: () => onChoisir("tourne") },
+            { mot: t("Question"), nom: t("J'ai une question"), icone: HelpCircle, onClick: () => onChoisir("question") },
+            { mot: t("Autre"), nom: t("Autre chose"), icone: PenLine, onClick: () => onChoisir(null) },
+          ]}
+        />
+      </section>
+    );
   return (
     <section aria-label={titre} data-objet="nouvelles" className="rounded-[20px] border border-border bg-surface p-4 shadow-card">
       <h2 className="text-[17px] font-medium leading-tight text-foreground">{titre}</h2>
-      {dernier && lu && (
-        <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">
-          <span className={reponse ? "text-foreground" : undefined}>{reponse ? t("Ton agence") : t("Toi")}</span>
-          {`, ${fmtDayTime(dernier.created_at, locale)} : ${reponse ? dernier.body : [lu.sujet, lu.etat ? t(ETATS_NOUVELLE.find((e) => e.id === lu.etat)!.choix) : "", lu.texte].filter(Boolean).join(" · ")}`}
-        </p>
-      )}
+      {echange}
       <div className="mt-3 grid grid-cols-2 gap-2">
         {(["avance", "tourne", "question"] as const).map((id) => (
           <button key={id} type="button" onClick={() => onChoisir(id)} className="h-11 truncate rounded-full bg-field px-3 text-[14px] text-foreground">

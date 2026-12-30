@@ -31,7 +31,7 @@ export function MissionStages({ stage, compact = false }: { stage: number; compa
             <span
               className={cn(
                 "relative z-10 grid h-5 w-5 place-items-center rounded-full",
-                done ? "bg-primary text-primary-foreground" : now ? "border-2 border-primary bg-surface" : "bg-field iphone:[background:linear-gradient(var(--field),var(--field)),var(--surface)]",
+                done ? "bg-primary text-primary-foreground" : now ? "border-2 border-primary [background:var(--surface)]" : "bg-field iphone:ring-1 iphone:ring-inset iphone:ring-foreground/20 iphone:[background:linear-gradient(var(--field),var(--field)),var(--surface)]",
               )}
             >
               {done ? <Check className="h-3 w-3" strokeWidth={3} /> : now ? <span className="h-1.5 w-1.5 rounded-full bg-primary" /> : null}

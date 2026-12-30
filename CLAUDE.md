@@ -296,6 +296,9 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
 - **Des textes courts, écrits par une personne** (Marc, 29 déc. 2026) : une idée par phrase, des mots
   que tout le monde comprend, rien de technique (ni « SQL », ni « quota », ni « push »). Si l'écran se
   comprend sans la phrase, elle s'enlève.
+- **Des lignes à ouvrir plutôt qu'un mur de texte** (Marc, 30 déc. 2026) : dès qu'une page explique plusieurs
+  choses, on lit les titres et le texte s'ouvre d'un toucher, un seul à la fois (`Accordeon`,
+  `src/components/ui/accordeon.tsx`).
 - **L'anglais** (Marc, 29 déc. 2026) : tout ce que voit un créateur ou une marque existe en anglais,
   page de connexion, réservation d'une visio (`/rdv/?l=en`), pages de vente et pages de retour
   comprises. Avant la connexion, la langue vient du dernier espace ouvert, sinon de l'appareil

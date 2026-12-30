@@ -14,6 +14,8 @@ import { useLocale, useT } from "@/lib/i18n";
 import { fmtCompact } from "@/lib/timeSeries";
 import { fmtDay } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+import { useIsPhone } from "@/lib/iosUi";
+import { CarteTotal } from "@/components/ui/carte-total";
 import { followersDelta, type IgCreator, type IgSplit } from "@/lib/instagram";
 import { engagement28, rankFeed, ratioLabel, readFeed, type FeedPost, type RankedPost } from "@/lib/igFeed";
 
@@ -61,6 +63,15 @@ export function IgFeedStats({
   const connected = !!ig?.link;
   const delta = followersDelta(ig?.history, 30);
   const er = engagement28(ins);
+  const telephone = useIsPhone();
+  // Téléphone : seulement ce qui est connu, jamais un tiret.
+  const connus = [
+    ...(ins?.views != null ? [{ label: t("Vues 28 j"), valeur: fmtCompact(ins.views) }] : []),
+    ...(ins?.reach != null ? [{ label: t("Portée 28 j"), valeur: fmtCompact(ins.reach) }] : []),
+    ...((ins ? er : ig?.er) != null ? [{ label: t("Engagement"), valeur: pct((ins ? er : ig?.er) as number) }] : []),
+    ...(!ins && ig?.perWeek != null ? [{ label: t("Rythme"), valeur: t("{n} / sem.", { n: String(ig.perWeek).replace(".", ",") }) }] : []),
+    ...(!ins && ig?.posts ? [{ label: t("Posts"), valeur: fmtCompact(ig.posts) }] : []),
+  ];
   const country = useMemo(() => {
     try {
       return new Intl.DisplayNames([locale], { type: "region" });
@@ -94,7 +105,16 @@ export function IgFeedStats({
     <div className={cn("@container flex flex-col gap-6", className)}>
       {withKpis && (
         <section className="flex flex-col gap-3">
-          <div className="tuiles grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border @3xl:grid-cols-4">
+          {telephone && !!ig?.followers && (
+            <CarteTotal
+              label={t("Abonnés {platform}", { platform: "Instagram" })}
+              valeur={fmtCompact(ig.followers)}
+              note={delta ? t("{n} en 30 j", { n: `${delta > 0 ? "+" : "-"}${fmtCompact(Math.abs(delta))}` }) : undefined}
+              droite={<PlatformIcon platform="instagram" className="h-7 w-7" />}
+              blocs={connus.slice(0, 3)}
+            />
+          )}
+          {!(telephone && !!ig?.followers) && <div className="tuiles grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border @3xl:grid-cols-4">
             {kpi(
               t("Abonnés"),
               ig?.followers ? fmtCompact(ig.followers) : "—",
@@ -111,7 +131,7 @@ export function IgFeedStats({
                   kpi(t("Rythme"), ig?.perWeek != null ? t("{n} / sem.", { n: String(ig.perWeek).replace(".", ",") }) : "—"),
                   kpi(t("Posts"), ig?.posts ? fmtCompact(ig.posts) : "—"),
                 ]}
-          </div>
+          </div>}
           {onConnect && !connected && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-border px-4 py-3 iphone:rounded-[24px]! iphone:border-transparent iphone:bg-surface">
               <span className="min-w-0 flex-1 text-[13px] text-muted-foreground">{t("Connecte ton Instagram pour voir tes vues, ta portée et ton audience.")}</span>
