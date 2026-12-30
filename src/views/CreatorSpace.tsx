@@ -5370,16 +5370,17 @@ export function CreatorSpace({
                   </div>
                 </MenuSection>
                 <MenuSection title={t("Apparence")}>
-                  {/* Propre à cet appareil. Clair par défaut ; Auto suit le réglage du téléphone ou de l'ordinateur. */}
+                  {/* Propre à cet appareil. Clair par défaut ; Verre garde la photo d'origine (celle de l'équipe est dans le blob agence) ; Auto suit l'appareil. */}
                   <div className={cn(MENU_CARD, CARTE_REGLAGE, "px-4 py-3")}>
                     <Tabs
                       size="sm"
                       fullWidth
                       label={t("Apparence")}
-                      value={themeCtx.theme === "noir" || themeCtx.theme === "auto" ? themeCtx.theme : "studio"}
+                      value={themeCtx.theme}
                       onValueChange={(v) => themeCtx.setTheme(v as ThemeChoice)}
                       items={[
                         { value: "studio", label: t("Clair") },
+                        { value: "verre", label: t("Verre") },
                         { value: "noir", label: t("Sombre") },
                         { value: "auto", label: t("Auto") },
                       ]}
