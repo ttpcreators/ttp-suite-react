@@ -7,6 +7,7 @@ import { toast } from "@/components/ui/toast";
 import { fmtCompact } from "@/lib/timeSeries";
 import { actionAgence, essaisRates, etatConnexion, fmtAgo, fmtEr, fmtPerWeek, followersDelta, igConnect, igDisconnect, igLien, igRefresh, igWhyText, lireRaison, RAISON_AGENCE, useIgConnexions, type IgCreator, type IgSplit } from "@/lib/instagram";
 import { useIsFounder } from "@/lib/useFounder";
+import { FEATURES } from "@/lib/features";
 import { IgStatsExportButton } from "@/components/IgStatsExportButton";
 import { BRUT_RESEAU, BTN_RESEAU, BTN_RESEAU_DISCRET, CARTE_RESEAU, NOTE_RESEAU, PIED_RESEAU, PRECISION_RESEAU, TitreReseau, Tuile, Tuiles } from "@/components/carte-reseau";
 
@@ -101,7 +102,9 @@ export function InstagramCard({ creatorId, name, ig, onChange, className }: {
         </div>
       )}
 
-      {/* Statistiques privées : seulement si la créatrice a connecté son compte */}
+      {/* Statistiques privées : seulement pour un compte relié. Connexion retirée le 30 décembre 2026
+          (features.ts) : ni « Connecter » ni lien à envoyer, ses vues viennent de ses captures. */}
+      {(FEATURES.connect.instagram || ig?.link) && (
       <div className={PIED_RESEAU}>
         {ig?.link ? (
           <>
@@ -166,7 +169,7 @@ export function InstagramCard({ creatorId, name, ig, onChange, className }: {
             montant dans le document), et le lien de connexion à envoyer (fondateurs). */}
         <div className="mt-3 flex flex-wrap items-center gap-2 empty:hidden">
           {ig?.link && <IgStatsExportButton name={titleCase(name)} ig={ig} />}
-          {founder && (
+          {founder && FEATURES.connect.instagram && (
             <button
               type="button"
               onClick={copierLien}
@@ -188,6 +191,7 @@ export function InstagramCard({ creatorId, name, ig, onChange, className }: {
           />
         )}
       </div>
+      )}
     </section>
   );
 }

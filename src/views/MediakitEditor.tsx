@@ -1132,7 +1132,8 @@ function CastingEditor({ value, onChange }: { value: Record<string, string>; onC
         const v = value[c.key] ?? "";
         const on = v !== "";
         return (
-          <div key={c.key} className="grid grid-cols-[minmax(0,9rem)_auto_minmax(0,1fr)] items-center gap-3 px-3 py-2">
+          // Téléphone : la précision passe sous le nom, sur toute la largeur, quand c'est « Oui ».
+          <div key={c.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3 py-2 sm:grid-cols-[minmax(0,9rem)_auto_minmax(0,1fr)]">
             <span className="truncate text-[13px] font-medium text-foreground">{c.label}</span>
             <button
               type="button"
@@ -1148,8 +1149,8 @@ function CastingEditor({ value, onChange }: { value: Record<string, string>; onC
             <input
               value={v === "oui" ? "" : v}
               onChange={(e) => setKey(c.key, e.target.value.trim() ? e.target.value : on ? "oui" : null)}
-              placeholder={`Précision (optionnel) : ${c.hint}`}
-              className={IN}
+              placeholder={`Précision : ${c.hint}`}
+              className={cn(IN, "max-sm:col-span-2", !on && "max-sm:hidden")}
             />
           </div>
         );
@@ -1169,29 +1170,35 @@ function RatesEditor({ rates, onChange }: { rates: RateRow[]; onChange: (r: Rate
   return (
     <div>
       {rates.length > 0 && (
-        <div className={LIST}>
+        // Téléphone : une carte par prestation, le nom à côté du prix, la précision dessous (Marc, 30 déc.
+        // 2026 : le prix prenait toute la ligne, le nom était coupé à deux lettres). Ordinateur : une ligne.
+        <div className={cn(LIST, "max-sm:flex max-sm:flex-col max-sm:gap-2.5 max-sm:divide-y-0 max-sm:overflow-visible max-sm:rounded-none max-sm:border-0")}>
           {rates.map((r, i) => (
-            <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center sm:grid-cols-[minmax(0,1.1fr)_150px_minmax(0,1.3fr)_auto]">
-              <input value={r.label} onChange={(e) => set(i, { label: e.target.value })} placeholder="Réel Instagram" className={BARE} />
-              <div className="flex items-center border-l border-border">
+            <div key={i} className="grid grid-cols-[minmax(0,1fr)_4.75rem_2.75rem] items-stretch max-sm:overflow-hidden max-sm:rounded-xl max-sm:border max-sm:border-border sm:grid-cols-[minmax(0,1.1fr)_150px_minmax(0,1.3fr)_auto] sm:items-center">
+              <input value={r.label} onChange={(e) => set(i, { label: e.target.value })} placeholder="Réel Instagram" aria-label="Prestation" className={cn(BARE, "max-sm:font-medium")} />
+              <div className="flex items-center max-sm:col-span-2 sm:border-l sm:border-border">
                 <input
                   value={r.price}
                   onChange={(e) => set(i, { price: e.target.value })}
                   placeholder="1500"
                   inputMode="numeric"
-                  className="w-full min-w-0 bg-transparent py-2 pl-3 text-right text-[13px] tabular-nums outline-none placeholder:text-faint focus:bg-rowhover/60"
+                  aria-label="Prix HT"
+                  className="w-full min-w-0 bg-transparent py-2 pl-3 text-right text-[13px] tabular-nums outline-none placeholder:text-faint focus:bg-rowhover/60 max-sm:pl-1"
                 />
                 <span className="shrink-0 pl-1 pr-3 text-[12px] text-muted-foreground">€ HT</span>
               </div>
               <input
                 value={r.detail ?? ""}
                 onChange={(e) => set(i, { detail: e.target.value })}
-                placeholder="Précision (optionnel), ex : + 2 repartages en story"
-                className={cn(BARE, "order-last col-span-3 border-t border-border sm:order-none sm:col-span-1 sm:border-l sm:border-t-0")}
+                placeholder="Précision, ex : + 2 repartages"
+                aria-label="Précision"
+                className={cn(BARE, "border-border max-sm:col-span-2 max-sm:border-t sm:border-l")}
               />
-              <button type="button" onClick={() => onChange(rates.filter((_, j) => j !== i))} className={cn(DEL, "mr-1")} aria-label="Supprimer la prestation">
-                <Trash2 className="h-4 w-4" />
-              </button>
+              <div className="grid place-items-center border-border max-sm:border-t">
+                <button type="button" onClick={() => onChange(rates.filter((_, j) => j !== i))} className={cn(DEL, "sm:mr-1")} aria-label="Supprimer la prestation">
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
             </div>
           ))}
         </div>

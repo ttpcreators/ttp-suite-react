@@ -154,6 +154,7 @@ export function serveurDemo(role: RoleDemo): (req: Request, url: URL) => Promise
       const nom = chemin.slice("/rest/v1/rpc/".length);
       if (nom === "is_founder") return json(role === "agency");
       if (nom === "taches_personnes") return json([{ user_id: COMPTE_DEMO.agency, nom: "Camille", genre: "agence" }, { user_id: ASSOCIE_DEMO, nom: "Alex", genre: "agence" }]);
+      if (nom === "creator_mails_envoyes") return json({ j30: { mails: 128, marques: 74, reponses: 12 }, j7: { mails: 34, marques: 29, reponses: 3 } });
       if (nom.startsWith("app_state_")) return json(reglages(d.tables, ((await req.json().catch(() => ({}))) ?? {}) as Ligne));
       return json(null);
     }

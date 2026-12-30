@@ -64,6 +64,10 @@ pas enregistré par `xcodebuild` : la première fois, construire une fois depuis
   le groupe des deux fichiers `.entitlements`. Presque impossible à changer après la première
   publication.
 - L'icône (1024 px) est recomposée depuis `agents/alfred/charte/ttp-logo-white.png`.
+- L'icône a trois versions (Marc, 30 décembre 2026 : « fond bordeaux avec le T en blanc », comme la photo
+  de profil de TTP) : normale, sombre et teintée. La sombre est la même image : sans elle, iOS met son
+  propre fond quand les icônes du téléphone sont en mode sombre. La teintée est en gris, comme Apple le
+  demande.
 
 ## Réglage serveur nécessaire
 

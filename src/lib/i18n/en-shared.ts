@@ -366,4 +366,11 @@ export const EN_SHARED: Record<string, string> = {
   "Rouvre TTP Suite, c'est fait.": "Open TTP Suite again, and you're done.",
   "Pour que ça se fasse tout seul :": "To make it automatic:",
   "Réglages › Apps › App Store › Mises à jour d'apps": "Settings › Apps › App Store › App Updates",
+  // Ouverture de l'app sans réseau (src/lib/demarrage.ts)
+  "Pas de connexion": "No connection",
+  "Ton espace s'ouvre dès que le réseau revient.": "Your space opens as soon as you're back online.",
+  "Ça met du temps à répondre": "This is taking a while",
+  "Ton réseau est peut-être faible. On continue d'essayer.": "Your signal may be weak. We're still trying.",
+  "Impossible d'ouvrir ton espace": "Your space can't be opened",
+  "Réessaie dans un instant.": "Try again in a moment.",
 };

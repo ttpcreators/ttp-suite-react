@@ -46,14 +46,26 @@ export function choisirASigner(): void {
   if (hote && estMiseEnPageIphone()) hote({ quoi: "choisir" });
   else prendreASigner("application/pdf,image/*");
 }
+let champOuvert: HTMLInputElement | null = null;
 export function prendreASigner(accepte: string): void {
+  champOuvert?.remove();
   const champ = document.createElement("input");
   champ.type = "file";
   champ.accept = accepte;
+  champ.hidden = true;
+  const retirer = () => {
+    champ.remove();
+    if (champOuvert === champ) champOuvert = null;
+  };
   champ.onchange = () => {
     const f = champ.files?.[0];
+    retirer();
     if (f) demanderDocument({ quoi: "signer", doc: { nom: f.name, lire: async () => f } });
   };
+  champ.oncancel = retirer;
+  // Dans la page le temps du choix : l'iPhone oublie un champ qui n'y est pas, et le fichier choisi n'arrive jamais.
+  document.body.append(champ);
+  champOuvert = champ;
   champ.click();
 }
 

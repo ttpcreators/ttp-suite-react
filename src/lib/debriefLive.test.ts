@@ -54,10 +54,10 @@ describe("missingOf", () => {
     expect(isUgc("6 contenus UGC")).toBe(true);
     expect(missingOf({ stats: [], budget: "1 500 €", deliverables: "6 contenus UGC" })).toEqual([]);
   });
-  it("explique les vues absentes par le compte Instagram pas connecté", () => {
+  it("explique les vues absentes d'un post Instagram, et dit quoi demander", () => {
     const m = missingOf({ stats: [stat("ig-1", { likes: 102 })], budget: "gifting", creator: "Justine", igWithoutViews: 1 });
     expect(m.map((x) => x.key)).toEqual(["views", "budget"]);
-    expect(m[0].hint).toContain("Justine");
+    expect(m[0].hint).toBe("Instagram ne donne pas les vues : demande les captures à 7 jours à Justine");
   });
 });
 

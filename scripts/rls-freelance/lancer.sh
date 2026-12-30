@@ -52,6 +52,10 @@ echo "→ Migration « tâches d'un freelance » (deux fois)"
 psql_local < "$RACINE/supabase/sql/2026-12-29-taches-freelance.sql" > /dev/null
 psql_local < "$RACINE/supabase/sql/2026-12-29-taches-freelance.sql" > /dev/null
 
+echo "→ Migration « mails envoyés pour toi » (deux fois)"
+psql_local < "$RACINE/supabase/sql/2026-12-30-mails-pour-createur.sql" > /dev/null
+psql_local < "$RACINE/supabase/sql/2026-12-30-mails-pour-createur.sql" > /dev/null
+
 echo "→ Test SQL"
 psql_local -At < "$ICI/test.sql" | grep -Ev '^[0-9a-f-]{36}$|^$' | tee /tmp/rls-freelance-sql.txt | grep -Ev '^OK ' || true
 grep -q ", 0 échec(s)" /tmp/rls-freelance-sql.txt
@@ -63,6 +67,10 @@ grep -q "tests responsable, 0 échec(s)" /tmp/rls-responsable.txt
 echo "→ Test « favoris des contacts »"
 psql_local -At < "$ICI/test-favoris.sql" | grep -E "^(OK|ÉCHEC)|tests favoris" | grep -Ev '^OK ' | tee /tmp/rls-favoris.txt
 grep -q "tests favoris, 0 échec(s)" /tmp/rls-favoris.txt
+
+echo "→ Test « mails envoyés pour toi »"
+psql_local -At < "$ICI/test-mails-createur.sql" | grep -E "^(OK|ÉCHEC)|tests mails du créateur" | grep -Ev '^OK ' | tee /tmp/rls-mails-createur.txt
+grep -q "tests mails du créateur, 0 échec(s)" /tmp/rls-mails-createur.txt
 
 echo "→ Test API (HTTP)"
 eval "$(cd "$LOCAL" && supabase status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=' | sed 's/^/export /')"

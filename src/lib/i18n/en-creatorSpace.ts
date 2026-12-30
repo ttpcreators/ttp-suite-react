@@ -71,6 +71,16 @@ export const EN_CREATORSPACE: Record<string, string> = {
   // ── Carte du vendredi « Ce que l'agence a fait pour toi » (src/components/carte-vendredi.tsx) :
   //    les lignes viennent du serveur, leurs traductions de _shared/carteVendredi.ts.
   ...CARTE_EN,
+  // Carte « Mails envoyés pour toi » (src/components/mails-pour-toi.tsx).
+  "Mails envoyés pour toi": "Emails sent for you",
+  "Les mails de ton agence aux marques à ton sujet, relances comprises.": "Your agency's emails to brands about you, follow-ups included.",
+  "Un trait, un mail. Les plus vifs ont moins de 7 jours.": "One line, one email. The brightest are less than 7 days old.",
+  "30 jours": "30 days",
+  "{n} ces 7 derniers jours": "{n} in the last 7 days",
+  "{n} marque contactée.": "{n} brand contacted.",
+  "{n} marques contactées.": "{n} brands contacted.",
+  "{n} a répondu.": "{n} replied.",
+  "{n} ont répondu.": "{n} replied.",
   "Du {du} au {au}": "From {du} to {au}",
   "Collab": "Collab",
   "Document": "Document",
@@ -921,12 +931,14 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Lecture seule : on ne voit jamais tes messages et on ne publie rien.": "Read-only: we never see your messages and never post anything.",
   "Il te faut un compte pro relié à une page Facebook. Connecte-toi, choisis cette page et accepte tout.": "You need a professional account linked to a Facebook Page. Log in, choose that Page and accept everything.",
   "Tes chiffres ne se mettront plus à jour. Tu pourras le reconnecter quand tu veux.": "Your stats will stop updating. You can reconnect it anytime.",
+  "Tes chiffres ne se mettront plus à jour. Tu enverras tes captures à la place.": "Your stats will stop updating. You'll send screenshots instead.",
   "Tes abonnés et les vues de tes vidéos arrivent tout seuls, chaque jour.": "Your followers and video views come in by themselves, every day.",
   "Lecture seule : on ne publie rien sur ton compte.": "Read-only: we never post anything on your account.",
   "Tes vues et tes abonnés arrivent tout seuls, chaque jour.": "Your views and subscribers come in by themselves, every day.",
   "Lecture seule : on ne peut rien publier ni modifier.": "Read-only: we can't post or change anything.",
   "Tes chiffres ne se mettront plus à jour. Tu pourras la reconnecter quand tu veux.": "Your stats will stop updating. You can reconnect it anytime.",
   "Pour tes autres réseaux, envoie une capture une fois par mois.": "For your other socials, send a screenshot once a month.",
+  "Pour Instagram et tes autres réseaux, envoie une capture une fois par mois.": "For Instagram and your other socials, send a screenshot once a month.",
   // Stats en PDF, ce mois-ci, exclusivités et droits (2026-12-01)
   "D'ici fin {month}": "By the end of {month}",
   "Plus {amount} déjà versé ce mois-ci.": "Plus {amount} already paid out this month.",

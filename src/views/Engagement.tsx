@@ -16,6 +16,7 @@ import { isMainPlatform, type PlatformKey } from "@/lib/platform";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { cn, titleCase } from "@/lib/utils";
+import { fmtDayAny } from "@/lib/dates";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { TitreChamp } from "@/components/ui/titre-champ";
 
@@ -640,15 +641,23 @@ export function Engagement() {
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
                       <span className="truncate text-[13px] font-semibold text-foreground">{h.creator}</span>
-                      <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{h.platformLabel}</span>
+                      <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground max-sm:hidden">{h.platformLabel}</span>
                     </span>
                     <span className="mt-0.5 block truncate text-[10px] text-faint">
-                      <span className="font-semibold text-muted-foreground">Mesure du {h.date}</span> · {h.detail}
+                      <span className="sm:hidden">
+                        {h.platformLabel} · {fmtDayAny(h.date)}
+                      </span>
+                      <span className="max-sm:hidden">
+                        <span className="font-semibold text-muted-foreground">Mesure du {fmtDayAny(h.date)}</span> · {h.detail}
+                      </span>
                     </span>
                   </span>
-                  <span className="shrink-0 text-[13px] font-semibold tabular-nums text-foreground">{h.er}</span>
-                  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[9px] font-semibold", h.verdict === "Moyen" ? "bg-muted text-muted-foreground" : "bg-signalsoft text-signaltext")}>
-                    {h.verdict}
+                  {/* Téléphone : le taux au-dessus de l'avis, pour que le nom du créateur tienne en entier. */}
+                  <span className="flex shrink-0 items-center gap-2.5 max-sm:flex-col max-sm:items-end max-sm:gap-0.5">
+                    <span className="text-[13px] font-semibold tabular-nums text-foreground">{h.er}</span>
+                    <span className={cn("rounded-full px-2 py-0.5 text-[9px] font-semibold", h.verdict === "Moyen" ? "bg-muted text-muted-foreground" : "bg-signalsoft text-signaltext")}>
+                      {h.verdict}
+                    </span>
                   </span>
                 </button>
                 <button

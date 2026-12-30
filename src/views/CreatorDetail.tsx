@@ -867,7 +867,7 @@ export function CreatorDetail({
           <AlfredSurFiche
             contexte={`Créateur ${titleCase(name)}`}
             lien={creatorDeepLink(c.id)}
-            exemples={`« Où en sont ses collabs ? », « prépare son bilan du mois »… (${titleCase(name)})`}
+            exemple="Ex : prépare son bilan du mois"
           />
         )}
       </div>

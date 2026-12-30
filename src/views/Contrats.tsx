@@ -722,7 +722,8 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
                     <span className="truncate text-[13px] font-medium text-foreground">{h.title}</span>
                     <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{TYPE_META[h.ctType]?.chip ?? h.ctType}</span>
                   </div>
-                  <div className="mt-0.5 truncate text-[12px] text-muted-foreground">
+                  {/* Deux lignes au téléphone : le nom de la marque ne doit pas être coupé. */}
+                  <div className="mt-0.5 truncate text-[12px] text-muted-foreground max-sm:line-clamp-2 max-sm:whitespace-normal">
                     {titleCase(h.ctName)}{h.brand ? ` × ${h.brand}` : ""} · {h.ref} · {fmtDay(h.ts)}
                   </div>
                 </div>

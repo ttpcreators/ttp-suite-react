@@ -105,7 +105,8 @@ function mapCreator(r: CreatorRow): Creator {
 }
 
 /** Créateur actif dont l'Instagram n'est pas (ou plus) connecté : à relancer. */
-const igARelancer = (c: Creator) => c.status !== "inactif" && (c.igEtat === "a_connecter" || c.igEtat === "a_reconnecter");
+/** Toujours faux depuis le 30 décembre 2026 : un créateur ne connecte plus son Instagram (features.ts). */
+const igARelancer = (c: Creator) => FEATURES.connect.instagram && c.status !== "inactif" && (c.igEtat === "a_connecter" || c.igEtat === "a_reconnecter");
 
 /** Mois courant "YYYY-MM" (fuseau local agence) + libellé "juillet 2026" + « de mars »
  *  mais « d'octobre » (élision devant une voyelle). Calculé au RENDU, pas au chargement
@@ -134,7 +135,9 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
   const [error, setError] = useState(false);
   const { query } = useSearch();
   const [pageQ, setPageQ] = useState("");
-  const [igFiltre, setIgFiltre] = useStickyState("roster:instagram", IG_FILTRES, "tous");
+  const [igFiltreGarde, setIgFiltre] = useStickyState("roster:instagram", IG_FILTRES, "tous");
+  // Le filtre gardé sur l'appareil ne compte plus quand le filtre n'est plus à l'écran.
+  const igFiltre = FEATURES.connect.instagram ? igFiltreGarde : "tous";
   const live = useLiveKey();
   const { NOW_MONTH, MONTH_LABEL, MONTH_PREP } = currentMonthInfo();
   // Point « nouveau » : le créateur a modifié ses infos (repère écrit par la base, vague 1),
@@ -420,23 +423,25 @@ export function Roster({ onOpen, onShow }: { onOpen?: (name: string) => void; on
       {rows.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <PillSearch value={pageQ} onChange={setPageQ} placeholder="Rechercher" />
-          <FilterPanel
-            groups={[
-              {
-                id: "instagram",
-                label: "Instagram",
-                value: igFiltre,
-                onChange: (v) => setIgFiltre(v as (typeof IG_FILTRES)[number]),
-                options: [
-                  { value: "tous", label: "Tous" },
-                  { value: "a_connecter", label: "À connecter", count: nbIgARelancer },
-                  { value: "connecte", label: "Connecté", count: nbIgConnectes },
-                ],
-              },
-            ]}
-            activeCount={igFiltre === "tous" ? 0 : 1}
-            onClear={() => setIgFiltre("tous")}
-          />
+          {FEATURES.connect.instagram && (
+            <FilterPanel
+              groups={[
+                {
+                  id: "instagram",
+                  label: "Instagram",
+                  value: igFiltre,
+                  onChange: (v) => setIgFiltre(v as (typeof IG_FILTRES)[number]),
+                  options: [
+                    { value: "tous", label: "Tous" },
+                    { value: "a_connecter", label: "À connecter", count: nbIgARelancer },
+                    { value: "connecte", label: "Connecté", count: nbIgConnectes },
+                  ],
+                },
+              ]}
+              activeCount={igFiltre === "tous" ? 0 : 1}
+              onClear={() => setIgFiltre("tous")}
+            />
+          )}
           {(pageQ.trim() || igFiltre !== "tous") && (
             <span className="ml-auto whitespace-nowrap text-[13px] tabular-nums text-muted-foreground">
               {filtered.length} créateur{filtered.length > 1 ? "s" : ""}<span className="text-faint"> / {rows.length}</span>

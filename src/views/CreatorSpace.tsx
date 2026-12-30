@@ -33,6 +33,7 @@ import { notifyAgency, notifyAgencyChange, notifyCreator, usePush } from "@/lib/
 import { PushCard } from "@/components/ui/push-card";
 import { MailDuSoir, RappelsMatin } from "@/components/rappels-matin";
 import { CarteVendredi } from "@/components/carte-vendredi";
+import { CarteMailsPourToi } from "@/components/mails-pour-toi";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { dbInsert, dbUpdate, dbDelete, nextOrder } from "@/lib/db";
 import { writeTodoStatus } from "@/lib/todoStatus";
@@ -108,6 +109,7 @@ import { CreatorToday } from "@/components/CreatorToday";
 import { CochonTirelire } from "@/components/cochon-tirelire";
 import { CarteArgent, CarteEtape, GraphiqueMois, LigneCollab, LigneJour, LigneVersement, ListeIphone, MontantGeant, TuileAccueil } from "@/components/createur-iphone";
 import { attenteGains, jourProche, parJour, phraseCollab, rdvRestants } from "@/lib/creatorIphone";
+import { lireMailsPourToi, type MailsPourToi } from "@/lib/mailsPourToi";
 import { brandInitials } from "@/lib/mailAvatar";
 import { serieMois } from "@/lib/serieMois";
 import { LigneAccueil, ListeAccueil, PhraseAccueil, ProchaineEtape } from "@/components/creator-accueil";
@@ -870,6 +872,8 @@ export function CreatorSpace({
   // Futures collabs qui la concernent (fonction SQL creator_discussions : marque, livrables,
   // étape, date ; jamais les montants, le contact ni les notes). Avant le SQL : liste vide.
   const [discussions, setDiscussions] = useState<CreatorDiscussion[] | null>(null);
+  // Mails envoyés pour lui (fonction SQL creator_mails_envoyes : des nombres). Avant le SQL : pas de carte.
+  const [mailsPourToi, setMailsPourToi] = useState<MailsPourToi | null>(null);
   const [events, setEvents] = useState<Ev[]>([]);
   // Ses fins de contrat et ses exclusivités confirmées (fonction creator_echeances : le blob
   // agence n'est pas lisible par le créateur). Fonction absente ou erreur : rien.
@@ -1028,6 +1032,9 @@ export function CreatorSpace({
     void supabase.rpc("creator_discussions", { p_creator: name }).then(({ data, error }) => {
       if (!alive) return;
       setDiscussions(error ? [] : sortDiscussions((data as CreatorDiscussion[]) ?? []));
+    });
+    void supabase.rpc("creator_mails_envoyes", { p_creator: name }).then(({ data, error }) => {
+      if (alive) setMailsPourToi(error ? null : lireMailsPourToi(data));
     });
     // Rendez-vous internes (case `interne`, ou recopiés d'une tâche « Tâche : … ») : cachés.
     const EV_COLS = "id,date,day,time,title,type,who,description";
@@ -1800,7 +1807,8 @@ export function CreatorSpace({
   const statsFileRef = useRef<HTMLInputElement>(null);
   const [statsUploading, setStatsUploading] = useState(false);
   const [statsModalOpen, setStatsModalOpen] = useState(false);
-  // Connexion Instagram : ses stats arrivent toutes seules (plus de captures pour Instagram).
+  // Connexion Instagram : retirée le 30 décembre 2026 (FEATURES.connect.instagram), ses stats
+  // viennent de ses captures. Reste « Déconnecter » pour un compte déjà relié.
   const [igBusy, setIgBusy] = useState(false);
   // Les messages sont lus au montage, puis affichés une fois la fiche chargée (pour
   // être dans la langue de l'espace).
@@ -1874,7 +1882,7 @@ export function CreatorSpace({
   const igDernier = igEssais?.[0] ?? null;
   const igEtat = etatConnexion({ link: creator?.ig?.link ?? null, jetonInvalide: creator?.ig?.insightsWhy === "jeton", dernier: igDernier });
   // Dernier échec à montrer : celui du retour, sinon un échec de moins de 3 jours (pas l'agence qui règle).
-  const igEchecRecent: Raison | null =
+  const igEchecRecent: Raison | null = !FEATURES.connect.instagram ? null :
     igRetour ?? (igEtat.etat === "echec" && igDernier && Date.now() - Date.parse(igDernier.at) < 3 * 86400000 ? (MESSAGES_RAISON[igDernier.raison as Raison] ? (igDernier.raison as Raison) : "agence") : null);
   // Carte « Connecte ton Instagram » (haut de l'Accueil) : jamais connecté, bandeau des échecs
   // prioritaire, « Plus tard » = 7 jours sur cet appareil (règles dans src/lib/igIncitation.ts).
@@ -2674,8 +2682,7 @@ export function CreatorSpace({
   // Téléphone : un échange ouvert dans Mail prend toute la page (pas de grand titre « Mail »).
   const mailThreadFull = iosPhone && tab === "mails" && mailThreadOpen;
 
-  // Réseaux connectés (Instagram, TikTok, YouTube) : mêmes blocs dans « Envoyer mes
-  // stats » et dans Profil.
+  // Réseaux connectés (TikTok ; Instagram et YouTube selon features.ts) : la page « Réseaux connectés ».
   const networkBlocks = (
     <div className="flex flex-col gap-3">
       {(FEATURES.connect.instagram || !!creator?.ig?.link) && (
@@ -2696,7 +2703,7 @@ export function CreatorSpace({
           }
           notice={
             creator?.ig?.link ? (
-              (igEtat.etat === "expire" || igEtat.etat === "bientot_expire") && !preview ? (
+              FEATURES.connect.instagram && (igEtat.etat === "expire" || igEtat.etat === "bientot_expire") && !preview ? (
                 <button type="button" onClick={() => void connectIg()} disabled={igBusy} className="text-left font-medium underline underline-offset-2 disabled:opacity-50">
                   {igEtat.etat === "expire" ? t("Lien expiré : reconnecter") : t("Expire dans {n} j : reconnecter", { n: igEtat.joursRestants ?? 0 })}
                 </button>
@@ -2712,7 +2719,7 @@ export function CreatorSpace({
           connectLabel={igEchecRecent ? t("Réessayer") : undefined}
           busy={igBusy}
           preview={!!preview}
-          disconnectWarning={t("Tes chiffres ne se mettront plus à jour. Tu pourras le reconnecter quand tu veux.")}
+          disconnectWarning={FEATURES.connect.instagram ? t("Tes chiffres ne se mettront plus à jour. Tu pourras le reconnecter quand tu veux.") : t("Tes chiffres ne se mettront plus à jour. Tu enverras tes captures à la place.")}
           onConnect={() => void connectIg()}
           onDisconnect={() => void disconnectIg()}
         />
@@ -3058,6 +3065,7 @@ export function CreatorSpace({
     if (e.id === "mediakit") return { etape: e, titre: t("Ton media kit"), detail: e.etat === "fait" ? t("En ligne") : mkLive === null ? undefined : t("Ton agence le prépare"), ...(e.etat === "fait" ? { verbe: t("Voir"), onClick: () => setTab("mediakit") } : {}) };
     return { etape: e, titre: t("Ta première collab"), detail: t("Elle s'affichera ici") };
   };
+  const carteMails = mailsPourToi && <CarteMailsPourToi mails={mailsPourToi} natif={estMiseEnPageIphone()} />;
   const carteNouvelles = !preview && <CarteNouvelles titre={t("Où en es-tu ?")} dernier={mesNouvelles[0] ?? null} onChoisir={(etat) => setNouvelle({ etat })} />;
   const carteDuHaut = (): ComponentProps<typeof ProchaineEtape> | null => {
     if (!carteHaut) return null;
@@ -3482,7 +3490,7 @@ export function CreatorSpace({
           )}
 
           {/* Instagram : échec au retour (tous les onglets), ou jeton à reconnecter (accueil). */}
-          {!preview && (tab === "accueil" || igRetour) && (
+          {FEATURES.connect.instagram && !preview && (tab === "accueil" || igRetour) && (
             <IgConnexionBanner
               etat={tab === "accueil" ? igEtat.etat : "jamais"}
               joursRestants={igEtat.joursRestants}
@@ -3581,6 +3589,7 @@ export function CreatorSpace({
                     {suiteDepart.slice(0, 4).map((x) => <LigneAccueil key={x.id} {...ligneAFaire(x)} />)}
                   </ListeAccueil>
                 )}
+                {carteMails}
                 <CarteVendredi creator={name} />
                 <div className="flex min-w-0 flex-col gap-7 lg:hidden">
                   {suiteDepart.length === 0 && blocRdvVide}
@@ -3636,6 +3645,7 @@ export function CreatorSpace({
                         onOpen={() => setTab("gains")}
                       />
                     )}
+                    {carteMails}
                     {joursApp.map((g, i) => (
                       <ListeIphone
                         key={g.quand}
@@ -3660,6 +3670,7 @@ export function CreatorSpace({
                         {aFaire.slice(1, 5).map((x) => <LigneAccueil key={x.id} {...ligneAFaire(x)} />)}
                       </ListeAccueil>
                     )}
+                    {carteMails && <div className="lg:hidden">{carteMails}</div>}
                     {carteNouvelles}
                   </>
                 )}
@@ -3743,6 +3754,7 @@ export function CreatorSpace({
                   })}
                   {!natif && <LigneAccueil titre={t("Déjà versé")} detail={net.last ? lastPayoutText(net.last) : t("Pas encore de versement.")} montant={formatEuro(net.paid)} onClick={() => setTab("gains")} />}
                 </ListeAccueil>}
+                {!natif && carteMails && <div className="hidden lg:block">{carteMails}</div>}
                 {aFaire[0] && blocDiscussions(false)}
               </div>
             </div>
@@ -3763,7 +3775,7 @@ export function CreatorSpace({
               suivi d'engagement de tous ses réseaux (mesures de l'agence, lecture seule). */}
           {tab === "evolution" && (
             <div className="flex flex-col gap-8">
-            <IgFeedStats ig={creator?.ig} onConnect={preview ? undefined : () => void connectIg()} connectBusy={igBusy} />
+            <IgFeedStats ig={creator?.ig} onConnect={preview || !FEATURES.connect.instagram ? undefined : () => void connectIg()} connectBusy={igBusy} />
             {/* Preuve pour une marque (2026-12-01) : le même PDF que l'agence sort de la fiche (src/lib/igStatsExport.ts). */}
             {hasPrivateStats(creator?.ig) && (
               <div className="flex flex-col gap-3 rounded-[20px] border border-border bg-surface shadow-card p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -5113,7 +5125,7 @@ export function CreatorSpace({
               <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4">
                 {networkBlocks}
                 <p className="px-1 text-[13px] leading-relaxed text-muted-foreground">
-                  {t("Pour tes autres réseaux, envoie une capture une fois par mois.")}{" "}
+                  {FEATURES.connect.instagram ? t("Pour tes autres réseaux, envoie une capture une fois par mois.") : t("Pour Instagram et tes autres réseaux, envoie une capture une fois par mois.")}{" "}
                   <button type="button" onClick={() => setStatsModalOpen(true)} className="font-medium text-primary max-md:block max-md:text-[15px]">
                     {t("Envoyer mes stats")}
                   </button>
@@ -5761,7 +5773,8 @@ export function CreatorSpace({
         onPrimary={() => statsFileRef.current?.click()}
         primaryDisabled={statsUploading}
       >
-        {networkBlocks}
+        {/* Une seule chose ici : ses captures, seul chemin pour Instagram. TikTok se connecte dans « Réseaux connectés ». */}
+        {FEATURES.connect.instagram && networkBlocks}
 
         <div className="mb-3 flex items-start gap-2 rounded-xl bg-primary/5 px-3.5 py-2.5 text-[12px] leading-relaxed text-foreground">
           <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
@@ -5798,12 +5811,17 @@ export function CreatorSpace({
             <li>• {t("Comptes touchés, taux d'engagement, abonnés")}</li>
             <li>• {rich(t("{a} : pays, âge, genre"), { a: <span className="font-medium text-foreground">{t("Démographie")}</span> })}</li>
           </ul>
-          <div className="mb-2 mt-3 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
-            <PlatformIcon platform="tiktok" className="h-3.5 w-3.5 text-foreground" /> {t("TikTok · Analytics · 30 j")}
-          </div>
-          <ul className="flex flex-col gap-1 pl-0.5">
-            <li>• {t("Vues, abonnés, taux d'engagement")}</li>
-          </ul>
+          {/* TikTok connecté : ses chiffres arrivent tout seuls, pas de capture à envoyer. */}
+          {!creator?.tt?.link && (
+            <>
+              <div className="mb-2 mt-3 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
+                <PlatformIcon platform="tiktok" className="h-3.5 w-3.5 text-foreground" /> {t("TikTok · Analytics · 30 j")}
+              </div>
+              <ul className="flex flex-col gap-1 pl-0.5">
+                <li>• {t("Vues, abonnés, taux d'engagement")}</li>
+              </ul>
+            </>
+          )}
           <div className="mt-3 text-faint">{rich(t("+ une capture de ton {a} par réseau. Astuce\u00A0: captures nettes, chiffres bien visibles."), { a: <span className="font-medium text-foreground">{t("nombre d'abonnés")}</span> })}</div>
         </div>
         <div className="mt-2 text-center text-[10px] text-faint">{t("6 images au plus. Ton agence les reçoit tout de suite.")}</div>
