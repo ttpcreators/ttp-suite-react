@@ -22,9 +22,15 @@ final class TTPOuverture: UIViewController {
     private var visible = false
     private var parti = false
 
+    /// L'app s'ouvre sans film avec « Réduire les animations », et sur iPad : sa fenêtre, plus étroite
+    /// qu'un iPhone, couperait le logo.
+    private static var sansFilm: Bool {
+        UIAccessibility.isReduceMotionEnabled || UIDevice.current.model.hasPrefix("iPad")
+    }
+
     /// Appelé par `AppDelegate`, avant toute fenêtre.
     static func preparer() {
-        guard !UIAccessibility.isReduceMotionEnabled else { return }
+        guard !sansFilm else { return }
         pret = ouvrir()
     }
 
@@ -40,7 +46,7 @@ final class TTPOuverture: UIViewController {
 
     /// À l'ouverture de l'app, jamais au retour d'arrière-plan.
     static func jouer(sur scene: UIWindowScene) {
-        guard fenetre == nil, !filmFini, !UIAccessibility.isReduceMotionEnabled else { return }
+        guard fenetre == nil, !filmFini, !sansFilm else { return }
         guard let film = pret ?? ouvrir() else { return }
         pret = nil
         let f = UIWindow(windowScene: scene)

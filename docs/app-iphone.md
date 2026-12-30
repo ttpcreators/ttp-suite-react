@@ -216,7 +216,8 @@ Le site ne change pas : tout tient à la classe `app-iphone`, posée sur `<html>
   le ferme (`fermerClavierAuToucher`).
 - **iPad** : l'app iPhone s'y ouvre dans une fenêtre dont les trois boutons se posent en haut à gauche,
   sur les titres. `CapacitorView.swift` agrandit d'autant le bord du haut, que le site suit déjà
-  (`safe-area-inset-top`). Apple relit souvent sur iPad : à essayer avant chaque envoi.
+  (`safe-area-inset-top`). Pas de film d'ouverture non plus : la fenêtre, étroite, couperait le logo.
+  Apple relit souvent sur iPad : à essayer avant chaque envoi.
 - **PDF** : iOS n'imprime pas depuis une page. `printHtml` passe donc le document à
   `ios/App/App/TTPPdf.swift`, qui le met en pages A4 (paraphes et numéros des contrats compris) et
   l'ouvre dans l'aperçu : partager, enregistrer, imprimer. Polices et logo viennent de l'app, pas
