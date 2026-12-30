@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aPublier, datePublication, lireAvecPublication, publicationAttendue } from "./publication.ts";
+import { aPublier, datePublication, lireAvecPublication, publicationAttendue, verifierDatePublication } from "./publication.ts";
 
 const c = (step: number, publication_le: string | null = "2027-01-12", status = "active") => ({ step, status, publication_le });
 
@@ -36,5 +36,17 @@ describe("date de publication d'une collab", () => {
     let n = 0;
     expect(await lireAvecPublication("id", () => (n++, Promise.resolve(panne)))).toEqual({ ...panne, avecDate: false });
     expect(n).toBe(1);
+  });
+});
+
+describe("date reçue du connecteur", () => {
+  it("les deux écritures, et vide pour effacer", () => {
+    expect(verifierDatePublication("2027-01-12")).toEqual({ valeur: "2027-01-12" });
+    expect(verifierDatePublication(" 5/1/2027 ")).toEqual({ valeur: "2027-01-05" });
+    expect(verifierDatePublication("")).toEqual({ valeur: null });
+    expect(verifierDatePublication(null)).toEqual({ valeur: null });
+  });
+  it("floue, avec une heure ou inexistante : refusée", () => {
+    for (const x of ["fin janvier", "2027-02-30", "31/02/2027", "2027-01-12T18:00", "12/01", 20270112]) expect(verifierDatePublication(x)).toHaveProperty("erreur");
   });
 });

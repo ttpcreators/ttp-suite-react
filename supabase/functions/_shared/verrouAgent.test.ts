@@ -157,6 +157,8 @@ describe("ce qu'un appel d'agent demande", () => {
     // L'étape du pipeline (Signé, Perdu) et le statut d'une collab sont libres (11 décembre 2026).
     expect(besoinValidation("modifier_element", { table: "prospects", id: "x", champs: { stage: "Signé" } }, AGENCE)).toBeNull();
     expect(besoinValidation("modifier_element", { table: "collabs", id: "x", champs: { status: "perdue" } }, AGENCE)).toBeNull();
+    // La date de publication se corrige dans l'app : libre.
+    expect(besoinValidation("modifier_element", { table: "collabs", id: "x", champs: { publication_le: "2027-01-12" } }, AGENCE)).toBeNull();
     expect(besoinValidation("modifier_element", { table: "collabs", id: "x", champs: { status: "gagnee", note: "signée" } }, AGENCE)).toBeNull();
     // Sans argent : gifting, affiliation ou 0 restent libres ; un montant ou un cachet effacé se valide.
     expect(besoinValidation("modifier_element", { table: "collabs", id: "x", champs: { cachet: "gifting" } }, AGENCE)).toBeNull();

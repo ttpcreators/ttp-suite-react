@@ -30,6 +30,20 @@ export function aPublier(c: CollabDatee): string {
   return c.step === ETAPE_PRETE ? datePublication(c) : "";
 }
 
+/**
+ * La date reçue d'un outil du connecteur, prête à ranger : « AAAA-MM-JJ » ou « JJ/MM/AAAA » ; vide :
+ * la date s'efface. Un jour qui n'existe pas ou une date floue : refusé, jamais deviné.
+ */
+export function verifierDatePublication(v: unknown): { valeur: string | null } | { erreur: string } {
+  const s = String(v ?? "").trim();
+  if (!s) return { valeur: null };
+  const fr = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
+  const iso = fr ? `${fr[3]}-${fr[2].padStart(2, "0")}-${fr[1].padStart(2, "0")}` : s;
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T12:00:00Z`) : null;
+  if (d && !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso) return { valeur: iso };
+  return { erreur: `Date de publication illisible (« ${s.slice(0, 40)} ») : AAAA-MM-JJ, sans heure.` };
+}
+
 type Erreur = { code?: string; message?: string } | null;
 
 /**
