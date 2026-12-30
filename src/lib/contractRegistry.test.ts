@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildCategories, buildRows, countByStatus, filterRows, findBrandContact, normStatus, relanceDraft, rowName, sortRows } from "./contractRegistry";
+import { buildCategories, buildRows, countByStatus, filterRows, findBrandContact, normStatus, rowName, sortRows } from "./contractRegistry";
 
 const brandHist = [
   { id: "b1", ts: Date.UTC(2026, 9, 10), ctType: "marque", ctName: "ROMANE", brand: "Saucony", ref: "TTP-2026-118", title: "Contrat de partenariat commercial", html: "<p>1</p>", status: "signed" },
@@ -20,6 +20,12 @@ describe("registre des contrats", () => {
     expect(rows.map((r) => r.id).sort()).toEqual(["b1", "b2", "b3", "r1", "r2"]);
     const r2 = rows.find((r) => r.id === "r2")!;
     expect(r2).toMatchObject({ key: "contractHistory", type: "repr", creator: null, creatorLabel: "Margaux Petit", status: "signed", ref: "Formule non exclusive" });
+  });
+
+  it("lit l'étape du circuit ; un contrat d'avant le circuit est à signer", () => {
+    expect(Object.fromEntries(rows.map((r) => [r.id, r.etape]))).toEqual({ b1: "signe", b2: "signer", b3: "modifs", r1: "signer", r2: "signe" });
+    const [r] = buildRows([{ ...brandHist[1], signeLe: 5, envoyeLe: 9, docSigne: "d1" }], null);
+    expect(r).toMatchObject({ etape: "attente", signeLe: 5, envoyeLe: 9, docSigne: "d1", docFinal: "" });
   });
 
   it("statut absent = en attente ; libellés français tolérés", () => {
@@ -70,18 +76,6 @@ describe("registre des contrats", () => {
     expect(findBrandContact(contacts, "Saucony")).toBeNull();
     expect(findBrandContact(contacts, "")).toBeNull();
   });
-
-  it("prépare la relance (vouvoiement marque, tutoiement créateur)", () => {
-    const b = relanceDraft(rows.find((r) => r.id === "b2")!, "Paul");
-    expect(b.subject).toBe("Contrat Speedo × Johanna : signature en attente");
-    expect(b.body).toMatch(/^Bonjour Paul,/);
-    expect(b.body).toContain("réf. TTP-2026-121");
-    expect(b.body).toContain("votre signature");
-    const r = relanceDraft(rows.find((x) => x.id === "r1")!, "Léa");
-    expect(r.body).toMatch(/^Hello Léa,/);
-    expect(r.body).toContain("ta signature");
-    expect(`${b.body}${r.body}${b.subject}`).not.toMatch(/[\u2013\u2014]/);
-  });
 });
 
 describe("registre des contrats : rien de signé ne disparaît (audit 2026-11-11)", () => {
@@ -93,5 +87,7 @@ describe("registre des contrats : rien de signé ne disparaît (audit 2026-11-11
     const out = historyOverflow([...pending, ...signed]);
     expect(out).toEqual([`p${PENDING_HISTORY_MAX - 1}`, `p${PENDING_HISTORY_MAX}`, `p${PENDING_HISTORY_MAX + 1}`]);
     expect(out.some((id) => id.startsWith("s"))).toBe(false);
+    // Signé par l'agence ou envoyé : il compte autant qu'un contrat signé.
+    expect(historyOverflow(pending.map((p, i) => ({ ...p, [i % 2 ? "signeLe" : "envoyeLe"]: 1 })))).toEqual([]);
   });
 });

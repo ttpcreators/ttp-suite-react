@@ -23,7 +23,7 @@ export function ContractDocument({ html, title, meta, actions }: { html: string;
   return (
     <section className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3 sm:px-5">
-        <div className="min-w-0 flex-1 max-sm:basis-full">
+        <div className="min-w-36 flex-1 max-sm:basis-full">
           <div className="text-[14px] font-medium text-foreground">Document</div>
           {meta && <div className="truncate text-[12px] text-muted-foreground">{meta}</div>}
         </div>
@@ -61,7 +61,7 @@ export function PanelSection({ title, hint, right, children }: { title: string; 
 /** Section repliable : le titre, un résumé des valeurs quand elle est fermée, la flèche. */
 export function FoldSection({ title, summary, open, onToggle, right, children }: { title: string; summary?: ReactNode; open: boolean; onToggle: () => void; right?: ReactNode; children: ReactNode }) {
   return (
-    <div>
+    <div data-section={title} className="scroll-mt-24">
       <div className="flex items-center gap-2 pr-3 sm:pr-4">
         <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-rowhover/50 sm:px-5">
           <span className="shrink-0 text-[14px] font-medium text-foreground">{title}</span>
@@ -73,6 +73,14 @@ export function FoldSection({ title, summary, open, onToggle, right, children }:
       {open && <div className="px-4 pb-5 sm:px-5">{children}</div>}
     </div>
   );
+}
+
+/** La section où se remplit ce qui manque avant de signer, par type de contrat. */
+const SECTION_INFOS = { marque: "Coordonnées", ugc: "Coordonnées", repr: "Talent", apporteur: "L'apporteur" };
+/** L'amène à l'écran, une fois ouverte (l'autre générateur, masqué, est ignoré). */
+export function montrerInfos(type: keyof typeof SECTION_INFOS) {
+  const titre = SECTION_INFOS[type];
+  setTimeout(() => [...document.querySelectorAll<HTMLElement>("[data-section]")].find((e) => e.dataset.section === titre && e.offsetParent)?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
 }
 
 /** Interrupteur en ligne (même dessin que dans Réglages). */

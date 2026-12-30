@@ -43,6 +43,12 @@ export function genreFichier(path: string): GenreFichier {
   return "other";
 }
 
+/**
+ * Le document d'où vient une copie signée par un créateur : son identifiant est dans le nom du fichier
+ * (« 1798…-de-<identifiant>-contrat.pdf »), car deux contrats d'un même créateur portent le même nom.
+ */
+export const sourceSignee = (path?: string | null): string => /\d{13}-de-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})-/.exec(path ?? "")?.[1] ?? "";
+
 /** Vrai si les premiers octets sont ceux d'un PDF (« %PDF- »). */
 export function estPdf(octets: Uint8Array): boolean {
   const sig = [0x25, 0x50, 0x44, 0x46, 0x2d];

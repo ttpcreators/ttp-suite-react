@@ -260,8 +260,10 @@ Exemple à copier : `briefHTML` dans `src/views/Briefs.tsx`.
 1. **Construire le HTML** :
    - document simple : `pdfShell({ title, eyebrow, heading, sub?, ref?, body, lang? })` avec
      les briques `pdfHeading`, `pdfMeta`, `pdfSection`, `pdfKpis`, `pdfTicks`, `pdfShots` ;
-   - contrat : `docHead(titre, CONTRACT_CSS)` + `contractHead` + `contractTitle` (modèle
-     `src/views/Contrats.tsx`).
+   - contrat : `contractDocHead(titre)` + `contractHead` + `contractTitle` (modèle
+     `contractHTML` dans `src/lib/brandContract.ts`). Le cadre de chaque signataire suit
+     `.ct-sign` : « Pour … », la case, sa légende. C'est là que « Signer » pose la signature
+     (`placeSignature` de `_shared/signature.ts`).
 2. **Nom du fichier** : `title: pdfFileTitle("Brief", "Marque x Créateur")`. Le `<title>`
    devient le nom proposé à l'enregistrement.
 3. **Échapper** tout texte saisi avec `esc()`. Les images et polices passent par

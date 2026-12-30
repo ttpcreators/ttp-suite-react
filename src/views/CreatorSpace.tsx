@@ -29,7 +29,7 @@ import { AncienneIcone } from "@/components/ancienne-icone";
 import { PastilleMiseAJour } from "@/components/pastille-maj";
 import { fmtDay, fmtDayTitle, frDate, todayISO, toISODate } from "@/lib/dates";
 import { keyboardProps, type KeyboardKind } from "@/lib/inputKeyboard";
-import { choisirASigner, demanderDocument, signable } from "@/lib/docASigner";
+import { choisirASigner, dejaSigne, demanderDocument, signable } from "@/lib/docASigner";
 import { notifyAgency, notifyAgencyChange, notifyCreator, usePush } from "@/lib/push";
 import { PushCard } from "@/components/ui/push-card";
 import { MailDuSoir, RappelsMatin } from "@/components/rappels-matin";
@@ -2013,9 +2013,10 @@ export function CreatorSpace({
     });
     if (!ok) toast(t("Lien indisponible, réessaie"));
   };
-  /** « Signer » se propose sur un contrat ou un autre document, pas sur un media kit, une facture ou un contenu. */
+  /** « Signer » se propose sur un contrat ou un autre document, pas sur un media kit, une facture ou un contenu,
+   *  ni sur un PDF déjà signé, « (signé) » ou « (signé par tous) », ni sur l'original de celui qu'il a signé. */
   const aSigner = (doc: Doc) =>
-    !preview && !!doc.path && !/^https?:/i.test(doc.path) && signable(doc.path) && /^(contract|contrat|autre)?$/.test(doc.type ?? "") && !/\(signé\)/i.test(doc.name);
+    !preview && !!doc.path && !/^https?:/i.test(doc.path) && signable(doc.path) && /^(contract|contrat|autre)?$/.test(doc.type ?? "") && !/\(signé[ )]/i.test(doc.name) && !dejaSigne(doc, docs);
   /** Signer un document reçu : le PDF signé revient dans ses documents et chez l'agence. */
   const signerDoc = (doc: Doc) =>
     demanderDocument({
@@ -2024,6 +2025,7 @@ export function CreatorSpace({
         nom: /\.[a-z0-9]{3,4}$/i.test(doc.name) ? doc.name : `${doc.name}${/\.[a-z0-9]{3,4}$/i.exec(doc.path ?? "")?.[0] ?? ""}`,
         type: doc.type ?? undefined,
         collabId: doc.collab_id,
+        source: doc.id,
         lire: async () => {
           const { data, error } = await supabase.storage.from("documents").download(doc.path ?? "");
           if (error || !data) throw error ?? new Error("vide");

@@ -1,24 +1,28 @@
 import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { fmtDay } from "@/lib/dates";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Copy, Check, Plus, Trash2, FileText, FileDown, Eye, X, Maximize2 } from "@/components/icons";
 import { cn, titleCase } from "@/lib/utils";
 import { useCreators } from "@/lib/useCreators";
-import { printHtml } from "@/lib/printPdf";
 import { useAppState, mergeAppStateDiff, listAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
+import { ContratOuvert, actionDuGenerateur, dossierDe, useCircuitContrats, useContratEnCours, type CircuitContrats, type Dossier } from "@/components/contracts/contract-circuit";
+import type { Suivi } from "@/lib/contratCircuit";
+import { chargerCoords, type Entry } from "@/lib/contractRegistryDb";
+import { COORDS_CREATEUR, COORDS_MARQUE, cleNom, coordsConnues, coordsPropres, manquesParties, tapeesPour, type Coords, type SourcesCoords, type Tapees } from "@/lib/partiesContrat";
 import { TextField } from "@/components/ui/form";
 import { Select, SelectTrigger, SelectContent, SelectItem } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
 import { ConfirmDialog } from "@/components/ui/action-menu";
 import { FolderTabs } from "@/components/ui/folder-tabs";
+import { HelpTip } from "@/components/ui/help-tip";
 import { contratsSubFromTab, contratsTabFromSub, type ContratsTab } from "@/lib/folderTabs";
-import { ArticleAdjuster, CasesBar, ContractDocument, FoldSection, HistoryPanel, PanelSection, SettingsPanel, SwitchRow, docIconBtn, docPrimaryBtn } from "@/components/contracts/contract-ui";
+import { ArticleAdjuster, CasesBar, ContractDocument, FoldSection, HistoryPanel, PanelSection, SettingsPanel, SwitchRow, montrerInfos, docBtn, docIconBtn, docPrimaryBtn } from "@/components/contracts/contract-ui";
 import { useContractSettings } from "@/lib/contractModeles";
 import { RepresentationContract, type ContractHist } from "@/views/RepresentationContract";
 import { ContractsHome } from "@/components/contracts/contracts-home";
 import { ApporteurContract } from "@/views/ApporteurContract";
 import type { ApCfg } from "@/lib/apporteurContract";
-import { TYPE_META as REG_TYPE_META, historyOverflow, type ContractRow, type ContractStatus } from "@/lib/contractRegistry";
+import { TYPE_META as REG_TYPE_META, type ContractRow, type ContractStatus } from "@/lib/contractRegistry";
 import { useNavSub, useSetNavSub } from "@/lib/navSub";
 import { useIsFounder } from "@/lib/useFounder";
 import { Echeances } from "@/views/Echeances";
@@ -30,7 +34,7 @@ import { durationToMonths } from "@/lib/contractDuration";
 import { CONTRACT_DRAFTS_KEY, type ContractDraft } from "../../supabase/functions/_shared/contractDraft.ts";
 import {
   COLLAB_OPTS, DUR_OPTS, EXCL_OPTS, PAYMENT_OPTS, RIGHTS_OPTS, SCENARIO_DEFAULT, TERRITORY_OPTS, TVA_OPTS, TYPE_META,
-  brandClauses, brandTerms, brandVars, contractHTML, labelOf, refFor,
+  brandClauses, brandTerms, brandVars, contractHTML, labelOf,
   sansNumero,
   type CtType, type Opt, type Scenario, type Term,
 } from "@/lib/brandContract";
@@ -61,6 +65,8 @@ type ContractCase = {
   defraiement?: boolean;
   /** Textes ajustés pour ce contrat (clé = id de l'article, « id#titre » pour son titre). */
   textes?: Record<string, string>;
+  /** Coordonnées de la marque et du créateur : gardées avec un contrat, pas avec un modèle. */
+  coords?: Coords;
 };
 type ContractConfigs = Record<string, ContractCase[]>;
 
@@ -127,7 +133,7 @@ type BrandForm = Omit<ContractCase, "id" | "name">;
 
 /** « Modifier » depuis la page d'arrivée : ce qu'il faut recharger dans un générateur. */
 type EditRequest =
-  | { kind: "brand"; ctType: CtType; ctName: string | null; brand: string; form?: BrandForm; draftId?: string }
+  | { kind: "brand"; ctType: CtType; ctName: string | null; brand: string; form?: BrandForm; draftId?: string; suivi?: Suivi }
   | { kind: "repr"; entry: ContractHist; draftId?: string };
 
 /** Générateurs de la page : ceux du moteur Marque / Représentation / UGC, plus l'apporteur d'affaires (son propre écran). */
@@ -155,8 +161,10 @@ export function Contrats() {
   // Fins de contrat (fondateurs seulement, comme l'ancienne page) et Exclusivités : onglets à part.
   const isFounder = useIsFounder() === true;
   const extra = navSub === "exclusivites" || ((navSub === "echeances" || navSub === "modeles") && isFounder) ? navSub : null;
-  // `seq` remonte le générateur (formulaire neuf) ; `req` = contrat chargé par « Modifier ».
-  const [edit, setEdit] = useState<{ seq: number; req: EditRequest | null }>({ seq: 0, req: null });
+  const circuit = useCircuitContrats();
+  // `seq` remonte le générateur (formulaire neuf) ; `req` = contrat chargé par « Modifier » ;
+  // `fait` : le contrat est rangé, « Nouveau contrat » repart d'un formulaire neuf.
+  const [edit, setEdit] = useState<{ seq: number; req: EditRequest | null; fait?: boolean }>({ seq: 0, req: null });
   // Dernier générateur ouvert : proposé en « Reprendre » sur la page d'arrivée.
   const [lastGen, setLastGen] = useState<GenType | null>(null);
   // Générateurs déjà ouverts : gardés montés (masqués), la saisie en cours n'est jamais perdue.
@@ -168,24 +176,24 @@ export function Contrats() {
     setSeen((s) => (s[k] ? s : { ...s, [k]: true }));
   }, [genType]);
   // Apporteur d'affaires : contrat rechargé par « Modifier » (null = formulaire neuf).
-  const [apEdit, setApEdit] = useState<{ seq: number; config: ApCfg | null }>({ seq: 0, config: null });
+  const [apEdit, setApEdit] = useState<{ seq: number; config: ApCfg | null; suivi?: Suivi; fait?: boolean }>({ seq: 0, config: null });
 
   const openEdit = (row: ContractRow, raw: Record<string, unknown>) => {
+    const suivi: Suivi = { id: row.id, ref: row.ref, ctType: row.type, ctName: String(raw.ctName ?? ""), brand: row.brand, modif: true };
     if (row.type === "apporteur") {
       const form = raw.form && typeof raw.form === "object" ? (raw.form as ApCfg) : null;
-      setApEdit((e) => ({ seq: e.seq + 1, config: form }));
-      toast(form ? "Contrat chargé : modifie-le puis enregistre le PDF" : "Les réglages de ce contrat n'étaient pas gardés : vérifie-les");
+      setApEdit((e) => ({ seq: e.seq + 1, config: form, suivi }));
+      if (!form) toast("Les réglages de ce contrat n'étaient pas gardés : vérifie-les");
       setNavSub("apporteur");
       return;
     }
     let req: EditRequest;
     if (row.key === "contractHistory") {
       req = { kind: "repr", entry: raw as unknown as ContractHist };
-      toast("Contrat chargé : modifie-le puis enregistre-le à nouveau");
     } else {
       const form = raw.form && typeof raw.form === "object" ? (raw.form as BrandForm) : undefined;
-      req = { kind: "brand", ctType: row.type, ctName: row.creator, brand: row.brand, form };
-      toast(form ? "Contrat chargé : modifie-le puis enregistre le PDF" : "Créateur, marque et type repris. Les autres conditions de ce contrat n'étaient pas gardées : vérifie-les");
+      req = { kind: "brand", ctType: row.type, ctName: row.creator, brand: row.brand, form, suivi };
+      if (!form) toast("Créateur, marque et type repris. Les autres conditions de ce contrat n'étaient pas gardées : vérifie-les");
     }
     setEdit((e) => ({ seq: e.seq + 1, req }));
     setNavSub(row.type);
@@ -222,11 +230,12 @@ export function Contrats() {
       <div hidden={!!genType || !!extra}>
         <ContractsHome
           active={!genType && !extra}
+          circuit={circuit}
           onCount={setTotal}
           onNew={(t) => {
-            // Après un « Modifier », « Nouveau contrat » repart d'un formulaire neuf.
-            if (t === "apporteur") setApEdit((e) => (e.config ? { seq: e.seq + 1, config: null } : e));
-            else setEdit((e) => (e.req ? { seq: e.seq + 1, req: null } : e));
+            // Après un « Modifier » ou un contrat rangé, « Nouveau contrat » repart d'un formulaire neuf.
+            if (t === "apporteur") setApEdit((e) => (e.config || e.fait ? { seq: e.seq + 1, config: null } : e));
+            else setEdit((e) => (e.req || e.fait ? { seq: e.seq + 1, req: null } : e));
             setNavSub(t);
           }}
           onEdit={openEdit}
@@ -244,19 +253,20 @@ export function Contrats() {
       </div>
       {(brandGen || seen.brand) && (
         <div hidden={!brandGen}>
-          <ContractGenerator key={edit.seq} initial={edit.req} />
+          <ContractGenerator key={edit.seq} initial={edit.req} circuit={circuit} onRange={() => setEdit((e) => (e.fait ? e : { ...e, fait: true }))} />
         </div>
       )}
       {(genType === "apporteur" || seen.apporteur) && (
         <div hidden={genType !== "apporteur"}>
-          <ApporteurContract key={apEdit.seq} initial={apEdit.config} />
+          <ApporteurContract key={apEdit.seq} initial={apEdit.config} suivi={apEdit.suivi} circuit={circuit} onRange={() => setApEdit((e) => (e.fait ? e : { ...e, fait: true }))} />
         </div>
       )}
+      {circuit.fenetres}
     </FolderTabs>
   );
 }
 
-function ContractGenerator({ initial }: { initial: EditRequest | null }) {
+function ContractGenerator({ initial, circuit, onRange }: { initial: EditRequest | null; circuit: CircuitContrats; onRange: () => void }) {
   const brandInit = initial?.kind === "brand" ? initial : null;
   const form0 = brandInit?.form;
   const creators = useCreators();
@@ -303,12 +313,22 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
   const [exclScope, setExclScope] = useState(form0?.exclScope ?? (form0 ? (form0.excl ? "cat30" : "non") : SCENARIO_DEFAULT.exclScope));
   const [defraiement, setDefraiement] = useState(form0?.defraiement ?? SCENARIO_DEFAULT.defraiement);
   const [textes, setTextes] = useState<Record<string, string>>(form0?.textes ?? {});
+  // Coordonnées de la marque et du créateur : ce que l'app sait déjà, puis ce qui est tapé ici.
+  const [tapees, setTapees] = useState<Tapees>(() => ({ marque: cleNom(form0?.brand), createur: brandInit?.ctName ?? "", v: form0?.coords ?? {} }));
+  const [sources, setSources] = useState<SourcesCoords | null>(null);
+  useEffect(() => {
+    let vif = true;
+    void chargerCoords().then((s) => vif && setSources(s));
+    return () => {
+      vif = false;
+    };
+  }, []);
   // Contrats › Modèles : la fiche de l'agence et les textes communs à tous les contrats.
   const { reglages, agence } = useContractSettings();
   const scenario: Scenario = { collab, rights, rightsDuration, territory, payment, tva, exclScope, defraiement };
   const [copied, setCopied] = useState(false);
-  // `hist` : aperçu d'un contrat de l'historique (ne doit rien ré-archiver)
-  const [preview, setPreview] = useState<{ html: string; hist: boolean } | null>(null);
+  // `hist` : aperçu d'un contrat déjà rangé (ne doit rien ranger de nouveau)
+  const [preview, setPreview] = useState<{ html: string; hist?: Dossier } | null>(null);
   const [caseName, setCaseName] = useState("Standard");
   const [pendingDel, setPendingDel] = useState<null | { title?: string; message: string; run: () => void }>(null);
 
@@ -316,6 +336,13 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
   // Affichage seulement (contrat / aperçu) : la clé stockée reste ctName.
   const ctDisplay = ctName === "[Créateur]" ? ctName : titleCase(ctName);
   const cases: ContractCase[] = configs[ctName] ?? [];
+  const connues = useMemo(() => (sources ? coordsConnues(sources, ctName, brand) : {}), [sources, ctName, brand]);
+  const aLaMain = tapeesPour(tapees, ctName, brand);
+  // « Modifier » un contrat rangé : rien ne s'y ajoute tout seul, « Remplir » le propose.
+  const range = !!brandInit?.suivi;
+  const coords: Coords = range ? aLaMain : { ...connues, ...aLaMain };
+  const taper = (c: Coords) => setTapees({ marque: cleNom(brand), createur: ctName, v: { ...aLaMain, ...c } });
+  const aRemplir = range && [...COORDS_MARQUE, ...COORDS_CREATEUR].some((f) => !coords[f.key]?.trim() && connues[f.key]);
 
   // Charge un cas dans le formulaire.
   const applyCase = (cs: ContractCase) => {
@@ -385,13 +412,10 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
 
   const meta = TYPE_META[ctType];
   const exclLabel = labelOf(EXCL_OPTS, exclScope);
-  const ref = refFor(ctName);
 
-  const fields = { ctType, brand, value, commission, duration, deliverables, collab, rights, rightsDuration, territory, payment, tva, exclScope, defraiement };
-  const { parties, terms } = useMemo(
-    () => brandTerms({ ctType, brand, value, commission, duration, deliverables, collab, rights, rightsDuration, territory, payment, tva, exclScope, defraiement }, ctDisplay, agence),
-    [ctType, brand, ctDisplay, deliverables, value, exclScope, duration, commission, collab, rights, rightsDuration, territory, payment, tva, defraiement, agence],
-  );
+  const fields = { ctType, brand, value, commission, duration, deliverables, collab, rights, rightsDuration, territory, payment, tva, exclScope, defraiement, coords: coordsPropres(coords) };
+  const { parties, terms } = brandTerms(fields, ctDisplay, agence);
+  const manques = manquesParties({ marque: brand, createur: ctDisplay, coords, agence });
 
   const modeleOpts = { type: ctType === "ugc" ? ("ugc" as const) : ("marque" as const), reglages, vars: brandVars(fields, ctDisplay, agence) };
   const allClauses: Term[] = brandClauses(scenario, value, extra, { ...modeleOpts, propres: textes });
@@ -409,8 +433,13 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
   const nextClauseNo = baseClauses.length + 1 + extra.length;
   const isBrand = ctType !== "repr";
 
-  const contractText = useMemo(() => {
-    return [
+  const form: BrandForm = { ctType, brand, value, commission, duration, deliverables, excl: exclScope !== "non", extra, collab, rights, rightsDuration, territory, payment, tva, exclScope, defraiement, textes, ...(fields.coords ? { coords: fields.coords } : {}) };
+  const buildHTML = (r: string) => contractHTML({ ref: r, meta, ctName: ctDisplay, brand, parties, terms, clauses: allClauses, agence });
+  const enCours = useContratEnCours({ depart: brandInit?.suivi ?? null, serie: "TTP", ctType, ctName, brand, title: meta.title, form, html: buildHTML, onRange });
+  const ref = enCours.ref;
+
+  const contractText = () =>
+    [
       "CONTRAT DE COLLABORATION",
       meta.title.toUpperCase(),
       `Réf. ${ref}`,
@@ -427,13 +456,10 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
       "",
       `Fait à ${agence.villeSignature} — Pour ${agence.nomCommercial} / Pour ${ctDisplay}`,
     ].join("\n");
-  }, [meta.title, ref, ctDisplay, brand, parties, terms, allClauses, agence]);
-
-  const buildHTML = () => contractHTML({ ref, meta, ctName: ctDisplay, brand, parties, terms, clauses: allClauses, agence });
 
   const copyContract = async () => {
     try {
-      await navigator.clipboard.writeText(contractText);
+      await navigator.clipboard.writeText(contractText());
       setCopied(true);
       toast("Contrat copié");
       window.setTimeout(() => setCopied(false), 1600);
@@ -442,13 +468,33 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
     }
   };
 
-  const downloadPDF = async () => {
-    // Ouvre la boîte d'impression → « Enregistrer au format PDF » (vrai PDF, texte net).
-    const html = buildHTML();
-    printHtml(html);
-    // Annoncé seulement une fois l'archivage réussi (sinon mutateHistory a déjà signalé l'erreur)
-    if (await archiveContract(html)) toast("PDF prêt, contrat ajouté aux contrats enregistrés");
+  /** Range le contrat : son numéro lui est donné ici, avant l'impression ou la signature. */
+  const ranger = async (muet = false): Promise<Dossier | null> => {
+    if (isBrand && !brand.trim()) {
+      setOpenSec((o) => ({ ...o, conditions: true }));
+      toast("Renseigne la marque");
+      return null;
+    }
+    const r = await enCours.ranger();
+    if (!r) return null;
+    // Contrat fait depuis un brouillon de Claude : le brouillon a servi, on le retire.
+    if (brandInit?.draftId) void listAppStateKey(CONTRACT_DRAFTS_KEY, [], [brandInit.draftId]);
+    if (r.quoi !== "garder") await suivreEcheance(r.d.r.id);
+    if (muet) return r.d; // « Signer » ouvre sa fenêtre : un message par-dessus cacherait ses boutons au téléphone.
+    if (r.quoi === "nouveau") toast(`Contrat ${r.d.r.ref} enregistré ✓`);
+    if (r.quoi === "remplacer") toast(`Contrat ${r.d.r.ref} mis à jour ✓`);
+    return r.d;
   };
+  const downloadPDF = async () => {
+    // Ouvre la boîte d'impression → « Enregistrer au format PDF » (vrai PDF, texte net), ou le PDF signé.
+    const d = await ranger();
+    if (d) circuit.enregistrer(d);
+  };
+  const signer = async () => {
+    const d = await ranger(true);
+    if (d) circuit.signer(d, { completer: () => { setOpenSec((o) => ({ ...o, coords: true })); montrerInfos(ctType); } });
+  };
+  const action = actionDuGenerateur(circuit, enCours.ouvert, () => void signer());
 
   // ── Cas de configuration (par créateur) ──
   // Relecture fraîche avant merge : ne pas écraser les cas d'autres créateurs.
@@ -510,23 +556,8 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
       return false;
     }
   };
-  /** Archive le contrat courant. Dédoublonne (même HTML que le dernier archivé) et
-   *  borne la taille du blob sans jamais effacer un contrat signé ou envoyé (`historyOverflow`). Renvoie true si l'archivage a réussi. */
-  const archiveContract = async (html: string): Promise<boolean> => {
-    let entry: ContractHistoryEntry | null = null;
-    const ok = await mutateHistory((fresh) => {
-      if (fresh.some((h) => h.html === html)) return {}; // déjà archivé à l'identique
-      const form: BrandForm = { ctType, brand, value, commission, duration, deliverables, excl: exclScope !== "non", extra, collab, rights, rightsDuration, territory, payment, tva, exclScope, defraiement, textes };
-      const e: ContractHistoryEntry = { id: uid(), ts: Date.now(), ctType, ctName, brand, ref, title: meta.title, html, status: "pending", form };
-      entry = e;
-      return { upsert: [e], remove: historyOverflow(fresh) };
-    });
-    const added = entry as ContractHistoryEntry | null;
-    // Contrat généré depuis un brouillon de Claude : le brouillon a servi, on le retire.
-    if (ok && brandInit?.draftId) void listAppStateKey(CONTRACT_DRAFTS_KEY, [], [brandInit.draftId]);
-    // Réimpression d'un contrat déjà archivé : on ne touche pas à son échéance.
-    if (!ok || !added) return ok;
-    // Auto-échéance de FIN de contrat : renseigne la page Échéances sans saisie manuelle.
+  /** Fin de contrat suivie dans Échéances, à la place de celle du même contrat. */
+  const suivreEcheance = async (contratId: string) => {
     // Début = date de génération (locale), durée = champ « Durée » lu avec son unité (an, mois, semaine, jour).
     const months = durationToMonths(duration);
     if (duration.trim() && months === null && ctName && ctName !== "[Créateur]") {
@@ -536,7 +567,7 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
       type Dl = { id: string; creator: string; type: string; start: string; months: number; note?: string; brand?: string; contractId?: string };
       const dlBrand = ctType === "repr" ? "" : brand.trim();
       const sameContract = (d: Dl) =>
-        d.contractId === added.id ||
+        d.contractId === contratId ||
         (d.type === ctType &&
           d.creator.trim().toLowerCase() === ctName.trim().toLowerCase() &&
           // Même marque ; les échéances auto anciennes (sans marque) sont remplacées aussi
@@ -550,26 +581,31 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
         const now = new Date();
         const p = (n: number) => String(n).padStart(2, "0");
         const start = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
-        const dl: Dl = { id: uid(), creator: ctName, type: ctType, start, months, note: `Auto · ${meta.label.toLowerCase()}${dlBrand ? ` · ${dlBrand}` : ""}`, brand: dlBrand, contractId: added.id };
+        const dl: Dl = { id: uid(), creator: ctName, type: ctType, start, months, note: `Auto · ${meta.label.toLowerCase()}${dlBrand ? ` · ${dlBrand}` : ""}`, brand: dlBrand, contractId: contratId };
         if (!(await listAppStateKey("contractDeadlines", [dl], replaced, true))) toast("Contrat enregistré, mais sa fin de contrat n'est pas suivie. Réessaie");
       } catch {
         toast("Contrat enregistré, mais sa fin de contrat n'est pas suivie. Réessaie");
       }
     }
-    return ok;
+  };
+  /** Un contrat déjà rangé : son PDF signé s'il existe, sinon son aperçu. */
+  const voirRange = (h: ContractHistoryEntry) => {
+    const d = dossierDe(h as unknown as Entry);
+    if (circuit.pdfSigne(d)) circuit.ouvrir(d);
+    else setPreview({ html: h.html, hist: d });
   };
   const deleteHistory = (id: string) => mutateHistory(() => ({ remove: [id] }));
 
-  const [openSec, setOpenSec] = useState<Record<string, boolean>>({ conditions: true, figure: true, clauses: false });
+  const [openSec, setOpenSec] = useState<Record<string, boolean>>({ conditions: true, coords: range && manques.length > 0, figure: true, clauses: false });
   const toggleSec = (k: string) => setOpenSec((o) => ({ ...o, [k]: !o[k] }));
 
   if (ctType === "repr") {
     return (
-      <RepresentationContract initial={initial?.kind === "repr" ? initial.entry : null} draftId={initial?.kind === "repr" ? initial.draftId : undefined} />
+      <RepresentationContract initial={initial?.kind === "repr" ? initial.entry : null} draftId={initial?.kind === "repr" ? initial.draftId : undefined} circuit={circuit} onRange={onRange} />
     );
   }
 
-  const html = buildHTML();
+  const html = buildHTML(ref);
   const figureSummary = [labelOf(RIGHTS_OPTS, rights), territory, exclLabel].filter(Boolean).join(" · ");
 
   return (
@@ -620,6 +656,35 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
               <TextField label="Durée" value={duration} onChange={setDuration} placeholder="ex 12 mois" />
             </div>
           </FoldSection>
+
+          {isBrand && (
+            <FoldSection
+              title="Coordonnées"
+              summary={manques.length ? "À compléter" : "Complètes"}
+              open={!!openSec.coords}
+              onToggle={() => toggleSec("coords")}
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {([[brand.trim() || "La marque", COORDS_MARQUE], [ctDisplay, COORDS_CREATEUR]] as const).map(([qui, champs], i) => (
+                  <Fragment key={i}>
+                    <div className={cn("flex min-h-8 items-center justify-between gap-3 sm:col-span-2", i > 0 && "mt-2 border-t border-border pt-4")}>
+                      <span className="flex min-w-0 items-center gap-2 text-[13px] font-titre text-foreground">
+                        <span className="truncate">{qui}</span>
+                        {i === 0 && <HelpTip title="Coordonnées">Au-delà de 1 000 € par an avec une marque, cadeaux compris, la loi demande au contrat l'adresse, le mail et le pays de résidence fiscale de chacun. L'app reprend ce qu'elle connaît déjà.</HelpTip>}
+                      </span>
+                      {i === 0 && aRemplir && <button type="button" onClick={() => taper({ ...connues, ...coordsPropres(aLaMain) })} className={docBtn}>Remplir</button>}
+                    </div>
+                    {champs.map((f) => (
+                      <div key={f.key} className={cn("min-w-0", f.large && "sm:col-span-2")}>
+                        <TextField label={f.label} value={coords[f.key] ?? ""} onChange={(v) => taper({ [f.key]: v })} placeholder={f.ex} keyboard={f.clavier} />
+                        {f.aide && <p className="mt-1 text-[12px] text-muted-foreground">{f.aide}</p>}
+                      </div>
+                    ))}
+                  </Fragment>
+                ))}
+              </div>
+            </FoldSection>
+          )}
 
           <FoldSection title="Cas de figure" summary={figureSummary} open={!!openSec.figure} onToggle={() => toggleSec("figure")}>
             <p className="-mt-1 mb-3 text-[12px] text-muted-foreground">Chaque choix réécrit les clauses du contrat.</p>
@@ -689,6 +754,7 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
 
         {/* ============ DOCUMENT (le vrai PDF, en direct) ============ */}
         <div className="lg:sticky lg:top-4">
+          {enCours.avant && <ContratOuvert nom={`le contrat ${enCours.suivi}`} entree={enCours.avant} change={enCours.change} onDupliquer={enCours.dupliquer} />}
           <ContractDocument
             html={html}
             title={`Contrat ${ref}`}
@@ -698,12 +764,17 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
                 <button type="button" onClick={copyContract} className={docIconBtn} title="Copier le texte du contrat" aria-label="Copier le texte du contrat">
                   {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                 </button>
-                <button type="button" onClick={() => setPreview({ html, hist: false })} className={docIconBtn} title="Ouvrir en grand" aria-label="Ouvrir en grand">
+                <button type="button" onClick={() => setPreview({ html })} className={docIconBtn} title="Ouvrir en grand" aria-label="Ouvrir en grand">
                   <Maximize2 className="h-4 w-4" />
                 </button>
-                <button type="button" onClick={downloadPDF} className={docPrimaryBtn}>
+                <button type="button" onClick={downloadPDF} className={action ? docBtn : docPrimaryBtn}>
                   <FileDown className="h-4 w-4" /> PDF
                 </button>
+                {action && (
+                  <button type="button" onClick={action.onClick} className={docPrimaryBtn}>
+                    <action.Icon className="h-4 w-4" /> {action.label}
+                  </button>
+                )}
               </>
             }
           />
@@ -727,13 +798,13 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
                     {titleCase(h.ctName)}{h.brand ? ` × ${h.brand}` : ""} · {h.ref} · {fmtDay(h.ts)}
                   </div>
                 </div>
-                <button type="button" onClick={() => setPreview({ html: h.html, hist: true })} title="Ouvrir" aria-label="Ouvrir" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+                <button type="button" onClick={() => voirRange(h)} title="Ouvrir" aria-label="Ouvrir" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
                   <Eye className="h-4 w-4" />
                 </button>
-                <button type="button" onClick={() => printHtml(h.html)} title="Enregistrer en PDF" aria-label="Enregistrer en PDF" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
+                <button type="button" onClick={() => circuit.enregistrer(dossierDe(h as unknown as Entry))} title="Enregistrer en PDF" aria-label="Enregistrer en PDF" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
                   <FileDown className="h-4 w-4" />
                 </button>
-                <button type="button" onClick={() => setPendingDel({ title: "Supprimer définitivement", message: `Retirer « ${h.title} » (${h.ref}) des contrats enregistrés ? Cette action est irréversible.`, run: () => deleteHistory(h.id) })} title="Supprimer définitivement" aria-label="Supprimer définitivement" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-dangertext">
+                <button type="button" onClick={() => setPendingDel({ title: "Supprimer définitivement", message: `Retirer « ${h.title} » (${h.ref}) des contrats enregistrés ?${(h as unknown as Entry).docSigne || (h as unknown as Entry).docFinal ? " Le PDF signé reste dans Documents." : ""} Cette action est irréversible.`, run: () => deleteHistory(h.id) })} title="Supprimer définitivement" aria-label="Supprimer définitivement" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-dangertext">
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
@@ -744,23 +815,29 @@ function ContractGenerator({ initial }: { initial: EditRequest | null }) {
 
       {preview && (
         <Modal
-          title={`Contrat · ${ref}`}
+          title={`Contrat · ${preview.hist?.r.ref ?? ref}`}
           onClose={() => setPreview(null)}
           wide
           footer={
             <>
-              <button type="button" className={ghostBtn} onClick={() => setPreview(null)}>Fermer</button>
+              <button type="button" className={cn(ghostBtn, "max-sm:hidden")} onClick={() => setPreview(null)}>Fermer</button>
               <button
                 type="button"
-                className={cn(primaryBtn, "flex items-center gap-1.5")}
+                className={cn(action && !preview.hist ? ghostBtn : primaryBtn, "flex items-center gap-1.5")}
                 onClick={() => {
-                  // Contrat de l'historique : simple réimpression, sans ré-archiver ni toucher aux Échéances
-                  if (!preview.hist) void archiveContract(preview.html);
-                  printHtml(preview.html);
+                  // Contrat déjà rangé : simple réimpression, rien n'est rangé de nouveau.
+                  if (preview.hist) return circuit.enregistrer(preview.hist);
+                  setPreview(null);
+                  void downloadPDF();
                 }}
               >
                 <FileDown className="h-3.5 w-3.5" /> Enregistrer en PDF
               </button>
+              {action && !preview.hist && (
+                <button type="button" className={cn(primaryBtn, "flex items-center gap-1.5")} onClick={() => { setPreview(null); action.onClick(); }}>
+                  <action.Icon className="h-3.5 w-3.5" /> {action.label}
+                </button>
+              )}
             </>
           }
         >

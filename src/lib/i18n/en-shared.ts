@@ -354,6 +354,7 @@ export const EN_SHARED: Record<string, string> = {
   "Texte": "Text",
   "Ton agence l'a reçu.": "Your agency has it.",
   "Trace-la une fois, elle reste dans l'app.": "Draw it once, it stays in the app.",
+  "Trace-les une fois, elles restent dans l'app.": "Draw them once, they stay in the app.",
   "Tracer ma signature": "Draw my signature",
   "Tracer mon paraphe": "Draw my initials",
   "Un document à la fois : le premier est pris": "One document at a time: the first one is used",

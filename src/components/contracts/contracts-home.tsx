@@ -2,28 +2,27 @@ import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, Eye, FileDown, FileText, ListFilter, PenLine, Search, Send, Trash2, X } from "@/components/icons";
+import { Check, ChevronDown, Eye, FileDown, FileSignature, FileText, ListFilter, PenLine, Search, Send, Trash2, Upload, UserRound, X } from "@/components/icons";
 import { cn, titleCase } from "@/lib/utils";
-import { fmtDay } from "@/lib/dates";
+import { fmtAgoSince, fmtDay } from "@/lib/dates";
+import { ETAPES, ETAPE_META, type EtapeContrat } from "@/lib/contratCircuit";
+import { cleContrat, htmlDuContrat, type CircuitContrats, type Dossier } from "@/components/contracts/contract-circuit";
+import { montrerInfos } from "@/components/contracts/contract-ui";
 import { listAppStateKey, useAppState, type AppState } from "@/lib/appState";
 import { CONTRACT_DRAFTS_KEY, lireBrouillons, type ContractDraft } from "../../../supabase/functions/_shared/contractDraft.ts";
 import { useCreators } from "@/lib/useCreators";
 import { printHtml } from "@/lib/printPdf";
-import { estContratTest, representationHTML } from "@/lib/representationContract";
 import { toast } from "@/components/ui/toast";
 import { AddMenuButton, Picker } from "@/components/ui/form";
-import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { MotionTabs, MotionTabsList, MotionTabsTrigger } from "@/components/ui/motion-tabs";
 import { PhoneDropdown } from "@/components/ui/phone-dropdown";
 import { IosActionSheet, Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
-import { ContractRelanceDialog } from "@/components/contracts/contract-relance";
 import { TitreChamp } from "@/components/ui/titre-champ";
 import {
   CT_TYPES,
-  STATUSES,
-  STATUS_META,
   TYPE_META,
   buildRows,
   countByStatus,
@@ -32,27 +31,24 @@ import {
   rowName,
   sortRows,
   type ContractRow,
-  type ContractStatus,
   type CtType,
   type SortKey,
   type StatusTab,
 } from "@/lib/contractRegistry";
-import { deleteContractRow, setContractStatus } from "@/lib/contractRegistryDb";
+import { deleteContractRow } from "@/lib/contractRegistryDb";
 
 /** Titre d'un brouillon : « Nova × Léa », ou « Représentation · Léa ». */
 const draftTitle = (d: ContractDraft) => (d.ctType === "repr" ? `Représentation · ${titleCase(d.ctName)}` : `${d.brand} × ${titleCase(d.ctName)}`);
 
 /*
  * Page d'arrivée « Contrats » : tous les contrats enregistrés (Marque × Créateur, UGC,
- * Représentation), leur statut de signature, les catégories (= types de contrat) et
- * l'action utile sur chaque ligne. Les générateurs s'ouvrent via « Nouveau contrat »
+ * Représentation), où en est chacun, et le bouton de ce qu'il reste à faire : Signer, Envoyer,
+ * Relancer (circuit : contract-circuit.tsx). Les générateurs s'ouvrent via « Nouveau contrat »
  * et « Modifier » (callbacks de la page Contrats).
  */
 
 type Raw = Record<string, unknown>;
 type Hist = { brand: unknown; repr: unknown };
-
-const rowKey = (r: Pick<ContractRow, "key" | "id">) => `${r.key}:${r.id}`;
 
 const outlineBtn =
   "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover";
@@ -68,7 +64,7 @@ function nameCase(v: string): string {
   return v.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase());
 }
 
-const TAB_LABEL: Record<StatusTab, string> = { all: "Tous", signed: "Signés", pending: "Action requise", changes: "Modifs demandées" };
+const TAB_LABEL: Record<StatusTab, string> = { all: "Tous", signed: "Signés", pending: "En cours", changes: "Modifs demandées" };
 const SORT_OPTS: { value: SortKey; label: string }[] = [
   { value: "recent", label: "Plus récents" },
   { value: "name", label: "Nom A→Z" },
@@ -76,6 +72,7 @@ const SORT_OPTS: { value: SortKey; label: string }[] = [
 
 export function ContractsHome({
   active = true,
+  circuit,
   onNew,
   onEdit,
   onOpenDraft,
@@ -84,6 +81,8 @@ export function ContractsHome({
 }: {
   /** Page affichée (sinon gardée montée et masquée : recherche, onglet et filtres restent). */
   active?: boolean;
+  /** Signer, envoyer, relancer, classer : monté par la page Contrats. */
+  circuit: CircuitContrats;
   onNew: (type: CtType) => void;
   onEdit: (row: ContractRow, raw: Raw) => void;
   /** « Ouvrir » sur un brouillon préparé par Claude (Alfred) : le générateur se charge avec. */
@@ -108,27 +107,30 @@ export function ContractsHome({
     toast("Brouillon supprimé");
   };
   // Écritures réussies appliquées tout de suite ; le blob live redevient la source dès qu'il change.
-  const [statusOver, setStatusOver] = useState<Record<string, ContractStatus>>({});
+  const { locales, oublier, completer } = circuit;
   const [removed, setRemoved] = useState<Set<string>>(() => new Set());
   useEffect(() => {
-    setStatusOver({});
+    oublier();
     setRemoved(new Set());
-  }, [data]);
+  }, [data, oublier]);
 
-  const rawById = useMemo(() => {
+  const { rows, bruts } = useMemo(() => {
     const m = new Map<string, Raw>();
-    const put = (key: string, list: unknown) => {
-      for (const e of Array.isArray(list) ? list : []) if (e && typeof e === "object" && typeof (e as Raw).id === "string") m.set(`${key}:${(e as Raw).id}`, e as Raw);
-    };
-    put("brandContractHistory", data?.brand);
-    put("contractHistory", data?.repr);
-    return m;
-  }, [data]);
-
-  const rows = useMemo(
-    () => buildRows(data?.brand, data?.repr).filter((r) => !removed.has(rowKey(r))).map((r) => (statusOver[rowKey(r)] ? { ...r, status: statusOver[rowKey(r)] } : r)),
-    [data, removed, statusOver],
-  );
+    const lire = (key: string, list: unknown) =>
+      (Array.isArray(list) ? list : []).map((e) => {
+        if (!e || typeof e !== "object" || typeof (e as Raw).id !== "string") return e;
+        const cle = `${key}:${(e as Raw).id}`;
+        const brut = { ...(e as Raw), ...locales[cle] };
+        m.set(cle, brut);
+        return brut;
+      });
+    return { rows: buildRows(lire("brandContractHistory", data?.brand), lire("contractHistory", data?.repr)).filter((r) => !removed.has(cleContrat(r))), bruts: m };
+  }, [data, removed, locales]);
+  const dossier = (r: ContractRow): Dossier => ({ r, raw: bruts.get(cleContrat(r)) ?? {} });
+  // Une représentation que le créateur vient de signer dans son espace passe « Signé ».
+  useEffect(() => {
+    if (active) completer(rows.map(dossier));
+  });
   useEffect(() => {
     onCount?.(rows.length);
   }, [onCount, rows.length]);
@@ -139,10 +141,7 @@ export function ContractsHome({
   const [fCreator, setFCreator] = useState("");
   const [fType, setFType] = useState<"" | CtType>("");
   const [filterOpen, setFilterOpen] = useState(false);
-  const [preview, setPreview] = useState<{ title: string; html: string } | null>(null);
-  const [relance, setRelance] = useState<ContractRow | null>(null);
-  // Contrat réglé « Contrat test » qu'on marque signé : jamais sans le dire.
-  const [testASigner, setTestASigner] = useState<ContractRow | null>(null);
+  const [preview, setPreview] = useState<{ d: Dossier; title: string; html: string } | null>(null);
 
   const counts = countByStatus(rows);
   const visible = sortRows(filterRows(rows, { tab, q, creator: fCreator, type: fType }), sort);
@@ -158,47 +157,17 @@ export function ContractsHome({
     return names.sort((a, b) => a.localeCompare(b, "fr"));
   }, [rows]);
 
-  const htmlOf = (r: ContractRow): string | null => {
-    const raw = rawById.get(rowKey(r));
-    if (!raw) return null;
-    if (r.key === "brandContractHistory") return typeof raw.html === "string" ? raw.html : null;
-    // Réimprimé tel que réglé, signé ou non (mention « CONTRAT TEST » comprise) : le même texte que le fichier rangé.
-    return raw.config && typeof raw.config === "object" ? representationHTML(raw.config as Record<string, string>) : null;
-  };
-  const view = (r: ContractRow) => {
-    const html = htmlOf(r);
-    if (html) setPreview({ title: rowName(r), html });
+  /** Le PDF signé s'il existe, sinon l'aperçu du contrat. */
+  const view = (d: Dossier) => {
+    if (circuit.pdfSigne(d)) return circuit.ouvrir(d);
+    const html = htmlDuContrat(d);
+    if (html) setPreview({ d, title: rowName(d.r), html });
     else toast("Contrat introuvable, actualise la page");
-  };
-  const pdf = (r: ContractRow) => {
-    const html = htmlOf(r);
-    if (html) printHtml(html);
-  };
-  const edit = (r: ContractRow) => {
-    const raw = rawById.get(rowKey(r));
-    if (raw) onEdit(r, raw);
-  };
-  const changeStatus = async (r: ContractRow, status: ContractStatus, sur = false) => {
-    if (status === r.status) return;
-    const cfg = rawById.get(rowKey(r))?.config;
-    if (!sur && status === "signed" && r.key === "contractHistory" && cfg && typeof cfg === "object" && estContratTest(cfg as Record<string, string>)) {
-      setTestASigner(r);
-      return;
-    }
-    const k = rowKey(r);
-    setStatusOver((o) => ({ ...o, [k]: status }));
-    if (await setContractStatus(r.key, r.id, status)) return toast(`${rowName(r)} : ${STATUS_META[status].label.toLowerCase()}`);
-    setStatusOver((o) => {
-      const next = { ...o };
-      delete next[k];
-      return next;
-    });
-    toast("Statut non enregistré, réessaie");
   };
   const remove = async (r: ContractRow) => {
     const res = await deleteContractRow(r);
     if (res === "error") return toast("Erreur, réessaie");
-    setRemoved((s) => new Set(s).add(rowKey(r)));
+    setRemoved((s) => new Set(s).add(cleContrat(r)));
     toast(res === "partial" ? "Contrat retiré, mais toujours visible dans Documents. Supprime-le là-bas" : "Contrat supprimé");
   };
 
@@ -235,7 +204,7 @@ export function ContractsHome({
       {/* Brouillons préparés par Claude : à ouvrir, vérifier, puis générer */}
       {drafts.length > 0 && (
         <section className="mb-5 rounded-[24px] bg-surface px-4 py-2 md:rounded-2xl md:border md:border-border sm:px-5" aria-label="Brouillons à relire">
-          <h2 className="pt-1.5 text-[14px] font-medium text-foreground">Brouillons à relire</h2>
+          <h2 className="pt-1.5 text-[14px] font-titre text-foreground">Brouillons à relire</h2>
           <ul className="divide-y divide-border">
             {drafts.map((d) => (
               <li key={d.id} className="flex items-center gap-3 py-2.5">
@@ -245,7 +214,7 @@ export function ContractsHome({
                   // Téléphone : toute la ligne ouvre le brouillon (pas de gros bouton qui écrase le titre).
                   onClick={onOpenDraft ? () => window.matchMedia("(max-width: 767px)").matches && onOpenDraft(d) : undefined}
                 >
-                  <div className="text-[14px] font-medium text-foreground max-md:line-clamp-2 md:truncate">{draftTitle(d)}</div>
+                  <div className="text-[14px] font-titre text-foreground max-md:line-clamp-2 md:truncate">{draftTitle(d)}</div>
                   <div className="truncate text-[12px] text-muted-foreground">{[`Préparé par ${d.by}`, fmtDay(d.ts), d.form?.value].filter(Boolean).join(" · ")}</div>
                   {d.note && <p className="mt-0.5 line-clamp-2 text-[12.5px] text-muted-foreground">{d.note}</p>}
                 </div>
@@ -281,7 +250,7 @@ export function ContractsHome({
       {/* ── Tes contrats ── */}
       <section className="-mt-4 md:mt-8">
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <h2 className="text-[16px] font-medium text-foreground">Tes contrats</h2>
+          <h2 className="text-[16px] font-titre text-foreground">Tes contrats</h2>
           <span className="text-[12.5px] tabular-nums text-muted-foreground">{visible.length}</span>
           <div className="ml-auto flex items-center gap-2">
             {/* Téléphone : le statut à côté des filtres, sur la même ligne que le titre. */}
@@ -348,18 +317,10 @@ export function ContractsHome({
                 <span role="columnheader" className="sr-only">Actions</span>
               </div>
               <div className="divide-y divide-border">
-            {visible.map((r) => (
-              <ContractLine
-                key={rowKey(r)}
-                row={r}
-                onView={() => view(r)}
-                onPdf={() => pdf(r)}
-                onEdit={() => edit(r)}
-                onRelance={() => setRelance(r)}
-                onStatus={(s) => void changeStatus(r, s)}
-                onDelete={() => void remove(r)}
-              />
-            ))}
+            {visible.map((r) => {
+              const d = dossier(r);
+              return <ContractLine key={cleContrat(r)} d={d} circuit={circuit} onView={() => view(d)} onEdit={() => onEdit(r, d.raw)} onDelete={() => void remove(r)} />;
+            })}
               </div>
             </div>
           )}
@@ -379,78 +340,51 @@ export function ContractsHome({
               <FeuilleA4 title={preview.title} html={preview.html} className="h-[70vh] rounded-lg border border-border" />
             </div>
             <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3.5">
-              <button type="button" className={outlineBtn} onClick={() => setPreview(null)}>Fermer</button>
-              <button type="button" className={primaryBtn} onClick={() => printHtml(preview.html)}>
+              <button type="button" className={cn(outlineBtn, "max-sm:hidden")} onClick={() => setPreview(null)}>Fermer</button>
+              <button type="button" className={circuit.fondateur && preview.d.r.etape === "signer" ? outlineBtn : primaryBtn} onClick={() => printHtml(preview.html)}>
                 <FileDown className="h-3.5 w-3.5" /> Enregistrer en PDF
               </button>
+              {circuit.fondateur && preview.d.r.etape === "signer" && (
+                <button type="button" className={primaryBtn} onClick={() => { setPreview(null); circuit.signer(preview.d, { completer: () => { onEdit(preview.d.r, preview.d.raw); montrerInfos(preview.d.r.type); } }); }}>
+                  <FileSignature className="h-3.5 w-3.5" /> Signer
+                </button>
+              )}
             </div>
           </div>
         </Overlay>
-      )}
-      {relance && (
-        <ContractRelanceDialog
-          row={relance}
-          email={relance.type === "apporteur" ? String((rawById.get(rowKey(relance))?.form as Record<string, unknown> | undefined)?.apporteurEmail ?? "") : undefined}
-          onClose={() => setRelance(null)}
-        />
-      )}
-      {testASigner && (
-        <ConfirmDialog
-          title="Contrat réglé en « Contrat test »"
-          message={`${rowName(testASigner)} porte la mention « CONTRAT TEST » dans son titre (réglage « Contrat test ») et la garde une fois signé. Si le document signé n'a pas ce titre, corrige d'abord le réglage du contrat. Dépose aussi le scan signé dans Documents.`}
-          confirmLabel="Marquer signé"
-          onConfirm={() => {
-            const r = testASigner;
-            setTestASigner(null);
-            void changeStatus(r, "signed", true);
-          }}
-          onCancel={() => setTestASigner(null)}
-        />
       )}
     </>
   );
 }
 
 /** Une ligne « Tes contrats » : empilée sur téléphone, en colonnes dès md. */
-function ContractLine({
-  row,
-  onView,
-  onPdf,
-  onEdit,
-  onRelance,
-  onStatus,
-  onDelete,
-}: {
-  row: ContractRow;
-  onView: () => void;
-  onPdf: () => void;
-  onEdit: () => void;
-  onRelance: () => void;
-  onStatus: (s: ContractStatus) => void;
-  onDelete: () => void;
-}) {
-  const main =
-    row.status === "pending" ? (
-      <button type="button" onClick={onRelance} className={outlineBtn}>
-        <Send className="h-3.5 w-3.5 max-md:hidden" /> Relancer
-      </button>
-    ) : row.status === "changes" ? (
-      <button type="button" onClick={onEdit} className={outlineBtn}>
-        <PenLine className="h-3.5 w-3.5 max-md:hidden" /> Modifier
-      </button>
-    ) : (
-      <button type="button" onClick={onView} className={outlineBtn}>
-        <Eye className="h-3.5 w-3.5 max-md:hidden" /> Voir
-      </button>
-    );
+function ContractLine({ d, circuit, onView, onEdit, onDelete }: { d: Dossier; circuit: CircuitContrats; onView: () => void; onEdit: () => void; onDelete: () => void }) {
+  const row = d.r, etape = row.etape;
+  // Le créateur a signé dans son espace : c'est cette version qu'on ouvre, qu'on signe et qu'on envoie.
+  const recu = circuit.recu(d);
+  const actions = {
+    signer: { label: "Signer", icon: FileSignature, onClick: () => circuit.signer(d, { completer: () => { onEdit(); montrerInfos(row.type); } }) },
+    envoyer: { label: "Envoyer", icon: Send, onClick: () => circuit.envoyer(d) },
+    relancer: { label: "Relancer", icon: Send, onClick: () => circuit.relancer(d) },
+    modifier: { label: "Modifier", icon: PenLine, onClick: onEdit },
+    voir: { label: "Voir", icon: Eye, onClick: onView },
+  };
+  type Cle = keyof typeof actions;
+  const principale: Cle = etape === "signer" ? (circuit.fondateur ? "signer" : "voir") : etape === "envoyer" ? "envoyer" : etape === "attente" ? "relancer" : etape === "modifs" ? "modifier" : "voir";
+  const A = actions[principale];
+  // Déjà signé par l'agence : « Signer » ne revient que si on le remet « À signer », ou s'il a changé.
+  const menu: Cle[] = ["voir", ...(etape !== "signe" && etape !== "modifs" && !row.signeLe && circuit.fondateur ? (["signer"] as const) : []), "envoyer", ...(etape === "attente" || etape === "modifs" ? (["relancer"] as const) : []), "modifier"];
+  const statut = <StatusButton value={etape} depuis={etape === "attente" ? row.relanceLe || row.envoyeLe : 0} onChange={(s) => circuit.changer(d, s)} />;
+  const signePar = recu ? `Signé par ${titleCase(row.creatorLabel.split(" ")[0])}` : "";
   return (
     <div role="row" className={cn(LINE_COLS, "px-4 py-3 transition-colors hover:bg-rowhover/60 md:px-5")}>
       {/* Téléphone : le titre nomme déjà le créateur, la date suit la référence, et un appui ouvre le contrat. */}
       <div role="cell" className="min-w-0 max-md:cursor-pointer" onClick={() => window.matchMedia("(max-width: 767px)").matches && onView()}>
-        <div className="truncate text-[14px] font-medium text-foreground">{rowName(row)}</div>
+        <div className="truncate text-[14px] font-titre text-foreground">{rowName(row)}</div>
         <div className="mt-0.5 truncate text-[12px] tabular-nums text-muted-foreground">
-          <span className="max-md:hidden">{[TYPE_META[row.type].label, row.ref].filter(Boolean).join(" · ")}</span>
-          <span className="md:hidden">{[TYPE_META[row.type].label, fmtDate(row.ts)].filter(Boolean).join(" · ")}</span>
+          {/* Le plus utile d'abord : la fin de la ligne peut être coupée. */}
+          <span className="max-md:hidden">{[signePar, row.ref, TYPE_META[row.type].label].filter(Boolean).join(" · ")}</span>
+          <span className="md:hidden">{[signePar || (row.type === "repr" ? "" : row.ref), TYPE_META[row.type].label, fmtDate(row.ts)].filter(Boolean).join(" · ")}</span>
         </div>
       </div>
       <div className="hidden md:contents">
@@ -460,21 +394,19 @@ function ContractLine({
         <Cell label={row.type === "apporteur" ? "Apporteur" : "Créateur"}>
           <span className="block truncate text-[13px] text-foreground">{nameCase(row.creatorLabel)}</span>
         </Cell>
-        <Cell label="Statut">
-          <StatusButton value={row.status} onChange={onStatus} />
-        </Cell>
+        <Cell label="Statut">{statut}</Cell>
       </div>
       <div role="cell" className="flex items-center justify-end gap-1">
-        <div className="min-w-0 flex-1 md:hidden">
-          <StatusButton value={row.status} onChange={onStatus} />
-        </div>
-        {main}
+        <div className="min-w-0 flex-1 md:hidden">{statut}</div>
+        <button type="button" onClick={A.onClick} className={principale === "signer" || principale === "envoyer" ? primaryBtn : outlineBtn}>
+          <A.icon className="h-3.5 w-3.5 max-md:hidden" /> {A.label}
+        </button>
         <ActionMenu
           items={[
-            ...(row.status !== "signed" ? [{ key: "view", label: "Voir", icon: Eye, onClick: onView }] : []),
-            ...(row.status !== "changes" ? [{ key: "edit", label: "Modifier", icon: PenLine, onClick: onEdit }] : []),
-            ...(row.status !== "pending" ? [{ key: "relance", label: "Relancer", icon: Send, onClick: onRelance }] : []),
-            { key: "pdf", label: "Enregistrer en PDF", icon: FileDown, onClick: onPdf },
+            ...menu.filter((k) => k !== principale).map((k) => ({ key: k, ...actions[k] })),
+            ...(etape !== "signe" ? [{ key: "ajouter", label: "Ajouter le signé", icon: Upload, onClick: () => circuit.ajouter(d) }] : []),
+            ...(row.docSigne && row.creator && row.type !== "repr" && etape !== "signe" && !recu ? [{ key: "partager", label: `Partager avec ${titleCase(row.creatorLabel.split(" ")[0])}`, icon: UserRound, onClick: () => circuit.partager(d) }] : []),
+            { key: "pdf", label: "Enregistrer en PDF", icon: FileDown, onClick: () => circuit.enregistrer(d) },
             {
               key: "del",
               label: "Supprimer",
@@ -483,7 +415,7 @@ function ContractLine({
               onClick: onDelete,
               confirm: {
                 title: "Supprimer définitivement",
-                message: `Retirer « ${rowName(row)} » des contrats enregistrés ?${row.type === "repr" && row.creator ? " Il sera aussi retiré de l'espace du créateur." : ""} Cette action est irréversible.`,
+                message: `Retirer « ${rowName(row)} » des contrats enregistrés ?${row.type === "repr" && row.creator ? " Il sera aussi retiré de l'espace du créateur." : row.docSigne || row.docFinal ? " Le PDF signé reste dans Documents." : ""} Cette action est irréversible.`,
                 confirmLabel: "Supprimer définitivement",
               },
             },
@@ -504,17 +436,17 @@ function Cell({ label, children, className }: { label: string; children: ReactNo
 }
 
 /** Statut cliquable : pastille de couleur + libellé, petit menu pour le changer. */
-function StatusButton({ value, onChange }: { value: ContractStatus; onChange: (s: ContractStatus) => void }) {
+function StatusButton({ value, depuis = 0, onChange }: { value: EtapeContrat; /** Envoyé depuis (heure) : « 3 j » à côté du statut. */ depuis?: number; onChange: (s: EtapeContrat) => void }) {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   // Téléphone : feuille d'actions iOS (lignes de 57 px), comme ActionMenu / StatusSelect.
   const ios = useIosPhone();
-  const meta = STATUS_META[value];
-  const statusLabel = (s: ContractStatus) => (s === "pending" ? "En attente de signature" : STATUS_META[s].label);
+  const meta = ETAPE_META[value];
+  const attente = depuis && Date.now() - depuis > 86_400_000 ? fmtAgoSince(depuis) : "";
   const W = 200;
   const vw = typeof window !== "undefined" ? window.innerWidth : 1024;
   const vh = typeof window !== "undefined" ? window.innerHeight : 768;
-  const up = !!rect && vh - rect.bottom < 150;
+  const up = !!rect && vh - rect.bottom < 220;
   return (
     <>
       <button
@@ -527,17 +459,17 @@ function StatusButton({ value, onChange }: { value: ContractStatus; onChange: (s
         className={cn("-mx-1.5 flex max-w-full items-center gap-2 rounded-md px-1.5 py-0.5 text-[13px] text-foreground transition-colors hover:bg-rowhover")}
       >
         <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", meta.dot)} />
-        <span className="truncate">{meta.label}</span>
+        <span className="truncate">{[meta.label, attente].filter(Boolean).join(" · ")}</span>
         <ChevronDown className="h-3 w-3 shrink-0 opacity-60" />
       </button>
       {rect && ios && (
         <span className="contents" onClick={(e) => e.stopPropagation()}>
           <IosActionSheet
             title="Changer le statut"
-            actions={STATUSES.map((s) => ({
+            actions={ETAPES.map((s) => ({
               key: s,
-              label: statusLabel(s),
-              dot: STATUS_META[s].dot,
+              label: ETAPE_META[s].label,
+              dot: ETAPE_META[s].dot,
               selected: s === value,
               onClick: () => {
                 setRect(null);
@@ -558,7 +490,7 @@ function StatusButton({ value, onChange }: { value: ContractStatus; onChange: (s
               className="fixed z-[71] rounded-xl border border-border bg-surface p-1 shadow-xl"
               style={{ ...(up ? { bottom: vh - rect.top + 6 } : { top: rect.bottom + 6 }), left: Math.min(Math.max(8, rect.left), vw - W - 8), width: W }}
             >
-              {STATUSES.map((s) => (
+              {ETAPES.map((s) => (
                 <button
                   key={s}
                   type="button"
@@ -569,8 +501,8 @@ function StatusButton({ value, onChange }: { value: ContractStatus; onChange: (s
                   }}
                   className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-foreground transition-colors hover:bg-rowhover"
                 >
-                  <span className={cn("h-2 w-2 shrink-0 rounded-full", STATUS_META[s].dot)} />
-                  <span className="flex-1">{statusLabel(s)}</span>
+                  <span className={cn("h-2 w-2 shrink-0 rounded-full", ETAPE_META[s].dot)} />
+                  <span className="flex-1">{ETAPE_META[s].label}</span>
                   {s === value && <Check className="h-3.5 w-3.5 text-primary" />}
                 </button>
               ))}

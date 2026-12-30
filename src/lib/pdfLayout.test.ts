@@ -1,16 +1,24 @@
 import { describe, expect, it } from "vitest";
+import { CONTRACT_CSS } from "./pdfDoc";
 import {
   PDF_CONTENT_HEIGHT,
   PDF_CONTENT_WIDTH,
+  PDF_PAGE_CONTRAT,
   applyTextTransform,
   dashPattern,
+  estContrat,
+  finDeLigne,
+  lignesSolidaires,
   opSpan,
   pageBreaks,
   pageLabel,
   paginate,
   parseCssColor,
   pdfAttachmentName,
+  pdfContentHeight,
+  pdfContentWidth,
   pdfFontKey,
+  placeImage,
   pxToMm,
   pxToPt,
   splitWords,
@@ -157,5 +165,40 @@ describe("dashPattern et pageLabel", () => {
   });
   it("numéro de page « 1 / 2 »", () => {
     expect(pageLabel(0, 2)).toBe("1 / 2");
+  });
+});
+
+describe("contrats", () => {
+  it("se reconnaissent à leur bas de page, et ont leurs marges", () => {
+    expect(estContrat(`<style>${CONTRACT_CSS}</style>`)).toBe(true);
+    expect(estContrat("<style>@page{margin:14mm}</style><p>Paraphes</p>")).toBe(false);
+    expect([pdfContentWidth(PDF_PAGE_CONTRAT), pdfContentHeight(PDF_PAGE_CONTRAT)]).toEqual([176, 263]);
+    expect(pageLabel(0, 3, true)).toBe("Page 1 sur 3");
+    expect(pdfFontKey('"TTP Livre", Georgia, serif', 400, "normal")).toBe("livre");
+  });
+  it("une ligne de paragraphe ne reste jamais seule d'un côté du saut de page", () => {
+    const l = (n: number) => Array.from({ length: n }, (_, i) => ({ top: i * 5, bottom: i * 5 + 5 }));
+    expect(lignesSolidaires(l(5), 2, 2)).toEqual([{ top: 0, bottom: 10 }, { top: 15, bottom: 25 }]);
+    expect(lignesSolidaires(l(3), 2, 2)).toEqual([{ top: 0, bottom: 15 }]); // trop court pour être coupé
+    expect(lignesSolidaires(l(1), 2, 2)).toEqual([]);
+    expect(lignesSolidaires(l(5), 1, 1)).toEqual([]);
+    // Coupé après deux lignes au moins : une page de 17 mm garde 10 mm, pas 15.
+    expect(pageBreaks(lignesSolidaires(l(4), 2, 2), 20, 17)).toEqual([10]);
+  });
+  it("un mot coupé en fin de ligne garde son trait d'union", () => {
+    expect(finDeLigne("repré", "sentation")).toBe("repré-");
+    expect(finDeLigne("Marque-", "Créateur")).toBe("Marque-");
+    expect(finDeLigne("ttpcreators.", "pro")).toBe("ttpcreators.");
+    expect(finDeLigne("colla\u00ad", "boration")).toBe("colla-");
+  });
+});
+
+describe("placeImage", () => {
+  it("étirée par défaut, entière avec contain, rognée avec cover", () => {
+    expect(placeImage({ l: 100, h: 50 }, { l: 10, h: 10 }, "fill", "50% 50%")).toEqual({ x: 0, y: 0, l: 1, h: 1 });
+    expect(placeImage({ l: 100, h: 50 }, { l: 10, h: 10 }, "contain", "50% 50%")).toEqual({ x: 0.25, y: 0, l: 0.5, h: 1 });
+    expect(placeImage({ l: 100, h: 50 }, { l: 10, h: 10 }, "contain", "0% 100%")).toEqual({ x: 0, y: 0, l: 0.5, h: 1 });
+    expect(placeImage({ l: 100, h: 50 }, { l: 10, h: 10 }, "cover", "50% 50%")).toEqual({ x: 0, y: -0.5, l: 1, h: 2 });
+    expect(placeImage({ l: 100, h: 50 }, { l: 0, h: 0 }, "contain", "50% 50%")).toEqual({ x: 0, y: 0, l: 1, h: 1 }); // image pas chargée
   });
 });

@@ -16,17 +16,32 @@ export type Genre = "signature" | "paraphe" | "texte";
  * et la gauche). `l` : largeur du tracé ; pour un texte, taille des lettres. `y` : le haut.
  */
 export type Tampon = { page: number; genre: Genre; x: number; y: number; l: number; texte?: string };
-/** Les mots d'une page affichée (points, depuis le haut) : `y` est la ligne d'écriture. */
-export type PageLue = { l: number; h: number; mots: { t: string; x: number; y: number; l: number }[] };
+/** Un bout de ligne : ses mots, sa place (points, depuis le haut ; `y` est la ligne d'écriture), la taille des lettres. */
+export type Mot = { t: string; x: number; y: number; l: number; e?: number };
+/** Les textes d'une page affichée, ligne par ligne. */
+export type PageLue = { l: number; h: number; mots: Mot[] };
+/**
+ * Le cadre laissé pour signer, en parts de la page (jusqu'à `droite`), et ce que sa légende demande
+ * d'écrire avec la signature : « Date et signature, précédées de « Lu et approuvé » ».
+ */
+export type Cadre = { haut: number; bas: number; droite: number; mention: string; date: boolean };
 
-/** Une page lue par pdf.js, avec la place de chaque mot sur la page affichée (rotation comprise). */
+/** Une page lue par pdf.js, avec la place de chaque texte sur la page affichée (rotation comprise). */
 export function lirePage(vue: { width: number; height: number; transform: number[] }, items: unknown[]): PageLue {
   const v = vue.transform;
-  const mots = (items as { str?: string; transform?: number[]; width?: number }[]).flatMap((it) => {
-    if (!it.str?.trim() || !it.transform) return [];
+  const mots: Mot[] = [];
+  for (const it of items as { str?: string; transform?: number[]; width?: number }[]) {
+    if (!it.str?.trim() || !it.transform) continue;
     const [x, y] = [it.transform[4], it.transform[5]];
-    return [{ t: it.str, x: v[0] * x + v[2] * y + v[4], y: v[1] * x + v[3] * y + v[5], l: it.width ?? 0 }];
-  });
+    const m = { t: it.str, x: v[0] * x + v[2] * y + v[4], y: v[1] * x + v[3] * y + v[5], l: it.width ?? 0, e: Math.hypot(it.transform[2] ?? 0, it.transform[3] ?? 0) || 10 };
+    // Un PDF fait mot par mot (ceux de l'app) : les voisins d'une même ligne se lisent d'un bloc, « Pour TTP Creators ».
+    const a = mots[mots.length - 1];
+    const vide = a ? m.x - a.x - a.l : 0;
+    if (a && Math.abs(m.y - a.y) < m.e * 0.2 && Math.abs(m.e - (a.e ?? 0)) < m.e * 0.2 && vide > -m.e * 0.5 && vide < m.e * 2.2) {
+      a.t += (vide > m.e * 0.12 && !/\s$/.test(a.t) && !/^\s/.test(m.t) ? " " : "") + m.t;
+      a.l = m.x + m.l - a.x;
+    } else mots.push(m);
+  }
   return { l: vue.width, h: vue.height, mots };
 }
 
@@ -76,38 +91,88 @@ function largeur(genre: "signature" | "paraphe", trace: Trace, page: { l: number
 }
 const borne = (v: number, max: number) => Math.max(0.01, Math.min(v, max));
 
-/** Un paraphe par page : après « Paraphes : » s'il est écrit en bas, sinon en bas à droite. */
-export function placesParaphes(pages: PageLue[], trace: Trace): Tampon[] {
+const ligneParaphes = (p: PageLue) => p.mots.find((m) => /paraphe|initials/i.test(m.t) && m.t.length < 80 && m.y > p.h * 0.8);
+/** Le document laisse la place des initiales en bas de ses pages. */
+export const demandeParaphes = (pages: PageLue[]): boolean => pages.some((p) => !!ligneParaphes(p));
+
+/** Un paraphe par page : après « Paraphes : » s'il est écrit en bas (l'agence sur le premier trait, l'autre partie sur le second), sinon en bas à droite. */
+export function placesParaphes(pages: PageLue[], trace: Trace, role: "agence" | "createur" = "agence"): Tampon[] {
   return pages.map((p, page) => {
     const l = largeur("paraphe", trace, p);
     const h = hauteur({ page, genre: "paraphe", x: 0, y: 0, l }, p, trace);
-    const mot = p.mots.find((m) => /paraphe|initials/i.test(m.t) && m.t.length < 40 && m.y > p.h * 0.8);
-    const x = mot ? (mot.x + (mot.t.length > 14 ? mot.l * 0.45 : mot.l + 6)) / p.l : 0.94 - l;
+    const mot = ligneParaphes(p);
+    const traits = mot ? [...mot.t.matchAll(/_{4,}/g)] : [];
+    const trait = traits[role === "agence" ? 0 : 1] ?? traits[0];
+    let x = 0.94 - l;
+    if (mot && trait) {
+      // Le milieu du trait, d'après la place des lettres : une espace compte pour une demi-lettre.
+      const poids = (t: string) => [...t].reduce((n, c) => n + (/[\s:]/.test(c) ? 0.5 : 1), 0);
+      x = (mot.x + (mot.l * (poids(mot.t.slice(0, trait.index)) + trait[0].length / 2)) / poids(mot.t.trimEnd())) / p.l - l / 2;
+    } else if (mot) x = (mot.x + (mot.t.length > 14 ? mot.l * 0.45 : mot.l + 6)) / p.l;
     const y = mot ? mot.y / p.h - h * 0.85 : 0.955 - h;
     return { page, genre: "paraphe", x: borne(x, 0.99 - l), y: borne(y, 0.99 - h), l };
   });
 }
 
-const OU_SIGNER = /signature|lu et approuv|bon pour accord|^pour |^for |signed by|sign here|signer ici/i;
+const OU_SIGNER = /signature|lu et approuv|read and approved|bon pour accord|^(Pour|POUR|For|FOR) [^.;]+$|signed by|sign here|signer ici/i;
+const AGENCE = /agence|agency|ttp/i;
+const lettres = (m: Mot) => m.e ?? 10;
+/** « Fait à Lyon, le …………… » resté vide (le créateur signe avant l'agence) : chacun date alors sa signature. */
+const DATE_VIDE = /^\s*fait à .*\ble\s?(?:…{2,}|[._]{5,})/i;
+
 /**
- * Où signer : sous la mention qui le demande, en partant de la fin du document. `role` départage
- * deux signataires côte à côte (« L'Agence » et « Le Talent »). Rien d'écrit : bas de la dernière page.
+ * Le vide laissé pour signer sous le nom de la partie, jusqu'à la légende du cadre (la sienne, ou celle
+ * du cadre d'à côté). Pas de cadre : la dernière ligne sous laquelle il reste de la place.
  */
-export function placeSignature(pages: PageLue[], trace: Trace, role: "agence" | "createur" = "agence"): Tampon {
-  const moi = role === "agence" ? /agence|agency|ttp/i : /talent|cr[ée]at|influenc|creator/i;
+function sousLeNom(p: PageLue, nom: Mot): { sous: Mot; cadre: Cadre | null } | null {
+  const dessous = p.mots.filter((m) => m.y > nom.y + 1 && m.y < nom.y + p.h * 0.3).sort((a, b) => a.y - b.y || a.x - b.x);
+  const colonne = (m: Mot) => m.x < nom.x + p.l * 0.2 && m.x + m.l > nom.x - 4;
+  let sous = nom;
+  for (const m of dessous) {
+    const legende = OU_SIGNER.test(m.t.trim());
+    if (!colonne(m) && !legende) continue;
+    const haut = sous.y + lettres(sous) * 0.7, bas = m.y - lettres(m) * 2;
+    if (bas - haut >= p.h * 0.045) {
+      if (bas - haut > p.h * 0.14) return { sous, cadre: null };
+      // Sa propre légende se lit en entier, même sur plusieurs lignes ; celle d'à côté ne lui demande rien.
+      const sienne = dessous.find((x) => colonne(x) && Math.abs(x.y - m.y) < lettres(m));
+      const texte = sienne ? dessous.filter((x) => Math.abs(x.x - sienne.x) < 4 && x.y >= sienne.y && x.y < sienne.y + lettres(m) * 3.5).map((x) => x.t.trim()).join(" ") : "";
+      const voisin = Math.min(...p.mots.filter((x) => x.x > nom.x + nom.l && Math.abs(x.y - nom.y) < 3).map((x) => x.x), p.l * 0.95);
+      return { sous, cadre: { haut: haut / p.h, bas: bas / p.h, droite: (voisin - 8) / p.l, mention: /lu et approuv/i.test(texte) ? "Lu et approuvé" : /read and approved/i.test(texte) ? "Read and approved" : "", date: /\bdate\b/i.test(texte) || p.mots.some((x) => DATE_VIDE.test(x.t)) } };
+    }
+    if (colonne(m)) sous = m;
+  }
+  return sous.y < p.h * 0.88 ? { sous, cadre: null } : null;
+}
+
+/**
+ * Où signer : dans le cadre ou sous la mention qui le demande, en partant de la fin du document. `role`
+ * départage deux signataires côte à côte (« L'Agence » et « Le Talent »), `signataire` est le nom du
+ * créateur (« Pour Léna Essai »). Rien d'écrit : bas de la dernière page.
+ */
+export function placeSignature(pages: PageLue[], trace: Trace, role: "agence" | "createur" = "agence", signataire = ""): Tampon & { cadre?: Cadre } {
+  const nomPropre = signataire.trim().toLowerCase();
+  const moi = (t: string) => (role === "agence" ? AGENCE.test(t) : !AGENCE.test(t) && (/talent|cr[ée]at|influenc|creator/i.test(t) || (nomPropre.length > 2 && t.toLowerCase().includes(nomPropre))));
   for (let page = pages.length - 1; page >= 0; page--) {
     const p = pages[page];
-    const courts = p.mots.filter((m) => m.t.trim().length > 2 && m.t.length <= 60);
+    const courts = p.mots.filter((m) => m.t.trim().length > 2 && m.t.trim().length <= 60);
     const appels = courts.filter((m) => OU_SIGNER.test(m.t.trim()));
     if (!appels.length) continue;
-    // Le nom de la partie, sur la même ligne ou juste au-dessus ; sinon la mention la plus basse.
-    const noms = courts.filter((m) => moi.test(m.t) && appels.some((a) => Math.abs(a.y - m.y) < p.h * 0.12));
-    const bas = (l: typeof courts) => l.reduce((a, b) => (b.y >= a.y ? b : a));
-    const nom = noms.length ? bas(noms) : null;
-    const ancre = nom ? appels.reduce((a, b) => (Math.abs(b.x - nom.x) + Math.abs(b.y - nom.y) < Math.abs(a.x - nom.x) + Math.abs(a.y - nom.y) ? b : a)) : bas(appels);
+    // Le nom de la partie : celui qui est lui-même une mention (« Pour l'Agence »), sinon le plus proche d'une mention ; à égalité, le plus bas.
+    const loin = (m: Mot) => Math.min(...appels.map((a) => Math.hypot(a.x - m.x, a.y - m.y)));
+    const noms = courts.filter((m) => moi(m.t) && appels.some((a) => Math.abs(a.y - m.y) < p.h * 0.12));
+    const nom = noms.length ? noms.reduce((a, b) => (loin(b) < loin(a) - 1 || (loin(b) < loin(a) + 1 && b.y >= a.y) ? b : a)) : appels.reduce((a, b) => (b.y >= a.y ? b : a));
     const l = largeur("signature", trace, p);
     const h = hauteur({ page, genre: "signature", x: 0, y: 0, l }, p, trace);
-    return { page, genre: "signature", x: borne((nom ?? ancre).x / p.l, 0.99 - l), y: borne(Math.max(ancre.y, nom?.y ?? 0) / p.h + 0.012, 0.99 - h), l };
+    const place = sousLeNom(p, nom);
+    const cadre = place?.cadre;
+    const x = borne(nom.x / p.l, 0.99 - l);
+    if (cadre) {
+      // Posée sur le trait du cadre, réduite s'il est bas.
+      const k = Math.min(1, (cadre.bas - cadre.haut) / h);
+      return { page, genre: "signature", x, y: cadre.bas - h * k, l: l * k, cadre };
+    }
+    return { page, genre: "signature", x, y: borne((place?.sous ?? nom).y / p.h + 0.012, 0.99 - h), l };
   }
   const page = Math.max(0, pages.length - 1), p = pages[page] ?? { l: 595, h: 842, mots: [] };
   const l = largeur("signature", trace, p);
@@ -134,8 +199,23 @@ export function motVoisin(p: PageLue, t: Tampon): string {
   return pres.length ? pres.reduce((a, b) => (b.y >= a.y ? b : a)).t.trim().slice(0, 80) : "";
 }
 
-/** La date et la mention écrites avec la signature : la mention au-dessus (la signature descend), la date dessous. */
-export function avecTextes(s: Tampon, page: PageLue, trace: Trace, o: { mention?: string; date?: string }): Tampon[] {
+/**
+ * La date et la mention écrites avec la signature. Dans un cadre : sur une ligne en haut (« Lu et approuvé,
+ * le 29 décembre 2026 »), la signature dessous, sur le trait. Sinon la mention au-dessus (la signature
+ * descend) et la date dessous.
+ */
+export function avecTextes({ cadre, ...s }: Tampon & { cadre?: Cadre }, page: PageLue, trace: Trace, o: { mention?: string; date?: string }): Tampon[] {
+  if (!o.mention && !o.date) return [s];
+  if (cadre) {
+    const texte = o.mention && o.date ? `${o.mention}, ${o.date.charAt(0).toLowerCase()}${o.date.slice(1)}` : o.mention || o.date || "";
+    const l = Math.min(0.0145, (cadre.droite - s.x) / (texte.length * 0.52));
+    const libre = cadre.bas - cadre.haut - hauteur({ ...s, genre: "texte", l }, page, null) - 0.002;
+    const h = hauteur(s, page, trace);
+    if (libre >= Math.min(h, 0.032)) {
+      const k = Math.min(1, libre / h);
+      return [{ page: s.page, genre: "texte", x: s.x, y: cadre.haut, l, texte }, { ...s, l: s.l * k, y: cadre.bas - h * k }];
+    }
+  }
   const taille = Math.min(0.018, 11 / page.l);
   const ligne = hauteur({ ...s, genre: "texte", l: taille }, page, null) + 0.004;
   const haut = o.mention ? ligne : 0;

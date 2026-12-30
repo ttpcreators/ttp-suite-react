@@ -24,9 +24,14 @@ import { copieReglages, txtKey, useContractSettings } from "@/lib/contractModele
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { fmtDay, todayISO } from "@/lib/dates";
 import { lienPartage } from "@/lib/lienPartage";
+import { remplacerFichier } from "@/lib/rangerDocument";
 import { dbTrash } from "@/lib/trash";
+import { memeValeur } from "@/lib/ecritureConditionnelle";
+import { aRanger, aRefaire, aSignatureAuto, memeContrat, type Circuit, type Suivi } from "@/lib/contratCircuit";
+import { cheminDocument, type Entry } from "@/lib/contractRegistryDb";
+import { ContratOuvert, actionDuGenerateur, dossierDe, type CircuitContrats, type Dossier } from "@/components/contracts/contract-circuit";
 import { CONTRACT_DRAFTS_KEY, lireBrouillons, type ContractDraft } from "../../supabase/functions/_shared/contractDraft.ts";
-import { ArticleAdjuster, CasesBar, ContractDocument, FoldSection, HistoryPanel, PanelSection, SettingsPanel, SwitchRow, docBtn, docIconBtn, docPrimaryBtn } from "@/components/contracts/contract-ui";
+import { ArticleAdjuster, CasesBar, ContractDocument, FoldSection, HistoryPanel, PanelSection, SettingsPanel, SwitchRow, montrerInfos, docBtn, docIconBtn, docPrimaryBtn } from "@/components/contracts/contract-ui";
 
 type Cfg = Record<string, string>;
 type SavedCase = { id: string; name: string; config: Cfg };
@@ -37,7 +42,7 @@ const EXT = "__ext__";
 
 /** Contrat enregistré (historique agence). Le fichier vit aussi dans `documents`
  *  (type='contract') → visible sur le portail du créateur concerné. */
-export type ContractHist = {
+export type ContractHist = Circuit & {
   id: string;
   creator: string | null;
   title: string;
@@ -66,6 +71,22 @@ function toISO(s: string | null | undefined): string {
 
 const defaultConfig = (variant: string): Cfg => rcDefaultConfig(variant);
 
+type Fiche = { name: string; birth: string | null; address: string | null; siren: string | null; email: string | null; email_pro: string | null };
+const lireFiche = (nom: string) =>
+  supabase.from("creators").select("name,birth,address,siren,email,email_pro").eq("name", nom).limit(1).then(({ data }) => (data?.[0] as Fiche | undefined) ?? null);
+/** Les infos du Talent lues dans la fiche du créateur ; vides sans fiche, pour ne pas garder celles d'un autre. */
+const infosTalent = (f: Fiche | null): Cfg => ({
+  talentNom: f ? titleCase(f.name) : "",
+  talentDateNaissance: toISO(f?.birth),
+  talentAdresse: f?.address ?? "",
+  talentSiret: f?.siren ?? "",
+  talentMail: f?.email || f?.email_pro || "",
+  talentEmailPro: f?.email_pro ?? "",
+  talentPays: "",
+});
+/** La fiche ne remplit que les trous : ce qui est déjà réglé reste. */
+const avecFiche = (c: Cfg, f: Fiche | null): Cfg => ({ ...c, ...Object.fromEntries(Object.entries(infosTalent(f)).filter(([k, v]) => v && !c[k])) });
+
 function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   return (
     <Overlay className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:p-6" onClose={onClose}>
@@ -82,7 +103,7 @@ function Modal({ title, onClose, children, footer, wide }: { title: string; onCl
 }
 
 /** `initial` : contrat enregistré à recharger (« Modifier » depuis la page d'arrivée Contrats). */
-export function RepresentationContract({ initial = null, draftId }: { initial?: ContractHist | null; draftId?: string } = {}) {
+export function RepresentationContract({ initial = null, draftId, circuit, onRange }: { initial?: ContractHist | null; draftId?: string; circuit: CircuitContrats; onRange?: () => void }) {
   const creators = useCreators();
   const { data: cfgData } = useAppState<Configs>((s: AppState) => (s["representationConfigs"] as Configs) ?? {});
   const [localCfg, setLocalCfg] = useState<Configs | null>(null);
@@ -132,18 +153,10 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
   useEffect(() => {
     if (!draftId || draftFilledRef.current || !initial?.creator) return;
     let alive = true;
-    supabase.from("creators").select("name,birth,address,siren,email_pro").eq("name", initial.creator).limit(1).then(({ data }) => {
-      const row = (data?.[0] as { name: string; birth: string | null; address: string | null; siren: string | null; email_pro: string | null }) ?? null;
-      if (!alive || !row || draftFilledRef.current) return;
+    void lireFiche(initial.creator).then((f) => {
+      if (!alive || !f || draftFilledRef.current) return;
       draftFilledRef.current = true;
-      setConfig((prev) => ({
-        ...prev,
-        talentNom: prev.talentNom || titleCase(row.name),
-        talentDateNaissance: prev.talentDateNaissance || toISO(row.birth),
-        talentAdresse: prev.talentAdresse || (row.address ?? ""),
-        talentSiret: prev.talentSiret || (row.siren ?? ""),
-        talentEmailPro: prev.talentEmailPro || (row.email_pro ?? ""),
-      }));
+      setConfig((prev) => avecFiche(prev, f));
     });
     return () => {
       alive = false;
@@ -194,34 +207,12 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
       return;
     }
     let alive = true;
-    supabase.from("creators").select("name,birth,address,siren,email_pro").eq("name", ctName).limit(1).then(({ data }) => {
+    void lireFiche(ctName).then((f) => {
       if (!alive) return;
-      const row = (data?.[0] as { name: string; birth: string | null; address: string | null; siren: string | null; email_pro: string | null }) ?? null;
       const saved = (configs[ctName] ?? [])[0];
-      setConfig((prev) => {
-        if (saved) {
-          // Cas enregistré pour ce créateur : ses valeurs priment, roster en repli.
-          const base = { ...defaultConfig(prev.variante), ...saved.config };
-          return {
-            ...base,
-            talentNom: base.talentNom || (row ? titleCase(row.name) : ""),
-            talentDateNaissance: base.talentDateNaissance || toISO(row?.birth),
-            talentAdresse: base.talentAdresse || (row?.address ?? ""),
-            talentSiret: base.talentSiret || (row?.siren ?? ""),
-            talentEmailPro: base.talentEmailPro || (row?.email_pro ?? ""),
-          };
-        }
-        // Pas de cas enregistré → on préremplit DEPUIS LE ROSTER et on ÉCRASE les
-        // infos de l'ancien créateur (sinon elles restaient, ex. Romane au lieu de Zoé).
-        return {
-          ...prev,
-          talentNom: row ? titleCase(row.name) : "",
-          talentDateNaissance: toISO(row?.birth),
-          talentAdresse: row?.address ?? "",
-          talentSiret: row?.siren ?? "",
-          talentEmailPro: row?.email_pro ?? "",
-        };
-      });
+      // Cas enregistré pour ce créateur : ses valeurs d'abord. Sinon la fiche remplace les infos du
+      // créateur d'avant (elles restaient, ex. Romane au lieu de Zoé).
+      setConfig((prev) => (saved ? avecFiche({ ...defaultConfig(prev.variante), ...saved.config }, f) : { ...prev, ...infosTalent(f) }));
       if (saved) setCaseName(saved.name);
     });
     return () => { alive = false; };
@@ -246,6 +237,16 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
       toast("Copie impossible");
     }
   };
+  // Le contrat ouvert par « Modifier », ou celui qu'on vient d'enregistrer : le suivant prend sa place.
+  const moi = { ctType: "repr", ctName: isExternal ? EXT : ctName, brand: isExternal ? (config.talentNom ?? "").trim() : "" };
+  const suivre = (e: ContractHist, modif: boolean): Suivi => ({ id: e.id, ref: "", ctType: "repr", ctName: e.creator ?? EXT, brand: e.creator ? "" : (e.config.talentNom ?? "").trim(), modif });
+  const [suivi, setSuivi] = useState<Suivi | null>(() => (initial && !draftId ? suivre(initial, true) : null));
+  const avant = memeContrat(suivi, moi) ? hist.find((h) => h.id === suivi!.id) : undefined;
+  const dossier = (e: ContractHist) => dossierDe(e as unknown as Entry, "contractHistory");
+  /** Copie des modèles gardée dans le contrat : il se réimprime tel qu'il a été fait. */
+  const aGarder = (): Cfg => ({ ...config, [RC_REGLAGES_KEY]: copieReglages(effectifs, "repr", agence) });
+  const rangementDe = (e: ContractHist | undefined, c: Cfg) => aRanger(e, { memesReglages: memeValeur(e?.config, c), memeTexte: !!e?.config && representationHTML(e.config) === representationHTML(c) });
+  const change = !!avant && rangementDe(avant, aGarder()) !== "garder";
   const downloadPDF = () => {
     // Ouvre la boîte d'impression → « Enregistrer au format PDF » (vrai PDF, texte net).
     printHtml(htmlOf(config));
@@ -299,68 +300,86 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
   };
 
   // ── Historique des contrats : enregistrer / charger / partager / supprimer ──
-  const saveContract = async () => {
+  /** `garde` : rien n'a changé, le contrat rangé reste tel quel. */
+  const saveContract = async (muet = false): Promise<{ d: Dossier; garde: boolean } | null> => {
     // Garde synchrone : un double clic ne crée plus deux contrats (audit du 2 nov., n° 57).
-    if (saving || savingRef.current) return;
+    if (saving || savingRef.current) return null;
     if (!config.talentNom?.trim()) {
       toast("Renseigne le nom du Talent avant d'enregistrer");
-      return;
+      return null;
     }
     savingRef.current = true;
     setSaving(true);
     try {
-      // Copie des modèles gardée dans le contrat : il se réimprime tel qu'il a été fait.
-      const saved: Cfg = { ...config, [RC_REGLAGES_KEY]: copieReglages(effectifs, "repr", agence) };
+      const saved = aGarder();
       const html = representationHTML(saved);
       const title = `Contrat de représentation · ${config.talentNom.trim()}`;
+      invalidateAppState();
+      const enBase = await getAppState().then((s) => (Array.isArray(s["contractHistory"]) ? (s["contractHistory"] as ContractHist[]) : []), () => null);
+      if (!enBase) {
+        toast("Enregistrement échoué, réessaie");
+        return null;
+      }
+      const ancien = memeContrat(suivi, moi) ? enBase.find((x) => x?.id === suivi!.id) : undefined;
+      const quoi = rangementDe(ancien, saved);
+      if (ancien && quoi === "garder") return { d: dossier(ancien), garde: true };
       const slug = (config.talentNom.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40) || "talent").replace(/^-|-$/g, "");
       const path = `contracts/${slug}-${Date.now()}.html`;
-      const up = await supabase.storage.from("documents").upload(path, new Blob([html], { type: "text/html;charset=utf-8" }), {
-        contentType: "text/html;charset=utf-8",
-        upsert: false,
-      });
-      if (up.error) {
-        toast("Enregistrement échoué, réessaie");
-        return;
-      }
       const creator = isExternal ? null : ctName || null;
-      const size = `${Math.max(1, Math.round(html.length / 1024))} Ko`;
-      const { data: doc, error: docErr } = await supabase
-        .from("documents")
-        .insert({ creator, name: title, type: "contract", size, path, sort_order: 0 })
-        .select("id")
-        .single();
-      if (docErr || !doc) {
-        await supabase.storage.from("documents").remove([path]).catch(() => {});
-        toast("Enregistrement échoué, réessaie");
-        return;
+      const fichier = new File([html], `${slug}.html`, { type: "text/html;charset=utf-8" });
+      // Même contrat : son fichier est remplacé, le créateur n'en voit qu'un. Sinon, un nouveau document.
+      let doc = ancien && quoi === "remplacer" ? await remplacerFichier(ancien.id, fichier, title, path) : null;
+      if (!doc) {
+        const up = await supabase.storage.from("documents").upload(path, fichier, { contentType: "text/html;charset=utf-8", upsert: false });
+        if (up.error) {
+          toast("Enregistrement échoué, réessaie");
+          return null;
+        }
+        const size = `${Math.max(1, Math.round(html.length / 1024))} Ko`;
+        const { data, error: docErr } = await supabase
+          .from("documents")
+          .insert({ creator, name: title, type: "contract", size, path, sort_order: 0 })
+          .select("id")
+          .single();
+        if (docErr || !data) {
+          await supabase.storage.from("documents").remove([path]).catch(() => {});
+          toast("Enregistrement échoué, réessaie");
+          return null;
+        }
+        doc = { id: (data as { id: string }).id, path };
       }
       const entry: ContractHist = {
-        id: (doc as { id: string }).id,
+        ...(quoi === "remplacer" ? ancien : {}),
+        id: doc.id,
         creator,
         title,
         variante: config.variante,
         config: saved,
         createdAt: new Date().toISOString(),
         path,
-        status: "pending",
+        ...aRefaire,
+        signeAuto: aSignatureAuto(html),
       };
+      // Son document avait été supprimé de la page Documents : l'entrée suit le nouveau.
+      const retires = ancien && quoi === "remplacer" && ancien.id !== entry.id ? [ancien.id] : [];
       let next: ContractHist[] = [];
       let ok = false;
       try {
         invalidateAppState();
         const fresh = ((await getAppState())["contractHistory"] as ContractHist[]) ?? [];
-        next = [entry, ...fresh.filter((x) => x?.id !== entry.id)];
-        // N'envoie QUE la nouvelle entrée (ajoutée en tête côté base).
-        ok = await listAppStateKey("contractHistory", [entry], [], true);
+        next = [entry, ...fresh.filter((x) => x?.id !== entry.id && !retires.includes(x?.id))];
+        // N'envoie QUE cette entrée (nouvelle : ajoutée en tête côté base).
+        ok = await listAppStateKey("contractHistory", [entry], retires, true);
       } catch {
         ok = false;
       }
       if (!ok) {
         toast("Contrat stocké, mais pas ajouté aux contrats enregistrés. Réessaie");
-        return;
+        return null;
       }
       setLocalHist(next); // liste FRAÎCHE (pas l'affichage du moment, possiblement périmé)
+      setSuivi(suivre(entry, quoi === "remplacer" && !!suivi?.modif));
+      onRange?.();
       // Contrat enregistré depuis un brouillon de Claude : le brouillon a servi, on le retire.
       if (draftId) void listAppStateKey(CONTRACT_DRAFTS_KEY, [], [draftId]);
 
@@ -383,28 +402,41 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
         }
       } catch { /* échéance = bonus, on ignore l'erreur */ }
 
-      toast(
-        creator
-          ? `Contrat enregistré et visible dans le portail du créateur${deadlineOk ? " · échéance suivie" : ""}`
-          : `Contrat enregistré${deadlineOk ? " · échéance suivie" : ""}`,
-      );
+      const fait = quoi === "remplacer" ? "Contrat mis à jour" : "Contrat enregistré";
+      // « Signer » ouvre sa fenêtre : un message par-dessus cacherait ses boutons au téléphone.
+      if (!muet) toast(`${fait}${creator ? " et visible dans le portail du créateur" : ""}${deadlineOk ? " · échéance suivie" : ""}`);
+      return { d: dossier(entry), garde: false };
     } finally {
       savingRef.current = false;
       setSaving(false);
     }
   };
 
+  const enregistrer = async () => {
+    if ((await saveContract())?.garde) toast("Contrat déjà enregistré");
+  };
+  const signer = async () => {
+    const r = await saveContract(true);
+    if (r) circuit.signer(r.d, { completer: () => { setOpenGroups((o) => ({ ...o, Talent: true })); montrerInfos("repr"); } });
+  };
+  const action = actionDuGenerateur(circuit, avant && !change ? dossier(avant) : null, () => void signer());
+  /** Un contrat déjà rangé : son PDF signé s'il existe, sinon son aperçu. */
+  const voirRange = (e: ContractHist) => {
+    if (circuit.pdfSigne(dossier(e))) circuit.ouvrir(dossier(e));
+    else setPreview(representationHTML(e.config));
+  };
   const loadContract = (e: ContractHist) => {
+    setSuivi(suivre(e, true));
     setConfig({ ...defaultConfig(e.variante || "exclusif"), ...e.config });
     // Le changement de créateur déclenche le préremplissage : on le saute une fois
     if ((e.creator ?? EXT) !== ctName) skipPrefillRef.current = true;
     setCreatorName(e.creator ?? EXT);
     setCaseName("Modifié");
     rootRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    toast("Contrat chargé : modifie-le puis enregistre-le à nouveau");
   };
   const shareContract = async (e: ContractHist) => {
-    const url = await lienPartage(e.path, e.title);
+    // Signé par tous : c'est ce PDF-là qui se partage.
+    const url = await lienPartage((e.docFinal && (await cheminDocument(e.docFinal))) || e.path, e.title);
     if (!url) {
       toast("Lien indisponible, réessaie");
       return;
@@ -605,6 +637,7 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
 
         {/* ── Document (le vrai PDF, en direct) ── */}
         <div className="lg:sticky lg:top-4">
+          {avant && <ContratOuvert nom="ce contrat" entree={avant} change={change} onDupliquer={() => setSuivi(null)} />}
           <ContractDocument
             html={html}
             title="Contrat de représentation"
@@ -617,12 +650,17 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
                 <button type="button" onClick={() => setPreview(html)} className={docIconBtn} title="Ouvrir en grand" aria-label="Ouvrir en grand">
                   <Maximize2 className="h-4 w-4" />
                 </button>
-                <button type="button" onClick={saveContract} disabled={saving} className={docBtn} title="Le contrat est rangé ici et envoyé sur l'espace du créateur">
+                <button type="button" onClick={() => void enregistrer()} disabled={saving} className={docBtn} title="Le contrat est rangé ici et envoyé sur l'espace du créateur">
                   <Save className="h-4 w-4" /> {saving ? "Enregistrement…" : "Enregistrer"}
                 </button>
-                <button type="button" onClick={downloadPDF} className={docPrimaryBtn}>
+                <button type="button" onClick={downloadPDF} className={action ? docBtn : docPrimaryBtn}>
                   <FileDown className="h-4 w-4" /> PDF
                 </button>
+                {action && (
+                  <button type="button" onClick={action.onClick} disabled={saving} className={docPrimaryBtn}>
+                    <action.Icon className="h-4 w-4" /> {action.label}
+                  </button>
+                )}
               </>
             }
           />
@@ -642,7 +680,7 @@ export function RepresentationContract({ initial = null, draftId }: { initial?: 
                 </div>
               </div>
               <div className="flex items-center gap-1">
-                <button type="button" onClick={() => setPreview(representationHTML(e.config))} title="Ouvrir" aria-label="Ouvrir" className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"><Eye className="h-4 w-4" /></button>
+                <button type="button" onClick={() => voirRange(e)} title="Ouvrir" aria-label="Ouvrir" className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"><Eye className="h-4 w-4" /></button>
                 <button type="button" onClick={() => loadContract(e)} title="Modifier" aria-label="Modifier" className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"><PenLine className="h-4 w-4" /></button>
                 <button type="button" onClick={() => shareContract(e)} title="Copier un lien de partage (7 jours)" aria-label="Partager" className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"><Link2 className="h-4 w-4" /></button>
                 <button

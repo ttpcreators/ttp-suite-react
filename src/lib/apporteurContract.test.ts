@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apArticles, apDefaultConfig, apParties, apRef, apTxtKey, apVisibleFields, apporteurHTML, apporteurText, commissionSummary } from "./apporteurContract";
+import { apArticles, apDefaultConfig, apParties, apTxtKey, apVisibleFields, apporteurHTML, apporteurText, commissionSummary } from "./apporteurContract";
 import { buildRows, rowName } from "./contractRegistry";
 
 const base = { ...apDefaultConfig(), apporteurNom: "Studio Test", agenceEntrepreneur: "Prénom Nom", agenceSiret: "000 000 000 00000", agenceAdresse: "1 rue Exemple, 69000 Lyon" };
@@ -59,7 +59,9 @@ describe("contrat d'apporteur d'affaires", () => {
     expect(html).toContain("Contrat d&#39;apporteur d&#39;affaires".replace(/&#39;/g, "'"));
     expect(apporteurHTML(apDefaultConfig())).toContain("[à compléter]");
     expect(apporteurText(base)).toMatch(/^CONTRAT D'APPORTEUR D'AFFAIRES/);
-    expect(apRef(base, 2027)).toMatch(/^TTP-AA-2027-\d{3}$/);
+    expect(apporteurText(base, null, "TTP-AA-2027-004")).toContain("Réf. TTP-AA-2027-004");
+    expect(html).toContain("Projet · ");
+    expect(apporteurHTML(base, null, "TTP-AA-2027-004")).toContain("Réf. TTP-AA-2027-004 · ");
   });
 
   it("apparaît dans la liste des contrats, sans fiche créateur", () => {

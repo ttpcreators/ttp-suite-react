@@ -1,3 +1,4 @@
+import { etapeDe, lireCircuit, type EtapeContrat } from "./contratCircuit";
 import { EMPTY, fmtDay } from "./dates";
 import { titleCase } from "@/lib/utils";
 
@@ -9,8 +10,8 @@ import { titleCase } from "@/lib/utils";
  * Fonctions pures (sans client Supabase) : testables.
  *
  * Statut : champ `status` facultatif sur chaque entrée d'historique. Absent (contrats
- * créés avant la page d'arrivée) = « En attente » : l'app n'a aucun moyen de savoir
- * qu'un document signé existe (la table documents n'a pas de notion de signature).
+ * créés avant la page d'arrivée) = « En attente ». L'étape (à signer, à envoyer, envoyé…)
+ * se lit avec les champs du circuit (contratCircuit.ts).
  */
 
 export type CtType = "marque" | "repr" | "ugc" | "apporteur";
@@ -24,14 +25,6 @@ export const TYPE_META: Record<CtType, { label: string; hint: string; dot: strin
   repr: { label: "Représentation", hint: "Contrat d'agent entre TTP et un créateur", dot: "bg-signal" },
   ugc: { label: "UGC", hint: "Cession de droits sur des contenus UGC", dot: "bg-info" },
   apporteur: { label: "Apporteur d'affaires", hint: "Commission pour qui présente des marques à l'agence", dot: "bg-progress" },
-};
-
-export const STATUSES: ContractStatus[] = ["signed", "pending", "changes"];
-
-export const STATUS_META: Record<ContractStatus, { label: string; dot: string; text: string }> = {
-  signed: { label: "Signé", dot: "bg-ok", text: "text-ok" },
-  pending: { label: "En attente", dot: "bg-wait", text: "text-wait" },
-  changes: { label: "Modifs demandées", dot: "bg-progress", text: "text-progress" },
 };
 
 /** Valeur stockée → statut connu (« En attente » par défaut, libellés français tolérés). */
@@ -58,7 +51,9 @@ export type ContractRow = {
   ts: number;
   status: ContractStatus;
   title: string;
-};
+  /** Où il en est, et ce que le circuit a noté (0 ou "" : pas encore). */
+  etape: EtapeContrat;
+} & ReturnType<typeof lireCircuit>;
 
 const rec = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -90,6 +85,8 @@ export function buildRows(brandHist: unknown, reprHist: unknown): ContractRow[] 
       ts: Number(e.ts) || 0,
       status: normStatus(e.status),
       title: str(e.title) || "Contrat",
+      etape: etapeDe(normStatus(e.status), e),
+      ...lireCircuit(e),
     });
   }
   for (const raw of Array.isArray(reprHist) ? reprHist : []) {
@@ -114,6 +111,8 @@ export function buildRows(brandHist: unknown, reprHist: unknown): ContractRow[] 
       ts: Number.isFinite(ts) ? ts : 0,
       status: normStatus(e.status),
       title: str(e.title) || "Contrat de représentation",
+      etape: etapeDe(normStatus(e.status), e),
+      ...lireCircuit(e),
     });
   }
   return rows;
@@ -184,23 +183,6 @@ export function findBrandContact<T extends BrandContact>(contacts: T[], brand: s
   return ok.find((c) => !c.creator) ?? ok[0] ?? null;
 }
 
-/** Objet + texte de la relance de signature. */
-export function relanceDraft(r: ContractRow, firstName?: string | null): { subject: string; body: string } {
-  const hello = firstName?.trim() ? `Bonjour ${firstName.trim()},` : "Bonjour,";
-  if (r.type === "repr") {
-    // Le créateur : on le tutoie, comme partout dans l'app.
-    return {
-      subject: "Contrat de représentation : signature en attente",
-      body: `${hello.replace("Bonjour", "Hello")}\n\nPetit rappel pour notre contrat de représentation, préparé le ${fmtDate(r.ts)} : il attend encore ta signature.\n\nTu peux nous le renvoyer signé quand tu as un moment ? Si un point te pose question, dis-le-nous, on l'ajuste.\n\nMerci !`,
-    };
-  }
-  const ref = r.ref ? ` (réf. ${r.ref})` : "";
-  return {
-    subject: `Contrat ${rowName(r)} : signature en attente`,
-    body: `${hello}\n\nPetit rappel concernant le contrat ${rowName(r)}${ref}, préparé le ${fmtDate(r.ts)} : il attend encore votre signature.\n\nPouvez-vous nous le retourner signé quand vous avez un moment ? Si un point vous pose question, dites-le-nous, nous l'ajustons.\n\nMerci beaucoup,`,
-  };
-}
-
 /** « 10 oct. » (format commun de dates.ts) ; « — » sans date. */
 export function fmtDate(ts: number): string {
   return (ts && fmtDay(ts)) || EMPTY;
@@ -208,16 +190,16 @@ export function fmtDate(ts: number): string {
 
 export const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
-/** Brouillons de contrats (« En attente ») gardés au registre avant de retirer les plus anciens. */
+/** Contrats ni signés ni envoyés gardés au registre avant de retirer les plus anciens. */
 export const PENDING_HISTORY_MAX = 100;
 
 /**
  * Ids à retirer du registre quand on y ajoute un contrat : seulement les plus anciens
- * contrats encore « en attente », au-delà de PENDING_HISTORY_MAX. Un contrat envoyé,
+ * contrats encore « à signer », au-delà de PENDING_HISTORY_MAX. Un contrat envoyé,
  * signé ou terminé n'est JAMAIS retiré tout seul (avant : le 101e contrat effaçait le
  * plus ancien, quel que soit son statut). `list` = plus récents d'abord.
  */
-export function historyOverflow(list: { id: string; status?: unknown }[]): string[] {
-  const pending = list.filter((h) => normStatus(h.status) === "pending");
+export function historyOverflow(list: { id: string; status?: unknown; signeLe?: unknown; envoyeLe?: unknown }[]): string[] {
+  const pending = list.filter((h) => etapeDe(normStatus(h.status), h) === "signer");
   return pending.slice(PENDING_HISTORY_MAX - 1).map((h) => h.id);
 }

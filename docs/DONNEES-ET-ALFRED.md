@@ -79,7 +79,7 @@ interdit à Alfred. Il ne voit donc une clé du blob que si un outil précis la 
 | Collabs | `contact`, `note` et `brief_id` absents de l'outil `collabs` (`tools.ts:1296`) ; `collabApporteur`, `collabDealOrigin`, `collabConformite` |
 | Messagerie agence ↔ créateur | la table `messages`, lue par aucun outil |
 | Mails des créateurs | `creator_mail_threads` (statut des fils), `creator_mail_notes` (« Écrire à mon manager »), `creator_mail_status_log` |
-| Contrats | `brandContractHistory` (contrats marque et UGC), `contractConfigs`, `representationConfigs` |
+| Contrats | `brandContractHistory` (contrats marque et UGC), `contractConfigs`, `representationConfigs`, `contractRefs` (numéros déjà donnés) |
 | Prospection | `prospectPerte` (raison de la perte), `prospectRelais`, `sourcingRejects`, `sequence_enrollments` |
 | Factures | `invoiceReminders` (relances déjà faites) |
 | Planning | `planning` coupé à 80 lignes (`tools.ts:1884`) |

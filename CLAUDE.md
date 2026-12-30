@@ -400,6 +400,21 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   Mails : outil `preparer_reponse_mail`, table `mail_reply_drafts`, composant
   `src/components/mail-claude.tsx`. Briefs : outil `resumer_brief`, colonne `briefs.resume`,
   composant `src/components/brief-resume.tsx`.
+- **Circuit des contrats** (Marc, 30 déc. 2026) : « À signer », « À envoyer », « Envoyé »,
+  « Signé », avec le bouton de l'étape sur chaque ligne. Règles dans `src/lib/contratCircuit.ts`,
+  fenêtres dans `src/components/contracts/contract-circuit.tsx` (liste et générateurs).
+  - Le numéro (`TTP-2026-014`) est réservé à l'enregistrement et jamais redonné (`contractRefs`) ;
+    avant, l'aperçu montre celui qui vient.
+  - Un contrat modifié garde sa place et son numéro, et se signe de nouveau. Signé par tous, on
+    n'y touche plus : le modifier en fait un autre.
+  - « Signer » est réservé aux fondateurs. La signature, la date et les initiales se posent seules
+    dans les cadres « Pour … » (`placeSignature`, `placesParaphes` de `_shared/signature.ts`). Une
+    date de signature laissée vide devient celle du jour où l'agence signe ; si le créateur signe
+    d'abord, chacun date sa signature. Sa copie signée garde l'identifiant de l'original dans le nom
+    du fichier (`sourceSignee`) : deux contrats de représentation portent le même nom.
+  - Contrat de marque ou UGC : l'adresse, le mail et le pays de résidence fiscale de chacun
+    (`src/lib/partiesContrat.ts`), repris de ce que l'app sait déjà. « Signer » prévient de ce qui
+    manque, pour tous les contrats (`manquesDuContrat`).
 - **Notifications push** : un seul module d'envoi `supabase/functions/_shared/push.ts`
   (VAPID). Format unique `_shared/pushPayload.ts`, miroir des liens profonds de
   `src/lib/deepLink.ts`. Réception et affichage dans `public/sw.js` ; abonnement côté app
@@ -432,7 +447,8 @@ Tous les PDF de l'app partagent UNE identité, celle des media kits du site (dir
 - Briques : `src/lib/pdfDoc.ts`.
   - Style commun et `docHead` / `docMast` / `docFoot`.
   - `pdfShell` pour les documents simples (brief, bilan, rapport).
-  - `CONTRACT_CSS` pour les contrats.
+  - `contractDocHead` et `CONTRACT_CSS` pour les contrats (police `livre.ttf`, la même à
+    l'impression et dans le fichier).
   - `pdfFileTitle` pour le nom de fichier.
 - Polices Instrument Serif et Sans dans `public/fonts/`.
 - Impression via `printHtml` (`src/lib/printPdf.ts`), qui attend polices et images. Dans l'app
@@ -441,8 +457,8 @@ Tous les PDF de l'app partagent UNE identité, celle des media kits du site (dir
 - Vrai fichier PDF (pièce jointe, « Envoyer au client » de Facturation) : `htmlToPdfAttachment`
   (`src/lib/htmlPdf.ts`). Le même HTML est mis en page par le navigateur, puis jsPDF (chargé à
   la demande) écrit le fichier avec les polices `.ttf` de `public/fonts/` (à garder identiques
-  aux `.woff2`). Non rendus : pseudo-éléments (`::before`), SVG en ligne, en-tête de tableau
-  répété sur chaque page. « Enregistrer en PDF » reste le repli.
+  aux `.woff2`). Non rendus : SVG en ligne, en-tête de tableau répété sur chaque page.
+  « Enregistrer en PDF » reste le repli.
 - Tout nouveau PDF réutilise ces briques : pas de nouvelle feuille de style.
 - Le corps d'EMAIL du bilan (`debriefHTML`) reste à part (styles en ligne : les clients mail
   ignorent `<style>`).
