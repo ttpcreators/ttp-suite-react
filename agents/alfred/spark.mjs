@@ -169,9 +169,37 @@ function lireConfig() {
 
 export const boitesDuMac = () => listeBoites(lireConfig().ALFRED_SPARK_BOITES);
 
+/** Spark Desktop est fermé ou ne répond pas (et pas un refus ni une mauvaise commande). */
+export const sparkFerme = (texte) => /not running|isn't running|(could ?n[o']t|cannot|can't|unable to|failed to) (connect|reach)|connection (refused|failed|closed)|ECONNREFUSED|ENOENT.*sock|no such file.*sock|launch spark|open spark/i.test(String(texte ?? ""));
+
+const appel = (args) => promisify(execFile)("spark", args, { maxBuffer: 32 << 20, timeout: 90_000 });
+
+/** Lance la commande ; Spark fermé, il est ouvert en arrière-plan et la commande repart (30 décembre 2026 :
+ * Alfred demandait à Marc d'ouvrir Spark). Une commande jamais arrivée à Spark se relance sans doublon. */
+export async function avecSpark(lancer, ouvrir, pause = 4_000, tourne = async () => true) {
+  try {
+    return await lancer();
+  } catch (e) {
+    // Le programme n'est pas lancé : la commande n'a rien pu faire, quel que soit le message d'erreur.
+    if (!sparkFerme(`${e.stdout ?? ""} ${e.stderr ?? ""} ${e.message}`) && (await tourne())) throw e;
+    await ouvrir();
+    for (let i = 0; ; i++) {
+      await new Promise((r) => setTimeout(r, pause));
+      try {
+        return await lancer();
+      } catch (e2) {
+        if (i >= 5) throw e2;
+        if (!sparkFerme(`${e2.stdout ?? ""} ${e2.stderr ?? ""} ${e2.message}`) && i >= 1 && (await tourne())) throw e2;
+      }
+    }
+  }
+}
+
+const sparkTourne = () => promisify(execFile)("pgrep", ["-f", "Spark Desktop.app/Contents/MacOS/"]).then(() => true, () => false);
+
 async function spark(args, { json = false } = {}) {
   try {
-    const { stdout } = await promisify(execFile)("spark", args, { maxBuffer: 32 << 20 });
+    const { stdout } = await avecSpark(() => appel(args), () => promisify(execFile)("open", ["-g", "-a", "Spark Desktop"]).catch(() => null), 4_000, sparkTourne);
     return json ? JSON.parse(stdout) : stdout;
   } catch (e) {
     const detail = /"message"\s*:\s*"([^"]+)"/.exec(String(e.stdout ?? ""))?.[1] ?? String(e.stderr || e.message).trim().split("\n")[0];

@@ -120,9 +120,9 @@ export function ClocheCreateur({ items, variant, onReglages }: { items: NotifCre
           ) : (
             // À jour : l'anneau se referme, comme dans les messages.
             <div className="flex items-center gap-4 rounded-[24px] bg-surface p-4">
-              <span className="rond-noir grid h-14 w-14 shrink-0 place-items-center rounded-full">
+              <span className="rond-message grid h-14 w-14 shrink-0 place-items-center rounded-full">
                 <AnneauLueur ton="ok" etat="ferme" taille={36}>
-                  <Check className="h-4 w-4 text-white" />
+                  <Check className="h-4 w-4" />
                 </AnneauLueur>
               </span>
               <span className="min-w-0">

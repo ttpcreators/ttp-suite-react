@@ -99,13 +99,13 @@ export function UndoSendBar() {
           <div key={p.id} role="status" className={PASTILLE_MESSAGE}>
             {/* L'anneau se vide jusqu'au départ du mail ; la durée est celle qui restait à son arrivée. */}
             <AnneauLueur ton="encours" etat="compte" duree={dureeDe(p)}>
-              <span className="text-[13px] font-semibold tabular-nums leading-none text-white">{left}</span>
+              <span className="text-[13px] font-semibold tabular-nums leading-none">{left}</span>
             </AnneauLueur>
             <span className="min-w-0 flex-1 truncate text-[15px] leading-snug">{p.label}</span>
             <button
               type="button"
               onClick={() => flushSend(p.id)}
-              className="relative h-9 shrink-0 rounded-full px-2 text-[15px] font-medium text-white/70 transition-colors after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] hover:text-white"
+              className="relative h-9 shrink-0 rounded-full px-2 text-[15px] font-medium text-muted-foreground transition-colors after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] hover:text-foreground"
             >
               Envoyer
             </button>

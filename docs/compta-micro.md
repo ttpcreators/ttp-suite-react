@@ -137,6 +137,12 @@ Depuis le lot 2 (16 décembre 2026), `src/lib/factureMentions.ts` écrit et cont
 une seule fois. « Corriger » fait l'avoir, puis ouvre une nouvelle facture qui cite celle qu'elle
 remplace. La commission, jamais imprimée, reste modifiable.
 
+**Numéro faux** : « Changer le numéro » (menu d'une facture, d'un devis ou d'un contrat, fondateurs pour
+les factures). Jamais un numéro déjà pris, ni une facture qui a un avoir. L'ancien numéro reste noté
+(`factures_figees.anciens`), le PDF est refait et l'ancien fichier reste rangé. La fenêtre dit les numéros
+qui manqueront dans la suite : il faut pouvoir l'expliquer au comptable. Une facture déjà reçue par le
+client se corrige normalement par « Corriger ».
+
 **Acompte** : l'acompte d'un devis est une « Facture d'acompte » ; la facture finale le retire, avec
 son numéro et sa date.
 

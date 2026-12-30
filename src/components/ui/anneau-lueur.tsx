@@ -9,8 +9,8 @@ import { cn } from "@/lib/utils";
  *   un nombre  il se remplit : la part faite, de 0 à 1 ;
  *   « tourne » on attend.
  * Sa couleur dit le résultat, comme les statuts : vert fait, rouge erreur, couleur principale en
- * cours, gris rien de spécial. La lumière ne se voit que sur du sombre : sur une carte claire,
- * c'est le même anneau, sans halo (voir `.anneau-lueur` dans index.css).
+ * cours, gris rien de spécial. Autour de lui, un halo : fort sur du sombre, léger dans la pastille
+ * blanche des messages, absent sur une carte claire (voir `.anneau-lueur` dans index.css).
  */
 export type TonAnneau = "ok" | "erreur" | "encours" | "calme";
 

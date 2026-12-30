@@ -7,15 +7,16 @@
 //     (en attente, payée, en retard), par la base, sous verrou
 //     (supabase/sql/2026-12-01-factures-numero-a-lemission.sql, déclencheur
 //     invoices_numero_emission) ; le 1er janvier, la suite repart à AAAA-001 ;
-//   - une facture émise garde son numéro pour toujours, ne redevient jamais un brouillon
-//     et ne se supprime pas (elle s'annule).
+//   - une facture émise garde son numéro, ne redevient jamais un brouillon et ne se supprime
+//     pas (elle s'annule). Un numéro faux se corrige à la main, par un fondateur, dans l'app
+//     (« Changer le numéro » : src/lib/changerNumero.ts, fonction SQL facture_changer_numero).
 // Tant que le SQL n'est pas appliqué, l'app et Alfred donnent eux-mêmes le numéro à
 // l'émission avec prochainNumeroFacture (même calcul que la base).
 // Partagée par l'app (Facturation, factureStatutDb) et Alfred (ttp-mcp/admin.ts).
 // Testée par factureNumero.test.ts. Les devis ont leur propre suite (« D-AAAA-NNN »).
 // ============================================================================
 
-/** Statuts d'une facture émise : elle porte un numéro définitif. */
+/** Statuts d'une facture émise : elle porte un numéro. */
 export const STATUTS_EMIS = ["attente", "payee", "retard"] as const;
 
 /** Statut d'une facture émise (en attente, payée, en retard). */

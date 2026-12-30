@@ -35,6 +35,7 @@ import {
   BadgeCheck,
   Copy,
   Lock,
+  Hash,
   Search,
 } from "@/components/icons";
 import { StatsBento } from "@/components/ui/stats-bento";
@@ -47,6 +48,7 @@ import { parseAmount, formatEuro, useAppState, saveAppStateKeyIf, updateAppState
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { brandInitials } from "@/lib/mailAvatar";
 import { actionDrive } from "@/components/voir-drive";
+import { ChangerNumero } from "@/components/changer-numero";
 import { useDrive } from "@/lib/driveDb";
 import type { AnimatedBadgeStatus } from "@/components/ui/be-ui-animated-badge";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
@@ -70,7 +72,8 @@ import { CURRENCIES, eurRateOf, invoiceHT, invoiceTotals, totalsOf, type LineIte
 import { parisDay, readSettings } from "@/lib/compta";
 import { printHtml } from "@/lib/printPdf";
 import { partyBrand } from "@/lib/brandRecord";
-import { changerStatutFacture, lireFacture } from "@/lib/factureStatutDb";
+import { changerNumeroFacture, changerStatutFacture, lireFacture } from "@/lib/factureStatutDb";
+import { cite } from "@/lib/changerNumero";
 import { estFigee, figerFacture, lirePdf, loadFigees, rangerPdf } from "@/lib/factureFigeeDb";
 import { detailsDepuis, docAvoir, docFigee, htmlAvoir, htmlFigee, type DocEmis, type FactureFigee } from "@/lib/factureFigee";
 import { FactureSuivi } from "@/components/facture-suivi";
@@ -188,7 +191,7 @@ const STATUS_OPTIONS: { value: InvoiceStatus; label: string }[] = [
 const STATUS_DOT: Record<InvoiceStatus, string> = { brouillon: "bg-faint/40", attente: "bg-pill-wait", payee: "bg-ok", retard: "bg-late", annulee: "bg-faint/40" };
 const QUOTE_DOT: Record<"brouillon" | "envoye" | "accepte" | "refuse" | "expire", string> = { brouillon: "bg-faint/40", envoye: "bg-wait", accepte: "bg-ok", refuse: "bg-danger", expire: "bg-faint" };
 
-/** Statuts proposés : une facture émise ne redevient jamais un brouillon (numéro définitif). */
+/** Statuts proposés : une facture émise ne redevient jamais un brouillon. */
 function statusOptionsFor(row: { status: string; ref: string } | null | undefined) {
   return row && dejaEmise(row) ? STATUS_OPTIONS.filter((o) => o.value !== "brouillon") : STATUS_OPTIONS;
 }
@@ -223,9 +226,10 @@ function qtyNum(s: unknown): number {
 }
 /*
  * Numéro de facture : un brouillon n'en a pas. Le numéro suivant de l'année est donné à
- * l'émission (en attente, payée, en retard) par la base, sous verrou, et ne change plus
+ * l'émission (en attente, payée, en retard) par la base, sous verrou
  * (supabase/sql/2026-12-01-factures-numero-a-lemission.sql ; règles :
- * supabase/functions/_shared/factureNumero.ts). Ici, il est seulement relu.
+ * supabase/functions/_shared/factureNumero.ts). Ici, il est seulement relu ; un numéro faux se
+ * corrige par « Changer le numéro » (changerNumero.ts).
  */
 /** À l'écran : « 922 € » quand le montant est rond, « 184,40 € » sinon. Les documents
  *  (HTML, PDF, mail) et le montant enregistré gardent euro2 (toujours deux décimales). */
@@ -563,6 +567,8 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   /** `corriger` : l'avoir est suivi d'une nouvelle facture en brouillon, déjà remplie. */
   const [avoirPour, setAvoirPour] = useState<{ row: Row; motif: string; corriger?: boolean } | null>(null);
   const [avoirEnCours, setAvoirEnCours] = useState(false);
+  /** « Changer le numéro » : la facture ou le devis dont on corrige le numéro. */
+  const [numeroPour, setNumeroPour] = useState<{ row: Row } | { quote: Quote } | null>(null);
   // « Émettre » un brouillon échu : nouvelle échéance proposée (modifiable), puis confirmation.
   const [reemission, setReemission] = useState<{ row: Row; due: string; envoyer?: boolean } | null>(null);
   const [emitting, setEmitting] = useState(false);
@@ -1132,7 +1138,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
     const m = manque(d, d.creator || null);
     return askConfirm({
       title: "Émettre la facture",
-      message: `${partyDe(d)} · ${ttcDe(d)}. Elle reçoit son numéro et ne change plus. Pour la corriger ensuite, il faudra un avoir.${m.length ? ` Il manque : ${m.join(", ")}.` : ""}`,
+      message: `${partyDe(d)} · ${ttcDe(d)}. Elle reçoit son numéro, et son contenu ne change plus. Pour la corriger ensuite, il faudra un avoir.${m.length ? ` Il manque : ${m.join(", ")}.` : ""}`,
       confirmLabel: envoyer ? "Émettre et envoyer" : "Émettre",
     });
   }
@@ -1152,7 +1158,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       if (emettre && !(await confirmerEmission(d))) return;
       // Facture émise avant le verrou, encore modifiable : l'enregistrer la bloque.
       const emise = d.doc !== "devis" && !!figees && dejaEmise(invoices.find((x) => x.id === d.id) ?? {});
-      if (emise && !(await askConfirm({ title: "Enregistrer la facture", message: "Elle est déjà émise. Une fois enregistrée, elle ne change plus. Pour la corriger ensuite, il faudra un avoir.", confirmLabel: "Enregistrer" }))) return;
+      if (emise && !(await askConfirm({ title: "Enregistrer la facture", message: "Elle est déjà émise. Une fois enregistrée, son contenu ne change plus. Pour la corriger ensuite, il faudra un avoir.", confirmLabel: "Enregistrer" }))) return;
       setSaving(true);
       await (d.doc === "devis" ? doSaveQuote(d) : doSaveDraft(d));
     } catch {
@@ -1421,6 +1427,55 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
     void openDocMail({ kind: "facture", acompte: !!d.acompteDevis, id: r.id, ref: r.ref, html: buildHTML(r, d, g), emis: g && docFigee(g), docEmail: d.clientEmail, names: brandNames(partyBrand(r.party), d.clientName), amount: ttcDe(d), date: frDate(d.dueDate) });
   }
 
+  /** Les factures qui citent ce numéro dans leurs lignes ou leurs notes : elles ne se corrigent pas seules. */
+  const citantes = (ref: string, sauf?: string): string[] =>
+    invoices
+      .filter((x) => {
+        const d = x.id === sauf ? null : (figees?.[x.id]?.contenu.details ?? details[x.id]);
+        return !!d && cite([d.notes, ...(d.items ?? []).map((i) => i.label)].join("\n"), ref);
+      })
+      .map((x) => (numeroDe(x.ref) ? `La facture ${x.ref} cite l'ancien numéro : elle ne change pas toute seule.` : "Une facture en brouillon cite l'ancien numéro : corrige-la aussi."));
+
+  /** Numéro d'une facture corrigé. Émise et copiée : son PDF est refait. Son mail déjà préparé aussi. */
+  async function changerNumero(r: Row, ref: string): Promise<boolean> {
+    const w = await changerNumeroFacture(r.id, r.ref, ref);
+    if ("erreur" in w) {
+      toast(w.erreur, { variant: "warning" });
+      return false;
+    }
+    setRows((list) => list?.map((x) => (x.id === r.id ? { ...x, ref: w.ref } : x)) ?? list);
+    toast(`Facture ${r.ref} : son numéro est maintenant ${w.ref} ✓`);
+    const copies = figees ? await loadFigees() : null;
+    const g = copies?.[r.id];
+    if (copies) setFigees(copies);
+    if (g && !g.pdf_path) void rangerPdf(docFigee(g)).then((pdf_path) => pdf_path && setFigees((m) => ({ ...m, [r.id]: { ...g, pdf_path } })));
+    if (docMail?.key === docMailKey("facture", r.id)) openInvoiceMail({ ...r, ref: w.ref }, detailsFor(r), g);
+    return true;
+  }
+
+  /** Numéro d'un devis corrigé, sur sa version relue à l'instant. */
+  async function changerNumeroDevis(q: Quote, ref: string): Promise<boolean> {
+    const rate = (m: string) => {
+      toast(m, { variant: "warning" });
+      return false;
+    };
+    try {
+      invalidateAppState();
+      const lus = ((await getAppState())["quotes"] as Quote[] | undefined) ?? [];
+      const lu = lus.find((x) => x.id === q.id);
+      if (!lu || lu.ref !== q.ref) return rate("Ce devis a changé sur un autre appareil : recharge la page");
+      if (lus.some((x) => x.id !== q.id && x.ref === ref)) return rate(`Le ${ref} est déjà pris par un autre devis`);
+      const next = { ...lu, ref };
+      if (!(await listAppStateKey("quotes", [next]))) return rate("Numéro non enregistré, réessaie");
+      setQuotes((list) => list.map((x) => (x.id === q.id ? next : x)));
+      toast(`Devis ${q.ref} : son numéro est maintenant ${ref} ✓`);
+      if (docMail?.key === docMailKey("devis", q.id)) sendQuote(next);
+      return true;
+    } catch {
+      return rate("Numéro non enregistré, réessaie");
+    }
+  }
+
   function openIssuer() {
     issuerBase.current = cachedAppStateValue("invoiceIssuer");
     setIssuerDraft(issuer);
@@ -1682,7 +1737,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                 <Field label={`N° de ${docWord}`}>
                   <div
                     className="flex h-[42px] items-center gap-2 rounded-lg border border-border bg-muted px-3 text-sm tabular-nums text-foreground"
-                    title={isQuote || draft.ref ? undefined : "À l'émission, la facture prend le numéro qui suit la dernière et la date du jour. Ils ne changent plus ensuite."}
+                    title={isQuote || draft.ref ? undefined : "À l'émission, la facture prend le numéro qui suit la dernière et la date du jour."}
                   >
                     <span className="truncate">{isQuote ? draft.ref : draft.ref || "Numéro et date à l'émission"}</span>
                   </div>
@@ -2044,6 +2099,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
               const items: ActionItem[] = [
                 ...(proposeCollab ? [{ key: "collab", label: "Créer la collab", icon: Handshake, onClick: () => collabFromQuote(q) }] : []),
                 { key: "edit", label: "Modifier", icon: Pencil, onClick: () => void openEditQuote(q) },
+                { key: "numero", label: "Changer le numéro", icon: Hash, onClick: () => setNumeroPour({ quote: q }) },
                 { key: "preview", label: "Aperçu", icon: Eye, onClick: () => setPreview({ html: quoteHTML(q), ref: q.ref }) },
                 { key: "send", label: "Envoyer au client", icon: Send, onClick: () => sendQuote(q) },
                 ...(st === "envoye" ? [{ key: "relance", label: "Relancer la marque", icon: Send, onClick: () => relanceQuote(q, aRelancer.find((x) => x.id === q.id)?.relance ?? "J+5") }] : []),
@@ -2151,6 +2207,8 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       r.status === "brouillon" ? { key: "emit", label: "Émettre", icon: BadgeCheck, onClick: () => void emettrePuisVoir(r) } : null,
       !figee ? { key: "edit", label: "Modifier", icon: Pencil, onClick: () => void openEdit(r) } : null,
       figee && avoirPossible(r, !!avoir) && r.status !== "annulee" ? { key: "fix", label: "Corriger", icon: Pencil, onClick: () => setAvoirPour({ row: r, motif: MOTIF_CORRECTION, corriger: true }) } : null,
+      // L'avoir cite le numéro de sa facture : après lui, il ne bouge plus.
+      r.ref && !avoir ? { key: "numero", label: "Changer le numéro", icon: Hash, onClick: () => setNumeroPour({ row: r }) } : null,
       { key: "preview", label: "Aperçu", icon: Eye, onClick: () => setPreview({ html: buildHTML(r), ref: r.ref, emis: emisDe(r) }) },
       r.status !== "annulee" ? { key: "send", label: "Envoyer au client", icon: Send, onClick: () => void sendInvoice(r) } : null,
       { key: "download", label: "Enregistrer en PDF", icon: Download, onClick: () => void enregistrerPdf(buildHTML(r), emisDe(r)) },
@@ -2372,7 +2430,8 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
           <span className="inline-flex items-center gap-1.5">
             <Lock className="h-3.5 w-3.5" /> Émise le {uiDate(g.contenu.details.issueDate)}
             <HelpTip title="Facture émise">
-              <p>Elle ne change plus, et son PDF est gardé.</p>
+              <p>Son contenu ne change plus, et son PDF est gardé.</p>
+              {!!g.anciens?.length && <p>Numéro changé, avant : {g.anciens.map((a) => a.ref).join(", ")}.</p>}
               {r.status === "payee" ? (
                 <p>Pour la corriger, repasse-la d'abord « En attente ».</p>
               ) : (
@@ -2477,12 +2536,43 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
             <TextField label="Nouvelle échéance" type="date" value={due} onChange={(v) => setReemission({ ...reemission, due: v })} />
             {bad && <p className="mt-1.5 text-[12px] text-muted-foreground">{bad}</p>}
             <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">
-              La facture reçoit son numéro et la date d'aujourd'hui, et ne change plus. Pour la corriger ensuite, il faudra un avoir.
+              La facture reçoit son numéro et la date d'aujourd'hui, et son contenu ne change plus. Pour la corriger ensuite, il faudra un avoir.
             </p>
             {m.length > 0 && <p className="mt-2 text-[12px] leading-relaxed text-wait">Il manque : {m.join(", ")}.</p>}
           </Modal>
         );
       })()}
+
+      {/* ── Numéro faux : le corriger ── */}
+      {numeroPour && "row" in numeroPour && (
+        <ChangerNumero
+          quoi="facture"
+          nom={numeroPour.row.party}
+          actuel={numeroPour.row.ref}
+          autres={invoices.filter((x) => x.id !== numeroPour.row.id && numeroDe(x.ref)).map((x) => ({ ref: x.ref, nom: x.party }))}
+          notes={[...citantes(numeroPour.row.ref, numeroPour.row.id), ...(dejaEmise(numeroPour.row) ? ["Déjà envoyée au client ? Renvoie-la-lui avec son nouveau numéro."] : [])]}
+          aide={
+            <>
+              <p>Pour une erreur vue à temps : seul le numéro change, et le PDF est refait.</p>
+              <p>Si le client a déjà la facture, la règle est de l'annuler par un avoir et d'en refaire une. C'est ce que fait « Corriger ».</p>
+            </>
+          }
+          onChanger={(ref) => changerNumero(numeroPour.row, ref)}
+          onClose={() => setNumeroPour(null)}
+        />
+      )}
+      {numeroPour && "quote" in numeroPour && (
+        <ChangerNumero
+          quoi="devis"
+          tete="D-"
+          nom={numeroPour.quote.creator ? `${numeroPour.quote.brand} × ${firstName(numeroPour.quote.creator)}` : numeroPour.quote.brand}
+          actuel={numeroPour.quote.ref}
+          autres={quotes.filter((x) => x.id !== numeroPour.quote.id).map((x) => ({ ref: x.ref, nom: x.brand }))}
+          notes={[...citantes(numeroPour.quote.ref), ...(numeroPour.quote.status !== "brouillon" ? ["Déjà envoyé au client ? Renvoie-le-lui avec son nouveau numéro."] : [])]}
+          onChanger={(ref) => changerNumeroDevis(numeroPour.quote, ref)}
+          onClose={() => setNumeroPour(null)}
+        />
+      )}
 
       {/* ── Annuler une facture émise : un avoir ── */}
       {avoirPour && (

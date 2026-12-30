@@ -14,7 +14,7 @@ import { estStatutEmis, numeroDe, passeEmise, prochainNumeroFacture, retourBroui
  *   3. la facture passe payée et donne un reversement : « ton versement arrive » au créateur ;
  *   4. la facture passe payée : sa collab avance à « Paiement marque reçu » (jamais bloquant,
  *      les textes de l'avance arrivent ensuite par `onMessage`).
- * Une facture émise garde toujours son numéro et ses lignes : seul le statut change.
+ * Ce changement ne touche jamais au numéro ni aux lignes d'une facture émise.
  * Renvoie false (rien n'a changé) ou le numéro de la facture après le changement.
  */
 export async function changerStatutFacture(
@@ -61,6 +61,24 @@ export async function numeroApresEmission(id: string): Promise<string | null> {
     if (relu && numeroDe(relu.ref)) return numeroDe(relu.ref);
   }
   return null;
+}
+
+/**
+ * Corrige le numéro d'une facture (« Changer le numéro »). La base vérifie qu'il est libre et garde
+ * l'ancien (facture_changer_numero, supabase/sql/2026-12-30-factures-figees.sql) ; avant ce SQL, l'app
+ * écrit elle-même, seulement si la facture porte encore `avant` (le numéro unique en base empêche un doublon).
+ */
+export async function changerNumeroFacture(id: string, avant: string, nouveau: string): Promise<{ ref: string } | { erreur: string }> {
+  try {
+    const { data, error } = await supabase.rpc("facture_changer_numero", { p_invoice: id, p_ref: nouveau });
+    if (!error) return { ref: numeroDe(data) || nouveau };
+    if (error.code !== "PGRST202") return { erreur: error.message || "Numéro non enregistré, réessaie" };
+    const { data: lignes, error: refus } = await supabase.from("invoices").update({ ref: nouveau }).eq("id", id).eq("ref", avant).select("ref");
+    if (refus) return { erreur: refus.code === "23505" ? `Le ${nouveau} est déjà pris par une autre facture` : "Numéro non enregistré, réessaie" };
+    return lignes?.length ? { ref: nouveau } : { erreur: "Cette facture a changé sur un autre appareil : recharge la page" };
+  } catch {
+    return { erreur: "Numéro non enregistré, réessaie" };
+  }
 }
 
 export type FactureLue = { id: string; ref: string; party: string | null; creator: string | null; status: string; collab_id: string | null };

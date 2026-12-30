@@ -2,7 +2,8 @@ import { dbTrash } from "./trash";
 import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import { getAppState, invalidateAppState, listAppStateKey, updateAppStateKey } from "@/lib/appState";
-import { aRanger, aRefaire, aSignatureAuto, memeContrat, numeroSuivant, refDe, teteRef, type DocSigne, type Rangement, type Suivi } from "@/lib/contratCircuit";
+import { decouper, renumeroterContrat } from "@/lib/changerNumero";
+import { aRanger, aRefaire, aSignatureAuto, dejaParti, memeContrat, numeroSuivant, refDe, teteRef, type DocSigne, type Rangement, type Suivi } from "@/lib/contratCircuit";
 import { findBrandContact, historyOverflow, type BrandContact, type ContractRow, type HistKey } from "@/lib/contractRegistry";
 import { memeValeur } from "@/lib/ecritureConditionnelle";
 import type { SourcesCoords } from "@/lib/partiesContrat";
@@ -46,6 +47,37 @@ export async function reserverRef(tete: string, refs: readonly string[]): Promis
     return { ...c, [tete]: n };
   });
   return r.etat === "ok" ? refDe(tete, n) : null;
+}
+
+/**
+ * Corrige le numéro d'un contrat de marque, UGC ou d'apporteur (« Changer le numéro »), sur la fiche et dans
+ * le document. Déjà signé par l'agence ou envoyé : il est à signer de nouveau, comme un contrat modifié.
+ * Signé par tous : on n'y touche plus. Le compteur suit, pour que ce numéro ne soit jamais redonné.
+ */
+export async function changerNumeroContrat(id: string, avant: string, nouveau: string): Promise<{ change: Record<string, unknown> } | { erreur: string }> {
+  const KEY: HistKey = "brandContractHistory";
+  const RATE = { erreur: "Numéro non enregistré, réessaie" };
+  try {
+    invalidateAppState();
+    const lue = (await getAppState())[KEY];
+    const liste = (Array.isArray(lue) ? lue : []) as Entry[];
+    const cur = liste.find((h) => h?.id === id);
+    if (!cur || String(cur.ref ?? "").trim() !== avant.trim()) return { erreur: "Ce contrat a changé sur un autre appareil : recharge la page" };
+    if (cur.status === "signed") return { erreur: "Contrat signé par tous : son numéro ne change plus" };
+    if (liste.some((h) => h?.id !== id && String(h?.ref ?? "").trim() === nouveau)) return { erreur: `Le ${nouveau} est déjà pris par un autre contrat` };
+    const change = { ref: nouveau, html: renumeroterContrat(String(cur.html ?? ""), avant.trim(), nouveau), ...(dejaParti(cur) ? aRefaire : {}) };
+    const d = decouper(nouveau);
+    if (d) {
+      const tete = `${d.tete}${d.annee}-`;
+      // Dernier numéro donné : le plus grand de la série, l'ancien compris.
+      const dernier = (c: Record<string, unknown>) => Math.max(numeroSuivant(tete, [...liste.map((h) => String(h?.ref ?? "")), nouveau], c[tete]) - 1, 0);
+      const r = await updateAppStateKey<Record<string, unknown>>(REFS_KEY, (c) => ({ ...lireCompteurs(c), [tete]: dernier(lireCompteurs(c)) }));
+      if (r.etat !== "ok") return RATE;
+    }
+    return (await listAppStateKey(KEY, [{ ...cur, ...change, id }])) ? { change } : RATE;
+  } catch {
+    return RATE;
+  }
 }
 
 /** Ce que ranger ferait de ce formulaire : rien, remplacer le contrat qu'il modifie, ou en faire un nouveau. */

@@ -112,9 +112,15 @@ export function occupeDepuisEvenements(items: readonly EvenementAgenda[] | null 
   }
   return out;
 }
+/** Un rendez-vous par heure au plus (demande de Gianni, 30 décembre 2026) : minutes entre deux débuts. */
+export const ECART_MIN = 60;
 export type Creneau = { jour: string; heure: string; debut: number };
 
-/** Créneaux libres de `now + délai` à l'horizon, dans les plages, hors rendez-vous déjà pris et jours fériés. */
+/**
+ * Créneaux libres de `now + délai` à l'horizon, dans les plages, hors rendez-vous déjà pris et jours
+ * fériés. Un par heure : ni deux créneaux, ni un créneau et un rendez-vous de l'agenda à moins de
+ * ECART_MIN minutes l'un de l'autre (de début à début).
+ */
 export function creneauxLibres(c: RdvConfig, now: Date, occupe: readonly Occupe[]): Creneau[] {
   const out: Creneau[] = [];
   const min = now.getTime() + c.delaiHeures * 3_600_000;
@@ -124,11 +130,11 @@ export function creneauxLibres(c: RdvConfig, now: Date, occupe: readonly Occupe[
     if (jourFerie(jour)) continue;
     const semaine = paris(new Date(instantParis(jour, "12:00"))).semaine;
     for (const p of c.plages.filter((x) => x.jour === semaine)) {
-      for (let m = minutes(p.debut); m + c.duree <= minutes(p.fin); m += c.duree) {
+      for (let m = minutes(p.debut); m + c.duree <= minutes(p.fin); m += Math.max(c.duree, ECART_MIN)) {
         const debut = instantParis(jour, hhmm(m));
         const fin = debut + c.duree * 60_000;
         if (debut < min) continue;
-        if (occupe.some((o) => o.debut < fin && o.fin > debut)) continue;
+        if (occupe.some((o) => (o.debut < fin && o.fin > debut) || Math.abs(o.debut - debut) < ECART_MIN * 60_000)) continue;
         out.push({ jour, heure: hhmm(m), debut });
       }
     }

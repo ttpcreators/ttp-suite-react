@@ -24,7 +24,7 @@
 //   node telegram.mjs deposer <etat/…>     dépose un fichier de l'iMac dans l'app, pour le joindre à un mail
 //   node telegram.mjs rapport-pdf <etat/…rapport.json>  fabrique le PDF d'un rapport de stats, à déposer ensuite
 //   node telegram.mjs document-pdf <etat/…document.json> [--envoyer 02]  fabrique le PDF d'un document de l'agence
-//   node telegram.mjs joindre <id> [ordre] copie une pièce jointe d'un mail (Spark) dans le dossier
+//   node telegram.mjs joindre <id ou etat/…> [ordre] copie une pièce jointe d'un mail (Spark) dans le dossier
 //                                          d'envoi du passage (ALFRED_ENVOI, sinon etat/envoi) :
 //                                          elle part à Marc avec le prochain envoi, sous son nom d'origine
 //
@@ -36,7 +36,7 @@
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { homedir, tmpdir } from "node:os";
-import { appendFileSync, closeSync, copyFileSync, createReadStream, createWriteStream, openSync, readSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, copyFileSync, createReadStream, createWriteStream, openSync, readSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -2030,6 +2030,17 @@ export function nomAffiche(nom) {
   return String(nom).replace(/^\d{1,3}-(?=.)/, "");
 }
 
+/** Un fichier de l'iMac à montrer à Marc : seulement etat/pieces, previews ou documents (liens suivis), et un type accepté. */
+export function fichierPourMarc(here, chemin) {
+  const src = resolve(here, String(chemin ?? ""));
+  if (!existsSync(src)) return { refus: `fichier introuvable : ${chemin}` };
+  const vrai = realpathSync(src);
+  const permis = ["pieces", "previews", "documents"].some((d) => existsSync(join(here, "etat", d)) && vrai.startsWith(realpathSync(join(here, "etat", d)) + sep));
+  if (!permis) return { refus: "seulement un fichier de etat/pieces/, etat/previews/ ou etat/documents/" };
+  const refus = refusPiece({ path: vrai, name: src.split(sep).pop(), size: statSync(vrai).size });
+  return refus ? { refus } : { fichier: vrai };
+}
+
 /** Vérifie une pièce jointe décrite par `spark attachment --json` : la raison du refus, ou null si elle peut partir. */
 export function refusPiece(info) {
   if (!info?.path || !info?.name) return "pièce jointe introuvable dans Spark";
@@ -2103,10 +2114,11 @@ export function fichierRecuIds(valeur) {
   return /^etat\/recu(-reponse)?-ids\.txt$/.test(String(valeur ?? "")) ? valeur : "etat/recu-ids.txt";
 }
 
-/** Les fichiers prêts à partir pendant une réponse rapide : ni cachés ni vides, pas modifiés depuis `calme` ms, dans l'ordre des noms. */
-export function fichiersPrets(entrees, maintenant, calme = 3000) {
+/** Les fichiers prêts à partir pendant une réponse rapide : ni cachés ni vides, pas modifiés depuis `calme` ms, dans l'ordre des noms.
+ * Un message (.txt) est écrit d'un coup : il part presque tout de suite (30 décembre 2026). Un document garde 3 secondes. */
+export function fichiersPrets(entrees, maintenant, calme = 3000, calmeTexte = Math.min(calme, 600)) {
   return entrees
-    .filter((e) => !e.name.startsWith(".") && e.size > 0 && maintenant - e.mtimeMs >= calme)
+    .filter((e) => !e.name.startsWith(".") && e.size > 0 && maintenant - e.mtimeMs >= (e.name.endsWith(".txt") ? calmeTexte : calme))
     .map((e) => e.name)
     .sort();
 }
@@ -2540,6 +2552,23 @@ export function passageDesNouvelles({ fichierEv, lu, lancer }) {
   };
 }
 
+/**
+ * La surveillance d'une réponse (30 décembre 2026 : Alfred bloqué plus d'un jour sans que personne le voie).
+ * Marc attend depuis `depuis` et n'a encore rien reçu : « patience » à 3 minutes (une fois), « relancer » à 20.
+ */
+export function surveillerReponse({ depuis, repondu, prevenu, maintenant = Date.now() }) {
+  if (!depuis || repondu) return null;
+  const min = (maintenant - depuis) / 60_000;
+  if (min >= 20) return "relancer";
+  return min >= 3 && !prevenu ? "patience" : null;
+}
+
+/** Des messages de Marc attendent dans la file sans reprise prévue (passage coupé, iMac redémarré). */
+export function messagesOublies(here) {
+  const f = join(here, "etat/file-recue.txt");
+  return existsSync(f) && !!readFileSync(f, "utf8").trim() && !existsSync(join(here, "etat/reprise.json"));
+}
+
 // ── L'alerte LinkedIn (demande de Marc, 15 décembre 2026) ───────────────────
 // Quand LinkedIn prévient par mail d'un nouveau message, Marc reçoit une alerte avec un bouton. Le
 // programme l'envoie seul : Claude n'est pas réveillé et LinkedIn n'est jamais ouvert avant le toucher.
@@ -2818,7 +2847,20 @@ async function main() {
   // Pièce jointe d'un mail (Spark) : copiée dans etat/envoi, elle part avec le prochain envoi à Marc.
   // Pas besoin du bot ici : rien ne part tant que le dossier n'est pas envoyé.
   if (mode === "joindre") {
-    if (!/^\d+$/.test(arg ?? "")) throw new Error("Usage : node telegram.mjs joindre <id de la pièce jointe dans Spark> [ordre]");
+    // Un fichier déjà sur l'iMac (pièce d'un mail ou de WhatsApp, capture, preview) : « mets-moi la
+    // capture ici » (30 décembre 2026). Seulement les dossiers de fichiers reçus ou fabriqués.
+    if (/^(\.\/)?etat\//.test(arg ?? "") || String(arg ?? "").startsWith(join(here, "etat") + sep)) {
+      const { fichier, refus } = fichierPourMarc(here, arg);
+      if (refus) throw new Error(refus);
+      const envoi = dossierEnvoi(process.env.ALFRED_ENVOI);
+      mkdirSync(join(here, envoi), { recursive: true });
+      // Sans la date ajoutée par nomPieceMail : Marc voit le nom d'origine.
+      const nom = nomPieceJointe(fichier.split(sep).pop().replace(/^\d{8}-\d{6}-/, ""), process.argv[4]);
+      copyFileSync(fichier, join(here, envoi, nom));
+      console.log(`Prêt : ${envoi}/${nom}. Il part à Marc avec ton message.`);
+      return;
+    }
+    if (!/^\d+$/.test(arg ?? "")) throw new Error("Usage : node telegram.mjs joindre <id de la pièce jointe dans Spark, ou etat/pieces/…> [ordre]");
     // Seulement une pièce jointe d'une boîte de TTP Creators (spark.mjs refuse les autres boîtes).
     let info;
     try {
@@ -2932,7 +2974,7 @@ async function main() {
     const nom = reste.join(" ").trim();
     if (!boite || !fil || !nom) return console.log('Usage : node telegram.mjs piece-mail <boîte> <id du fil> "<nom du fichier>" (boîte, fil et noms des pièces : rechercher_mails puis lire_mail).');
     const r = await pont(env, { action: "piece_mail", boite, fil, nom }, { attente: 90_000, erreurs: true });
-    if (!r?.contenu) return console.log(`Pièce jointe pas récupérée : ${r?.error ?? "réponse vide"}. Vérifie le nom exact avec lire_mail ; sinon, dis à Marc de te la transférer sur Telegram.`);
+    if (!r?.contenu) return console.log(`Pièce jointe pas récupérée : ${r?.error ?? "réponse vide"}. N'abandonne pas : reprends un des noms donnés ici, ou relis le fil avec lire_mail (bonne boîte, bon fil) ; puis Spark (node spark.mjs search … --filter "has:attachment", thread, attachment). Marc n'est dérangé qu'après ces essais.`);
     const dir = join(here, "etat", "pieces");
     mkdirSync(dir, { recursive: true });
     const dest = join(dir, nomPieceMail(r.nom));
@@ -2941,7 +2983,7 @@ async function main() {
     const quoi = /^video\//.test(r.type) || VIDEO_EXT.test(r.nom)
       ? `C'est une vidéo : node telegram.mjs preparer "${rel}" te donne ses images et sa transcription.`
       : /pdf|image\//.test(r.type) ? "Lis la avec Read (un PDF de plus de 10 pages : par tranches de 20 avec pages)." : "Lis la avec Read ; un document Word ou Excel illisible : demande le PDF.";
-    console.log(`Pièce jointe prête : ${rel} (${Math.ceil(statSync(dest).size / 1024)} Ko). ${quoi}`);
+    console.log(`Pièce jointe prête : ${rel} (${Math.ceil(statSync(dest).size / 1024)} Ko). ${quoi} Marc veut la voir : node telegram.mjs joindre "${rel}" 02 (elle part avec ton message).`);
     return;
   }
 
@@ -3540,9 +3582,11 @@ async function main() {
     // Le pouls (demande de Marc, 17 novembre 2026) : chaque minute, l'iMac dit à l'app qu'il est
     // là, et reçoit les nouvelles de l'app et les demandes écrites dans « Demander à Alfred ».
     let dernierPouls = 0;
+    let enfant = null;
     const lancer = (args) =>
       new Promise((resolve) => {
         const p = spawn("/bin/zsh", [join(here, "alfred.sh"), ...args], { stdio: "ignore" });
+        if (args[0] === "--reponse") enfant = p;
         p.on("exit", (c) => resolve(c));
         p.on("error", () => resolve(1));
       });
@@ -3588,6 +3632,8 @@ async function main() {
     // bombarde de questions ») : rangés tout de suite (👀 dans la seconde), et la réponse suivante
     // part dès que la précédente est finie.
     let report = [];
+    let repriseOubliesLe = 0;
+    let relances = 0;
     for (;;) {
       let n = 0;
       let recus = [];
@@ -3624,7 +3670,10 @@ async function main() {
       // Une réponse remise à plus tard (limite de l'abonnement Claude, Claude surchargé) : relancée
       // toute seule à l'heure prévue, tant que des messages de Marc attendent (passage.mjs).
       const reprise = n ? null : repriseDue(here);
-      if (!n && !reprise) {
+      // Un message resté dans la file après une coupure : repris tout seul, sans attendre l'heure pile.
+      const oublies = !n && !reprise && Date.now() - repriseOubliesLe > 60_000 && messagesOublies(here);
+      if (oublies) repriseOubliesLe = Date.now();
+      if (!n && !reprise && !oublies) {
         // Seulement des nouvelles de l'app : un passage court et silencieux (rien à dire, rien n'arrive à
         // Marc), à côté de l'écoute.
         nouvelles();
@@ -3638,6 +3687,10 @@ async function main() {
       const coeur = setInterval(vivant, 60_000);
       // Pendant que Claude répond, l'écoute continue : les nouveaux messages sont rangés pour le passage suivant.
       const passage = lancer(["--reponse", ...(reprise ? ["reprise"] : [])]);
+      const depuis = Date.now();
+      const marque = join(here, "etat/envoi-reponse/.deja-cite");
+      let prevenu = false;
+      let arrete = false;
       let fini = false;
       let code = 1;
       passage.then((c) => {
@@ -3653,7 +3706,29 @@ async function main() {
         } catch {
           await sleep(3_000);
         }
+        const etat = arrete ? null : surveillerReponse({ depuis, prevenu, repondu: existsSync(marque) && statSync(marque).mtimeMs >= depuis });
+        if (etat === "patience") {
+          prevenu = true;
+          await send(token, chatId, { text: "⏳ Ton message est bien reçu, je suis encore dessus.", md: false }, null, { silence: true }).catch(() => null);
+        } else if (etat === "relancer") {
+          // Rien en 20 minutes : ce passage est arrêté, alfred.sh remet le message en file, et il repart.
+          arrete = true;
+          relances++;
+          console.error(`${new Date().toISOString()} aucune réponse en 20 min : passage arrêté (${relances}).`);
+          const p = enfant;
+          p?.kill("SIGTERM");
+          setTimeout(() => p?.exitCode === null && p?.signalCode === null && p.kill("SIGKILL"), 15_000);
+        }
       }
+      if (!arrete) relances = 0;
+      else if (relances >= 2) {
+        // Deux fois de suite : on arrête d'insister, et Marc le sait.
+        relances = 0;
+        const file = join(here, "etat/file-recue.txt");
+        if (existsSync(file)) renameSync(file, join(here, "etat/file-abandonnee.txt"));
+        rmSync(join(here, "etat/file-recue-ids.txt"), { force: true });
+        await send(token, chatId, { text: "🔴 Je n'arrive pas à répondre à ton dernier message, même après un nouvel essai. Redis-le autrement, ou regarde l'iMac.", md: false }).catch(() => null);
+      } else repriseOubliesLe = 0;
       clearInterval(tick);
       clearInterval(coeur);
       // Les demandes de l'app reçoivent la réponse d'Alfred, visible aussi dans l'app.
@@ -3702,7 +3777,7 @@ async function main() {
       }
       // Claude a fini : ce qui reste (écrit dans les dernières secondes) part avec « dossier ».
       if (!encore) break;
-      await sleep(1000);
+      await sleep(300);
     }
     if (avId) await api(token, "deleteMessage", { chat_id: chatId, message_id: avId }).catch(() => {});
     rmSync(avancement, { force: true });

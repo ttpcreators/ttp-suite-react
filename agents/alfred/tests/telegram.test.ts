@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { audiosALaFin, choisirVoix, alleger, colorer, promptVocabulaire, libelleCourt, rangerBoutons, separerUrgences, sujetAuto, debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, lireMailLinkedin, trierLinkedin, alerteLinkedin, demandeLinkedin, enVacances, passerLinkedin, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, changerCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, gardePourLeSoir, marcAVraimentEcrit, soirEncoreAVenir, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
+import { fichierPourMarc, audiosALaFin, choisirVoix, alleger, colorer, promptVocabulaire, libelleCourt, rangerBoutons, separerUrgences, sujetAuto, debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, lireMailLinkedin, trierLinkedin, alerteLinkedin, demandeLinkedin, enVacances, passerLinkedin, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, changerCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, gardePourLeSoir, marcAVraimentEcrit, soirEncoreAVenir, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
 
 describe("Alfred : messages Telegram", () => {
   it("échappe le MarkdownV2 hors et dans un bloc de code", () => {
@@ -285,12 +285,12 @@ describe("Alfred : pièces jointes des mails", () => {
 });
 
 describe("Alfred : envoi au fil de l'eau", () => {
-  it("n'envoie que les fichiers finis depuis 3 secondes, dans l'ordre des noms", () => {
+  it("n'envoie que les fichiers finis, dans l'ordre des noms", () => {
     const t = 1_000_000;
     const entrees = [
       { name: "02-copier.txt", size: 120, mtimeMs: t - 3_500 },
       { name: "01-resume.txt", size: 40, mtimeMs: t - 9_000 },
-      { name: "03-mail.txt", size: 300, mtimeMs: t - 1_000 },
+      { name: "03-mail.txt", size: 300, mtimeMs: t - 200 },
       { name: "04-vide.txt", size: 0, mtimeMs: t - 9_000 },
       { name: ".deja-cite", size: 1, mtimeMs: t - 9_000 },
     ];
@@ -1427,5 +1427,19 @@ describe("📅 en tête de ce qui touche au calendrier (demande de Marc, 21 déc
       expect(texteDe(l), l).toMatch(c ? new RegExp(`^📅 ${c} `, "u") : /^📅 (?!🟠|🔴|🟢)/u);
     }
     for (const titre of ["**À l'agenda**", "**À l'agenda :**", "**À l'agenda** :"]) expect(texteDe(`${titre}\nErwann vendredi`), titre).not.toMatch(/🟢|🟠|🔴/u);
+  });
+});
+
+describe("Alfred : un fichier de l'iMac montré à Marc", () => {
+  it("prend une pièce reçue, refuse les réglages, la mémoire et un lien qui sort du dossier", () => {
+    const d = mkdtempSync(join(tmpdir(), "alfred-joindre-"));
+    mkdirSync(join(d, "etat/pieces"), { recursive: true });
+    writeFileSync(join(d, "etat/pieces/capture.png"), "x");
+    writeFileSync(join(d, "etat/memoire.md"), "x");
+    writeFileSync(join(d, "config.env"), "x");
+    symlinkSync(join(d, "config.env"), join(d, "etat/pieces/piege.png"));
+    expect(fichierPourMarc(d, "etat/pieces/capture.png").fichier).toMatch(/capture\.png$/);
+    for (const f of ["etat/memoire.md", "etat/pieces/../../config.env", "etat/pieces/piege.png", "etat/pieces/absent.png"]) expect(fichierPourMarc(d, f).refus).toBeTruthy();
+    rmSync(d, { recursive: true, force: true });
   });
 });

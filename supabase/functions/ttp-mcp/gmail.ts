@@ -19,6 +19,7 @@ import { reperesDuFil } from "../_shared/cciLecture.ts";
 import { isAutoReply } from "../_shared/mailKind.ts";
 import { estReponseAuto } from "../_shared/sequence.ts";
 import { construireRaw, nomPropre, type Piece } from "../_shared/piecesJointes.ts";
+import { placePiece } from "../_shared/nomPiece.ts";
 import { addressOf, findSendAs, fromHeader, refusSendAs, usableSendAs, type RawSendAs, type SendAs } from "../_shared/sendAs.ts";
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
@@ -178,22 +179,26 @@ export async function attachmentFromThread(sb: SupabaseClient, box: MailBox, thr
   const token = await tokenFor(sb, box, "read");
   const t = await gjson(token, `${GMAIL}/threads/${encodeURIComponent(threadId)}?format=full`);
   const msgs = [...((t.messages as Msg[] | undefined) ?? [])].reverse();
-  const voulu = nom.trim().toLowerCase();
+  const pieces: { m: Msg; p: Part }[] = [];
   for (const m of msgs) {
-    const parts: Part[] = [];
     const walk = (p?: Part) => {
       if (!p) return;
-      if (p.filename && p.body?.attachmentId) parts.push(p);
+      if (p.filename && p.body?.attachmentId) pieces.push({ m, p });
       for (const c of p.parts ?? []) walk(c);
     };
     walk(m.payload);
-    const p = parts.find((x) => String(x.filename).trim().toLowerCase() === voulu) ?? parts.find((x) => String(x.filename).toLowerCase().includes(voulu));
-    if (!p) continue;
+  }
+  const noms = pieces.map(({ p }) => String(p.filename));
+  const choix = pieces[placePiece(noms, nom)];
+  if (choix) {
+    const { m, p } = choix;
     const a = await gjson(token, `${GMAIL}/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(String(p.body?.attachmentId))}`);
     const data = String(a.data ?? "").replace(/-/g, "+").replace(/_/g, "/");
     return { nom: nomPropre(String(p.filename)), type: String(p.mimeType ?? "application/octet-stream").toLowerCase(), base64: data };
   }
-  throw new Error(`piece_introuvable: ${nom}`);
+  // Les vrais noms du fil : l'appelant se corrige tout seul au lieu d'abandonner.
+  const dispo = [...new Set(noms)].slice(0, 8).map((n) => `« ${n.slice(0, 80)} »`).join(", ");
+  throw new Error(`piece_introuvable: ${nom.slice(0, 80)}. ${dispo ? `Fichiers de ce fil : ${dispo}` : "Aucun fichier joint dans ce fil"}`);
 }
 
 export async function readThread(sb: SupabaseClient, box: MailBox, threadId: string): Promise<string> {

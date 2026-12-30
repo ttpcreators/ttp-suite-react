@@ -75,7 +75,7 @@ async function trouver(sb: SupabaseClient, ctx: Ctx, a: Args): Promise<Lu | { er
       nom = type = p.nom;
     } catch (e) {
       const m = String((e as Error)?.message ?? e);
-      return { erreur: m.startsWith("piece_introuvable") ? `Pièce « ${piece} » introuvable dans ce mail.` : `Pièce jointe non lue : ${m.slice(0, 120)}` };
+      return { erreur: m.startsWith("piece_introuvable") ? `Pièce « ${piece} » introuvable dans ce mail.${m.match(/ (Fichiers de ce fil : .*|Aucun fichier joint.*)$/)?.[0] ?? ""}` : `Pièce jointe non lue : ${m.slice(0, 120)}` };
     }
   } else return { erreur: "Dis quel document signer : document (id, chemin ou nom), ou fil et nom de la pièce jointe." };
   if (octets.length > MAX) return { erreur: "Document trop lourd (20 Mo au plus) : à signer dans l'app." };

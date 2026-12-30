@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CircleCheck, FileSignature, PenLine, Send } from "@/components/icons";
+import { ChangerNumero } from "@/components/changer-numero";
 import { ConfirmDialog } from "@/components/ui/action-menu";
 import { CarteAction, ListeActions } from "@/components/ui/carte-action";
 import { toast } from "@/components/ui/toast";
@@ -7,8 +8,8 @@ import { lazyImport } from "@/lib/appUpdate";
 import { useAppState, type AppState } from "@/lib/appState";
 import { useContractSettings } from "@/lib/contractModeles";
 import { buildRows, rowName, type ContractRow } from "@/lib/contractRegistry";
-import { REFS_KEY, archiverContrat, destinataireContrat, docsSignesCreateurs, lienDocument, lireCompteurs, lireDocument, patchContrat, rangementDe, type Entry } from "@/lib/contractRegistryDb";
-import { ETAPE_META, aSignatureAuto, dateDeSignature, mailEnvoi, mailRelance, manquesDuContrat, memeContrat, numeroSuivant, patchEtape, phraseContrat, refDe, sansSignatureAuto, signeParCreateur, teteRef, titreDuContrat, type DocSigne, type EtapeContrat, type Rangement, type Suivi } from "@/lib/contratCircuit";
+import { REFS_KEY, archiverContrat, changerNumeroContrat, destinataireContrat, docsSignesCreateurs, lienDocument, lireCompteurs, lireDocument, patchContrat, rangementDe, type Entry } from "@/lib/contractRegistryDb";
+import { ETAPE_META, aSignatureAuto, dateDeSignature, dejaParti, mailEnvoi, mailRelance, manquesDuContrat, memeContrat, numeroSuivant, patchEtape, phraseContrat, refDe, sansSignatureAuto, signeParCreateur, teteRef, titreDuContrat, type DocSigne, type EtapeContrat, type Rangement, type Suivi } from "@/lib/contratCircuit";
 import { todayISO } from "@/lib/dates";
 import { copierDansDrive, rattraperContrats } from "@/lib/driveDb";
 import { demanderDocument, signable } from "@/lib/docASigner";
@@ -65,6 +66,8 @@ export function useCircuitContrats() {
   const [mail, setMail] = useState<Mail | null>(null);
   const [test, setTest] = useState<{ d: Dossier; suite: () => void } | null>(null);
   const [retour, setRetour] = useState<{ d: Dossier; fichier: File } | null>(null);
+  const [numeroPour, setNumeroPour] = useState<Dossier | null>(null);
+  const { data: serie } = useAppState((s: AppState) => ({ liste: s["brandContractHistory"], compteurs: s[REFS_KEY] }));
   const [trous, setTrous] = useState<{ texte: string; completer?: () => void; signer: () => void } | null>(null);
   const occupe = useRef(false);
   const live = useLiveKey();
@@ -89,6 +92,21 @@ export function useCircuitContrats() {
     }
     setLocales(({ [cle]: _, ...reste }) => reste);
     return false;
+  };
+
+  /** Un numéro faux se corrige tant que le contrat n'est pas signé par tous ; une représentation n'en a pas. */
+  const numeroCorrigeable = (d: Dossier) => d.r.key === "brandContractHistory" && d.r.etape !== "signe" && !recu(d);
+  const renumeroter = async (d: Dossier, ref: string): Promise<boolean> => {
+    const w = await changerNumeroContrat(d.r.id, d.r.ref, ref);
+    if ("erreur" in w) {
+      toast(w.erreur, { variant: "warning" });
+      return false;
+    }
+    const cle = cleContrat(d.r);
+    setLocales((l) => ({ ...l, [cle]: { ...l[cle], ...w.change } }));
+    refreshNow();
+    toast(`${rowName(d.r)} : son numéro est maintenant ${ref} ✓`);
+    return true;
   };
 
   /** Une seule préparation à la fois : un double clic n'ouvre pas deux fenêtres. */
@@ -303,6 +321,19 @@ export function useCircuitContrats() {
           />
         </CarteAction>
       )}
+      {numeroPour && (
+        <ChangerNumero
+          quoi="contrat"
+          tete={numeroPour.r.type === "apporteur" ? "TTP-AA-" : "TTP-"}
+          nom={rowName(numeroPour.r)}
+          actuel={numeroPour.r.ref}
+          autres={((Array.isArray(serie?.liste) ? serie.liste : []) as Entry[]).filter((h) => h?.id !== numeroPour.r.id).map((h) => ({ ref: String(h?.ref ?? ""), nom: String(h?.brand || h?.ctName || "") }))}
+          compteurs={lireCompteurs(serie?.compteurs)}
+          notes={dejaParti(numeroPour.raw) ? [`Il est déjà ${numeroPour.r.envoyeLe ? "envoyé" : "signé"} : il sera à signer de nouveau.`] : []}
+          onChanger={(ref) => renumeroter(numeroPour, ref)}
+          onClose={() => setNumeroPour(null)}
+        />
+      )}
       {trous && (
         <CarteAction onClose={() => setTrous(null)} label="Il manque des informations">
           <ListeActions
@@ -332,7 +363,7 @@ export function useCircuitContrats() {
     </>
   );
 
-  return { fondateur, locales, oublier, recu, pdfSigne, completer, changer, signer, envoyer: (d: Dossier) => void ecrire(d, false), relancer: (d: Dossier) => void ecrire(d, true), ajouter, ouvrir: (d: Dossier) => void ouvrir(d), enregistrer, partager, fenetres };
+  return { fondateur, locales, oublier, recu, pdfSigne, completer, changer, signer, envoyer: (d: Dossier) => void ecrire(d, false), relancer: (d: Dossier) => void ecrire(d, true), ajouter, numeroCorrigeable, changerNumero: setNumeroPour, ouvrir: (d: Dossier) => void ouvrir(d), enregistrer, partager, fenetres };
 }
 
 /** Le bouton bleu d'un générateur : « Signer » ou, si le contrat est rangé tel quel et déjà signé (`ouvert`), la suite. */
