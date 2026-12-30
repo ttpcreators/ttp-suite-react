@@ -23,7 +23,7 @@ export function RappelsMatin(props: Props) {
       reglage="rappels_matin"
       icon={Sunrise}
       label={t("Rappels du matin")}
-      aide={t("Chaque matin, au plus une notification : un contenu à rendre, tes stats à envoyer ou un brief à lire. Il faut que les notifications soient activées.")}
+      aide={t("Chaque matin, au plus une notification : un contenu à rendre ou à publier, tes stats à envoyer ou un brief à lire. Il faut que les notifications soient activées.")}
     />
   );
 }

@@ -38,7 +38,7 @@ describe("widgets de l'agence", () => {
 
 describe("widgets du créateur", () => {
   const mission = (id: string, step: number, due: string, plus: Partial<Mission> = {}): Mission => ({
-    id, brand: "Nordik", title: "Reel", deliverables: null, step, due: "", done: false,
+    id, brand: "Nordik", title: "Reel", deliverables: null, step, due: "", publication: "", done: false,
     collab: { id, brand: "Nordik", title: null, deliverables: null, step, status: "active", brief_id: null },
     brief: { id: `b${id}`, brand: "Nordik", deliverables: null, due, status: "cours", consignes: null }, ...plus,
   });

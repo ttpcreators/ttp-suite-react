@@ -67,6 +67,7 @@ export const EN_SHARED: Record<string, string> = {
   "Exclusivités": "Exclusivities",
   "Anniversaires": "Birthdays",
   "Fin de contrat": "Contract ends",
+  "Publications": "Posts to publish",
   "Fin d'exclu": "Exclusivity ends",
   "Anniversaire": "Birthday",
   "Ton anniversaire": "Your birthday",

@@ -1,6 +1,7 @@
 import { contractEnd, contractTypeLabel } from "./anticipation";
 import type { AujDeadline } from "./aujourdhui";
 import { titleCase } from "./utils";
+import { datePublication } from "../../supabase/functions/_shared/publication.ts";
 import type { Exclusivite } from "../../supabase/functions/_shared/exclusivites.ts";
 
 /*
@@ -8,11 +9,12 @@ import type { Exclusivite } from "../../supabase/functions/_shared/exclusivites.
  *   - fin des contrats suivis (blob `contractDeadlines`, page Échéances). Un contrat
  *     renouvelé (même créateur, même type, fin plus tardive) ne montre que sa dernière fin ;
  *   - fin des exclusivités confirmées (blob `exclusivites`, celles « à confirmer » non) ;
+ *   - publications des collabs suivies (`collabs.publication_le`, 30 déc. 2026) ;
  *   - anniversaires des créateurs actifs, l'année d'avant, l'année en cours et la suivante.
- * Un clic ouvre la page d'origine (Échéances, Exclusivités, fiche du créateur).
+ * Un clic ouvre la page d'origine (Échéances, Exclusivités, la collab, fiche du créateur).
  */
 
-export type EcheanceKind = "contrat" | "exclu" | "anniv";
+export type EcheanceKind = "contrat" | "exclu" | "publication" | "anniv";
 /** `label` = le titre sans le nom du créateur (type de contrat, marque, âge), pour son propre agenda. */
 export type Echeance = { id: string; date: string; title: string; label: string; who: string | null; kind: EcheanceKind };
 export type BirthCreator = { name: string; birth: string | null; status?: string | null };
@@ -69,6 +71,36 @@ export function excluEcheances(list: readonly Pick<Exclusivite, "id" | "creator"
       kind: "exclu" as const,
     }];
   });
+}
+
+export type PubliCollab = { id: string; brand: string | null; creator: string | null; step: number; status: string | null; publication_le?: string | null };
+
+/** Jour de publication de chaque collab suivie, publiée ou non. */
+export function publicationEcheances(list: readonly PubliCollab[]): Echeance[] {
+  return list.flatMap((c) => {
+    const date = datePublication(c);
+    if (!date) return [];
+    const brand = c.brand?.trim() ?? "";
+    const who = c.creator?.trim() || null;
+    return [{ id: `publication:${c.id}`, date, title: [brand, who && titleCase(who)].filter(Boolean).join(" × ") || "Collab", label: brand, who, kind: "publication" as const }];
+  });
+}
+
+/**
+ * Jours où un créateur montre une marque : la publication de la collab, sinon le rendu du brief
+ * de cette marque. Sert à repérer deux marques trop rapprochées (sponsosRapproches).
+ */
+export function joursDeMarque(
+  briefs: readonly { id: string; brand: string; creator: string | null; due: string }[],
+  collabs: readonly PubliCollab[],
+): { id: string; brand: string; creator: string | null; due: string }[] {
+  const cle = (brand: string | null, creator: string | null) => `${(brand ?? "").trim().toLowerCase()}|${(creator ?? "").trim().toLowerCase()}`;
+  const publis = collabs.flatMap((c) => {
+    const due = datePublication(c);
+    return due ? [{ id: `publication:${c.id}`, brand: (c.brand ?? "").trim(), creator: c.creator, due }] : [];
+  });
+  const datees = new Set(publis.map((p) => cle(p.brand, p.creator)));
+  return [...publis, ...briefs.filter((b) => !datees.has(cle(b.brand, b.creator)))];
 }
 
 export function birthdayEcheances(creators: readonly BirthCreator[], today: string): Echeance[] {
