@@ -1,3 +1,4 @@
+import { ETAPE_PRETE, publicationAttendue } from "../../supabase/functions/_shared/publication.ts";
 import { parseDueDate, type RelanceInvoice } from "./relance";
 import { toISODate } from "./dates";
 import { formatEuro, parseAmount } from "./money";
@@ -342,14 +343,19 @@ export function buildAnticipation(input: AnticipationInput): TodayItem[] {
   for (const c of input.collabs ?? []) {
     const stale = collabStaleDays(c, input.collabSteps[c.id], now);
     const id = `collab:${c.id}`;
-    if (stale == null || hidden(id)) continue;
     const stepLabel = stepDef(c.step).label;
+    const le = publicationAttendue(c);
+    const enRetard = !!le && le < today;
+    const publi = le && !(enRetard && stale != null) ? publicationItem(c, le, stepLabel, today) : null;
+    if (publi && !hidden(publi.id)) out.push(publi);
+    if (stale == null || hidden(id)) continue;
     out.push({
       id,
       kind: "collab",
       section: "week",
       title: `Faire avancer : ${collabTitle(c)}`,
-      sub: `Rien n'a bougé depuis ${stale} j · étape ${stepLabel}`,
+      // Date de publication dépassée : dite ici, sans seconde ligne pour la même collab.
+      sub: enRetard ? `Publication prévue le ${dayMonth(le)} · étape ${stepLabel}` : `Rien n'a bougé depuis ${stale} j · étape ${stepLabel}`,
       meta: `${stale} j`,
       metaSub: "sans bouger",
       metaTone: "wait",
@@ -407,6 +413,32 @@ export function buildAnticipation(input: AnticipationInput): TodayItem[] {
   }
 
   return out.sort(compareAnticipation);
+}
+
+// ── Publications des collabs (`collabs.publication_le`) ──────────────────────
+/** La ligne d'une publication : de 30 jours avant jusqu'à ce que la collab passe à « Publication ». */
+export function publicationItem(c: AujCollab, le: string, stepLabel: string, today: string): TodayItem | null {
+  const left = daysBetween(today, le);
+  const section = left <= 0 ? "today" : sectionFor(left);
+  if (!section) return null;
+  const pret = c.step >= ETAPE_PRETE;
+  const attention = left < 0 || (left <= 1 && !pret);
+  return {
+    id: `publi:${c.id}`,
+    kind: "publication",
+    section,
+    title: `Publication : ${collabTitle(c)}`,
+    sub: pret ? "Contenu validé, à publier" : "Contenu pas encore validé",
+    meta: dayMonth(le),
+    metaSub: left < 0 ? `prévue il y a ${-left} j` : inDays(left),
+    metaTone: attention ? "wait" : undefined,
+    tone: attention ? "wait" : "progress",
+    verb: "Ouvrir",
+    minutes: MINUTES.publication,
+    publication: { ...c, stepLabel, le },
+    dateISO: le,
+    daysLeft: left,
+  };
 }
 
 // ── Déclarations URSSAF (même calcul que la page Compta) ─────────────────────

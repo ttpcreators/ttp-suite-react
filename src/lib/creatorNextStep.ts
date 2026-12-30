@@ -7,16 +7,17 @@ import { conceptState } from "./briefConcept";
 import { partyBrand, sameBrand } from "./brandRecord";
 import { mentionsBrand } from "./collabLinks";
 import { contenuDejaEnvoye } from "./contenuEnvoye";
+import { aPublier } from "../../supabase/functions/_shared/publication.ts";
 
 /**
  * « Ta prochaine étape » de l'espace créateur (logique PURE, testable sous Node).
  * Une seule question : qu'est-ce que je fais maintenant ? On classe ce que l'espace
  * lit DÉJÀ (briefs, collabs, tâches, planning, factures, stats du mois) par urgence :
  *   0  contenu dont l'échéance est passée
- *   1  à rendre d'ici 2 jours, rendez-vous aujourd'hui ou demain, tâche due
+ *   1  à rendre ou à publier d'ici 2 jours (ou date de publication passée), rendez-vous aujourd'hui ou demain, tâche due
  *   2  brief à lire (étape 2, « J'ai lu » pas encore touché)
  *   3  script à écrire (étape 2, pas encore de concept)
- *   4  à rendre d'ici 14 jours, rendez-vous de la semaine
+ *   4  à rendre ou à publier d'ici 14 jours, rendez-vous de la semaine
  *   5  stats du mois à envoyer
  *   6  facture qui n'apparaît pas, tâche prioritaire
  *   7  autres tâches
@@ -25,7 +26,7 @@ import { contenuDejaEnvoye } from "./contenuEnvoye";
  */
 
 export type NsBrief = { id: string; brand: string | null; deliverables: string | null; due: string | null; status: string | null; consignes: string | null };
-export type NsCollab = { id: string; brand: string; step: number; status: string | null; brief_id: string | null };
+export type NsCollab = { id: string; brand: string; step: number; status: string | null; brief_id: string | null; publication_le?: string | null };
 /** `pour_createur` : tâche de l'agence demandée au créateur (SQL 2026-11-27 ; undefined tant que la colonne manque). */
 export type NsTodo = { id: string; text: string; due: string | null; priority: string | null; done: boolean; status?: string | null; source?: string | null; pour_createur?: boolean | null };
 export type NsEvent = { id: string; date: string | null; day: number | null; time: string | null; title: string | null; type: string | null };
@@ -37,7 +38,7 @@ export type NsConcept = { read_at: string | null; concept: string | null; concep
 export type NsDoc = { type: string | null; name: string | null; path: string | null; created_at: string | null; collab_id?: string | null };
 
 /** `validate` (l'ancienne carte « Valider le brief ») n'est plus produit ; le type reste pour les écrans qui le citent. */
-export type NextStepKind = "deliverable" | "validate" | "script" | "event" | "todo" | "stats" | "invoice";
+export type NextStepKind = "deliverable" | "publication" | "validate" | "script" | "event" | "todo" | "stats" | "invoice";
 export type NextStepTarget =
   | { tab: "missions"; briefId?: string; collabId?: string }
   | { tab: "todo"; todoId: string }
@@ -200,6 +201,18 @@ export function creatorSteps(input: NextStepInput): NextStep[] {
     } else if (days != null && days <= 14) {
       if (!sent) out.push({ ...base, id: `brief-next:${b.id}`, kind: "deliverable", title: "Contenu à rendre pour {brand}", ...text(b.deliverables, "Livrables à préciser"), bucket: 4 });
     }
+  }
+
+  // ── Contenu validé par la marque : le publier le jour prévu. Avant la validation, la date se lit
+  // sur la collab, sans rien demander. Son lien ajouté fait avancer la collab : la ligne disparaît.
+  for (const c of input.collabs) {
+    const due = aPublier(c);
+    const days = due ? daysTo(due) : null;
+    if (days == null || days > 14) continue;
+    out.push({
+      id: `publi:${c.id}`, kind: "publication", title: "Publier ton contenu {brand}", vars: { brand: shown(c.brand) },
+      detail: "Une fois en ligne, ajoute ton lien.", detailVars: {}, due, days, bucket: days <= 2 ? 1 : 4, target: { tab: "missions", collabId: c.id },
+    });
   }
 
   // ── Collabs à l'étape facturation (8 à 10) dont la facture n'apparaît pas : on propose

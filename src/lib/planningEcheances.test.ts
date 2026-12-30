@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { birthdayEcheances, contractEcheances, excluEcheances } from "./planningEcheances";
+import { birthdayEcheances, contractEcheances, excluEcheances, joursDeMarque, publicationEcheances } from "./planningEcheances";
 import type { Exclusivite } from "../../supabase/functions/_shared/exclusivites.ts";
 
 describe("contractEcheances", () => {
@@ -47,5 +47,18 @@ describe("birthdayEcheances", () => {
   });
   it("ignore les inactifs et les dates absentes", () => {
     expect(birthdayEcheances([{ name: "A", birth: "2000-01-01", status: "inactif" }, { name: "B", birth: null }], "2026-11-04")).toEqual([]);
+  });
+});
+
+describe("publications", () => {
+  const c = { id: "c1", brand: "Solvi", creator: "LÉNA MOREL", step: 5, status: "active", publication_le: "2027-01-12" };
+  it("pose le jour de publication, même une fois publié ; jamais une collab perdue", () => {
+    expect(publicationEcheances([c])).toEqual([{ id: "publication:c1", date: "2027-01-12", title: "Solvi × Léna Morel", label: "Solvi", who: "LÉNA MOREL", kind: "publication" }]);
+    expect(publicationEcheances([{ ...c, step: 8 }])).toHaveLength(1);
+    expect(publicationEcheances([{ ...c, status: "perdue" }, { ...c, publication_le: null }])).toEqual([]);
+  });
+  it("marques rapprochées : la publication remplace le rendu du brief de la même marque", () => {
+    const brief = (id: string, brand: string) => ({ id, brand, creator: "léna morel", due: "2027-01-05" });
+    expect(joursDeMarque([brief("b1", "solvi"), brief("b2", "Brumea")], [c]).map((x) => [x.id, x.due])).toEqual([["publication:c1", "2027-01-12"], ["b2", "2027-01-05"]]);
   });
 });

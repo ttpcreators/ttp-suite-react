@@ -186,6 +186,7 @@ create index if not exists collabs_sort_idx    on public.collabs (sort_order);
 create index if not exists collabs_creator_idx on public.collabs (creator);
 create index if not exists collabs_step_idx     on public.collabs (step);
 alter table public.collabs add column if not exists ig jsonb;            -- publications de la marque repérées par ig-sync (sql/2026-10-13-instagram-api)
+alter table public.collabs add column if not exists publication_le date; -- jour où le créateur publie pour la marque (sql/2026-12-30-collabs-date-publication)
 create table if not exists public.collab_steps (
   id uuid primary key default gen_random_uuid(),
   collab_id uuid not null references public.collabs(id) on delete cascade,

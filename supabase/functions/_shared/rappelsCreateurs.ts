@@ -5,12 +5,13 @@
 // la plus urgente, dans cet ordre :
 //   1. « rendu »      : contenu à rendre aujourd'hui, puis demain (échéance du brief), tant
 //                       que rien n'est déposé ; trois jours avant aussi, mais après les
-//                       rappels 2 et 3 (eux n'ont qu'un jour pour partir) ;
-//   2. « stats-post » : stats à 7 jours d'un post dues aujourd'hui (table collab_posts) ;
-//   3. « brief »      : brief pas lu (« J'ai lu ») 2 jours après sa transmission, puis une
+//                       rappels 2 à 4 (eux n'ont qu'un jour pour partir) ;
+//   2. « publication » : contenu validé, à publier aujourd'hui ou demain (collabs.publication_le) ;
+//   3. « stats-post » : stats à 7 jours d'un post dues aujourd'hui (table collab_posts) ;
+//   4. « brief »      : brief pas lu (« J'ai lu ») 2 jours après sa transmission, puis une
 //                       seconde fois à 5 jours, jamais plus (seulement si le suivi de lecture
 //                       existe : colonne briefs.read_at) ;
-//   4. « stats-mois » : du 1er au 3 du mois, envoyer ses stats du mois.
+//   5. « stats-mois » : du 1er au 3 du mois, envoyer ses stats du mois.
 // Les règles sont celles de l'espace créateur, recopiées ici parce que le serveur ne lit pas
 // src/ : openBriefs, pairCollabBriefs, briefKey, BRIEF_DUE_LAST_STEP (src/lib/creatorNextStep.ts,
 // creatorMissions.ts), conceptState (briefConcept.ts), monthlyStatsSent (creatorNextStep.ts),
@@ -23,6 +24,7 @@
 // ============================================================================
 
 import { deepLinkUrl } from "./pushPayload.ts";
+import { aPublier } from "./publication.ts";
 
 export type RcBrief = {
   id: string;
@@ -34,7 +36,7 @@ export type RcBrief = {
   concept?: string | null;
   concept_status?: string | null;
 };
-export type RcCollab = { id: string; brand: string | null; step: number | null; status: string | null; brief_id: string | null };
+export type RcCollab = { id: string; brand: string | null; step: number | null; status: string | null; brief_id: string | null; publication_le?: string | null };
 /** Historique daté des étapes (collab_steps). */
 export type RcEtape = { collab_id: string; step: number; reached_at: string | null };
 export type RcPost = {
@@ -50,7 +52,7 @@ export type RcPost = {
 /** Un fichier de son dossier (table documents) ; `collab_id` absent tant que la colonne manque. */
 export type RcDoc = { type: string | null; name: string | null; path: string | null; created_at: string | null; collab_id?: string | null };
 
-export type RappelType = "rendu" | "stats-post" | "brief" | "stats-mois";
+export type RappelType = "rendu" | "publication" | "stats-post" | "brief" | "stats-mois";
 
 export type Rappel = {
   type: RappelType;
@@ -58,11 +60,11 @@ export type Rappel = {
   ref: string;
   /** Marque citée ("" si inconnue). */
   marque: string;
-  /** Rendu : 0 aujourd'hui, 1 demain, 3 dans trois jours. */
+  /** Rendu et publication : 0 aujourd'hui, 1 demain ; rendu aussi : 3 dans trois jours. */
   jours?: number;
   /** Onglet de l'espace créateur ouvert au toucher. */
   onglet: "missions" | "accueil";
-  /** Id passé au lien (brief pour « rendu » et « brief », collab pour « stats-post »). */
+  /** Id passé au lien (brief pour « rendu » et « brief », collab pour « publication » et « stats-post »). */
   item?: string;
 };
 
@@ -248,9 +250,9 @@ export function contenusARendre(e: { aujourdhui: string; briefs: readonly RcBrie
 
 const marque = (...s: (string | null | undefined)[]) => (s.map((x) => String(x ?? "").trim()).find(Boolean) ?? "").slice(0, MARQUE_MAX);
 
-const ORDRE: Record<RappelType, number> = { rendu: 0, "stats-post": 1, brief: 2, "stats-mois": 4 };
+const ORDRE: Record<RappelType, number> = { rendu: 0, publication: 1, "stats-post": 2, brief: 3, "stats-mois": 5 };
 /** Un rendu dans trois jours laisse passer les rappels qui n'ont qu'un seul jour pour partir. */
-const rang = (r: Rappel) => (r.type === "rendu" && (r.jours ?? 0) > 1 ? 3 : ORDRE[r.type]);
+const rang = (r: Rappel) => (r.type === "rendu" && (r.jours ?? 0) > 1 ? 4 : ORDRE[r.type]);
 
 /** Tous les rappels possibles ce matin, du plus urgent au moins urgent. */
 export function rappelsPossibles(e: RappelIn, now = Date.now()): Rappel[] {
@@ -264,7 +266,15 @@ export function rappelsPossibles(e: RappelIn, now = Date.now()): Rappel[] {
     out.push({ type: "rendu", ref: brief.id, marque: marque(brief.brand, collab?.brand), jours, onglet: "missions", item: brief.id });
   }
 
-  // 2. Stats à 7 jours dues aujourd'hui (post sans aucun chiffre, collab toujours suivie).
+  // 2. Contenu validé, à publier aujourd'hui ou demain.
+  for (const c of e.collabs) {
+    const le = aPublier(c);
+    const jours = le ? ecartJours(auj, le) : -1;
+    if (jours !== 0 && jours !== 1) continue;
+    out.push({ type: "publication", ref: c.id, marque: marque(c.brand), jours, onglet: "missions", item: c.id });
+  }
+
+  // 3. Stats à 7 jours dues aujourd'hui (post sans aucun chiffre, collab toujours suivie).
   if (e.posts) {
     const visibles = new Map(e.collabs.filter(collabVisible).map((c) => [c.id, c]));
     for (const p of e.posts) {
@@ -274,7 +284,7 @@ export function rappelsPossibles(e: RappelIn, now = Date.now()): Rappel[] {
     }
   }
 
-  // 3. Brief transmis (étape 2) pas lu, sans concept : à 2 jours, puis à 5 jours.
+  // 4. Brief transmis (étape 2) pas lu, sans concept : à 2 jours, puis à 5 jours.
   if (e.suiviLecture) {
     for (const { brief, collab } of ouverts) {
       if (!collab || collab.step !== 2 || brief.read_at || etatConcept(brief) !== "aucun") continue;
@@ -286,7 +296,7 @@ export function rappelsPossibles(e: RappelIn, now = Date.now()): Rappel[] {
     }
   }
 
-  // 4. Du 1er au 3 du mois : stats du mois pas encore cochées par l'agence ni envoyées.
+  // 5. Du 1er au 3 du mois : stats du mois pas encore cochées par l'agence ni envoyées.
   const mois = auj.slice(0, 7);
   if ((JOURS_STATS_MOIS as readonly number[]).includes(Number(auj.slice(8, 10))) && e.docs && (e.statsMois ?? "") !== mois && !statsDuMoisEnvoyees(e.docs, mois)) {
     out.push({ type: "stats-mois", ref: mois, marque: "", onglet: "accueil" });
@@ -326,6 +336,15 @@ export function texteRappel(r: Rappel, lang: Langue): Texte {
       return en
         ? { title: m ? `Tomorrow: your ${m} content` : "Tomorrow: your content is due", body: "Your content is due tomorrow." }
         : { title: m ? `Demain : ton contenu ${m}` : "Demain : ton contenu à rendre", body: "Ton contenu est à rendre demain." };
+    case "publication":
+      if (r.jours === 0) {
+        return en
+          ? { title: m ? `Today: post your ${m} content` : "Today: post your content", body: "Once it's live, add your link in your mission." }
+          : { title: m ? `Aujourd'hui : publie ton contenu ${m}` : "Aujourd'hui : publie ton contenu", body: "Une fois en ligne, ajoute ton lien dans ta mission." };
+      }
+      return en
+        ? { title: m ? `Tomorrow: post your ${m} content` : "Tomorrow: post your content", body: "It's approved. You post it tomorrow." }
+        : { title: m ? `Demain : publie ton contenu ${m}` : "Demain : publie ton contenu", body: "Il est validé. Tu le publies demain." };
     case "stats-post":
       return en
         ? { title: m ? `Your 7-day stats for ${m}` : "Your 7-day stats", body: "Due today: views, likes and comments on your post." }

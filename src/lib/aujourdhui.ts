@@ -52,13 +52,13 @@ export type AujBrief = { id: string; brand: string | null; creator: string | nul
 /** Mails non lus par boîte (coup d'œil Gmail) ; null = inconnu (Google non relié, erreur). */
 export type MailUnread = { box: string; label: string; count: number }[] | null;
 
-export type ItemKind = "relance" | "event" | "todo" | "brief" | "mails" | "echeance" | "contrat" | "collab" | "stats" | "depot" | "declaration" | "marque" | "tempsfort" | "point";
+export type ItemKind = "relance" | "event" | "todo" | "brief" | "mails" | "echeance" | "contrat" | "collab" | "publication" | "stats" | "depot" | "declaration" | "marque" | "tempsfort" | "point";
 export type SectionId = "marques" | "argent" | "today" | "createurs" | "tomorrow" | "collabs" | "week" | "later";
 
 /** Échéance de contrat suivie (blob agence `contractDeadlines`, page Échéances). */
 export type AujDeadline = { id?: string; creator: string; type: string; start: string; months: number; note?: string };
 /** Collab (colonnes de la page Collabs) et historique daté de ses étapes (`collab_steps`). */
-export type AujCollab = { id: string; brand: string | null; creator: string | null; step: number; status: string | null; updated_at: string | null; cachet?: string | null; created_at?: string | null };
+export type AujCollab = { id: string; brand: string | null; creator: string | null; step: number; status: string | null; updated_at: string | null; cachet?: string | null; created_at?: string | null; publication_le?: string | null };
 export type AujCollabStep = { collab_id: string; step: number; reached_at: string };
 /** Créateur du roster, pour la règle « stats du mois » (`creators.stats_month`). */
 export type AujStatsCreator = { name: string; status: string | null; stats_month: string | null };
@@ -97,6 +97,8 @@ export type TodayItem = {
   daysLeft?: number;
   contract?: AujDeadline & { end: string };
   collab?: AujCollab & { stepLabel: string; staleDays: number };
+  /** Collab à publier bientôt, ou dont la date est passée. */
+  publication?: AujCollab & { stepLabel: string; le: string };
   /** Créateurs sans stats du mois. */
   staleCreators?: string[];
   /** Dépôts d'un créateur qui attendent l'agence (contenu, facture, stats). */
@@ -116,7 +118,7 @@ export type DoneEntry = { id: string; label: string; kind: "relance" | "todo" | 
 export type TodaySection = { id: SectionId; title: string; right: string; items: TodayItem[] };
 
 /** Minutes par type d'action : des ordres de grandeur, volontairement simples. */
-export const MINUTES: Record<Exclude<ItemKind, "mails" | "stats">, number> = { relance: 2, todo: 3, event: 2, brief: 3, echeance: 2, contrat: 5, collab: 3, depot: 3, declaration: 10, marque: 4, tempsfort: 5, point: 15 };
+export const MINUTES: Record<Exclude<ItemKind, "mails" | "stats">, number> = { relance: 2, todo: 3, event: 2, brief: 3, echeance: 2, contrat: 5, collab: 3, publication: 2, depot: 3, declaration: 10, marque: 4, tempsfort: 5, point: 15 };
 /** Tri des mails : environ 30 s par mail non lu, entre 2 et 20 min. */
 export const mailMinutes = (n: number) => Math.min(20, Math.max(2, Math.ceil(n / 2)));
 
@@ -594,8 +596,8 @@ export function summaryLine(items: TodayItem[]): string {
   return `${n} action${n > 1 ? "s" : ""} à traiter${parts.length > 1 ? ` (${parts.join(", ")})` : ""} · environ\u00a0${dur}`;
 }
 
-const KIND_SINGULAR: Record<ItemKind, string> = { relance: "relance", event: "rendez-vous", todo: "tâche", brief: "brief", mails: "boîte mail", echeance: "échéance", contrat: "contrat", collab: "collab", stats: "stats", depot: "dépôt", declaration: "déclaration", marque: "marque", tempsfort: "temps fort", point: "point créateur" };
-const KIND_PLURAL: Record<ItemKind, string> = { relance: "relances", event: "rendez-vous", todo: "tâches", brief: "briefs", mails: "boîtes mail", echeance: "échéances", contrat: "contrats", collab: "collabs", stats: "stats", depot: "dépôts", declaration: "déclarations", marque: "marques", tempsfort: "temps forts", point: "points créateurs" };
+const KIND_SINGULAR: Record<ItemKind, string> = { relance: "relance", event: "rendez-vous", todo: "tâche", brief: "brief", mails: "boîte mail", echeance: "échéance", contrat: "contrat", collab: "collab", publication: "publication", stats: "stats", depot: "dépôt", declaration: "déclaration", marque: "marque", tempsfort: "temps fort", point: "point créateur" };
+const KIND_PLURAL: Record<ItemKind, string> = { relance: "relances", event: "rendez-vous", todo: "tâches", brief: "briefs", mails: "boîtes mail", echeance: "échéances", contrat: "contrats", collab: "collabs", publication: "publications", stats: "stats", depot: "dépôts", declaration: "déclarations", marque: "marques", tempsfort: "temps forts", point: "points créateurs" };
 
 /**
  * La ligne demande-t-elle un geste maintenant ? Non pour une facture pas encore échue (rien à

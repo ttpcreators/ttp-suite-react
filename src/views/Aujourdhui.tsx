@@ -71,6 +71,7 @@ import {
   type TodayItem,
 } from "@/lib/aujourdhui";
 import { JOURNAL_KEY, type JournalEntry } from "@/lib/creatorTracking";
+import { lireAvecPublication } from "../../supabase/functions/_shared/publication.ts";
 import { buildAnticipation, collapseItems, contractTypeLabel, declarationDetail, groupSteps, inDays } from "@/lib/anticipation";
 import { explainItem } from "@/lib/todayExplain";
 import { ControleSection } from "@/components/controle-section";
@@ -155,6 +156,7 @@ function primaryLabel(it: TodayItem): string {
     case "contrat":
       return "Voir dans Échéances";
     case "collab":
+    case "publication":
       return "Ouvrir la collab";
     case "stats":
       return "Ouvrir le roster";
@@ -344,6 +346,16 @@ function Inspector({ it, reminders, details, rateFor, draft, setDraft, busy, onP
       ["Sur cette étape depuis", `${c.staleDays} j`],
     ];
     pill = <StatusPill tone="wait" size="md">Sans changement depuis {c.staleDays} j</StatusPill>;
+  } else if (it.publication) {
+    const c = it.publication;
+    eyebrow = "Publication";
+    rows = [
+      ...(c.brand ? [["Marque", c.brand] as [string, ReactNode]] : []),
+      ...(c.creator ? [["Créateur", titleCase(c.creator)] as [string, ReactNode]] : []),
+      ["Date", longDate(isoToDate(c.le))],
+      ["Étape", c.stepLabel],
+    ];
+    pill = <StatusPill tone={it.metaTone ?? "progress"} size="md">{(it.daysLeft ?? 0) < 0 ? `Prévue il y a ${-(it.daysLeft ?? 0)} j` : `À publier ${inDays(it.daysLeft ?? 0)}`}</StatusPill>;
   } else if (it.marque) {
     const m = it.marque;
     eyebrow = it.verb === "Classer" ? "Marque sans réponse" : "Marque à relancer";
@@ -699,14 +711,14 @@ export function Aujourdhui() {
   useEffect(() => {
     let alive = true;
     Promise.all([
-      supabase.from("collabs").select("id,brand,creator,step,status,updated_at,cachet,created_at").order("sort_order"),
+      lireAvecPublication("id,brand,creator,step,status,updated_at,cachet,created_at", (cols) => supabase.from("collabs").select(cols).order("sort_order")),
       supabase.from("collab_steps").select("collab_id,step,reached_at").order("reached_at"),
       supabase.from("creators").select("name,status,stats_month").order("sort_order"),
     ])
       .then(([co, st, cr]) => {
         if (!alive) return;
         if (!co.error) {
-          const list = (co.data as AujCollab[]) ?? [];
+          const list = (co.data as unknown as AujCollab[]) ?? [];
           setCache("aujourdhui:collabs", list);
           setCollabs(list);
         }
@@ -1141,7 +1153,7 @@ export function Aujourdhui() {
     if (it.kind === "mails") return go("mails");
     if (it.kind === "brief") return go("briefs");
     if (it.kind === "declaration") return go("compta");
-    if (it.kind === "echeance" || it.kind === "contrat" || it.kind === "collab" || it.kind === "stats" || it.kind === "tempsfort") return openSource(it);
+    if (it.kind === "echeance" || it.kind === "contrat" || it.kind === "collab" || it.kind === "publication" || it.kind === "stats" || it.kind === "tempsfort") return openSource(it);
     return go("planning");
   };
   const openSource = (it: TodayItem) => {
@@ -1160,8 +1172,9 @@ export function Aujourdhui() {
     if (it.kind === "stats") return go("roster");
     if (it.kind === "tempsfort") return go("prospection");
     if (it.kind === "declaration") return go("compta");
-    if (it.kind === "collab" && it.collab) {
-      requestIntent("collab:open", it.collab.id); // la page Collabs ouvre sa fiche
+    const collab = it.collab ?? it.publication;
+    if (collab) {
+      requestIntent("collab:open", collab.id); // la page Collabs ouvre sa fiche
       return go("collabs");
     }
     if (it.invoice) {

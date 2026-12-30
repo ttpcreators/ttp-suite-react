@@ -136,7 +136,8 @@ import { hasStats, isSocialPostLink, metricAmbigu, normalizeLink, parseMetric, p
 import { addCollabPost, loadCollabPosts, saveCollabPostStats } from "@/lib/collabPostsDb";
 import { DEFAULT_COMMISSION, parseCommissionPct } from "@/lib/commission";
 import { daysBetween as daysBetweenIso, type AujDeadline } from "@/lib/aujourdhui";
-import { birthdayEcheances, contractEcheances, excluEcheances } from "@/lib/planningEcheances";
+import { lireAvecPublication } from "../../supabase/functions/_shared/publication.ts";
+import { birthdayEcheances, contractEcheances, excluEcheances, publicationEcheances } from "@/lib/planningEcheances";
 import { PullToRefresh } from "@/components/mobile/pull-to-refresh";
 import { OfflineBanner } from "@/components/mobile/offline-banner";
 import { Overlay } from "@/components/mobile/ios-sheet";
@@ -1079,10 +1080,11 @@ export function CreatorSpace({
     supabase.from("contacts").select("id,brand,person,role,email,phone,sort_order").eq("creator", name).order("sort_order").then(({ data, error }) => apply(error) && setContacts((data as Contact[]) ?? []));
     // Missions : étape de chaque collab (sans la note interne de l'agence). Le cachet sert
     // seulement à « ta part » sur l'Accueil (partDeCollab) ; le brut n'est jamais affiché.
-    supabase.from("collabs").select("id,brand,title,deliverables,step,status,brief_id,created_at,cachet").eq("creator", name).order("created_at", { ascending: false }).then(({ data, error }) => {
+    void lireAvecPublication("id,brand,title,deliverables,step,status,brief_id,created_at,cachet", (cols) =>
+      supabase.from("collabs").select(cols).eq("creator", name).order("created_at", { ascending: false })).then(({ data, error }) => {
       noterEchec(error);
       if (alive) markReady("collabs");
-      if (apply(error)) setCollabs((data as MissionCollab[]) ?? []);
+      if (apply(error)) setCollabs((data as unknown as MissionCollab[]) ?? []);
     });
     return () => {
       alive = false;
@@ -2934,6 +2936,7 @@ export function CreatorSpace({
     : s.kind === "invoice" ? t("Déposer ma facture")
     : s.kind === "event" ? t("Voir le planning")
     : s.kind === "todo" ? t("Voir la tâche")
+    : s.kind === "publication" ? t("Voir la collab")
     : t("Voir le brief");
   const stepSub = (s: NextStep) => {
     const when = whenText(s.days) ?? (s.due ? shortDay(s.due) : null);
@@ -3018,7 +3021,7 @@ export function CreatorSpace({
     const fait: SwipeAction | undefined = tache && !preview && ctDroits(tache).terminer
       ? { key: "fait", label: t("Fait"), icon: Check, tone: "green", onClick: () => { haptic("succes"); void markTodo(tache, true); } }
       : undefined;
-    return { fait, titre: t(s.title, s.vars), detail: stepSub(s), late: s.kind !== "event" && s.days != null && s.days < 0, verbe, onClick: () => faireEtape(s) };
+    return { fait, titre: t(s.title, s.vars), detail: stepSub(s), late: s.kind !== "event" && s.kind !== "publication" && s.days != null && s.days < 0, verbe, onClick: () => faireEtape(s) };
   };
   // ── Arrivée d'un créateur (docs/PARCOURS.md, lot 3 ; règles dans src/lib/creatorDemarrage.ts) ──
   // Seulement s'il n'a jamais eu de collab, et si on en est sûr (toutes les lectures ont réussi).
@@ -3734,7 +3737,7 @@ export function CreatorSpace({
                         <LigneAccueil
                           key={m.id}
                           titre={m.brand}
-                          detail={[etat, rendre ? t("à rendre le {date}", { date: shortDay(rendre) }) : ""].filter(Boolean).join(" · ").replace(/^./, (c) => c.toUpperCase())}
+                          detail={[etat, rendre ? t("à rendre le {date}", { date: shortDay(rendre) }) : m.publication ? t("publication le {date}", { date: shortDay(m.publication) }) : ""].filter(Boolean).join(" · ").replace(/^./, (c) => c.toUpperCase())}
                           late={!!rendre && rendre < todayIso}
                           montant={part ? montantDevise(part.montant, part.devise) : undefined}
                           note={t("ta part, après facture")}
@@ -4233,7 +4236,7 @@ export function CreatorSpace({
                           initiales={brandInitials(m.brand)}
                           phrase={phrase}
                           etape={m.done ? undefined : etape}
-                          quand={!m.done && etape < 1 && m.due ? sansAnnee(m.due) : undefined}
+                          quand={!m.done && etape < 1 && m.due ? sansAnnee(m.due) : m.publication ? sansAnnee(m.publication) : undefined}
                           late={!!m.due && m.due < todayIso}
                           nouveau={!!m.brief && activity.keys.has(`brief:${m.brief.id}`)}
                           action={action ? t(action.label) : undefined}
@@ -4260,8 +4263,9 @@ export function CreatorSpace({
                           key={m.id}
                           m={m}
                           isNew={!!m.brief && activity.keys.has(`brief:${m.brief.id}`)}
-                          dateText={m.due ? shortDay(m.due) : ""}
-                          whenText={m.due && !m.done ? whenText(daysBetweenIso(todayIso, m.due)) : null}
+                          // Rien à rendre : le jour de publication, avec son nom dessous.
+                          dateText={m.due ? shortDay(m.due) : m.publication ? shortDay(m.publication) : ""}
+                          whenText={m.due && !m.done ? whenText(daysBetweenIso(todayIso, m.due)) : m.publication ? t("Publication") : null}
                           late={!m.done && !!m.due && m.due < todayIso}
                           briefRead={briefRead(m)}
                           invoiceDue={!!m.collab && invoiceDue.has(m.collab.id)}
@@ -4372,6 +4376,21 @@ export function CreatorSpace({
                       >
                         {t("Ajouter à l'agenda")}
                       </button>
+                    )}
+                  </div>
+                )}
+
+                {/* Le jour de publication, dès que l'agence l'a choisi et tant que rien n'est en ligne */}
+                {m.publication && !m.done && (
+                  <div className="flex items-center gap-3 rounded-[20px] border border-border bg-surface p-5 shadow-card">
+                    <div className="min-w-0 flex-1">
+                      <h2 className="text-[17px] font-medium leading-tight text-foreground">{t("Publication")}</h2>
+                      <div className="mt-1 text-[14px] text-muted-foreground first-letter:uppercase">
+                        {[longDay(m.publication), whenText(daysBetweenIso(todayIso, m.publication))].filter(Boolean).join(" · ")}
+                      </div>
+                    </div>
+                    {(m.step ?? 1) < 5 && (
+                      <HelpTip title={t("Publication")}>{t("Attends que la marque ait validé ton contenu avant de publier.")}</HelpTip>
                     )}
                   </div>
                 )}
@@ -4785,6 +4804,10 @@ export function CreatorSpace({
                   const title = [ref ? t("Facture {ref}", { ref }) : t("Facture"), party].filter(Boolean).join(" · ");
                   return [{ id: `facture:${ref}:${i}`, date, time: "", title, type: "deadline", who: titleCase(name), kind: "facture" }];
                 }),
+                // Le jour où publier pour chaque marque.
+                ...publicationEcheances(collabs.map((c) => ({ ...c, creator: null }))).map(
+                  ({ id, date, kind, label }): CalEv => ({ id, date, kind, time: "", type: "deadline", who: titleCase(name), title: label || t("Publication") }),
+                ),
                 // Fin de son contrat, fin de ses exclusivités, son anniversaire.
                 ...[...contractEcheances(myEcheances.contrats), ...excluEcheances(myEcheances.exclusivites)].map(
                   ({ id, date, kind, label }): CalEv => ({ id, date, kind, time: "", type: "deadline", who: titleCase(name), title: t(label) || (kind === "contrat" ? t("Contrat") : t("Exclusivité")) }),
@@ -4793,9 +4816,13 @@ export function CreatorSpace({
                   ({ id, date, kind }): CalEv => ({ id, date, kind, time: "", type: "deadline", who: titleCase(name), title: t("Ton anniversaire") }),
                 ),
               ]}
-              onNavigate={(kind) =>
-                setTab(kind === "brief" ? "briefs" : kind === "facture" ? "facturation" : kind === "contrat" || kind === "exclu" ? "documents" : kind === "anniv" ? "infos" : "todo")
-              }
+              onNavigate={(kind, ev) => {
+                if (kind === "publication") {
+                  setTab("missions");
+                  return setMissionId(ev.id.replace(/^publication:/, "c:"));
+                }
+                setTab(kind === "brief" ? "briefs" : kind === "facture" ? "facturation" : kind === "contrat" || kind === "exclu" ? "documents" : kind === "anniv" ? "infos" : "todo");
+              }}
               creators={[]}
               // Ouverture à froid : on attend les rendez-vous avant de chercher celui du lien.
               focusId={events.length ? planningFocus : null}

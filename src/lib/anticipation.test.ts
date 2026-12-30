@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rangeLabel, sectionsOf } from "./aujourdhui";
+import { localISO, rangeLabel, sectionsOf } from "./aujourdhui";
 import {
   buildAnticipation,
   collabStaleDays,
@@ -313,5 +313,36 @@ describe("temps forts à proposer aux marques", () => {
     const now = new Date(2026, 11, 22, 9);
     expect(le(now, { tempsForts: false })).toEqual([]);
     expect(le(now, { snoozed: { "tf:saint-valentin:2027": "2026-12-23" } })).toEqual([]);
+  });
+});
+
+describe("publications des collabs", () => {
+  // Étape atteinte la veille : la collab n'est pas bloquée.
+  const collab = (step: number, publication_le: string | null, status = "active", updated_at = "2026-10-20T10:00:00Z") =>
+    ({ id: "p", brand: "Nike", creator: "léna morel", step, status, updated_at, publication_le });
+  const ligne = (c: ReturnType<typeof collab>, x = {}) => buildAnticipation({ ...base, collabs: [c], collabSteps: {}, ...x });
+  const jour = (n: number) => localISO(new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + n));
+
+  it("aujourd'hui, demain, cette semaine, plus tard ; rien au-delà de 30 jours", () => {
+    expect([0, 1, 4, 20, 45].map((n) => ligne(collab(5, jour(n)))[0]?.section)).toEqual(["today", "tomorrow", "week", "later", undefined]);
+    expect(ligne(collab(5, jour(4)))[0]).toMatchObject({ id: "publi:p", title: "Publication : Nike × Léna Morel", sub: "Contenu validé, à publier", metaSub: "dans 4 j", tone: "progress" });
+  });
+
+  it("la veille sans validation de la marque : à surveiller", () => {
+    expect(ligne(collab(4, jour(1)))[0]).toMatchObject({ sub: "Contenu pas encore validé", metaTone: "wait" });
+  });
+
+  it("date passée : reste jusqu'à la publication, sans doubler une collab bloquée", () => {
+    expect(ligne(collab(5, jour(-2)))[0]).toMatchObject({ section: "today", metaSub: "prévue il y a 2 j", metaTone: "wait" });
+    expect(ligne(collab(6, jour(-2)))).toEqual([]);
+    const bloquee = ligne(collab(5, jour(-2), "active", "2026-10-01T10:00:00Z"));
+    expect(bloquee.map((i) => i.id)).toEqual(["collab:p"]);
+    expect(bloquee[0].sub).toMatch(/^Publication prévue le /);
+  });
+
+  it("collab perdue, sans date ou reportée : rien", () => {
+    expect(ligne(collab(5, jour(1), "perdue"))).toEqual([]);
+    expect(ligne(collab(5, null))).toEqual([]);
+    expect(ligne(collab(5, jour(0)), { snoozed: { "publi:p": jour(1) } })).toEqual([]);
   });
 });
