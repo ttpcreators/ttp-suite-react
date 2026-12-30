@@ -174,15 +174,22 @@ Le site ne change pas : tout tient à la classe `app-iphone`, posée sur `<html>
   - une liste : classe `lignes` (ou `divide-y`) sur son conteneur, une seule carte et un filet
     entre deux lignes. Le filet part du texte : `iphone:[--retrait:52px]` quand la ligne commence
     par une icône. Rien ne change dans une fenêtre ni dans une carte qui a déjà sa marge (`p-4`…) ;
-  - un titre de section : `h2` ou `h3` en tête de sa `section`, 21 px, son nombre en gris juste à
+  - un titre de section : `h2` ou `h3` en tête de sa `section`, 18 px, son nombre en gris juste à
     côté (`tabular-nums`) ; parmi les lignes d'une liste, `data-titre` ;
   - des chiffres clés : classe `tuiles` sur la grille, une carte par chiffre (`tuiles quatre` pour
     quatre petites cases dans une seule carte) ;
-  - les deux accueils : `CarteMontant`, `BlocAccueil`, `LigneACocher`, `CarteRdv`
-    (`src/components/accueil-iphone.tsx`), barres calculées par `src/lib/serieMois.ts` ;
+  - les deux accueils : `CarteObjectif`, `BlocAccueil`, `LigneACocher`, `CarteRdv`
+    (`src/components/accueil-iphone.tsx`) ;
+  - l'objectif du mois : une jauge de quarante petits traits qui s'allument (Marc, 30 décembre 2026 ;
+    `src/components/jauge-objectif.tsx`, règles dans `src/lib/jauge.ts`). Elle n'est pleine qu'une
+    fois l'objectif atteint, et suit la couleur principale ;
+  - sous « Aujourd'hui » et sous le nombre de collabs, une phrase : l'essentiel en noir, la suite en
+    gris (`phraseCourte`, `phraseCollabs`) ;
   - boutons, filtres, onglets et recherche : en gélule, comme la barre du bas ;
-  - textes : 34 le titre de la page, 21 une section, 17 une ligne, 15 un détail, 12 au plus petit ;
-    deux graisses seulement (400 et 500).
+  - textes : 28 le titre de la page, 30 le montant du mois, 20 la phrase du haut, 18 une section, 15
+    une ligne, 13 un détail, 12 au plus petit (jetons `--t-*` de `src/index.css`, réduits le 30
+    décembre 2026 : Marc trouvait les textes trop grands). Un champ de saisie reste à 16, sinon
+    l'iPhone zoome ; deux graisses seulement (400 et 500).
 - **Haut de l'écran** : sur un onglet du bas de l'agence, un seul bouton, le logo (`BoutonLogo`). Il
   ouvre le Menu, où sont la recherche et les notifications ; leur nombre est posé dessus.
 - **Retour d'une fiche** : `RetourFiche` (`src/components/mobile/retour-fiche.tsx`) met le bouton

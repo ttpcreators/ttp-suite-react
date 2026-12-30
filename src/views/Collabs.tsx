@@ -49,7 +49,7 @@ import { fmtDayAny } from "@/lib/dates";
 import { getCache, setCache } from "@/lib/viewCache";
 import { STEPS, STEP_COUNT, PHASES, PAYOUT_STEP, ETAPES_REFONTE, etapeRefonte, stepDef, phaseOf, isDone, isInProgress, payoutNotedSince, type EtapeRefonte, type PhaseKey } from "@/lib/collabs";
 import { ETAPE_BG } from "@/components/accueil-blocs";
-import { PageHeaderRow } from "@/components/ui/page-header";
+import { EnTeteSurPlace, PageHeaderRow } from "@/components/ui/page-header";
 import { COLLAB_TABS, normalizeCollabTab, type CollabTab } from "@/lib/collabTabs";
 import { Gifting } from "@/views/Gifting";
 import { Prospection } from "@/views/Prospection";
@@ -1564,12 +1564,15 @@ export function Collabs() {
   // Téléphone et tablette : une fiche ouverte est seule à l'écran, sans la phrase ni les filtres.
   // « Par étape » : la fiche ouverte est seule, sur tous les écrans.
   const ficheSeule = layout === "detail" && phoneDetail && filtered.length > 0 ? "max-lg:hidden" : layout === "board" && phoneDetail && boardSel ? "hidden" : undefined;
-  const actives = (rows ?? []).filter((r) => isInProgress(r.status, r.step)).length;
+  // Toutes les collabs en cours, sans les filtres : le nombre sous le titre et la phrase disent la même chose.
+  const enCours = (rows ?? []).filter((r) => isInProgress(r.status, r.step));
+  const actives = enCours.length;
 
   return (
     <div>
-      {/* En-tête : celui de l'onglet ouvert (Gifting et Négociations ont le leur). */}
-      {onglet === "payees" && (
+      {/* En-tête : celui de l'onglet ouvert (Gifting et Négociations ont le leur). Sur téléphone il est sous le
+          titre : il reste celui des collabs, et le compte des deux autres onglets passe sous la barre. */}
+      {(onglet === "payees" || phone) && (
         <PageHeaderRow>
           <div className="flex min-w-0 items-center gap-3">
             <span className="text-[13px] text-muted-foreground">
@@ -1588,6 +1591,16 @@ export function Collabs() {
           </div>
         </PageHeaderRow>
       )}
+      {/* La phrase, juste sous « 9 collabs actives » dont elle donne le détail (Marc, 30 déc. 2026). La même sur
+          les trois onglets : la barre ne bouge pas quand on en change. */}
+      {rows === null || (!faits && actives > 0) ? (
+        <LoadingPhrase lines={2} desk={1} className={cn("mb-5", ficheSeule)} />
+      ) : actives > 0 && (() => {
+        const groupes = rangerCollabs(enCours, actionDe, () => null);
+        const n = (chez: string) => groupes.find((g) => g.chez === chez)?.lignes.length ?? 0;
+        const p = phraseCollabs(n("toi"), n("fondateur") + n("createur") + n("marque"));
+        return <div className={cn("mb-5", ficheSeule)}><PhraseAccueil className="text-wrap"><b>{insecable(p.fort)}</b>{insecable(p.suite)}</PhraseAccueil></div>;
+      })()}
       {/* Payées · Gifting · Négociations, en filtre segmenté (refonte du 21/12/2026). */}
       <div className={cn("mb-5", ficheSeule)}>
         <Tabs
@@ -1603,22 +1616,14 @@ export function Collabs() {
         />
       </div>
       {onglet === "gifting" ? (
-        <Gifting embedded />
+        <EnTeteSurPlace actif={phone}><Gifting embedded /></EnTeteSurPlace>
       ) : onglet === "negociations" ? (
-        <Prospection embedded />
+        <EnTeteSurPlace actif={phone}><Prospection embedded /></EnTeteSurPlace>
       ) : (
       <>
 
-      {/* Pendant le chargement : la phrase et la rangée de filtres à leur place (rien ne saute). */}
-      {(rows === null || (!faits && filtered.length > 0)) && <LoadingPhrase className={cn("mb-5 mt-1", ficheSeule)} />}
+      {/* Pendant le chargement : la rangée de filtres à sa place (rien ne saute). */}
       {rows === null && <LoadingToolbar className={cn("mb-4", ficheSeule)} />}
-      {/* La phrase du haut, sur les collabs affichées : combien attendent l'agence. */}
-      {faits && filtered.length > 0 && (() => {
-        const groupes = rangerCollabs(filtered, actionDe, () => null);
-        const n = (chez: string) => groupes.find((g) => g.chez === chez)?.lignes.length ?? 0;
-        const p = phraseCollabs(n("toi"), n("fondateur") + n("createur") + n("marque"));
-        return <div className={cn("mb-5 mt-1", ficheSeule)}><PhraseAccueil><b>{insecable(p.fort)}</b>{insecable(p.suite)}</PhraseAccueil></div>;
-      })()}
 
       {/* Filtres */}
       {rows !== null && rows.length > 0 && (() => {

@@ -11,12 +11,11 @@
    JETONS TTP Suite 2.0 : SEUL endroit où vivent les couleurs, tailles, rayons et
    durées. Deux thèmes via data-theme sur <html> : clair (« studio »), noir (« auto »
    choisit clair ou noir selon l'appareil, voir lib/accent.ts).
-   Accent : UNE variable, --accent (+ --on-accent pour le texte posé dessus).
-   --primary, --ring… la relisent. Le sélecteur de Paramètres la remplace en ligne.
+   Accent : UNE variable, --accent (+ --on-accent pour le texte posé dessus, --accent-texte pour
+   un lien ou un trait de cette couleur). --primary, --ring… la relisent. Bleu par défaut (--bleu) ;
+   la couleur choisie dans Paramètres › Apparence la remplace en ligne sur <html> (lib/accent.ts).
    ═══════════════════════════════════════════════════════════════════════════ */
 
-/* Deux bouts de l'accent : égaux à l'accent, sauf accent EN DÉGRADÉ (Paramètres →
-   Couleur d'accent → Dégradés), où accent.ts les pose en ligne. */
 :root {
   --accent-a: var(--accent);
   --accent-b: var(--accent);
@@ -34,8 +33,15 @@
 /* ── Communs aux trois thèmes ─────────────────────────────────────────────── */
 :root {
   /* Accent : bleu (refonte, choix de Marc du 22 déc. 2026 : plus de bordeaux sur les boutons). */
-  --accent: #2563eb;
+  --bleu: #2563eb;
+  --accent: var(--bleu);
+  --accent-texte: var(--accent);
+  /* Jauge de l'objectif : de l'ombre à la lumière (couleurPrincipale.ts la recalcule pour une autre couleur). */
+  --jauge-1: #351f9a;
+  --jauge-2: var(--bleu);
+  --jauge-3: #1bc4f3;
   --on-accent: #ffffff;
+  --on-badge: #ffffff; /* texte posé sur une pastille de nombre (--badge) */
   --primary: var(--accent);
   --primary-foreground: var(--on-accent);
   --accent-foreground: var(--on-accent);
@@ -164,7 +170,10 @@
   color-scheme: dark;
   /* Sombre façon tableau de bord (Marc, 22/12/2026, capture de référence) : fond presque noir,
      cartes gris très foncé à bord fin, chiffres blancs, vert et rouge vifs, sélection en bleu. */
-  --accent: #3b82f6;
+  --bleu: #3b82f6;
+  --accent: var(--bleu);
+  --jauge-1: #4131b4;
+  --jauge-3: #8fe0fe;
   --on-accent: #ffffff;
   --background: #0e0e10;
   --foreground: #f4f4f5;
@@ -231,13 +240,15 @@
 }
 .app-iphone:not(.dark) {
   --field: var(--piste);
-  --accent: #0071e3; /* bleu d'Apple, lisible avec un texte blanc */
+  --bleu: #0071e3; /* bleu d'Apple, lisible avec un texte blanc */
+  --accent: var(--bleu);
   --badge: #0071e3;
   --stage-brief: #0071e3;
   --shadow-card: 0 0 #0000; /* cartes blanches à plat sur le gris, comme Réglages */
 }
 .app-iphone[data-theme="noir"] {
-  --accent: #0a84ff;
+  --bleu: #0a84ff;
+  --accent: var(--bleu);
   --badge: #0a84ff;
   --stage-brief: #0a84ff;
   --piste: rgba(118, 118, 128, 0.24);
@@ -266,9 +277,9 @@
   border-color: var(--champ-trait);
 }
 /* `.champ` répété : l'app iPhone efface le trait des cartes, plus bas ; un cadre de champ (une date,
-   par exemple) garde le sien, et il devient bleu quand on écrit dedans. */
+   par exemple) garde le sien, et il prend la couleur principale quand on écrit dedans. */
 .champ.champ.champ.champ:focus-within {
-  border-color: var(--primary);
+  border-color: var(--accent-texte);
 }
 :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select).bg-field:not(.border, :focus) {
   box-shadow: inset 0 0 0 1px var(--champ-trait);
@@ -280,8 +291,8 @@ html:not([data-theme="verre"]) :is(.bg-surface, .bg-card) .border:is(.border-bor
 }
 /* ── Le style de l'app iPhone (maquette « claire façon Apple », choisie par Marc le 29 déc. 2026) ──
    Fond gris clair, cartes blanches sans trait. Une liste = UNE carte, avec un filet fin entre deux
-   lignes ; son titre se pose sur le fond, au-dessus. Textes d'iOS : 34 la page, 21 un titre de liste,
-   17 une ligne, 15 son détail. Toutes les commandes sont en gélule, comme la barre du bas.
+   lignes ; son titre se pose sur le fond, au-dessus. Toutes les commandes sont en gélule, comme la
+   barre du bas.
    Tout passe par ces règles : une page n'a rien à écrire si elle suit les briques habituelles
    (`divide-y` ou `lignes` pour une liste, `tuiles` pour des chiffres, `data-titre` pour un groupe). */
 .app-iphone {
@@ -303,11 +314,10 @@ html:not([data-theme="verre"]) :is(.bg-surface, .bg-card) .border:is(.border-bor
   --muted-foreground: #98989f;
   --filet: rgba(120, 120, 128, 0.36);
 }
-.app-iphone :is(.text-\[11px\], .text-\[11\.5px\]) { font-size: 12px; }
-.app-iphone :is(.text-\[12px\], .text-\[12\.5px\], .text-xs) { font-size: 13px; }
-.app-iphone :is(.text-\[13px\], .text-\[13\.5px\]) { font-size: 15px; }
-.app-iphone :is(.text-\[14px\], .text-\[14\.5px\]) { font-size: 16px; }
-.app-iphone :is(.text-\[15px\], .text-\[16px\], .text-sm) { font-size: 17px; }
+.app-iphone :is(.text-\[11px\], .text-\[11\.5px\], .text-\[12px\], .text-\[12\.5px\], .text-xs) { font-size: var(--t-legende); }
+.app-iphone :is(.text-\[13px\], .text-\[13\.5px\]) { font-size: var(--t-detail); }
+.app-iphone :is(.text-\[14px\], .text-\[14\.5px\]) { font-size: var(--t-texte); }
+.app-iphone :is(.text-\[15px\], .text-\[16px\], .text-sm, .text-\[17px\]) { font-size: var(--t-ligne); }
 .app-iphone :is(h1, h2, h3):is(.font-medium, .font-semibold) { font-weight: 500; }
 /* Le même arrondi pour toutes les cartes. */
 .app-iphone :is(.bg-surface, .bg-card):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-2xl) {
@@ -371,10 +381,10 @@ html:not([data-theme="verre"]) :is(.bg-surface, .bg-card) .border:is(.border-bor
     pointer-events: none;
   }
   & :is(.text-\[12px\], .text-\[12\.5px\]):not(.rounded-full, .rounded-full *, button) {
-    font-size: 15px;
+    font-size: var(--t-detail);
   }
   & :is(.text-\[14px\], .text-\[14\.5px\]):not(button) {
-    font-size: 17px;
+    font-size: var(--t-ligne);
   }
   /* Un titre de groupe parmi les lignes (« Hier », « Brief ») : posé sur le fond, entre deux cartes. */
   & > [data-titre] {
@@ -389,7 +399,7 @@ html:not([data-theme="verre"]) :is(.bg-surface, .bg-card) .border:is(.border-bor
     padding-top: 0.875rem;
   }
   & > [data-titre] h2 {
-    font-size: 21px;
+    font-size: var(--t-section);
     font-weight: 500;
     letter-spacing: -0.02em;
   }
@@ -406,7 +416,7 @@ html:not([data-theme="verre"]) :is(.bg-surface, .bg-card) .border:is(.border-bor
     padding: 1.125rem 0.125rem 0.6875rem;
   }
   & > :first-child :is(h2, h3) {
-    font-size: 21px;
+    font-size: var(--t-section);
     font-weight: 500;
     letter-spacing: -0.02em;
   }
@@ -418,14 +428,14 @@ html:not([data-theme="verre"]) :is(.bg-surface, .bg-card) .border:is(.border-bor
 /* Le nombre à côté d'un titre : même taille, en gris (« À faire 5 »). */
 .app-iphone :is(section, .lignes, .divide-y) :is(h2, h3):is(section > div > *, [data-titre] > *) + span.tabular-nums:last-child {
   margin-left: 0;
-  font-size: 21px;
+  font-size: var(--t-section);
   font-weight: 400;
   line-height: 1.2;
   letter-spacing: -0.02em;
   color: var(--muted-foreground);
 }
 .app-iphone section :is(h2, h3) > span.tabular-nums:last-child {
-  font-size: 21px;
+  font-size: var(--t-section);
   font-weight: 400;
   color: var(--muted-foreground);
 }
@@ -435,7 +445,7 @@ html:not([data-theme="verre"]) :is(.bg-surface, .bg-card) .border:is(.border-bor
 }
 .app-iphone section:not(.bg-surface, .bg-card, [role="dialog"] *) > :is(h2, h3):first-child,
 .app-iphone section:not(.bg-surface, .bg-card, [role="dialog"] *) > div:first-child:not(.bg-surface, .bg-card, .bg-panel, .bg-field) > :is(:is(h2, h3):first-child, [aria-hidden]:first-child + :is(h2, h3)) {
-  font-size: 21px;
+  font-size: var(--t-section);
   font-weight: 500;
   line-height: 1.2;
   letter-spacing: -0.02em;
@@ -492,7 +502,7 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
   padding: 0.875rem 0.625rem;
 }
 .app-iphone .tuiles > [aria-pressed="true"] {
-  box-shadow: inset 0 0 0 1.5px var(--accent);
+  box-shadow: inset 0 0 0 1.5px var(--accent-texte);
 }
 /* Commandes : en gélule, comme la barre du bas. */
 .app-iphone :is(button, a, [role="combobox"]):is(.bg-surface, .bg-primary, .bg-field, .bg-muted, .border):is(.h-8, .h-9, .h-10, .h-11, .h-12):not([role="option"], [role="menuitem"]) {
@@ -649,7 +659,7 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
   max-width: 62%;
   flex-shrink: 0;
   color: var(--foreground);
-  font-size: 17px;
+  font-size: 16px;
   line-height: 1.25;
 }
 .ligne-titre > span {
@@ -762,17 +772,16 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
   align-items: flex-start;
   justify-content: center;
 }
-/* Le grand titre et le chiffre du mois gardent la taille de la maquette (34 et 36 px). */
 .app-iphone.ios-ui main .page-title:not(.text-\[28px\]) {
-  font-size: 34px;
+  font-size: var(--t-page);
 }
 .app-iphone.ios-ui main .montant {
-  font-size: 36px;
+  font-size: var(--t-montant);
 }
 /* La date au-dessus du grand titre d'un accueil. */
 .app-iphone .surtitre {
   margin-bottom: 2px;
-  font-size: 15px;
+  font-size: var(--t-detail);
   line-height: 1.2;
   color: var(--muted-foreground);
 }
@@ -877,6 +886,11 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  /* La couleur principale en texte et en trait : foncée ou éclaircie si besoin pour rester lisible. */
+  --text-color-primary: var(--accent-texte);
+  --border-color-primary: var(--accent-texte);
+  --ring-color-primary: var(--accent-texte);
+  --outline-color-primary: var(--accent-texte);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -893,6 +907,7 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
   --color-segment: var(--segment);
   --color-nav: var(--nav);
   --color-badge: var(--badge);
+  --color-on-badge: var(--on-badge);
   --color-brand: var(--brand);
   --color-tuile-mois: var(--brand-doux);
   /* Priorité haute (tâches) : rouge vif, demandé par Marc. Même rouge que les pastilles de nombre. */
@@ -1078,11 +1093,6 @@ body {
   .ios-ui [contenteditable="true"] {
     font-size: 16px !important;
   }
-  /* Lignes d'une feuille : la valeur a la taille du titre, 17 px. */
-  .ios-ui .ligne-champ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-  .ios-ui .ligne-champ textarea {
-    font-size: 17px !important;
-  }
   /* Retour au toucher façon iOS : l'élément pâlit pendant l'appui. */
   .ios-ui :is(button, a, [role="button"], [role="tab"], [role="radio"], summary) {
     -webkit-touch-callout: none;
@@ -1176,9 +1186,9 @@ body {
   background: color-mix(in srgb, var(--surface) 78%, transparent);
 }
 @media (max-width: 767px) {
-  /* Grand titre en tête de chaque page (refonte : 34 px, regular, −0,03em). */
+  /* Grand titre en tête de chaque page. */
   .ios-ui .page-title {
-    font-size: 34px;
+    font-size: var(--t-page);
     font-weight: 400;
     letter-spacing: var(--ls-title);
     line-height: 1.05;
@@ -1188,8 +1198,20 @@ body {
     white-space: nowrap;
   }
   /* La phrase du haut (accueil, collabs, fiche marque) : une taille sous le grand titre. */
+  /* Jauge de l'objectif (src/components/jauge-objectif.tsx) : chaque trait grandit et s'allume à son tour. */
+  .trait-jauge {
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scaleY(0.3);
+    opacity: 0;
+    transition: opacity 0.28s ease-out, transform 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  }
+  .trait-jauge[data-allume="true"] {
+    transform: none;
+    opacity: 1;
+  }
   .ios-ui .page-phrase {
-    font-size: 24px;
+    font-size: var(--t-phrase);
     line-height: 1.25;
   }
   /* Doublons de la barre de titre (ex. « Retour au roster » : la barre a déjà « ‹ Roster »). */
@@ -1282,22 +1304,29 @@ body {
   }
 }
 
-/* Mode iPhone : une seule échelle de texte, celle d'une app iOS (Marc, 29/12/2026 : « même la
-   taille des textes »). Neuf tailles, pas une de plus : 12 (compteurs), 13 (détails), 14 (légendes),
-   15 (texte courant et lignes), 16 (texte lu), 17 (titres de carte), 20, 24 et 28 (chiffres et
-   phrases), sous le grand titre de 34. Pages et feuilles seulement. */
+/* Téléphone (app et site) : une seule échelle de texte, réglée ici et nulle part ailleurs. Un cran sous
+   celle d'iOS, sa taille « petite » (Marc, 30/12/2026 : les textes étaient « vachement grands »).
+   Rien sous 12 px (Marc, 22/12/2026). Un champ où l'on écrit reste à 16 px : en dessous, l'iPhone
+   agrandit la page quand on le touche. */
+:is(.ios-ui, .app-iphone) {
+  --t-page: 28px; /* le titre de la page */
+  --t-montant: 30px; /* le chiffre du mois */
+  --t-chiffre: 24px; /* un gros chiffre */
+  --t-phrase: 20px; /* un chiffre dans une carte, la phrase du haut */
+  --t-section: 18px; /* le titre d'une liste */
+  --t-ligne: 15px; /* une ligne, un titre de carte */
+  --t-texte: 14px; /* un texte */
+  --t-detail: 13px; /* un détail */
+  --t-legende: 12px; /* un compteur, une légende */
+}
 @media (max-width: 767px) {
-  /* Rien sous 12 px sur téléphone (Marc, 22/12/2026 : « sur mobile, assure-toi que ce soit nickel »). */
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[8px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\]) { font-size: 12px; }
-  .ios-ui :is(main, .ios-sheet) .text-\[11\.5px\] { font-size: 12px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[12px\], .text-\[12\.5px\], .text-xs) { font-size: 13px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[13px\], .text-\[13\.5px\]) { font-size: 14px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[14px\], .text-\[14\.5px\], .text-sm) { font-size: 15px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[15px\], .text-body, .text-\[16px\], .text-base) { font-size: 16px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[17px\], .text-row, .text-lg, .text-\[18px\], .text-\[19px\]) { font-size: 17px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[20px\], .text-xl, .text-\[22px\], .text-section, .text-2xl) { font-size: 20px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[24px\], .text-\[26px\], .text-\[28px\], .text-3xl) { font-size: 24px; }
-  .ios-ui :is(main, .ios-sheet) :is(.text-\[30px\], .text-\[32px\], .text-\[34px\], .text-\[36px\], .text-\[40px\], .text-4xl) { font-size: 28px; }
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[8px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\], .text-\[12px\], .text-\[12\.5px\], .text-xs) { font-size: var(--t-legende); }
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[13px\], .text-\[13\.5px\]) { font-size: var(--t-detail); }
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[14px\], .text-\[14\.5px\], .text-sm) { font-size: var(--t-texte); }
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[15px\], .text-body, .text-\[16px\], .text-base, .text-\[17px\], .text-row, .text-lg) { font-size: var(--t-ligne); }
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[18px\], .text-\[19px\], .text-\[20px\], .text-xl, .text-section) { font-size: var(--t-section); }
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[22px\], .text-2xl, .text-\[24px\]) { font-size: var(--t-phrase); }
+  .ios-ui :is(main, .ios-sheet) :is(.text-\[26px\], .text-\[28px\], .text-3xl, .text-\[30px\], .text-\[32px\], .text-\[34px\], .text-\[36px\], .text-\[40px\], .text-4xl) { font-size: var(--t-chiffre); }
 }
 
 /* Mode iPhone : tout ce qui se touche fait au moins 44 px sous le doigt (règle Apple).
@@ -1403,7 +1432,7 @@ body {
     border-left: 1px solid var(--border);
   }
   .ios-ui .ios-kpis .ios-kpi-value {
-    font-size: 19px;
+    font-size: var(--t-section);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1497,7 +1526,8 @@ body {
   /* Le bleu et les couleurs d'état, un ton plus clair que dans le Noir : sur un verre gris,
      ceux du Noir passeraient sous 4,5:1 pour un petit texte. Le bleu étant clair, le texte
      posé dessus (boutons) est sombre. */
-  --accent: #6aa3ff;
+  --bleu: #6aa3ff;
+  --accent: var(--bleu);
   --on-accent: #0a1222;
   --st-late: #ff7a70;
   --st-progress: #6aa3ff;

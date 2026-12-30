@@ -65,11 +65,11 @@ export function RosterIphone({ liste, onOpen }: { liste: CreateurRoster[]; onOpe
                     <span className="min-w-0 flex-1">
                       <span className="flex min-w-0 items-center gap-1.5">
                         {c.nouveau && <NewDot label="Infos modifiées par le créateur" className="shrink-0" />}
-                        <span className="truncate text-[17px] leading-snug text-foreground">{titleCase(c.name)}</span>
+                        <span className="truncate text-[15px] leading-snug text-foreground">{titleCase(c.name)}</span>
                       </span>
-                      <span className={cn("block truncate text-[15px] leading-snug", e?.alerte ? TONE_TEXT.wait : "text-muted-foreground")}>{e?.texte}</span>
+                      <span className={cn("block truncate text-[13px] leading-snug", e?.alerte ? TONE_TEXT.wait : "text-muted-foreground")}>{e?.texte}</span>
                     </span>
-                    {!!e?.plus && <span aria-label={`et ${e.plus} autre${e.plus > 1 ? "s" : ""}`} className="shrink-0 text-[15px] tabular-nums text-muted-foreground">+{e.plus}</span>}
+                    {!!e?.plus && <span aria-label={`et ${e.plus} autre${e.plus > 1 ? "s" : ""}`} className="shrink-0 text-[13px] tabular-nums text-muted-foreground">+{e.plus}</span>}
                     <ChevronRight className="h-[18px] w-[18px] shrink-0 text-foreground/25" strokeWidth={2} aria-hidden />
                   </button>
                 </SwipeRow>

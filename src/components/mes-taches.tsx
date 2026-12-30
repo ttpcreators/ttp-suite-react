@@ -82,11 +82,11 @@ export function MesTaches({
             ) : (
               <div key={t.id} className="flex items-center gap-3 px-4 py-3">
                 <button type="button" disabled={!onOpen} onClick={() => onOpen?.(t.id)} className="min-w-0 flex-1 text-left">
-                  <span className="line-clamp-2 text-[17px] leading-snug text-foreground">{t.text}</span>
-                  <span className={cn("block truncate text-[15px] leading-snug", t.late ? "text-late" : "text-muted-foreground")}>{t.sous}</span>
+                  <span className="line-clamp-2 text-[15px] leading-snug text-foreground">{t.text}</span>
+                  <span className={cn("block truncate text-[13px] leading-snug", t.late ? "text-late" : "text-muted-foreground")}>{t.sous}</span>
                 </button>
                 {onglet === "libres" && onPrendre && (
-                  <button type="button" onClick={() => onPrendre(t.id)} className="h-9 shrink-0 rounded-full bg-field px-3.5 text-[15px] text-primary">
+                  <button type="button" onClick={() => onPrendre(t.id)} className="h-9 shrink-0 rounded-full bg-field px-3.5 text-[13px] text-primary">
                     Prendre
                   </button>
                 )}
@@ -94,7 +94,7 @@ export function MesTaches({
             ),
           )}
           {reste > 0 && (
-            <button type="button" onClick={() => setTout(true)} className="px-4 py-3 text-left text-[17px] text-primary">
+            <button type="button" onClick={() => setTout(true)} className="px-4 py-3 text-left text-[15px] text-primary">
               Voir {reste > 1 ? `les ${reste} autres` : "l'autre"}
             </button>
           )}

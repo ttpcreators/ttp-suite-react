@@ -46,10 +46,10 @@ function Ligne({ visuel, titre, detail, note, alerte, onClick }: { visuel: React
     <button type="button" data-haptic="nav" onClick={onClick} className="flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-muted">
       {visuel}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[17px] leading-snug text-foreground">{titre}</span>
-        <span className="line-clamp-2 text-[15px] leading-snug text-muted-foreground">{detail}</span>
+        <span className="block truncate text-[15px] leading-snug text-foreground">{titre}</span>
+        <span className="line-clamp-2 text-[13px] leading-snug text-muted-foreground">{detail}</span>
       </span>
-      {note && <span className={cn("shrink-0 text-[15px] tabular-nums", alerte ? TONE_TEXT.wait : "text-primary")}>{note}</span>}
+      {note && <span className={cn("shrink-0 text-[13px] tabular-nums", alerte ? TONE_TEXT.wait : "text-primary")}>{note}</span>}
       <ChevronRight className="h-[18px] w-[18px] shrink-0 text-foreground/25" strokeWidth={2} aria-hidden />
     </button>
   );

@@ -1,10 +1,11 @@
 import { supabase } from "@/lib/supabase";
 import { googlePhoto } from "./googlePhotos";
+import { LOGO_T } from "./logo";
 
 /*
  * Photos de profil des mails, comme dans Gmail : on essaie dans l'ordre
- *   1. la photo de la créatrice si l'adresse est son alias (fiche Roster) ;
- *   2. le logo TTP pour les adresses de l'agence ;
+ *   1. la photo du créateur si l'adresse est la sienne (alias, adresse pro ou personnelle) ;
+ *   2. le T de TTP pour les adresses de l'agence ;
  *   3. la photo de profil Google (Autres contacts des boîtes, fonction mail-photos),
  *      sinon la photo Gravatar de la personne (si elle en a une) ;
  *   4. le logo de la marque, trouvé grâce au nom de domaine (pas pour gmail.com, hotmail…),
@@ -14,11 +15,12 @@ import { googlePhoto } from "./googlePhotos";
  *   6. sinon, une lettre sur fond de couleur (toujours la même couleur pour une adresse).
  * On ne devine jamais « marque.com » au hasard : ça tombe trop souvent sur une autre société.
  * Les résultats sont gardés en mémoire et sur l'appareil (7 jours) pour ne pas
- * redemander les mêmes images à chaque ouverture.
+ * redemander les mêmes images à chaque ouverture. Tant que Google n'a pas répondu pour de bon,
+ * l'image trouvée (un logo) s'affiche mais se recherche à la visite suivante.
  */
 
 export const AGENCY_DOMAIN = "ttpcreators.pro";
-const AGENCY_LOGO = "/logo.png";
+const AGENCY_LOGO = LOGO_T;
 
 /** Messageries grand public : leur logo n'est pas celui de la personne. */
 const WEBMAIL = new Set([
@@ -295,8 +297,9 @@ export function letterColor(key: string): string {
 }
 
 // ── Résolution (navigateur) ─────────────────────────────────────────────────
-// v2 : les « rien trouvé » d'avant les photos Google sont oubliés (nouvelle recherche).
-const STORE = "ttp:mail-avatars:v2";
+// v3 : les logos retenus avant les photos de profil Google (30/12/2026) sont oubliés, nouvelle recherche.
+const STORE = "ttp:mail-avatars:v3";
+const ANCIENS = ["ttp:mail-avatars:v2"];
 const DAY = 86_400_000;
 type Stored = Record<string, [string, AvatarKind | "", number]>; // adresse → [url | "", type, date]
 const memory = new Map<string, Avatar>();
@@ -317,16 +320,18 @@ function ecrireBientot() {
     ecriture = 0;
     try {
       localStorage.setItem(STORE, JSON.stringify(enregistre()));
+      for (const k of ANCIENS) localStorage.removeItem(k);
     } catch {
       /* stockage indisponible */
     }
   }, 400);
 }
-function remember(key: string, a: Avatar) {
+/** `sur` faux : montrée dès l'ouverture suivante, mais recherchée à nouveau (date 0, donc déjà ancienne). */
+function remember(key: string, a: Avatar, sur = true) {
   memory.set(key, a);
   try {
     const s = enregistre();
-    s[key] = [a?.url ?? "", a?.kind ?? "", Date.now()];
+    s[key] = [a?.url ?? "", a?.kind ?? "", sur ? Date.now() : 0];
     const keys = Object.keys(s);
     if (keys.length > 800) for (const k of keys.slice(0, keys.length - 800)) delete s[k];
     ecrireBientot();
@@ -403,30 +408,41 @@ async function sha256(s: string): Promise<string | null> {
 /** Boîtes communes de l'agence : jamais la photo d'une créatrice. */
 export const SHARED_BOXES = /^(talent|partnerships|contact|marc|hello|info|bonjour|team|admin)@ttpcreators\.pro$/i;
 
-// Photos des créatrices : alias (Mails) et adresse pro (fiche) → photo du Roster.
+type FicheAdresses = { name: string; email: string | null; email_pro: string | null; photo_url: string | null };
+type ReglageAdresses = { creator: string; alias: string | null; aliases?: string[] | null };
+/**
+ * Adresse → photo du Roster : alias (Mails), adresse pro et adresse personnelle (fiche). Une adresse
+ * partagée (talent@, partnerships@… ou notée sur plusieurs fiches) n'est celle de personne : elle
+ * garde le logo. (Règle pure, testée.)
+ */
+export function photosDesCreateurs(fiches: readonly FicheAdresses[], reglages: readonly ReglageAdresses[]): Map<string, string> {
+  const m = new Map<string, string>();
+  const adresses = (c: FicheAdresses) => [...new Set([emailOf(c.email_pro), emailOf(c.email)].filter(Boolean))];
+  const uses = new Map<string, number>();
+  for (const c of fiches) for (const e of adresses(c)) uses.set(e, (uses.get(e) ?? 0) + 1);
+  for (const c of fiches) {
+    if (!c.photo_url) continue;
+    for (const e of adresses(c)) if (!SHARED_BOXES.test(e) && uses.get(e) === 1) m.set(e, c.photo_url);
+  }
+  const byName = new Map(fiches.map((c) => [c.name.trim().toLowerCase(), c.photo_url]));
+  for (const s of reglages) {
+    const p = byName.get(s.creator.trim().toLowerCase());
+    for (const a of [s.alias, ...(Array.isArray(s.aliases) ? s.aliases : [])]) {
+      if (a && p && emailOf(a) && !SHARED_BOXES.test(emailOf(a))) m.set(emailOf(a), p);
+    }
+  }
+  return m;
+}
+
 let photosLoad: Promise<Map<string, string>> | null = null;
 function creatorPhotos(): Promise<Map<string, string>> {
   photosLoad ??= (async () => {
-    const m = new Map<string, string>();
     const [{ data: cs }, { data: st }] = await Promise.all([
-      supabase.from("creators").select("name,email_pro,photo_url"),
+      supabase.from("creators").select("name,email,email_pro,photo_url"),
       // « * » : avec ses adresses en plus (`aliases`) quand le SQL est lancé, sans sinon.
       supabase.from("creator_mail_settings").select("*"),
     ]);
-    const rows = (cs ?? []) as { name: string; email_pro: string | null; photo_url: string | null }[];
-    const byName = new Map(rows.map((c) => [c.name.trim().toLowerCase(), c.photo_url]));
-    // Une adresse partagée (talent@, partnerships@… ou notée sur plusieurs fiches)
-    // n'est pas celle d'une créatrice : elle garde le logo TTP.
-    const uses = new Map<string, number>();
-    for (const c of rows) if (c.email_pro) uses.set(emailOf(c.email_pro), (uses.get(emailOf(c.email_pro)) ?? 0) + 1);
-    const own = (e: string) => !!e && !SHARED_BOXES.test(e) && (uses.get(e) ?? 0) <= 1;
-    for (const c of rows) if (c.email_pro && c.photo_url && own(emailOf(c.email_pro))) m.set(emailOf(c.email_pro), c.photo_url);
-    for (const s of (st ?? []) as { creator: string; alias: string | null; aliases?: string[] | null }[]) {
-      const p = byName.get(s.creator.trim().toLowerCase());
-      for (const a of [s.alias, ...(Array.isArray(s.aliases) ? s.aliases : [])]) {
-        if (a && p && emailOf(a) && !SHARED_BOXES.test(emailOf(a))) m.set(emailOf(a), p);
-      }
-    }
+    const m = photosDesCreateurs((cs ?? []) as FicheAdresses[], (st ?? []) as ReglageAdresses[]);
     // Rien de lisible (session pas encore prête) : on retentera plus tard.
     if (!m.size) window.setTimeout(() => { photosLoad = null; }, 30_000);
     return m;
@@ -465,10 +481,12 @@ export function resolveAvatar(email: string, agency = false, hint: { brand?: str
       dehors ? sha256(email) : null,
       dehors ? googlePhoto(email) : null,
     ]);
+    // Une photo de personne est définitive ; un logo ou une lettre attend que Google ait vraiment répondu.
+    const sur = (a: Avatar) => a?.kind === "photo" || (gphoto?.sur ?? true);
     const tried = new Set<string>();
     const keep = (a: Avatar, persist: boolean): Avatar => {
       // La photo d'une créatrice peut changer : pas gardée sur l'appareil.
-      if (persist) remember(key, a);
+      if (persist) remember(key, a, sur(a));
       else memory.set(key, a);
       return a;
     };
@@ -480,7 +498,7 @@ export function resolveAvatar(email: string, agency = false, hint: { brand?: str
       // renvoie pour un site inconnu (impossible à distinguer d'une vraie petite icône).
       return w >= (c.kind === "logo" ? 48 : 1) ? keep({ url: c.url, kind: c.kind }, true) : null;
     };
-    const cands = avatarCandidates(email, { agency, creatorPhoto: photos.get(email) ?? null, hash, brandDomain: brandDomain || null, googlePhoto: gphoto });
+    const cands = avatarCandidates(email, { agency, creatorPhoto: photos.get(email) ?? null, hash, brandDomain: brandDomain || null, googlePhoto: gphoto?.url ?? null });
     // Toutes les images partent ensemble ; la première de la liste qui existe est gardée.
     for (const c of cands) if (c.probe) void probeWidth(c.url);
     for (const c of cands) {
@@ -496,7 +514,7 @@ export function resolveAvatar(email: string, agency = false, hint: { brand?: str
         if (a) return a;
       }
     }
-    remember(key, null);
+    remember(key, null, sur(null));
     return null;
   })().finally(() => inflight.delete(key));
   inflight.set(key, p);

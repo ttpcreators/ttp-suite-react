@@ -53,10 +53,10 @@ export function LigneFiche({ titre, sujet, valeur, detail, late, icon: Icon, log
       {logo && <span className="grid h-[22px] w-[22px] shrink-0 place-items-center text-foreground [&_svg]:h-5 [&_svg]:w-5">{logo}</span>}
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-3">
-          <span className={cn("min-w-0 text-[17px] leading-snug [overflow-wrap:anywhere]", action ? "text-primary" : "text-foreground")}>{titre}</span>
-          {valeur && <span className="shrink-0 text-[17px] leading-snug tabular-nums text-muted-foreground">{valeur}</span>}
+          <span className={cn("min-w-0 text-[15px] leading-snug [overflow-wrap:anywhere]", action ? "text-primary" : "text-foreground")}>{titre}</span>
+          {valeur && <span className="shrink-0 text-[15px] leading-snug tabular-nums text-muted-foreground">{valeur}</span>}
         </span>
-        {detail && <span className={cn("mt-0.5 line-clamp-2 block text-[15px] leading-snug [overflow-wrap:anywhere]", late ? "text-late" : "text-muted-foreground")}>{detail}</span>}
+        {detail && <span className={cn("mt-0.5 line-clamp-2 block text-[13px] leading-snug [overflow-wrap:anywhere]", late ? "text-late" : "text-muted-foreground")}>{detail}</span>}
       </span>
       {droite}
       {(onClick || href) && !action && !droite && <Chevron />}
@@ -74,8 +74,8 @@ export function LigneContact({ label, valeur, href }: { label: string; valeur: s
   if (!v || v === "—") return null;
   const texte = (
     <>
-      <span className="block text-[14px] leading-snug text-muted-foreground"><TitreChamp lecture>{label}</TitreChamp></span>
-      <span className={cn("block text-[17px] leading-snug [overflow-wrap:anywhere]", href ? "text-primary" : "text-foreground")}>{v}</span>
+      <span className="block text-[13px] leading-snug text-muted-foreground"><TitreChamp lecture>{label}</TitreChamp></span>
+      <span className={cn("block text-[15px] leading-snug [overflow-wrap:anywhere]", href ? "text-primary" : "text-foreground")}>{v}</span>
     </>
   );
   return (
@@ -124,7 +124,7 @@ export function EnTeteFiche({ photo, nom, identite, etat, touches }: { photo: Re
       {photo}
       <h1 className="mt-3 text-balance text-[28px] font-medium leading-[1.12] tracking-title text-foreground">{nom}</h1>
       {identite && <p className="mt-1 text-[16px] leading-snug text-muted-foreground">{identite}</p>}
-      {etat && <div className="mt-1.5 text-[15px] leading-snug text-muted-foreground">{etat}</div>}
+      {etat && <div className="mt-1.5 text-[13px] leading-snug text-muted-foreground">{etat}</div>}
       <div className="mt-4 flex w-full gap-2">
         {touches.map((t) => {
           const dedans = (
@@ -160,7 +160,7 @@ export function ChiffresIphone({ items }: { items: { label: string; valeur: stri
             i === connus.length - 1 && i % 2 === 0 && "col-span-2",
           )}
         >
-          <dt className="truncate text-[14px] leading-snug text-muted-foreground">{x.label}</dt>
+          <dt className="truncate text-[13px] leading-snug text-muted-foreground">{x.label}</dt>
           <dd className="mt-0.5 truncate text-[22px] font-medium leading-tight tracking-tight tabular-nums text-foreground">{x.valeur}</dd>
         </div>
       ))}

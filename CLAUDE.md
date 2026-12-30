@@ -224,7 +224,10 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
 - **Couleurs** : jetons uniquement, définis dans `src/index.css` (seul endroit des couleurs,
   tailles, rayons). Accent : `--accent` (bleu par défaut, `--primary` et `--ring` le
   relisent). Thèmes par `data-theme` sur `<html>` : `clair`, `verre`, `noir` (`auto` choisit
-  clair ou noir ; logique dans `src/lib/accent.ts`).
+  clair ou noir ; logique dans `src/lib/accent.ts`). Côté agence, chacun peut remplacer le bleu
+  par sa couleur (Paramètres › Apparence, gardée sur l'appareil ; `src/lib/couleurPrincipale.ts`
+  l'ajuste pour qu'elle reste lisible) : ne jamais écrire un bleu en dur. Un texte ou un lien de
+  cette couleur prend `text-primary`, un fond `bg-primary` avec `text-primary-foreground`.
 - **Sobriété** : gris par défaut, pas de pastel ni d'icônes multicolores. La couleur dit
   seulement une action ou un état, via les jetons `--st-*` et `src/lib/statusTone.ts` (un sens
   par couleur) :

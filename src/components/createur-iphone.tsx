@@ -10,15 +10,14 @@ import { cn } from "@/lib/utils";
 /*
  * Accueil, Collabs et Gains du créateur dans l'app iPhone (pistes choisies par Marc le 29 déc. 2026).
  *
- * Cinq tailles de texte, pas une de plus : 60 le montant des gains, 28 un chiffre, 21 un titre,
- * 17 une ligne, 15 son détail (13 sous les barres). Trois cartes : la grande (marge de 20), la
- * tuile et la ligne (marge de 16). Les tailles s'écrivent `text-[length:15px]` : `text-[15px]` est
- * agrandi à 17 px par les règles de l'app iPhone (src/index.css).
+ * Cinq tailles de texte, pas une de plus : 48 le montant des gains, 24 un chiffre, 18 un titre,
+ * 15 une ligne, 13 son détail (12 sous les barres), celles de l'échelle du téléphone (src/index.css).
+ * Trois cartes : la grande (marge de 20), la tuile et la ligne (marge de 16).
  *
  * Présentation seulement : les règles sont dans src/lib/creatorIphone.ts.
  */
 
-const PETIT = "text-[length:15px] leading-[1.35]";
+const PETIT = "text-[13px] leading-[1.35]";
 
 /** Ce qu'il y a à faire maintenant : la seule grande carte de l'accueil, avec le seul bouton bleu. */
 export function CarteEtape({ titre, detail, late, bouton, boutonInactif, busy, onAction, onOpen }: {
@@ -37,15 +36,15 @@ export function CarteEtape({ titre, detail, late, bouton, boutonInactif, busy, o
   return (
     <section aria-label={t("Ta prochaine étape")} className="rounded-[24px] bg-surface p-5">
       <button type="button" onClick={onOpen ?? onAction} disabled={!onOpen && !onAction} className="block w-full py-0! text-left">
-        <span role="heading" aria-level={2} className="block text-balance text-[21px] font-semibold leading-[1.2] tracking-[-0.015em] text-foreground [overflow-wrap:anywhere]">{titre}</span>
+        <span role="heading" aria-level={2} className="block text-balance text-[18px] font-semibold leading-[1.2] tracking-[-0.015em] text-foreground [overflow-wrap:anywhere]">{titre}</span>
         {detail && <span className={cn("mt-1.5 line-clamp-2", PETIT, late ? "text-foreground" : "text-muted-foreground")}>{detail}</span>}
       </button>
       {bouton && (
-        <button type="button" onClick={onAction} disabled={busy} className="mt-[18px] h-[50px] w-full truncate rounded-full bg-primary px-6 text-[17px] text-primary-foreground transition-opacity active:opacity-80 disabled:opacity-60">
+        <button type="button" onClick={onAction} disabled={busy} className="mt-[18px] h-[50px] w-full truncate rounded-full bg-primary px-6 text-[15px] text-primary-foreground transition-opacity active:opacity-80 disabled:opacity-60">
           {bouton}
         </button>
       )}
-      {!bouton && boutonInactif && <span aria-disabled className="mt-[18px] flex h-[50px] w-full items-center justify-center truncate rounded-full bg-field px-6 text-[17px] text-muted-foreground">{boutonInactif}</span>}
+      {!bouton && boutonInactif && <span aria-disabled className="mt-[18px] flex h-[50px] w-full items-center justify-center truncate rounded-full bg-field px-6 text-[15px] text-muted-foreground">{boutonInactif}</span>}
     </section>
   );
 }
@@ -114,10 +113,10 @@ export function LigneJour({ titre, detail, quand, onOpen }: { titre: string; det
   return (
     <button type="button" data-haptic="nav" onClick={onOpen} className="flex min-h-[52px] w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-muted">
       <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 text-[17px] leading-snug text-foreground [overflow-wrap:anywhere]">{titre}</span>
+        <span className="line-clamp-2 text-[15px] leading-snug text-foreground [overflow-wrap:anywhere]">{titre}</span>
         {detail && <span className={cn("block truncate text-muted-foreground", PETIT)}>{detail}</span>}
       </span>
-      {quand ? <span className="shrink-0 text-[17px] tabular-nums text-muted-foreground">{quand}</span> : <ChevronRight className="h-[18px] w-[18px] shrink-0 text-foreground/25" aria-hidden />}
+      {quand ? <span className="shrink-0 text-[15px] tabular-nums text-muted-foreground">{quand}</span> : <ChevronRight className="h-[18px] w-[18px] shrink-0 text-foreground/25" aria-hidden />}
     </button>
   );
 }
@@ -145,7 +144,7 @@ export function LigneCollab({ marque, initiales, phrase, etape, quand, late, nou
       <button type="button" data-haptic="nav" onClick={onOpen} className={cn("flex w-full gap-3 px-4 pt-3.5! text-left", action ? "pb-0!" : "pb-3.5!", etape !== undefined && "flex-wrap", "items-center")}>
         <span aria-hidden className={cn("grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[13px] bg-field text-muted-foreground", PETIT)}>{initiales}</span>
         <span className="min-w-0 flex-1">
-          <span className="flex min-w-0 items-center gap-1.5 text-[17px] leading-snug text-foreground">
+          <span className="flex min-w-0 items-center gap-1.5 text-[15px] leading-snug text-foreground">
             {nouveau && <NewDot label={t("Du nouveau de ton agence")} />}
             <span className="truncate">{marque}</span>
           </span>
@@ -164,7 +163,7 @@ export function LigneCollab({ marque, initiales, phrase, etape, quand, late, nou
       </button>
       {action && (
         <div className="mt-3.5 pl-[70px] pr-4">
-          <button type="button" onClick={onAction} className={cn("h-11 w-full truncate rounded-full px-4 text-[17px] transition-opacity active:opacity-80", premier ? "bg-primary text-primary-foreground" : "bg-field text-foreground")}>{action}</button>
+          <button type="button" onClick={onAction} className={cn("h-11 w-full truncate rounded-full px-4 text-[15px] transition-opacity active:opacity-80", premier ? "bg-primary text-primary-foreground" : "bg-field text-foreground")}>{action}</button>
         </div>
       )}
     </div>
@@ -175,11 +174,11 @@ export function LigneCollab({ marque, initiales, phrase, etape, quand, late, nou
 export function MontantGeant({ label, valeur, note, retard, aide }: { label: string; valeur: string; note?: string; retard?: string; aide?: ReactNode }) {
   return (
     <header className="px-1 pb-3 pt-2">
-      <div className="flex items-center gap-1 text-[17px] text-muted-foreground">{label}{aide}</div>
+      <div className="flex items-center gap-1 text-[15px] text-muted-foreground">{label}{aide}</div>
       {/* Un très gros montant rétrécit au lieu d'être coupé. */}
-      <div className={cn("-ml-0.5 whitespace-nowrap font-normal tracking-[-0.035em] tabular-nums text-foreground", valeur.length > 10 ? "text-[44px]/[1.1]" : "text-[60px]/[1.1]")}>{valeur}</div>
-      {note && <p className="mt-1 text-[17px] leading-snug text-muted-foreground">{note}</p>}
-      {retard && <p className="mt-1 text-[17px] leading-snug text-late">{retard}</p>}
+      <div className={cn("-ml-0.5 whitespace-nowrap font-normal tracking-[-0.035em] tabular-nums text-foreground", valeur.length > 10 ? "text-[36px]/[1.1]" : "text-[48px]/[1.1]")}>{valeur}</div>
+      {note && <p className="mt-1 text-[15px] leading-snug text-muted-foreground">{note}</p>}
+      {retard && <p className="mt-1 text-[15px] leading-snug text-late">{retard}</p>}
     </header>
   );
 }
@@ -208,7 +207,7 @@ export function GraphiqueMois({ titre, total, serie, aVenir, montant, court, lon
   const vu = choisi === null ? null : serie[choisi];
   return (
     <div className="rounded-[24px] bg-surface p-5">
-      <div className="flex items-baseline justify-between gap-3 text-[17px] text-foreground" aria-live="polite">
+      <div className="flex items-baseline justify-between gap-3 text-[15px] text-foreground" aria-live="polite">
         <span className="truncate first-letter:uppercase">{vu ? nom(choisi!, long) : titre}</span>
         {(vu || total) && <span className="shrink-0 font-semibold tabular-nums">{vu ? montant(vu.total) : total}</span>}
       </div>
@@ -233,13 +232,13 @@ export function GraphiqueMois({ titre, total, serie, aVenir, montant, court, lon
                   className={cn("w-full rounded-[10px] transition-colors", (choisi === null ? i === fin : i === choisi) ? "bg-primary" : i === fin ? "bg-primary/30" : "bg-foreground/[0.12]")}
                 />
               </span>
-              <span className={cn("truncate text-center text-[length:13px] leading-tight", (choisi === null ? i === fin : i === choisi) ? "text-primary" : "text-muted-foreground")}>{nom(i, court)}</span>
+              <span className={cn("truncate text-center text-[12px] leading-tight", (choisi === null ? i === fin : i === choisi) ? "text-primary" : "text-muted-foreground")}>{nom(i, court)}</span>
             </button>
           ))}
         </div>
       )}
       {pied && (
-        <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-[color:var(--filet)] pt-3.5 text-[17px]">
+        <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-[color:var(--filet)] pt-3.5 text-[15px]">
           <span className="truncate text-muted-foreground">{pied.label}</span>
           <span className="shrink-0 tabular-nums text-foreground">{pied.valeur}</span>
         </div>
@@ -253,10 +252,10 @@ export function LigneVersement({ marque, detail, montant, retard, objet }: { mar
   return (
     <div data-objet={objet} className="flex min-h-16 items-center gap-3 px-4 py-3">
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[17px] leading-snug text-foreground">{marque}</span>
+        <span className="block truncate text-[15px] leading-snug text-foreground">{marque}</span>
         {detail && <span className={cn("block", PETIT, retard ? "text-late" : "text-muted-foreground")}>{detail}</span>}
       </span>
-      <span className="shrink-0 text-[17px] tabular-nums text-foreground">{montant}</span>
+      <span className="shrink-0 text-[15px] tabular-nums text-foreground">{montant}</span>
     </div>
   );
 }

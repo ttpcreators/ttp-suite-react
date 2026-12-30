@@ -210,8 +210,8 @@ export function SesNouvelles({ creator }: { creator: string }) {
         {n && (
           <BlocAccueil titre="Ses nouvelles">
             <button type="button" data-haptic="nav" onClick={() => setOuvert(true)} className="w-full rounded-[20px] bg-surface px-4 py-3.5 text-left transition-colors active:bg-muted">
-              <span className="line-clamp-4 text-[17px] leading-snug text-foreground [overflow-wrap:anywhere]">{n.body}</span>
-              <span className="mt-1.5 flex items-center justify-between gap-3 text-[15px]">
+              <span className="line-clamp-4 text-[15px] leading-snug text-foreground [overflow-wrap:anywhere]">{n.body}</span>
+              <span className="mt-1.5 flex items-center justify-between gap-3 text-[13px]">
                 <span className="min-w-0 truncate text-muted-foreground">{n.sender === "agence" ? "L'agence" : titleCase(creator).split(" ")[0]} · {quand(n.created_at)}</span>
                 {n.sender === "createur" && <span className="shrink-0 text-primary">Répondre</span>}
               </span>

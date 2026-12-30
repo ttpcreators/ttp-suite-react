@@ -1,43 +1,39 @@
 import { useState, type ReactNode } from "react";
+import { JaugeObjectif } from "@/components/jauge-objectif";
 import { Check, ChevronRight } from "@/components/icons";
 import { SwipeRow } from "@/components/mobile/swipe-row";
-import { hauteursBarres, type MoisTotal } from "@/lib/serieMois";
+import { pourcentObjectif } from "@/lib/jauge";
+import { formatEuro } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 /*
  * Les briques des deux accueils de l'app iPhone (maquette « claire façon Apple », choisie par Marc
- * le 29 déc. 2026) : un gros chiffre et ses six barres, une liste à cocher, une carte par
- * rendez-vous. Présentation seulement : les chiffres viennent de la page.
+ * le 29 déc. 2026) : le signé du mois et sa jauge, une liste à cocher, une carte par rendez-vous.
+ * Présentation seulement : les chiffres viennent de la page.
  */
 
-/** Le chiffre du mois : son nom, le montant, une note, et six barres (la dernière en bleu). */
-export function CarteMontant({ label, valeur, note, ton, serie, ouvrir, onOpen }: {
-  label: string;
-  valeur: string;
-  note?: string;
-  /** Vert : objectif atteint. Rouge : argent en retard. */
-  ton?: "ok" | "retard";
-  serie: MoisTotal[];
-  /** Nom de la page ouverte, lu par VoiceOver. */
-  ouvrir: string;
+/** Le signé du mois et sa jauge : le montant, l'objectif, et des traits qui s'allument jusqu'à lui. */
+export function CarteObjectif({ mois, signe, cible, onOpen }: {
+  /** « décembre » */
+  mois: string;
+  signe: number;
+  cible: number | null;
   onOpen: () => void;
 }) {
-  const barres = hauteursBarres(serie);
+  const atteint = !!cible && signe >= cible;
+  const note = !cible ? null : signe > cible ? "Objectif dépassé" : atteint ? "Objectif atteint" : `Objectif ${formatEuro(cible)}`;
   return (
-    <button type="button" data-haptic="nav" onClick={onOpen} className="flex w-full items-end justify-between gap-4 rounded-[24px] bg-surface px-4 pb-4 pt-[18px] text-left transition-colors active:bg-muted">
-      <span className="min-w-0">
-        <span className="block truncate text-[15px] text-muted-foreground">{label}</span>
-        <span className="mt-0.5 montant block truncate text-[36px] font-medium leading-[1.2] tracking-[-0.03em] tabular-nums text-foreground">{valeur}</span>
-        {note && <span className={cn("block truncate text-[15px]", ton === "ok" ? "text-ok" : ton === "retard" ? "text-late" : "text-muted-foreground")}>{note}</span>}
-        <span className="sr-only">{ouvrir}</span>
+    <button type="button" data-haptic="nav" onClick={onOpen} className="block w-full rounded-[24px] bg-surface px-4 pb-4 pt-3.5 text-left transition-colors active:bg-muted">
+      <span className="flex items-center justify-between gap-3 text-[13px] text-muted-foreground">
+        <span className="min-w-0 truncate">Signé en {mois}</span>
+        {note && <span className={cn("shrink-0", atteint && "text-ok")}>{note}</span>}
       </span>
-      {barres.length > 0 && (
-        <span className="flex h-20 shrink-0 items-end gap-[7px] pb-1" aria-hidden>
-          {barres.map((h, i) => (
-            <span key={i} className={cn("w-3.5 rounded-[5px]", i === barres.length - 1 ? "bg-primary" : "bg-foreground/[0.1]")} style={{ height: `${h * 100}%` }} />
-          ))}
-        </span>
-      )}
+      <span className="mt-1.5 flex items-baseline justify-between gap-3">
+        <span className="montant min-w-0 truncate text-[30px] font-medium leading-[1.2] tracking-[-0.03em] tabular-nums text-foreground">{formatEuro(signe)}</span>
+        {!!cible && <span className="shrink-0 text-[15px] tabular-nums text-foreground">{pourcentObjectif(signe, cible)}</span>}
+      </span>
+      {!!cible && <JaugeObjectif signe={signe} cible={cible} className="mt-3" />}
+      <span className="sr-only">Ouvrir les objectifs</span>
     </button>
   );
 }
@@ -90,8 +86,8 @@ export function LigneACocher({ titre, detail, late, cocher, onCocher, onOpen }: 
       </button>
       <button type="button" data-ouvrir onClick={onOpen} disabled={!onOpen} className="flex min-w-0 flex-1 items-center gap-2 py-3 pr-4 text-left">
         <span className="min-w-0 flex-1">
-          <span className="line-clamp-2 text-[17px] leading-snug text-foreground">{titre}</span>
-          {detail && <span className={cn("block truncate text-[15px] leading-snug", late ? "text-late" : "text-muted-foreground")}>{detail}</span>}
+          <span className="line-clamp-2 text-[15px] leading-snug text-foreground">{titre}</span>
+          {detail && <span className={cn("block truncate text-[13px] leading-snug", late ? "text-late" : "text-muted-foreground")}>{detail}</span>}
         </span>
         <ChevronRight className="h-[18px] w-[18px] shrink-0 text-foreground/25" strokeWidth={2} aria-hidden />
       </button>
@@ -115,10 +111,10 @@ export function CarteRdv({ titre, detail, quand, trait, fait, onClick }: {
     <button type="button" data-haptic="nav" onClick={onClick} className="flex w-full items-center gap-3 rounded-[24px] bg-surface px-[18px] py-3.5 text-left transition-colors active:bg-muted">
       <span className={cn("h-9 w-1 shrink-0 rounded-full", trait ?? "bg-foreground/20")} aria-hidden />
       <span className="min-w-0 flex-1">
-        <span className={cn("block truncate text-[17px] leading-snug", fait ? "text-muted-foreground" : "text-foreground")}>{titre}</span>
-        {detail && <span className="line-clamp-2 text-[15px] leading-snug text-muted-foreground">{detail}</span>}
+        <span className={cn("block truncate text-[15px] leading-snug", fait ? "text-muted-foreground" : "text-foreground")}>{titre}</span>
+        {detail && <span className="line-clamp-2 text-[13px] leading-snug text-muted-foreground">{detail}</span>}
       </span>
-      <span className="shrink-0 text-[17px] tabular-nums text-muted-foreground">{quand}</span>
+      <span className="shrink-0 text-[15px] tabular-nums text-muted-foreground">{quand}</span>
     </button>
   );
 }

@@ -215,7 +215,7 @@ export function Notifications({
         >
           <TtpBell className={variant === "bar" ? "h-[22px] w-[22px]" : "h-4 w-4"} strokeWidth={variant === "bar" ? 1.9 : 2} />
           {unreadCount > 0 && (
-            <span className={(variant === "bar" ? "absolute left-[25px] top-[5px] h-4 min-w-4 !text-[11px]" : variant === "sidebar" ? "absolute -right-0.5 -top-0.5 h-5 min-w-5" : "absolute -right-1 -top-1 h-5 min-w-5") + " grid place-items-center rounded-full bg-badge px-1 text-[12px] font-medium leading-none text-white"}>
+            <span className={(variant === "bar" ? "absolute left-[25px] top-[5px] h-4 min-w-4 !text-[11px]" : variant === "sidebar" ? "absolute -right-0.5 -top-0.5 h-5 min-w-5" : "absolute -right-1 -top-1 h-5 min-w-5") + " grid place-items-center rounded-full bg-badge px-1 text-[12px] font-medium leading-none text-on-badge"}>
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           )}
