@@ -52,6 +52,7 @@
                 /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+\/]+={0,2}$/.test(f.flou) && /^#[0-9a-f]{6}$/.test(f.barre)) {
               h.style.setProperty("--fond-net-choisi", 'url("' + f.net + '")');
               h.style.setProperty("--fond-flou-choisi", 'url("' + f.flou + '")');
+              h.style.setProperty("--voile-choisi", String(f.voile >= 0.3 && f.voile <= 0.75 ? f.voile : 0.75));
               barre = f.barre;
             }
           } catch (e) {}

@@ -161,7 +161,7 @@ function FactureRelanceDialog({ demande }: { demande: RelanceDemande }) {
               <p className="font-semibold text-foreground">Ta relance est ouverte dans ton app mail.</p>
               <p className="text-muted-foreground">Une fois le mail parti, dis-le ici : la relance sera notée et la suivante prendra le bon ton.</p>
             </div>
-            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-5 py-3">
+            <div className="pied-fiche flex flex-wrap items-center justify-end gap-2 border-t border-border px-5 py-3">
               <button type="button" onClick={fermer} title="Pas envoyée : la relance n'est pas notée" className={ghostBtn}>
                 Fermer
               </button>

@@ -75,6 +75,9 @@ export const COPY_KEYS: Readonly<Record<string, Rule>> = {
   "aujourdhui:collabSteps": { shape: 1 },
   "aujourdhui:statsCreators": { shape: 1 },
   "aujourdhui:depots": { shape: 1 },
+  "aujourdhui:publications": { shape: 1 },
+  // Le prénom de son assistant (src/lib/useAssistant.ts) : là dès l'ouverture.
+  assistant: { shape: 1 },
   // Planning (src/views/Planning.tsx, agenda).
   events: { shape: 1 },
   // Collabs (src/views/Collabs.tsx) et collabs en cours lues par Mails pour ses étiquettes.

@@ -1,5 +1,6 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { useEffect, useState } from "react";
-import { KeyRound, Copy, Plus, Trash2, Save } from "@/components/icons";
+import { KeyRound, Copy, Plus, Trash2, Save, Mail } from "@/components/icons";
 import { useAppStateKey, updateAppStateKey } from "@/lib/appState";
 import { toast } from "@/components/ui/toast";
 import { TitreChamp } from "@/components/ui/titre-champ";
@@ -95,13 +96,9 @@ export function CredentialVault() {
 
       <div className="mt-4">
         {error && list === null ? (
-          <div className="rounded-xl border border-dashed border-border bg-panel/40 px-4 py-8 text-center text-[13px] text-muted-foreground">
-            Lecture du coffre impossible pour l'instant. Recharge la page (rien n'a été modifié).
-          </div>
+          <EmptyState title="Lecture impossible" text="Recharge la page. Rien n'a été modifié." />
         ) : rows.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-panel/40 px-4 py-8 text-center text-[13px] text-muted-foreground">
-            Aucune boîte enregistrée. « Ajouter » crée une entrée (créateur, mail, note).
-          </div>
+          <EmptyState icon={Mail} title="Aucune boîte enregistrée" text="Ajoute le créateur, son mail et une note." />
         ) : (
           <div className="flex flex-col gap-3">
             {rows.map((r) => (

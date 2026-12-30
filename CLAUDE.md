@@ -240,8 +240,29 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
 
   La priorité haute d'une tâche est en rouge vif (`bg-priority`). La sélection est en bleu
   (accent).
+  Les logos des réseaux (Instagram, TikTok, YouTube, Snapchat) sont toujours les vrais, en couleurs
+  (Marc, 30 déc. 2026) : `platform-icon.tsx` et `canal-icons.tsx`, jamais un dessin gris.
 - **Garder** les boutons bleus et la police Inter (`--font-app` dans `src/index.css`). Une
   maquette sert pour la mise en page, pas pour changer ces deux choix.
+- **Rien qui « fait vide »** (Marc, 30 déc. 2026) : un statut est une petite pastille pleine au texte
+  blanc (`TONE_PILL`) ; une section vide disparaît, une page vide montre `EmptyState` ; pas de cadre en
+  pointillés ; le bas d'une fiche a de vrais boutons (classe `pied-fiche`), et ses actions sont des
+  carrés avec icône (`ActionsFiche`), jamais des mots gris alignés.
+- **La pastille noire et son anneau de lumière** (Marc, 30 déc. 2026) : « quelque chose vient de se
+  passer » ou « voilà où tu en es » (message, annuler, envoi, hors connexion, tirer pour actualiser).
+  Toujours `AnneauLueur` (`src/components/ui/anneau-lueur.tsx`) et `PASTILLE_MESSAGE` (`toast.tsx`),
+  jamais une lueur ailleurs. L'accueil iPhone montre les publications qui marchent dans la même forme
+  (`publications-accueil.tsx`, calcul dans `src/lib/publications.ts`).
+- **Verre liquide, jamais de noir sur du blanc** (Marc, 30 déc. 2026) : une carte mise en avant sur une
+  page blanche est en verre liquide (`.verre-liquide`, posé sur la photo floue ; ses boutons et tuiles :
+  `.vitre`), pas une carte noire. Les pastilles de statut prennent `--pill-ok`, `--pill-wait` et
+  `--pill-late` : un vert, un orange et un rouge vifs, de même force.
+- **Les placements sur iPhone** (Marc, 30 déc. 2026) : le premier bloc commence à la même hauteur sur
+  chaque page ; une ligne de liste a un titre de 15 px sans gras et un détail de 13 px ; un avatar est un
+  carré arrondi ; la recherche d'une page à sous-pages se met à côté de leur menu (`ACoteDesOnglets`,
+  `folder-tabs.tsx`) ; un nombre déjà lisible dans la liste n'est pas répété en haut.
+- **Le thème Verre sur iPhone** est un verre dépoli posé sur une photo floue (`fond-soir.webp`, bloc
+  `.app-iphone[data-theme="verre"]` de `index.css`) : tout texte y garde un contraste de 4,5.
 - **Une phrase d'aide par page** (`src/lib/viewHints.ts`, `TAB_HINTS` côté créateur), en mots
   simples, derrière le « ? » à côté du titre (`PageFrame`), jamais affichée en permanence.
 - **Règles d'écriture de l'interface** (Marc, 2026-10-22), à respecter partout :
@@ -371,6 +392,20 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
     des crédits mensuels limités : annoncer le coût et attendre l'accord de l'utilisateur, jamais
     d'appel en boucle ni de tâche planifiée sans décision de Marc. Hunter est mis de côté depuis
     le 24/11 : ne pas créer de compte.
+- **Un assistant par fondateur** (30 déc. 2026) : Alfred est celui de Marc. L'app n'écrit jamais
+  « Alfred » en dur dans un texte qui parle de l'assistant de la personne connectée : `useAssistant()`
+  (`src/lib/useAssistant.ts`, règles dans `assistant.ts`) donne son nom, rangé dans
+  `agent.agents.reglages.assistants`. Le nom reste écrit quand Alfred a vraiment fait la chose.
+- **Un second agent, Muse** (30 déc. 2026) : il se branche au connecteur par une clé (`POST
+  /ttp-mcp/cle`, `_shared/cleAgent.ts`), créée par un fondateur dans Paramètres › Assistants IA. Mêmes
+  droits et mêmes validations qu'Alfred, et l'anti-doublon s'applique entre eux. Voir
+  [`docs/connecter-muse.md`](docs/connecter-muse.md).
+- **Travailler sans réseau** (30 déc. 2026) : une écriture faite hors connexion est gardée sur l'appareil,
+  puis envoyée au retour du réseau (`src/lib/attente.ts`, règles et tables permises ; `attenteDb.ts`). Si
+  quelqu'un a changé la même chose entre-temps, l'app demande. Jamais gardés : l'argent, les signatures,
+  les accès et tout envoi. Une nouvelle table n'y entre que si elle est ajoutée à `TABLES_ATTENTE`.
+- **Cloche des créateurs** (30 déc. 2026) : `cloche-createur.tsx`, liste calculée par
+  `src/lib/notifCreateur.ts` à partir de ce que l'espace a déjà lu, jamais une donnée de plus.
 - **Alfred** (`agents/alfred/`, voir son `LISEZ-MOI.md`) : l'agent autonome de l'agence. Il
   tourne sur l'iMac avec l'abonnement Claude de Marc et agit dans l'app par le connecteur.
   - Il ne reçoit que le dossier `agents/alfred` de `main` : `mise-a-jour.sh` le télécharge
@@ -451,6 +486,8 @@ Tous les PDF de l'app partagent UNE identité, celle des media kits du site (dir
     l'impression et dans le fichier).
   - `pdfFileTitle` pour le nom de fichier.
 - Polices Instrument Serif et Sans dans `public/fonts/`.
+- Le rapport du mois (`src/lib/rapportPdf.ts`) suit la direction de la page de vente (bordeaux ou blanc,
+  Bricolage Grotesque, coins droits : `docs/pages-de-vente.md`), pas « Éditorial » (Marc, 30 déc. 2026).
 - Impression via `printHtml` (`src/lib/printPdf.ts`), qui attend polices et images. Dans l'app
   iPhone, le même document devient un vrai PDF (`ios/App/App/TTPPdf.swift`). À l'écran, un document
   s'affiche avec `FeuilleA4` (`src/components/ui/feuille-a4.tsx`), jamais dans un iframe nu.

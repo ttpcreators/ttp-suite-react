@@ -1,7 +1,8 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { fmtDay } from "@/lib/dates";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { BadgeCheck, ChevronDown, ChevronUp, Eye, EyeOff, Plus, RotateCcw } from "@/components/icons";
+import { BadgeCheck, ChevronDown, ChevronUp, Eye, EyeOff, Plus, RotateCcw, Search } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
@@ -144,9 +145,7 @@ export function YouTubeRadar({ platformTabs }: { platformTabs?: ReactNode } = {}
   if (rows === null) return <LoadingRows label="Chargement du radar YouTube" />;
   if (missing) {
     return (
-      <div className="rounded-[24px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
-        Pas encore disponible. Va dans Réglages › Diagnostic.
-      </div>
+      <EmptyState title="Pas encore disponible" text="Va dans Réglages › Diagnostic." />
     );
   }
   return (
@@ -203,7 +202,7 @@ export function YouTubeRadar({ platformTabs }: { platformTabs?: ReactNode } = {}
                         {flagged > 0 ? (
                           <span className="inline-flex items-center gap-0.5 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary" title="Le créateur a coché « communication commerciale » sur YouTube"><BadgeCheck className="h-3 w-3" />Placement déclaré</span>
                         ) : (
-                          <span className="rounded-full bg-wait-soft px-2 py-0.5 text-[10px] font-semibold text-wait" title="Code promo, #ad ou partenariat dans la description">Code / #ad</span>
+                          <span className="rounded-full bg-pill-wait text-white px-2 py-0.5 text-[10px] font-medium" title="Code promo, #ad ou partenariat dans la description">Code / #ad</span>
                         )}
                         {mine > 0 && <span className="rounded-full bg-signal/10 px-2 py-0.5 text-[10px] font-semibold text-signaltext">Chez {mine} de tes créateurs</span>}
                         {known.has(b.brand) && <span className="rounded-full bg-panel px-2 py-0.5 text-[10px] font-medium text-muted-foreground">Déjà en contact</span>}
@@ -263,9 +262,7 @@ export function YouTubeRadar({ platformTabs }: { platformTabs?: ReactNode } = {}
             })}
           </div>
         ) : (
-          <div className="px-6 py-10 text-center text-[13px] text-muted-foreground">
-            {rows.length ? "Aucune marque ne correspond à ces filtres." : "Rien pour l'instant : clique « Lancer le radar » (il tourne aussi tout seul chaque matin)."}
-          </div>
+          <EmptyState bare icon={Search} title={rows.length ? "Aucune marque pour ces filtres" : "Rien pour l'instant"} text={rows.length ? undefined : "Lance le radar. Il tourne aussi tout seul chaque matin."} />
         )}
       </div>
     </RadarFrame>

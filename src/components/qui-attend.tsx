@@ -14,7 +14,7 @@ import { useLiveKey } from "@/lib/useLive";
 import { getCache, setCache } from "@/lib/viewCache";
 import { requestIntent } from "@/lib/openIntent";
 import { useIgnoredSenders } from "@/lib/mailIgnored";
-import { TONE_SOFT } from "@/lib/statusTone";
+import { TONE_PILL } from "@/lib/statusTone";
 import { cn } from "@/lib/utils";
 import { isIgnoredSender } from "../../supabase/functions/_shared/mailIgnore.ts";
 import { dureeAttente, lireWhatsAppAttente, quiAttend, tonAttente, type Attente, type DmAttente, type MailAttente } from "@/lib/quiAttend";
@@ -209,7 +209,7 @@ export function QuiAttend({ voitAgent }: { voitAgent: boolean }) {
                   {[CANAL[a.canal], a.sujet, a.prete ? "Réponse prête" : ""].filter(Boolean).slice(0, 3).join(" · ")}
                 </span>
               </span>
-              <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-[13px] font-medium tabular-nums", TONE_SOFT[ton])}>{dureeAttente(a.depuis, now)}</span>
+              <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-[13px] font-medium tabular-nums", TONE_PILL[ton])}>{dureeAttente(a.depuis, now)}</span>
               {a.ouvrir && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
             </button>
           );

@@ -14,7 +14,7 @@ import { useAppState, type AppState } from "@/lib/appState";
 import { useCreators } from "@/lib/useCreators";
 import { fmtDay } from "@/lib/dates";
 import { cn, titleCase } from "@/lib/utils";
-import { TONE_SOFT } from "@/lib/statusTone";
+import { TONE_PILL } from "@/lib/statusTone";
 import { openLater } from "@/lib/openLater";
 import { requestIntent } from "@/lib/openIntent";
 import { pdfText } from "@/lib/pdfText";
@@ -87,7 +87,7 @@ function CarteExclu({ e, today, onEdit, onDelete, onPdf }: { e: Exclusivite; tod
             <h4 className="min-w-0 truncate text-[16px] font-medium text-foreground">
               {titleCase(e.creator)} <span className="text-faint">×</span> {e.brand}
             </h4>
-            <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-medium", st === "en_cours" ? (bientot ? TONE_SOFT.late : TONE_SOFT.ok) : st === "a_venir" ? TONE_SOFT.progress : "bg-field text-muted-foreground")}>
+            <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-medium", st === "en_cours" ? (bientot ? TONE_PILL.late : TONE_PILL.ok) : st === "a_venir" ? TONE_PILL.progress : "bg-field text-muted-foreground")}>
               {STATE_LABEL[st]}
             </span>
           </div>

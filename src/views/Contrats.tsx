@@ -88,7 +88,7 @@ function Modal({ title, onClose, children, footer, wide }: { title: string; onCl
           </button>
         </div>
         <div className="max-h-[70vh] overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3.5">{footer}</div>}
+        {footer && <div className="pied-fiche flex items-center justify-end gap-2 border-t border-border px-5 py-3.5">{footer}</div>}
       </div>
     </Overlay>
   );

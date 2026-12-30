@@ -1,4 +1,10 @@
 import { telechargerFichier } from "@/lib/fichierNavigateur";
+import { AlfredMark } from "@/components/ui/alfred-mark";
+import { reglerAssistant } from "@/components/parler-alfred";
+import { useAssistant } from "@/lib/useAssistant";
+import { CleMuse } from "@/components/cle-muse";
+import { MCP_URL } from "@/lib/cleAgentDb";
+import { longueurTitre } from "@/components/ui/page-header";
 import { estAppNative } from "@/lib/appNative";
 import { roleDemo } from "@/lib/demo/role";
 import { askConfirm } from "@/components/ui/action-menu";
@@ -15,7 +21,7 @@ import {
 import { useIsFounder } from "@/lib/useFounder";
 import { FreelancesReglages } from "@/components/freelances-reglages";
 import { lireConnexionsClaude, lireFondateurs, reglerConnexionClaude, type ReglageConnexion } from "@/lib/connexionsClaudeDb";
-import { titreConnexion, type ConnexionClaude } from "../../supabase/functions/_shared/connexionsClaude.ts";
+import { secondAgent, titreConnexion, type ConnexionClaude } from "../../supabase/functions/_shared/connexionsClaude.ts";
 import { HelpTip } from "@/components/ui/help-tip";
 import { supabase, SUPABASE_URL, SUPABASE_KEY } from "@/lib/supabase";
 import { useTheme } from "@/lib/theme";
@@ -123,8 +129,8 @@ const ENTRIES: Entry[] = [
   },
   {
     id: "claude", label: "Assistants IA", group: "Prospection et IA", icon: Bot, tile: TONE_SOLID.wait,
-    hint: "Relie Claude ou ChatGPT : il lit tes données et agit avec ton accord.",
-    sections: [{ title: "Assistants IA", keywords: ["claude", "chatgpt", "openai", "connecteur", "assistant", "ia", "agent", "mcp", "accès", "connexion"] }],
+    hint: "Relie Claude, ChatGPT ou Muse : il lit tes données et agit avec ton accord.",
+    sections: [{ title: "Assistants IA", keywords: ["claude", "chatgpt", "openai", "muse", "meta", "clé", "connecteur", "assistant", "ia", "agent", "mcp", "accès", "connexion"] }],
   },
   {
     // Fondateurs seulement (FONDATEURS_SEULEMENT) : toutes les connexions de l'agence.
@@ -916,8 +922,7 @@ function PagesCard() {
  * Claude », juste en dessous (avec celles de toute l'agence) : la liste d'ici ne s'affiche
  * alors pas (une info une seule fois par page), sauf tant que la fonction SQL manque.
  */
-const MCP_URL = "https://zizvggziggswhrbuyhuo.supabase.co/functions/v1/ttp-mcp";
-type Grant = { id: string; client_name: string | null; created_at: string; last_used_at: string | null };
+type Grant = { id: string; client_name: string | null; created_at: string; last_used_at: string | null; agent?: boolean | null };
 type McpLog = { id: number; tool: string; ok: boolean; at: string };
 const TOOL_LABELS: Record<string, string> = {
   point_du_jour: "Point du jour", rechercher: "Recherche", lister_createurs: "Roster", fiche_createur: "Fiche créateur",
@@ -956,7 +961,7 @@ function ClaudePane({ fondateur }: { fondateur: boolean | null }) {
   const [busy, setBusy] = useState<string | null>(null);
   const load = async () => {
     const [g, l] = await Promise.all([
-      supabase.from("mcp_grants").select("id, client_name, created_at, last_used_at").is("revoked_at", null).order("created_at", { ascending: false }),
+      supabase.from("mcp_grants").select("*").is("revoked_at", null).order("created_at", { ascending: false }),
       supabase.from("mcp_log").select("id, tool, ok, at").order("at", { ascending: false }).limit(15),
     ]);
     if (g.error) {
@@ -985,8 +990,29 @@ function ClaudePane({ fondateur }: { fondateur: boolean | null }) {
     toast("Accès coupé ✓");
     void load();
   };
+  const lui = useAssistant();
+  const muse = grants?.find((g) => g.client_name === "Muse" && secondAgent({ nom: g.client_name, agent: g.agent })) ?? null;
   return (
     <>
+      {fondateur && (
+        <Card title="Ton assistant" hint={lui.nomme ? undefined : "Donne son prénom et son nom sur Telegram."}>
+          <div className="flex items-center gap-3">
+            <AlfredMark className="h-10 w-10 rounded-full" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] text-foreground">{lui.nomme ? lui.nom : "Sans prénom"}</span>
+              {lui.bot && <span className="block truncate text-[13px] text-muted-foreground">@{lui.bot}</span>}
+            </span>
+            <button type="button" onClick={reglerAssistant} className="h-11 shrink-0 rounded-full bg-field px-4 text-[15px] text-foreground transition-colors hover:bg-rowhover md:h-9 md:text-[13px]">
+              Modifier
+            </button>
+          </div>
+        </Card>
+      )}
+      {fondateur && grants && (
+        <Card title="Muse">
+          <CleMuse relie={muse && { dernierUsage: muse.last_used_at }} apres={() => void load()} />
+        </Card>
+      )}
       <Card anchor="Assistants IA" title="Adresse du connecteur">
         <div className="flex items-center gap-2">
           <code className="min-w-0 flex-1 truncate rounded-[14px] bg-field px-3 py-2 text-[12px]">{MCP_URL}</code>
@@ -994,14 +1020,17 @@ function ClaudePane({ fondateur }: { fondateur: boolean | null }) {
             <Copy className="h-3.5 w-3.5" /> Copier
           </button>
         </div>
-        <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
-          Chaque membre de l'agence branche SON assistant avec SON compte TTP Suite : ses droits s'appliquent (un fondateur a l'accès complet). L'assistant demande toujours l'accord avant d'écrire ou d'envoyer quoi que ce soit.
-        </p>
-        <ul className="mt-3 flex flex-col gap-2.5 text-[12px] leading-relaxed text-muted-foreground">
-          <li><span className="font-semibold text-foreground">Claude</span> (claude.ai, ordinateur, téléphone) : Paramètres → Connecteurs → « Ajouter un connecteur personnalisé » → nom « TTP Suite », colle l'adresse → « Se connecter » → connecte-toi avec ton compte TTP Suite → « Autoriser ».</li>
-          <li><span className="font-semibold text-foreground">ChatGPT</span> (offre Plus, Pro ou Business) : Paramètres → Applications et connecteurs → Paramètres avancés → active le mode développeur, puis « Créer » → nom « TTP Suite », colle l'adresse, authentification OAuth → connecte-toi avec ton compte TTP Suite → « Autoriser ».</li>
-          <li><span className="font-semibold text-foreground">Agents sur l'ordinateur</span> (Claude Code, Cursor…) : ajoute un serveur MCP « TTP Suite » de type HTTP avec cette adresse ; la connexion s'ouvre dans le navigateur au premier usage.</li>
-        </ul>
+        <details className="mt-2">
+          <summary className="flex cursor-pointer items-center text-[13px] font-medium text-primary">Comment faire</summary>
+          <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
+            Chacun relie son assistant avec son propre compte. Il demande ton accord avant d'écrire ou d'envoyer.
+          </p>
+          <ul className="mt-3 flex flex-col gap-2.5 text-[12px] leading-relaxed text-muted-foreground">
+            <li><span className="font-semibold text-foreground">Claude</span> (claude.ai, ordinateur, téléphone) : Paramètres → Connecteurs → « Ajouter un connecteur personnalisé » → nom « TTP Suite », colle l'adresse → « Se connecter » → connecte-toi avec ton compte TTP Suite → « Autoriser ».</li>
+            <li><span className="font-semibold text-foreground">ChatGPT</span> (offre Plus, Pro ou Business) : Paramètres → Applications et connecteurs → Paramètres avancés → active le mode développeur, puis « Créer » → nom « TTP Suite », colle l'adresse, authentification OAuth → connecte-toi avec ton compte TTP Suite → « Autoriser ».</li>
+            <li><span className="font-semibold text-foreground">Agents sur l'ordinateur</span> (Claude Code, Cursor…) : ajoute un serveur MCP « TTP Suite » de type HTTP avec cette adresse ; la connexion s'ouvre dans le navigateur au premier usage.</li>
+          </ul>
+        </details>
       </Card>
       {off ? (
         <Card hint="Pas encore activé : une mise à jour est en attente." />
@@ -1131,8 +1160,9 @@ function ConnexionsPane() {
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-2 text-[12px]">
                 <span className="flex items-center gap-2 text-foreground">
-                  <Toggle checked={c.agent} label={`Agent autonome : ${titreConnexion(c)}`}
-                    onChange={(v) => (v ? void regler(c, { agent: true }, "Agent autonome ✓ Ses envois attendent ton accord dans la page Agents") : setRetrait(c.id))} />
+                  {/* Un second agent (Muse) l'est toujours : le serveur garde le verrou, rien à cocher. */}
+                  {!secondAgent(c) && <Toggle checked={c.agent} label={`Agent autonome : ${titreConnexion(c)}`}
+                    onChange={(v) => (v ? void regler(c, { agent: true }, "Agent autonome ✓ Ses envois attendent ton accord dans la page Agents") : setRetrait(c.id))} />}
                   Agent autonome
                   <HelpTip title="Agent autonome">
                     <span>Ses envois (brouillons, file d'envoi) et ses actions irréversibles (suppression, facture, versement, réglages) attendent une validation dans la page Agents. Un « oui » écrit ailleurs ne suffit pas.</span>
@@ -1715,8 +1745,8 @@ export function Parametres() {
 
   return (
     <div className="@container/reglages">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <h1 className="page-title text-[34px] font-normal leading-[1.05] tracking-title text-foreground md:text-title">Paramètres</h1>
+      <div className="page-head mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <h1 style={longueurTitre("Paramètres")} className="page-title text-[34px] font-normal leading-[1.05] tracking-title text-foreground md:text-title">Paramètres</h1>
         <div className="relative w-full @2xl/reglages:w-72">
           <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <input

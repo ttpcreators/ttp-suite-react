@@ -83,6 +83,15 @@ export function alerteNouvelleConnexion(nom: string, redirect: string, agent: bo
   };
 }
 
+/** La même alerte pour une clé d'agent (ttp-mcp/oauth.ts, creerCle). */
+export function alerteNouvelleCle(nom: string, agent: string): { titre: string; texte: string } {
+  const qui = nom.trim().slice(0, 40) || "Un compte de l'agence";
+  return {
+    titre: `${agent} est relié`,
+    texte: `${qui} vient de créer une clé pour ${agent} (agent autonome). Si ce n'est pas vous, coupez-la dans Paramètres › Connexions Claude.`,
+  };
+}
+
 /** Marge pendant laquelle un jeton de renouvellement tout juste remplacé peut être présenté de nouveau (deux appels en même temps). */
 export const MARGE_REUTILISATION_MS = 30_000;
 

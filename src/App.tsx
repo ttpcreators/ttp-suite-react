@@ -1,4 +1,5 @@
 import { emojiDuJour } from "@/lib/salut";
+import { useAssistant } from "@/lib/useAssistant";
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback, type ComponentType, type MouseEvent as ReactMouseEvent } from "react";
 import { oublierEnvoi } from "@/lib/envoiInterrompu";
 import { estAppNative, estMiseEnPageIphone } from "@/lib/appNative";
@@ -18,7 +19,7 @@ import { CommandPalette } from "@/components/CommandPalette";
 import { openCommandPalette } from "@/lib/commandPalette";
 import { RestrictedViewsContext } from "@/lib/restrictedViews";
 import { Toaster, toast } from "@/components/ui/toast";
-import { ConfirmHost } from "@/components/ui/action-menu";
+import { ConfirmHost, askConfirm } from "@/components/ui/action-menu";
 import { UndoSendBar } from "@/components/ui/undo-send";
 import { FactureRelanceHost } from "@/components/facture-relance";
 import { PrevenirCreateurHost } from "@/components/prevenir-createur";
@@ -67,6 +68,8 @@ import { IosBackButton, IosBarIcon, IosNavBar, IosTabBar, type IosTab } from "@/
 import { MoreScreen } from "@/components/mobile/more-screen";
 import { PullToRefresh } from "@/components/mobile/pull-to-refresh";
 import { OfflineBanner } from "@/components/mobile/offline-banner";
+import { langueAppareil, translate } from "@/lib/i18n";
+import { demarrerAttente, etatAttente } from "@/lib/attenteDb";
 import { applyCopies, saveProfileCopy, startCopies, wipeCopies } from "@/lib/viewCache";
 import { COPY_READ_WAIT_MS, PAGE_COPY_KEYS, PROFILE_COPY_WAIT_MS, isNetworkFailure } from "@/lib/viewCopy";
 import { useCopyAge } from "@/lib/useCopyAge";
@@ -231,8 +234,8 @@ function ViewContent({
   const View = VIEWS[active];
   if (View) return <View />;
   return (
-    <div className="grid min-h-[40vh] place-items-center rounded-xl border border-dashed border-border bg-surface/50">
-      <div className="text-center">
+    <div className="grid min-h-[40vh] place-items-center rounded-[24px] bg-surface">
+      <div className="px-6 text-center">
         {item && <item.icon className="mx-auto h-8 w-8 text-muted-foreground" />}
         <div className="mt-3 text-sm font-medium">Page introuvable</div>
         <div className="mt-1 text-xs text-muted-foreground">
@@ -700,7 +703,7 @@ export default function App() {
     // Session gardée mais pas rafraîchie faute de réseau : l'app s'ouvre en lecture sur la copie
     // de CE compte, s'il a retenu son rôle agence sur l'appareil et sans code de double
     // authentification en attente (compteHorsLigne). Les requêtes de données sont coupées avant
-    // l'affichage (rien ne part avec la clé publique, rien ne s'enregistre).
+    // l'affichage (rien ne part avec la clé publique ; ce qu'on fait est gardé, attente.ts).
     let offlineTried = false;
     // Session gardée sur l'appareil, réseau absent : on attend qu'elle revienne (src/lib/demarrage.ts).
     let attendSession = false;
@@ -1028,6 +1031,11 @@ export default function App() {
     setDetailCreator(null);
     setSpace("agency");
   };
+  // Ce qui a été fait sans réseau part dès qu'une session est ouverte (src/lib/attente.ts).
+  const compteOuvert = session?.user.id;
+  useEffect(() => {
+    if (compteOuvert) demarrerAttente();
+  }, [compteOuvert]);
   // Clic droit sur un élément du menu (desktop) → menu contextuel.
   const onItemContext = (id: ViewId, e: ReactMouseEvent) => {
     e.preventDefault();
@@ -1038,7 +1046,13 @@ export default function App() {
   const toggleTheme = () => setTheme(dark ? "studio" : lastDark.current);
   // Ouverte en lecture sans session (hors connexion) : signOut() échouerait sans rien effacer.
   // La copie de l'appareil et la session gardée partent ici, puis l'app repart de zéro.
-  const logout = () => {
+  const logout = async () => {
+    // Du travail pas encore envoyé : il reste sur l'appareil, à ce compte, mais on le dit avant.
+    const { attente, soucis } = etatAttente();
+    if (attente + soucis > 0) {
+      const mots = (fr: string, v?: Record<string, string | number>) => translate(langueAppareil(), fr, v);
+      if (!(await askConfirm({ title: mots("{n} en attente", { n: attente + soucis }), message: mots("Pas encore envoyé. Ça partira quand tu te reconnecteras sur ce téléphone."), confirmLabel: mots("Se déconnecter") }))) return;
+    }
     if (!session && offlineUid) {
       setDataBlocked(false);
       void wipeCopies().finally(() => {
@@ -1144,6 +1158,7 @@ export default function App() {
 
   // ── Affichage iPhone (téléphone) ──
   const iosPhone = useIsPhone();
+  const assistant = useAssistant();
   const scrollRef = useRef<HTMLDivElement>(null);
   // Onglets du bas (refonte du 21 déc. 2026) : Accueil, Collabs, Alfred, Messages, Créateurs.
   // Un membre sans accès aux agents a sa To-do à la place d'Alfred. Le reste de l'app est dans
@@ -1548,16 +1563,19 @@ export default function App() {
                         : ongletPrincipal ? null
                         : <IosBarIcon icon={TtpMore} label="Menu" dot={menuDot} onClick={() => setPhoneScreen("more")} />
                     }
-                    titreEnLigne={ongletPrincipal || phoneScreen === "more"}
+                    titreEnLigne={ongletPrincipal || phoneScreen === "more" || (pageSecondaire && !detailCreator) || (estMiseEnPageIphone() && phoneScreen === "search")}
                     right={
                       phoneScreen === "search" ? (
                         <button type="button" onClick={() => { setPhoneScreen(null); setQuery(""); }} className="h-11 px-3 text-[17px] text-primary">Annuler</button>
                       ) : (
                         <>
-                          {/* App iPhone : sur un onglet du bas, un seul bouton, le logo. Il ouvre le Menu, où
-                              vivent la recherche et les notifications (leur nombre est sur le logo). */}
+                          {/* App iPhone : sur un onglet du bas, la cloche puis le logo, qui ouvre le Menu
+                              (Marc, 30/12/2026). La recherche vit dans le Menu. */}
                           {ongletPrincipal ? (
-                            <BoutonLogo items={notifs} onClick={() => setPhoneScreen("more")} />
+                            <>
+                              <Notifications items={notifs} onDismiss={dismissNotifs} onOpenPage={(p) => select(p as ViewId)} variant="bar" />
+                              <BoutonLogo onClick={() => setPhoneScreen("more")} />
+                            </>
                           ) : pageSecondaire ? null : (
                             <>
                               <IosBarIcon icon={TtpSearch} label="Rechercher" onClick={() => setPhoneScreen("search")} />
@@ -1734,7 +1752,7 @@ export default function App() {
                 // Sur sa propre page, l'action de la page remplace le raccourci (pas deux fois « Tâche »).
                 ...PHONE_CREER.filter((c) => inNav(c.view) && !(actionPage && !phoneScreen && c.view === active)).map((c) => ({ id: c.id as string, label: c.label, icon: c.icon, onClick: () => { requestIntent(c.id); phoneSelect(c.view); } })),
                 { id: "signer", label: "Signer un document", icon: FileSignature, onClick: choisirASigner },
-                ...(estMiseEnPageIphone() && canSee("agent") && inNav("agent") ? [{ id: "alfred", label: "Demander à Alfred", icon: Bot, onClick: () => parlerAlfred() }] : []),
+                ...(estMiseEnPageIphone() && canSee("agent") && inNav("agent") ? [{ id: "alfred", label: `Demander à ${assistant.nom}`, icon: Bot, onClick: () => parlerAlfred() }] : []),
               ],
             }}
             onSelect={(id) => phoneSelect(id as ViewId)}

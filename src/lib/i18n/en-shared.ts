@@ -141,7 +141,6 @@ export const EN_SHARED: Record<string, string> = {
   "Actualisation…": "Refreshing…",
   "Relâcher pour actualiser": "Release to refresh",
   "Tirer pour actualiser": "Pull to refresh",
-  "Hors connexion : rien ne s'enregistre": "Offline: nothing is saved",
 
   // ── Photo de profil ────────────────────────────────────────────────────────
   "Choisis une image": "Choose an image",

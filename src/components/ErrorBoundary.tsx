@@ -196,7 +196,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
     if (variant === "inline") {
       return (
-        <div className="grid min-h-[40vh] place-items-center rounded-xl border border-dashed border-border bg-surface/50 p-6">
+        <div className="grid min-h-[40vh] place-items-center rounded-[24px] bg-surface p-6">
           <div className="max-w-sm text-center">
             <div className="text-sm font-semibold text-foreground">
               <FailedLabel label={label} />

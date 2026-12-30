@@ -13,7 +13,8 @@
  * - seulement si le compte a retenu son rôle agence sur cet appareil (copie à son nom) ;
  * - jamais si un code de double authentification est attendu ;
  * - tant que la session n'est pas revenue, aucune requête de données ne part (`requeteBloquee`) :
- *   rien ne s'enregistre, et rien n'est lu avec la clé publique à la place du compte ;
+ *   ce qu'on fait est gardé sur l'appareil (`attente.ts`), et rien n'est lu avec la clé publique à
+ *   la place du compte ;
  * - la déconnexion efface la copie et la session gardée, comme en ligne.
  */
 import { codeAttendu } from "./doubleAuth";

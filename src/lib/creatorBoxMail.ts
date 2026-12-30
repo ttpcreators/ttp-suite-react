@@ -33,7 +33,7 @@ export function destinataireReponse(messages: BoxMessage[], boite: string): stri
 export function erreurBoite(code?: string): string {
   switch (code) {
     case "unauthorized": return "Réservé aux fondateurs.";
-    case "boite_non_connectee": return "Cette boîte n'est plus reliée : demande un nouveau lien à Alfred (lien_boite_createur).";
+    case "boite_non_connectee": return "Cette boîte n'est plus reliée : demande un nouveau lien à ton assistant.";
     case "destinataire_invalide": return "Adresse du destinataire invalide.";
     case "copie_invalide": return "Adresse en copie invalide.";
     case "message_vide": return "Le message est vide.";

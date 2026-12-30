@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Spin } from "@/components/ui/loader";
-import { CircleAlert, Copy, RotateCw, Send, Undo2, X } from "@/components/icons";
+import { CircleAlert, Copy, RotateCw, X } from "@/components/icons";
 import {
   cancelSend, dismissFailedSend, flushSend, retryFailedSend, sendErrorText, subscribeFailed, subscribePending,
   type FailedSend, type PendingSend,
 } from "@/lib/mailSend";
-import { toast } from "@/components/ui/toast";
+import { AnneauLueur } from "@/components/ui/anneau-lueur";
+import { BOUTON_MESSAGE, PASTILLE_MESSAGE, toast } from "@/components/ui/toast";
 import { holdUpdate } from "@/lib/appUpdate";
 import { docFromDraftKey } from "@/lib/docMail";
 import { markQuoteSent } from "@/lib/docMailDb";
@@ -30,6 +31,14 @@ function htmlToText(html: string): string {
 
 const card = "pointer-events-auto flex w-full max-w-[440px] items-center gap-3 rounded-xl border border-border bg-surface px-4 py-2.5 shadow-lg shadow-black/5";
 const ghost = "flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[12px] font-semibold text-foreground transition-colors hover:bg-rowhover";
+
+/** Temps donné à chaque mail, noté à sa première apparition (l'anneau ne repart pas à chaque rendu). */
+const durees = new Map<number, number>();
+function dureeDe(p: PendingSend): number {
+  const d = durees.get(p.id) ?? Math.max(0, p.until - Date.now());
+  durees.set(p.id, d);
+  return d;
+}
 
 /**
  * Barre « Annuler l'envoi » (bas de l'écran, au-dessus des notifications) :
@@ -87,20 +96,21 @@ export function UndoSendBar() {
       {items.map((p) => {
         const left = Math.max(0, Math.ceil((p.until - Date.now()) / 1000));
         return (
-          <div key={p.id} role="status" className={card}>
-            <Send className="h-4 w-4 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
-              {p.label} <span className="tabular-nums text-muted-foreground">dans {left} s</span>
-            </span>
-            <button type="button" onClick={() => cancelSend(p.id) && toast(p.onCancel ? "Envoi annulé, brouillon rendu" : "Envoi annulé", { variant: "info" })} className={ghost}>
-              <Undo2 className="h-3.5 w-3.5" /> Annuler
-            </button>
+          <div key={p.id} role="status" className={PASTILLE_MESSAGE}>
+            {/* L'anneau se vide jusqu'au départ du mail ; la durée est celle qui restait à son arrivée. */}
+            <AnneauLueur ton="encours" etat="compte" duree={dureeDe(p)}>
+              <span className="text-[13px] font-semibold tabular-nums leading-none text-white">{left}</span>
+            </AnneauLueur>
+            <span className="min-w-0 flex-1 truncate text-[15px] leading-snug">{p.label}</span>
             <button
               type="button"
               onClick={() => flushSend(p.id)}
-              className="shrink-0 rounded-full px-2 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
+              className="relative h-9 shrink-0 rounded-full px-2 text-[15px] font-medium text-white/70 transition-colors after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] hover:text-white"
             >
               Envoyer
+            </button>
+            <button type="button" onClick={() => cancelSend(p.id) && toast(p.onCancel ? "Envoi annulé, brouillon rendu" : "Envoi annulé", { variant: "info" })} className={BOUTON_MESSAGE}>
+              Annuler
             </button>
           </div>
         );

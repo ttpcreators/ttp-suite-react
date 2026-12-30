@@ -153,7 +153,7 @@ export function MeetDialog({ guests, title, who, onClose, onDone }: { guests: st
             </label>
           </div>
         </div>
-        <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
+        <div className="pied-fiche flex items-center justify-end gap-2 border-t border-border px-5 py-3">
           <button type="button" onClick={onClose} className="h-9 rounded-full px-4 text-[13px] font-medium text-muted-foreground hover:bg-rowhover hover:text-foreground">
             Annuler
           </button>

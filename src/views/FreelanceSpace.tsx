@@ -1,6 +1,8 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft, Check, ExternalLink, LogOut, Moon, PanelLeftOpen, Plus, Sun,
+  Users,
 } from "@/components/icons";
 import {
   TtpBrief, TtpCollabs, TtpHome, TtpIdea, TtpMore, TtpPerson, TtpPlanning, TtpSend, TtpStats, TtpTodo,
@@ -62,7 +64,7 @@ function Titre({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
   );
 }
 function Vide() {
-  return <p className="rounded-[20px] bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">Aucun</p>;
+  return <EmptyState title="Aucun" className="py-6" />;
 }
 function Section({ titre, children, droite }: { titre: string; children: ReactNode; droite?: ReactNode }) {
   return (
@@ -374,7 +376,7 @@ function Accueil({ d, ouvrir, onCocher, onPrendre }: { d: FlDonnees; ouvrir: (no
 
 function CartesCreateurs({ d, ouvrir }: { d: FlDonnees; ouvrir: (nom: string) => void }) {
   if (!d.createurs.length) {
-    return <p className="rounded-[20px] bg-surface px-4 py-6 text-center text-[13px] text-muted-foreground">L'agence ne t'a encore confié aucun créateur.</p>;
+    return <EmptyState icon={Users} title="Aucun créateur" text="L'agence ne t'en a pas encore confié." />;
   }
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0">

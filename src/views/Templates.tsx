@@ -413,7 +413,7 @@ export function Templates() {
             <div className="max-h-[62vh] overflow-y-auto px-5 py-4">
               <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-foreground">{preview.body}</p>
             </div>
-            <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3.5">
+            <div className="pied-fiche flex items-center justify-end gap-2 border-t border-border px-5 py-3.5">
               <button
                 type="button"
                 onClick={() => copy(preview.body)}

@@ -134,7 +134,7 @@ export function Diagnostique() {
               </div>
             );
           })}
-          {!snap && <div className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-[12px] text-faint">Audit en cours…</div>}
+          {!snap && <p className="px-3 py-6 text-center text-[13px] text-muted-foreground">Audit en cours…</p>}
         </div>
       </div>
 

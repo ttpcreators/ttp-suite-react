@@ -16,6 +16,8 @@ export type FondVerre = {
   flou: string;
   /** Couleur du haut de l'écran sur téléphone. */
   barre: string;
+  /** App iPhone : de combien assombrir la photo nette pour lire ce qui est posé dessus (0 à 1). */
+  voile?: number;
 };
 
 /** Dossier public des photos du Verre dans le stockage de l'app. */
@@ -43,11 +45,16 @@ export function fondVerreValide(valeur: unknown, baseStockage: string): FondVerr
   if (!net.startsWith(dossier) || !NOM_PHOTO.test(net.slice(dossier.length))) return null;
   if (flou.length > FLOU_MAX || !FLOU.test(flou)) return null;
   if (!BARRE.test(barre)) return null;
-  return { v, net, flou, barre };
+  const { voile } = valeur as Record<string, unknown>;
+  return typeof voile === "number" && voile >= VOILE_MIN && voile <= VOILE_MAX ? { v, net, flou, barre, voile } : { v, net, flou, barre };
 }
 
 /** La photo est toujours montrée en 16:10 (les jetons --fond-* de index.css comptent dessus). */
 const RATIO_FOND = 16 / 10;
+
+/** Bornes du voile posé sur la photo nette (app iPhone). Sans mesure : le plus dense. */
+export const VOILE_MIN = 0.3;
+export const VOILE_MAX = 0.75;
 
 /** Le morceau de la photo à garder pour remplir un cadre 16:10 : centré, sans déformer. */
 export function recadrage1610(largeur: number, hauteur: number): { x: number; y: number; l: number; h: number } {
@@ -93,6 +100,31 @@ const CONTRASTE_VISE = 4.7;
 
 /** Luminance la plus haute qu'une vitre peut avoir derrière ses textes. */
 const plafond = (textes: Record<string, readonly number[]>) => Math.min(...Object.values(textes).map((t) => (lum(t) + 0.05) / CONTRASTE_VISE - 0.05));
+
+/**
+ * App iPhone : la photo est nette derrière la page, sous un voile sombre ; les cartes la floutent.
+ * Le texte gris y est un blanc à `encre`. Mêmes valeurs dans index.css (--voile-teinte,
+ * --muted-foreground), comparées par le même test.
+ */
+export const VOILE_TELEPHONE = { teinte: [10, 12, 14], encre: 0.84 } as const;
+
+/** Le voile le plus léger qui garde le texte gris lisible au point le plus clair de la photo. */
+export function voilePhoto(pixels: Uint8ClampedArray): number {
+  const { teinte, encre } = VOILE_TELEPHONE;
+  let clair = [0, 0, 0];
+  let max = -1;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const c = [pixels[i], pixels[i + 1], pixels[i + 2]];
+    const l = lum(c);
+    if (l > max) [max, clair] = [l, c];
+  }
+  for (let voile = VOILE_MIN; voile < VOILE_MAX; voile += 0.01) {
+    const fond = clair.map((v, c) => teinte[c] * voile + v * (1 - voile));
+    const texte = fond.map((v) => v + (255 - v) * encre);
+    if ((lum(texte) + 0.05) / (lum(fond) + 0.05) >= CONTRASTE_VISE) return Math.round(voile * 100) / 100;
+  }
+  return VOILE_MAX;
+}
 
 /** Flou gaussien approché par trois moyennes glissantes, bords en miroir (pas de bord sombre). */
 function flouter(src: Float32Array, l: number, h: number, sigma: number): Float32Array {

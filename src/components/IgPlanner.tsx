@@ -3,7 +3,8 @@ import { EMPTY, fmtDayTime } from "@/lib/dates";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Spin } from "@/components/ui/loader";
 import { Picker } from "@/components/ui/form";
-import { AlertTriangle, CalendarClock, Clapperboard, ExternalLink, GalleryHorizontal, Handshake, Image as ImageIcon, ImagePlus, Pencil, Plus, RefreshCw, RotateCcw, Send, Smartphone, Trash2, UserPlus, X, ArrowLeft, ArrowRight } from "@/components/icons";
+import { AlertTriangle, CalendarClock, Clapperboard, GalleryHorizontal, Handshake, Image as ImageIcon, ImagePlus, Pencil, Plus, RefreshCw, RotateCcw, Send, Smartphone, Trash2, UserPlus, X, ArrowLeft, ArrowRight } from "@/components/icons";
+import { InstagramIcon } from "@/components/ui/canal-icons";
 import { supabase } from "@/lib/supabase";
 import { cn, initials } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
@@ -249,9 +250,7 @@ export function IgPlanner({ focusId, onFocused }: { focusId?: string | null; onF
   if (rows === null) return <LoadingRows label="Chargement des posts" />;
   if (missing) {
     return (
-      <div className="rounded-2xl border border-dashed border-primary/30 bg-primary/[0.04] px-6 py-10 text-center text-sm text-muted-foreground">
-        La programmation des posts n'est pas encore activée.
-      </div>
+      <EmptyState icon={CalendarClock} title="Pas encore activé" text="La programmation des posts arrive bientôt." />
     );
   }
 
@@ -394,7 +393,7 @@ function PlanCard({ r, busy, onEdit, onNow, onDraft, onDelete }: { r: Planned; b
         {r.status === "en_cours" && <p className="mt-1 text-[11px] text-amber">Instagram prépare le fichier (une vidéo peut prendre quelques minutes).</p>}
         <div className="mt-2 flex flex-wrap gap-1.5">
           {r.status === "publie" ? (
-            r.permalink && <a href={r.permalink} target="_blank" rel="noreferrer" className={BTN}><ExternalLink className="h-3 w-3" /> Voir sur Instagram</a>
+            r.permalink && <a href={r.permalink} target="_blank" rel="noreferrer" className={BTN}><InstagramIcon className="h-4 w-4" /> Voir sur Instagram</a>
           ) : !locked && (
             <>
               <button type="button" onClick={onEdit} className={BTN}><Pencil className="h-3 w-3" /> Modifier</button>
