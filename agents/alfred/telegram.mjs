@@ -2103,10 +2103,11 @@ export function fichierRecuIds(valeur) {
   return /^etat\/recu(-reponse)?-ids\.txt$/.test(String(valeur ?? "")) ? valeur : "etat/recu-ids.txt";
 }
 
-/** Les fichiers prêts à partir pendant une réponse rapide : ni cachés ni vides, pas modifiés depuis `calme` ms, dans l'ordre des noms. */
-export function fichiersPrets(entrees, maintenant, calme = 3000) {
+/** Les fichiers prêts à partir pendant une réponse rapide : ni cachés ni vides, pas modifiés depuis `calme` ms, dans l'ordre des noms.
+ * Un message (.txt) est écrit d'un coup : il part presque tout de suite (30 décembre 2026). Un document garde 3 secondes. */
+export function fichiersPrets(entrees, maintenant, calme = 3000, calmeTexte = Math.min(calme, 600)) {
   return entrees
-    .filter((e) => !e.name.startsWith(".") && e.size > 0 && maintenant - e.mtimeMs >= calme)
+    .filter((e) => !e.name.startsWith(".") && e.size > 0 && maintenant - e.mtimeMs >= (e.name.endsWith(".txt") ? calmeTexte : calme))
     .map((e) => e.name)
     .sort();
 }
@@ -2538,6 +2539,23 @@ export function passageDesNouvelles({ fichierEv, lu, lancer }) {
       });
     return enCours;
   };
+}
+
+/**
+ * La surveillance d'une réponse (30 décembre 2026 : Alfred bloqué plus d'un jour sans que personne le voie).
+ * Marc attend depuis `depuis` et n'a encore rien reçu : « patience » à 3 minutes (une fois), « relancer » à 20.
+ */
+export function surveillerReponse({ depuis, repondu, prevenu, maintenant = Date.now() }) {
+  if (!depuis || repondu) return null;
+  const min = (maintenant - depuis) / 60_000;
+  if (min >= 20) return "relancer";
+  return min >= 3 && !prevenu ? "patience" : null;
+}
+
+/** Des messages de Marc attendent dans la file sans reprise prévue (passage coupé, iMac redémarré). */
+export function messagesOublies(here) {
+  const f = join(here, "etat/file-recue.txt");
+  return existsSync(f) && !!readFileSync(f, "utf8").trim() && !existsSync(join(here, "etat/reprise.json"));
 }
 
 // ── L'alerte LinkedIn (demande de Marc, 15 décembre 2026) ───────────────────
@@ -3540,9 +3558,11 @@ async function main() {
     // Le pouls (demande de Marc, 17 novembre 2026) : chaque minute, l'iMac dit à l'app qu'il est
     // là, et reçoit les nouvelles de l'app et les demandes écrites dans « Demander à Alfred ».
     let dernierPouls = 0;
+    let enfant = null;
     const lancer = (args) =>
       new Promise((resolve) => {
         const p = spawn("/bin/zsh", [join(here, "alfred.sh"), ...args], { stdio: "ignore" });
+        if (args[0] === "--reponse") enfant = p;
         p.on("exit", (c) => resolve(c));
         p.on("error", () => resolve(1));
       });
@@ -3588,6 +3608,8 @@ async function main() {
     // bombarde de questions ») : rangés tout de suite (👀 dans la seconde), et la réponse suivante
     // part dès que la précédente est finie.
     let report = [];
+    let repriseOubliesLe = 0;
+    let relances = 0;
     for (;;) {
       let n = 0;
       let recus = [];
@@ -3624,7 +3646,10 @@ async function main() {
       // Une réponse remise à plus tard (limite de l'abonnement Claude, Claude surchargé) : relancée
       // toute seule à l'heure prévue, tant que des messages de Marc attendent (passage.mjs).
       const reprise = n ? null : repriseDue(here);
-      if (!n && !reprise) {
+      // Un message resté dans la file après une coupure : repris tout seul, sans attendre l'heure pile.
+      const oublies = !n && !reprise && Date.now() - repriseOubliesLe > 60_000 && messagesOublies(here);
+      if (oublies) repriseOubliesLe = Date.now();
+      if (!n && !reprise && !oublies) {
         // Seulement des nouvelles de l'app : un passage court et silencieux (rien à dire, rien n'arrive à
         // Marc), à côté de l'écoute.
         nouvelles();
@@ -3638,6 +3663,10 @@ async function main() {
       const coeur = setInterval(vivant, 60_000);
       // Pendant que Claude répond, l'écoute continue : les nouveaux messages sont rangés pour le passage suivant.
       const passage = lancer(["--reponse", ...(reprise ? ["reprise"] : [])]);
+      const depuis = Date.now();
+      const marque = join(here, "etat/envoi-reponse/.deja-cite");
+      let prevenu = false;
+      let arrete = false;
       let fini = false;
       let code = 1;
       passage.then((c) => {
@@ -3653,7 +3682,29 @@ async function main() {
         } catch {
           await sleep(3_000);
         }
+        const etat = arrete ? null : surveillerReponse({ depuis, prevenu, repondu: existsSync(marque) && statSync(marque).mtimeMs >= depuis });
+        if (etat === "patience") {
+          prevenu = true;
+          await send(token, chatId, { text: "⏳ Ton message est bien reçu, je suis encore dessus.", md: false }, null, { silence: true }).catch(() => null);
+        } else if (etat === "relancer") {
+          // Rien en 20 minutes : ce passage est arrêté, alfred.sh remet le message en file, et il repart.
+          arrete = true;
+          relances++;
+          console.error(`${new Date().toISOString()} aucune réponse en 20 min : passage arrêté (${relances}).`);
+          const p = enfant;
+          p?.kill("SIGTERM");
+          setTimeout(() => p?.exitCode === null && p?.signalCode === null && p.kill("SIGKILL"), 15_000);
+        }
       }
+      if (!arrete) relances = 0;
+      else if (relances >= 2) {
+        // Deux fois de suite : on arrête d'insister, et Marc le sait.
+        relances = 0;
+        const file = join(here, "etat/file-recue.txt");
+        if (existsSync(file)) renameSync(file, join(here, "etat/file-abandonnee.txt"));
+        rmSync(join(here, "etat/file-recue-ids.txt"), { force: true });
+        await send(token, chatId, { text: "🔴 Je n'arrive pas à répondre à ton dernier message, même après un nouvel essai. Redis-le autrement, ou regarde l'iMac.", md: false }).catch(() => null);
+      } else repriseOubliesLe = 0;
       clearInterval(tick);
       clearInterval(coeur);
       // Les demandes de l'app reçoivent la réponse d'Alfred, visible aussi dans l'app.
@@ -3702,7 +3753,7 @@ async function main() {
       }
       // Claude a fini : ce qui reste (écrit dans les dernières secondes) part avec « dossier ».
       if (!encore) break;
-      await sleep(1000);
+      await sleep(300);
     }
     if (avId) await api(token, "deleteMessage", { chat_id: chatId, message_id: avId }).catch(() => {});
     rmSync(avancement, { force: true });
