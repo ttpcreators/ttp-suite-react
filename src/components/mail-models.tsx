@@ -15,7 +15,7 @@ const SANS_FAVORIS: Record<string, boolean> = {};
  * aperçu. Les variables connues ({marque}, {créateur}, {prénom}) sont remplies ; les autres
  * restent visibles pour être complétées. Rien n'est envoyé : le texte est seulement inséré.
  */
-export function ModelPicker({ vars, onPick, className }: { vars?: ModelVars; onPick: (text: string, t: Template) => void; className?: string }) {
+export function ModelPicker({ vars, onPick, className, tuile }: { vars?: ModelVars; onPick: (text: string, t: Template) => void; className?: string; /** Classe de la tuile « icône au-dessus du mot » (réponse sur téléphone). */ tuile?: string }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [hover, setHover] = useState<Template | null>(null);
@@ -51,8 +51,8 @@ export function ModelPicker({ vars, onPick, className }: { vars?: ModelVars; onP
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" title="Insérer un modèle de mail" className={cn("flex shrink-0 items-center gap-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground", className)}>
-          <FileText className="h-3.5 w-3.5" /> Modèles
+        <button type="button" title="Insérer un modèle de mail" className={tuile ?? cn("flex shrink-0 items-center gap-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground", className)}>
+          <FileText className={tuile ? "h-5 w-5" : "h-3.5 w-3.5"} /> Modèles
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" side="top" className="w-[min(560px,calc(100vw-2rem))] p-0">

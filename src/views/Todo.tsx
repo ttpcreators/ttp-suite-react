@@ -22,7 +22,7 @@ import {
   Field,
   Picker,
 } from "@/components/ui/form";
-import { Groupe } from "@/components/ui/feuille-contexte";
+import { BOUTON_VALEUR, Groupe } from "@/components/ui/feuille-contexte";
 import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
 import { FilterPanel, type FilterGroup } from "@/components/ui/filter-panel";
 import { Tabs } from "@/components/ui/animated-tabs";
@@ -65,7 +65,7 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { X, Pencil, Trash2, MessageSquarePlus, Check, List, Columns3, UserRound, Building2, Plus, Upload, Type, AlignLeft, CalendarClock, ArrowUp, Forward, RotateCcw, Paperclip, ChevronRight, Search } from "@/components/icons";
+import { X, Pencil, Trash2, MessageSquarePlus, Check, List, Columns3, UserRound, Building2, Plus, Upload, Type, AlignLeft, CalendarClock, ArrowUp, Forward, RotateCcw, Paperclip, ChevronDown, ChevronRight, Search } from "@/components/icons";
 import { WeeklyRoutines } from "@/components/WeeklyRoutines";
 import { aLaColonne, filtrerQui, LIBRE, libelleResponsable, nomDe, optionsResponsable, type FiltreQui, type Personne } from "@/lib/todoResponsable";
 import { chargerPersonnes, designer, noteResponsableColumn, prendre, relireResponsable, todosHaveAssignee } from "@/lib/todoResponsableDb";
@@ -1397,17 +1397,14 @@ export function Todo() {
           <button
             type="button"
             onClick={() => focusPoint(row.id)}
-            className="flex w-full flex-col gap-1 rounded-[20px] bg-panel px-3.5 py-3 text-left transition-colors hover:bg-rowhover"
+            className={cn("flex w-full flex-col gap-1 rounded-[20px] bg-panel px-3.5 text-left transition-colors hover:bg-rowhover", last ? "py-3" : "min-h-12 justify-center")}
           >
-            <span className="flex items-baseline justify-between gap-2">
-              <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp titre="étape">Où j'en suis ?</TitreChamp></span>
+            <span className={cn("flex justify-between gap-2", last ? "items-baseline" : "items-center")}>
+              <span className={cn("font-medium text-muted-foreground", last ? "text-[12px]" : "text-[13px]")}><TitreChamp titre="étape">Où j'en suis ?</TitreChamp></span>
+              {!last && <span className="flex shrink-0 items-center gap-1 text-[13px] font-medium text-primary"><Plus className="h-3.5 w-3.5" /> Ajouter</span>}
               {last?.date && <span className="text-[11px] tabular-nums text-faint">{last.who === "Créateur" ? "Le créateur, " : ""}le {last.date}</span>}
             </span>
-            {last ? (
-              <span className="line-clamp-3 whitespace-pre-wrap text-[13px] leading-snug text-foreground [overflow-wrap:anywhere]">{last.text}</span>
-            ) : (
-              <span className="text-[13px] leading-snug text-muted-foreground">Aucun point pour l'instant. Ajoute où tu en es.</span>
-            )}
+            {last && <span className="line-clamp-3 whitespace-pre-wrap text-[13px] leading-snug text-foreground [overflow-wrap:anywhere]">{last.text}</span>}
           </button>
 
           {/* Infos groupées */}
@@ -1437,29 +1434,32 @@ export function Todo() {
                 {late > 0 ? ` · ${late} j de retard` : ""}
               </span>
             </InfoRow>
-            {created && !Number.isNaN(created.getTime()) && <InfoRow label="Créée le">{fmtDay(created)}</InfoRow>}
-            <InfoRow label="Demandée par">{row.source === "creator" ? "Le créateur" : "L'agence"}</InfoRow>
+            {/* Qui l'a demandée et quand : une seule ligne. */}
+            <InfoRow label="Demandée" titre="Créée le">
+              {[created && !Number.isNaN(created.getTime()) ? fmtDay(created) : null, row.source === "creator" ? "par le créateur" : "par l'agence"].filter(Boolean).join(" ")}
+            </InfoRow>
             {respCol && row.source !== "creator" && (
-              <InfoRow label="Qui s'en charge">
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <InfoRow label="Qui s'en charge" titre="équipe">
+                <div className="flex min-w-0 items-center gap-2">
+                  {(() => {
+                    const r = libelleResponsable(row, personnes);
+                    return r?.de ? <span className="shrink-0 text-[12px] text-muted-foreground">de {r.de}</span> : null;
+                  })()}
                   <Select value={row.assignee ?? LIBRE} onValueChange={(v) => void choisirResponsable(row, v)}>
-                    <SelectTrigger className="h-9 w-auto min-w-[150px] rounded-full bg-surface" aria-label="Qui s'en charge" />
+                    <SelectTrigger className={BOUTON_VALEUR} aria-label="Qui s'en charge" />
                     <SelectContent>
-                      {optionsQui.map((o, i) => (
+                      {/* Personne pas (encore) dans la liste : son nom ou « Quelqu'un », jamais son identifiant. */}
+                      {(row.assignee && !optionsQui.some((o) => o.value === row.assignee) ? [...optionsQui, { value: row.assignee, label: libelleResponsable(row, personnes)?.qui ?? "Quelqu'un" }] : optionsQui).map((o, i) => (
                         <SelectItem key={o.value} index={i} value={o.value}>{o.label}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
-                  {(() => {
-                    const r = libelleResponsable(row, personnes);
-                    return r?.de ? <span className="text-[12px] text-muted-foreground">de {r.de}</span> : null;
-                  })()}
                 </div>
               </InfoRow>
             )}
             {row.source !== "creator" && todoCreators(row).length > 0 && (
               <InfoRow label="Côté créateur">
-                <label className="flex min-h-9 cursor-pointer items-center gap-2 font-medium">
+                <label className="flex min-h-7 cursor-pointer items-center gap-2 font-medium">
                   <Checkbox
                     checked={row.visible_createur === true}
                     onCheckedChange={(v) => void setVisibleCreateur(row, v === true)}
@@ -1474,7 +1474,7 @@ export function Todo() {
             {/* Après le SQL 2026-11-27 : demandée au créateur (il peut la terminer) ou suivie par l'agence. */}
             {pourCol && row.source !== "creator" && todoCreators(row).length > 0 && (
               <InfoRow label="À faire par">
-                <label className="flex min-h-9 cursor-pointer items-center gap-2 font-medium">
+                <label className="flex min-h-7 cursor-pointer items-center gap-2 font-medium">
                   <Checkbox
                     checked={row.pour_createur === true}
                     onCheckedChange={(v) => void setPourCreateur(row, v === true)}
@@ -1494,35 +1494,25 @@ export function Todo() {
             <AlerteTacheVisible tache={{ ...row, progress: noteOf(row.id) }} roster={roster} onInterne={() => void setVisibleCreateur(row, false)} />
           )}
 
-          {/* Sous-tâches */}
-          <section className="flex flex-col gap-2">
-            <div className="flex items-baseline justify-between gap-2">
-              <h3 className="text-[14px] font-medium text-foreground">Sous-tâches</h3>
-              <span className="text-[12px] tabular-nums text-muted-foreground">{subs.length ? `${subDone} sur ${subs.length}` : "Aucune"}</span>
-            </div>
+          {/* Sous-tâches et pièces jointes : une ligne chacune, qui s'ouvre ou s'ajoute d'un toucher. */}
+          <section className="flex flex-col rounded-[20px] bg-panel">
+            <button type="button" onClick={() => setSubsOpenId(subsOpen ? null : row.id)} aria-expanded={subsOpen} className="flex min-h-12 w-full items-center justify-between gap-3 px-3.5 text-left">
+              <span className="text-[13px] font-medium text-muted-foreground"><TitreChamp titre="tâches">Sous-tâches</TitreChamp></span>
+              {subs.length ? (
+                <span className="flex shrink-0 items-center gap-1.5 text-[13px] font-medium tabular-nums text-foreground">{subDone} sur {subs.length} <ChevronDown className={cn("h-4 w-4 text-faint transition-transform", subsOpen && "rotate-180")} /></span>
+              ) : !subsOpen && (
+                <span className="flex shrink-0 items-center gap-1 text-[13px] font-medium text-primary"><Plus className="h-3.5 w-3.5" /> Ajouter</span>
+              )}
+            </button>
             {subs.length > 0 && (
-              <div className="h-1 w-full overflow-hidden rounded-full bg-field">
+              <div className="mx-3.5 mb-3 h-1 overflow-hidden rounded-full bg-field">
                 <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${(subDone / subs.length) * 100}%` }} />
               </div>
             )}
-            <button
-              type="button"
-              onClick={() => setSubsOpenId(subsOpen ? null : row.id)}
-              aria-expanded={subsOpen}
-              className="self-start text-[13px] font-medium text-primary hover:underline"
-            >
-              {subsOpen
-                ? "Masquer les sous-tâches"
-                : subs.length > 1
-                  ? `Afficher les ${subs.length} sous-tâches`
-                  : subs.length === 1
-                    ? "Afficher la sous-tâche"
-                    : "Ajouter une sous-tâche"}
-            </button>
             {subsOpen && (
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-1.5 px-2.5 pb-2.5">
                 {subs.map((s) => (
-                  <div key={s.id} className="group flex items-center gap-2.5 rounded-[16px] bg-panel px-3 py-2">
+                  <div key={s.id} className="group flex items-center gap-2.5 rounded-[14px] bg-surface px-3 py-2">
                     <button
                       type="button"
                       onClick={() => toggleSubtask(row, s.id)}
@@ -1550,7 +1540,7 @@ export function Todo() {
                     e.preventDefault();
                     addSubtask(row);
                   }}
-                  className="flex h-10 items-center gap-2 rounded-full bg-field pl-3.5 pr-1"
+                  className="flex h-10 items-center gap-2 rounded-full bg-surface pl-3.5 pr-1"
                 >
                   <input
                     value={subInput}
@@ -1566,13 +1556,13 @@ export function Todo() {
             )}
           </section>
 
-          {/* Pièces jointes */}
-          <section className="flex flex-col gap-2">
-            <h3 className="text-[14px] font-medium text-foreground">
-              Pièces jointes{atts.length ? <span className="font-normal text-muted-foreground"> · {atts.length}</span> : null}
-            </h3>
+          <section className="-mt-2.5 flex flex-col rounded-[20px] bg-panel">
+            <button type="button" onClick={() => attFileRef.current?.click()} disabled={attUploading} className="flex min-h-12 w-full items-center justify-between gap-3 px-3.5 text-left disabled:opacity-50">
+              <span className="text-[13px] font-medium text-muted-foreground"><TitreChamp titre="pièce jointe">Pièces jointes{atts.length ? ` · ${atts.length}` : ""}</TitreChamp></span>
+              <span className="flex shrink-0 items-center gap-1 text-[13px] font-medium text-primary">{attUploading ? "Envoi…" : <><Plus className="h-3.5 w-3.5" /> Ajouter</>}</span>
+            </button>
             {atts.map((a) => (
-              <div key={a.path} className="group flex items-center gap-3 rounded-[16px] bg-panel p-2.5">
+              <div key={a.path} className="group mx-2.5 mb-2 flex items-center gap-3 rounded-[14px] bg-surface p-2.5">
                 <button type="button" onClick={() => openAttachment(a)} className="shrink-0" title="Ouvrir"><FileCard formatFile={fileFormatOf(a.name)} /></button>
                 <button type="button" onClick={() => openAttachment(a)} className="min-w-0 flex-1 text-left">
                   <div className="truncate text-[13px] font-medium text-foreground hover:underline">{a.name}</div>
@@ -1582,14 +1572,6 @@ export function Todo() {
               </div>
             ))}
             <input ref={attFileRef} type="file" multiple className="hidden" onChange={(e) => uploadAttachments(row, e.target.files)} />
-            <button
-              type="button"
-              onClick={() => attFileRef.current?.click()}
-              disabled={attUploading}
-              className="flex items-center justify-center gap-2 rounded-full border-2 border-dashed border-border px-3 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50"
-            >
-              <Upload className="h-4 w-4" /> {attUploading ? "Envoi…" : "Ajouter un fichier"}
-            </button>
           </section>
 
           {/* Points d'avancement (commentaire de la tâche, visible de l'équipe) */}
@@ -1643,9 +1625,7 @@ export function Todo() {
                   Modifier
                 </button>
               </div>
-            ) : (
-              <p className="text-[13px] leading-snug text-muted-foreground">Aucun point pour l'instant. Note où tu en es, l'équipe le verra.</p>
-            )}
+            ) : null}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -1723,7 +1703,7 @@ export function Todo() {
           <button
             type="button"
             onClick={() => toggleDone(row)}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 max-md:h-12 max-md:text-[16px]"
           >
             {row.done ? <RotateCcw className="h-4 w-4" /> : <Check className="h-4 w-4" strokeWidth={2.5} />}
             {row.done ? "Rouvrir" : "Terminer"}
@@ -1739,7 +1719,7 @@ export function Todo() {
                 onClick={() => setPane(paneKind === b.kind ? null : { id: row.id, kind: b.kind })}
                 aria-expanded={paneKind === b.kind}
                 className={cn(
-                  "flex h-10 items-center justify-center gap-1.5 rounded-full bg-field px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover",
+                  "flex h-10 items-center justify-center gap-1.5 rounded-full bg-field px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover max-md:h-12 max-md:text-[15px]",
                   paneKind === b.kind && "ring-[1.5px] ring-inset ring-primary",
                 )}
               >

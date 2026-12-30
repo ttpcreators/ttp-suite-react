@@ -9,7 +9,7 @@ import { estMiseEnPageIphone } from "@/lib/appNative";
 import { Select, SelectTrigger, SelectContent, SelectItem } from "./select";
 import { DateInput } from "./date-range-picker";
 import { TitreChamp } from "./titre-champ";
-import { BOUTON_LIGNE, DansFeuille, DansLigne, useDansFeuille, useDansLigne } from "./feuille-contexte";
+import { BOUTON_LIGNE, BOUTON_VALEUR, DansFeuille, DansLigne, useDansFeuille, useDansLigne } from "./feuille-contexte";
 import { useT } from "@/lib/i18n";
 import { useCreatorMention, type MentionCreator } from "./creator-mention";
 import { keyboardForType, keyboardProps, type KeyboardKind } from "@/lib/inputKeyboard";
@@ -423,6 +423,7 @@ export function Picker({
   disabled,
   placeholder,
   pill,
+  valeur,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -436,6 +437,8 @@ export function Picker({
   placeholder?: string;
   /** Bouton en pilule (dans une ligne d'actions). */
   pill?: boolean;
+  /** Dans une ligne d'infos : la valeur et sa flèche, sans cadre ni fond. */
+  valeur?: boolean;
 }) {
   const t = useT();
   const ligne = useDansLigne();
@@ -451,6 +454,7 @@ export function Picker({
           "w-full min-w-0 bg-surface",
           pill ? "rounded-full" : "rounded-lg",
           size === "md" ? "h-[42px]" : size === "sm" ? "h-9" : "h-[30px] px-2.5 text-[12px]",
+          valeur && BOUTON_VALEUR,
           ligne && BOUTON_LIGNE,
         )}
       />

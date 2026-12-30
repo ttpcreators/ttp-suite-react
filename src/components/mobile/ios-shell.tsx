@@ -182,6 +182,7 @@ export function IosNavBar({ scrollRef, title, left, right, className, actionSlot
           <div data-retour className="contents" />
         </div>
         <div
+          data-titre-barre
           aria-hidden={!collapsed}
           className={cn(
             "pointer-events-none min-w-0 truncate px-1 text-center text-[17px] font-semibold text-foreground transition-opacity duration-200",

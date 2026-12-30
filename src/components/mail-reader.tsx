@@ -7,6 +7,7 @@ import { toast } from "@/components/ui/toast";
 import { MailAvatar } from "@/components/mail-avatar";
 import { translate, useLang, useLocale, useT, type Lang } from "@/lib/i18n";
 import { demanderDocument, documentsAccueillis, signable, type DocASigner } from "@/lib/docASigner";
+import { useIsPhone } from "@/lib/iosUi";
 import { addressParts } from "@/lib/mailRecipients";
 import { mailDocument, hasQuote, mailSnippet, fmtSize, downloadAttachment, lirePiece, type MailAttachment, type MailMessage } from "@/lib/creatorMail";
 
@@ -148,7 +149,8 @@ function resumeDestinataires(m: MailMessage, t: ReturnType<typeof useT>): string
 
 /**
  * Qui a envoyé, depuis quelle boîte, à qui (Marc, 29/12/2026). Repliée, une ligne : « partnerships@ à
- * Louis Garnier · 2 Cc · 1 Cci ». Dépliée (d'office dès qu'il y a des copies) : De, À, Cc puis Cci,
+ * Louis Garnier · 2 Cc · 1 Cci ». Dépliée (d'office sur ordinateur dès qu'il y a des copies ; sur téléphone
+ * la ligne suffit, le détail prenait la moitié de l'écran) : De, À, Cc puis Cci,
  * une adresse par ligne ; chaque adresse se copie d'un clic, « Copier les adresses » les copie toutes.
  * La boîte (`boite`) n'existe que côté agence : un créateur ne voit que À et Cc.
  */
@@ -164,7 +166,8 @@ function Recipients({ m, className }: { m: MailMessage; className: string }) {
     { label: "Cc", list: cc },
     { label: t("Cci"), list: cci },
   ].filter((g) => g.list.length);
-  const [open, setOpen] = useState(() => !!(cc.length || cci.length));
+  const telephone = useIsPhone();
+  const [open, setOpen] = useState(() => !telephone && !!(cc.length || cci.length));
   if (!groups.length) return null;
   const all = [...new Set(groups.flatMap((g) => g.list.map((a) => a.email)))];
   const copyAll = () => {
@@ -318,10 +321,10 @@ export function MailItem({
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-baseline gap-2">
               <span className="min-w-0 truncate text-[15px] font-medium text-foreground">{name}</span>
-              <span className="ml-auto shrink-0 text-[13px] tabular-nums text-faint">{fmtWhen(m.ts, locale)}</span>
+              <span className="ml-auto shrink-0 text-[13px] tabular-nums text-muted-foreground">{fmtWhen(m.ts, locale)}</span>
             </span>
             {/* Replié, un mail avec des copies le dit déjà : on n'a pas à l'ouvrir pour le savoir. */}
-            {(m.cc || m.bcc) && <span className="block truncate text-[13px] text-faint">{resumeDestinataires(m, t)}</span>}
+            {(m.cc || m.bcc) && <span className="block truncate text-[13px] text-muted-foreground">{resumeDestinataires(m, t)}</span>}
             <span className="block truncate text-[14px] text-muted-foreground">{snippet}</span>
           </span>
         </motion.button>
@@ -334,7 +337,7 @@ export function MailItem({
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-2">
               <span data-sel className="min-w-0 cursor-text select-text truncate text-[15px] font-medium text-foreground">{name}</span>
-              <span className="ml-auto shrink-0 text-[13px] tabular-nums text-faint">{fmtWhen(m.ts, locale)}</span>
+              <span className="ml-auto shrink-0 text-[13px] tabular-nums text-muted-foreground">{fmtWhen(m.ts, locale)}</span>
               {/* Actions du message (page Mails agence : répondre, transférer) ; aucune côté créateur. */}
               {actions.length > 0 && (
                 <span className="-my-2 -mr-1.5 flex shrink-0 items-center text-muted-foreground">
@@ -356,7 +359,7 @@ export function MailItem({
                 </span>
               )}
             </span>
-            <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-[13px] text-faint iphone:[&_button]:-my-2.5">
+            <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground iphone:[&_button]:-my-2.5">
               {!m.fromAgency && m.fromEmail && <CopyAddress email={m.fromEmail} className="text-[13px] text-muted-foreground" />}
               <Recipients m={m} className="" />
             </span>

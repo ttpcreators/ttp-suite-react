@@ -18,8 +18,19 @@ export const T_INPUT = "h-9 w-full min-w-0 rounded-[14px] border border-border b
 const num1 = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 
 /** Nombre entier avec « − » et « + » (0 permis), et son unité (« mois »). */
-export function Stepper({ value, onChange, min = 0, max = 99, unit, label }: { value: number; onChange: (n: number) => void; min?: number; max?: number; unit?: (n: number) => string; label: string }) {
+export function Stepper({ value, onChange, min = 0, max = 99, unit, label, serre }: { /** Dans une ligne de liste (téléphone) : une capsule grise serrée autour du nombre. */ serre?: boolean; value: number; onChange: (n: number) => void; min?: number; max?: number; unit?: (n: number) => string; label: string }) {
   const b = "grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-40 max-md:h-11 max-md:w-11";
+  if (serre) {
+    // 36 px à l'œil, 44 px au doigt.
+    const bouton = "relative grid h-9 w-10 place-items-center text-foreground after:absolute after:-inset-y-1 after:inset-x-0 after:content-[''] active:opacity-50 disabled:text-faint";
+    return (
+      <div className="flex shrink-0 items-center rounded-full bg-field" role="group" aria-label={label}>
+        <button type="button" className={bouton} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))} aria-label={`${label} : un de moins`}><Minus className="h-4 w-4" /></button>
+        <span className={cn("text-center text-[15px] font-medium tabular-nums", unit ? "min-w-14" : "min-w-5", value ? "text-foreground" : "text-muted-foreground")}>{unit ? unit(value) : value}</span>
+        <button type="button" className={bouton} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))} aria-label={`${label} : un de plus`}><Plus className="h-4 w-4" /></button>
+      </div>
+    );
+  }
   return (
     <div className="flex items-center gap-1 rounded-full bg-surface p-0.5" role="group" aria-label={label}>
       <button type="button" className={b} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))} aria-label={`${label} : un de moins`}>

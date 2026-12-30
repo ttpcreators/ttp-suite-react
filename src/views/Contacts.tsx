@@ -1664,7 +1664,7 @@ export function Contacts() {
                     type="button"
                     onClick={g.run}
                     aria-pressed={"on" in g ? g.on : undefined}
-                    className={carreAction(i === 0, "on" in g && g.on ? "bg-foreground text-background" : undefined)}
+                    className={carreAction("on" in g && g.on ? "actif" : i === 0 ? "principale" : "verre")}
                   >
                     <g.icon className="h-[22px] w-[22px] shrink-0" />
                     <span className="max-w-full truncate">{g.label}</span>

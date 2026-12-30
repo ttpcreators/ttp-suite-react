@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { alfredEnLigne, heuresTexte, lireReglages, type ReglagesAlfred } from "@/lib/alfredApp";
 import { collabDeepLink } from "@/lib/deepLink";
 import { usePageActive } from "@/lib/useLive";
+import { useIsPhone } from "@/lib/iosUi";
 import { TitreChamp } from "@/components/ui/titre-champ";
 
 type AlfredRow = { id: string; nom: string; vu_le: string | null; passage: string | null; passage_le: string | null; reglages: Record<string, unknown> | null };
@@ -62,10 +63,11 @@ export function useAlfred(): { alfred: AlfredRow | null; recharger: () => void }
 
 /** Le voyant : « Alfred en ligne · dernier passage : point du soir à 17 h 02 », ou hors ligne. */
 export function AlfredStatut({ alfred, children }: { alfred: AlfredRow | null; children?: ReactNode }) {
+  const telephone = useIsPhone();
   if (!alfred) return null;
   const etat = alfredEnLigne(alfred.vu_le, new Date());
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[20px] border border-border bg-surface px-4 py-4 shadow-card md:px-5">
+    <div data-cote="long" className={cn("flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[20px] px-4 py-4 md:px-5", telephone ? "tuile-verre" : "border border-border bg-surface shadow-card")}>
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span className="relative shrink-0">
           <AlfredMark className="h-10 w-10 rounded-[14px] text-[17px]" />
