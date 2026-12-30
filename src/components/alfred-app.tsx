@@ -129,7 +129,7 @@ export function DemanderAlfred({ contexte, lien, titre = "Demander à Alfred", e
         <AlfredMark className="h-8 w-8 rounded-[12px] text-[14px]" />
         <div className="min-w-0 flex-1">
           <h2 className="text-[17px] font-medium leading-tight text-foreground">{titre}</h2>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">Rien ne part chez une marque sans ton « oui ».</p>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">Une IA (Claude, d'Anthropic). Rien ne part chez une marque sans ton « oui ».</p>
         </div>
       </div>
       {liste.length > 0 && (

@@ -57,9 +57,9 @@ TTP Suite is the internal work app of TTP Creators, a French talent agency. It i
 agency team and by the creators it represents (a limited, known audience).
 
 DISTRIBUTION
-We intend to distribute this app as an UNLISTED app, available only with a direct link. The unlisted
-app request will be sent separately, and the release is set to manual until then. It is final, not a
-beta.
+This app is meant to be UNLISTED, available only with a direct link. We sent the unlisted app request
+on December 30, 2026, and the release is set to manual until it is approved. This is the final version,
+not a beta.
 
 HOW TO REVIEW, NO ACCOUNT NEEDED
 1. Open the app. On the sign-in screen, tap "Voir la démo" (See the demo).
@@ -79,6 +79,10 @@ NATIVE FEATURES
 
 NOTES
 - The app is in French; the creator space is also available in English (Menu > Paramètres > Langue).
+- AI: only the agency team can use it, and only by choice. A button opens Claude (Anthropic) with a
+  request they can read first, or they write to "Alfred", the agency's own assistant, which runs on
+  Claude and is labelled as such. Nothing is sent automatically. Creators have no AI feature.
+  Anthropic is named in the privacy policy.
 - No purchases, no ads, no tracking. Amounts shown are the agency's own invoices and payouts for
   services performed outside the app.
 - Google, Instagram, TikTok and YouTube connections are optional and are used only to show the
@@ -106,7 +110,7 @@ créateurs et les marques : répondre « oui » à la question sur les messages.
 - Chiffrement : HTTPS seulement (`ITSAppUsesNonExemptEncryption` = non).
 - Droits de contenu : l'app montre du contenu dont l'agence et ses créateurs ont les droits.
 - Mise en ligne : « Publier cette version manuellement ». L'app ne sort pas avant l'accord d'Apple pour
-  le lien privé.
+  le lien privé, demandé le 30 décembre 2026.
 
 ## Captures
 
