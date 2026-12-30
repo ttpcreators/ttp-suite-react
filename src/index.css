@@ -1245,12 +1245,13 @@ body {
   box-shadow: 0 0 0 0.5px rgba(40, 48, 58, 0.09), 0 10px 24px -14px rgba(24, 30, 38, 0.26);
 }
 .tuile-verre::before {
-  content: ""; position: absolute; inset: -22px; z-index: -1;
-  background: url("./assets/verre/fond-soir.webp") 22% 62% / 330% auto no-repeat;
-  filter: blur(16px) grayscale(1) contrast(0.8) brightness(1.5); opacity: 0.1;
+  /* La photo est déjà floue et grise dans le fichier, et le reflet porte lui-même l'arrondi : sous iOS 26,
+     un « filter: blur » n'est pas coupé par les coins ronds de la carte (Marc, 30/12/2026 : « ça déborde »). */
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background: url("./assets/verre/reflet-gris.jpg") 22% 62% / 410% auto no-repeat; opacity: 0.1;
 }
 .tuile-verre[data-cote="droite"]::before { background-position: 78% 62%; }
-.tuile-verre[data-cote="long"]::before { background-position: 50% 58%; background-size: 170% auto; }
+.tuile-verre[data-cote="long"]::before { background-position: 50% 58%; background-size: 190% auto; }
 .tuile-verre[data-cote]::after { inset: 0 !important; } /* la zone de toucher des liens agrandit leur « ::after » : ici, c'est le bord du verre */
 /* L'épaisseur du verre : le bord accroche la lumière, et s'assombrit à peine juste après. */
 .tuile-verre::after {
@@ -1261,7 +1262,7 @@ body {
 /* Le vert de « Objectif dépassé », un peu plus foncé : sur le verre clair, il se lisait mal. */
 :root:not([data-theme="noir"], [data-theme="verre"]) .tuile-verre .text-ok { color: #137a39; }
 [data-theme="noir"] .tuile-verre { --muted-foreground: #b9bdc3; background-color: rgba(255, 255, 255, 0.07); box-shadow: none; }
-[data-theme="noir"] .tuile-verre::before { filter: blur(16px) grayscale(1) contrast(0.8) brightness(0.8); opacity: 0.14; }
+[data-theme="noir"] .tuile-verre::before { opacity: 0.075; }
 [data-theme="noir"] .tuile-verre::after {
   background: linear-gradient(150deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0) 32%, rgba(255, 255, 255, 0) 74%, rgba(255, 255, 255, 0.07) 100%);
   box-shadow: inset 1.5px 1.5px 0.5px -0.5px rgba(255, 255, 255, 0.42), inset -1.5px -1.5px 0.5px -0.5px rgba(255, 255, 255, 0.26), inset 0 0 0 1px rgba(255, 255, 255, 0.09), inset 0 0 10px rgba(255, 255, 255, 0.05);
@@ -1288,8 +1289,10 @@ body {
   position: relative; isolation: isolate; overflow: hidden; color: var(--foreground); background-color: #e6ebef;
   box-shadow: 0 18px 40px -26px rgba(20, 34, 48, 0.55);
 }
+.verre-liquide.rounded-\[26px\] { --rayon: 26px; }
 .verre-liquide::before {
-  content: ""; position: absolute; inset: -60px; z-index: -2;
+  /* Le flou déborde exprès, puis l'image se coupe elle-même à l'arrondi (`--rayon`) : sous iOS 26, la carte ne le fait pas. */
+  content: ""; position: absolute; inset: -60px; z-index: -2; clip-path: inset(60px round var(--rayon, 28px));
   background: var(--photo) center / cover no-repeat; filter: blur(30px) saturate(1.9) brightness(1.12);
 }
 .verre-liquide::after {

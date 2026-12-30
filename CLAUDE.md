@@ -564,7 +564,10 @@ Depuis le 24 novembre 2026, Marc et Gianni (son associé) développent l'app tou
   - un `window.open` lancé après un `await` est bloqué : ouvrir l'onglet dans le clic
     (`src/lib/openLater.ts`) ;
   - le push exige l'app installée ;
-  - la barre d'état change au lancement suivant seulement.
+  - la barre d'état change au lancement suivant seulement ;
+  - sous iOS 26, un élément avec `filter: blur` n'est pas coupé par les coins ronds de sa carte
+    (`overflow: hidden`) : un carré dépasse. Flouter l'image d'avance (`reflet-gris.jpg`) ou couper
+    l'élément lui-même (`clip-path`). Le simulateur, en iOS 27, ne montre pas ce défaut.
 - **Service worker** : il ne met en cache que la même origine (jamais Supabase ni Google). La
   page d'accueil est demandée au réseau d'abord. Pour tout purger, changer le nom des caches
   (`ttp-shell-v2`, `ttp-assets-v2`).
