@@ -79,7 +79,7 @@ const TONE_CLS: Record<DerivedTone, string> = {
 };
 
 function daysAgoLabel(ms: number): string {
-  return fmtAgoSince(ms);
+  return Date.now() - ms < 86400000 ? "aujourd'hui" : fmtAgoSince(ms);
 }
 
 export function WhatsappView() {
@@ -291,7 +291,7 @@ export function WhatsappView() {
             </div>
           </div>
           {canaux.length > 0 && (
-            <ActionMenu items={canaux} label={`Contacter ${x.r.brand}`} sheetTitle={x.r.brand} buttonClassName="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+            <ActionMenu items={canaux} label={`Contacter ${x.r.brand}`} sheetTitle={x.r.brand} buttonClassName="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
               <Send className="h-[18px] w-[18px]" />
             </ActionMenu>
           )}

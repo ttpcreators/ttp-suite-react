@@ -242,6 +242,8 @@ export const EN_SHARED: Record<string, string> = {
   // ── Double authentification (facultative, src/components/double-auth.tsx) ──
   "Double authentification": "Two-factor authentication",
   "Activée": "On",
+  "Active": "On",
+  "Inactive": "Off",
   "Désactivée": "Off",
   "Activée : l'app demande un code de ton application à chaque connexion.": "On: the app asks for a code from your authenticator at every login.",
   "Facultative : en plus du mot de passe, un code à 6 chiffres donné par une application (Google Authenticator, 1Password…), demandé par l'app à chaque connexion.": "Optional: on top of your password, a 6-digit code from an app (Google Authenticator, 1Password…), asked by the app at every login.",

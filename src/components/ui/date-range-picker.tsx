@@ -339,7 +339,7 @@ export function DateInput({
 }
 
 /** Sélecteur de mois ‹ Septembre 2026 › (jamais après `max`). Valeur « aaaa-mm ». */
-export function MonthPicker({ value, onChange, max }: { value: string; onChange: (v: string) => void; max?: string }) {
+export function MonthPicker({ value, onChange, max, court }: { value: string; onChange: (v: string) => void; max?: string; /** « Déc. 2026 » : à côté d'un titre, sur téléphone. */ court?: boolean }) {
   const t = useT();
   const locale = useLocale();
   const [y, m] = value.split("-").map(Number);
@@ -348,14 +348,14 @@ export function MonthPicker({ value, onChange, max }: { value: string; onChange:
     const next = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     if (!max || next <= max) onChange(next);
   };
-  const label = new Date(y, m - 1, 1).toLocaleDateString(locale, { month: "long", year: "numeric" });
+  const label = new Date(y, m - 1, 1).toLocaleDateString(locale, { month: court ? "short" : "long", year: "numeric" });
   const btn = "relative grid h-7 w-7 before:absolute before:-inset-2 before:content-[''] place-items-center rounded-md text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent";
   return (
     <div className="flex items-center rounded-full border border-border bg-surface p-0.5">
       <button type="button" onClick={() => shift(-1)} aria-label={t("Mois précédent")} className={btn}>
         <ChevronLeft className="h-4 w-4" />
       </button>
-      <span className="min-w-[112px] text-center text-[12px] font-medium tabular-nums text-foreground">{label.charAt(0).toUpperCase() + label.slice(1)}</span>
+      <span className={cn(court ? "min-w-[72px]" : "min-w-[112px]", "text-center text-[12px] font-medium tabular-nums text-foreground")}>{label.charAt(0).toUpperCase() + label.slice(1)}</span>
       <button type="button" onClick={() => shift(1)} disabled={!!max && value >= max} aria-label={t("Mois suivant")} className={btn}>
         <ChevronRight className="h-4 w-4" />
       </button>
