@@ -1781,7 +1781,7 @@ export function lienSimple(kind, url) {
 const UA = { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15" };
 
 /** Lien WeTransfer (y compris we.tl) → lien de téléchargement direct. */
-async function lienWetransfer(url) {
+export async function lienWetransfer(url) {
   let full = url;
   if (/we\.tl$/i.test(new URL(url).hostname)) full = (await fetch(url, { headers: UA, redirect: "follow" })).url;
   const parts = new URL(full).pathname.split("/").filter(Boolean); // downloads/<transfert>/[<destinataire>/]<hash>
@@ -1803,8 +1803,8 @@ async function lienWetransfer(url) {
   return j.direct_link;
 }
 
-/** Lien SwissTransfer → lien direct de la plus grosse vidéo du transfert. */
-async function lienSwisstransfer(url) {
+/** Lien SwissTransfer → les fichiers du transfert, avec leur lien direct. */
+export async function fichiersSwisstransfer(url) {
   const linkId = /\/d\/([0-9a-f-]{20,})/i.exec(url)?.[1];
   if (!linkId) throw new Error("lien SwissTransfer illisible");
   const res = await fetch(`https://www.swisstransfer.com/api/links/${linkId}`, { headers: { ...UA, accept: "application/json" } });
@@ -1812,11 +1812,18 @@ async function lienSwisstransfer(url) {
   const data = j.data ?? j;
   const files = data?.container?.files ?? data?.files ?? [];
   if (!files.length) throw new Error(`SwissTransfer ne donne pas les fichiers (${res.status} : lien expiré ou protégé par mot de passe ?)`);
-  const size = (f) => Number(f.fileSizeInBytes ?? f.receivedSizeInBytes ?? f.size ?? 0);
-  const videos = files.filter((f) => VIDEO_EXT.test(String(f.fileName ?? f.name ?? "")) || /^video\//.test(String(f.mimeType ?? "")));
-  const f = (videos.length ? videos : files).sort((a, b) => size(b) - size(a))[0];
   const host = data.downloadHost ?? "dl.swisstransfer.com";
-  return `https://${host}/api/download/${linkId}/${f.UUID ?? f.uuid}`;
+  return files.map((f) => ({
+    url: `https://${host}/api/download/${linkId}/${f.UUID ?? f.uuid}`,
+    taille: Number(f.fileSizeInBytes ?? f.receivedSizeInBytes ?? f.size ?? 0),
+    video: VIDEO_EXT.test(String(f.fileName ?? f.name ?? "")) || /^video\//.test(String(f.mimeType ?? "")),
+  }));
+}
+
+/** Lien SwissTransfer → lien direct de la plus grosse vidéo du transfert. */
+async function lienSwisstransfer(url) {
+  const files = await fichiersSwisstransfer(url), videos = files.filter((f) => f.video);
+  return (videos.length ? videos : files).sort((a, b) => b.taille - a.taille)[0].url;
 }
 
 /** Télécharge un fichier en flux (gros fichiers sans tout garder en mémoire). Renvoie le chemin. */
@@ -1864,7 +1871,7 @@ export async function telechargerVideo(lien, dir, model) {
       mkdirSync(out, { recursive: true });
       await promisify(execFile)("unzip", ["-o", "-q", src, "-d", out]);
       const v = plusGrosseVideo(out);
-      if (!v) return `le transfert ne contient pas de vidéo (fichiers dans ${out})`;
+      if (!v) return `le transfert ne contient pas de vidéo, mais des fichiers dans ${out} : des photos ou des documents, lis les`;
       src = v;
     }
     return await decouperVideo(src, dir, model);
@@ -2012,7 +2019,7 @@ export async function documentDepuisJson(chemin, name) {
 const PIECE_MAX = 50 * 1024 * 1024; // limite d'envoi des bots Telegram
 // Ce qu'une marque envoie : script, brief, contrat, présentation, tableau, image, vidéo, archive.
 // Pas de .txt ni de .html : dans etat/envoi, ils deviendraient un message ou seraient convertis.
-const PIECE_EXT = /\.(pdf|docx?|odt|rtf|pages|key|pptx?|xlsx?|csv|png|jpe?g|heic|webp|gif|mp4|mov|zip)$/i;
+const PIECE_EXT = /\.(pdf|docx?|odt|odp|ods|rtf|pages|key|numbers|pptx?|xlsx?|csv|png|jpe?g|heic|heif|tiff?|avif|webp|gif|psd|ai|eps|mp4|mov|m4v|webm|mp3|m4a|wav|eml|ics|zip)$/i;
 
 /** Nom du fichier déposé dans etat/envoi : « 04-Script Vaillant.pdf » (l'ordre, puis le nom d'origine nettoyé). */
 export function nomPieceJointe(nom, ordre = "05") {
@@ -2044,8 +2051,8 @@ export function fichierPourMarc(here, chemin) {
 /** Vérifie une pièce jointe décrite par `spark attachment --json` : la raison du refus, ou null si elle peut partir. */
 export function refusPiece(info) {
   if (!info?.path || !info?.name) return "pièce jointe introuvable dans Spark";
-  if (!PIECE_EXT.test(info.name)) return `type de fichier non pris en charge (${info.name}) : Marc doit la transférer lui même`;
-  if (Number(info.size) > PIECE_MAX) return `${info.name} dépasse 50 Mo, la limite de Telegram : Marc doit la transférer lui même`;
+  if (!PIECE_EXT.test(info.name)) return `type de fichier non pris en charge (${info.name}) : lis le et donne son contenu à Marc, ou piece-mail avec --marc, qui l'envoie en zip`;
+  if (Number(info.size) > PIECE_MAX) return `${info.name} dépasse 50 Mo, la limite de Telegram : node telegram.mjs lien <etat/…> te donne un lien à lui envoyer`;
   return null;
 }
 
@@ -2473,7 +2480,7 @@ function lireSujets(here) {
 const PONT = "https://zizvggziggswhrbuyhuo.supabase.co/functions/v1/alfred-pont";
 
 /** Appelle alfred-pont avec le secret de config.env (ALFRED_PONT_SECRET). null sans secret ou en cas d'échec. */
-async function pont(env, body, { attente = 20_000, erreurs = false } = {}) {
+export async function pont(env, body, { attente = 20_000, erreurs = false } = {}) {
   // Le secret du pont, ou l'empreinte du jeton du bot (déjà dans config.env) : rien à poser à la main.
   const secret = env.ALFRED_PONT_SECRET || (env.ALFRED_BOT_TOKEN ? `tg:${createHash("sha256").update(env.ALFRED_BOT_TOKEN).digest("hex")}` : "");
   if (!secret) return erreurs ? { error: "pas de secret du pont dans config.env" } : null;
@@ -2971,24 +2978,11 @@ async function main() {
   }
 
   // Une pièce jointe d'un mail des boîtes reliées à l'app (partnerships, talent, boîte d'un créateur),
-  // copiée dans etat/pieces pour qu'Alfred la lise quand Marc le demande (24 novembre 2026) :
-  //   node telegram.mjs piece-mail <boîte> <id du fil> "<nom du fichier, comme lire_mail l'écrit>"
+  // copiée dans etat/pieces pour qu'Alfred la lise quand Marc le demande (24 novembre 2026), et tout ce
+  // qu'un mail contient d'autre : photos du texte, liens de transfert (31 décembre 2026, pieces.mjs).
   if (mode === "piece-mail") {
-    const [boite, fil, ...reste] = process.argv.slice(3);
-    const nom = reste.join(" ").trim();
-    if (!boite || !fil || !nom) return console.log('Usage : node telegram.mjs piece-mail <boîte> <id du fil> "<nom du fichier>" (boîte, fil et noms des pièces : rechercher_mails puis lire_mail).');
-    const r = await pont(env, { action: "piece_mail", boite, fil, nom }, { attente: 90_000, erreurs: true });
-    if (!r?.contenu) return console.log(`Pièce jointe pas récupérée : ${r?.error ?? "réponse vide"}. N'abandonne pas : reprends un des noms donnés ici, ou relis le fil avec lire_mail (bonne boîte, bon fil) ; puis Spark (node spark.mjs search … --filter "has:attachment", thread, attachment). Marc n'est dérangé qu'après ces essais.`);
-    const dir = join(here, "etat", "pieces");
-    mkdirSync(dir, { recursive: true });
-    const dest = join(dir, nomPieceMail(r.nom));
-    writeFileSync(dest, Buffer.from(r.contenu, "base64"));
-    const rel = dest.replace(join(here, ""), "");
-    const quoi = /^video\//.test(r.type) || VIDEO_EXT.test(r.nom)
-      ? `C'est une vidéo : node telegram.mjs preparer "${rel}" te donne ses images et sa transcription.`
-      : /pdf|image\//.test(r.type) ? "Lis la avec Read (un PDF de plus de 10 pages : par tranches de 20 avec pages)." : "Lis la avec Read ; un document Word ou Excel illisible : demande le PDF.";
-    console.log(`Pièce jointe prête : ${rel} (${Math.ceil(statSync(dest).size / 1024)} Ko). ${quoi} Marc veut la voir : node telegram.mjs joindre "${rel}" 02 (elle part avec ton message).`);
-    return;
+    const { pieceMail } = await import("./pieces.mjs");
+    return console.log(await pieceMail(here, process.argv.slice(3)));
   }
 
   // Une capture de stats déposée par un créateur dans son espace (captures_stats donne l'id) :

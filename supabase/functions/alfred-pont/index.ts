@@ -21,12 +21,19 @@
 //   { action: "deposer", nom, contenu }   → un fichier de l'iMac (PDF d'un contrat, pièce reçue sur
 //       Telegram) rangé dans le stockage « documents » sous alfred/, pour le joindre à un mail
 //       (creer_brouillon_mail, pieces_jointes : { document }) ; 10 Mo au plus
+//   { action: "piece_mail", boite, fil, liste: true } → tout ce qu'on peut sortir du fil : fichiers joints,
+//       photos collées dans le texte, liens de transfert, images en ligne (31 décembre 2026) ;
+//       avec message et piece (donnés par la liste) : le fichier, { data } comme Gmail l'envoie
 //   { action: "piece_mail", boite, fil, nom } → une pièce jointe d'un mail des boîtes reliées à l'app
 //       (partnerships, talent, boîte d'un créateur) : { nom, type, contenu } en base64, 25 Mo au plus,
 //       pour qu'Alfred la lise sur l'iMac (PDF, vidéo, image) quand Marc le lui demande
 //   { action: "capture", id }              → une capture de stats déposée par un créateur dans son
 //       espace (documents, type stats) : { nom, type, contenu, createur } en base64, pour qu'Alfred
 //       la lise (captures_stats, _shared/capturesStats.ts) ; aucun autre document ne sort par là
+//   { action: "fichier", id }              → un fichier de l'agence (demande de Marc, 31 décembre 2026) : l'id
+//       que rend l'outil `fichiers` (copie Drive), ou celui d'une fiche de la page Documents (un
+//       fichier du jour) : { nom, type, contenu } en base64, 25 Mo au plus. PDF, image, Word, Excel ou
+//       PowerPoint seulement. Lecture seule ; Alfred pouvait déjà en lire le texte par le connecteur
 //   { action: "lien_depot", nom, taille }  → une adresse d'envoi signée (stockage « documents »,
 //       25 Mo au plus) : l'iMac y envoie le fichier lui même, sans passer par cette fonction
 //   { action: "lien_partage", path, nom }  → un lien de téléchargement valable 30 jours, à mettre
@@ -63,9 +70,11 @@ import { capturesDuKit, createurNomme, nouvellesCaptures, CLE_WHATSAPP_ATTENTE, 
 import { ACTION_VISIO, aRedemander, visiosSansSuite } from "../_shared/apresVisio.ts";
 import { ACTION_DATE, datesACaler, datesDuJournal, datesReperees } from "../_shared/dateProposee.ts";
 import { capturable } from "../_shared/capturesStats.ts";
+import { DriveFail } from "../_shared/drive.ts";
+import { fichierAgence } from "./fichier.ts";
 import { creerLien } from "../_shared/lienCourtDb.ts";
 import { ligneJournal } from "../_shared/mcpJournal.ts";
-import { attachmentFromThread } from "../ttp-mcp/gmail.ts";
+import { attachmentFromThread, fichiersDuFil, ouvrirPiece } from "../ttp-mcp/gmail.ts";
 import { enBase64, nomPropre, tailleBase64, typeAccepte, typeDuNom } from "../_shared/piecesJointes.ts";
 import { couper, texteSur } from "../_shared/texteSur.ts";
 import { BUCKET_PAGES } from "../_shared/pageVente.ts";
@@ -130,8 +139,15 @@ Deno.serve(async (req: Request) => {
     const boite = String(body.boite ?? "").trim().toLowerCase();
     const fil = String(body.fil ?? "").trim();
     const nom = String(body.nom ?? "").trim().slice(0, 200);
-    if (!boite || !/^[A-Za-z0-9_-]{6,64}$/.test(fil) || !nom) return json({ error: "boite, fil et nom attendus" }, 400);
+    const message = String(body.message ?? "").trim(), piece = String(body.piece ?? "").trim();
+    const ouvrir = /^[A-Za-z0-9_-]{6,64}$/.test(message) && /^[A-Za-z0-9_-]{6,2000}$/.test(piece);
+    if (!boite || !/^[A-Za-z0-9_-]{6,64}$/.test(fil) || !(nom || ouvrir || body.liste === true)) return json({ error: "boite, fil et nom attendus" }, 400);
     try {
+      if (body.liste === true) return json({ ok: true, ...(await fichiersDuFil(getServiceClient(), boite, fil)) });
+      if (ouvrir) {
+        const r = await ouvrirPiece(getServiceClient(), boite, message, piece);
+        return r.ok ? new Response(r.body, { headers: { "Content-Type": "application/json" } }) : json({ error: `Gmail n'a pas rendu ce fichier (${r.status}), relance la même commande` }, 400);
+      }
       const p = await attachmentFromThread(getServiceClient(), boite, fil, nom);
       if (tailleBase64(p.base64) > 25 * 1024 * 1024) return json({ error: `${p.nom} dépasse 25 Mo` }, 400);
       return json({ ok: true, nom: p.nom, type: p.type, contenu: p.base64 });
@@ -151,6 +167,18 @@ Deno.serve(async (req: Request) => {
     if (error || !f) return json({ error: "fichier introuvable dans le stockage" }, 404);
     if (f.size > 15 * 1024 * 1024) return json({ error: "capture de plus de 15 Mo" }, 400);
     return json({ ok: true, nom: String(d.path).split("/").pop(), type: f.type, createur: d.creator, contenu: enBase64(await f.arrayBuffer()) });
+  }
+
+  // Un fichier de l'agence, à lire ou à retravailler sur l'iMac (31 décembre 2026).
+  if (body.action === "fichier") {
+    const id = String(body.id ?? "").trim();
+    if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(id)) return json({ error: "id attendu : celui que rend fichiers, ou celui d'une fiche Documents" }, 400);
+    try {
+      const f = await fichierAgence(getServiceClient(), id);
+      return "erreur" in f ? json({ error: f.erreur }, 404) : json({ ok: true, nom: f.nom, type: f.type, contenu: enBase64(f.octets) });
+    } catch (e) {
+      return json({ error: e instanceof DriveFail && e.code === "autorisation_manquante" ? "Drive n'est pas autorisé : reconnecter Google dans Planning" : "le fichier n'a pas pu être lu, réessaie dans un instant" }, 502);
+    }
   }
 
   // Une photo téléversée sur l'app, sur demande de Marc (demande du 24 novembre 2026).
