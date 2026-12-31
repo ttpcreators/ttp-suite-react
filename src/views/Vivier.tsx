@@ -1120,9 +1120,9 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                           {athletes && (r.club?.trim() || r.level?.trim()) && (
                             <span className="min-w-0 truncate">{(r.handle || r.email ? "· " : "") + [r.club?.trim(), r.level?.trim()].filter(Boolean).join(" · ")}</span>
                           )}
-                          {/* Petit écran : le statut passe sous le nom */}
-                          <span className={cn("inline-flex shrink-0 items-center gap-1 @xl:hidden", tone === "wait" ? cn("font-medium", TONE_TEXT.wait) : "text-muted-foreground")}>
-                            <span className={cn("ml-0.5 h-1.5 w-1.5 rounded-full", TONE_DOT[tone])} />
+                          {/* Petit écran : le statut a toujours sa ligne, sinon il suivait le @ ou non selon sa longueur */}
+                          <span className={cn("flex w-full shrink-0 items-center gap-1.5 @xl:hidden", tone === "wait" ? cn("font-medium", TONE_TEXT.wait) : "text-muted-foreground")}>
+                            <span className={cn("h-1.5 w-1.5 rounded-full", TONE_DOT[tone])} />
                             {statusMeta(st).label}
                           </span>
                         </div>
