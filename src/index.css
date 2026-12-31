@@ -35,13 +35,13 @@
 /* ── Communs aux trois thèmes ─────────────────────────────────────────────── */
 :root {
   /* Accent : bleu (refonte, choix de Marc du 22 déc. 2026 : plus de bordeaux sur les boutons). */
-  --bleu: #2563eb;
+  --bleu: #0060ff; /* électrique (Marc, 31 déc. 2026 : « un peu plus néon »), 5,1:1 sous un texte blanc */
   --accent: var(--bleu);
   --accent-texte: var(--accent);
   /* Jauge de l'objectif : de l'ombre à la lumière (couleurPrincipale.ts la recalcule pour une autre couleur). */
-  --jauge-1: #351f9a;
+  --jauge-1: #3a14c8;
   --jauge-2: var(--bleu);
-  --jauge-3: #1bc4f3;
+  --jauge-3: #00d0ff;
   --on-accent: #ffffff;
   --tuile-noire: #18181b; /* la seule tuile noire de l'accueil */
   --on-badge: #ffffff; /* texte posé sur une pastille de nombre (--badge) */
@@ -117,18 +117,18 @@
   --shadow-float: 0 10px 40px rgba(16, 24, 40, 0.1);
   --segment: #ffffff; /* onglet choisi d'un contrôle segmenté */
   --nav: #ffffff; /* menu de gauche : blanc, trait à droite */
-  --badge: #2563eb; /* pastille de notification : bleu */
+  --badge: #0060ff; /* pastille de notification : bleu */
   --brand: #49060e; /* bordeaux du logo TTP (fond derrière le monogramme) */
   --brand-doux: #d9b3b8; /* texte secondaire posé sur ce bordeaux */
 
   /* Séries de graphiques (palette Apple) et couleurs des réseaux. */
-  --chart-1: #0a84ff;
-  --chart-2: #30b0c7;
-  --chart-3: #34c759;
-  --chart-4: #ff9f0a;
-  --chart-5: #af52de;
+  --chart-1: #0a6cff;
+  --chart-2: #00b8dc;
+  --chart-3: #00c853;
+  --chart-4: #ff8a00;
+  --chart-5: #a63dff;
   --chart-6: #8e8e93;
-  --chart-7: #ff375f;
+  --chart-7: #ff2560;
   --brand-instagram: #e1306c;
   --brand-tiktok: #0ea5e9;
   --brand-youtube: #ef4444;
@@ -138,42 +138,43 @@
   /* Statuts : UN sens par couleur, partout. Direction « sobre » (choix de Marc) :
      aucun fond pastel, les fonds de statut prennent le gris neutre des champs et
      seul le texte (ou l'icône) porte la couleur du statut. */
-  --st-ok-bg: #dcfce7; /* payé, signé, à jour : vert vif (Marc, 22/12 : « pas fade ») */
-  --st-ok: #16a34a;
+  --st-ok-bg: #d2fbe0; /* payé, signé, à jour : vert vif (Marc, 22/12 : « pas fade ») */
+  --st-ok: #00a043;
   --st-progress-bg: var(--field); /* en cours, envoyé */
-  --st-progress: #0a5fc2;
+  --st-progress: #0060ff;
   --st-info-bg: var(--field); /* brief, idée, agent */
-  --st-info: #0b6f7a;
+  --st-info: #007ea3;
   --st-wait-bg: var(--field); /* à relancer, en attente */
   --st-wait: #6b6b70; /* Marc, 22/12 : gris, le rouge reste au seul retard */
-  --st-late-bg: #fee4e2; /* retard (argent, échéance) : rouge */
-  --st-late: #d92d20;
+  --st-late-bg: #ffe0e4; /* retard (argent, échéance) : rouge */
+  --st-late: #e8112d;
   --st-closed-bg: var(--field); /* clôturé, écarté */
   --st-closed: #55555a;
 
-  /* Petites pastilles de statut, pleines, texte blanc (Marc, 30/12 : le vert vif des chiffres, et un
-     orange et un rouge du même ton). Le vert est celui de --st-ok ; les trois ont la même force. */
+  /* Petites pastilles de statut, pleines, texte blanc : un vert, un orange et un rouge de même force, presque
+     néon (Marc, 31 déc. 2026 : « ça fait un peu fade »). Sur un écran large gamme (tous les iPhone), elles sont
+     encore plus vives : voir @media (color-gamut: p3) plus bas. */
   /* Couleurs vives d'iOS (src/lib/teintes.ts) : tuiles d'icônes et initiales. */
-  --vif-bleu: #007aff;
-  --vif-vert: #2fc254;
-  --vif-orange: #ff9500;
-  --vif-rouge: #ff3b30;
-  --vif-violet: #af52de;
-  --vif-rose: #ff2d55;
-  --vif-indigo: #5856d6;
-  --vif-cyan: #22b0cf;
+  --vif-bleu: #0a6cff;
+  --vif-vert: #00c853;
+  --vif-orange: #ff7a00;
+  --vif-rouge: #ff2436;
+  --vif-violet: #a63dff;
+  --vif-rose: #ff1f6b;
+  --vif-indigo: #5b43ff;
+  --vif-cyan: #00b4dc;
   --vif-gris: #8e8e93;
-  --pill-ok: #16a34a;
-  --pill-progress: #0a66d0;
-  --pill-info: #0a8fb0;
-  --pill-wait: #ea6a00;
-  --pill-late: #f03b2e;
+  --pill-ok: #00a843;
+  --pill-progress: #0060ff;
+  --pill-info: #009fdb;
+  --pill-wait: #ff6400;
+  --pill-late: #ff1f3d;
   --pill-closed: #6b6b70;
 
   --on-status: #ffffff; /* texte posé sur un aplat de statut */
 
   /* Anciens noms, branchés sur les statuts. */
-  --signal: #22c55e; /* vert des remplissages (barres, courbes), vif */
+  --signal: #00c853; /* vert des remplissages (barres, courbes), vif */
   --signaltext: var(--st-ok);
   --signalsoft: var(--st-ok-bg);
   --onsignal: #ffffff;
@@ -222,32 +223,32 @@
      traits et aux anneaux (ring-1, anneau de focus) dans une même liste d'ombres, et « none » au
      milieu d'une liste annule toute la déclaration, le trait avec. */
   --shadow-card: 0 0 #0000;
-  --signalsoft-mint: rgba(43, 209, 126, 0.15);
+  --signalsoft-mint: rgba(20, 230, 125, 0.16);
   --segment: #636366;
   --tuile-noire: #2c2c30;
   --nav: #0a0a0b;
   --badge: #3b82f6;
   --chart-2: #40c8e0;
-  --chart-3: #30d158;
+  --chart-3: #14e67d;
   --chart-5: #bf5af2;
   --chart-6: #98989d;
 
-  --st-ok-bg: rgba(43, 209, 126, 0.15);
-  --st-ok: #2bd17e;
+  --st-ok-bg: rgba(20, 230, 125, 0.16);
+  --st-ok: #14e67d;
   --st-progress-bg: rgba(77, 148, 255, 0.15);
   --st-progress: #4d94ff;
   --st-info-bg: var(--field);
   --st-info: #64d2ff;
   --st-wait-bg: var(--field);
   --st-wait: #a1a1aa;
-  --st-late-bg: rgba(255, 75, 75, 0.15);
-  --st-late: #ff4b4b;
+  --st-late-bg: rgba(255, 64, 88, 0.16);
+  --st-late: #ff4058;
   --st-closed-bg: var(--field);
   --st-closed: #aeaeb2;
 
 
   --on-status: #000000;
-  --signal: #2bd17e;
+  --signal: #14e67d;
   --onsignal: #000000;
   --indigo: #e5e5ea;
 }
@@ -265,10 +266,8 @@
 }
 .app-iphone:not(.dark) {
   --field: var(--piste);
-  --bleu: #0071e3; /* bleu d'Apple, lisible avec un texte blanc */
-  --accent: var(--bleu);
-  --badge: #0071e3;
-  --stage-brief: #0071e3;
+  --badge: var(--bleu);
+  --stage-brief: var(--bleu);
   --shadow-card: 0 0 #0000; /* cartes blanches à plat sur le gris, comme Réglages */
 }
 .app-iphone[data-theme="noir"] {
@@ -277,6 +276,24 @@
   --badge: #0a84ff;
   --stage-brief: #0a84ff;
   --piste: rgba(118, 118, 128, 0.24);
+}
+
+/* Écran large gamme (tous les iPhone, les Mac récents) : les mêmes couleurs, au-delà de ce qu'un écran ordinaire
+   sait montrer. Jamais le bleu : la barre native et la jauge ont besoin de sa valeur en #rrggbb. */
+@media (color-gamut: p3) {
+  :root {
+    --pill-ok: color(display-p3 0 0.68 0.27);
+    --pill-info: color(display-p3 0 0.62 0.88);
+    --pill-wait: color(display-p3 1 0.4 0);
+    --pill-late: color(display-p3 1 0.13 0.22);
+    --signal: color(display-p3 0 0.82 0.34);
+    --vif-vert: color(display-p3 0 0.8 0.32);
+    --vif-orange: color(display-p3 1 0.48 0);
+    --vif-rouge: color(display-p3 1 0.13 0.2);
+    --vif-violet: color(display-p3 0.64 0.22 1);
+    --vif-rose: color(display-p3 1 0.12 0.42);
+    --vif-cyan: color(display-p3 0 0.72 0.9);
+  }
 }
 /* ── Champs de saisie : on voit toujours où écrire (demande de Marc, 29 déc. 2026) ──
    Partout, agence et créateur, app iPhone et webapp : un fond gris dans une carte blanche, et un
@@ -368,6 +385,9 @@ html:not([data-theme="verre"]) :is(.bg-surface, .bg-card) .border:is(.border-bor
 /* Listes : une seule carte, un filet entre deux lignes. Rien ne change dans une fenêtre, une fiche
    de détail (`dl`) ou une carte qui a déjà sa marge (`p-4`…) : le fond y est déjà une carte.
    Le filet part du texte : `iphone:[--retrait:52px]` quand la ligne commence par une icône. */
+/* Une longue liste (`ListeLongue`) tient sa place elle-même : le navigateur ne doit pas « rattraper » la position quand
+   des lignes arrivent au-dessus. Chrome partait tout en bas de la liste. */
+[data-longue] { overflow-anchor: none; }
 .app-iphone :is(.divide-y, .lignes):not(dl, tbody, .bg-panel, .bg-field, [role="dialog"] *, [data-plat] *, :is(.bg-surface, .bg-card):is(.p-3, .p-3\.5, .p-4, .p-5, .p-6) *) {
   display: flex;
   flex-direction: column;
@@ -394,11 +414,23 @@ html:not([data-theme="verre"]) :is(.bg-surface, .bg-card) .border:is(.border-bor
     border-top-right-radius: var(--tuile);
   }
   & > :nth-last-child(1 of :not(.hidden)),
-  & > :has(+ [data-titre]) {
+  & > [data-fin] {
     border-bottom-left-radius: var(--tuile);
     border-bottom-right-radius: var(--tuile);
   }
-  & > :not(:nth-child(1 of :not(.hidden)), [data-titre], [data-titre] + *)::after {
+  /* Une longue liste range ses lignes par paquets (`ListeLongue`) : le fond et les coins sont ceux du paquet. */
+  & > [data-paquet] {
+    gap: 0;
+  }
+  & > [data-paquet] > * {
+    position: relative;
+    overflow: hidden;
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+  }
+  & > [data-paquet] > * + *::after,
+  & > :not(:nth-child(1 of :not(.hidden)), [data-titre], [data-titre] + *, [data-vide])::after {
     content: "";
     position: absolute;
     z-index: 1;
@@ -456,6 +488,13 @@ html:not([data-theme="verre"]) :is(.bg-surface, .bg-card) .border:is(.border-bor
 /* Un titre de section : 28 px au-dessus, puis sa carte. */
 .app-iphone section:not(.bg-surface, .bg-card, [role="dialog"] *) > :is(h2, h3, div:has(> :is(h2, h3))):first-child {
   padding: 1.125rem 0 0.6875rem;
+}
+/* Sa carte commence toujours à la même distance, quel que soit l'espace que la page met entre ses blocs. */
+.app-iphone section:not(.bg-surface, .bg-card, [role="dialog"] *) > :is(h2, h3, div:has(> :is(h2, h3))):first-child {
+  margin-bottom: 0;
+}
+.app-iphone section:is(.flex-col, .grid):is(.gap-2, .gap-2\.5, .gap-3, .gap-4, .gap-5):has(> :is(.bg-surface, .bg-card):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-2xl)):not(.bg-surface, .bg-card, [role="dialog"] *) > :is(h2, h3, div:has(> :is(h2, h3))):first-child {
+  margin-bottom: calc(-1 * var(--joint));
 }
 .app-iphone section > :is(h2, h3, div).px-1:first-child {
   padding-inline: 0;
@@ -935,7 +974,7 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
 .app-iphone .page-head:not(.gap-y-0) {
   row-gap: 1.25rem;
 }
-.app-iphone .barre-titre[data-seul] ~ * .page-head > :has(> .surtitre) {
+.app-iphone .barre-titre[data-seul] ~ * .page-head > .avec-surtitre {
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
@@ -1048,7 +1087,7 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
   padding-block: 0.5rem;
 }
 /* Mail ouvert : il n'y a plus de grand titre, la page repasse sous la barre. */
-.app-iphone .barre-titre[data-seul]:has(~ [data-mail-open], ~ * [data-mail-open]) {
+.app-iphone[data-mail-ouvert] .barre-titre[data-seul]:not([data-copie] *), [data-copie][data-mail-ouvert] .barre-titre[data-seul] {
   margin-bottom: 0;
 }
 
@@ -1412,7 +1451,7 @@ html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
    toujours en entier. Vaut pour tout nouveau chiffre : lui donner « tabular-nums » suffit. */
 .app-iphone .tuile-verre .tabular-nums, .app-iphone .montant { will-change: transform; }
 /* Le vert de « Objectif dépassé », un peu plus foncé : sur le verre clair, il se lisait mal. */
-:root:not([data-theme="noir"], [data-theme="verre"]) .tuile-verre .text-ok { color: #137a39; }
+:root:not([data-theme="noir"], [data-theme="verre"]) .tuile-verre .text-ok { color: #00843a; }
 [data-theme="noir"] .tuile-verre { --muted-foreground: #b9bdc3; background-color: rgba(255, 255, 255, 0.07); box-shadow: none; }
 [data-theme="noir"] .tuile-verre::before { opacity: 0.075; }
 [data-theme="noir"] .tuile-verre::after {
@@ -1452,8 +1491,11 @@ html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), inset 0 2px 1px rgba(255, 255, 255, 0.9);
 }
 .vitre { background: var(--vitre); box-shadow: var(--vitre-bord); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); }
+/* Téléphone : ce qu'il y a derrière (un gris uni, une photo déjà floue) ne change pas sous un flou, mais l'iPhone
+   le recalculait à chaque image du défilement, tuile par tuile. */
+.app-iphone .vitre, .ios-ui .vitre { -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* Un carré d'action en verre : le mot en couleur sur le verre clair, en blanc sur un verre sombre, où le bleu se lit mal. */
-.carre-verre { color: var(--primary); }
+.carre-verre { color: var(--accent-texte); }
 :is([data-theme="noir"], [data-theme="verre"]) .carre-verre { color: var(--foreground); }
 :is([data-theme="noir"], [data-theme="verre"]) .verre-liquide {
   --voile: linear-gradient(180deg, rgba(12, 15, 18, 0.5), rgba(12, 15, 18, 0.62));
@@ -1532,7 +1574,7 @@ html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
   /* Une ligne de liste se grise sous le doigt au lieu de pâlir, et une tuile s'enfonce un peu : ce sont
      les deux réponses des listes et des widgets d'Apple. */
   .app-iphone.ios-ui :is(.lignes, .divide-y) :is(button, a, [role="button"]):is(.w-full, .min-h-16, .flex-1.text-left):not(.bg-primary)[data-appui],
-  .app-iphone.ios-ui :is(.lignes, .divide-y) > :is(button, a, [role="button"])[data-appui] {
+  .app-iphone.ios-ui :is(.lignes, .divide-y, [data-paquet]) > :is(button, a, [role="button"])[data-appui] {
     opacity: 1;
     background-color: color-mix(in srgb, var(--surface) 90%, var(--foreground));
     transition-duration: 0s;
@@ -1627,11 +1669,11 @@ textarea[rows="1"]::placeholder {
 }
 /* Bandeau « Hors connexion » affiché (offline-banner.tsx) : les messages se posent au-dessus. */
 @media (max-width: 767px) {
-  body:has(.bandeau-reseau) .ios-toasts {
+  html[data-bandeau-reseau] .ios-toasts {
     bottom: calc(9.75rem + env(safe-area-inset-bottom));
   }
 }
-.ios-ui:has([data-mail-open]) .ios-toasts {
+.ios-ui[data-mail-ouvert] .ios-toasts {
   top: calc(env(safe-area-inset-top) + 7.5rem);
   bottom: auto;
 }
@@ -1795,21 +1837,25 @@ textarea[rows="1"]::placeholder {
 .t-indigo { --teinte: var(--vif-indigo); }
 .t-cyan { --teinte: var(--vif-cyan); }
 .t-gris { --teinte: var(--vif-gris); }
-.initiales-vives.initiales-vives { background: color-mix(in srgb, var(--teinte) 16%, #fff); color: color-mix(in srgb, var(--teinte) 74%, #000); font-weight: 600; }
-.dark .initiales-vives.initiales-vives { background: color-mix(in srgb, var(--teinte) 30%, #1c1c1e); color: color-mix(in srgb, var(--teinte) 45%, #fff); }
+.initiales-vives.initiales-vives { background: color-mix(in srgb, var(--teinte) 20%, #fff); color: color-mix(in srgb, var(--teinte) 82%, #000); font-weight: 600; }
+.dark .initiales-vives.initiales-vives { background: color-mix(in srgb, var(--teinte) 42%, #1c1c1e); color: color-mix(in srgb, var(--teinte) 34%, #fff); }
 .rdv-vif { background: color-mix(in srgb, var(--teinte) 15%, var(--surface)) !important; border-color: transparent !important; box-shadow: none !important; }
 .dark .rdv-vif { background: color-mix(in srgb, var(--teinte) 28%, var(--surface)) !important; }
 /* ── Passage d'une page à l'autre (src/lib/glisser.ts) : la nouvelle page et la copie de l'ancienne, l'une sur
    l'autre dans le cadre de l'app, avec un voile léger entre les deux. */
 .ios-ui .shell-panel { position: relative; }
 .shell-panel > [data-glisse] { position: relative; z-index: 2; will-change: transform; }
-.shell-panel > [data-glisse], .shell-panel > [data-copie] { overflow-anchor: none; }
-.shell-panel > [data-copie] { position: absolute; inset: 0; will-change: transform; pointer-events: none; scrollbar-width: none; }
-.shell-panel > [data-copie] * { animation: none !important; transition: none !important; }
-.shell-panel > [data-voile] { position: absolute; inset: 0; z-index: 1; background: rgb(0 0 0 / 0.08); pointer-events: none; will-change: opacity; }
+.shell-panel > [data-plateau] { display: contents; }
+.shell-panel > [data-glisse], [data-plateau] > [data-copie] { overflow-anchor: none; }
+[data-plateau] > * { position: absolute; inset: 0; will-change: transform; pointer-events: none; }
+[data-plateau] > [data-copie] { scrollbar-width: none; }
+[data-copie] * { animation: none !important; transition: none !important; }
+[data-plateau] > [data-voile] { background: rgb(0 0 0 / 0.08); will-change: opacity; }
+/* L'ombre de la page du dessus : une bande étroite devant elle, plus légère à dessiner que l'ombre d'un écran entier. */
+[data-plateau] > [data-ombre] { inset: 0 auto 0 -22px; width: 22px; background: linear-gradient(to left, rgb(0 0 0 / 0.09), rgb(0 0 0 / 0.03) 45%, transparent); }
+[data-theme="verre"] [data-ombre] { display: none; }
 /* Le flou de la barre du titre ne suit pas un mouvement : elle devient pleine le temps de passer. */
-.app-iphone:not([data-theme="verre"]) .shell-panel > :is([data-glisse], [data-copie]) :is(.ios-bar.ios-bar:not(.barre-titre), .barre-titre::before) { background: var(--background); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.shell-panel:has(> [data-copie][style*="z-index: 3"]) > [data-voile] { z-index: 2; }
+.app-iphone:not([data-theme="verre"]) .shell-panel :is([data-glisse].overflow-y-auto, [data-copie]) :is(.ios-bar.ios-bar:not(.barre-titre), .barre-titre::before) { background: var(--background); -webkit-backdrop-filter: none; backdrop-filter: none; }
 @keyframes ios-sheet-up {
   from {
     transform: translateY(100%);
@@ -1984,7 +2030,7 @@ textarea[rows="1"]::placeholder {
 /* Téléphone et tablette : un mail ouvert occupe tout l'écran (façon app Mail),
    le titre de la page et ses onglets s'effacent le temps de la lecture. */
 @media (max-width: 1023.98px) {
-  .page-head:has(~ * [data-mail-open], ~ [data-mail-open]) {
+  html[data-mail-ouvert] .page-head:not([data-copie] *), [data-copie][data-mail-ouvert] .page-head {
     display: none;
   }
 }
@@ -2051,8 +2097,9 @@ textarea[rows="1"]::placeholder {
      ceux du Noir passeraient sous 4,5:1 pour un petit texte. Le bleu étant clair, le texte
      posé dessus (boutons) est sombre. */
   --bleu: #6aa3ff;
+  --sur-bleu: #0a1222;
   --accent: var(--bleu);
-  --on-accent: #0a1222;
+  --on-accent: var(--sur-bleu);
   --st-late: #ff7a70;
   --st-progress: #6aa3ff;
   --destructive: #ff7a70;
@@ -2219,13 +2266,18 @@ html[data-theme="verre"] {
   --glass-rim: rgba(255, 255, 255, 0.16);
   --muted-foreground: rgb(255 255 255 / 0.84);
   --faint: rgb(255 255 255 / 0.84);
-  --badge: #2468dc;
+  /* Un bleu franc, texte blanc dessus (Marc, 31/12/2026 : « un peu plus néon, ça fait fade »). Écrit sur la vitre, il
+     s'éclaircit (`--accent-texte`). */
+  --bleu: #0a6cff;
+  --accent-texte: color-mix(in oklab, var(--primary) 50%, white);
+  --sur-bleu: #ffffff;
+  --badge: var(--bleu);
   --card: rgba(22, 25, 27, 0.34);
   --surface: rgba(22, 25, 27, 0.34);
   --border: rgba(255, 255, 255, 0.14);
   /* Sur un verre plus clair, les couleurs de texte montent d'un ton. */
   --st-late: #ffaba3;
-  --st-ok: #6ff0ae;
+  --st-ok: #5cffab;
   --st-wait: rgb(255 255 255 / 0.8);
   --destructive: #ffaba3;
 }
@@ -2266,9 +2318,20 @@ html.app-iphone[data-theme="verre"] {
   backdrop-filter: none;
   box-shadow: none;
 }
+/* Une liste garde le bord de lumière des autres cartes : sur le bas sombre de la photo, elle ne se voyait plus. */
+.app-iphone.app-iphone[data-theme="verre"] .shell-panel :is(.divide-y, .lignes):not(dl, tbody, .bg-panel, .bg-field, [role="dialog"] *, [data-plat] *, :is(.bg-surface, .bg-card):is(.p-3, .p-3\.5, .p-4, .p-5, .p-6) *, :has(> [data-titre])) {
+  border-radius: var(--tuile);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 1px 0.5px rgba(255, 255, 255, 0.4);
+}
 /* Des cartes empilées en une seule liste : sans liseré, sinon un trait blanc vif séparait deux lignes. */
 .app-iphone.app-iphone[data-theme="verre"] .shell-panel :is(.lignes, .pile-groupee):not(.bg-surface, .bg-card) :is(.bg-surface, .bg-card)[class*="rounded-"]:is(:first-child, * + *) {
   box-shadow: none;
+}
+/* Une liste de plusieurs écrans : la même vitre, sans flou à recalculer à chaque image du défilement. */
+.app-iphone.app-iphone[data-theme="verre"] .shell-panel [data-longue]:is(.bg-surface, .bg-card):is([class*="rounded-"]) {
+  background-color: rgba(28, 33, 37, 0.72);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 /* Dans une feuille, déjà sombre : les cartes s'éclaircissent, sinon on ne les voit plus. */
 .app-iphone[data-theme="verre"] .ios-sheet-panel > * :is(.bg-surface, .bg-card):not(.bg-surface *, .bg-card *, .fixed, .sticky) {

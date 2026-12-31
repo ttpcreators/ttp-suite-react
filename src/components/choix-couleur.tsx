@@ -39,7 +39,7 @@ export function ChoixCouleur() {
   return (
     <div role="radiogroup" aria-label="Couleur principale" className="grid grid-cols-4 gap-x-2 gap-y-4 @md:grid-cols-8">
       <button type="button" role="radio" aria-checked={!choix} onClick={() => choisirCouleur("")} className={CASE}>
-        <Rond nom="Bleu" fond="var(--bleu)" sur={rendu === "verre" ? "#0a1222" : "#ffffff"} choisi={!choix} />
+        <Rond nom="Bleu" fond="var(--bleu)" sur="var(--sur-bleu, #ffffff)" choisi={!choix} />
       </button>
       {COULEURS.map((c) => {
         const t = teintes(c.id, rendu)!;
@@ -57,7 +57,7 @@ export function ChoixCouleur() {
         <input
           type="color"
           aria-label="Choisir une autre couleur"
-          value={perso ? choix : (teintes(choix, rendu)?.fond ?? "#0071e3")}
+          value={perso ? choix : (teintes(choix, rendu)?.fond ?? "#0060ff")}
           onChange={(e) => choisirCouleur(e.target.value)}
           className="absolute inset-0 h-full! w-full cursor-pointer opacity-0"
         />

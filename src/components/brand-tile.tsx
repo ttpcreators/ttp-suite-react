@@ -56,7 +56,7 @@ export function MasterList<T extends { id: string }>({ groups, selectedId, onPic
     <div className={estMiseEnPageIphone() ? "flex flex-col gap-6" : "flex flex-col gap-3 rounded-[24px] bg-surface p-3 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto"}>
       {groups.filter((g) => g.items.length).map((g) => (
         <section key={g.key}>
-          <h3 className="flex items-center justify-between px-2 pb-1 pt-1.5 text-[12px] font-semibold text-muted-foreground iphone:justify-start iphone:gap-1.5 iphone:px-0.5 iphone:pb-2 iphone:pt-0 iphone:text-[18px]! iphone:font-medium iphone:text-foreground">
+          <h3 className="flex items-center justify-between px-2 pb-1 pt-1.5 text-[12px] font-semibold text-muted-foreground iphone:justify-start iphone:gap-1.5 iphone:px-0.5 iphone:pb-2 iphone:pt-0 iphone:text-[20px]! iphone:font-medium iphone:text-foreground">
             {g.label} <span className="tabular-nums iphone:font-normal iphone:text-muted-foreground">{g.items.length}</span>
           </h3>
           <div className="lignes flex flex-col gap-0.5 iphone:gap-0 iphone:overflow-hidden iphone:rounded-[24px] iphone:bg-surface">

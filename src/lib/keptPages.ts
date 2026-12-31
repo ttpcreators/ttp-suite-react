@@ -6,7 +6,7 @@
 // des onglets du bas déjà visitées restent montées et cachées, plus la dernière page ouverte
 // depuis « Plus » (la « pile » de l'onglet Plus). Au plus PHONE_KEPT_MAX pages, les plus récentes
 // d'abord : la mémoire d'une appli web sur iPhone est limitée. Les pages cachées ne se mettent à
-// jour qu'en redevenant visibles (PageActiveContext, src/lib/useLive.ts).
+// jour qu'en redevenant visibles (PageActive, src/lib/useLive.ts).
 // Pur (ni React ni DOM) : testé par keptPages.test.ts, branché dans src/App.tsx.
 // ============================================================================
 

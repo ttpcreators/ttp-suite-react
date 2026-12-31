@@ -1,3 +1,4 @@
+import { direPlaceBoutons } from "@/lib/placeTitre";
 import { glisser } from "@/lib/glisser";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ChevronLeft, ChevronRight, type LucideIcon } from "@/components/icons";
@@ -173,12 +174,11 @@ export function IosNavBar({ scrollRef, title, left, right, className, actionSlot
   const droite = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = droite.current;
-    const page = scrollRef.current;
-    if (!el || !page || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => page.style.setProperty("--barre-droite", `${el.offsetWidth}px`));
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => direPlaceBoutons(el.offsetWidth));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [scrollRef]);
+  }, []);
   return (
     <div
       ref={barre}
@@ -312,7 +312,7 @@ export function IosSwitch({ checked, onChange, label }: { checked: boolean; onCh
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={cn("relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors duration-200", checked ? "bg-[#34c759]" : "bg-foreground/15")}
+      className={cn("relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors duration-200", checked ? "bg-signal" : "bg-foreground/15")}
     >
       <span
         className={cn(

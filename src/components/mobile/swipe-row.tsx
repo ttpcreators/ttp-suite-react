@@ -47,6 +47,8 @@ function Ligne({ actions, avant, children, className }: { actions: SwipeAction[]
   const largeur = useTransform(x, (v) => Math.max(W, -v));
   const largeurAvant = useTransform(x, (v) => Math.max(0, v));
   const [open, setOpen] = useState(false);
+  // Les boutons cachés ne se dessinent qu'au premier doigt posé : une liste de tâches en portait des centaines.
+  const [touchee, setTouchee] = useState(false);
   // Où en est le doigt : assez tiré pour ouvrir, ou pour tout faire d'un coup. Un tic à chaque passage.
   const [seuil, setSeuil] = useState<"rien" | "ouvre" | "grand" | "avant">("rien");
   const boite = useRef<HTMLDivElement>(null);
@@ -69,12 +71,12 @@ function Ligne({ actions, avant, children, className }: { actions: SwipeAction[]
   return (
     // Ligne ouverte : la tirer vers la droite la referme, sans déclencher le retour par le bord (useEdgeSwipeBack).
     <div ref={boite} data-glisse className={cn("relative overflow-hidden", className)} data-no-edge-back={open || undefined}>
-      {avant && (
+      {touchee && avant && (
         <motion.div aria-hidden style={{ width: largeurAvant, opacity: avantShown }} className={cn("absolute inset-y-0 left-0 flex items-center overflow-hidden pl-6 text-white transition-colors duration-150", seuil === "avant" ? TONE[avant.tone] : TONE.gray)}>
           <avant.icon className={cn("h-6 w-6 shrink-0 transition-transform duration-200", seuil === "avant" ? "scale-110" : "scale-90")} strokeWidth={2} />
         </motion.div>
       )}
-      <motion.div className="absolute inset-y-0 right-0 flex" style={{ width: largeur, opacity: actionsShown }} aria-hidden={!open}>
+      {touchee && <motion.div className="absolute inset-y-0 right-0 flex" style={{ width: largeur, opacity: actionsShown }} aria-hidden={!open}>
         {actions.map((a) => {
           const dernier = a === derniere;
           return (
@@ -97,10 +99,11 @@ function Ligne({ actions, avant, children, className }: { actions: SwipeAction[]
             </button>
           );
         })}
-      </motion.div>
+      </motion.div>}
       <motion.div
         {...appui}
         onPointerDown={(e) => {
+          setTouchee(true);
           appui.onPointerDown(e);
           // Doigt posé au bord gauche : c'est le retour à la page d'avant, pas un balayage de la ligne.
           if (open || e.clientX > DEPART_BORD) drag.start(e);

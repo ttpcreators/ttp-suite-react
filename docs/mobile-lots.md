@@ -21,7 +21,7 @@ Règles à garder :
   `src/lib/zonesToucher.test.ts` le vérifie.
 - Clavier : `src/lib/iosUi.ts` pose `kb-sheet`, `--kb-top` et `--kb-h` ; une nouvelle fenêtre passe par
   `Overlay` ou `Popover` et n'a rien à faire de plus.
-- Conversation ou fil ouvert : `data-mail-open` sur le bloc masque le titre et les onglets de la page.
+- Conversation ou fil ouvert : `<RepereEcran nom="mail-ouvert" />` masque le titre et les onglets de la page.
 - Avant chaque lot : `node ~/.claude/skills/responsive-strategy/scripts/check-responsive-strategy.mjs src`,
   à lire avec recul (les champs à 16 px et les marges d'encoche sont déjà réglés ailleurs).
 

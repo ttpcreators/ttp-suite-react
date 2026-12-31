@@ -82,6 +82,7 @@ import { aTrier, autreTacheDansFiche, dateReport, estClassee, faitParSansMarque,
 import { LoadingRows, LoadingStat } from "@/components/ui/loading";
 import { TitreChamp } from "@/components/ui/titre-champ";
 import { TexteRepliable } from "@/components/ui/texte-repliable";
+import { ListeLongue } from "@/components/ui/liste-longue";
 
 type Priority = "haute" | "moyenne" | "basse";
 type Source = "agency" | "creator";
@@ -1187,7 +1188,7 @@ export function Todo() {
                 title={row.text.length > 45 ? row.text : undefined}
               >
                 {activity.keys.has(`todo:${row.id}`) && <NewDot label="Du nouveau d'un créateur" className="mr-1.5 align-middle" />}
-                {clip45(row.text)}
+                {telephone ? row.text : clip45(row.text)}
               </div>
               <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-muted-foreground">
                 <CreatorStack names={who.names} photoOf={photoOf} size="xs" />
@@ -1742,7 +1743,7 @@ export function Todo() {
             {colRows.length === 0 ? (
               <div className="px-2 py-8 text-center text-[12px] text-faint">Aucune tâche</div>
             ) : (
-              colRows.map((row) => {
+              <ListeLongue id={`taches:colonne:${col.value}`} paquet="flex flex-col gap-2" balise="div" ligne={96} lignes={colRows} rendre={(row) => {
                 const late = lateDays(row);
                 const subs = row.subtasks ?? [];
                 const who = whoOf(row);
@@ -1784,7 +1785,7 @@ export function Todo() {
                     </div>
                   </div>
                 );
-              })
+              }} />
             )}
           </div>
         );
@@ -1855,7 +1856,7 @@ export function Todo() {
               <h3 className="text-[13px] font-medium text-foreground">{g.label}</h3>
               <span className="ml-auto text-[12px] font-medium tabular-nums text-muted-foreground">{g.rows.length}</span>
             </div>
-            <ul className="lignes flex flex-col gap-0.5 iphone:[--retrait:54px] rounded-[20px] bg-surface p-1.5">{g.rows.map(renderRow)}</ul>
+            <ul className="lignes flex flex-col gap-0.5 iphone:[--retrait:54px] rounded-[20px] bg-surface p-1.5"><ListeLongue id={`taches:${g.key}`} paquet="flex flex-col gap-0.5" lignes={g.rows} rendre={renderRow} /></ul>
           </section>
         ))}
       </div>
@@ -2112,7 +2113,7 @@ export function Todo() {
               }}
               className="relative mb-4"
             >
-              <label className="flex h-11 w-full items-center gap-2.5 rounded-full border border-border bg-surface px-4 transition-colors focus-within:border-primary">
+              <label className="flex h-11 w-full items-center gap-2.5 rounded-full border border-border bg-surface px-4 transition-colors focus-within:border-primary iphone:border-0">
                 <Plus className="h-4 w-4 shrink-0 text-muted-foreground" />
                 <input
                   ref={quickRef}

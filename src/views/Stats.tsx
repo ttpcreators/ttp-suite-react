@@ -294,9 +294,9 @@ export function Stats() {
   const compRange = rangeLabel(compWindow);
 
   const parts = [
-    { cle: "payee", nom: "Payé", valeur: byStatus.payee, couleur: "var(--st-ok)" },
-    { cle: "attente", nom: "En attente", valeur: byStatus.attente, couleur: "var(--st-wait)" },
-    { cle: "retard", nom: "En retard", valeur: byStatus.retard, couleur: "var(--st-late)" },
+    { cle: "payee", nom: "Payé", valeur: byStatus.payee, couleur: "var(--pill-ok)" },
+    { cle: "attente", nom: "En attente", valeur: byStatus.attente, couleur: "var(--pill-wait)" },
+    { cle: "retard", nom: "En retard", valeur: byStatus.retard, couleur: "var(--pill-late)" },
     // Brouillons exclus : pas encore facturés, comme le total du CA (la légende fait le total).
   ].filter((d) => d.valeur > 0)
     .map((d) => ({ ...d, texte: formatEuro(d.valeur), onOpen: () => aller("facturation") }));

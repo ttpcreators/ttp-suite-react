@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, createElement, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { signalBell } from "./bellRefresh";
 import { apresDefilement, suivreDefilement } from "./defilement";
 
@@ -54,6 +54,8 @@ export function appInUse(): boolean {
   return pollAllowed({ visible: document.visibilityState === "visible", focused: document.hasFocus(), lastActivity, now: Date.now() });
 }
 
+/** Le temps qu'une page finisse de glisser (src/lib/glisser.ts). */
+const APRES_GLISSE_MS = 450;
 /** Un tick complet au moins chaque minute, même si la base n'a pas bougé. */
 const PLEIN_MS = 60_000;
 /** La base a-t-elle bougé, et comment tout relire (branché par src/main.tsx). */
@@ -147,7 +149,26 @@ function ensureStarted() {
  * false pour une page gardée en mémoire mais masquée (onglet non affiché, fiche ouverte
  * par-dessus) : ses rafraîchissements attendent qu'elle redevienne visible.
  */
-export const PageActiveContext = createContext(true);
+const PageActiveContext = createContext(true);
+
+/** La même chose, sans redessiner : un objet qui ne change jamais, à interroger ou à écouter. */
+type Presence = { active: boolean; ecoutes: Set<() => void> };
+const PresenceContext = createContext<Presence>({ active: true, ecoutes: new Set() });
+
+/**
+ * Autour d'une page gardée ouverte. Se montrer ou se cacher ne la redessine pas (31/12/2026) : Contacts refaisait
+ * tous ses calculs à chaque retour au Menu, en plein glissement. Seuls les petits blocs qui lisent
+ * `usePageActive` (animations, feuilles) sont prévenus par React.
+ */
+export function PageActive({ active, children }: { active: boolean; children: ReactNode }) {
+  const [presence] = useState<Presence>(() => ({ active, ecoutes: new Set() }));
+  useLayoutEffect(() => {
+    if (presence.active === active) return;
+    presence.active = active;
+    for (const e of presence.ecoutes) e();
+  }, [active, presence]);
+  return createElement(PresenceContext.Provider, { value: presence }, createElement(PageActiveContext.Provider, { value: active }, children));
+}
 
 /**
  * false dans une page gardée en mémoire mais cachée (iPhone : onglet du bas quitté ; ordinateur :
@@ -164,28 +185,35 @@ export function usePageActive(): boolean {
  * rejoués UNE fois quand elle réapparaît.
  */
 export function useLive(cb: () => void) {
-  const active = useContext(PageActiveContext);
+  const presence = useContext(PresenceContext);
   const ref = useRef(cb);
   ref.current = cb;
-  const activeRef = useRef(active);
-  activeRef.current = active;
-  const missed = useRef(false);
   useEffect(() => {
     ensureStarted();
+    let missed = false;
+    let attente: ReturnType<typeof setTimeout> | undefined;
     const l = () => {
-      if (activeRef.current) ref.current();
-      else missed.current = true;
+      if (presence.active) ref.current();
+      else missed = true;
+    };
+    // La page revient : ce qu'elle a manqué est lu une fois qu'elle a fini de glisser.
+    const retour = () => {
+      clearTimeout(attente);
+      if (!presence.active || !missed) return;
+      attente = setTimeout(() => {
+        if (!presence.active) return;
+        missed = false;
+        ref.current();
+      }, APRES_GLISSE_MS);
     };
     listeners.add(l);
+    presence.ecoutes.add(retour);
     return () => {
+      clearTimeout(attente);
       listeners.delete(l);
+      presence.ecoutes.delete(retour);
     };
-  }, []);
-  useEffect(() => {
-    if (!active || !missed.current) return;
-    missed.current = false;
-    ref.current();
-  }, [active]);
+  }, [presence]);
 }
 
 /**

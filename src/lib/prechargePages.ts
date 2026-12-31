@@ -6,6 +6,7 @@
  */
 import { estAppNative } from "./appNative";
 import { preparerPage } from "./appUpdate";
+import { apresDefilement } from "./defilement";
 
 type Reseau = { saveData?: boolean; effectiveType?: string };
 
@@ -34,9 +35,11 @@ export function prechargerPages(delai = 2500, pages = estAppNative() ? [...PAGES
   let arret = false;
   let t: ReturnType<typeof setTimeout> | undefined;
   const auRepos = (f: () => void) => {
+    // Jamais sous un doigt : lire une page entière retient le défilement le temps de la lire.
+    const libre = () => apresDefilement(f, 30_000);
     // requestIdleCallback absent sur Safari : petit délai à la place.
-    if (typeof requestIdleCallback === "function") requestIdleCallback(f, { timeout: 2000 });
-    else t = setTimeout(f, 150);
+    if (typeof requestIdleCallback === "function") requestIdleCallback(libre, { timeout: 2000 });
+    else t = setTimeout(libre, 150);
   };
   const suivante = (i: number) => {
     if (arret || i >= pages.length) return;

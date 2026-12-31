@@ -53,6 +53,7 @@ import { CREATOR_NICHES, SPORTS, guessNiche } from "@/lib/niche";
 import { LoadingRows } from "@/components/ui/loading";
 import { TitreChamp } from "@/components/ui/titre-champ";
 import { TexteRepliable } from "@/components/ui/texte-repliable";
+import { ListeLongue } from "@/components/ui/liste-longue";
 
 /**
  * VIVIER créateurs (hors roster) : répertoire de créateurs à SOLLICITER pour des
@@ -1054,7 +1055,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
             </div>
           ) : (
             <div className="lignes flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">
-              {filtered.map((r) => {
+              <ListeLongue id={`scouting:${kind}`} paquet="flex flex-col gap-0.5" balise="div" lignes={filtered} rendre={(r) => {
                 const st = statusOf(r.id);
                 const tone = SCOUT_TONE[st];
                 const fol = latestFollowers(r.id);
@@ -1087,11 +1088,11 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                       <div className="min-w-0 flex-1">
                         <div className="flex min-w-0 items-center gap-1.5">
                           <span className="truncate text-[14px] font-semibold text-foreground">{r.name}</span>
-                          {r.last_contacted && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-foreground/45" title="Déjà contacté" />}
+                          {r.last_contacted && !iosPhone && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-foreground/45" title="Déjà contacté" />}
                           {/* Lot 8 : potentiel (0-100) et signaux d'alerte (src/lib/talentScore.ts). */}
                           {(() => {
                             const sig = signalTalent({ followers: fol, er: er ?? null, perWeek: tracking[r.id]?.igPw ?? null, growth: snapsOf(r.id).length >= 2 ? g : null });
-                            if (sig.score === null) return null;
+                            if (sig.score === null || iosPhone) return null;
                             return (
                               <span
                                 title={sig.alertes.length ? sig.alertes.join(" · ") : "Potentiel : engagement face à sa taille, régularité et taille du compte"}
@@ -1161,7 +1162,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                     </div>
                   </SwipeRow>
                 );
-              })}
+              }} />
             </div>
           )}
         </div>

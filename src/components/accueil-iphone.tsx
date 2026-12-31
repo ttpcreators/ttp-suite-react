@@ -1,3 +1,4 @@
+import { StatusPill } from "@/components/ui/status-pill";
 import { useState, type ReactNode } from "react";
 import { JaugeObjectif } from "@/components/jauge-objectif";
 import { Check, ChevronRight } from "@/components/icons";
@@ -26,7 +27,7 @@ export function CarteObjectif({ mois, signe, cible, onOpen }: {
     <button type="button" data-haptic="nav" data-cote="long" onClick={onOpen} className="tuile-verre block w-full rounded-[24px] px-4 pb-4 pt-3.5 text-left transition-opacity active:opacity-80">
       <span className="flex items-center justify-between gap-3 text-[13px] text-muted-foreground">
         <span className="min-w-0 truncate">Signé en {mois}</span>
-        {note && <span className={cn("shrink-0", atteint && "text-ok")}>{note}</span>}
+        {note && (atteint ? <StatusPill tone="ok" size="xs">{note}</StatusPill> : <span className="shrink-0">{note}</span>)}
       </span>
       <span className="mt-1.5 flex items-baseline justify-between gap-3">
         <span className="montant min-w-0 truncate text-[30px] font-medium leading-[1.2] tracking-[-0.03em] tabular-nums text-foreground">{formatEuro(signe)}</span>

@@ -260,7 +260,8 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   objectif du mois, prochaine étape et tuiles des deux accueils, total en haut d'une page (`CarteTotal`),
   chiffres et carrés d'action d'une fiche (`ChiffresIphone`, `carreAction`), carte d'Alfred. Jamais les
   listes, les messages, les onglets, les filtres ni les formulaires. Les pastilles de statut prennent `--pill-ok`, `--pill-wait` et
-  `--pill-late` : un vert, un orange et un rouge vifs, de même force.
+  `--pill-late` : un vert, un orange et un rouge vifs, de même force, presque néon (Marc, 31 déc. 2026 : « ça fait un peu
+  fade »), le bleu aussi, thème Verre compris (texte blanc dessus ; écrit sur la vitre, il s'éclaircit : `--accent-texte`).
 - **Les placements sur iPhone** (Marc, 30 déc. 2026) : le premier bloc commence à la même hauteur sur
   chaque page ; une ligne de liste a un titre de 15 px sans gras (en gras, `font-titre`, dans
   Facturation, Documents et Contrats) et un détail de 13 px ; un avatar est un carré arrondi ; la
@@ -283,14 +284,20 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   - rien ne s'attend : chaque page de `App.tsx` a sa clé `lazyImport`, préparée d'avance par
     `src/lib/prechargePages.ts`. Côté agence, les pages des onglets du bas s'ouvrent même d'avance, cachées
     (`preparerOnglets`) : une page doit donc supporter d'être ouverte sans être vue (rien à marquer « lu » à
-    l'ouverture sans regarder `PageActiveContext`). Un bloc qui arrive après les autres garde sa place (sa
+    l'ouverture sans regarder `usePageActive`). Un bloc qui arrive après les autres garde sa place (sa
     hauteur est réservée) ;
   - une ligne devient grise sous le doigt, une tuile se resserre, et tout s'éteint dès que la page défile
     (`data-appui`, `src/lib/appuiDoigt.ts` ; `active:` de Tailwind le suit sur téléphone) : ne rien ajouter page par page ;
   - le défilement passe avant tout (Marc, 31 déc. 2026 : « c'est comme si elle buguait ») : jamais d'écoute `touchmove`
     qui peut bloquer (`passive: false`) sur la page entière, elle retient chaque glissement ; un rechargement attend la
     fin du geste (`src/lib/defilement.ts`) ; ce qui suit le doigt ne bouge que par `transform` et `opacity`, sans repasser
-    par React. Le conteneur qui défile porte `data-defile` : même courte, la page suit le doigt et rebondit.
+    par React. Le conteneur qui défile porte `data-defile` : même courte, la page suit le doigt et rebondit ;
+  - rien de lourd dans ce qui défile (Marc, 31 déc. 2026 : « que ce soit vraiment fluide »). Une liste qui peut dépasser
+    40 lignes passe par `ListeLongue` (`src/components/ui/liste-longue.tsx`) : seules les lignes proches de l'écran sont
+    dessinées. Pas de flou, de masque ni d'animation sans fin dans une liste. Pas de `:has()` posé sur la page entière
+    (`RepereEcran`, `src/components/ui/repere-ecran.tsx`, le remplace), pas de variable CSS écrite sur le conteneur de la
+    page (`src/lib/placeTitre.ts`), pas de composant déclaré à l'intérieur d'une page. À essayer avec un vrai volume
+    (2 800 contacts, 1 500 tâches), dans le moteur de l'iPhone (simulateur) : Chrome n'a pas les mêmes lenteurs.
 - **Une page par sujet plutôt qu'un long formulaire** (Marc, 31 déc. 2026 : « beaucoup trop de texte ») : sur téléphone,
   une fiche montre une ligne par partie (`LigneReglage` dans `GROUPE_LIGNES`, `src/components/ui/ligne-reglage.tsx`), et
   chaque partie a sa page. Des chiffres à comparer : `GroupeChiffres` et `LigneChiffre`. Un réglage à choix : `LigneChoix`,

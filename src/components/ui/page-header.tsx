@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { placeDuTitre } from "@/lib/placeTitre";
 import { InPageHeaderContext } from "@/lib/navAction";
 import { HelpTip } from "@/components/ui/help-tip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -44,8 +45,8 @@ export function PageFrame({ title, emoji, surtitre, hint, hideHead, children }: 
   }, [slot]);
   return (
     <>
-      <div className={hideHead ? "hidden" : `page-head mb-4 flex flex-wrap items-center justify-between gap-x-4 md:mb-7 ${slotEmpty ? "gap-y-0" : "gap-y-3"}`}>
-        <div className="min-w-0">
+      <div ref={placeDuTitre} className={hideHead ? "hidden" : `page-head mb-4 flex flex-wrap items-center justify-between gap-x-4 md:mb-7 ${slotEmpty ? "gap-y-0" : "gap-y-3"}`}>
+        <div className={surtitre ? "avec-surtitre min-w-0" : "min-w-0"}>
           {surtitre && <p className="surtitre">{surtitre}</p>}
           <div className="flex items-center gap-2.5 max-md:gap-1">
             <h1 style={longueurTitre(title)} className="page-title min-w-0 text-[34px] font-normal leading-[1.05] tracking-title md:text-title">
@@ -118,5 +119,5 @@ function RangeeEnTete({ children }: { children: ReactNode }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, [el]);
-  return <div ref={setEl} className={`flex flex-wrap items-center justify-between gap-3 ${vide ? "" : "mb-4"}`}>{children}</div>;
+  return <div ref={setEl} className={`flex flex-wrap items-center justify-between gap-3 ${vide ? "absolute" : "mb-4"}`}>{children}</div>;
 }

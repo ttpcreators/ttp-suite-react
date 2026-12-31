@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
-import { PageActiveContext } from "@/lib/useLive";
+import { PageActive } from "@/lib/useLive";
 import { NavActionSlotContext } from "@/lib/navAction";
 import { SearchContext, useSearch } from "@/lib/search";
 
@@ -9,7 +9,7 @@ import { SearchContext, useSearch } from "@/lib/search";
  * telle qu'on l'a laissée : sous-onglet, recherche, mail ouvert, saisie en cours.
  *
  * Cachée, elle ne travaille pas :
- *   - ses rafraîchissements attendent qu'elle réapparaisse (PageActiveContext, useLive) ;
+ *   - ses rafraîchissements attendent qu'elle réapparaisse (PageActive, useLive) ;
  *   - ses vidéos et sons sont mis en pause, ses chargements et feuilles ne s'animent plus ;
  *   - son « + » ne monte pas dans la barre de titre (seule la page affichée y a droit) ;
  *   - la recherche générale tapée ailleurs ne la refiltre pas à chaque lettre.
@@ -17,9 +17,10 @@ import { SearchContext, useSearch } from "@/lib/search";
  */
 export function KeptPage({ shown, navSlot, children }: { shown: boolean; navSlot: HTMLElement | null; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  const search = useSearch();
-  const setQuery = search.setQuery;
-  const quiet = useMemo(() => ({ query: "", setQuery }), [setQuery]);
+  // Même objet tant que la recherche est vide : se montrer ou se cacher ne redessine pas la page.
+  const { query, setQuery } = useSearch();
+  const visible = shown ? query : "";
+  const search = useMemo(() => ({ query: visible, setQuery }), [visible, setQuery]);
   useEffect(() => {
     if (shown) return;
     ref.current?.querySelectorAll<HTMLMediaElement>("video, audio").forEach((m) => {
@@ -28,11 +29,11 @@ export function KeptPage({ shown, navSlot, children }: { shown: boolean; navSlot
   }, [shown]);
   return (
     <div ref={ref} hidden={!shown}>
-      <PageActiveContext.Provider value={shown}>
+      <PageActive active={shown}>
         <NavActionSlotContext.Provider value={shown ? navSlot : null}>
-          <SearchContext.Provider value={shown ? search : quiet}>{children}</SearchContext.Provider>
+          <SearchContext.Provider value={search}>{children}</SearchContext.Provider>
         </NavActionSlotContext.Provider>
-      </PageActiveContext.Provider>
+      </PageActive>
     </div>
   );
 }

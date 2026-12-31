@@ -3,7 +3,7 @@
  * site ») : la page ouverte arrive de la droite et pousse l'ancienne, « ‹ » la renvoie d'où elle vient, et le doigt
  * parti du bord gauche laisse voir la page d'en dessous. Les onglets du bas changent d'un coup, comme chez Apple.
  *
- * L'ancienne page est recopiée telle qu'on la voit (rien de ce qui est caché ou plus bas que l'écran), la nouvelle
+ * L'ancienne page est recopiée telle qu'on la voit (rien de ce qui est caché ou hors de l'écran), la nouvelle
  * prend sa place, puis les deux bougent ensemble. Les View Transitions du navigateur ne conviennent pas : sur
  * iPhone, Safari met plus d'une demi-seconde à photographier l'écran, puis saute le mouvement (essayé le 31/12).
  */
@@ -12,11 +12,10 @@ import { flushSync } from "react-dom";
 export type Sens = "avant" | "arriere" | "fondu";
 type Copie = { el: HTMLElement; defile: [Element, number, number][] };
 
-const DUREE = 380;
+const DUREE = 320;
 const COURBE = "cubic-bezier(0.32, 0.72, 0, 1)";
 /** La page du dessous n'avance que d'un tiers, et reste un peu dans l'ombre. */
 const RETRAIT = -0.3;
-const OMBRE = "-8px 0 28px rgb(0 0 0 / 0.12)";
 
 /** Les pages quittées par « avant », de la plus ancienne à la dernière : c'est ce qu'on voit sous le doigt. */
 let pile: Copie[] = [];
@@ -40,6 +39,30 @@ function pageAffichee(): HTMLElement | null {
   return document.querySelector<HTMLElement>(".shell-panel > .overflow-y-auto:not([data-copie])");
 }
 
+/**
+ * Où se posent les copies, le voile et l'ombre : une boîte sans forme (`display: contents`) qui reste dans le cadre.
+ * Ajoutés à côté de la page, Safari refaisait le style de la page entière à chaque fois (règles `:last-child`).
+ */
+function plateau(cadre: Element): Element {
+  const deja = cadre.querySelector(":scope > [data-plateau]");
+  if (deja) return deja;
+  const p = document.createElement("div");
+  p.dataset.plateau = "";
+  cadre.appendChild(p);
+  return p;
+}
+
+/** Ce qui sépare les deux pages : le voile sur celle du dessous, l'ombre au bord de celle du dessus. */
+function separer(cadre: Element, etage: number): { voile: HTMLElement; ombre: HTMLElement } {
+  const voile = document.createElement("div");
+  voile.dataset.voile = "";
+  const ombre = document.createElement("div");
+  ombre.dataset.ombre = "";
+  voile.style.zIndex = ombre.style.zIndex = String(etage);
+  plateau(cadre).append(voile, ombre);
+  return { voile, ombre };
+}
+
 /** Recopie ce qu'on voit d'une page, avec ce qu'une copie simple oublie : défilements, champs, dessins. */
 function copier(page: HTMLElement): Copie {
   const bas = window.innerHeight + 40;
@@ -47,7 +70,17 @@ function copier(page: HTMLElement): Copie {
   const copie = (n: Node, fond: number): Node | null => {
     if (!(n instanceof Element)) return n.cloneNode(false);
     if (n instanceof HTMLElement && n.hidden) return null;
-    if (fond > 0 && fond < 9 && n instanceof HTMLElement && n.getBoundingClientRect().top > bas) return null;
+    if (fond > 0 && fond < 9 && n instanceof HTMLElement) {
+      const r = n.getBoundingClientRect();
+      if (r.top > bas) return null;
+      if (!r.width && !r.height && getComputedStyle(n).display === "none") return null;
+      // Déjà passé au-dessus de l'écran : seule sa hauteur compte.
+      if (r.bottom < -40 && n.childElementCount) {
+        const place = n.cloneNode(false) as HTMLElement;
+        place.style.cssText += `;box-sizing:border-box;height:${r.height}px;min-height:0;padding-block:0;visibility:hidden`;
+        return place;
+      }
+    }
     if (n instanceof HTMLIFrameElement || n instanceof HTMLVideoElement) {
       const vide = document.createElement("div");
       vide.className = n.className;
@@ -66,6 +99,7 @@ function copier(page: HTMLElement): Copie {
   };
   const el = copie(page, 0) as HTMLElement;
   el.dataset.copie = "";
+  if (document.documentElement.hasAttribute("data-mail-ouvert")) el.dataset.mailOuvert = ""; // un mail ouvert n'a pas de titre
   el.setAttribute("aria-hidden", "true");
   el.inert = true;
   el.style.cssText = "";
@@ -75,7 +109,7 @@ function copier(page: HTMLElement): Copie {
 /** Pose une copie dans le cadre, sous la page ou par-dessus, là où elle avait été laissée. */
 function poser(cadre: Element, c: Copie, etage: number) {
   c.el.style.zIndex = String(etage);
-  cadre.appendChild(c.el);
+  plateau(cadre).appendChild(c.el);
   for (const [e, haut, gauche] of c.defile) { e.scrollTop = haut; e.scrollLeft = gauche; }
 }
 
@@ -116,23 +150,20 @@ export function glisser(sens: Sens | null, changer: () => void, depart = 0): voi
   poser(cadre, ancienne, avant ? 0 : 3);
   const dessus = avant ? nouvelle : ancienne.el;
   const dessous = avant ? ancienne.el : nouvelle;
-  const voile = document.createElement("div");
-  voile.dataset.voile = "";
-  cadre.appendChild(voile);
+  const { voile, ombre } = separer(cadre, avant ? 1 : 2);
   nouvelle.dataset.glisse = "";
   dessus.style.background = fond;
-  dessus.style.boxShadow = fond ? OMBRE : "";
   const reglage: KeyframeAnimationOptions = { duration: avant ? DUREE : Math.max(220, DUREE * (1 - depart / largeur)), easing: COURBE, fill: "both" };
   const part = depart / largeur;
   const loin = decale(largeur + 30);
   const mouvements = avant
     ? [
-        dessus.animate([{ transform: loin }, { transform: decale(0) }], reglage),
+        ...[dessus, ombre].map((e) => e.animate([{ transform: loin }, { transform: decale(0) }], reglage)),
         dessous.animate([{ transform: decale(0), opacity: 1 }, ...(fond ? [] : [{ opacity: 0, offset: 0.45 }]), { transform: decale(largeur * RETRAIT), opacity: fond ? 1 : 0 }], reglage),
         voile.animate([{ opacity: 0 }, { opacity: fond ? 1 : 0 }], reglage),
       ]
     : [
-        dessus.animate([{ transform: decale(depart) }, { transform: loin }], reglage),
+        ...[dessus, ombre].map((e) => e.animate([{ transform: decale(depart) }, { transform: loin }], reglage)),
         dessous.animate([{ transform: decale(largeur * RETRAIT * (1 - part)), opacity: fond ? 1 : 0 }, { transform: decale(0), opacity: 1 }], reglage),
         voile.animate([{ opacity: fond ? 1 - part : 0 }, { opacity: 0 }], reglage),
       ];
@@ -142,8 +173,9 @@ export function glisser(sens: Sens | null, changer: () => void, depart = 0): voi
     for (const m of mouvements) m.cancel();
     ancienne.el.remove();
     voile.remove();
+    ombre.remove();
     delete nouvelle.dataset.glisse;
-    nouvelle.style.background = nouvelle.style.boxShadow = "";
+    nouvelle.style.background = "";
   };
   finir = fin;
   mouvements[0].onfinish = fin;
@@ -164,18 +196,15 @@ export function pageDessous(): { page: HTMLElement; suivre: (dx: number, anime?:
   const fond = fondDe(cadre);
   const copie = pile.at(-1);
   if (copie) poser(cadre, copie, 0);
-  const voile = document.createElement("div");
-  voile.dataset.voile = "";
-  cadre.appendChild(voile);
+  const { voile, ombre } = separer(cadre, 1);
   page.dataset.glisse = "";
   page.style.background = fond;
-  page.style.boxShadow = fond ? OMBRE : "";
   return {
     page,
     suivre: (dx, anime = false) => {
       const part = Math.min(1, dx / largeur);
-      for (const e of [page, voile, copie?.el]) if (e) e.style.transition = anime ? `transform 260ms ${COURBE}, opacity 260ms ${COURBE}` : "none";
-      page.style.transform = decale(dx);
+      for (const e of [page, ombre, voile, copie?.el]) if (e) e.style.transition = anime ? `transform 260ms ${COURBE}, opacity 260ms ${COURBE}` : "none";
+      page.style.transform = ombre.style.transform = decale(dx);
       voile.style.opacity = fond ? String(1 - part) : "0";
       if (copie) {
         copie.el.style.transform = decale(largeur * RETRAIT * (1 - part));
@@ -184,9 +213,10 @@ export function pageDessous(): { page: HTMLElement; suivre: (dx: number, anime?:
     },
     retirer: () => {
       voile.remove();
+      ombre.remove();
       if (copie) { copie.el.remove(); copie.el.style.cssText = ""; }
       delete page.dataset.glisse;
-      page.style.transition = page.style.transform = page.style.background = page.style.boxShadow = "";
+      page.style.transition = page.style.transform = page.style.background = "";
     },
   };
 }

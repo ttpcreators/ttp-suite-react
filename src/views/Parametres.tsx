@@ -1,4 +1,5 @@
 import { IconeLigne } from "@/components/ui/icone-ligne";
+import { placeDuTitre } from "@/lib/placeTitre";
 import { glisser } from "@/lib/glisser";
 import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { AlfredMark } from "@/components/ui/alfred-mark";
@@ -686,7 +687,7 @@ function TeamNameField() {
  * de jetons live : les couleurs figées vivent toutes ici, dans cette seule table.
  */
 const PREVIEW_COLORS = {
-  studio: { bg: "#f4f5f7", side: "#ffffff", card: "#ffffff", line: "#ecedf0", strong: "#0b0b0d", accent: "#2563eb" },
+  studio: { bg: "#f4f5f7", side: "#ffffff", card: "#ffffff", line: "#ecedf0", strong: "#0b0b0d", accent: "#0060ff" },
   noir: { bg: "#0e0e10", side: "#18181b", card: "#18181b", line: "#2a2a2e", strong: "#f5f5f7", accent: "#3b82f6" },
   // Verre : la photo du thème en petit, deux vitres fumées par-dessus, la page active en blanc.
   verre: {
@@ -1760,7 +1761,7 @@ export function Parametres() {
   return (
     <div ref={haut} className="@container/reglages">
       <RetourFiche label="Paramètres" ouvert={!!entreeOuverte} onClick={() => setOuverte(null)} />
-      <div className="page-head mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div ref={placeDuTitre} className="page-head mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <h1 style={longueurTitre("Paramètres")} className="page-title text-[34px] font-normal leading-[1.05] tracking-title text-foreground md:text-title">Paramètres</h1>
         <div className="relative w-full @2xl/reglages:w-72">
           <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

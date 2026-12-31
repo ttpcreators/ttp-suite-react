@@ -3,6 +3,7 @@ import { ArrowUp, WifiOff } from "@/components/icons";
 // Jamais à la demande : elle sert justement quand on ne peut plus rien télécharger.
 import { AttenteFeuille } from "@/components/mobile/attente-feuille";
 import { AnneauLueur } from "@/components/ui/anneau-lueur";
+import { RepereEcran } from "@/components/ui/repere-ecran";
 import { PASTILLE_MESSAGE, toast } from "@/components/ui/toast";
 import { abonnerAttente, etatAttente, quandEnvoye } from "@/lib/attenteDb";
 import { signalBell } from "@/lib/bellRefresh";
@@ -72,7 +73,7 @@ function useSuitesEnvoi(): void {
  * (src/lib/viewCache.ts). Une petite mention « À jour à 14:32 » la donne, tout de suite hors
  * connexion, après une seconde sinon, jusqu'à l'arrivée des données fraîches.
  * Sur téléphone : au-dessus de la barre du bas (en haut, il recouvrait le titre de la page) ; les
- * messages passent au-dessus de lui (`.bandeau-reseau` dans index.css).
+ * messages passent au-dessus de lui (`data-bandeau-reseau` dans index.css).
  */
 export function OfflineBanner({ copyAt = null, forced = false }: { copyAt?: number | null; forced?: boolean }) {
   const t = useT();
@@ -100,7 +101,8 @@ export function OfflineBanner({ copyAt = null, forced = false }: { copyAt?: numb
   return (
     <>
       {(texte || showCopy) && (
-        <div role="status" className="bandeau-reseau pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-[1250] flex flex-col items-center gap-1.5 px-4 md:bottom-auto md:top-2">
+        <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-[1250] flex flex-col items-center gap-1.5 px-4 md:bottom-auto md:top-2">
+          <RepereEcran nom="bandeau-reseau" />
           {texte && (
             <button type="button" disabled={!liste} data-haptic="nav" onClick={() => setOuvert(true)} className={cn(PASTILLE_MESSAGE, "min-h-12 py-2 pe-5 text-left", !liste && "pointer-events-none")}>
               <AnneauLueur ton={soucis && !offline ? "encours" : offline ? "calme" : "encours"} etat={soucis && !offline ? "ferme" : "tourne"} taille={32}>

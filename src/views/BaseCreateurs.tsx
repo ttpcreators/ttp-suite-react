@@ -1,3 +1,4 @@
+import { teinteDuNom } from "@/lib/teintes";
 import { askConfirm } from "@/components/ui/action-menu";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
@@ -230,6 +231,7 @@ export function BaseCreateurs() {
   };
   const byUser = useMemo(() => Object.fromEntries(creators.map((c) => [c.username, c])), [creators]);
   const phone = useIosPhone();
+  const [choix, setChoix] = useState(false);
   const active = !!(q || niche || ville || tiers.size || erMin || actifs || deals || cacherTtp);
 
   return (
@@ -367,7 +369,14 @@ export function BaseCreateurs() {
             <div className="overflow-hidden rounded-[22px] bg-surface max-md:-mt-3">
               <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2 text-[12px] text-muted-foreground">
                 <span>{filtered.length.toLocaleString("fr-FR")} créateur{filtered.length > 1 ? "s" : ""}</span>
-                <button type="button" onClick={() => setPicked(new Set(filtered.slice(0, shown).map((c) => c.username)))} className="font-medium text-primary">Tout sélectionner</button>
+                <span className="flex items-center gap-4">
+                  {phone && (
+                    <button type="button" onClick={() => { if (choix) setPicked(new Set()); setChoix(!choix); }} className="font-medium text-primary">{choix ? "Terminé" : "Sélectionner"}</button>
+                  )}
+                  {(!phone || choix) && (
+                    <button type="button" onClick={() => setPicked(new Set(filtered.slice(0, shown).map((c) => c.username)))} className="font-medium text-primary">{phone ? "Tout" : "Tout sélectionner"}</button>
+                  )}
+                </span>
               </div>
               <ul className="divide-y divide-border">
                 {filtered.slice(0, shown).map((c) => (
@@ -375,6 +384,7 @@ export function BaseCreateurs() {
                     key={c.username}
                     c={c}
                     open={open === c.username}
+                    choix={!phone || choix}
                     picked={picked.has(c.username)}
                     onPick={() => setPicked((s) => toggle(s, c.username))}
                     onOpen={() => setOpen(open === c.username ? null : c.username)}
@@ -392,7 +402,7 @@ export function BaseCreateurs() {
               )}
             </div>
           )}
-          <p className="text-[11px] text-faint">
+          <p className="ios-phone-hide text-[11px] text-faint">
             En gris : la niche et la ville devinées dans la bio. Les adresses mail ne sont jamais montrées aux marques.
           </p>
         </>
@@ -442,12 +452,12 @@ function Avatar({ src, name }: { src?: string; name: string }) {
   return src && !bad ? (
     <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} className="h-9 w-9 shrink-0 rounded-[32%] object-cover" />
   ) : (
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[32%] bg-background text-[12px] font-semibold text-muted-foreground">{name.slice(0, 1).toUpperCase()}</span>
+    <span className={cn("initiales-vives flex h-9 w-9 shrink-0 items-center justify-center rounded-[32%] text-[12px] font-semibold", `t-${teinteDuNom(name)}`)}>{name.slice(0, 1).toUpperCase()}</span>
   );
 }
 
 function CreatorRow(props: {
-  c: Creator; open: boolean; picked: boolean; onPick: () => void; onOpen: () => void;
+  c: Creator; open: boolean; /** La case à cocher se voit. */ choix: boolean; picked: boolean; onPick: () => void; onOpen: () => void;
   onMeta: (p: Partial<Omit<Meta, "username">>) => Promise<boolean>; onScouting: () => void; onRetirer: () => void; onRemettre: () => void;
 }) {
   const { c, open, picked } = props;
@@ -455,7 +465,7 @@ function CreatorRow(props: {
   return (
     <li className={cn(picked && "bg-primary/[0.04]")}>
       <div className="flex items-center gap-3 px-4 py-2.5">
-        <input type="checkbox" checked={picked} onChange={props.onPick} aria-label={`Sélectionner @${c.username}`} className="h-4 w-4 shrink-0 accent-[var(--color-primary)]" />
+        {props.choix && <input type="checkbox" checked={picked} onChange={props.onPick} aria-label={`Sélectionner @${c.username}`} className="h-4 w-4 shrink-0 accent-[var(--color-primary)] iphone:h-5 iphone:w-5" />}
         <button type="button" onClick={props.onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-expanded={open}>
           <Avatar src={d.picture} name={d.name || c.username} />
           <span className="min-w-0 flex-1">

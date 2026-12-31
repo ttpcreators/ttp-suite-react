@@ -1,4 +1,5 @@
 import { LogoMarque } from "@/components/ui/logo-marque";
+import { placeDuTitre } from "@/lib/placeTitre";
 import { teinteDuNom } from "@/lib/teintes";
 import { viserObjet } from "@/lib/viser";
 import { SwipeRow, type SwipeAction } from "@/components/mobile/swipe-row";
@@ -3586,12 +3587,12 @@ export function CreatorSpace({
           {/* En-tête de l'accueil : une phrase (docs/PARCOURS.md, lot 2) + photo sur ordinateur.
               Les autres onglets affichent leur propre titre (TabFrame). */}
           {tab === "accueil" && (
-            <div className="tete-accueil mb-6 flex items-start justify-between gap-4 px-1 iphone:px-0 md:mb-8 md:px-0">
+            <div ref={placeDuTitre} className="tete-accueil mb-6 flex items-start justify-between gap-4 px-1 iphone:px-0 md:mb-8 md:px-0">
               {/* Phrase entière d'un coup, une fois les données là (avant : « Bon après-midi » puis la suite). */}
               {!etapes && !(accueilPret && !nouveau) ? (
                 <div className="min-w-0 flex-1"><LoadingPhrase lines={3} desk={2} /></div>
               ) : natif && !etapes ? (
-                <div className="min-w-0">
+                <div className="avec-surtitre min-w-0">
                   <p className="surtitre">{fmtDayTitle(locale)}</p>
                   <h1 className="page-title min-w-0 text-foreground" style={{ "--lettres": t("Bonjour {name}", { name: firstName }).length + 3 } as CSSProperties}>{t("Bonjour {name}", { name: firstName })}<span className="emoji-titre" aria-hidden>{EMOJI_BONJOUR}</span></h1>
                 </div>

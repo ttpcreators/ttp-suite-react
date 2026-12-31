@@ -1,3 +1,5 @@
+import { useIosPhone } from "@/components/mobile/ios-sheet";
+import { GROUPE_LIGNES, LigneEtat, SectionLignes } from "@/components/ui/ligne-reglage";
 import { fmtDayTime } from "@/lib/dates";
 import { useEffect, useRef, useState } from "react";
 import { HeartPulse, CheckCircle2, AlertTriangle, XCircle, RefreshCw, ChevronDown, ChevronUp, Clock } from "@/components/icons";
@@ -42,6 +44,7 @@ export function Diagnostique() {
   const [running, setRunning] = useState(false);
   const [showIncidents, setShowIncidents] = useState(false);
   const ranOnce = useRef(false);
+  const telephone = useIosPhone();
 
   const snap = history?.[0] ?? null;
 
@@ -75,6 +78,41 @@ export function Diagnostique() {
         ? "Quelques points à surveiller."
         : "Un problème a été détecté.";
   const incidents = (history ?? []).filter((s) => s.overall !== "ok");
+
+  if (telephone) {
+    return (
+      <div className="flex flex-col gap-4">
+        <div className="flex items-center gap-3.5 rounded-[24px] bg-surface px-4 py-3.5">
+          <OverallIcon className={cn("h-7 w-7 shrink-0", META[overall].cls)} />
+          <div className="min-w-0 flex-1">
+            <div className="text-[15px] font-medium text-foreground">{overallLine}</div>
+            <div className="mt-0.5 text-[13px] text-muted-foreground">{running ? "Vérification…" : snap ? fmtWhen(snap.ts) : ""}</div>
+          </div>
+          <button type="button" onClick={run} disabled={running} className="h-10 shrink-0 rounded-full bg-primary/10 px-4 text-[15px] font-medium text-primary disabled:opacity-50">
+            Relancer
+          </button>
+        </div>
+        <BugsPanel />
+        <ControleMatinPanel />
+        {!!snap?.checks.length && (
+          <SectionLignes titre="Ce qui est vérifié">
+            <div className={cn(GROUPE_LIGNES, "iphone:[--retrait:1rem]")}>
+              {snap.checks.map((c) => <LigneEtat key={c.key} titre={c.label} detail={c.detail} etat={c.status === "ok" ? "ok" : "alerte"} alerte={c.status === "down" ? "En panne" : "À surveiller"} />)}
+            </div>
+          </SectionLignes>
+        )}
+        {incidents.length > 0 && (
+          <SectionLignes titre="Incidents" compte={incidents.length} action={incidents.length > 3 ? { label: showIncidents ? "Réduire" : "Tout voir", onClick: () => setShowIncidents((v) => !v) } : undefined}>
+            <div className={cn(GROUPE_LIGNES, "iphone:[--retrait:1rem]")}>
+              {incidents.slice(0, showIncidents ? 30 : 3).map((s) => (
+                <LigneEtat key={s.ts} titre={fmtWhen(s.ts)} detail={s.checks.filter((c) => c.status !== "ok").map((c) => `${c.label} : ${c.detail}`).join(" · ")} etat="neutre" />
+              ))}
+            </div>
+          </SectionLignes>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">

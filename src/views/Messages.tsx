@@ -32,6 +32,7 @@ import { sansFormule } from "@/lib/fichierSur";
 import { insererContactAvecOrigine } from "@/lib/contactOrigineDb";
 import { LoadingRows } from "@/components/ui/loading";
 import { EmptyState } from "@/components/ui/empty-state";
+import { RepereEcran } from "@/components/ui/repere-ecran";
 
 /** Valeur vide stable : un `{}` neuf à chaque rendu relancerait les useMemo. */
 const SANS_LIBELLES: Record<string, string[]> = {};
@@ -172,7 +173,7 @@ function ListeEnAttente() {
   return (
     <div role="status" aria-label="Chargement des messages" className="flex flex-col">
       <div className="h-11 rounded-full bg-field" />
-      <div className="my-2.5 flex gap-2 pb-0.5">{[56, 112, 122].map((w) => <span key={w} className="h-9 rounded-full bg-surface" style={{ width: w }} />)}</div>
+      <div className="mb-3 mt-3 flex gap-2">{[56, 112, 122].map((w) => <span key={w} className="h-9 rounded-full bg-surface" style={{ width: w }} />)}</div>
       <div className="overflow-hidden rounded-[24px] bg-surface">
         {[62, 44, 70, 52, 58, 40, 66].map((w, i) => (
           <div key={i} className="flex animate-pulse items-start gap-3 px-4 py-3 motion-reduce:animate-none">
@@ -442,7 +443,7 @@ export function Messages() {
             <input type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Chercher un nom, un @, un mot, un mail" className="h-11 w-full bg-field pl-10 pr-10 [&::-webkit-search-cancel-button]:hidden text-[16px] outline-none placeholder:text-faint" />
             {q && <button type="button" onClick={() => setQ("")} className="absolute right-0 top-0 grid h-11 w-11 place-items-center text-faint" aria-label="Effacer"><X className="h-4 w-4" /></button>}
           </label>
-          <div className="-mx-4 mt-2.5 flex items-center gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="-mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {[{ v: "toutes", label: "Tout", n: 0 }, { v: "repondre", label: "À répondre", n: counts.repondre }, { v: "emails", label: "Mail trouvé", n: counts.emails }].map((c) => (
               <button key={c.v} type="button" aria-pressed={filter === c.v} data-haptic="nav" onClick={() => changerFiltre(c.v)} className={cn("puce", filter === c.v && "puce-on")}>
                 {c.label}
@@ -504,7 +505,8 @@ export function Messages() {
       )}
 
       {/* Refonte : la liste des conversations et la conversation ouverte, deux cartes blanches côte à côte. */}
-      {(!phone || current) && <div ref={pageRef} data-mail-open={current ? "" : undefined} className="grid min-h-[60vh] grid-cols-1 gap-4 md:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
+      {current && <RepereEcran nom="mail-ouvert" />}
+      {(!phone || current) && <div ref={pageRef} className="grid min-h-[60vh] grid-cols-1 gap-4 md:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
         {/* Liste */}
         <div className={cn("flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[20px] border border-border bg-surface shadow-card", current && "hidden md:flex")}>
           <div className="space-y-2 border-b border-border px-4 pb-3 pt-4">
@@ -971,7 +973,7 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
 
   return (
     // Téléphone : la conversation s'arrête au-dessus de la barre d'onglets, le champ de réponse
-    // reste visible (titre et onglets masqués par `data-mail-open`, comme un mail ouvert).
+    // reste visible (titre et onglets masqués par `RepereEcran`, comme un mail ouvert).
     <div className="ios-chat flex h-full max-h-[78vh] flex-col max-md:h-[calc(100dvh-126px-env(safe-area-inset-top)-max(0.75rem,env(safe-area-inset-bottom)))] max-md:max-h-none max-md:min-h-[320px]">
       <div className="flex items-center gap-3 border-b border-border px-4 py-3.5 max-md:gap-2 max-md:py-2 max-md:pl-1 max-md:pr-2 md:flex-wrap md:px-6">
         <button type="button" onClick={onBack} className="grid h-11 w-11 place-items-center rounded-[14px] text-muted-foreground hover:bg-rowhover max-md:w-9 max-md:text-foreground md:hidden" aria-label="Retour"><ChevronLeft className="h-6 w-6" /></button>

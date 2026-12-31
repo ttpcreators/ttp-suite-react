@@ -6,7 +6,7 @@ import { estAppNative, estMiseEnPageIphone } from "@/lib/appNative";
 import { ParlerAlfredHost, parlerAlfred } from "@/components/parler-alfred";
 import { lazyImport, preparerPage } from "@/lib/appUpdate";
 import { glisser, oublierPages } from "@/lib/glisser";
-import { PageActiveContext } from "@/lib/useLive";
+import { PageActive } from "@/lib/useLive";
 import { SIGNATURE_KEY, setCurrentSignature, validSig } from "@/lib/agencySignature";
 import { Loader } from "@/components/ui/loader";
 import { Bot, FileSignature, Moon, Sun, X, Columns2, SquareArrowRight, Plus, LogOut, Star, StarOff, Trash2, Eye } from "@/components/icons";
@@ -1730,7 +1730,7 @@ export default function App() {
                         const tabTitle = viewTitle(id);
                         return (
                           <div key={id} hidden={overlayActive || id !== active}>
-                            <PageActiveContext.Provider value={!overlayActive && id === active}>
+                            <PageActive active={!overlayActive && id === active}>
                             <ErrorBoundary variant="inline" label="Cette page" resetKey={`tab:${id}`}>
                               <Suspense fallback={PANE_FALLBACK}>
                                 <NavSubContext.Provider value={id === active ? sub : null}>
@@ -1744,7 +1744,7 @@ export default function App() {
                                 </NavSubContext.Provider>
                               </Suspense>
                             </ErrorBoundary>
-                            </PageActiveContext.Provider>
+                            </PageActive>
                           </div>
                         );
                       })}

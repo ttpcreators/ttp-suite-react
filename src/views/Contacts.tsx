@@ -63,7 +63,7 @@ import { TelField } from "@/components/tel-field";
 import { brandRecord, mergeMailHistory, sameBrand, type BrandMail } from "@/lib/brandRecord";
 import { loadBrandData, loadEmailActivity, type BrandData } from "@/lib/brandRecordDb";
 import { loadProspects } from "@/lib/prospectsDb";
-import { inDealWith, type ProspectLite } from "@/lib/prospectProposal";
+import { marquesEnAffaire, type ProspectLite } from "@/lib/prospectProposal";
 import { FicheMarque } from "@/components/fiche-marque";
 import { formatEuro } from "@/lib/money";
 import { DEFAULT_TEMPLATES, mailtoHref, readProspectTemplates, suggestedMail, type MailTemplate } from "@/lib/mailTemplates";
@@ -87,6 +87,7 @@ import {
 import { Star } from "@/components/icons";
 import { LoadingRows } from "@/components/ui/loading";
 import { TitreChamp } from "@/components/ui/titre-champ";
+import { ListeLongue } from "@/components/ui/liste-longue";
 
 type Row = {
   id: string;
@@ -692,12 +693,12 @@ export function Contacts() {
   // Collabs et prospects (fiche marque, et marques en affaire pour les filtres de relance).
   const [brandData, setBrandData] = useState<BrandData | null>(null);
   const [prospects, setProspects] = useState<ProspectLite[]>([]);
-  const inDeal = (brand: string | null | undefined) => inDealWith(brand, brandData?.collabs ?? [], prospects);
+  const inDeal = useMemo(() => marquesEnAffaire(brandData?.collabs ?? [], prospects), [brandData, prospects]);
 
   // Le filtre par tag se combine avec la recherche existante.
-  // NB : calcul simple (pas de hook) placé AVANT les retours anticipés, car la fiche
-  // affichée (et donc l'historique Gmail chargé) en dépend.
-  const filtered = (rows ?? []).filter((row) => {
+  // Placé AVANT les retours anticipés, car la fiche affichée (et donc l'historique Gmail chargé) en dépend.
+  // Gardé en mémoire : avec 2 800 contacts, le refaire à chaque affichage bloquait la page.
+  const filtered = useMemo(() => (rows ?? []).filter((row) => {
     if (tagFilter === CREATOR_FILTER) {
       if (!(row.creator ?? "").trim()) return false;
     } else if (tagFilter === FAV_FILTER) {
@@ -719,7 +720,26 @@ export function Contacts() {
     if (origineFilter && (row.origine ?? "").trim().toLowerCase() !== origineFilter) return false;
     return matchQuery(query, row.brand, row.person, row.role, row.email, row.tag)
       && matchWords(pageQ, row.brand, row.person, row.first_name, row.last_name, row.role, row.email, row.tag, row.city, row.instagram, row.phone, row.creator);
-  });
+  }), [rows, tagFilter, favParContact, contactFilter, cityFilter, origineFilter, query, pageQ, inDeal, relanceDays]);
+  // Synthèse (4 cases).
+  const comptes = useMemo(() => {
+    const c = { contactes: 0, relancer: 0, avecMail: 0, jamais: 0, categoriesJamais: new Set<string>(), parCreateur: false };
+    for (const r of rows ?? []) {
+      const touches = parseTouches(r.touches);
+      const affaire = inDeal(r.brand);
+      // Une marque en collab ou en négociation compte comme « déjà contactée » (on lui parle).
+      if (r.last_contacted || touches.length > 0 || affaire) c.contactes += 1;
+      else {
+        c.jamais += 1;
+        const tag = (r.tag ?? "").trim();
+        if (tag) c.categoriesJamais.add(tag);
+      }
+      if (!affaire && needsRelance(touches, r.last_contacted, relanceDays)) c.relancer += 1;
+      if ((r.email ?? "").trim()) c.avecMail += 1;
+      if ((r.creator ?? "").trim()) c.parCreateur = true;
+    }
+    return c;
+  }, [rows, inDeal, relanceDays]);
 
   // Fiche affichée : grand écran = le contact choisi (sinon le 1er de la liste) ;
   // téléphone / tablette = le contact touché, dans une feuille.
@@ -1058,7 +1078,8 @@ export function Contacts() {
   // NB : calcul simple (PAS de useMemo) — on est APRÈS les early returns
   // `if (error)` / `if (rows === null)`, donc un hook ici changerait le nombre
   // de hooks entre deux rendus → React #310. Ne jamais mettre de hook ici.
-  const pickContacts: PickContact[] = (rows ?? [])
+  // Seulement quand la fenêtre d'envoi est ouverte.
+  const pickContacts: PickContact[] = (mailOpen ? rows ?? [] : [])
     .filter((r) => r.email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email))
     .map((r) => ({ email: r.email, label: [r.brand, r.person].filter((x) => x && x !== "—").join(" · ") || r.email, tag: r.tag }));
 
@@ -1197,7 +1218,7 @@ export function Contacts() {
     }
   };
 
-  const hasCreatorContacts = currentRows.some((r) => (r.creator ?? "").trim());
+  const hasCreatorContacts = comptes.parCreateur;
 
   // Choisir un contact : fiche de droite (grand écran) ou feuille (téléphone, tablette).
   const pick = (id: string) => {
@@ -1305,14 +1326,12 @@ export function Contacts() {
     if (r) writeAction(r, relance)?.run();
   };
 
-  // Synthèse (4 cases) : mêmes comptes que l'ancien bento.
   const total = currentRows.length;
-  // Une marque en collab ou en négociation compte comme « déjà contactée » (on lui parle).
-  const contactedCount = currentRows.filter((r) => r.last_contacted || parseTouches(r.touches).length > 0 || inDeal(r.brand)).length;
-  const relancerCount = currentRows.filter((r) => !inDeal(r.brand) && needsRelance(parseTouches(r.touches), r.last_contacted, relanceDays)).length;
-  const withEmail = currentRows.filter((r) => (r.email ?? "").trim()).length;
-  const neverRows = currentRows.filter((r) => !r.last_contacted && parseTouches(r.touches).length === 0 && !inDeal(r.brand));
-  const neverCats = new Set(neverRows.map((r) => (r.tag ?? "").trim()).filter(Boolean)).size;
+  const contactedCount = comptes.contactes;
+  const relancerCount = comptes.relancer;
+  const withEmail = comptes.avecMail;
+  const neverCount = comptes.jamais;
+  const neverCats = comptes.categoriesJamais.size;
 
   // ── Favoris ──
   // Chacun ses étoiles (la base pose l'auteur) ; la liste montre celles de toute l'équipe.
@@ -2076,12 +2095,12 @@ export function Contacts() {
         {/* Colonne principale */}
         <div className="@container min-w-0">
           {/* Synthèse : quatre cases dans un seul panneau (téléphone : bande compacte qui défile) */}
-          {total > 0 && iosPhone && (relancerCount > 0 || neverRows.length > 0 || contactFilter !== "all") && (
+          {total > 0 && iosPhone && (relancerCount > 0 || neverCount > 0 || contactFilter !== "all") && (
             <PhoneStrip
               className="mb-3"
               items={[
                 { label: `À relancer, ${relanceDays} j+`, value: String(relancerCount), tone: TONE_TEXT.wait, active: contactFilter === "relancer", onClick: () => setContactFilter(contactFilter === "relancer" ? "all" : "relancer") },
-                { label: "Jamais contactés", value: String(neverRows.length) },
+                { label: "Jamais contactés", value: String(neverCount) },
               ]}
             />
           )}
@@ -2123,7 +2142,7 @@ export function Contacts() {
               </div>
               <div className={kpiCell}>
                 <span className={kpiLabel}>Jamais contactés</span>
-                <span className={kpiValue}>{neverRows.length}</span>
+                <span className={kpiValue}>{neverCount}</span>
                 <span className="text-[12px] text-muted-foreground">
                   {neverCats > 0 ? `dans ${neverCats} catégorie${neverCats > 1 ? "s" : ""}` : `${tagList.length} catégorie${tagList.length > 1 ? "s" : ""}`}
                 </span>
@@ -2332,12 +2351,12 @@ export function Contacts() {
                     {g.type}
                     <span className="text-[12px] font-normal tabular-nums text-muted-foreground">{g.items.length}</span>
                   </h3>
-                  <ul className="lignes flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">{g.items.map((i) => renderRow(i.contact))}</ul>
+                  <ul className="lignes flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5"><ListeLongue id={`contacts:favoris:${g.type}`} paquet="flex flex-col gap-0.5" lignes={g.items} rendre={(i) => renderRow(i.contact)} /></ul>
                 </section>
               ))}
             </div>
           ) : (
-            <ul className="lignes flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">{filtered.map(renderRow)}</ul>
+            <ul className="lignes flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5"><ListeLongue id="contacts" paquet="flex flex-col gap-0.5" lignes={filtered} rendre={renderRow} /></ul>
           )}
         </div>
 

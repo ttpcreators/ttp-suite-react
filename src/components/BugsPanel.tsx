@@ -1,8 +1,12 @@
+import { useIosPhone } from "@/components/mobile/ios-sheet";
+import { SwipeRow } from "@/components/mobile/swipe-row";
+import { GROUPE_LIGNES, SectionLignes } from "@/components/ui/ligne-reglage";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { fmtDayTime } from "@/lib/dates";
 import { useStickyState } from "@/lib/useStickyState";
 import { useCallback, useEffect, useState } from "react";
-import { Bell, Bug, Check, ChevronDown, ChevronUp, Copy, RefreshCw } from "@/components/icons";
+import { Bell, Bug, Check, ChevronDown, ChevronRight, ChevronUp, Copy, RefreshCw } from "@/components/icons";
 import { sendTestError } from "@/lib/errorReport";
 import { supabase } from "@/lib/supabase";
 import { signalBell } from "@/lib/bellRefresh";
@@ -60,6 +64,7 @@ export function BugsPanel() {
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
+  const telephone = useIosPhone();
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -102,6 +107,42 @@ export function BugsPanel() {
       toast("Copie impossible");
     }
   };
+
+  if (telephone) {
+    return (
+      <SectionLignes titre="Bugs signalés" compte={open.length} action={{ label: testing ? "Envoi…" : "Tester l'alerte", onClick: () => void test(), occupe: testing }}>
+        {rows === null ? null : open.length === 0 ? (
+          <EmptyState icon={Check} title="Aucun bug à régler" />
+        ) : (
+          <ul className={cn(GROUPE_LIGNES, "iphone:[--retrait:1rem]")}>
+            {open.map((g) => (
+              <li key={g.message}>
+                <SwipeRow actions={[{ key: "resolu", label: "Réglé", icon: Check, tone: "green", onClick: () => void resolve(g) }]}>
+                  <ActionMenu
+                    label={g.message}
+                    sheetTitle="Bug signalé"
+                    buttonClassName="flex min-h-[52px] w-full items-center gap-3 px-4 py-2.5 text-left"
+                    items={[
+                      { key: "copier", label: "Copier pour Claude", icon: Copy, onClick: () => void copy(g) },
+                      { key: "resolu", label: "Marquer résolu", icon: Check, onClick: () => void resolve(g) },
+                    ]}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 text-[15px] text-foreground [overflow-wrap:anywhere]">{g.message}</span>
+                      <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
+                        {[g.last.page || "Page inconnue", fmt(g.last.created_at), g.rows.length > 1 ? `${g.rows.length} fois` : ""].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    <ChevronRight aria-hidden className="h-[18px] w-[18px] shrink-0 text-faint" />
+                  </ActionMenu>
+                </SwipeRow>
+              </li>
+            ))}
+          </ul>
+        )}
+      </SectionLignes>
+    );
+  }
 
   return (
     <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">

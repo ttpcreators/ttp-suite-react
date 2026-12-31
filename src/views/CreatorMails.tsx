@@ -1261,7 +1261,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
         </p>
       ) : (
         <Tabs
-          className="mt-2"
+          className="mt-2 iphone:mt-3"
           size="sm"
           fullWidth
           label={t("Mails affichés")}
@@ -1419,8 +1419,10 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
             {shown.map((th, i) => {
               const on = openId === th.id;
               const fresh = unseen.has(th.id) || activity.keys.has(`mail:${th.id}`);
+              const groupe = (x: { ts: number }) => dayGroup(x.ts, new Date(), locale);
+              const fin = !q && i < shown.length - 1 && groupe(shown[i + 1]) !== groupe(th);
               const row = (
-                <li key={th.id} className={mailCardCls(on)}>
+                <li key={th.id} className={mailCardCls(on)} data-fin={fin ? "" : undefined}>
                   <button type="button" aria-current={on || undefined} onClick={() => openFromList(th.id)} className={mailCardBtnCls}>
                     <span className="flex w-full min-w-0 items-start gap-3">
                       <Initial name={prettyName(th.brand)} email={th.brandEmail} size="md" />
@@ -1448,8 +1450,8 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
                 </li>
               );
               if (q) return row;
-              const g = dayGroup(th.ts, new Date(), locale);
-              const head = i === 0 || dayGroup(shown[i - 1].ts, new Date(), locale) !== g;
+              const g = groupe(th);
+              const head = i === 0 || groupe(shown[i - 1]) !== g;
               return head
                 ? [<li key={`g:${g}:${i}`} data-titre className="sticky top-0 z-[3] border-b border-border/70 bg-panel/95 px-4 pb-1.5 pt-3 text-[12px] font-medium text-muted-foreground backdrop-blur-sm">{t(g)}</li>, row]
                 : row;

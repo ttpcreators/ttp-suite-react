@@ -1,3 +1,5 @@
+import { LogoMarque } from "@/components/ui/logo-marque";
+import { ActionMenu, type ActionItem } from "@/components/ui/action-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { fmtAgoDays, fmtAgoSince, fmtDay } from "@/lib/dates";
 import { useStickyState } from "@/lib/useStickyState";
@@ -7,10 +9,10 @@ import { cn, initials, titleCase } from "@/lib/utils";
 import { MailAvatar } from "@/components/mail-avatar";
 import { brandDomainFrom } from "@/lib/mailAvatar";
 import {
-  MessageCircle, Mail, Phone, AtSign, Check, Clock, ScrollText, ChevronDown, UserRound, CalendarClock, Plus,
+  MessageCircle, Mail, Phone, Send, AtSign, Check, Clock, ScrollText, ChevronDown, UserRound, CalendarClock, Plus,
   Search,
 } from "@/components/icons";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { PageHeaderRow } from "@/components/ui/page-header";
@@ -38,6 +40,7 @@ import {
   type Touch, type TouchCanal, type WaMode, type ProspectSettings, type DerivedTone,
 } from "@/lib/touches";
 import { LoadingRows } from "@/components/ui/loading";
+import { ListeLongue } from "@/components/ui/liste-longue";
 
 /**
  * Page « WhatsApp » — le poste de travail prospection : qui contacter
@@ -214,8 +217,19 @@ export function WhatsappView() {
     (c) => all.reduce((n, x) => n + x.list.filter((t) => t.canal === c && t.kind !== "reponse" && new Date(t.date).getTime() >= weekMs).length, 0),
   );
 
+  // Téléphone : un seul bouton par ligne, les façons de contacter dans sa feuille.
+  const canauxDe = (x: ReturnType<typeof enrich>): ActionItem[] => [
+    ...(waLink(x.r.phone) ? [{ key: "whatsapp", label: "WhatsApp", icon: MessageCircle, onClick: () => act(x.r, "whatsapp") }] : []),
+    ...(x.r.email ? [{ key: "email", label: "Mail", icon: Mail, onClick: () => act(x.r, "email") }] : []),
+    ...(x.r.instagram ? [{ key: "instagram", label: "Instagram", icon: AtSign, onClick: () => act(x.r, "instagram") }] : []),
+    ...(x.r.phone && !waLink(x.r.phone) ? [{ key: "tel", label: "Appeler", icon: Phone, onClick: () => act(x.r, "tel") }] : []),
+    ...(x.list.length > 0 && lastTouch(x.list)?.kind !== "reponse"
+      ? [{ key: "repondu", label: "A répondu", icon: Check, onClick: () => void logTouch(x.r, lastTouch(x.list)?.canal ?? "autre", "reponse") }]
+      : []),
+  ];
+
   // ── rangée d'actions d'un contact ──
-  const Actions = ({ x }: { x: ReturnType<typeof enrich> }) => (
+  const boutons = ({ x }: { x: ReturnType<typeof enrich> }) => (
     <div className="flex shrink-0 items-center gap-1 sm:justify-end">
       {waLink(x.r.phone) && (
         <button
@@ -261,8 +275,29 @@ export function WhatsappView() {
     </div>
   );
 
-  const ContactRow = ({ x, showAgo }: { x: ReturnType<typeof enrich>; showAgo?: boolean }) => {
+  // Appelées comme de simples fonctions (pas <LigneContact />) : écrites dans la page, elles seraient sinon détruites
+  // puis recréées à chaque affichage.
+  const ligneContact = ({ x, showAgo }: { x: ReturnType<typeof enrich>; showAgo?: boolean }) => {
     const lt = lastTouch(x.list);
+    if (iosPhone) {
+      const canaux = canauxDe(x);
+      return (
+        <div className="flex items-center gap-3.5 px-4 py-3">
+          <LogoMarque marque={x.r.brand} domaine={brandDomainFrom(rows ?? [], x.r.brand)} email={x.r.email} />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[15px] font-medium text-foreground">{x.r.brand}</div>
+            <div className="mt-0.5 truncate text-[13px] text-muted-foreground">
+              {[x.r.person !== "—" ? x.r.person : "", showAgo && x.lastMs > 0 ? daysAgoLabel(x.lastMs) : "", showAgo && lt ? CANAL_LABELS[lt.canal] : ""].filter(Boolean).join(" · ")}
+            </div>
+          </div>
+          {canaux.length > 0 && (
+            <ActionMenu items={canaux} label={`Contacter ${x.r.brand}`} sheetTitle={x.r.brand} buttonClassName="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+              <Send className="h-[18px] w-[18px]" />
+            </ActionMenu>
+          )}
+        </div>
+      );
+    }
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 transition-colors hover:bg-rowhover sm:flex-nowrap sm:gap-y-0">
         {/* Photo ou logo de la marque (trouvé automatiquement depuis l'email), sinon initiales */}
@@ -292,7 +327,7 @@ export function WhatsappView() {
         </span>
         {/* Mobile : actions sur une 2e ligne sous le nom (alignées sur le texte) pour ne pas écraser la méta */}
         <div className="w-full pl-12 sm:w-[140px] sm:shrink-0 sm:pl-0">
-          <Actions x={x} />
+          {boutons({ x })}
         </div>
       </div>
     );
@@ -334,7 +369,7 @@ export function WhatsappView() {
     }
   };
 
-  const SequenceRow = ({ x }: { x: RelanceDue<Row> }) => (
+  const ligneSequence = ({ x }: { x: RelanceDue<Row> }) => (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 transition-colors hover:bg-rowhover sm:flex-nowrap sm:gap-y-0">
       <MailAvatar
         name={x.r.person !== "—" ? x.r.person : x.r.brand}
@@ -497,13 +532,13 @@ export function WhatsappView() {
           {seqDues.length === 0 ? (
             <EmptyState icon={CalendarClock} title="Aucune relance aujourd'hui" />
           ) : (
-            <div className="overflow-hidden rounded-[24px] bg-surface divide-y divide-border">{seqDues.map((x) => <SequenceRow key={x.r.id} x={x} />)}</div>
+            <div className="overflow-hidden rounded-[24px] bg-surface divide-y divide-border iphone:[--retrait:72px]"><ListeLongue id="a-contacter:sequences" paquet="[&>:not(:last-child)]:border-b [&>:not(:last-child)]:border-border" balise="div" lignes={seqDues} rendre={(x) => <Fragment key={x.r.id}>{ligneSequence({ x })}</Fragment>} /></div>
           )}
         </section>
       )}
 
       {/* 1) À relancer aujourd'hui */}
-      {pool.length > 0 && view === "all" && !seqDues.length && !aRelancer.length && !jamais.length && (
+      {!iosPhone && pool.length > 0 && view === "all" && !seqDues.length && !aRelancer.length && !jamais.length && (
         <EmptyState className="mb-5" icon={Check} title="Personne à relancer" text={`Tout le carnet a eu un message il y a moins de ${relanceDays} jours.`} />
       )}
       {pool.length > 0 && ((view === "all" && aRelancer.length > 0) || view === "relance") && (
@@ -512,7 +547,7 @@ export function WhatsappView() {
           {aRelancer.length === 0 ? (
             <EmptyState icon={Check} title="Personne à relancer" text={`Tout le carnet a eu un message il y a moins de ${relanceDays} jours.`} />
           ) : (
-            <div className="overflow-hidden rounded-[24px] bg-surface divide-y divide-border">{aRelancer.map((x) => <ContactRow key={x.r.id} x={x} showAgo />)}</div>
+            <div className="overflow-hidden rounded-[24px] bg-surface divide-y divide-border iphone:[--retrait:72px]"><ListeLongue id="a-contacter:relance" paquet="[&>:not(:last-child)]:border-b [&>:not(:last-child)]:border-border" balise="div" ligne={iosPhone ? 67 : 62} lignes={aRelancer} rendre={(x) => <Fragment key={x.r.id}>{ligneContact({ x, showAgo: true })}</Fragment>} /></div>
           )}
         </section>
       )}
@@ -524,7 +559,7 @@ export function WhatsappView() {
           {jamais.length === 0 ? (
             <EmptyState icon={Check} title="Tout le carnet a été contacté" text={jamaisSansCoord > 0 ? `${jamaisSansCoord} contact${jamaisSansCoord > 1 ? "s" : ""} sans mail ni téléphone.` : undefined} />
           ) : (
-            <div className="overflow-hidden rounded-[24px] bg-surface divide-y divide-border">{jamais.map((x) => <ContactRow key={x.r.id} x={x} />)}</div>
+            <div className="overflow-hidden rounded-[24px] bg-surface divide-y divide-border iphone:[--retrait:72px]"><ListeLongue id="a-contacter:jamais" paquet="[&>:not(:last-child)]:border-b [&>:not(:last-child)]:border-border" balise="div" ligne={iosPhone ? 67 : 62} lignes={jamais} rendre={(x) => <Fragment key={x.r.id}>{ligneContact({ x })}</Fragment>} /></div>
           )}
         </section>
       )}
@@ -533,20 +568,18 @@ export function WhatsappView() {
       {(view === "all" || view === "encours") && enCours.length > 0 && (
         <section className="mb-5">
           <h2 className="mb-2 px-1 text-[17px] font-medium leading-tight text-foreground">En cours <span className="font-normal tabular-nums text-muted-foreground">{enCours.length}</span></h2>
-          <div className="overflow-hidden rounded-[24px] bg-surface divide-y divide-border">
-            {enCours
-              .sort((a, b) => b.lastMs - a.lastMs)
-              .map((x) => <ContactRow key={x.r.id} x={x} showAgo />)}
+          <div className="overflow-hidden rounded-[24px] bg-surface divide-y divide-border iphone:[--retrait:72px]">
+            <ListeLongue id="a-contacter:encours" paquet="[&>:not(:last-child)]:border-b [&>:not(:last-child)]:border-border" balise="div" ligne={iosPhone ? 67 : 62} lignes={enCours.sort((a, b) => b.lastMs - a.lastMs)} rendre={(x) => <Fragment key={x.r.id}>{ligneContact({ x, showAgo: true })}</Fragment>} />
           </div>
         </section>
       )}
 
       {/* 4) Journal d'activité (replié) */}
-      <section className="rounded-[24px] bg-card p-4">
+      <section className={cn("rounded-[24px] bg-card p-4 iphone:py-3", iosPhone && !journal.length && "hidden")}>
         <button type="button" onClick={() => setJournalOpen(!journalOpen)} className="flex w-full items-center gap-2 text-left">
-          <span className="grid size-7 place-items-center rounded-full bg-panel text-muted-foreground"><ScrollText className="h-4 w-4" /></span>
-          <span className="text-[13px] font-semibold tracking-tight text-foreground">Journal de prospection</span>
-          <span className="rounded-full bg-rowhover px-2 py-0.5 text-[10px] font-semibold tabular-nums text-muted-foreground">{journal.length}</span>
+          <span className="iphone:hidden grid size-7 place-items-center rounded-full bg-panel text-muted-foreground"><ScrollText className="h-4 w-4" /></span>
+          <span className="text-[13px] font-semibold tracking-tight text-foreground iphone:text-[15px] iphone:font-normal iphone:tracking-normal">Journal de prospection</span>
+          <span className="rounded-full bg-rowhover px-2 py-0.5 text-[10px] font-semibold tabular-nums text-muted-foreground iphone:bg-transparent iphone:px-0 iphone:text-[15px] iphone:font-normal">{journal.length}</span>
           <ChevronDown className={cn("ml-auto h-4 w-4 text-faint transition-transform", journalOpen && "rotate-180")} />
         </button>
         {journalOpen && (
@@ -554,7 +587,7 @@ export function WhatsappView() {
             {journal.length === 0 ? (
               <div className="px-2 py-3 text-center text-[12px] text-faint">Rien pour le moment. Chaque bouton cliqué laissera une trace ici.</div>
             ) : (
-              journal.map(({ t, r }) => (
+              <ListeLongue id="a-contacter:journal" balise="div" ligne={30} lignes={journal} rendre={({ t, r }) => (
                 <div key={t.id} className="flex items-baseline gap-2.5 rounded-md px-2 py-1.5 text-[11px] hover:bg-rowhover">
                   <span className="shrink-0 tabular-nums text-faint">
                     {fmtDay(t.date)}
@@ -563,7 +596,7 @@ export function WhatsappView() {
                   <span className="shrink-0 text-muted-foreground">{CANAL_LABELS[t.canal]}</span>
                   <span className="min-w-0 truncate text-muted-foreground">{r.brand}{r.person !== "—" ? ` · ${titleCase(r.person)}` : ""}</span>
                 </div>
-              ))
+              )} />
             )}
           </div>
         )}

@@ -376,9 +376,9 @@ export function Reversements() {
                 const restantes = r.lines.filter((l) => l.state !== "reverse");
                 const ouvert = ouverts.has(r.creator);
                 return (
-                  <div key={r.creator} className="rounded-[24px] bg-surface p-5 iphone:p-3.5">
+                  <div key={r.creator} className="rounded-[24px] bg-surface p-5 iphone:p-4">
                     <div className="flex items-start gap-3">
-                      <CreatorAvatar name={titleCase(r.creator)} photoUrl={photoOf(r.creator)} className="h-10 w-10 shrink-0 rounded-xl" />
+                      <CreatorAvatar name={titleCase(r.creator)} photoUrl={photoOf(r.creator)} className="h-10 w-10 shrink-0 rounded-xl iphone:h-[42px] iphone:w-[42px] iphone:rounded-[13px]" />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[15px] font-semibold text-foreground">{titleCase(r.creator)}</div>
                         <div className="truncate text-[12px] text-faint">{meta(r)}</div>
@@ -391,7 +391,12 @@ export function Reversements() {
                     </div>
 
                     {/* Pourquoi on doit cet argent : les factures pas encore reversées. */}
-                    {restantes.length > 0 && (
+                    {natif && restantes.length === 1 && restantes[0].state !== "partiel" ? (
+                      <p className="mt-3 text-[13px] text-muted-foreground">
+                        {restantes[0].brand || "Marque"}
+                        {[restantes[0].ref, restantes[0].paidOn ? `payée le ${fmtDayAny(restantes[0].paidOn)}` : ""].filter(Boolean).map((x) => ` · ${x}`).join("")}
+                      </p>
+                    ) : restantes.length > 0 && (
                       <ul className="mt-4 divide-y divide-border overflow-hidden rounded-xl bg-panel iphone:mt-3 iphone:rounded-none iphone:border-t iphone:border-[var(--filet)] iphone:bg-transparent">
                         {restantes.map((l) => (
                           <LigneFacture key={l.id} l={l} resteSeul />
@@ -405,7 +410,7 @@ export function Reversements() {
                     {openFor === r.creator ? (
                       formulaire(r)
                     ) : (
-                      <div className="mt-4 flex flex-wrap items-center gap-2 iphone:mt-1 iphone:flex-nowrap">
+                      <div className="mt-4 flex flex-wrap items-center gap-2 iphone:mt-3 iphone:flex-nowrap">
                         {!trop && boutonVerser(r, true)}
                         <BoutonDetail ouvert={ouvert} onClick={() => bascule(setOuverts, r.creator)} />
                       </div>
@@ -429,9 +434,9 @@ export function Reversements() {
                         type="button"
                         onClick={() => bascule(setOuverts, r.creator)}
                         aria-expanded={ouvert}
-                        className="flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-rowhover"
+                        className="flex w-full items-center gap-3 px-5 py-3 iphone:gap-3.5 iphone:px-4 text-left transition-colors hover:bg-rowhover"
                       >
-                        <CreatorAvatar name={titleCase(r.creator)} photoUrl={photoOf(r.creator)} className="h-8 w-8 shrink-0 rounded-lg" />
+                        <CreatorAvatar name={titleCase(r.creator)} photoUrl={photoOf(r.creator)} className="h-8 w-8 shrink-0 rounded-lg iphone:h-[42px] iphone:w-[42px] iphone:rounded-[13px]" />
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-[14px] font-medium text-foreground">{titleCase(r.creator)}</div>
                           <div className="truncate text-[12px] text-faint">{meta(r, `${formatEuro(r.reverse)} versés`)}</div>

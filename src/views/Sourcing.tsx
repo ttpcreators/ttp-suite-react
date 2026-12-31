@@ -1,3 +1,4 @@
+import { GROUPE_LIGNES } from "@/components/ui/ligne-reglage";
 import { teinteDuNom } from "@/lib/teintes";
 import { useStickyState } from "@/lib/useStickyState";
 import { matchWords } from "@/lib/search";
@@ -29,7 +30,7 @@ import { useAppState, useAppStateKey, getAppStateKey, mergeAppStateKey, type App
 import { guessSport } from "@/lib/niche";
 import { TONE_DOT, TONE_PILL, TONE_TEXT } from "@/lib/statusTone";
 import { PEPITE, scoreBreakdown, scoreOf, scoreTone, type ScoreBreakdown } from "@/lib/sourcingScore";
-import { Overlay } from "@/components/mobile/ios-sheet";
+import { Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
 import { fmtCompact } from "@/lib/timeSeries";
 import { EMPTY, fmtDay } from "@/lib/dates";
 import { keyboardProps } from "@/lib/inputKeyboard";
@@ -401,6 +402,7 @@ const poolKey = (handle: string) => (/youtube\.com|youtu\.be/i.test(handle) ? `y
 
 /** Trouver des créateurs : colonne principale (recherche, filtres, liste) + panneau « Profil sélectionné ». */
 function CreatorFinder({ paused }: { paused: boolean }) {
+  const telephone = useIosPhone();
   const [source, setSource] = useStickyState("sourcing:depart", ["marque", "similaire", "liste"] as const, "marque");
   const [brandIn, setBrandIn] = useState("");
   const [creatorIn, setCreatorIn] = useState("");
@@ -1058,7 +1060,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
       <div className="@container min-w-0">
         {searchOpen || !last ? (
           /* 1. Chercher : le réseau, la façon de chercher (en cartes), un seul champ, un bouton qui dit ce qu'il fait */
-          <form onSubmit={(e) => { e.preventDefault(); run(); }} className="flex flex-col gap-3 rounded-[24px] bg-surface p-4">
+          <form onSubmit={(e) => { e.preventDefault(); run(); }} className={cn("flex flex-col gap-3", telephone ? "" : "rounded-[24px] bg-surface p-4")}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[15px] font-semibold text-foreground">Comment chercher ?</span>
               <div className="flex items-center gap-2">
@@ -1079,10 +1081,19 @@ function CreatorFinder({ paused }: { paused: boolean }) {
                 />
               </div>
             </div>
-            <div role="radiogroup" aria-label="Façon de chercher" className="grid grid-cols-1 gap-2 @xl:grid-cols-3">
+            <div role="radiogroup" aria-label="Façon de chercher" className={telephone ? cn(GROUPE_LIGNES, "iphone:[--retrait:1rem]") : "grid grid-cols-1 gap-2 @xl:grid-cols-3"}>
               {CARDS.map((o) => {
                 const on = o.value === startVal;
                 return (
+                  telephone ? (
+                    <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => (isYt ? setYtSource(o.value as typeof ytSource) : setSource(o.value as typeof source))} className="flex w-full items-center gap-3 px-4 py-3 text-left">
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[15px] text-foreground">{o.title}</span>
+                        <span className="mt-0.5 block text-[13px] text-muted-foreground">{o.short}</span>
+                      </span>
+                      <Check aria-hidden className={cn("h-5 w-5 shrink-0 text-primary", !on && "invisible")} />
+                    </button>
+                  ) : (
                   <button
                     key={o.value}
                     type="button"
@@ -1097,6 +1108,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
                     <span className="text-[14px] font-semibold text-foreground">{o.title}</span>
                     <span className="text-[12px] leading-snug text-muted-foreground">{o.short}</span>
                   </button>
+                  )
                 );
               })}
             </div>
@@ -1107,7 +1119,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
                 <textarea aria-label="Liste de @" value={listIn} onChange={(e) => setListIn(e.target.value)} {...keyboardProps("handle")} rows={4} placeholder={"@lea.fit\n@ines.run\ninstagram.com/camille.yoga"} className="w-full resize-y rounded-[20px] bg-field px-3 py-2.5 text-[14px] leading-relaxed text-foreground outline-none placeholder:text-faint" />
               )
             ) : (
-              <label className="flex h-11 min-w-0 items-center gap-1.5 rounded-full bg-field px-4">
+              <label className="flex h-11 min-w-0 items-center gap-1.5 rounded-full bg-field px-4 iphone:h-12 iphone:bg-surface">
                 {isYt && ytSource === "search" ? <Search className="h-4 w-4 shrink-0 text-faint" /> : !isYt ? <span aria-hidden className="text-[15px] font-medium text-faint">@</span> : null}
                 <input
                   aria-label={isYt ? (ytSource === "search" ? "Thème" : "Marque") : source === "marque" ? "@ de la marque" : "@ du créateur"}

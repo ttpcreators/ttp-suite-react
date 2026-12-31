@@ -1368,7 +1368,7 @@ function TimeGridView({
             const key = toKey(d);
             const placed = layoutDay(byDay.get(key) ?? []);
             return (
-              <div key={key} className={cn("relative border-l border-border", key === tKey && "bg-field/40")}>
+              <div key={key} className={cn("relative border-l border-border", key === tKey && !compact && "bg-field/40")}>
                 {hours.slice(0, -1).map((h) => (
                   <button
                     key={h}

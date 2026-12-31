@@ -156,6 +156,8 @@ pour toute l'équipe dans Paramètres → Apparence → « Couleurs des classeur
 | `AgentEditor.tsx`, `agent-avatar.tsx` | Fiche d'un agent IA, photo commune des agents (la peluche). |
 | `accueil-blocs.tsx` | Accueil de la refonte : chiffres clés, Collabs par étape, Agenda du jour (cartes blanches). |
 | `ui/alfred-mark.tsx` | Alfred : la peluche des agents, en taille d'icône (onglets, menus). |
+| `ui/liste-longue.tsx` | `ListeLongue` : une liste de centaines de lignes dont seules celles proches de l'écran sont dessinées (règles dans `src/lib/fenetreListe.ts`). |
+| `ui/repere-ecran.tsx` | `RepereEcran` : dit à toute l'app ce qui est ouvert (mail, bandeau réseau), à la place d'un `:has()` sur la page. |
 | `ui/titre-champ.tsx` | `TitreChamp` : le titre d'un champ avec son icône, choisie d'après le mot (`iconeChamp.ts`). Tout nouveau champ passe par lui (ou par `form.tsx`, qui le fait déjà). |
 | `MonthlyReport.tsx` | Rapport mensuel d'un créateur (écran et PDF). |
 | `WeeklyRoutines.tsx` | Routines « Chaque semaine » de la To-do. |

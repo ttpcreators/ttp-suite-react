@@ -11,7 +11,7 @@ import { useSeen } from "@/lib/useSeen";
 import { ExcluAlert } from "@/components/exclu-alert";
 import { lazyImport } from "@/lib/appUpdate";
 import { contextPrompt, threadTranscript } from "@/lib/mailThreadContext";
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Suspense, cloneElement, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from "react";
 import { ExpandableActionBar } from "@/components/ui/expandable-action-bar";
 import { Loader, Spin } from "@/components/ui/loader";
 import { Mail, MailOpen, ArrowDownLeft, ArrowUpRight, ArrowLeft, Archive, Inbox, Search, PenLine, Reply, Forward, Settings2, RefreshCw, Send, Copy, MessageSquareText, Trash2, Undo2, BookUser, UsersRound, ChevronLeft, ChevronRight, ChevronDown, CircleAlert, Keyboard, RotateCw, X, FilePen, Smartphone, CircleSlash, type LucideIcon, UserRound } from "@/components/icons";
@@ -71,6 +71,7 @@ import { isIgnoredSender, type IgnoredSenders } from "../../supabase/functions/_
 import { haptic } from "@/lib/haptics";
 import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
 import { EmptyState } from "@/components/ui/empty-state";
+import { RepereEcran } from "@/components/ui/repere-ecran";
 
 // Espace mails d'un créateur (statuts, remarques, suivi), chargé seulement à la demande.
 const CreatorMailsAgency = lazy(lazyImport(() => import("@/views/CreatorMails").then((m) => ({ default: m.CreatorMailsAgency }))));
@@ -493,8 +494,10 @@ function RowAction({ icon: Icon, label, shortcut, onClick, danger, side = "botto
 }
 
 /** Une conversation de la liste : expéditeur et heure, objet, une ligne d'extrait. */
-function ThreadRow({ t, folder, on, cursor, showBox, draft, creator, creatorPhoto, tags, sentBy, onOpen, onArchive, onTrash, onToggleRead, onNotTodo }: {
+function ThreadRow({ t, folder, on, cursor, "data-fin": fin, showBox, draft, creator, creatorPhoto, tags, sentBy, onOpen, onArchive, onTrash, onToggleRead, onNotTodo }: {
   t: InboxThread; folder: Folder; on: boolean; cursor: boolean; showBox?: boolean; draft: boolean;
+  /** Dernière ligne avant un titre (« Hier ») : la carte s'arrête là, ses coins sont ronds. */
+  "data-fin"?: "";
   creator: string | null; creatorPhoto: string | null;
   /** Prénom de qui de l'équipe a envoyé le dernier mail du fil (« Envoyé par »), sinon "". */
   sentBy?: string;
@@ -516,7 +519,7 @@ function ThreadRow({ t, folder, on, cursor, showBox, draft, creator, creatorPhot
     { key: "trash", label: "Supprimer", icon: Trash2, tone: "red", onClick: onTrash },
   ];
   return (
-    <li className={mailCardCls(on, cursor)} data-key={keyOf(t)}>
+    <li className={mailCardCls(on, cursor)} data-key={keyOf(t)} data-fin={fin}>
       <SwipeRow actions={swipe} avant={{ key: "lu", label: t.unread ? "Marquer comme lu" : "Marquer non lu", icon: t.unread ? MailOpen : Mail, tone: "blue", onClick: onToggleRead }}>
         <button type="button" aria-current={on || undefined} onClick={onOpen} className={mailCardBtnCls}>
           <span className="flex w-full min-w-0 items-center gap-3 max-md:items-start">
@@ -2473,7 +2476,7 @@ export function Mails() {
   ];
   const inboxCol = (
     <section className={cn(listCls, readerOpen && "max-lg:hidden")} aria-label={folder === "sent" ? "Envoyés" : "Boîte de réception"}>
-      <div className="shrink-0 pb-3 pt-2 lg:border-b lg:border-border lg:px-4 lg:pb-2.5 lg:pt-3">
+      <div className="shrink-0 pb-3 pt-2 iphone:pt-0 lg:border-b lg:border-border lg:px-4 lg:pb-2.5 lg:pt-3">
         <div className="flex items-center gap-1">
           <div className="min-w-0 flex-1">
             <SearchField size="sm" inputRef={searchRef} value={inboxQuery} onChange={setInboxQuery} placeholder="Rechercher"
@@ -2499,7 +2502,7 @@ export function Mails() {
           )}
         </div>
         {/* Téléphone : une seule rangée, le dossier puis ce qu'on veut voir. */}
-        <div className="-mx-4 mt-2.5 flex items-center gap-2 overflow-x-auto px-4 lg:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="-mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 lg:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {dossiers}
           {(folder === "inbox"
             ? [
@@ -2619,6 +2622,7 @@ export function Mails() {
                         </li>,
                       );
                     }
+                    if (i < runs.length - 1 && dayGroup(runs[i + 1].head.ts) !== g) nodes.push(cloneElement(nodes.pop() as ReactElement<{ "data-fin"?: "" }>, { "data-fin": "" }));
                     return head ? [<li key={`g:${g}:${i}`} data-titre className="sticky top-0 z-[3] border-b border-border bg-surface px-4 pb-1.5 pt-3 text-[12px] font-medium text-muted-foreground">{g}</li>, ...nodes] : nodes;
                   })}
             </ul>
@@ -2704,7 +2708,7 @@ export function Mails() {
   };
   const draftsCol = (
     <section className={cn(listCls, readerOpen && "max-lg:hidden")} aria-label="Brouillons">
-      <div className="shrink-0 pb-3 pt-2 lg:border-b lg:border-border lg:px-4 lg:pb-2.5 lg:pt-3">
+      <div className="shrink-0 pb-3 pt-2 iphone:pt-0 lg:border-b lg:border-border lg:px-4 lg:pb-2.5 lg:pt-3">
         <div className="flex items-center gap-1">
           <h2 className="min-w-0 flex-1 truncate text-[17px] font-medium text-foreground lg:pl-1">Brouillons</h2>
           {boxSelect}
@@ -2768,7 +2772,7 @@ export function Mails() {
   // ── Liste : contacts ─────────────────────────────────────────────────────
   const contactsCol = (
     <section className={cn(listCls, readerOpen && "max-lg:hidden")} aria-label="Contacts">
-      <div className="shrink-0 pb-3 pt-2 lg:border-b lg:border-border lg:px-4 lg:pt-3">
+      <div className="shrink-0 pb-3 pt-2 iphone:pt-0 lg:border-b lg:border-border lg:px-4 lg:pt-3">
         <h2 className="truncate text-[17px] font-medium text-foreground lg:pl-1">Contacts</h2>
         <p className="mt-0.5 text-[12px] text-muted-foreground lg:pl-1">
           {contacts ? `${filtered.length} contact${filtered.length > 1 ? "s" : ""} avec mail` : "Chargement…"}
@@ -3279,9 +3283,9 @@ export function Mails() {
           <WriteButton onClick={openNewMail} />
         </PageHeaderRow>
       )}
+      {thread && <RepereEcran nom="mail-ouvert" />}
       <div
         ref={rootRef}
-        data-mail-open={thread ? "" : undefined}
         style={fillH ? { height: fillH } : undefined}
         className={cn(
           // Refonte : la barre des dossiers en haut, sur le fond, puis la liste et la lecture en cartes blanches.
