@@ -47,7 +47,7 @@ import { boutonAlarme, boutonDate, boutonVisio, creerAlarmes, demandeRetard, lir
 import { pieceAutorisee } from "./spark.mjs";
 import { noterEnvoi, noterGeste } from "./tri.mjs";
 import { discussionsEnAttente, lirePontLog } from "./whatsapp.mjs";
-import { oublierRepriseSi, repriseDue } from "./passage.mjs";
+import { claudeEnPause, oublierRepriseSi, repriseDue } from "./passage.mjs";
 import { avisPhoto, ciblePhoto, lireCoupe, preparerPhoto, rangerCaptures, RESEAUX_CAPTURE, reseauDe } from "./photo.mjs";
 import { sansCuisine, sansRemplissage, separerNotes, tonAReprendre } from "./texte.mjs";
 
@@ -2534,16 +2534,20 @@ export function trierEvenements(evenements) {
  * d'attente en moyenne avant qu'Alfred commence). Il a déjà son verrou et ses dossiers (alfred.sh). Un
  * seul à la fois ; raté, les nouvelles reviennent dans la file. Renvoie la promesse du passage, ou null.
  */
-export function passageDesNouvelles({ fichierEv, lu, lancer }) {
+export function passageDesNouvelles({ fichierEv, lu, lancer, enPause = () => false, maintenant = Date.now }) {
   let enCours = null;
+  let pasAvant = 0;
   return () => {
-    if (enCours || !existsSync(fichierEv) || !readFileSync(fichierEv, "utf8").trim()) return null;
+    // Un raté : 5 minutes avant de réessayer. Claude déconnecté ou à sa limite : à l'heure prévue.
+    if (enCours || maintenant() < pasAvant || enPause() || !existsSync(fichierEv) || !readFileSync(fichierEv, "utf8").trim()) return null;
     writeFileSync(lu, readFileSync(fichierEv, "utf8"));
     rmSync(fichierEv, { force: true });
     enCours = Promise.resolve(lancer())
       .catch(() => 1)
       .then((c) => {
-        if (c !== 0) appendFileSync(fichierEv, readFileSync(lu, "utf8"));
+        if (c === 0) return;
+        appendFileSync(fichierEv, readFileSync(lu, "utf8"));
+        pasAvant = maintenant() + 5 * 60_000;
       })
       .finally(() => {
         enCours = null;
@@ -3593,7 +3597,7 @@ async function main() {
     // Pendant un passage, l'écoute attend : un signe de vie par minute, pour que l'app ne le croie pas tombé.
     const vivant = () => pont(env, { action: "vivant" });
     const fichierEv = join(here, "etat/evenements.txt");
-    const nouvelles = passageDesNouvelles({ fichierEv, lu: join(here, "etat/evenements-lus.txt"), lancer: () => lancer(["--evenements"]) });
+    const nouvelles = passageDesNouvelles({ fichierEv, lu: join(here, "etat/evenements-lus.txt"), lancer: () => lancer(["--evenements"]), enPause: () => claudeEnPause(here) });
     // Stabilité (coupure du 20 novembre 2026, 4 h à 10 h, après la mise à jour de nuit) :
     // 1. une seule écoute à la fois : deux écoutes qui lisent Telegram en même temps se font
     //    refuser toutes les deux (erreur 409), et plus rien ne passe ;
