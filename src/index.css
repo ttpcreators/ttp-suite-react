@@ -389,7 +389,7 @@ html:not([data-theme="verre"]) :is(.bg-surface, .bg-card) .border:is(.border-bor
 /* Trois niveaux qui se distinguent d'un coup d'œil : le titre de la page, celui d'une section, puis des
    lignes sans gras (sauf Facturation, Relances, Documents et Contrats : `font-titre`). */
 .app-iphone :is(h1, h2, h3):is(.font-medium, .font-semibold):not(.page-phrase) { font-weight: 600; }
-.app-iphone .titre-aide { display: flex; align-items: center; gap: 0.375rem; min-height: 0; font: inherit; letter-spacing: inherit; line-height: inherit; color: inherit; }
+.ios-ui .titre-aide { display: flex; align-items: center; gap: 0.375rem; min-height: 0; font: inherit; letter-spacing: inherit; line-height: inherit; color: inherit; }
 /* Le même arrondi pour toutes les cartes. */
 .app-iphone :is(.bg-surface, .bg-card):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-2xl) {
   border-radius: var(--tuile);

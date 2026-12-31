@@ -767,7 +767,7 @@ export function CreatorTodos(p: Props) {
     );
   } else {
     content = (
-      <div className="flex flex-col gap-4 iphone:pt-4">
+      <div className="flex flex-col gap-4 max-md:pt-4">
         {groups.map((g) => (
           <section key={g.key}>
             <div className="flex items-center gap-2 px-1 pb-2">

@@ -423,7 +423,7 @@ export function Messages() {
         <div className="flex flex-col">
           <label className="relative block">
             <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
-            <input type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Chercher un nom, un @, un mot, un mail" className="h-11 w-full bg-field pl-10 pr-10 [&::-webkit-search-cancel-button]:hidden text-[16px] outline-none placeholder:text-faint" />
+            <input type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Chercher un nom, un @, un mot, un mail" className="h-11 w-full appearance-none rounded-full bg-field pl-10 pr-10 [&::-webkit-search-cancel-button]:hidden text-[16px] outline-none placeholder:text-faint" />
             {q && <button type="button" onClick={() => setQ("")} className="absolute right-0 top-0 grid h-11 w-11 place-items-center text-faint" aria-label="Effacer"><X className="h-4 w-4" /></button>}
           </label>
           <div className="-mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -443,7 +443,7 @@ export function Messages() {
           </div>
           {view.length ? (
             <>
-              <ul className={mailCardListCls} style={{ "--retrait": "80px" } as CSSProperties}>
+              <ul className={cn(mailCardListCls, "rounded-[20px] bg-surface max-md:overflow-hidden iphone:overflow-visible")} style={{ "--retrait": "80px" } as CSSProperties}>
                 <ListeLongue id="messages" ligne={71} lignes={view} rendre={(t) => {
                   const hit = hits?.get(t.id);
                   const attend = aRepondre(t);
