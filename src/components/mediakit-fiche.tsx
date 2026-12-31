@@ -1,3 +1,4 @@
+import { longueurTitre } from "@/components/ui/page-header";
 import { useState, type ReactNode } from "react";
 import { BarChart3, Clapperboard, ExternalLink, Euro, Image as ImageIcon, Languages, ListChecks, Palette, RefreshCw, Share, Share2, Store, TriangleAlert, UserRound, Users, type LucideIcon } from "@/components/icons";
 import { usePublierSite } from "@/components/publish-site-button";
@@ -41,7 +42,7 @@ export function TitrePartie({ partie }: { partie: PartieKit }) {
   const aide = AIDES[partie];
   return (
     <div className="flex items-center gap-2">
-      <h1 className="page-title text-[28px] leading-tight tracking-title text-foreground">{PARTIES[partie].titre}</h1>
+      <h1 style={longueurTitre(PARTIES[partie].titre)} className="page-title text-[28px] leading-tight tracking-title text-foreground">{PARTIES[partie].titre}</h1>
       {aide && <HelpTip title={PARTIES[partie].titre}>{aide.map((x) => <span key={x}>{x}</span>)}</HelpTip>}
     </div>
   );

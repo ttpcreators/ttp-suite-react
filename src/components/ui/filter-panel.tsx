@@ -10,6 +10,7 @@ import { Field } from "./form";
 import { PhoneDropdown } from "./phone-dropdown";
 import { BOUTON_LIGNE, DansFeuille } from "./feuille-contexte";
 import { TitreChamp } from "@/components/ui/titre-champ";
+import { TitreFeuille } from "@/components/ui/titre-feuille";
 
 /**
  * Filtres d'une page : un bouton « Filtres » (nombre de filtres actifs) qui ouvre
@@ -65,17 +66,13 @@ export function FilterPanel({
     const feuille = sheet && (
       <IosSheet onClose={() => setSheet(false)} label={title}>
         <div className="bg-panel">
-          <div className="ios-bar sticky top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-border/70 px-4 pb-3 pt-6">
-            {activeCount > 0 && onClear ? (
-              <button type="button" onClick={onClear} className="justify-self-start text-[17px] text-primary">Effacer</button>
-            ) : (
-              <span />
-            )}
-            <div className="text-center text-[17px] font-semibold text-foreground">{title}</div>
-            <button type="button" onClick={() => setSheet(false)} className="justify-self-end text-[17px] font-semibold text-primary">OK</button>
+          <div className="sticky top-0 z-10 flex items-start justify-between gap-5 bg-panel px-4 pb-2 pt-7">
+            <TitreFeuille className="flex-1">{title}</TitreFeuille>
+            {activeCount > 0 && onClear && <button type="button" onClick={onClear} className="text-[17px] text-primary">Effacer</button>}
+            <button type="button" onClick={() => setSheet(false)} className="text-[17px] font-semibold text-primary">OK</button>
           </div>
           {/* Une ligne par filtre, dans une seule carte : son nom, et le choix en cours à droite. */}
-          <div className="feuille-champs px-4 pt-4">
+          <div className="feuille-champs px-4 pt-3">
             <DansFeuille.Provider value>
               {barre && right && <Field label="Affichage" forme="ligne" lecture>{right}</Field>}
               {groups.map((g) => (

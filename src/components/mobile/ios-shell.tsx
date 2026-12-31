@@ -1,4 +1,3 @@
-import { direPlaceBoutons } from "@/lib/placeTitre";
 import { glisser } from "@/lib/glisser";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ChevronLeft, ChevronRight, type LucideIcon } from "@/components/icons";
@@ -149,12 +148,12 @@ function useScrolledPast(scrollRef: RefObject<HTMLElement | null>, threshold = 4
  */
 export function IosNavBar({ scrollRef, title, left, right, className, actionSlotRef, titreEnLigne }: {
   scrollRef: RefObject<HTMLElement | null>; title: string; left?: ReactNode; right?: ReactNode; className?: string;
-  /** App iPhone : le grand titre de la page se pose sur la ligne des boutons, après la flèche s'il y en a une. */
+  /** App iPhone : la page a un grand titre, posé sous cette barre. */
   titreEnLigne?: boolean;
   /** Emplacement du « + » de la page (tout à droite), rempli par AddButton / AddMenuButton. */
   actionSlotRef?: (el: HTMLElement | null) => void;
 }) {
-  const collapsed = useScrolledPast(scrollRef, 40);
+  const collapsed = useScrolledPast(scrollRef, 52);
   const barre = useRef<HTMLDivElement | null>(null);
   // Le verre de la barre suit le doigt, sans repasser par React. Les dix premiers points ne changent rien : un
   // petit glissement laisse le titre net.
@@ -170,20 +169,10 @@ export function IosNavBar({ scrollRef, title, left, right, className, actionSlot
     el.addEventListener("scroll", suivre, { passive: true });
     return () => el.removeEventListener("scroll", suivre);
   }, [scrollRef]);
-  // App iPhone : le grand titre partage la ligne des boutons, il s'arrête à leur gauche.
-  const droite = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const el = droite.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => direPlaceBoutons(el.offsetWidth));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
   return (
     <div
       ref={barre}
       data-seul={titreEnLigne || undefined}
-      data-fleche={(titreEnLigne && !!left) || undefined}
       className={cn(
         "barre-titre ios-chrome sticky top-0 z-40 border-b transition-[background-color,border-color] duration-200 md:hidden",
         collapsed ? "ios-bar border-border/70 iphone:border-transparent" : "border-transparent",
@@ -210,7 +199,7 @@ export function IosNavBar({ scrollRef, title, left, right, className, actionSlot
           {title}
         </div>
         <div className="z-10 flex min-w-fit flex-1 basis-0 items-center justify-end gap-0.5">
-          <div ref={droite} className="barre-groupe contents">
+          <div className="barre-groupe contents">
             {right}
             {actionSlotRef && <div ref={actionSlotRef} data-page className="flex items-center empty:hidden" />}
             <div data-actions className="flex items-center empty:hidden" />

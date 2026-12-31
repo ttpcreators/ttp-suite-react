@@ -1,5 +1,4 @@
 import { LogoMarque } from "@/components/ui/logo-marque";
-import { placeDuTitre } from "@/lib/placeTitre";
 import { teinteDuNom } from "@/lib/teintes";
 import { viserObjet } from "@/lib/viser";
 import { SwipeRow, type SwipeAction } from "@/components/mobile/swipe-row";
@@ -3587,7 +3586,7 @@ export function CreatorSpace({
           {/* En-tête de l'accueil : une phrase (docs/PARCOURS.md, lot 2) + photo sur ordinateur.
               Les autres onglets affichent leur propre titre (TabFrame). */}
           {tab === "accueil" && (
-            <div ref={placeDuTitre} className="tete-accueil mb-6 flex items-start justify-between gap-4 px-1 iphone:px-0 md:mb-8 md:px-0">
+            <div className="tete-accueil mb-6 flex items-start justify-between gap-4 px-1 iphone:px-0 md:mb-8 md:px-0">
               {/* Phrase entière d'un coup, une fois les données là (avant : « Bon après-midi » puis la suite). */}
               {!etapes && !(accueilPret && !nouveau) ? (
                 <div className="min-w-0 flex-1"><LoadingPhrase lines={3} desk={2} /></div>
@@ -4817,7 +4816,7 @@ export function CreatorSpace({
                 <div className="flex items-center gap-3.5">
                   <LogoMarque marque={m.brand} className="h-14 w-14 rounded-[18px] text-[18px]" />
                   <div className="min-w-0 flex-1">
-                    <h1 className="page-title text-[28px] font-medium leading-tight tracking-[-0.025em] [overflow-wrap:anywhere]">{m.brand}</h1>
+                    <h1 style={{ "--lettres": m.brand.length + 9 } as CSSProperties} className="page-title text-[28px] font-medium leading-tight tracking-[-0.025em] [overflow-wrap:anywhere]">{m.brand}</h1>
                     {m.title && <div className="mt-0.5 line-clamp-2 text-[15px] text-muted-foreground">{m.title}</div>}
                   </div>
                   {statutEnHaut

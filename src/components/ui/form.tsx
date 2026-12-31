@@ -13,6 +13,7 @@ import { BOUTON_LIGNE, BOUTON_VALEUR, DansFeuille, DansLigne, useDansFeuille, us
 import { useT } from "@/lib/i18n";
 import { useCreatorMention, type MentionCreator } from "./creator-mention";
 import { keyboardForType, keyboardProps, type KeyboardKind } from "@/lib/inputKeyboard";
+import { TitreFeuille } from "@/components/ui/titre-feuille";
 
 // Enveloppe « input group » : la BORDURE + le halo de focus sont portés par le
 // conteneur (pas par l'input), et une icône optionnelle vit à l'intérieur du champ
@@ -481,12 +482,12 @@ export function FeuilleFormulaire({ title, onClose, onSubmit, submitLabel, disab
   return (
     <IosSheet onClose={onClose} label={title}>
       <form onSubmit={onSubmit} className="feuille-form bg-panel">
-        <div className="ios-bar sticky top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-border/70 px-4 pb-3 pt-6">
-          <button type="button" onClick={onClose} className="justify-self-start text-[17px] text-primary">{submitLabel ? t("Annuler") : t("Fermer")}</button>
-          <div className="max-w-[190px] truncate text-center text-[17px] font-medium text-foreground">{title}</div>
-          {submitLabel ? <button type="submit" disabled={disabled} className="justify-self-end text-[17px] font-medium text-primary disabled:opacity-40">{submitLabel}</button> : <span />}
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-panel px-4 pb-2 pt-6">
+          <button type="button" onClick={onClose} className="text-[17px] text-primary">{submitLabel ? t("Annuler") : t("Fermer")}</button>
+          {submitLabel && <button type="submit" disabled={disabled} className="text-[17px] font-medium text-primary disabled:opacity-40">{submitLabel}</button>}
         </div>
-        <div className="feuille-champs px-4 pt-4"><DansFeuille.Provider value>{children}</DansFeuille.Provider></div>
+        <TitreFeuille className="px-4 pt-2">{title}</TitreFeuille>
+        <div className="feuille-champs px-4 pt-5"><DansFeuille.Provider value>{children}</DansFeuille.Provider></div>
       </form>
     </IosSheet>
   );

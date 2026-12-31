@@ -13,7 +13,7 @@ import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { toast } from "@/components/ui/toast";
 import { AddButton, InlineForm, TextField, DeleteButton } from "@/components/ui/form";
 import { ConfirmDialog } from "@/components/ui/action-menu";
-import { PageHeaderRow } from "@/components/ui/page-header";
+import { longueurTitre, PageHeaderRow } from "@/components/ui/page-header";
 import { IconTile } from "@/components/ui/icon-tile";
 import { StatusPill } from "@/components/ui/status-pill";
 import type { StatusTone } from "@/lib/statusTone";
@@ -386,7 +386,7 @@ export function Objectifs() {
         <RetourFiche label="Objectifs" onClick={() => setPartie(null)}>
           <button type="button" onClick={() => glisser("arriere", () => setPartie(null))} className="flex items-center gap-1 text-[15px] font-medium text-primary"><ChevronLeft className="h-4 w-4" /> Objectifs</button>
         </RetourFiche>
-        <h1 className="page-title text-[28px] leading-tight tracking-title text-foreground">{TITRES[partie]}</h1>
+        <h1 style={longueurTitre(TITRES[partie])} className="page-title text-[28px] leading-tight tracking-title text-foreground">{TITRES[partie]}</h1>
         {partie === "lundi" ? <PointLundi /> : partie === "semaine" || partie === "gianni" ? <MondayBoard partie={partie} /> : <PilotageArgent telephone={{ partie, ouvrir }} />}
       </div>
     );

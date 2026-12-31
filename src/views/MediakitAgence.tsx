@@ -1,3 +1,4 @@
+import { longueurTitre } from "@/components/ui/page-header";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { ActionsFiche } from "@/components/ui/actions-fiche";
 import { GROUPE_LIGNES, LigneReglage } from "@/components/ui/ligne-reglage";
@@ -290,7 +291,7 @@ export function AgencyTab() {
           </div>
         )}
       </RetourFiche>
-      {phone && partie && <h1 className="page-title text-[28px] leading-tight tracking-title text-foreground">{PARTIES[partie].titre}</h1>}
+      {phone && partie && <h1 style={longueurTitre(PARTIES[partie].titre)} className="page-title text-[28px] leading-tight tracking-title text-foreground">{PARTIES[partie].titre}</h1>}
       {phone && !partie && !loading && !loadError && (
         <div className="flex flex-col gap-3">
           <ActionsFiche

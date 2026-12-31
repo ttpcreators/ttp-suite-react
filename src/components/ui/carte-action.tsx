@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import { useFeuille } from "@/lib/feuille";
 import { usePageActive } from "@/lib/useLive";
+import { TitreFeuille } from "@/components/ui/titre-feuille";
 
 /*
  * La carte des menus et des confirmations (modèle donné par Marc, 29 déc. 2026) : une carte blanche
@@ -142,8 +143,8 @@ export function ListeActions({ title, message, actions, onClose }: { title: stri
   const serre = actions.length > 5;
   return (
     <>
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="min-w-0 text-pretty text-[18px] font-medium leading-snug">{title}</h2>
+      <div className="flex items-start justify-between gap-3">
+        <TitreFeuille>{title}</TitreFeuille>
         <Croix onClick={onClose} />
       </div>
       {message && <p className="mt-1.5 text-[15px] leading-snug text-muted-foreground">{message}</p>}
@@ -198,7 +199,7 @@ export function Confirmation({ title, message, confirmLabel, cancelLabel, danger
         </span>
         <Croix onClick={onClose ?? onCancel} />
       </div>
-      <h2 className="mt-4 text-pretty text-[20px] font-medium leading-snug">{title}</h2>
+      <TitreFeuille className="mt-4 md:text-[20px]">{title}</TitreFeuille>
       <p className="mt-2 text-pretty text-[17px] leading-snug text-muted-foreground">{message}</p>
       {/* Deux boutons côte à côte ; un libellé trop long passe au-dessus d'« Annuler ». */}
       <div className="mt-6 flex flex-wrap-reverse gap-3">

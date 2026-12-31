@@ -886,8 +886,7 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
 .app-iphone .ios-sheet-panel > :not([aria-hidden]) {
   overflow-x: hidden;
 }
-/* Barre du haut : un rond blanc par bouton, comme le « + » de la barre du bas. Sur un
-   onglet principal (data-seul), le grand titre se pose sur la même ligne. */
+/* Barre du haut : un rond blanc par bouton, comme le « + » de la barre du bas. */
 .app-iphone div.barre-groupe,
 .app-iphone div.barre-groupe > div {
   display: flex;
@@ -947,25 +946,9 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
 .app-iphone .barre-titre:not([data-seul]) {
   margin-bottom: 0.375rem;
 }
+/* Le très grand titre a sa propre ligne, sous les boutons (Marc, 31/12/2026). */
 .app-iphone .barre-titre[data-seul] {
-  margin-bottom: -3rem;
-  pointer-events: none;
-}
-.app-iphone .barre-titre[data-seul] button {
-  pointer-events: auto;
-}
-.app-iphone .barre-titre[data-seul] ~ .page-head > :first-child,
-.app-iphone .barre-titre[data-seul] ~ * .page-head > :first-child,
-.app-iphone .barre-titre[data-seul] ~ .tete-accueil {
-  display: flex;
-  min-height: 3rem;
-  align-items: center;
-  padding-right: calc(var(--barre-droite, 0px) + 0.5rem);
-}
-/* Page ouverte depuis le Menu : le titre à côté de la flèche, pas une ligne plus bas. */
-.app-iphone .barre-titre[data-fleche] ~ .page-head > :first-child,
-.app-iphone .barre-titre[data-fleche] ~ * .page-head > :first-child {
-  padding-left: 3.5rem;
+  margin-bottom: 0.75rem;
 }
 .app-iphone .page-head {
   margin-bottom: 1.25rem;
@@ -974,20 +957,18 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
 .app-iphone .page-head:not(.gap-y-0) {
   row-gap: 1.25rem;
 }
-.app-iphone .barre-titre[data-seul] ~ * .page-head > .avec-surtitre {
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-}
-.app-iphone.ios-ui main .page-title:not(.text-\[28px\]) {
-  font-size: var(--t-page);
-}
 .app-iphone.ios-ui main .montant {
   font-size: var(--t-montant);
 }
-/* La date au-dessus du grand titre d'un accueil. */
+/* La date d'un accueil : sur la ligne des boutons, au-dessus du grand titre. */
+.app-iphone .barre-titre[data-seul] ~ * .avec-surtitre {
+  margin-top: -3.75rem;
+}
 .app-iphone .surtitre {
-  margin-bottom: 2px;
+  display: flex;
+  height: 3rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
   font-size: var(--t-detail);
   line-height: 1.2;
   color: var(--muted-foreground);
@@ -1712,34 +1693,24 @@ textarea[rows="1"]::placeholder {
   background: color-mix(in srgb, var(--surface) 78%, transparent);
 }
 @media (max-width: 767px) {
-  /* Grand titre en tête de chaque page. */
-  .ios-ui .page-title {
-    font-size: var(--t-page);
+  /* Un très grand titre fin en tête de chaque page et de chaque fenêtre (Marc, 31/12/2026). Un long titre
+     rétrécit pour tenir sur une ligne (`--lettres`, longueurTitre), puis passe à la suivante. */
+  .ios-ui main .page-title.page-title,
+  .ios-ui h2.titre-feuille.titre-feuille {
     font-weight: 400;
-    letter-spacing: var(--ls-title);
-    line-height: 1.05;
-  }
-  .app-iphone.ios-ui .page-title {
-    font-weight: 600;
+    letter-spacing: -0.04em;
+    line-height: 1;
     text-wrap: balance;
   }
-  .app-iphone.ios-ui .barre-titre[data-seul] ~ * .page-title {
-    white-space: nowrap;
+  .ios-ui main .page-title.page-title {
+    font-size: clamp(34px, calc((100vw - 2rem) / (var(--lettres, 10) * 0.54)), var(--t-page));
   }
-  /* La place qui reste entre la flèche et les boutons, partagée entre les lettres du titre. */
-  .app-iphone.ios-ui main .barre-titre[data-fleche] ~ * .page-title:not(.text-\[28px\]),
-  .app-iphone.ios-ui .barre-titre[data-fleche] ~ main .page-title:not(.text-\[28px\]) {
-    font-size: clamp(20px, calc((100vw - 8rem - var(--barre-droite, 0px)) / (var(--lettres, 10) * 0.56)), var(--t-page));
+  /* Une page ouverte dans une page (une partie des réglages, d'un media kit…), une fenêtre : un cran dessous. */
+  .ios-ui main .page-title.text-\[28px\] {
+    font-size: clamp(30px, calc((100vw - 2rem) / (var(--lettres, 10) * 0.54)), var(--t-feuille));
   }
-  /* « Bonjour Maximilienne 👋 » : un prénom long se resserre au lieu de passer sous la cloche. */
-  .app-iphone.ios-ui .barre-titre[data-seul] ~ * .tete-accueil .page-title,
-  .app-iphone.ios-ui .barre-titre[data-seul] ~ .tete-accueil .page-title {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    /* La place du « j », sinon coupé par le bas. */
-    padding-block: 0.12em;
-    margin-block: -0.12em;
-    font-size: clamp(20px, calc((100vw - 2.5rem - var(--barre-droite, 0px)) / (var(--lettres, 10) * 0.48)), var(--t-page));
+  .ios-ui .titre-feuille {
+    font-size: clamp(28px, calc((100vw - 7.5rem) / (var(--lettres, 10) * 0.54)), var(--t-feuille));
   }
   /* La phrase du haut (accueil, collabs, fiche marque) : une taille sous le grand titre. */
   .ios-ui .page-phrase {
@@ -1877,7 +1848,8 @@ textarea[rows="1"]::placeholder {
    Rien sous 12 px (Marc, 22/12/2026). Un champ où l'on écrit reste à 16 px : en dessous, l'iPhone
    agrandit la page quand on le touche. */
 :is(.ios-ui, .app-iphone) {
-  --t-page: 34px; /* le titre de la page */
+  --t-page: 56px; /* le titre de la page */
+  --t-feuille: 44px; /* le titre d'une fenêtre, d'une page dans une page */
   --t-montant: 30px; /* le chiffre du mois */
   --t-chiffre: 24px; /* un gros chiffre */
   --t-phrase: 20px; /* un chiffre dans une carte, la phrase du haut */

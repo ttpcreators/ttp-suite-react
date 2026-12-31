@@ -4,6 +4,7 @@
  * Un long formulaire ne s'étale jamais dans la page : sa ligne l'ouvre dans une feuille.
  * L'ordinateur garde ses cartes (views/CreatorDetail.tsx, views/CreatorTracking.tsx).
  */
+import { TitreFeuille } from "@/components/ui/titre-feuille";
 import { carreAction } from "@/components/ui/carre-action";
 import { useState, type ComponentType, type FormEvent, type ReactNode } from "react";
 import { BlocAccueil } from "@/components/accueil-iphone";
@@ -103,12 +104,11 @@ export function FeuilleFiche({ titre, onClose, children }: { titre: string; onCl
   return (
     <IosSheet onClose={onClose} label={titre}>
       <div className="fiche-feuille bg-panel">
-        <div className="ios-bar sticky top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-border/70 px-4 pb-3 pt-6">
-          <span />
-          <div className="max-w-[230px] truncate text-center text-[17px] font-medium text-foreground">{titre}</div>
-          <button type="button" onClick={onClose} className="justify-self-end text-[17px] font-medium text-primary">OK</button>
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-5 bg-panel px-4 pb-2 pt-7">
+          <TitreFeuille className="flex-1">{titre}</TitreFeuille>
+          <button type="button" onClick={onClose} className="text-[17px] font-medium text-primary">OK</button>
         </div>
-        <div className="flex flex-col gap-3 px-4 pt-4">{children}</div>
+        <div className="flex flex-col gap-3 px-4 pt-3">{children}</div>
       </div>
     </IosSheet>
   );

@@ -1,5 +1,4 @@
 import { IconeLigne } from "@/components/ui/icone-ligne";
-import { placeDuTitre } from "@/lib/placeTitre";
 import { glisser } from "@/lib/glisser";
 import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { AlfredMark } from "@/components/ui/alfred-mark";
@@ -1761,7 +1760,7 @@ export function Parametres() {
   return (
     <div ref={haut} className="@container/reglages">
       <RetourFiche label="Paramètres" ouvert={!!entreeOuverte} onClick={() => setOuverte(null)} />
-      <div ref={placeDuTitre} className="page-head mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div className="page-head mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <h1 style={longueurTitre("Paramètres")} className="page-title text-[34px] font-normal leading-[1.05] tracking-title text-foreground md:text-title">Paramètres</h1>
         <div className="relative w-full @2xl/reglages:w-72">
           <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -1821,8 +1820,8 @@ export function Parametres() {
       {natif ? (
         entreeOuverte ? (
           <section id={entryAnchor(entreeOuverte.id)} aria-label={entreeOuverte.label}>
-            <h2 className="text-[28px]! font-semibold leading-tight tracking-[-0.02em] text-foreground">{entreeOuverte.label}</h2>
-            <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{entreeOuverte.hint}</p>
+            <h2 style={longueurTitre(entreeOuverte.label)} className="page-title text-[28px] leading-tight text-foreground">{entreeOuverte.label}</h2>
+            <p className="mt-2 text-[13px] leading-snug text-muted-foreground">{entreeOuverte.hint}</p>
             <div className="@container mt-5 flex flex-col gap-4">{paneFor(entreeOuverte.id)}</div>
           </section>
         ) : !query.trim() && (

@@ -300,8 +300,12 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
     40 lignes passe par `ListeLongue` (`src/components/ui/liste-longue.tsx`) : seules les lignes proches de l'écran sont
     dessinées. Pas de flou, de masque ni d'animation sans fin dans une liste. Pas de `:has()` posé sur la page entière
     (`RepereEcran`, `src/components/ui/repere-ecran.tsx`, le remplace), pas de variable CSS écrite sur le conteneur de la
-    page (`src/lib/placeTitre.ts`), pas de composant déclaré à l'intérieur d'une page. À essayer avec un vrai volume
+    page, pas de composant déclaré à l'intérieur d'une page. À essayer avec un vrai volume
     (2 800 contacts, 1 500 tâches), dans le moteur de l'iPhone (simulateur) : Chrome n'a pas les mêmes lenteurs.
+- **De très grands titres fins** (Marc, 31 déc. 2026) : sur téléphone, le titre d'une page fait 56 px, sans gras, seul sur sa ligne
+  sous les boutons ; celui d'une fenêtre, d'une carte d'actions ou d'une page dans une page, 44 px (`TitreFeuille`,
+  `src/components/ui/titre-feuille.tsx`). Un long titre rétrécit tout seul grâce à `longueurTitre` (`page-header.tsx`) : le poser sur
+  tout nouveau `page-title`.
 - **Une page par sujet plutôt qu'un long formulaire** (Marc, 31 déc. 2026 : « beaucoup trop de texte ») : sur téléphone,
   une fiche montre une ligne par partie (`LigneReglage` dans `GROUPE_LIGNES`, `src/components/ui/ligne-reglage.tsx`), et
   chaque partie a sa page. Des chiffres à comparer : `GroupeChiffres` et `LigneChiffre`. Un réglage à choix : `LigneChoix`,

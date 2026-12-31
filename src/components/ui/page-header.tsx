@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { placeDuTitre } from "@/lib/placeTitre";
 import { InPageHeaderContext } from "@/lib/navAction";
 import { HelpTip } from "@/components/ui/help-tip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -45,7 +44,7 @@ export function PageFrame({ title, emoji, surtitre, hint, hideHead, children }: 
   }, [slot]);
   return (
     <>
-      <div ref={placeDuTitre} className={hideHead ? "hidden" : `page-head mb-4 flex flex-wrap items-center justify-between gap-x-4 md:mb-7 ${slotEmpty ? "gap-y-0" : "gap-y-3"}`}>
+      <div className={hideHead ? "hidden" : `page-head mb-4 flex flex-wrap items-center justify-between gap-x-4 md:mb-7 ${slotEmpty ? "gap-y-0" : "gap-y-3"}`}>
         <div className={surtitre ? "avec-surtitre min-w-0" : "min-w-0"}>
           {surtitre && <p className="surtitre">{surtitre}</p>}
           <div className="flex items-center gap-2.5 max-md:gap-1">

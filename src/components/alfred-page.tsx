@@ -7,6 +7,7 @@
  * Refonte (lot 6, 22 déc. 2026, toile Design « Agents ») : cartes blanches à titre 17 px, sans
  * icône ; en tête, l'état d'Alfred (carré noir « A ») et le bouton vers ses envois à valider.
  */
+import { longueurTitre } from "@/components/ui/page-header";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { IosSwitch } from "@/components/mobile/ios-shell";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
@@ -309,7 +310,7 @@ export function OngletAlfred({
         <RetourFiche label="Agents" onClick={() => setPartie(null)}>
           <button type="button" onClick={() => glisser("arriere", () => setPartie(null))} className="flex items-center gap-1 text-[15px] font-medium text-primary"><ChevronLeft className="h-4 w-4" /> Agents</button>
         </RetourFiche>
-        <h1 className="page-title text-[28px] leading-tight tracking-title text-foreground">{TITRES[partie](alfred.nom)}</h1>
+        <h1 style={longueurTitre(TITRES[partie](alfred.nom))} className="page-title text-[28px] leading-tight tracking-title text-foreground">{TITRES[partie](alfred.nom)}</h1>
         {partie === "demander" && <DemanderAlfred champId="demander-alfred-texte" sansTitre />}
         {partie === "passages" && <ReglesAlfredCarte alfred={alfred} onSaved={onSaved} />}
         {partie === "reglages" && <ReglagesAlfredCarte alfred={alfred} onSaved={onSaved} sansTitre />}
