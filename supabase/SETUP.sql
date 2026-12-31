@@ -7680,6 +7680,46 @@ begin
 end $$;
 
 -- ============================================================================
+-- DES ÉCHANGES PLUS RAPIDES ENTRE L'APP IPHONE ET LA WEBAPP (31/12/2026) : relançable sans risque
+-- ----------------------------------------------------------------------------
+-- Postgres ne publie ses compteurs (compteurs_tables, juste au-dessus) qu'une dizaine de secondes après
+-- une écriture. Chaque écriture les fait publier tout de suite : un changement arrive sur l'autre appareil
+-- en 10 secondes au plus, au lieu de 20. Aucune donnée, aucun droit et aucune règle d'accès ne changent.
+-- Reste après la création de toutes les tables : une table oubliée ici attend 20 secondes, rien de plus.
+-- ============================================================================
+create or replace function public.compter_tout_de_suite()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  perform pg_catalog.pg_stat_force_next_flush();
+  return null;
+exception when others then
+  return null;
+end;
+$$;
+revoke all on function public.compter_tout_de_suite() from public, anon, authenticated;
+
+do $$
+declare
+  t record;
+begin
+  -- Une table occupée plus de 5 secondes : tout s'arrête sans rien changer, il suffit de relancer.
+  perform set_config('lock_timeout', '5s', true);
+  for t in
+    select n.nspname, c.relname
+      from pg_catalog.pg_class c
+      join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+     where c.relkind = 'r' and n.nspname in ('public', 'agent')
+     order by 1, 2
+  loop
+    execute format('drop trigger if exists zz_compter_tout_de_suite on %I.%I', t.nspname, t.relname);
+    execute format('create trigger zz_compter_tout_de_suite after insert or update or delete on %I.%I for each statement execute function public.compter_tout_de_suite()', t.nspname, t.relname);
+  end loop;
+end $$;
+
+-- ============================================================================
 -- DROITS DE L'API : ce bloc reste le DERNIER du fichier (vérifié par src/lib/setupSql.test.ts)
 -- ----------------------------------------------------------------------------
 -- Avant le 30/05/2026, Supabase donnait ces droits d'office à chaque nouvelle table. Un projet créé

@@ -96,6 +96,7 @@ const guardedFetch: typeof fetch = (input, init) => {
 export const lectures = creerLectures({
   envoyer: guardedFetch,
   compteurs: async () => {
+    if (!storedSessionRaw()) return null; // page de connexion : la base refuserait
     const { data, error } = await supabase.rpc("compteurs_tables");
     return !error && data && typeof data === "object" && !Array.isArray(data) ? (data as Compteurs) : null;
   },

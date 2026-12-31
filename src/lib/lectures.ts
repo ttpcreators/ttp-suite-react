@@ -1,7 +1,7 @@
 /**
  * Ne relire que ce qui a changé (Marc, 30 déc. 2026 : « l'app est lente »).
  *
- * L'app se remet à jour toutes les 20 secondes et à chaque retour. Avant, elle relisait alors une
+ * L'app se remet à jour toutes les 10 secondes et à chaque retour. Avant, elle relisait alors une
  * soixantaine de listes d'un coup : le serveur s'engorgeait, et une lecture de 0,1 s en prenait 2 ou
  * 3. Maintenant, elle demande d'abord les compteurs de la base (`compteurs_tables` : un nombre par
  * table, qui bouge à chaque écriture). Une liste dont la table n'a pas bougé est resservie telle
@@ -18,7 +18,7 @@
 export type Compteurs = Readonly<Record<string, string>>;
 
 type Reponse = { status: number; statusText: string; entetes: [string, string][]; texte: string | null };
-type Gardee = { r: Reponse; compteurs: Compteurs; tables: string[]; poids: number };
+type Gardee = { r: Reponse; compteurs: Compteurs; tables: string[]; poids: number; lueA: number };
 
 /** Lectures envoyées en même temps, au plus. */
 export const EN_MEME_TEMPS = 8;
@@ -30,6 +30,21 @@ const PAUSE_MS = 5 * 60_000;
 const PLAFOND = 16_000_000;
 /** Une date « depuis… » plus vieille que cela s'arrondit à l'heure : la même liste se redemande à l'identique. */
 const RECENT_MS = 20 * 3_600_000;
+
+/**
+ * Ce qu'un compte a le droit de voir dans une table dépend parfois d'une autre : les étapes d'une collab
+ * suivent le créateur de la collab. Si l'autre bouge, la liste est relue. Recopié des règles d'accès de
+ * SETUP.sql ; `lecturesRegles.test.ts` refuse un oubli.
+ */
+export const DEPEND_DE: Readonly<Record<string, readonly string[]>> = {
+  "public.activity_events": ["public.todos", "public.ideas", "public.briefs", "public.documents", "public.creators"],
+  "public.collab_steps": ["public.collabs"],
+  "public.ig_connexions": ["public.creators"],
+};
+/** Le rôle et le nom du compte décident de tout ce qu'il voit (`is_agency()`, `my_creator()`). */
+const COMPTE = "public.profiles";
+/** Une liste n'est jamais resservie plus longtemps : une règle peut suivre l'heure (une tâche faite s'efface après 7 jours). */
+const GARDE_MS = 10 * 60_000;
 
 /** Des tables qui ne servent qu'à elles-mêmes : y écrire ne change aucune autre liste. */
 const A_PART = new Set(["nav_seen", "today_marks", "error_log", "push_subscriptions"]);
@@ -76,8 +91,8 @@ const SANS_CORPS = new Set([101, 204, 205, 304]);
 
 export type Lectures = {
   fetch: typeof fetch;
-  /** Quelque chose a-t-il été écrit dans une table que l'app lit, depuis la dernière fois ? Sans compteurs : oui. */
-  duNouveau: () => Promise<boolean>;
+  /** Quelque chose a-t-il été écrit dans une table que l'app lit, depuis la dernière fois ? null : on ne sait pas (sans compteurs). */
+  duNouveau: () => Promise<boolean | null>;
   /** Tout oublier : « tirer pour actualiser ». */
   oublier: () => void;
   /** Un autre compte, ou une connexion : on repart de zéro, compteurs compris. */
@@ -99,15 +114,19 @@ export function creerLectures(b: { envoyer: typeof fetch; compteurs: () => Promi
   let demande: Promise<Compteurs | null> | null = null;
   let pause = 0;
   let annonces: Compteurs | null = null;
+  /** Change avec le compte : une réponse partie avant ne compte plus. */
+  let serie = 0;
 
   const compteurs = (): Promise<Compteurs | null> => {
     const t = heure();
     if (derniers && t - vusA < COMPTEURS_FRAIS_MS) return Promise.resolve(derniers);
     if (t < pause) return Promise.resolve(null);
+    const maSerie = serie;
     demande ??= b
       .compteurs()
       .catch(() => null)
       .then((c) => {
+        if (maSerie !== serie) return null;
         demande = null;
         derniers = c;
         annonces ??= c; // l'ouverture vient de tout lire : « du nouveau » se compte à partir d'ici
@@ -166,7 +185,7 @@ export function creerLectures(b: { envoyer: typeof fetch; compteurs: () => Promi
       const res = await b.envoyer(url, init);
       const texte = init?.method === "HEAD" || SANS_CORPS.has(res.status) ? null : await res.text();
       const r: Reponse = { status: res.status, statusText: res.statusText, entetes: [...res.headers.entries()], texte };
-      if (res.ok && avant && tables?.every((t) => avant[t] !== undefined) && monTour === tour) garder(cle, { r, compteurs: avant, tables, poids: texte?.length ?? 0 });
+      if (res.ok && avant && tables?.every((t) => avant[t] !== undefined) && monTour === tour) garder(cle, { r, compteurs: avant, tables, poids: texte?.length ?? 0, lueA: heure() });
       return r;
     } finally {
       liberer();
@@ -178,14 +197,15 @@ export function creerLectures(b: { envoyer: typeof fetch; compteurs: () => Promi
     const h = new Headers(init?.headers);
     const cle = [methode, url, ...["authorization", "accept", "accept-profile", "prefer", "range"].map((n) => h.get(n) ?? "")].join("\n");
     const table = tableLue(url, h.get("accept-profile"));
-    if (table) suivies.add(table);
+    const tables = table ? [table, ...(DEPEND_DE[table] ?? []), COMPTE] : null;
+    tables?.forEach((t) => suivies.add(t));
 
     const g = gardees.get(cle);
     if (g) {
       const c = await compteurs();
       // Relu après l'attente : une écriture a pu tout oublier entre-temps.
       if (gardees.get(cle) === g) {
-        if (c && g.tables.every((t) => c[t] !== undefined && c[t] === g.compteurs[t])) {
+        if (c && heure() - g.lueA < GARDE_MS && g.tables.every((t) => c[t] !== undefined && c[t] === g.compteurs[t])) {
           gardees.delete(cle);
           gardees.set(cle, g); // la dernière servie part la dernière
           return copie(g.r);
@@ -196,7 +216,7 @@ export function creerLectures(b: { envoyer: typeof fetch; compteurs: () => Promi
 
     let p = enCours.get(cle);
     if (!p) {
-      p = envoyer(cle, table ? [table] : null, url, init).finally(() => {
+      p = envoyer(cle, tables, url, init).finally(() => {
         if (enCours.get(cle) === p) enCours.delete(cle);
       });
       enCours.set(cle, p);
@@ -227,7 +247,7 @@ export function creerLectures(b: { envoyer: typeof fetch; compteurs: () => Promi
     },
     duNouveau: async () => {
       const c = await compteurs();
-      if (!c) return true;
+      if (!c) return null;
       const avant = annonces;
       annonces = c;
       return !avant || [...suivies].some((t) => !BRUIT.has(t) && avant[t] !== c[t]);
@@ -235,6 +255,8 @@ export function creerLectures(b: { envoyer: typeof fetch; compteurs: () => Promi
     oublier,
     repartir: () => {
       oublier();
+      serie++;
+      demande = null;
       derniers = annonces = null;
       vusA = -Infinity;
       pause = 0;

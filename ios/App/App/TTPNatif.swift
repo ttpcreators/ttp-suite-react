@@ -424,7 +424,9 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
 
 extension TTPNatif: NotificationHandlerProtocol {
     func willPresent(notification: UNNotification) -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+        // App ouverte : la page affiche tout de suite ce que la notification annonce.
+        notifyListeners("recue", data: [:])
+        return [.banner, .list, .sound]
     }
 
     func didReceive(response: UNNotificationResponse) {

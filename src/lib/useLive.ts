@@ -19,7 +19,8 @@ import { signalBell } from "./bellRefresh";
  *
  * Depuis le 30/12/2026, un tick ne réveille les pages que si la base a bougé (`brancherNouveau`,
  * src/lib/lectures.ts) : relire et redessiner toute l'app pour rien la faisait saccader. Au plus une
- * minute sans tick, pour ce qui ne vient pas de la base (les mails non lus, dans Gmail).
+ * minute sans tick, pour ce qui ne vient pas de la base (les mails non lus, dans Gmail). La question
+ * ne coûte presque rien : elle est posée toutes les 10 secondes, et dès qu'une notification arrive.
  *
  * Résultat : ce qu'un créateur ajoute apparaît côté agence (et inversement)
  * en quelques secondes, sur tous les appareils.
@@ -28,10 +29,12 @@ import { signalBell } from "./bellRefresh";
 type Listener = () => void;
 const listeners = new Set<Listener>();
 let started = false;
-const POLL_MS = 20000;
+const POLL_MS = 10_000;
+/** Sans les compteurs de la base, tout serait relu : pas plus souvent qu'avant. */
+const SANS_COMPTEURS_MS = 19_000;
 // Anti-rebond : au retour d'onglet, `focus` ET `visibilitychange` se déclenchent
 // coup sur coup → sans garde, chaque vue re-fetchait DEUX fois. On ignore tout tick
-// qui suit le précédent de moins de MIN_GAP_MS (le poll de 20 s n'est pas affecté).
+// qui suit le précédent de moins de MIN_GAP_MS (le poll de 10 s n'est pas affecté).
 const MIN_GAP_MS = 5000;
 /** L'ouverture vient de tout lire : elle compte pour un tick. */
 let lastFire = Date.now();
@@ -53,11 +56,13 @@ export function appInUse(): boolean {
 /** Un tick complet au moins chaque minute, même si la base n'a pas bougé. */
 const PLEIN_MS = 60_000;
 /** La base a-t-elle bougé, et comment tout relire (branché par src/main.tsx). */
-let base: { duNouveau: () => Promise<boolean>; oublier: () => void } | null = null;
+let base: { duNouveau: () => Promise<boolean | null>; oublier: () => void } | null = null;
 export function brancherNouveau(b: typeof base): void {
   base = b;
 }
 let regarde = false;
+/** Du nouveau vu pendant que l'écran était caché : à montrer au retour, jamais perdu. */
+let enRetard = false;
 
 /** Un tick, seulement s'il y a du nouveau. */
 export async function fireSiNouveau(): Promise<void> {
@@ -65,7 +70,9 @@ export async function fireSiNouveau(): Promise<void> {
   if (regarde || (typeof document !== "undefined" && document.visibilityState === "hidden") || Date.now() - lastFire < MIN_GAP_MS) return;
   regarde = true;
   try {
-    if (await base.duNouveau()) fireAll();
+    const n = await base.duNouveau();
+    if (n) enRetard = true;
+    if (enRetard || (n === null && Date.now() - lastFire >= SANS_COMPTEURS_MS)) fireAll();
   } finally {
     regarde = false;
   }
@@ -73,6 +80,11 @@ export async function fireSiNouveau(): Promise<void> {
 
 function pollTick() {
   if (appInUse()) void fireSiNouveau();
+}
+
+/** Une notification vient d'arriver, app ouverte : ce qu'elle annonce s'affiche sans attendre. */
+export function nouvelleRecue(): void {
+  void fireSiNouveau();
 }
 
 /** Geste de l'utilisateur : premier geste après une pause → une resynchro. */
@@ -89,6 +101,7 @@ function fireAll() {
   const now = Date.now();
   if (now - lastFire < MIN_GAP_MS) return;
   lastFire = now;
+  enRetard = false;
   listeners.forEach((l) => {
     try {
       l();
@@ -121,6 +134,9 @@ function ensureStarted() {
   for (const ev of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) {
     window.addEventListener(ev, onActivity, { passive: true, capture: true });
   }
+  navigator.serviceWorker?.addEventListener("message", (e: MessageEvent) => {
+    if ((e.data as { type?: string } | null)?.type === "ttp-nouveau") nouvelleRecue();
+  });
   setInterval(pollTick, POLL_MS);
 }
 

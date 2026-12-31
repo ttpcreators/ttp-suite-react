@@ -7,6 +7,7 @@ import { suivreRaccourci } from "./raccourcis";
 import { supabase } from "./supabase";
 import { writeTodoStatus } from "./todoStatus";
 import { toast } from "@/components/ui/toast";
+import { nouvelleRecue } from "./useLive";
 
 /**
  * App iPhone : une notification ou un widget touché ouvre la page visée, comme une notification du
@@ -56,4 +57,5 @@ async function agir(action: string, l: Lien): Promise<boolean> {
 /** À appeler une fois au démarrage. Le lien touché app fermée est gardé par iOS jusqu'ici. */
 export function initNotifsNatives(): void {
   void natif((p) => p.addListener("ouvrir", (o) => void ouvrirDepuisIphone(o)));
+  void natif((p) => p.addListener("recue", nouvelleRecue));
 }

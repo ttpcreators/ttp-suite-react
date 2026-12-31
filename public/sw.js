@@ -236,6 +236,12 @@ async function showPush(data) {
   await self.registration.showNotification(title, options);
 }
 
+/** L'app ouverte affiche tout de suite ce que la notification annonce (src/lib/useLive.ts). */
+async function prevenirApp() {
+  const pages = await self.clients.matchAll({ type: "window", includeUncontrolled: true }).catch(() => []);
+  for (const p of pages) p.postMessage({ type: "ttp-nouveau" });
+}
+
 self.addEventListener("push", (event) => {
   let data = {};
   try {
@@ -243,6 +249,7 @@ self.addEventListener("push", (event) => {
   } catch {
     data = { body: event.data ? event.data.text() : "" };
   }
+  event.waitUntil(prevenirApp());
   event.waitUntil(
     showPush(data).catch(() =>
       // Filet : une notification simple plutôt que rien (exigé par les navigateurs).

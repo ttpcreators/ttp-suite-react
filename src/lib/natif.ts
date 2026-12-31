@@ -44,6 +44,8 @@ type Pont = {
   /** Un fichier partagé vers l'app depuis une autre (Mail, Fichiers, WhatsApp), en base64. */
   addListener(e: "document", f: (o: { nom: string; type: string; contenu: string; lourd?: boolean }) => void): Promise<PluginListenerHandle>;
   addListener(e: "ouvrir", f: (o: OuvertureNative) => void): Promise<PluginListenerHandle>;
+  /** Une notification arrivée pendant que l'app est ouverte (depuis la 1.1). */
+  addListener(e: "recue", f: () => void): Promise<PluginListenerHandle>;
   addListener(e: "onglet" | "action", f: (o: { id: string }) => void): Promise<PluginListenerHandle>;
 };
 
