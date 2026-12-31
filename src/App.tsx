@@ -1,15 +1,14 @@
 import { emojiDuJour } from "@/lib/salut";
-import { useAssistant } from "@/lib/useAssistant";
 import { lazy, memo, startTransition, Suspense, useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback, type ComponentType, type MouseEvent as ReactMouseEvent } from "react";
 import { oublierEnvoi } from "@/lib/envoiInterrompu";
 import { estAppNative, estMiseEnPageIphone } from "@/lib/appNative";
-import { ParlerAlfredHost, parlerAlfred } from "@/components/parler-alfred";
+import { ParlerAlfredHost } from "@/components/parler-alfred";
 import { lazyImport, preparerPage } from "@/lib/appUpdate";
 import { glisser, oublierPages } from "@/lib/glisser";
 import { PageActive } from "@/lib/useLive";
 import { SIGNATURE_KEY, setCurrentSignature, validSig } from "@/lib/agencySignature";
 import { Loader } from "@/components/ui/loader";
-import { Bot, FileSignature, Moon, Sun, X, Columns2, SquareArrowRight, Plus, LogOut, Star, StarOff, Trash2, Eye } from "@/components/icons";
+import { FileSignature, Moon, Sun, X, Columns2, SquareArrowRight, Plus, LogOut, Star, StarOff, Trash2, Eye } from "@/components/icons";
 import { cn, titleCase } from "@/lib/utils";
 import { restoreTabs, navigateTab, addTab, closeTab as closeTabState } from "@/lib/tabs";
 import { preparerOnglets, prechargerPages } from "@/lib/prechargePages";
@@ -274,11 +273,12 @@ const PHONE_TABS: PhoneTab[] = [
   { id: "mails", label: "Messages", icon: TtpMail },
 ];
 /** Le « + » : ce qu'on crée, dans la page qui le range. Le plus courant d'abord, près du pouce. */
-const PHONE_CREER: { id: OpenIntent; label: string; view: ViewId; icon: IosTab["icon"] }[] = [
+/** `surPlace` : seulement sur sa propre page (Marc, 31/12/2026 : le menu était trop long), où c'est la seule façon d'en créer. */
+const PHONE_CREER: { id: OpenIntent; label: string; view: ViewId; icon: IosTab["icon"]; surPlace?: boolean }[] = [
+  { id: "mail:new", label: "Mail", view: "mails", icon: TtpMail, surPlace: true },
+  { id: "collab:new", label: "Collab", view: "collabs", icon: TtpCollabs, surPlace: true },
   { id: "todo:new", label: "Tâche", view: "todo", icon: TtpTodo },
-  { id: "mail:new", label: "Mail", view: "mails", icon: TtpMail },
   { id: "event:new", label: "Rendez-vous", view: "planning", icon: TtpPlanning },
-  { id: "collab:new", label: "Collab", view: "collabs", icon: TtpCollabs },
   { id: "brief:new", label: "Brief", view: "briefs", icon: TtpBrief },
   { id: "contact:new", label: "Contact", view: "contacts", icon: TtpContacts },
   { id: "roster:new", label: "Créateur", view: "roster", icon: TtpPerson },
@@ -1188,7 +1188,6 @@ export default function App() {
       () => enDefilement(undefined, 1800) || document.hidden || !!document.querySelector("[data-copie]"),
     );
   }, [agenceOuverte, iosPhone]);
-  const assistant = useAssistant();
   const scrollRef = useRef<HTMLDivElement>(null);
   // Onglets du bas (refonte du 21 déc. 2026) : Accueil, Collabs, Alfred, Messages, Créateurs.
   // Un membre sans accès aux agents a sa To-do à la place d'Alfred. Le reste de l'app est dans
@@ -1805,9 +1804,8 @@ export default function App() {
                 ...(phoneScreen === "more" ? [] : [{ id: "menu", label: "Menu", icon: TtpMore, onClick: () => glisser("avant", () => setPhoneScreen("more")) }]),
                 ...(actionPage && !phoneScreen ? [{ id: "page", label: actionPage.label, icon: Plus, onClick: actionPage.onClick }] : []),
                 // Sur sa propre page, l'action de la page remplace le raccourci (pas deux fois « Tâche »).
-                ...PHONE_CREER.filter((c) => inNav(c.view) && !(actionPage && !phoneScreen && c.view === active)).map((c) => ({ id: c.id as string, label: c.label, icon: c.icon, onClick: () => { requestIntent(c.id); phoneSelect(c.view); } })),
+                ...PHONE_CREER.filter((c) => { const ici = !phoneScreen && c.view === active; return inNav(c.view) && (c.surPlace ? ici : !(actionPage && ici)); }).map((c) => ({ id: c.id as string, label: c.label, icon: c.icon, onClick: () => { requestIntent(c.id); phoneSelect(c.view); } })),
                 { id: "signer", label: "Signer un document", icon: FileSignature, onClick: choisirASigner },
-                ...(estMiseEnPageIphone() && canSee("agent") && inNav("agent") ? [{ id: "alfred", label: `Demander à ${assistant.nom}`, icon: Bot, onClick: () => parlerAlfred() }] : []),
               ],
             }}
             onSelect={(id) => { oublierPages(); phoneSelect(id as ViewId); }}

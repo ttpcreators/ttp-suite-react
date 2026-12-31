@@ -314,7 +314,8 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   teinte à peine le verre transparent (`--verre`, et `--verre-plein` pour le bouton principal et le jour choisi, texte noir). Là où il
   est plein (filtre choisi, case cochée, nombre à lire), le texte est blanc : une coche ou un nombre porte la classe `coche`. Refusés sur les autres pages : titres et textes bordeaux,
   cartes beiges, ronds et bouton « + » bordeaux. Noir, Verre et la webapp gardent leur bleu.
-- **La page Menu et les favoris** (Marc, 31 déc. 2026) : « Menu » est la ligne la plus basse du « + », dans les deux espaces. La page ne
+- **La page Menu et les favoris** (Marc, 31 déc. 2026) : « Menu » est la ligne la plus basse du « + », dans les deux espaces. Côté
+  agence, « Mail » et « Collab » n'y sont que sur leur propre page, et l'assistant n'y est plus. La page ne
   répète pas les onglets du bas ; ses favoris sont ceux de l'ordinateur, dans le même ordre (« Modifier » : `favoris-feuille.tsx`).
 - **Ce qui avance est en vert vif dans l'app iPhone** (Marc, 31 déc. 2026) : objectif du mois, étapes d'une collab, mails partis, part
   faite d'un anneau. Toujours `--progres` (et `--progres-vide`, `--progres-avant`), jamais `bg-primary`.
