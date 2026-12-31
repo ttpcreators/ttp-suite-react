@@ -11,6 +11,9 @@ import { HelpTip } from "@/components/ui/help-tip";
 import { FilCommentaires } from "@/components/comment-thread";
 import { cibleLundi } from "../../supabase/functions/_shared/commentaires.ts";
 import { TITRE_NOTE_ALFRED, lundiDuPoint, plusJours, pointLundi } from "../../supabase/functions/_shared/pointLundi.ts";
+import { GroupeChiffres, LigneChiffre } from "@/components/ui/lignes-chiffres";
+import { LogoMarque } from "@/components/ui/logo-marque";
+import { useIsPhone } from "@/lib/iosUi";
 import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 const maintenantMs = () => Date.now();
@@ -38,6 +41,7 @@ function Bloc({ titre, lignes, vide }: { titre: string; lignes: Ligne[]; vide: s
 }
 
 export function PointLundi() {
+  const telephone = useIsPhone();
   const { data: relais } = useAppState((s) => s.prospectRelais);
   const { data: issues } = useAppState((s) => s.prospectIssue);
   const { data: perte } = useAppState((s) => s.prospectPerte);
@@ -71,6 +75,31 @@ export function PointLundi() {
 
   const jourDuPoint = fmtDay(`${lundi}T12:00:00`);
   const depuis = fmtDay(`${point.depuis}T12:00:00`);
+  if (telephone) {
+    const groupes = [
+      { titre: "À closer", lignes: point.aCloser.map((r) => ({ cle: r.id, titre: r.brand, detail: [r.par && `Passée par ${r.par}`, r.note].filter(Boolean).join(" · ") })) },
+      { titre: "Signés cette semaine", lignes: point.signes.map((d) => ({ cle: d.id, titre: d.brand, detail: [fmtDay(d.at), d.par].filter(Boolean).join(" · ") })) },
+      { titre: "Perdus cette semaine", lignes: point.perdus.map((d) => ({ cle: d.id, titre: d.brand, detail: [d.raison || "Raison pas notée", d.detail].filter(Boolean).join(" · ") })) },
+    ].filter((g) => g.lignes.length > 0);
+    return (
+      <>
+        <section data-cote="long" className="tuile-verre rounded-[24px] p-4">
+          <p className="text-[13px] leading-snug text-muted-foreground">Préparé par Alfred</p>
+          {note ? (
+            <TexteRepliable className="mt-1 text-[16px] leading-snug text-foreground">{note.detail}</TexteRepliable>
+          ) : (
+            <p className="mt-1 text-[16px] leading-snug text-foreground">{note === undefined ? "Chargement…" : "Sa note arrive lundi matin."}</p>
+          )}
+        </section>
+        {groupes.map((g) => (
+          <GroupeChiffres key={g.titre} titre={g.titre} retrait="68px">
+            {g.lignes.map((l) => <LigneChiffre key={l.cle} avant={<LogoMarque marque={l.titre} className="h-10 w-10 shrink-0 rounded-[12px]" />} titre={l.titre} detail={l.detail} />)}
+          </GroupeChiffres>
+        ))}
+        <FilCommentaires cible={cibleLundi(lundi)} titre={`Point du lundi ${jourDuPoint}`} label="Sujets du point" vide="Aucun sujet pour l'instant." />
+      </>
+    );
+  }
   return (
     <section className="rounded-[24px] bg-surface p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">

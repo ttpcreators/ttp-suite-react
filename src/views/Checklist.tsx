@@ -3,7 +3,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Pencil, LayoutGrid, List, Table2, ListChecks } from "@/components/icons";
+import { Check, ChevronLeft, ChevronRight, Pencil, LayoutGrid, List, Table2, ListChecks, Trash2 } from "@/components/icons";
 import { Progress } from "@/components/ui/progress";
 import { useAppState, updateAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { AddButton, InlineForm, TextField, DeleteButton } from "@/components/ui/form";
@@ -11,6 +11,10 @@ import { ConfirmDialog } from "@/components/ui/action-menu";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { PageHeaderRow } from "@/components/ui/page-header";
+import { SwipeRow } from "@/components/mobile/swipe-row";
+import { GroupeChiffres, LigneChiffre } from "@/components/ui/lignes-chiffres";
+import { LogoMarque } from "@/components/ui/logo-marque";
+import { useIsPhone } from "@/lib/iosUi";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { supabase } from "@/lib/supabase";
 import { useLiveKey } from "@/lib/useLive";
@@ -103,6 +107,7 @@ export function Checklist() {
     (s: AppState) => (s["checklists"] as Checklist[]) ?? DEFAULT_CHECKLISTS
   );
   const [lists, setLists] = useState<Checklist[]>(DEFAULT_CHECKLISTS);
+  const telephone = useIsPhone();
   const [view, setView] = useStickyState<ChecklistView>("checklist:vue", ["cards", "list", "table"], "cards");
   // Les checklists finies (100 %) : repliées en bas, pour ne voir que celles en cours.
   const [doneOpen, setDoneOpen] = useStickyState<"0" | "1">("checklist:terminees", ["0", "1"], "0");
@@ -283,7 +288,7 @@ export function Checklist() {
             {shown.length} en cours
           </div>
           <div className="flex items-center gap-2">
-            {all.length > 0 && (
+            {all.length > 0 && !telephone && (
               <Tabs
                 label="Affichage des checklists"
                 items={[
@@ -319,6 +324,25 @@ export function Checklist() {
 
         {shown.length === 0 ? (
           <EmptyState icon={ListChecks} title={finished.length ? "Aucune en cours" : "Aucune checklist"} />
+        ) : telephone ? (
+          <GroupeChiffres retrait="68px">
+            {shown.map((ck) => {
+              const dc = doneCountOf(ck);
+              const pct = TOTAL_STEPS ? Math.round((dc / TOTAL_STEPS) * 100) : 0;
+              return (
+                <SwipeRow key={ck.id} actions={ck.collab ? [] : [{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => askRemove(ck) }]}>
+                  <LigneChiffre
+                    avant={<LogoMarque marque={ck.collab?.brand ?? ck.name} className="h-10 w-10 shrink-0 rounded-[12px]" />}
+                    titre={ck.name}
+                    detail={ck.collab ? stepDef(ck.collab.step).short : `${TOTAL_STEPS} étapes`}
+                    sous={`${dc} / ${TOTAL_STEPS}`}
+                    part={pct}
+                    onClick={() => glisser("avant", () => setSelectedId(ck.id))}
+                  />
+                </SwipeRow>
+              );
+            })}
+          </GroupeChiffres>
         ) : view === "cards" ? (
           <div className="grid gap-3 sm:grid-cols-2">
             {shown.map((ck) => {

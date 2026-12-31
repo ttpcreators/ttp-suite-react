@@ -49,6 +49,32 @@ export function BriefResumeView({
   );
 }
 
+const TON: Record<ResumeKey, string> = { faire: "text-ok", eviter: "text-late", livrables: "text-primary", mentions: "text-muted-foreground" };
+
+/** Téléphone : le résumé en lignes, une par liste, avec une icône en couleur devant chaque point. */
+export function BriefResumeLignes({ resume }: { resume: BriefResume }) {
+  return (
+    <div className="lignes iphone:[--retrait:16px] overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
+      {RESUME_BLOCKS.filter((b) => resume[b.key].length).map((b) => {
+        const Icon = ICONS[b.key];
+        return (
+          <div key={b.key} className="px-4 py-3">
+            <div className="text-[13px] leading-snug text-muted-foreground">{b.label}</div>
+            <ul className="mt-1.5 flex flex-col gap-2">
+              {resume[b.key].map((x) => (
+                <li key={x} className="flex items-start gap-2.5 text-[16px] leading-snug text-foreground [overflow-wrap:anywhere]">
+                  <Icon className={cn("mt-px h-[18px] w-[18px] shrink-0", TON[b.key])} />
+                  <span className="min-w-0">{x}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 const WAIT_MS = 10 * 60 * 1000;
 
 /**

@@ -8,7 +8,7 @@ import { IosActionSheet, useIosPhone } from "@/components/mobile/ios-sheet";
 export type StatusOption = { value: string; label: string; dot: string };
 
 /** La pastille pleine qui va avec le point d'un statut. */
-const PLEINE: Record<string, string> = {
+export const PLEINE: Record<string, string> = {
   "bg-ok": TONE_PILL.ok, "bg-progress": TONE_PILL.progress, "bg-info": TONE_PILL.info,
   "bg-wait": TONE_PILL.wait, "bg-late": TONE_PILL.late, "bg-closed": TONE_PILL.closed,
 };
@@ -77,14 +77,14 @@ export function StatusSelect({
         aria-haspopup={ios ? "dialog" : "listbox"}
         aria-expanded={open}
         className={pastille
-          ? cn("relative after:absolute after:-inset-1.5 after:content-[''] flex h-[34px] items-center gap-1 whitespace-nowrap rounded-full pl-3 pr-2 text-[13px] font-medium outline-none transition-opacity active:opacity-70", PLEINE[cur?.dot ?? ""] ?? TONE_PILL.closed)
+          ? cn("relative after:absolute after:-inset-2.5 after:content-[''] flex h-[26px] items-center gap-0.5 whitespace-nowrap rounded-full pl-2.5 pr-1.5 text-[13px] font-medium outline-none transition-opacity active:opacity-70", PLEINE[cur?.dot ?? ""] ?? TONE_PILL.closed)
           : "flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 text-[13px] text-foreground outline-none transition-colors hover:bg-rowhover focus:border-primary"}
       >
         <span className="flex min-w-0 items-center gap-2">
           {!pastille && <span className={cn("size-1.5 shrink-0 rounded-full", cur?.dot)} />}
           <span className="truncate">{cur?.label ?? "—"}</span>
         </span>
-        <ChevronDown className={cn("h-4 w-4 shrink-0", pastille ? "opacity-80" : "opacity-60")} />
+        <ChevronDown className={cn("shrink-0", pastille ? "h-3.5 w-3.5 opacity-80" : "h-4 w-4 opacity-60")} />
       </button>
 
       {open && ios && (

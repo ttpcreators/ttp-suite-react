@@ -19,6 +19,8 @@ import { alfredEnLigne, heuresTexte, lireReglages, type ReglagesAlfred } from "@
 import { collabDeepLink } from "@/lib/deepLink";
 import { usePageActive } from "@/lib/useLive";
 import { useIsPhone } from "@/lib/iosUi";
+import { IosSwitch } from "@/components/mobile/ios-shell";
+import { GroupeChiffres } from "@/components/ui/lignes-chiffres";
 import { TitreChamp } from "@/components/ui/titre-champ";
 
 type AlfredRow = { id: string; nom: string; vu_le: string | null; passage: string | null; passage_le: string | null; reglages: Record<string, unknown> | null };
@@ -96,7 +98,7 @@ export function AlfredStatut({ alfred, children }: { alfred: AlfredRow | null; c
 }
 
 /** « Demander à Alfred » : la demande part à l'iMac dans la minute ; la réponse arrive sur Telegram et ici. */
-export function DemanderAlfred({ contexte, lien, titre = "Demander à Alfred", exemple, champId }: { contexte?: string; lien?: string; titre?: string; /** Une ligne, 30 caractères au plus : le champ est étroit sur iPhone. */ exemple?: string; /** id de la case, pour y mettre le curseur depuis la page. */ champId?: string }) {
+export function DemanderAlfred({ contexte, lien, titre = "Demander à Alfred", exemple, champId, sansTitre = false }: { /** La page porte déjà le titre. */ sansTitre?: boolean; contexte?: string; lien?: string; titre?: string; /** Une ligne, 30 caractères au plus : le champ est étroit sur iPhone. */ exemple?: string; /** id de la case, pour y mettre le curseur depuis la page. */ champId?: string }) {
   const [texte, setTexte] = useState("");
   const [envoi, setEnvoi] = useState(false);
   const [liste, setListe] = useState<Demande[] | null>(null);
@@ -132,7 +134,7 @@ export function DemanderAlfred({ contexte, lien, titre = "Demander à Alfred", e
       <div className="flex items-center gap-3">
         <AlfredMark className="h-8 w-8 rounded-[12px] text-[14px]" />
         <div className="min-w-0 flex-1">
-          <h2 className="text-[17px] font-medium leading-tight text-foreground">{titre}</h2>
+          {!sansTitre && <h2 className="text-[17px] font-medium leading-tight text-foreground">{titre}</h2>}
           <p className="mt-0.5 text-[13px] text-muted-foreground">Une IA (Claude, d'Anthropic). Rien ne part chez une marque sans ton « oui ».</p>
         </div>
       </div>
@@ -145,7 +147,7 @@ export function DemanderAlfred({ contexte, lien, titre = "Demander à Alfred", e
                 <span>{d.auteur ?? "Toi"}</span>
                 <span>{jourHeure(d.cree_le)}</span>
               </div>
-              <p className="max-w-[85%] self-end whitespace-pre-wrap break-words rounded-[16px_16px_4px_16px] bg-foreground px-4 py-2.5 text-[15px] leading-[1.4] text-background">{d.texte}</p>
+              <p className="max-w-[85%] self-end whitespace-pre-wrap break-words rounded-[16px_16px_4px_16px] bg-primary px-4 py-2.5 text-[15px] leading-[1.4] text-primary-foreground">{d.texte}</p>
               {d.reponse ? (
                 <p className="max-w-[92%] self-start whitespace-pre-wrap break-words rounded-[16px_16px_16px_4px] border border-border bg-background px-4 py-3 text-[15px] leading-[1.45] text-foreground">{d.reponse}</p>
               ) : (
@@ -175,7 +177,7 @@ export function DemanderAlfred({ contexte, lien, titre = "Demander à Alfred", e
           disabled={!texte.trim() || envoi}
           aria-label="Envoyer à Alfred"
           title="Envoyer à Alfred (Cmd + Entrée)"
-          className="grid size-11 shrink-0 place-items-center rounded-full bg-foreground text-background transition-opacity hover:opacity-85 disabled:opacity-30 md:size-10"
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-85 disabled:opacity-30 md:size-10"
         >
           <ArrowUp aria-hidden className="h-[18px] w-[18px]" />
         </button>
@@ -186,7 +188,7 @@ export function DemanderAlfred({ contexte, lien, titre = "Demander à Alfred", e
 }
 
 /** Les réglages d'Alfred : heures des passages, sonnerie, commandes « / ». Lus par l'iMac au pouls suivant. */
-export function ReglagesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow | null; onSaved: () => void }) {
+export function ReglagesAlfredCarte({ alfred, onSaved, sansTitre = false }: { /** La page porte déjà le titre. */ sansTitre?: boolean; alfred: AlfredRow | null; onSaved: () => void }) {
   const depart = useMemo(() => lireReglages(alfred?.reglages), [alfred?.reglages]);
   const [r, setR] = useState<ReglagesAlfred>(depart);
   const [veille, setVeille] = useState(depart.heures.veille.join(", "));
@@ -236,6 +238,52 @@ export function ReglagesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow | n
     toast("Réglages enregistrés ✓ Alfred les prend dans la minute.");
     onSaved();
   };
+
+  if (sansTitre) {
+    const case_ = "h-9 w-[104px] shrink-0 rounded-[10px] bg-field px-2 text-center text-[16px] tabular-nums text-foreground outline-none";
+    const heure_ = (cle: "matin" | "soir" | "vigie" | "contenu" | "bilan_soir", titre: string, detail?: string) => (
+      <label className="flex min-h-[52px] items-center gap-3 px-4 py-2">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[16px] leading-snug text-foreground">{titre}</span>
+          {detail && <span className="block text-[13px] leading-snug text-muted-foreground">{detail}</span>}
+        </span>
+        <input type="number" inputMode="numeric" min={0} max={23} value={r.heures[cle]} onChange={(e) => setR({ ...r, heures: { ...r.heures, [cle]: Number(e.target.value) } })} className={case_} />
+        <span aria-hidden className="text-[15px] text-muted-foreground">h</span>
+      </label>
+    );
+    return (
+      <>
+        <GroupeChiffres titre="Heures">
+          {heure_("vigie", "Vigie des réseaux")}
+          {heure_("matin", "Point du matin")}
+          {heure_("contenu", "Point contenu", "Mardi et vendredi")}
+          {heure_("soir", "Point du soir")}
+          {heure_("bilan_soir", "Bilan du soir")}
+          <label className="flex min-h-[52px] items-center gap-3 px-4 py-2">
+            <span className="min-w-0 flex-1 text-[16px] text-foreground">Veilles</span>
+            <input value={veille} onChange={(e) => setVeille(e.target.value)} className={case_} />
+            <span aria-hidden className="text-[15px] text-muted-foreground">h</span>
+          </label>
+        </GroupeChiffres>
+        <GroupeChiffres titre="Ton téléphone sonne pour" aide={<p>Les réponses à tes messages et l'urgent sonnent toujours.</p>}>
+          <div className="flex min-h-[52px] items-center gap-3 px-4 py-2">
+            <span className="min-w-0 flex-1 text-[16px] text-foreground">Les points du matin et du soir</span>
+            <IosSwitch label="Les points du matin et du soir" checked={r.sonner.points} onChange={(v) => setR({ ...r, sonner: { ...r.sonner, points: v } })} />
+          </div>
+          <div className="flex min-h-[52px] items-center gap-3 px-4 py-2">
+            <span className="min-w-0 flex-1 text-[16px] text-foreground">La liste à valider</span>
+            <IosSwitch label="La liste à valider" checked={r.sonner.valider} onChange={(v) => setR({ ...r, sonner: { ...r.sonner, valider: v } })} />
+          </div>
+        </GroupeChiffres>
+        <GroupeChiffres titre="Tes raccourcis" aide={<p>Un par ligne : /commande = ce qu'Alfred fait. Ils apparaissent ensuite dans Telegram.</p>}>
+          <textarea value={commandes} onChange={(e) => setCommandes(e.target.value)} rows={5} placeholder="/facture = prépare la facture" className="block w-full px-4 py-3 text-[16px] leading-snug text-foreground outline-none" />
+        </GroupeChiffres>
+        <button type="button" onClick={() => void enregistrer()} disabled={enreg} className="mt-2 flex h-[50px] w-full items-center justify-center rounded-full bg-primary px-6 text-[15px] text-primary-foreground transition-opacity active:opacity-80 disabled:opacity-40">
+          Enregistrer
+        </button>
+      </>
+    );
+  }
 
   return (
     <section aria-label="Réglages d'Alfred" className="flex flex-col gap-3 rounded-[20px] border border-border bg-surface p-4 shadow-card md:p-5">

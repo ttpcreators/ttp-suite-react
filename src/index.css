@@ -163,7 +163,7 @@
   --vif-gris: #8e8e93;
   --pill-ok: #16a34a;
   --pill-progress: #0a66d0;
-  --pill-info: #0b6f7a;
+  --pill-info: #0a8fb0;
   --pill-wait: #ea6a00;
   --pill-late: #f03b2e;
   --pill-closed: #6b6b70;
@@ -448,6 +448,9 @@ html:not([data-theme="verre"]) :is(.bg-surface, .bg-card) .border:is(.border-bor
     letter-spacing: -0.02em;
   }
 }
+/* Le titre d'un groupe de lignes ; dans l'app, la règle des sections (juste dessous) l'écarte déjà. */
+.titre-groupe { margin: 1rem 0 0.5rem; }
+.app-iphone section > .titre-groupe { margin: 0; }
 /* Un titre de section : 28 px au-dessus, puis sa carte. */
 .app-iphone section:not(.bg-surface, .bg-card, [role="dialog"] *) > :is(h2, h3, div:has(> :is(h2, h3))):first-child {
   padding: 1.125rem 0 0.6875rem;
@@ -1724,7 +1727,7 @@ textarea[rows="1"]::placeholder {
 .t-cyan { --teinte: var(--vif-cyan); }
 .t-gris { --teinte: var(--vif-gris); }
 .tuile-vive { background: var(--teinte); color: #fff; }
-.initiales-vives.initiales-vives { background: color-mix(in srgb, var(--teinte) 16%, #fff); color: color-mix(in srgb, var(--teinte) 64%, #000); font-weight: 600; }
+.initiales-vives.initiales-vives { background: color-mix(in srgb, var(--teinte) 16%, #fff); color: color-mix(in srgb, var(--teinte) 74%, #000); font-weight: 600; }
 .dark .initiales-vives.initiales-vives { background: color-mix(in srgb, var(--teinte) 30%, #1c1c1e); color: color-mix(in srgb, var(--teinte) 45%, #fff); }
 .rdv-vif { background: color-mix(in srgb, var(--teinte) 15%, var(--surface)) !important; border-color: transparent !important; box-shadow: none !important; }
 .dark .rdv-vif { background: color-mix(in srgb, var(--teinte) 28%, var(--surface)) !important; }

@@ -62,7 +62,8 @@ function asDate(v: unknown): Date | null {
 export function fmtDay(v: unknown, locale = "fr-FR", now: Date = new Date()): string {
   const d = asDate(v);
   if (!d) return "";
-  const year = d.getFullYear() !== now.getFullYear();
+  // L'année seulement quand elle lève un doute : fin décembre, « 4 janv. » se comprend tout seul.
+  const year = d.getFullYear() !== now.getFullYear() && Math.abs(d.getTime() - now.getTime()) > 183 * 86_400_000;
   return d.toLocaleDateString(locale, { day: "numeric", month: "short", ...(year ? { year: "numeric" as const } : {}) });
 }
 

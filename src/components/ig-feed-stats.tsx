@@ -28,14 +28,15 @@ function mainMetric(p: FeedPost, byViews: boolean): { icon: "play" | "heart"; va
   return { icon: "heart", value: p.likes ?? p.comments };
 }
 
-function Thumb({ post, className }: { post: FeedPost; className?: string }) {
+/** `petit` : trop petite pour y écrire la légende. */
+function Thumb({ post, petit, className }: { post: FeedPost; petit?: boolean; className?: string }) {
   const src = thumbUrl(post.thumb);
   return src ? (
     <img src={src} alt="" loading="lazy" className={cn("h-full w-full object-cover", className)} />
   ) : (
     <div className={cn("flex h-full w-full flex-col items-center justify-center gap-1.5 bg-panel p-2 text-center", className)}>
-      <PlatformIcon platform="instagram" className="h-4 w-4 text-faint" />
-      {post.caption && <span className="line-clamp-3 text-[10px] leading-snug text-muted-foreground">{post.caption}</span>}
+      <PlatformIcon platform="instagram" className={petit ? "h-5 w-5" : "h-4 w-4 text-faint"} />
+      {!petit && post.caption && <span className="line-clamp-3 text-[10px] leading-snug text-muted-foreground">{post.caption}</span>}
     </div>
   );
 }
@@ -213,7 +214,7 @@ function RankCard({ r, byViews, label, weak }: { r: RankedPost; byViews: boolean
   if (telephone)
     return (
       <a href={r.post.url} target="_blank" rel="noreferrer" className="flex items-center gap-3 px-4 py-3">
-        <span className="h-14 w-11 shrink-0 overflow-hidden rounded-[10px]"><Thumb post={r.post} /></span>
+        <span className="h-14 w-11 shrink-0 overflow-hidden rounded-[10px]"><Thumb petit post={r.post} /></span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] leading-snug text-foreground">{r.post.caption || t("Post du {date}", { date: fmtDay(r.post.at, locale) })}</span>
           <span className="block truncate text-[13px] text-muted-foreground">{weak ? t("Le moins vu") : ratio ? tHabitude(t, r.ratio!) : t("Comme d'habitude")}</span>
@@ -232,7 +233,7 @@ function RankCard({ r, byViews, label, weak }: { r: RankedPost; byViews: boolean
       className={cn("flex min-w-0 items-center gap-2.5 rounded-2xl border border-border bg-surface p-2 transition-colors hover:bg-rowhover", weak && "opacity-80")}
     >
       <div className="h-14 w-10 shrink-0 overflow-hidden rounded-lg">
-        <Thumb post={r.post} />
+        <Thumb petit post={r.post} />
       </div>
       <div className="min-w-0 flex-1">
         <div className="truncate text-[17px] font-semibold tabular-nums text-foreground">

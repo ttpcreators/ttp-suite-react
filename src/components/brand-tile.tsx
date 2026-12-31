@@ -20,7 +20,7 @@ export function BrandTile({ brand, email, creator, photoUrl, size = "sm", onAcce
         name={brand}
         email={email ?? null}
         brand={brand}
-        className={size === "lg" ? "h-14 w-14 rounded-[20px]" : "h-9 w-9 rounded-[11px]"}
+        className={size === "lg" ? "h-14 w-14 rounded-[20px]" : "h-9 w-9 rounded-[11px] iphone:h-[42px] iphone:w-[42px] iphone:rounded-[13px]"}
         fallback={brandInitials(brand)}
         fallbackClassName={cn(
           "font-medium tracking-[-0.02em]",
@@ -34,6 +34,8 @@ export function BrandTile({ brand, email, creator, photoUrl, size = "sm", onAcce
           photoUrl={photoUrl ?? null}
           className={cn(
             "absolute rounded-full ring-2",
+            // Téléphone : sans photo, des initiales de 8 px ne se lisent pas, et le nom est écrit à côté.
+            !photoUrl && size === "sm" && "iphone:hidden",
             size === "lg" ? "-bottom-1 -right-1 h-6 w-6 text-[10px]" : "-bottom-1.5 -right-1.5 h-[18px] w-[18px] text-[8px]",
             onAccent ? "ring-surface lg:ring-primary" : "ring-surface",
           )}

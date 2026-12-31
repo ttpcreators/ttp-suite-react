@@ -18,7 +18,7 @@ export function LigneReglage({ icon, teinte, titre, valeur, alerte, onClick }: {
   onClick: () => void;
 }) {
   return (
-    <button type="button" data-haptic="nav" onClick={onClick} className="flex min-h-[52px] w-full items-center gap-3.5 px-4 text-left transition-colors active:bg-muted">
+    <button type="button" data-haptic="nav" onClick={onClick} className="flex min-h-[52px] w-full items-center gap-3.5 px-4 py-1 text-left transition-colors active:bg-muted">
       <TuileVive icon={icon} teinte={teinte} />
       <span className="min-w-0 flex-1 truncate text-[16px] text-foreground">{titre}</span>
       {alerte ? <StatusPill tone="wait" size="xs">{valeur}</StatusPill> : valeur ? <span className="shrink-0 text-[15px] tabular-nums text-muted-foreground">{valeur}</span> : null}
@@ -29,5 +29,5 @@ export function LigneReglage({ icon, teinte, titre, valeur, alerte, onClick }: {
 
 /** Le nom d'un groupe de lignes, au bord des cartes. */
 export function TitreGroupe({ children }: { children: ReactNode }) {
-  return <h2 className="mb-2 mt-4 text-[20px] font-semibold tracking-[-0.02em] text-foreground">{children}</h2>;
+  return <h2 className="titre-groupe text-[20px] font-semibold tracking-[-0.02em] text-foreground">{children}</h2>;
 }

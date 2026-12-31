@@ -382,9 +382,12 @@ function Agenda({ onOpenPost, rdv, onRdvOuvert }: { onOpenPost: (id: string) => 
 
   return (
     <div className="space-y-4">
-      <p className="text-[14px] leading-snug text-muted-foreground md:text-[15px]">
-        <span className="text-foreground">{dateDuJour()}</span> · {todayLine}
-      </p>
+      {/* Téléphone : le calendrier juste dessous le montre déjà. */}
+      {!phone && (
+        <p className="text-[14px] leading-snug text-muted-foreground md:text-[15px]">
+          <span className="text-foreground">{dateDuJour()}</span> · {todayLine}
+        </p>
+      )}
       {/* Téléphone : une ligne à ouvrir, la journée reste en haut de l'écran. */}
       {proches.length > 0 && phone && (
         <Accordeon

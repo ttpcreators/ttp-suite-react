@@ -5,6 +5,11 @@ import { resultatsMois, type Apporteur, type CollabSigne } from "@/lib/apporteur
 import { cachetAmount } from "@/lib/collabLinks";
 import { supabase } from "@/lib/supabase";
 import { useLiveKey } from "@/lib/useLive";
+import { CarteTotal } from "@/components/ui/carte-total";
+import { JaugeObjectif } from "@/components/jauge-objectif";
+import { GroupeChiffres, LigneChiffre } from "@/components/ui/lignes-chiffres";
+import { useIsPhone } from "@/lib/iosUi";
+import { pourcentObjectif } from "@/lib/jauge";
 import { cn } from "@/lib/utils";
 
 /**
@@ -14,6 +19,7 @@ import { cn } from "@/lib/utils";
  * idée 20 du 13/12).
  */
 export function ResultatsCommerciaux() {
+  const telephone = useIsPhone();
   const live = useLiveKey();
   const [collabs, setCollabs] = useState<CollabSigne[] | null>(null);
   const { data: app } = useAppState<AppState>();
@@ -45,6 +51,31 @@ export function ResultatsCommerciaux() {
   if (!collabs) return null;
   const r = resultatsMois(collabs, (app?.collabApporteur as Record<string, Apporteur> | undefined) ?? {}, mois);
   const moisLabel = new Intl.DateTimeFormat("fr-FR", { month: "long" }).format(new Date(`${mois}-15T12:00:00`));
+
+  if (telephone) {
+    const apporteurs = r.parApporteur.filter((p) => p.apporteur);
+    return (
+      <>
+        <CarteTotal
+          label={`Signé en ${moisLabel}`}
+          valeur={formatEuro(r.signeHt)}
+          droite={r.cible ? <span className={cn("text-[15px] tabular-nums", r.signeHt >= r.cible ? "text-ok" : "text-foreground")}>{pourcentObjectif(r.signeHt, r.cible)}</span> : undefined}
+          blocs={[
+            { label: "Deals", valeur: String(r.deals) },
+            { label: "En moyenne", valeur: formatEuro(r.panierMoyen) },
+            ...(r.cible ? [{ label: "Objectif", valeur: formatEuro(r.cible) }] : []),
+          ]}
+        >
+          {!!r.cible && <JaugeObjectif signe={r.signeHt} cible={r.cible} className="mt-3" />}
+        </CarteTotal>
+        {apporteurs.length > 0 && (
+          <GroupeChiffres titre="Apporté par">
+            {apporteurs.map((p) => <LigneChiffre key={p.label} titre={p.label} valeur={formatEuro(p.ht)} sous={`${p.deals} deal${p.deals > 1 ? "s" : ""}`} />)}
+          </GroupeChiffres>
+        )}
+      </>
+    );
+  }
 
   return (
     <section className="mb-5 rounded-2xl border border-border bg-surface p-5">

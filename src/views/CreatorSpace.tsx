@@ -1,5 +1,5 @@
 import { LogoMarque } from "@/components/ui/logo-marque";
-import { teinteDePage } from "@/lib/teintes";
+import { teinteDePage, teinteDuNom } from "@/lib/teintes";
 import { viserObjet } from "@/lib/viser";
 import { SwipeRow, type SwipeAction } from "@/components/mobile/swipe-row";
 import { EMOJI_BONJOUR } from "@/lib/salut";
@@ -3566,7 +3566,7 @@ export function CreatorSpace({
                     {creator?.photo_url ? (
                       <img src={creator.photo_url} alt="" className="h-8 w-8 rounded-full object-cover iphone:h-11 iphone:w-11" />
                     ) : (
-                      <span className="grid h-8 w-8 place-items-center rounded-full bg-field text-[12px] font-medium text-foreground iphone:h-11 iphone:w-11 iphone:bg-transparent iphone:text-[15px]">{initials(name)}</span>
+                      <span className={cn("initiales-vives grid h-8 w-8 place-items-center rounded-full text-[12px] iphone:h-11 iphone:w-11 iphone:text-[15px]", `t-${teinteDuNom(name)}`)}>{initials(name)}</span>
                     )}
                   </button>
                 ) : null}
@@ -3919,7 +3919,7 @@ export function CreatorSpace({
               </div>
             )}
             {/* Part de posts sponsorisés (lot 6) : au-delà de 30 %, l'engagement baisse en général. */}
-            {sponso && (
+            {sponso && sponso.sponso > 0 && (
               <div className={cn("rounded-[20px] border p-5 shadow-card", sponso.pct > SPONSO_MAX ? "border-wait/40 bg-wait-soft" : "border-border bg-surface")}>
                 <div className="text-[16px] font-medium text-foreground">
                   {t("{n} posts sponsorisés sur tes {total} derniers ({pct} %)", { n: sponso.sponso, total: sponso.total, pct: sponso.pct })}
@@ -4652,11 +4652,11 @@ export function CreatorSpace({
                       ouvrir={briefScriptId === b.id ? "script" : null}
                       lignes={[
                         ...(resume ? lignesConsignes(resume, t) : []),
-                        ...(concepts !== null ? [{ cle: "concept", icone: Lightbulb, titre: t("Mon concept"), droite: etatConcept || (cs === "aucun" ? t("À proposer") : undefined), contenu: monConcept }] : []),
-                        { cle: "script", icone: PenLine, titre: t("Mon script"), droite: b.consignes ? t("Écrit") : t("À écrire"), contenu: monScript },
-                        ...(resume || b.consignes ? [{ cle: "pdf", icone: FileDown, titre: t("Voir en PDF"), action: () => ouvrirBriefPdf(b) }] : []),
+                        ...(concepts !== null ? [{ cle: "concept", icone: Lightbulb, teinte: "orange" as const, titre: t("Mon concept"), droite: etatConcept || (cs === "aucun" ? t("À proposer") : undefined), contenu: monConcept }] : []),
+                        { cle: "script", icone: PenLine, teinte: "bleu" as const, titre: t("Mon script"), droite: b.consignes ? t("Écrit") : t("À écrire"), contenu: monScript },
+                        ...(resume || b.consignes ? [{ cle: "pdf", icone: FileDown, teinte: "rouge" as const, titre: t("Voir en PDF"), action: () => ouvrirBriefPdf(b) }] : []),
                         // Le PDF déposé par la marque ; dans l'app, un carré en haut.
-                        ...(!natif && pdfBrief ? [{ cle: "marque", icone: FileText, titre: t("Brief complet"), action: () => openDocFile(pdfBrief) }] : []),
+                        ...(!natif && pdfBrief ? [{ cle: "marque", icone: FileText, teinte: "gris" as const, titre: t("Brief complet"), action: () => openDocFile(pdfBrief) }] : []),
                       ]}
                     />
                     {!statutEnHaut && (

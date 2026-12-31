@@ -1173,7 +1173,7 @@ export function Todo() {
               }
             }}
             className={cn(
-              "flex cursor-pointer items-center gap-3 rounded-[20px] px-2.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 sm:px-3",
+              "flex cursor-pointer items-center gap-3 rounded-[20px] px-2.5 py-2.5 iphone:px-4 iphone:py-3 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 sm:px-3",
               on ? "bg-primary/[0.06] ring-[1.5px] ring-inset ring-primary" : "hover:bg-rowhover",
             )}
           >
@@ -1806,9 +1806,7 @@ export function Todo() {
     );
   } else if (rows.length === 0) {
     content = (
-      <div className="rounded-[20px] bg-surface px-4 py-3">
-        <p className="text-sm text-muted-foreground">Aucune tâche.</p>
-      </div>
+      <EmptyState icon={Check} title="Aucune tâche" />
     );
   } else if (triOpen) {
     content = (
@@ -1857,7 +1855,7 @@ export function Todo() {
               <h3 className="text-[13px] font-medium text-foreground">{g.label}</h3>
               <span className="ml-auto text-[12px] font-medium tabular-nums text-muted-foreground">{g.rows.length}</span>
             </div>
-            <ul className="lignes flex flex-col gap-0.5 iphone:[--retrait:46px] rounded-[20px] bg-surface p-1.5">{g.rows.map(renderRow)}</ul>
+            <ul className="lignes flex flex-col gap-0.5 iphone:[--retrait:54px] rounded-[20px] bg-surface p-1.5">{g.rows.map(renderRow)}</ul>
           </section>
         ))}
       </div>

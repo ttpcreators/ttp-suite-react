@@ -1,3 +1,4 @@
+import { teinteDePage } from "@/lib/teintes";
 import type { ReactNode } from "react";
 import { estAppNative } from "@/lib/appNative";
 import { Bell, BarChart3, Smartphone, UserRound, type LucideIcon } from "@/components/icons";
@@ -69,7 +70,7 @@ export function CreatorGuide({
   );
   const pratique: LigneAccordeon[] = [
     {
-      cle: "stats", icone: BarChart3, titre: t("Envoyer tes stats du mois"),
+      cle: "stats", icone: BarChart3, teinte: "cyan", titre: t("Envoyer tes stats du mois"),
       contenu: (
         <>
           {t("C'est ce qui prouve ton audience aux marques. Le plus simple\u00A0:")}
@@ -79,7 +80,7 @@ export function CreatorGuide({
       ),
     },
     {
-      cle: "notifs", icone: Bell, titre: t("Active les notifications"),
+      cle: "notifs", icone: Bell, teinte: "rouge", titre: t("Active les notifications"),
       contenu: (
         <>
           <Rich text={t("Dans Paramètres, touche **Activer**. Tu es prévenu pour une tâche, un rendez-vous ou un paiement.")} />
@@ -111,7 +112,7 @@ export function CreatorGuide({
       </section>
 
       <MenuSection title={t("Les pages")}>
-        <Accordeon lignes={PAGES.map((p) => ({ cle: p.tab, icone: p.icon, titre: t(p.label), contenu: <>{t(p.desc)}{lien(t("Ouvrir"), () => onGoto(p.tab))}</> }))} />
+        <Accordeon lignes={PAGES.map((p) => ({ cle: p.tab, icone: p.icon, teinte: teinteDePage(p.tab), titre: t(p.label), contenu: <>{t(p.desc)}{lien(t("Ouvrir"), () => onGoto(p.tab))}</> }))} />
       </MenuSection>
 
       <MenuSection title={t("En pratique")}>

@@ -70,7 +70,7 @@ export function MenuLine({ icon: Icon, teinte, label, detail, count, chevron, de
         onClick={onClick}
         className={cn("flex min-h-[52px] min-w-0 flex-1 items-center gap-3.5 pl-4 text-left", trailing ? "pr-1" : "pr-4", destructive ? "text-dangertext" : "text-foreground", PRESS)}
       >
-        {teinte ? <TuileVive icon={Icon} teinte={teinte} /> : <Icon className="h-[22px] w-[22px] shrink-0" strokeWidth={1.5} />}
+        {teinte ? <TuileVive icon={Icon} teinte={teinte} /> : <Icon className="mx-1 h-[22px] w-[22px] shrink-0" strokeWidth={1.5} />}
         <span className="min-w-0 flex-1 truncate text-[16px]">{label}</span>
         {detail != null && <span className="max-w-[45%] shrink-0 truncate text-[15px] text-muted-foreground">{detail}</span>}
         <MenuCount n={count} />

@@ -1,11 +1,15 @@
 import { useId, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, type LucideIcon } from "@/components/icons";
+import { TuileVive } from "@/components/ui/tuile-vive";
+import type { Teinte } from "@/lib/teintes";
 import { cn } from "@/lib/utils";
 
 export type LigneAccordeon = {
   cle: string;
   titre: ReactNode;
   icone?: LucideIcon;
+  /** L'icône sur sa tuile de couleur, comme dans le Menu. */
+  teinte?: Teinte;
   /** À droite, avant la flèche : un état court (« Envoyé », « 3 »). */
   droite?: ReactNode;
   contenu?: ReactNode;
@@ -33,7 +37,7 @@ export function Accordeon({ lignes, nu, ouvrir = null, className }: {
   }
   const id = useId();
   return (
-    <div className={cn(!nu && "lignes overflow-hidden rounded-[20px] border border-border bg-surface shadow-card", lignes.some((l) => l.icone) && "iphone:[--retrait:52px]", className)}>
+    <div className={cn(!nu && "lignes overflow-hidden rounded-[20px] border border-border bg-surface shadow-card", lignes.some((l) => l.teinte) ? "iphone:[--retrait:58px]" : lignes.some((l) => l.icone) && "iphone:[--retrait:52px]", className)}>
       {lignes.map((l, i) => {
         const on = ouverte === l.cle;
         const Icone = l.icone;
@@ -46,7 +50,7 @@ export function Accordeon({ lignes, nu, ouvrir = null, className }: {
               aria-controls={l.action ? undefined : `${id}-${l.cle}`}
               className={cn("flex min-h-[52px] w-full items-center gap-3 text-left", nu ? "py-2" : "px-4 py-2")}
             >
-              {Icone && <Icone className="h-6 w-6 shrink-0 text-foreground md:h-5 md:w-5" />}
+              {Icone && (l.teinte ? <TuileVive icon={Icone} teinte={l.teinte} /> : <Icone className="h-6 w-6 shrink-0 text-foreground md:h-5 md:w-5" />)}
               <span className="min-w-0 flex-1 text-[15px] leading-snug text-foreground">{l.titre}</span>
               {l.droite && <span className="shrink-0 text-[13px] text-muted-foreground">{l.droite}</span>}
               {l.action ? <ChevronRight aria-hidden className="h-[18px] w-[18px] shrink-0 text-faint" /> : <ChevronDown aria-hidden className={cn("h-[18px] w-[18px] shrink-0 text-faint transition-transform duration-200 motion-reduce:transition-none", on && "rotate-180")} />}
@@ -54,7 +58,7 @@ export function Accordeon({ lignes, nu, ouvrir = null, className }: {
             {/* Fermé : rien à lire ni à toucher dedans, clavier et VoiceOver compris. */}
             {!l.action && <div id={`${id}-${l.cle}`} inert={!on} className={cn("grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none", on ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
               <div className="min-h-0 overflow-hidden">
-                <div className={cn("pb-4 text-[14px] leading-relaxed text-muted-foreground", !nu && (Icone ? "pl-[52px] pr-4 md:pl-12" : "px-4"))}>{l.contenu}</div>
+                <div className={cn("pb-4 text-[14px] leading-relaxed text-muted-foreground", !nu && (l.teinte ? "pl-[58px] pr-4" : Icone ? "pl-[52px] pr-4 md:pl-12" : "px-4"))}>{l.contenu}</div>
               </div>
             </div>}
           </div>

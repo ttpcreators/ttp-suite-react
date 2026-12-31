@@ -96,6 +96,13 @@ const sentOnly = (t: Pick<MailThreadLite, "status">) => t.status === "demarchee"
 function StatusDot({ status, by }: { status: string; by?: string }) {
   const t = useT();
   const m = statusMeta(status);
+  if (useIsPhone())
+    return (
+      <span className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap pt-0.5 text-[12px] text-muted-foreground">
+        <span className={cn("rounded-full px-2 py-px font-medium", m.badge)}>{t(m.label)}</span>
+        {by && <span className="truncate text-faint">{t("· par {who}", { who: by })}</span>}
+      </span>
+    );
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[12px] text-muted-foreground">
       <span className={cn("size-1.5 shrink-0 rounded-full", m.dot)} />

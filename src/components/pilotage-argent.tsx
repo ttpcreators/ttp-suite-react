@@ -1,4 +1,13 @@
 import { useEffect, useState } from "react";
+import { CheckCircle2, Clock, Euro, Handshake, Star, TrendingUp, XCircle } from "@/components/icons";
+import { JaugeObjectif } from "@/components/jauge-objectif";
+import { CarteTotal } from "@/components/ui/carte-total";
+import { CreatorAvatar } from "@/components/ui/creator-avatar";
+import { LigneReglage } from "@/components/ui/ligne-reglage";
+import { GroupeChiffres, LigneChiffre } from "@/components/ui/lignes-chiffres";
+import { LogoMarque } from "@/components/ui/logo-marque";
+import { TuileVive } from "@/components/ui/tuile-vive";
+import { pourcentObjectif } from "@/lib/jauge";
 import { Picker } from "@/components/ui/form";
 import { HelpTip } from "@/components/ui/help-tip";
 import { toast } from "@/components/ui/toast";
@@ -20,7 +29,10 @@ import { nichesQuiRapportent } from "@/lib/talentScore";
  * attente, pipeline pondéré), qui rapporte sur 12 mois (créateurs, marques), et les deals
  * perdus par raison (raison notée ici, blob `prospectPerte`).
  */
-export function PilotageArgent() {
+export type PartieArgent = "prevision" | "rapporte" | "perdus" | "avis";
+
+/** `telephone` : sans partie ouverte, une ligne par sujet ; sinon la page de ce sujet. */
+export function PilotageArgent({ telephone }: { telephone?: { partie: string | null; ouvrir: (p: PartieArgent) => void } } = {}) {
   const live = useLiveKey();
   const creators = useCreators();
   const { data: app } = useAppState<AppState>();
@@ -90,6 +102,87 @@ export function PilotageArgent() {
   };
 
   const top = <T,>(xs: T[]) => xs.slice(0, 5);
+  const moyenneAvis = avis.length ? String(Math.round((avis.reduce((s, a) => s + a.note, 0) / avis.length) * 10) / 10).replace(".", ",") : "";
+
+  if (telephone) {
+    const { partie, ouvrir } = telephone;
+    if (partie === "prevision")
+      return (
+        <>
+          <CarteTotal label="Prévision du mois" valeur={formatEuro(Math.round(prev.total))} note={cible ? `${pourcentObjectif(prev.total, cible)} de l'objectif` : undefined}>
+            {!!cible && <JaugeObjectif signe={prev.total} cible={cible} className="mt-3" />}
+          </CarteTotal>
+          <GroupeChiffres titre="D'où ça vient" retrait="60px">
+            <LigneChiffre avant={<TuileVive icon={CheckCircle2} teinte="vert" />} titre="Encaissé" valeur={formatEuro(Math.round(prev.encaisse))} />
+            <LigneChiffre avant={<TuileVive icon={Clock} teinte="orange" />} titre="Factures en attente" detail="Comptées à 70 %" valeur={formatEuro(Math.round(prev.factures))} />
+            <LigneChiffre avant={<TuileVive icon={Handshake} teinte="bleu" />} titre="En discussion" detail="Selon l'étape de chaque marque" valeur={formatEuro(Math.round(prev.pipeline))} />
+          </GroupeChiffres>
+        </>
+      );
+    if (partie === "rapporte")
+      return (
+        <>
+          <CarteTotal label="Commission sur 12 mois" valeur={formatEuro(renta.totalCommission)} note={`Sur ${formatEuro(renta.totalHt)} HT payés`} />
+          {renta.createurs.length > 0 && (
+            <GroupeChiffres titre="Créateurs" aide={<p>La commission de l'agence sur leurs factures payées des 12 derniers mois.</p>} retrait="68px">
+              {top(renta.createurs).map((c) => <LigneChiffre key={c.name} avant={<CreatorAvatar name={c.name} photoUrl={creators?.find((x) => x.name === c.name)?.photo_url} className="h-10 w-10 shrink-0 rounded-[12px] text-[13px]" />} titre={titleCase(c.name)} valeur={formatEuro(c.commission)} />)}
+            </GroupeChiffres>
+          )}
+          {renta.marques.length > 0 && (
+            <GroupeChiffres titre="Marques" aide={<p>Le montant HT qu'elles ont payé sur les 12 derniers mois.</p>} retrait="68px">
+              {top(renta.marques).map((m) => <LigneChiffre key={m.brand} avant={<LogoMarque marque={m.brand} className="h-10 w-10 shrink-0 rounded-[12px]" />} titre={m.brand} valeur={formatEuro(m.ht)} />)}
+            </GroupeChiffres>
+          )}
+          {parNiche.length > 1 && (
+            <GroupeChiffres titre="Niches" aide={<p>Ce que rapporte un créateur de chaque niche. Recrute là où ça paie.</p>}>
+              {parNiche.slice(0, 6).map((n) => <LigneChiffre key={n.niche} titre={n.niche} valeur={formatEuro(n.parCreateur)} detail={`${n.createurs} créateur${n.createurs > 1 ? "s" : ""}`} sous="par créateur" />)}
+            </GroupeChiffres>
+          )}
+        </>
+      );
+    if (partie === "perdus")
+      return (
+        <>
+          {perdus.parRaison.length > 0 && (
+            <GroupeChiffres titre="Pourquoi">
+              {perdus.parRaison.map((r) => <LigneChiffre key={r.raison} titre={r.raison} valeur={r.n} sous={r.valeur > 0 ? formatEuro(r.valeur) : undefined} compare part={Math.max(6, Math.round((r.n / Math.max(1, perdus.total)) * 100))} />)}
+            </GroupeChiffres>
+          )}
+          {aExpliquer.length > 0 && (
+            <GroupeChiffres titre="À expliquer" retrait="68px">
+              {aExpliquer.map((p) => (
+                <div key={p.id} className="flex items-center gap-3 px-4 py-2.5">
+                  <LogoMarque marque={p.brand || "Marque"} className="h-10 w-10 shrink-0 rounded-[12px]" />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[16px] leading-snug text-foreground">{p.brand || "Marque"}</div>
+                    {p.value && p.value !== "—" && <div className="truncate text-[13px] tabular-nums text-muted-foreground">{p.value}</div>}
+                  </div>
+                  <Picker size="xs" className="w-36 shrink-0" ariaLabel={`Raison de la perte, ${p.brand || "marque"}`} value="" onChange={(v) => v && void noter(p.id, v as RaisonPerte)} options={[{ value: "", label: "Raison" }, ...RAISONS_PERTE.map((r) => ({ value: r, label: r }))]} />
+                </div>
+              ))}
+            </GroupeChiffres>
+          )}
+        </>
+      );
+    if (partie === "avis")
+      return (
+        <>
+          <CarteTotal label="Note moyenne" valeur={`${moyenneAvis} / 5`} note={`${avis.length} créateur${avis.length > 1 ? "s" : ""} ce trimestre`} />
+          <GroupeChiffres titre="Leurs avis" retrait="68px">
+            {avis.map((a) => <LigneChiffre key={a.name} avant={<CreatorAvatar name={a.name} photoUrl={creators?.find((x) => x.name === a.name)?.photo_url} className="h-10 w-10 shrink-0 rounded-[12px] text-[13px]" />} titre={titleCase(a.name)} detail={a.commentaire} valeur={<span className={cn(a.note <= 3 && "text-wait")}>{a.note}/5</span>} />)}
+          </GroupeChiffres>
+        </>
+      );
+    if (partie) return null;
+    return (
+      <>
+        <LigneReglage icon={TrendingUp} teinte="bleu" titre="Prévision du mois" valeur={formatEuro(Math.round(prev.total))} onClick={() => ouvrir("prevision")} />
+        {renta.totalHt > 0 && <LigneReglage icon={Euro} teinte="vert" titre="Qui rapporte" onClick={() => ouvrir("rapporte")} />}
+        {perdus.total > 0 && <LigneReglage icon={XCircle} teinte="orange" titre="Deals perdus" valeur={perdus.sansRaison > 0 ? `${perdus.sansRaison} à expliquer` : String(perdus.total)} alerte={perdus.sansRaison > 0} onClick={() => ouvrir("perdus")} />}
+        {avis.length > 0 && <LigneReglage icon={Star} teinte="rose" titre="Avis des créateurs" valeur={`${moyenneAvis} / 5`} onClick={() => ouvrir("avis")} />}
+      </>
+    );
+  }
   return (
     <div className="mb-5 grid grid-cols-1 gap-3 lg:grid-cols-3">
       {/* Prévision du mois */}

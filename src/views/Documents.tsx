@@ -14,6 +14,8 @@ import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { AddButton, Field, InlineForm, Picker, SelectField } from "@/components/ui/form";
 import { FilterPanel } from "@/components/ui/filter-panel";
 import { useIsPhone } from "@/lib/iosUi";
+import { TuileVive } from "@/components/ui/tuile-vive";
+import type { Teinte } from "@/lib/teintes";
 import { FilterBar, type FilterOpt } from "@/components/ui/filter-bar";
 import { PeriodFilter, periodsFrom, inPeriod } from "@/components/ui/period-filter";
 import { isoDay } from "@/lib/dateRange";
@@ -84,6 +86,9 @@ const TYPE_FMT: Record<string, FormatFileProps> = {
   contract: "pdf",
   autre: "pdf",
 };
+
+/** La couleur de chaque type de document (liste du téléphone). */
+const TEINTE_TYPE: Record<string, Teinte> = { contenu: "rose", stats: "bleu", facture: "vert", mediakit: "violet", brief: "orange", contract: "indigo" };
 
 const TYPE_OPTIONS = [
   { value: "brief", label: "Brief" },
@@ -574,13 +579,13 @@ export function Documents() {
         ) : phone ? (
           /* Téléphone : une seule liste, comme dans Fichiers. */
           <div className="flex flex-col gap-[14px]">
-            <div className="lignes iphone:[--retrait:56px] overflow-hidden rounded-[20px] border border-border bg-surface">
+            <div className="lignes iphone:[--retrait:60px] overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
               {folders.map((t) => {
                 const M = metaFor(t);
                 const n = typeCount[t];
                 return (
                   <button key={t} type="button" onClick={() => glisser("avant", () => setOpenType(t))} data-haptic="nav" className="flex min-h-[56px] w-full items-center gap-3.5 px-4 py-2 text-left">
-                    <M.icon className="h-6 w-6 shrink-0 text-foreground" />
+                    <TuileVive icon={M.icon} teinte={TEINTE_TYPE[t] ?? "gris"} />
                     <span className="min-w-0 flex-1 truncate text-[15px] font-titre text-foreground">
                       {newCount[t] ? <NewDot label="Du nouveau d'un créateur" className="mr-1.5 align-middle" /> : null}
                       {M.label}
