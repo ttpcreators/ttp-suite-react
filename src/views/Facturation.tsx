@@ -1,3 +1,4 @@
+import { LogoMarque } from "@/components/ui/logo-marque";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { useIosPhone } from "@/components/mobile/ios-sheet";
@@ -46,7 +47,6 @@ import { cn, titleCase } from "@/lib/utils";
 import { parseDecimal, parseFxRate } from "@/lib/money";
 import { parseAmount, formatEuro, useAppState, saveAppStateKeyIf, updateAppStateKey, cachedAppStateValue, mergeAppStateKey, listAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
-import { brandInitials } from "@/lib/mailAvatar";
 import { actionDrive } from "@/components/voir-drive";
 import { ChangerNumero } from "@/components/changer-numero";
 import { useDrive } from "@/lib/driveDb";
@@ -378,7 +378,7 @@ function LignePiece({ titre, detail, montant, statut, menu, onOpen, children }: 
   return (
     <div onClick={onOpen} className="cursor-pointer px-4 py-3 iphone:[--retrait:70px] md:hidden">
       <div className="flex items-center gap-3">
-        <span aria-hidden className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[13px] bg-field text-[13px] text-muted-foreground">{brandInitials(titre)}</span>
+        <LogoMarque marque={titre} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] font-titre leading-snug text-foreground">{titre}</span>
           <span className="block truncate text-[13px] leading-snug text-muted-foreground">{detail}</span>

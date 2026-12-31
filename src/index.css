@@ -151,6 +151,16 @@
 
   /* Petites pastilles de statut, pleines, texte blanc (Marc, 30/12 : le vert vif des chiffres, et un
      orange et un rouge du même ton). Le vert est celui de --st-ok ; les trois ont la même force. */
+  /* Couleurs vives d'iOS (src/lib/teintes.ts) : tuiles d'icônes et initiales. */
+  --vif-bleu: #007aff;
+  --vif-vert: #2fc254;
+  --vif-orange: #ff9500;
+  --vif-rouge: #ff3b30;
+  --vif-violet: #af52de;
+  --vif-rose: #ff2d55;
+  --vif-indigo: #5856d6;
+  --vif-cyan: #22b0cf;
+  --vif-gris: #8e8e93;
   --pill-ok: #16a34a;
   --pill-progress: #0a66d0;
   --pill-info: #0b6f7a;
@@ -1698,6 +1708,26 @@ textarea[rows="1"]::placeholder {
     width: 100% !important;
   }
 }
+/* Aperçu de la couverture d'un media kit (la vraie police du kit). */
+@font-face { font-family: "Instrument Serif"; src: url("/fonts/instrument-serif-normal.woff2") format("woff2"); font-style: normal; font-display: swap; }
+@font-face { font-family: "Instrument Serif"; src: url("/fonts/instrument-serif-italic.woff2") format("woff2"); font-style: italic; font-display: swap; }
+/* Une fiche ouverte dans une sous-page : ses onglets s'effacent, comme son grand titre. */
+.app-iphone .barre-titre[data-fiche] ~ * [data-onglets-page] { display: none; }
+/* ── Tuiles d'icônes et initiales en couleur (src/lib/teintes.ts) ── */
+.t-bleu { --teinte: var(--vif-bleu); }
+.t-vert { --teinte: var(--vif-vert); }
+.t-orange { --teinte: var(--vif-orange); }
+.t-rouge { --teinte: var(--vif-rouge); }
+.t-violet { --teinte: var(--vif-violet); }
+.t-rose { --teinte: var(--vif-rose); }
+.t-indigo { --teinte: var(--vif-indigo); }
+.t-cyan { --teinte: var(--vif-cyan); }
+.t-gris { --teinte: var(--vif-gris); }
+.tuile-vive { background: var(--teinte); color: #fff; }
+.initiales-vives.initiales-vives { background: color-mix(in srgb, var(--teinte) 16%, #fff); color: color-mix(in srgb, var(--teinte) 64%, #000); font-weight: 600; }
+.dark .initiales-vives.initiales-vives { background: color-mix(in srgb, var(--teinte) 30%, #1c1c1e); color: color-mix(in srgb, var(--teinte) 45%, #fff); }
+.rdv-vif { background: color-mix(in srgb, var(--teinte) 15%, var(--surface)) !important; border-color: transparent !important; box-shadow: none !important; }
+.dark .rdv-vif { background: color-mix(in srgb, var(--teinte) 28%, var(--surface)) !important; }
 /* ── Passage d'une page à l'autre (src/lib/glisser.ts) : la nouvelle page et la copie de l'ancienne, l'une sur
    l'autre dans le cadre de l'app, avec un voile léger entre les deux. */
 .ios-ui .shell-panel { position: relative; }

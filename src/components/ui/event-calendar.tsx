@@ -1,3 +1,4 @@
+import type { Teinte } from "@/lib/teintes";
 import { useIntent } from "@/lib/openIntent";
 import { CollabField, ObjectCollabLink } from "@/components/collab-links";
 import { useStickyState } from "@/lib/useStickyState";
@@ -8,7 +9,7 @@ import { CreatorPicker } from "@/components/ui/creator-picker";
 import { ConfirmDialog } from "@/components/ui/action-menu";
 import { cn, titleCase } from "@/lib/utils";
 import { fmtDay } from "@/lib/dates";
-import { traitRdv } from "@/lib/couleurRdv";
+import { teinteRdv, traitRdv } from "@/lib/couleurRdv";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
 import { lireRdv } from "@/lib/phraseRdv";
@@ -77,6 +78,9 @@ function chipBg(e: Ev) {
   if (e.kind === "anniv") return "bg-yellow-400";
   return traitRdv(e.type);
 }
+/** Téléphone : tout le bloc prend la couleur de son trait, comme dans Calendrier sur iPhone. */
+const TEINTE_ECHEANCE: Partial<Record<Kind, Teinte>> = { todo: "indigo", brief: "cyan", facture: "vert", contrat: "rouge", exclu: "rouge", post: "rose", publication: "rose", anniv: "orange" };
+const blocVif = (e: Ev) => `rdv-vif t-${TEINTE_ECHEANCE[evKind(e)] ?? teinteRdv(e.type)}`;
 /** Libellé de catégorie (vue Semaine et Liste) : discret, la couleur est portée par le trait. */
 function chipText(_e: Ev) {
   return "text-muted-foreground";
@@ -1336,8 +1340,8 @@ function TimeGridView({
           {allDay.map((list, i) => (
             <div key={i} className="flex min-w-0 flex-col gap-1 border-l border-border p-1.5">
               {list.slice(0, 3).map((e) => (
-                <button key={e.id} type="button" onClick={() => onEventClick(e)} className={cn("relative truncate rounded-[6px] border border-border bg-surface py-1 pl-3 pr-1.5 text-left font-medium text-foreground transition-colors hover:bg-rowhover", compact ? "min-h-11 text-[12px]" : "text-[11px]")} title={`${chipLabel(e, t)} · ${e.title}`}>
-                  <span aria-hidden className={cn("absolute inset-y-1 left-1 w-[3px] rounded-full", chipBg(e))} />
+                <button key={e.id} type="button" onClick={() => onEventClick(e)} className={cn(compact && blocVif(e), "relative truncate rounded-[6px] border border-border bg-surface py-1 pl-3 pr-1.5 text-left font-medium text-foreground transition-colors hover:bg-rowhover", compact ? "min-h-11 text-[12px]" : "text-[11px]")} title={`${chipLabel(e, t)} · ${e.title}`}>
+                  <span aria-hidden className={cn("absolute inset-y-1 left-1 w-[3px] rounded-full", compact ? "bg-[var(--teinte)]!" : chipBg(e))} />
                   {/* Publication : la marque d'abord, elle ne tient pas après le mot dans une colonne étroite. */}
                   {e.kind !== "publication" && <span className="mr-1 font-normal text-muted-foreground">{chipLabel(e, t)}</span>}
                   {e.title}
@@ -1382,10 +1386,10 @@ function TimeGridView({
                       key={e.id}
                       type="button"
                       onClick={() => onEventClick(e)}
-                      className={cn("absolute flex flex-col overflow-hidden rounded-[9px] border border-border bg-surface text-left shadow-card transition-colors hover:z-10 hover:bg-rowhover", compact ? "py-1.5 pl-4 pr-2" : "py-1.5 pl-3.5 pr-2")}
+                      className={cn("absolute flex flex-col overflow-hidden rounded-[9px] border border-border bg-surface text-left shadow-card transition-colors hover:z-10 hover:bg-rowhover", compact ? cn("py-1.5 pl-4 pr-2", blocVif(e)) : "py-1.5 pl-3.5 pr-2")}
                       style={{ top: y + 2, height: hourPx - 4, left: `calc(${(col / n) * 100}% + 3px)`, width: `calc(${100 / n}% - 6px)` }}
                     >
-                      <span aria-hidden className={cn("absolute left-1.5 w-[3px] rounded-full", compact ? "inset-y-2" : "inset-y-1.5", chipBg(e))} />
+                      <span aria-hidden className={cn("absolute left-1.5 w-[3px] rounded-full", compact ? "inset-y-2 bg-[var(--teinte)]" : cn("inset-y-1.5", chipBg(e)))} />
                       <span className={cn("font-medium text-foreground", compact ? "line-clamp-2 shrink-0 text-[14px] leading-tight" : "leading-snug", compact ? "" : n > 1 ? "line-clamp-1 text-[12px]" : "line-clamp-2 text-[13px]")}>{e.title}</span>
                       <span className={cn("mt-0.5 truncate text-muted-foreground", compact ? "text-[12px]" : "text-[11px]")}>
                         <span className="tabular-nums">{e.time}</span> · {chipLabel(e, t)}

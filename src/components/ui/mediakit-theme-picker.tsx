@@ -11,7 +11,7 @@ export function MediakitThemePicker({ value, onChange, previewBase }: { value: s
   const cur = mkCreatorTheme(value);
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3 max-md:hidden">
         <div className="min-w-0">
           <h3 className="flex items-center gap-2 text-[14px] font-semibold text-foreground">
             <Palette className="h-4 w-4 shrink-0 text-muted-foreground" /> Couleurs du media kit
@@ -41,8 +41,8 @@ export function MediakitThemePicker({ value, onChange, previewBase }: { value: s
               onClick={() => onChange(t.id)}
               aria-pressed={on}
               className={cn(
-                "flex flex-col overflow-hidden rounded-xl border text-left transition-colors",
-                on ? "border-foreground" : "border-border hover:border-foreground/30",
+                "flex flex-col overflow-hidden rounded-[16px] border p-0! text-left transition-colors",
+                on ? "border-primary ring-1 ring-primary" : "border-border hover:border-foreground/30",
               )}
             >
               {/* Vignette : une page avec le nom en serif (couleur du thème) et deux lignes d'encre */}
@@ -53,14 +53,14 @@ export function MediakitThemePicker({ value, onChange, previewBase }: { value: s
                   <span className="h-[3px] w-3/5 rounded-full opacity-35" style={{ background: t.ink }} />
                 </span>
                 {on && (
-                  <span className="absolute right-2 top-1.5 grid h-4 w-4 place-items-center rounded-full bg-foreground text-background">
+                  <span className="absolute right-2 top-1.5 grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground">
                     <Check className="h-3 w-3" strokeWidth={3} />
                   </span>
                 )}
               </span>
               <span className="border-t border-border px-3 py-2">
                 <span className="block text-[13px] font-medium text-foreground">{t.label}</span>
-                <span className="line-clamp-2 text-[11px] text-muted-foreground">{t.hint}</span>
+                <span className="line-clamp-2 text-[11px] max-md:hidden text-muted-foreground">{t.hint}</span>
               </span>
             </button>
           );

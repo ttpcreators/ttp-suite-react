@@ -1,11 +1,18 @@
+import { RetourFiche } from "@/components/mobile/retour-fiche";
+import { ActionsFiche } from "@/components/ui/actions-fiche";
+import { GROUPE_LIGNES, LigneReglage } from "@/components/ui/ligne-reglage";
+import { glisser } from "@/lib/glisser";
+import { useIsPhone } from "@/lib/iosUi";
+import type { Teinte } from "@/lib/teintes";
+import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
 import { askConfirm } from "@/components/ui/action-menu";
-import { useEffect, useState } from "react";
-import { Plus, Trash2, Save, ExternalLink, Building2, CalendarHeart, FileText, BarChart3, Columns3, Languages } from "@/components/icons";
+import { useEffect, useRef, useState } from "react";
+import { Plus, Trash2, Save, ExternalLink, Building2, CalendarHeart, FileText, BarChart3, Columns3, Languages, ChevronLeft, Palette, RefreshCw, type LucideIcon } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { keyboardProps } from "@/lib/inputKeyboard";
 import { toast } from "@/components/ui/toast";
 import { ImageField } from "@/components/ui/image-field";
-import { PublishSiteButton } from "@/components/publish-site-button";
+import { PublishSiteButton, usePublierSite } from "@/components/publish-site-button";
 import { MediakitThemePicker } from "@/components/ui/mediakit-theme-picker";
 import { TitreChamp } from "@/components/ui/titre-champ";
 
@@ -131,12 +138,23 @@ const IN = "w-full rounded-lg border border-border bg-surface px-3 py-2 text-[13
 const LBL = "mb-1 block text-[12px] font-medium text-muted-foreground";
 const CARD = "rounded-[24px] bg-surface p-5";
 // Titres de section façon Aperçu (icône grise + 14 px) et bouton d'ajout discret.
-const H3 = "flex items-center gap-2 text-[14px] font-semibold text-foreground";
-const HINT = "mt-1 max-w-xl text-[12px] leading-relaxed text-muted-foreground";
+const H3 = "max-md:hidden flex items-center gap-2 text-[14px] font-semibold text-foreground";
+const HINT = "max-md:hidden mt-1 max-w-xl text-[12px] leading-relaxed text-muted-foreground";
 const ADD = "mt-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground";
 const PUBLIC_URL = "https://ttpcreators.pro/mediakit/agence/";
 
 /** Éditeur du deck agence (onglet « Agence » de la page Media kit unifiée). */
+type PartieAgence = "intro" | "chiffres" | "piliers" | "concepts" | "anglais" | "contact" | "couleurs";
+const PARTIES: Record<PartieAgence, { titre: string; icon: LucideIcon; teinte: Teinte }> = {
+  intro: { titre: "Présentation", icon: FileText, teinte: "bleu" },
+  chiffres: { titre: "Chiffres clés", icon: BarChart3, teinte: "indigo" },
+  piliers: { titre: "Piliers", icon: Columns3, teinte: "violet" },
+  concepts: { titre: "Événements", icon: CalendarHeart, teinte: "rose" },
+  anglais: { titre: "Version anglaise", icon: Languages, teinte: "cyan" },
+  contact: { titre: "Contact et photo", icon: Building2, teinte: "vert" },
+  couleurs: { titre: "Couleurs", icon: Palette, teinte: "orange" },
+};
+
 export function AgencyTab() {
   const [kit, setKit] = useState<FullAgencyKit>(() => withDefaults({}));
   const [loading, setLoading] = useState(true);
@@ -248,9 +266,45 @@ export function AgencyTab() {
     }
   };
 
+  // ── Téléphone : une ligne par partie, chacune sur sa page. ──
+  const phone = useIsPhone();
+  const [partie, setPartie] = useState<PartieAgence | null>(null);
+  const haut = useRef<HTMLDivElement>(null);
+  const { publier, busy } = usePublierSite();
+  useEdgeSwipeBack(haut, phone && partie ? () => setPartie(null) : null, phone);
+  const vu = (p: PartieAgence) => !phone || partie === p;
+  const enregistrer = (
+    <button type="button" onClick={() => void save()} disabled={saving || !loaded} className="h-11 whitespace-nowrap px-4 text-[17px] font-medium text-primary disabled:opacity-50">
+      {saving ? "Envoi…" : "Enregistrer"}
+    </button>
+  );
+  const valeurs: Partial<Record<PartieAgence, string>> = { piliers: String(kit.pillars.length), concepts: kit.concepts.length ? String(kit.concepts.length) : "Aucun" };
+  const ligne = (p: PartieAgence) => <LigneReglage key={p} {...PARTIES[p]} valeur={valeurs[p]} onClick={() => glisser("avant", () => setPartie(p))} />;
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div ref={haut} className="space-y-4">
+      <RetourFiche label="Media kit" ouvert={phone && !!partie} onClick={() => setPartie(null)} actions={partie ? enregistrer : undefined}>
+        {phone && partie && (
+          <div className="flex min-h-11 items-center justify-between gap-3">
+            <button type="button" onClick={() => glisser("arriere", () => setPartie(null))} className="flex items-center gap-1 text-[15px] font-medium text-primary"><ChevronLeft className="h-4 w-4" /> Media kit</button>
+            {enregistrer}
+          </div>
+        )}
+      </RetourFiche>
+      {phone && partie && <h1 className="page-title text-[28px] leading-tight tracking-title text-foreground">{PARTIES[partie].titre}</h1>}
+      {phone && !partie && !loading && !loadError && (
+        <div className="flex flex-col gap-3">
+          <ActionsFiche
+            actions={[
+              { mot: "Voir", nom: "Voir le media kit de l'agence", icone: ExternalLink, onClick: () => window.open(PUBLIC_URL, "_blank", "noopener") },
+              { mot: "Anglais", nom: "Voir la version anglaise", icone: Languages, onClick: () => window.open(`${PUBLIC_URL}en/`, "_blank", "noopener") },
+              { mot: busy ? "En cours" : "Publier", nom: "Publier maintenant", icone: RefreshCw, onClick: () => void publier() },
+            ]}
+          />
+          <div className={GROUPE_LIGNES}>{(["intro", "chiffres", "piliers", "concepts", "anglais", "contact", "couleurs"] as const).map(ligne)}</div>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3 max-md:hidden">
         <p className="max-w-xl text-sm text-muted-foreground">
           Le contenu de cadrage du deck agence.{" "}
           <span className="text-faint">Les créateurs se gèrent dans l'onglet « Créateurs » ; la liste des marques partenaires est gérée sur le site.</span>
@@ -305,19 +359,19 @@ export function AgencyTab() {
             Réessayer
           </button>
         </div>
-      ) : (
+      ) : phone && !partie ? null : (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {/* Couleurs du deck agence (web + PDF) */}
-          <section className={`${CARD} xl:col-span-2`}>
+          {vu("couleurs") && (<section className={`${CARD} xl:col-span-2`}>
             <MediakitThemePicker value={kit.theme} onChange={(theme) => setKit((k) => ({ ...k, theme }))} previewBase="https://ttpcreators.pro/mediakit/agence/" />
-          </section>
+          </section>)}
 
           {/* ---------------- INTRO ---------------- */}
-          <section className={CARD}>
+          {vu("intro") && (<section className={CARD}>
             <h3 className={`${H3} mb-4`}><FileText className="h-4 w-4 text-muted-foreground" /> Présentation de l'agence</h3>
             <div className="space-y-3">
               <div>
-                <label className={LBL}><TitreChamp>Titre (une ligne par saut de ligne)</TitreChamp></label>
+                <label className={LBL}><TitreChamp>Titre</TitreChamp></label>
                 <textarea
                   value={kit.intro.title}
                   onChange={(e) => patchIntro({ title: e.target.value })}
@@ -331,16 +385,16 @@ export function AgencyTab() {
                 <textarea
                   value={kit.intro.lead}
                   onChange={(e) => patchIntro({ lead: e.target.value })}
-                  rows={4}
+                  rows={8}
                   placeholder="TTP Creators accompagne une sélection de créateurs…"
                   className={`${IN} resize-y`}
                 />
               </div>
             </div>
-          </section>
+          </section>)}
 
           {/* ---------------- KPIs ---------------- */}
-          <section className={CARD}>
+          {vu("chiffres") && (<section className={CARD}>
             <h3 className={H3}><BarChart3 className="h-4 w-4 text-muted-foreground" /> Chiffres clés</h3>
             <p className={`${HINT} mb-4`}>
               Nombre de créateurs et abonnés cumulés = calculés automatiquement (laisse vide), ou force une valeur.
@@ -352,7 +406,7 @@ export function AgencyTab() {
                   <input
                     value={kit.kpis.creatorsOverride}
                     onChange={(e) => patchKpis({ creatorsOverride: e.target.value })}
-                    placeholder="calculé automatiquement"
+                    placeholder="Automatique"
                     className={IN}
                   />
                 </div>
@@ -361,7 +415,7 @@ export function AgencyTab() {
                   <input
                     value={kit.kpis.followersOverride}
                     onChange={(e) => patchKpis({ followersOverride: e.target.value })}
-                    placeholder="calculé automatiquement"
+                    placeholder="Automatique"
                     className={IN}
                   />
                 </div>
@@ -395,10 +449,10 @@ export function AgencyTab() {
                 />
               </div>
             </div>
-          </section>
+          </section>)}
 
           {/* ---------------- PILIERS ---------------- */}
-          <section className={`${CARD} xl:col-span-2`}>
+          {vu("piliers") && (<section className={`${CARD} xl:col-span-2`}>
             <h3 className={`${H3} mb-4`}><Columns3 className="h-4 w-4 text-muted-foreground" /> Piliers <span className="font-normal text-muted-foreground">({kit.pillars.length})</span></h3>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
               {kit.pillars.map((p, i) => (
@@ -437,10 +491,10 @@ export function AgencyTab() {
               <Plus className="h-3.5 w-3.5" /> Ajouter un pilier
             </button>
             <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">3 piliers conseillés (ils s'affichent sur une ligne dans le deck).</p>
-          </section>
+          </section>)}
 
           {/* ---------------- ÉVÉNEMENTS & CONCEPTS ---------------- */}
-          <section className={`${CARD} xl:col-span-2`}>
+          {vu("concepts") && (<section className={`${CARD} xl:col-span-2`}>
             <h3 className={H3}>
               <CalendarHeart className="h-4 w-4 text-muted-foreground" /> Événements &amp; concepts <span className="font-normal text-muted-foreground">({kit.concepts.length})</span>
             </h3>
@@ -542,10 +596,10 @@ export function AgencyTab() {
             >
               <Plus className="h-3.5 w-3.5" /> Ajouter un concept
             </button>
-          </section>
+          </section>)}
 
           {/* ---------------- VERSION ANGLAISE ---------------- */}
-          <section className={`${CARD} xl:col-span-2`}>
+          {vu("anglais") && (<section className={`${CARD} xl:col-span-2`}>
             <h3 className={H3}><Languages className="h-4 w-4 text-muted-foreground" /> Version anglaise du deck</h3>
             <p className={`${HINT} mb-4`}>
               Pour les marques étrangères : <span className="text-foreground">ttpcreators.pro/mediakit/agence/en/</span>. Le texte
@@ -555,7 +609,7 @@ export function AgencyTab() {
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <div className="space-y-3">
                 <div>
-                  <label className={LBL}><TitreChamp>Titre (une ligne par saut de ligne)</TitreChamp></label>
+                  <label className={LBL}><TitreChamp>Titre</TitreChamp></label>
                   <textarea value={kit.introEn.title ?? ""} onChange={(e) => patchIntroEn({ title: e.target.value })} rows={2} lang="en" placeholder={EN_DEF.title} className={`${IN} resize-y`} />
                 </div>
                 <div>
@@ -617,10 +671,10 @@ export function AgencyTab() {
                 ))}
               </div>
             )}
-          </section>
+          </section>)}
 
           {/* ---------------- CONTACT + PHOTO ---------------- */}
-          <section className={`${CARD} xl:col-span-2`}>
+          {vu("contact") && (<section className={`${CARD} xl:col-span-2`}>
             <h3 className={`${H3} mb-4`}>
               <Building2 className="h-4 w-4 text-muted-foreground" /> Contact &amp; photo
             </h3>
@@ -670,7 +724,7 @@ export function AgencyTab() {
                 cliquer « Enregistrer » après avoir ajouté la photo.
               </p>
             </div>
-          </section>
+          </section>)}
         </div>
       )}
     </div>

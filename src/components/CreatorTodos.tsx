@@ -1,3 +1,4 @@
+import { jourProche } from "@/lib/creatorIphone";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { buildDeepLink } from "@/lib/deepLink";
@@ -238,6 +239,14 @@ export function CreatorTodos(p: Props) {
     return free && free !== "—" ? free : null;
   };
 
+  const natif = estMiseEnPageIphone();
+  const jourCourt = (td: CreatorTodo, due: string) => {
+    const iso = toISODate(td.due);
+    if (!iso) return due;
+    const n = Math.round((Date.parse(iso) - Date.parse(today)) / 86400000);
+    return n === 0 ? t("aujourd'hui") : n === 1 ? t("demain") : jourProche(iso, today, locale);
+  };
+
   const addPoint = async (td: CreatorTodo) => {
     const text = pointInput.trim();
     if (!text) return;
@@ -278,8 +287,8 @@ export function CreatorTodos(p: Props) {
     // Trois infos au plus : qui l'a demandée ou qui s'en occupe (tâche de l'agence, même
     // partagée : « Avec … » reste dans la fiche), sinon avec qui ; l'échéance ; un message de l'agence.
     const meta = [
-      td.source === "agency" ? t(ctSorte(td) === "suivie" ? "Suivie par ton agence" : "Demandée par l'agence") : shared,
-      due && !td.done ? t("Échéance {date}", { date: due }) : null,
+      td.source === "agency" ? t(ctSorte(td) === "suivie" ? "Suivie par ton agence" : natif ? "Ton agence" : "Demandée par l'agence") : shared,
+      due && !td.done && !natif ? t("Échéance {date}", { date: due }) : null,
     ].filter(Boolean) as string[];
     return (
       <li key={td.id}>
@@ -335,6 +344,8 @@ export function CreatorTodos(p: Props) {
                   {subDone} / {subs.length}
                 </span>
               )}
+              {/* App iPhone : le jour est à droite de la ligne, en un mot (« demain », « samedi »). */}
+              {natif && !td.done && late <= 0 && due && <span className="text-[15px] tabular-nums text-muted-foreground">{jourCourt(td, due)}</span>}
               {late > 0 ? (
                 <StatusPill tone="late">
                   <span className="sm:hidden">{t("{n} j", { n: late })}</span>

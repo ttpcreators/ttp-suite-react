@@ -1,3 +1,5 @@
+import { TuileVive } from "@/components/ui/tuile-vive";
+import { teinteDePage } from "@/lib/teintes";
 import { glisser } from "@/lib/glisser";
 import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { AlfredMark } from "@/components/ui/alfred-mark";
@@ -1828,11 +1830,11 @@ export function Parametres() {
             {groupHits(searchSettings(entries, "")).map((g) => (
               <section key={g.group} aria-label={g.group}>
                 <h2>{g.group}</h2>
-                <div className="lignes iphone:[--retrait:52px]">
+                <div className="lignes iphone:[--retrait:60px]">
                   {g.hits.map(({ entry }) => (
                     <div key={entry.id}>
                     <button type="button" data-haptic="nav" onClick={() => openEntry(entry.id)} className="flex min-h-[52px]! w-full items-center gap-3.5 pl-4 pr-3.5 text-left transition-colors active:bg-muted">
-                      <entry.icon aria-hidden className="h-[22px] w-[22px] shrink-0 text-foreground" strokeWidth={1.5} />
+                      <TuileVive icon={entry.icon} teinte={teinteDePage(entry.id)} />
                       <span className="min-w-0 flex-1 truncate text-[16px] text-foreground">{entry.label}</span>
                       <ChevronRight aria-hidden className="h-[18px] w-[18px] shrink-0 text-faint" strokeWidth={2} />
                     </button>

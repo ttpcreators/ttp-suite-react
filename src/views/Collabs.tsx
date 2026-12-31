@@ -1292,7 +1292,7 @@ export function Collabs() {
     return (
       <span role="img" aria-label={lbl} title={lbl} className="flex min-w-0 flex-1 gap-0.5">
         {ETAPES_REFONTE.map((x, i) => (
-          <span key={x.key} className={cn("h-[3px] flex-1 rounded-[2px]", i <= at ? cn(ETAPE_BG[e], "iphone:bg-primary") : "bg-input")} />
+          <span key={x.key} className={cn("h-[3px] flex-1 rounded-[2px]", i <= at ? cn(ETAPE_BG[e], at === ETAPES_REFONTE.length - 1 ? "iphone:bg-pill-ok" : "iphone:bg-primary") : "bg-input")} />
         ))}
       </span>
     );

@@ -11,14 +11,10 @@ export function publishMessage(res: { ok?: boolean; already?: boolean; error?: s
   return "Publication impossible, réessaie dans un instant";
 }
 
-/**
- * « Publier maintenant » : relance tout de suite la génération des pages media kit et
- * des PDF sur ttpcreators.pro, sans attendre le passage automatique de l'heure.
- * À utiliser après « Enregistrer ».
- */
-export function PublishSiteButton({ className, disabled }: { className: string; disabled?: boolean }) {
+/** La publication elle-même, pour un bouton dessiné autrement (fiche du téléphone). */
+export function usePublierSite() {
   const [busy, setBusy] = useState(false);
-  const publish = async () => {
+  const publier = async () => {
     if (busy) return;
     setBusy(true);
     try {
@@ -33,10 +29,20 @@ export function PublishSiteButton({ className, disabled }: { className: string; 
       setBusy(false);
     }
   };
+  return { busy, publier };
+}
+
+/**
+ * « Publier maintenant » : relance tout de suite la génération des pages media kit et
+ * des PDF sur ttpcreators.pro, sans attendre le passage automatique de l'heure.
+ * À utiliser après « Enregistrer ».
+ */
+export function PublishSiteButton({ className, disabled }: { className: string; disabled?: boolean }) {
+  const { busy, publier } = usePublierSite();
   return (
     <button
       type="button"
-      onClick={publish}
+      onClick={() => void publier()}
       disabled={busy || disabled}
       title="Met à jour le site et le PDF tout de suite (sinon, automatiquement dans l'heure)"
       className={className}

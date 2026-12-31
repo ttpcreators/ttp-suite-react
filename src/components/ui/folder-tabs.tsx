@@ -60,7 +60,7 @@ export function FolderTabs({ items, value, onValueChange, label, phoneTabs = tru
   );
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      {menu ? <div className="flex items-center gap-2">{barre}<div ref={setPlace} className="min-w-0 flex-1 empty:hidden" /></div> : barre}
+      {menu ? <div data-onglets-page className="flex items-center gap-2">{barre}<div ref={setPlace} className="min-w-0 flex-1 empty:hidden" /></div> : <div data-onglets-page className="contents">{barre}</div>}
       {/* Téléphone : l'en-tête de la sous-page passe sous les onglets, qui restent au même endroit quand on en change. */}
       <PlaceContext.Provider value={menu ? place : null}>
         <EnTeteSurPlace actif={phone}><div className="min-w-0">{children}</div></EnTeteSurPlace>

@@ -1104,6 +1104,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "1 point": "1 point",
   "À rendre le {date}": "Due {date}",
   "demain": "tomorrow",
+  "aujourd'hui": "today",
   "reçu le {date}": "received {date}",
   "À publier : {items}": "To post: {items}",
   "À rendre": "Due",

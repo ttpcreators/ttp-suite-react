@@ -1,3 +1,5 @@
+import { LogoMarque } from "@/components/ui/logo-marque";
+import { teinteDePage } from "@/lib/teintes";
 import { viserObjet } from "@/lib/viser";
 import { SwipeRow, type SwipeAction } from "@/components/mobile/swipe-row";
 import { EMOJI_BONJOUR } from "@/lib/salut";
@@ -114,10 +116,9 @@ import { mailBadgeCount } from "@/lib/creatorMailBadge";
 import { collabIdMissing } from "@/lib/collabLinks";
 import { CreatorToday } from "@/components/CreatorToday";
 import { CochonTirelire } from "@/components/cochon-tirelire";
-import { CarteArgent, CarteCollab, CarteEtape, GraphiqueMois, LigneCollab, LigneJour, LigneVersement, ListeIphone, TuileAccueil } from "@/components/createur-iphone";
+import { CarteArgent, CarteCollab, CarteEtape, GraphiqueMois, LigneCollab, LigneJour, LigneVersement, ListeIphone, TuileAccueil, type SorteLigne } from "@/components/createur-iphone";
 import { attenteGains, jourProche, parJour, phraseCollab, rdvRestants } from "@/lib/creatorIphone";
 import { lireMailsPourToi, type MailsPourToi } from "@/lib/mailsPourToi";
-import { brandInitials } from "@/lib/mailAvatar";
 import { CarteTotal } from "@/components/ui/carte-total";
 import { Accordeon } from "@/components/ui/accordeon";
 import { ActionsFiche } from "@/components/ui/actions-fiche";
@@ -3160,13 +3161,18 @@ export function CreatorSpace({
     const s = x.etape;
     return [s.kind === "deliverable" && !s.id.startsWith("brief-read:") ? t(s.detail, s.detailVars) : "", s.days != null && s.days < 0 ? whenText(s.days) : ""].filter(Boolean).join(" · ") || undefined;
   };
+  const sorteLigne = (x: AFaire): SorteLigne => {
+    if (x.type === "attente") return "contenu";
+    const k = x.etape.kind;
+    return k === "event" ? "rdv" : k === "publication" ? "publication" : k === "script" ? "script" : k === "invoice" ? "facture" : k === "stats" ? "stats" : k === "deliverable" ? "contenu" : "tache";
+  };
   const joursApp = natif
-    ? parJour<{ id: string; date: string | null; urgent?: boolean; titre: string; detail?: string; heure?: string; onOpen: () => void }>([
+    ? parJour<{ id: string; sorte: SorteLigne; date: string | null; urgent?: boolean; titre: string; detail?: string; heure?: string; onOpen: () => void }>([
         ...aFaireApp.slice(1, 6).map((x) => {
           const l = ligneAFaire(x);
-          return { id: x.id, date: x.type === "etape" ? x.etape.due : null, urgent: x.type === "attente", titre: l.titre, detail: detailJour(x), onOpen: l.onClick };
+          return { id: x.id, sorte: sorteLigne(x), date: x.type === "etape" ? x.etape.due : null, urgent: x.type === "attente", titre: l.titre, detail: detailJour(x), onOpen: l.onClick };
         }),
-        ...rdvApp.slice(1).map((e) => ({ id: e.id, date: e.date, titre: titreRdv(e), detail: e.time ?? undefined, heure: e.time ?? undefined, onOpen: () => openRdv(e.id) })),
+        ...rdvApp.slice(1).map((e) => ({ id: e.id, sorte: e.type === "publication" ? "publication" as const : "rdv" as const, date: e.date, titre: titreRdv(e), detail: e.time ?? undefined, heure: e.time ?? undefined, onOpen: () => openRdv(e.id) })),
       ], todayIso)
     : [];
   /** Demain et la suite dans une seule carte : le jour est écrit à droite de chaque ligne. */
@@ -3307,7 +3313,7 @@ export function CreatorSpace({
                 <div className="lignes iphone:[--retrait:70px]">
                   {gifts.map((g) => (
                     <div key={g.id} data-objet={g.id} className="flex items-start gap-3 px-4 py-3.5">
-                      <span aria-hidden className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[13px] bg-field text-[13px] text-muted-foreground">{brandInitials(g.brand || "?")}</span>
+                      <LogoMarque marque={g.brand || "?"} />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-3">
                           <div className="min-w-0 flex-1 truncate text-[15px] leading-snug text-foreground">{g.brand || "—"}</div>
@@ -3778,12 +3784,12 @@ export function CreatorSpace({
                         titre={g.titre}
                         droite={i === 0 && aFaireApp.length > 6 && <button type="button" onClick={() => allerA("aujourdhui")} className="-my-2 py-2 text-[17px] text-primary">{t("Tout voir")}</button>}
                       >
-                        {g.items.map((x) => <LigneJour key={x.id} titre={x.titre} detail={x.detail} quand={(g.quand === "ensuite" && x.date ? jourAVenir(x.date) : x.heure) || undefined} onOpen={x.onOpen} />)}
+                        {g.items.map((x) => <LigneJour key={x.id} sorte={x.sorte} titre={x.titre} detail={x.detail} quand={(g.quand === "ensuite" && x.date ? jourAVenir(x.date) : x.heure) || undefined} onOpen={x.onOpen} />)}
                       </ListeIphone>
                     ))}
                     {collabsEnCours.length > 0 && (
                       <ListeIphone titre={t("Tes collabs")} droite={collabsEnCours.length > 3 && <button type="button" onClick={() => allerA("missions")} className="-my-2 py-2 text-[17px] text-primary">{t("Tout voir")}</button>}>
-                        {collabsEnCours.slice(0, 3).map((m) => <LigneCollab key={m.id} marque={m.brand} initiales={brandInitials(m.brand)} phrase={etatCollab(m).phrase} onOpen={() => goMission(m)} />)}
+                        {collabsEnCours.slice(0, 3).map((m) => <LigneCollab key={m.id} marque={m.brand} phrase={etatCollab(m).phrase} onOpen={() => goMission(m)} />)}
                       </ListeIphone>
                     )}
                     {carteNouvelles}
@@ -4343,7 +4349,7 @@ export function CreatorSpace({
                 <div className="lignes iphone:[--retrait:70px]">
                   {discussions.map((d) => (
                     <div key={d.id} className="flex items-center gap-3 px-4 py-3.5">
-                      <span aria-hidden className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[13px] bg-field text-[13px] text-muted-foreground">{brandInitials(d.brand)}</span>
+                      <LogoMarque marque={d.brand} />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[15px] leading-snug text-foreground">{d.brand}</div>
                         <div className="truncate text-[13px] text-muted-foreground">{[d.deliverables ?? "", d.created_at ? fmtDay(d.created_at, locale) : ""].filter(Boolean).join(" · ") || t("Détails à venir")}</div>
@@ -4392,7 +4398,6 @@ export function CreatorSpace({
                         <LigneCollab
                           key={m.id}
                           marque={m.brand}
-                          initiales={brandInitials(m.brand)}
                           phrase={phrase}
                           etape={m.done ? undefined : etape}
                           quand={!m.done && etape < 1 && m.due ? sansAnnee(m.due) : m.publication ? sansAnnee(m.publication) : undefined}
@@ -4803,7 +4808,7 @@ export function CreatorSpace({
                   </button>
                 )}
                 <div className="flex items-center gap-3.5">
-                  <IconTile tone="info" size="lg">{brandInitial(m.brand)}</IconTile>
+                  <LogoMarque marque={m.brand} className="h-14 w-14 rounded-[18px] text-[18px]" />
                   <div className="min-w-0 flex-1">
                     <h1 className="page-title text-[28px] font-medium leading-tight tracking-[-0.025em] [overflow-wrap:anywhere]">{m.brand}</h1>
                     {m.title && <div className="mt-0.5 line-clamp-2 text-[15px] text-muted-foreground">{m.title}</div>}
@@ -5304,7 +5309,7 @@ export function CreatorSpace({
                   </button>
                 </div>
                 {/* Gains sous le profil : ce que la créatrice regarde le plus, sans section d'une seule ligne. */}
-                <MenuLine icon={TtpGains} label={t("Gains")} onClick={() => allerA("gains")} chevron />
+                <MenuLine icon={TtpGains} teinte="vert" label={t("Gains")} onClick={() => allerA("gains")} chevron />
               </div>
 
               {/* Le reste de l'espace, rangé par usage. Les onglets de la barre du bas (Accueil, Collabs,
@@ -5327,9 +5332,9 @@ export function CreatorSpace({
                           <TtpStar className="h-5 w-5" fill={fav ? "currentColor" : "none"} />
                         </button>
                       ) : null;
-                      return <MenuLine key={it.id} icon={it.icon} label={it.label} onClick={() => allerA(it.id)} count={star ? undefined : "badge" in it ? it.badge : undefined} trailing={star} />;
+                      return <MenuLine key={it.id} icon={it.icon} teinte={teinteDePage(it.id)} label={it.label} onClick={() => allerA(it.id)} count={star ? undefined : "badge" in it ? it.badge : undefined} trailing={star} />;
                     })}
-                    {g.id === "chiffres" && <MenuLine icon={BarChart3} label={t("Envoyer mes stats")} onClick={() => setStatsModalOpen(true)} />}
+                    {g.id === "chiffres" && <MenuLine icon={BarChart3} teinte="cyan" label={t("Envoyer mes stats")} onClick={() => setStatsModalOpen(true)} />}
                   </div>
                 </MenuSection>
               ))}
@@ -5345,7 +5350,7 @@ export function CreatorSpace({
               {!preview && (
                 <div className={MENU_LISTE}>
                   {!recoOpen ? (
-                    <MenuLine icon={TtpContacts} label={t("Recommander un créateur")} onClick={() => setRecoOpen(true)} chevron />
+                    <MenuLine icon={TtpContacts} teinte="rose" label={t("Recommander un créateur")} onClick={() => setRecoOpen(true)} chevron />
                   ) : (
                     <div className="flex flex-col gap-2 p-4">
                       <div className="text-[16px] font-medium text-foreground">{t("Tu connais un créateur qui devrait nous rejoindre ?")}</div>
@@ -5786,12 +5791,12 @@ export function CreatorSpace({
                           const retard = l.status === "marque" && !!l.date && l.date < moisToday;
                           const detail = l.status === "arrive" ? t("Ton versement arrive") : !l.date ? t("La marque n'a pas encore payé") : t("Échéance le {date}", { date: sansAnnee(l.date) });
                           const marque = brandOnly(l.brand) || t("Versement");
-                          return <LigneVersement key={l.key} objet={l.collabId ?? undefined} marque={marque} initiales={brandInitials(marque)} detail={detail} ton={retard ? "late" : OWED_LABEL[l.status].tone} statut={retard ? t("En retard") : t(OWED_LABEL[l.status].pill)} montant={formatEuro(l.amount)} />;
+                          return <LigneVersement key={l.key} objet={l.collabId ?? undefined} marque={marque} detail={detail} ton={retard ? "late" : OWED_LABEL[l.status].tone} statut={retard ? t("En retard") : t(OWED_LABEL[l.status].pill)} montant={formatEuro(l.amount)} />;
                         })}
                       </ListeIphone>
                     )}
                     <ListeIphone titre={t("Versements")}>
-                      {verses.length ? verses.map((v) => <LigneVersement key={v.key} objet={v.objet} marque={v.marque} initiales={brandInitials(v.marque)} detail={v.detail} ton={v.ton} statut={v.statut} montant={v.montant} />) : <p className="px-4 py-4 text-[17px] leading-snug text-muted-foreground">{t("Rien pour l'instant. Tes versements arrivent ici.")}</p>}
+                      {verses.length ? verses.map((v) => <LigneVersement key={v.key} objet={v.objet} marque={v.marque} detail={v.detail} ton={v.ton} statut={v.statut} montant={v.montant} />) : <p className="px-4 py-4 text-[17px] leading-snug text-muted-foreground">{t("Rien pour l'instant. Tes versements arrivent ici.")}</p>}
                     </ListeIphone>
                   </>
                 );

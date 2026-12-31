@@ -1,3 +1,4 @@
+import { teinteDuNom } from "@/lib/teintes";
 import { glisser } from "@/lib/glisser";
 import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { EMPTY } from "@/lib/dates";
@@ -114,7 +115,7 @@ const vus = new Set<string>();
 function Avatar({ t, size = 40 }: { t: Pick<Thread, "picture" | "name" | "username">; size?: number }) {
   const [ok, setOk] = useState(true);
   return (
-    <div className="relative grid shrink-0 place-items-center overflow-hidden rounded-[32%] bg-panel text-[12px] font-medium text-foreground" style={{ width: size, height: size }}>
+    <div className={`initiales-vives t-${teinteDuNom(t.name || t.username || "?")} relative grid shrink-0 place-items-center overflow-hidden rounded-[32%] text-[12px]`} style={{ width: size, height: size }}>
       {initials(t.name || t.username || "?")}
       {t.picture && ok && (
         <img

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { teinteDuNom } from "@/lib/teintes";
 import { cn } from "@/lib/utils";
 import { avatarConnu, emailOf, isAgencyEmail, logoImmediat, resolveAvatar, type Avatar } from "@/lib/mailAvatar";
 
@@ -74,7 +75,7 @@ export function MailAvatar({
         "relative grid shrink-0 place-items-center overflow-hidden rounded-[32%]",
         SIZES[size],
         className,
-        vue ? (image.kind === "logo" ? "bg-white ring-1 ring-black/[0.06]" : "bg-muted") : fallback !== undefined ? fallbackClassName : "bg-foreground/[0.07] font-medium uppercase text-muted-foreground",
+        vue ? (image.kind === "logo" ? "bg-white ring-1 ring-black/[0.06]" : "bg-muted") : cn(fallbackClassName, "initiales-vives uppercase", `t-${teinteDuNom(brand || label)}`),
       )}
     >
       {!vue && (fallback !== undefined ? fallback : label.replace(/^[^\p{L}\p{N}]+/u, "").charAt(0) || "?")}

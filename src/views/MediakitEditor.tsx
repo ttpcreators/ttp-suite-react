@@ -1,3 +1,10 @@
+import { IosSwitch } from "@/components/mobile/ios-shell";
+import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
+import { CREATOR_THEMES, mkCreatorTheme } from "@/lib/mediakitThemes";
+import { useIsPhone } from "@/lib/iosUi";
+import { glisser } from "@/lib/glisser";
+import { RetourFiche } from "@/components/mobile/retour-fiche";
+import { FicheMediakit, TitrePartie, type PartieKit } from "@/components/mediakit-fiche";
 import { askConfirm } from "@/components/ui/action-menu";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { lienInterne, siteSlugify, siteSlugFor, type MkRow } from "@/lib/mediakitSlug";
@@ -153,7 +160,7 @@ const PLATFORM_OPTIONS = [
 ];
 const platLabel = (k: string) => PLATFORM_OPTIONS.find((p) => p.key === k)?.label ?? titleCase(k);
 
-const IN = "w-full rounded-lg border border-border bg-surface px-3 py-2 text-[13px] outline-none placeholder:text-faint focus:border-primary focus:ring-2 focus:ring-primary/15";
+const IN = "champ-page w-full rounded-lg border border-border bg-surface px-3 py-2 text-[13px] outline-none placeholder:text-faint focus:border-primary focus:ring-2 focus:ring-primary/15";
 const LBL = "mb-1 block text-[12px] font-medium text-muted-foreground";
 const CARD = "rounded-[24px] bg-surface p-5";
 // Listes éditables : UN cadre, lignes séparées par des filets, champs sans bordure.
@@ -164,6 +171,8 @@ const ADD = "mt-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[
 
 /** Titre de section façon Aperçu : icône grise + intitulé, aide et action optionnelles. */
 function SectionHead({ icon: Icon, title, hint, right }: { icon: LucideIcon; title: ReactNode; hint?: ReactNode; right?: ReactNode }) {
+  // Téléphone : la page porte déjà le titre et son « ? » (`TitrePartie`).
+  if (useIsPhone() && typeof title === "string" && title !== "Media kit UGC") return right ? <div className="mb-3 flex">{right}</div> : null;
   return (
     <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
@@ -175,6 +184,12 @@ function SectionHead({ icon: Icon, title, hint, right }: { icon: LucideIcon; tit
       {right && <div className="shrink-0">{right}</div>}
     </div>
   );
+}
+
+/** L'explication d'une partie, sous le champ. Sur téléphone, elle est derrière le « ? » du titre. */
+function Note({ className, children }: { className?: string; children: ReactNode }) {
+  if (useIsPhone()) return null;
+  return <p className={cn("text-[12px] leading-relaxed text-muted-foreground", className)}>{children}</p>;
 }
 
 /** Cellule « nombre + % » d'une ligne de liste. */
@@ -494,11 +509,42 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
   const siteSlug = selected && siteRows ? (siteSlugFor(siteRows, selected.name, mk.slug) ?? (mk.slug?.trim() ? siteSlugify(mk.slug) : undefined)) : mk.slug?.trim() ? siteSlugify(mk.slug) : undefined;
   const publicUrl = siteSlug ? `https://ttpcreators.pro/mediakit/${siteSlug}/` : null;
 
+  // ── Téléphone : la fiche du kit, puis une page par partie (`partie`). ──
+  const phone = useIsPhone() && mode === "standard";
+  const [partie, setPartie] = useState<PartieKit | null>(null);
+  const haut = useRef<HTMLDivElement>(null);
+  useEffect(() => setPartie(null), [selId]);
+  const ouvrirPartie = (p: PartieKit) => glisser("avant", () => setPartie(p));
+  const fermer = partie ? () => setPartie(null) : () => void changeCreator("");
+  useEdgeSwipeBack(haut, phone && selId ? fermer : null, phone);
+  /** La partie est-elle à l'écran ? Sur ordinateur, tout l'est. */
+  const vu = (p: PartieKit) => !phone || partie === p;
+  const pret = !!selId && !loading && !loadError && loadedId === selId;
+  const compte = (n: number | undefined, rien = "Aucun") => ({ valeur: n ? String(n) : rien });
+  const aCorriger = (controle?.aCorriger.length ?? 0) + (controleBio?.perimes.length ?? 0);
+  const enregistrer = dirty && (
+    <button type="button" onClick={() => void save()} disabled={saving} className="h-11 whitespace-nowrap px-4 text-[17px] font-medium text-primary disabled:opacity-50">
+      {saving ? "Envoi…" : "Enregistrer"}
+    </button>
+  );
+  const retourTelephone = phone && !!selId && (
+    <RetourFiche label={partie ? titleCase(selected?.name ?? "Media kit") : "Media kit"} onClick={() => fermer()} actions={enregistrer || undefined}>
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <button type="button" onClick={() => glisser("arriere", fermer)} className="flex items-center gap-1 text-[15px] font-medium text-primary">
+          <ChevronLeft className="h-4 w-4" /> {partie ? titleCase(selected?.name ?? "Media kit") : "Créateurs"}
+        </button>
+        {enregistrer}
+      </div>
+    </RetourFiche>
+  );
+
   return (
-    <div className="space-y-4">
+    <div ref={haut} className="space-y-4">
+      {retourTelephone}
+      {phone && pret && partie && <TitrePartie partie={partie} />}
       {/* En-tête : créatrice + voir + enregistrer */}
       {/* Kit standard sans créateur choisi : la liste du roster tient lieu de menu. */}
-      {(selId || mode !== "standard") && (
+      {!phone && (selId || mode !== "standard") && (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
         {mode === "standard" && (
@@ -574,11 +620,11 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
       </div>
       )}
 
-      {controle && mode === "standard" && <KitCheckAlert controle={controle} onUpdate={putRealNumbers} verifier />}
-      {controleBio && mode === "standard" && <BioCheckAlert controle={controleBio} onFix={fixBio} />}
+      {controle && mode === "standard" && (vu("chiffres") || (partie === "plateformes" && !controle.aCorriger.length)) && <KitCheckAlert controle={controle} onUpdate={putRealNumbers} verifier />}
+      {controleBio && mode === "standard" && (vu("chiffres") || (partie === "profil" && !controleBio.perimes.length)) && <BioCheckAlert controle={controleBio} onFix={fixBio} />}
 
       {!selId && mode === "standard" ? (
-        <MediakitRoster creators={creators} siteRows={siteRows} mesures={mesures} onOpen={changeCreator} />
+        <MediakitRoster creators={creators} siteRows={siteRows} mesures={mesures} onOpen={(id) => glisser("avant", () => void changeCreator(id))} />
       ) : !selId ? (
         <div className="rounded-[24px] bg-surface p-10 text-center">
           <ImageIcon className="mx-auto h-8 w-8 text-faint" />
@@ -604,23 +650,45 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
             Réessayer
           </button>
         </div>
+      ) : phone && !partie ? (
+        <FicheMediakit
+          nom={selected?.name ?? ""}
+          metier={(mk.tags ?? []).slice(0, 2).join(" · ")}
+          photo={mk.photos?.hero ?? selected?.photo_url}
+          theme={mk.theme}
+          publicUrl={publicUrl}
+          ugc={!!mk.ugc?.enabled}
+          onOpen={ouvrirPartie}
+          valeurs={{
+            ...(aCorriger ? { chiffres: { valeur: String(aCorriger), alerte: true } } : {}),
+            profil: { valeur: !mk.bio?.trim() ? "À écrire" : !mk.bioEn?.trim() ? "Sans anglais" : "" },
+            photos: compte(["hero", "contact"].filter((k) => mk.photos?.[k]).length, "Aucune"),
+            plateformes: compte(mk.platforms?.length),
+            audience: { valeur: mk.audience?.age?.length || mk.audience?.pays?.length ? "" : "À remplir" },
+            captures: compte(mk.statsShots?.length, "Aucune"),
+            marques: compte(mk.brands?.length, "Aucune"),
+            couleurs: { valeur: CREATOR_THEMES.find((x) => x.id === mkCreatorTheme(mk.theme))?.label },
+            tarifs: compte(mk.rates?.length),
+            casting: compte(Object.values(mk.casting ?? {}).filter(Boolean).length),
+          }}
+        />
       ) : (
         <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
           {mode === "standard" && (
           <>
           {/* Couleurs du media kit (web + PDF, aussi la page UGC) */}
-          <section className={`${CARD} xl:col-span-2`}>
+          {vu("couleurs") && (<section className={`${CARD} xl:col-span-2`}>
             <MediakitThemePicker value={mk.theme} onChange={(theme) => patch({ theme })} previewBase={publicUrl} />
-          </section>
+          </section>)}
 
           {/* Colonne gauche : profil + photos (colonnes équilibrées, plus de vide sous « Profil ») */}
-          <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-4 empty:hidden">
           {/* ---------------- PROFIL ---------------- */}
-          <section className={CARD}>
+          {vu("profil") && (<section className={CARD}>
             <SectionHead icon={UserRound} title="Profil" />
             <div className="space-y-4">
               <div>
-                <label className={LBL}>Lien (adresse de la page)</label>
+                <label className={LBL}>Adresse de la page</label>
                 {/* Préfixe accolé au champ (un seul bloc bordé) */}
                 <div className="flex overflow-hidden rounded-lg border border-border bg-surface text-[13px] focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
                   <span className="flex shrink-0 items-center border-r border-border bg-muted px-3 text-muted-foreground">ttpcreators.pro/mediakit/</span>
@@ -634,7 +702,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
               </div>
               <div>
                 <label className={cn(LBL, "flex items-baseline justify-between gap-2")}>
-                  <span>Bio (2 phrases)</span>
+                  <span>Bio</span>
                   <span className={cn("tabular-nums", (mk.bio ?? "").length > BIO_MAX ? "text-dangertext" : "text-faint")}>
                     {(mk.bio ?? "").length} / {BIO_MAX}
                   </span>
@@ -649,7 +717,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
               </div>
               <div>
                 <label className={cn(LBL, "flex items-baseline justify-between gap-2")}>
-                  <span>Bio en anglais (version pour les marques étrangères)</span>
+                  <span>Bio en anglais</span>
                   <span className={cn("tabular-nums", (mk.bioEn ?? "").length > BIO_MAX ? "text-dangertext" : "text-faint")}>
                     {(mk.bioEn ?? "").length} / {BIO_MAX}
                   </span>
@@ -662,21 +730,21 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
                   placeholder="Candice is a Paris-based lifestyle & blogging creator…"
                   className={`${IN} min-h-[140px] resize-y leading-relaxed`}
                 />
-                <p className="mt-1.5 text-[12px] leading-relaxed text-muted-foreground">
+                <Note className="mt-1.5">
                   Les chiffres, l'audience, les étiquettes et les tarifs sont traduits automatiquement. Sans bio anglaise, la
                   page anglaise s'affiche sans bio (jamais en français).
-                </p>
+                </Note>
               </div>
               <TagEditor tags={mk.tags ?? []} onChange={setTags} />
             </div>
-          </section>
+          </section>)}
 
           {/* ---------------- PHOTOS ---------------- */}
-          <section className={CARD}>
+          {vu("photos") && (<section className={CARD}>
             <SectionHead icon={ImageIcon} title="Photos" />
             <div className="flex flex-wrap gap-6">
               <ImageField
-                label="Portrait principal (couverture)"
+                label="Couverture"
                 slug={mk.slug ?? ""}
                 field="hero"
                 url={mk.photos?.hero}
@@ -684,7 +752,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
                 boxClass="h-44 w-36"
               />
               <ImageField
-                label="Portrait secondaire (plateformes et contact)"
+                label="Pages suivantes"
                 slug={mk.slug ?? ""}
                 field="contact"
                 url={mk.photos?.contact}
@@ -692,19 +760,19 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
                 boxClass="h-44 w-36"
               />
             </div>
-            <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">
+            <Note className="mt-3">
               Portraits verticaux conseillés : le principal occupe toute la hauteur de la couverture, le secondaire sert
               aux pages plateformes et contact (sans lui, le principal est repris). Les images sont optimisées
               automatiquement. Après un upload, clique « Enregistrer » en haut.
-            </p>
-          </section>
+            </Note>
+          </section>)}
 
           </div>
 
           {/* Colonne droite : audience + captures de stats */}
-          <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-4 empty:hidden">
           {/* ---------------- AUDIENCE ---------------- */}
-          <section className={CARD}>
+          {vu("audience") && (<section className={CARD}>
             <SectionHead icon={Users} title="Audience" />
             <div className="space-y-5">
               <PctList
@@ -743,16 +811,16 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
                 onChange={(villes) => patchAudience({ villes })}
               />
               <PctList
-                title="Formats (Réels / Story / Publication…)"
+                title="Formats"
                 rows={mk.audience?.formats ?? []}
                 onChange={(formats) => patchAudience({ formats })}
                 placeholderLabel="Réels"
               />
             </div>
-          </section>
+          </section>)}
 
           {/* ---------------- CAPTURES DE STATS ---------------- */}
-          <section className={CARD}>
+          {vu("captures") && (<section className={CARD}>
             <SectionHead
               icon={BarChart3}
               title="Captures de stats"
@@ -791,17 +859,17 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
                 />
               )}
             </div>
-            <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">
+            <Note className="mt-3">
               Jusqu'à {MAX_STATS_SHOTS} captures d'insights (portée, audience, vues…). Elles s'affichent sur la page
               « En capture » du media kit (web et PDF), après les captures de profil. Après un upload, clique
               « Enregistrer » en haut.
-            </p>
-          </section>
+            </Note>
+          </section>)}
 
           </div>
 
           {/* ---------------- PLATEFORMES ---------------- */}
-          <section className={`${CARD} xl:col-span-2`}>
+          {vu("plateformes") && (<section className={`${CARD} xl:col-span-2`}>
             <SectionHead
               icon={Share2}
               title="Plateformes"
@@ -811,7 +879,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
                   onClick={importFromCalculator}
                   className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-[12px] font-medium text-foreground transition-colors hover:bg-rowhover"
                 >
-                  <Wand2 className="h-3.5 w-3.5" /> Importer followers + ER (calculateur)
+                  <Wand2 className="h-3.5 w-3.5" /> {phone ? "Importer les chiffres" : "Importer followers + ER (calculateur)"}
                 </button>
               }
             />
@@ -835,10 +903,10 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
                 <Plus className="h-3.5 w-3.5" /> Ajouter une plateforme
               </button>
             </div>
-          </section>
+          </section>)}
 
           {/* ---------------- TARIFS ---------------- */}
-          <section className={`${CARD} xl:col-span-2`}>
+          {vu("tarifs") && (<section className={`${CARD} xl:col-span-2`}>
             <SectionHead
               icon={Euro}
               title="Tarifs"
@@ -859,7 +927,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
               >
                 <Wand2 className="h-4 w-4" /> {ratesBusy ? "Calcul…" : "Calculer"}
               </button>
-              <span className="text-[12px] text-muted-foreground">Prix d'un contenu, selon le barème de Tarifs.</span>
+              <span className="text-[12px] text-muted-foreground max-md:hidden">Prix d'un contenu, selon le barème de Tarifs.</span>
             </div>
             <RatesEditor rates={mk.rates ?? []} onChange={setRates} />
             {ratesPlan && (
@@ -896,20 +964,20 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
                 className={IN}
               />
             </div>
-          </section>
+          </section>)}
 
           {/* ---------------- PROFIL CASTING ---------------- */}
-          <section className={`${CARD} xl:col-span-2`}>
+          {vu("casting") && (<section className={`${CARD} xl:col-span-2`}>
             <SectionHead
               icon={ListChecks}
               title="Profil casting"
               hint="Alimente le tableau comparatif du deck agence (« qui fait quoi »). Coche ce que le créateur traite, et précise si utile (ex : Quotidien, Peau sèche, 1 chien)."
             />
             <CastingEditor value={mk.casting ?? {}} onChange={setCasting} />
-          </section>
+          </section>)}
 
           {/* ---------------- MARQUES ---------------- */}
-          <section className={`${CARD} xl:col-span-2`}>
+          {vu("marques") && (<section className={`${CARD} xl:col-span-2`}>
             <SectionHead
               icon={Store}
               title="Marques"
@@ -941,11 +1009,11 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
             >
               <Plus className="h-3.5 w-3.5" /> Ajouter une marque
             </button>
-            <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">
+            <Note className="mt-3">
               Les noms s'affichent comme des crédits de magazine sur la page « Marques et tarifs » : écris-les avec leur
               orthographe officielle (majuscules comprises, ex. « Sol de Janeiro », « air up »).
-            </p>
-          </section>
+            </Note>
+          </section>)}
           </>
           )}
 
@@ -1126,6 +1194,7 @@ function CastingEditor({ value, onChange }: { value: Record<string, string>; onC
     else next[k] = v;
     onChange(next);
   };
+  const phone = useIsPhone();
   return (
     <div className="overflow-hidden rounded-xl border border-border divide-y divide-border">
       {CASTING_CRITERIA.map((c) => {
@@ -1135,7 +1204,7 @@ function CastingEditor({ value, onChange }: { value: Record<string, string>; onC
           // Téléphone : la précision passe sous le nom, sur toute la largeur, quand c'est « Oui ».
           <div key={c.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3 py-2 sm:grid-cols-[minmax(0,9rem)_auto_minmax(0,1fr)]">
             <span className="truncate text-[13px] font-medium text-foreground">{c.label}</span>
-            <button
+            {phone ? <IosSwitch checked={on} onChange={() => setKey(c.key, on ? null : "oui")} label={c.label} /> : <button
               type="button"
               onClick={() => setKey(c.key, on ? null : "oui")}
               aria-pressed={on}
@@ -1145,7 +1214,7 @@ function CastingEditor({ value, onChange }: { value: Record<string, string>; onC
               )}
             >
               <Check className={cn("h-3 w-3", !on && "opacity-30")} /> {on ? "Oui" : "Non"}
-            </button>
+            </button>}
             <input
               value={v === "oui" ? "" : v}
               onChange={(e) => setKey(c.key, e.target.value.trim() ? e.target.value : on ? "oui" : null)}

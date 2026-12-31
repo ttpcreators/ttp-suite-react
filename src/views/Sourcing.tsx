@@ -1,3 +1,4 @@
+import { teinteDuNom } from "@/lib/teintes";
 import { useStickyState } from "@/lib/useStickyState";
 import { matchWords } from "@/lib/search";
 import { PillSearch } from "@/components/ui/pill-search";
@@ -121,7 +122,7 @@ function Pic({ src, name, size = 40, square }: { src?: string; name: string; siz
   const [ok, setOk] = useState(true);
   return (
     <div
-      className={cn("relative grid shrink-0 place-items-center overflow-hidden font-semibold", square ? "rounded-xl bg-panel text-foreground" : "rounded-full bg-field text-foreground")}
+      className={cn("relative grid shrink-0 place-items-center overflow-hidden initiales-vives", `t-${teinteDuNom(name || "?")}`, square ? "rounded-xl" : "rounded-full")}
       style={{ width: size, height: size, fontSize: Math.max(11, Math.round(size * 0.3)) }}
     >
       {initials(name || "?")}

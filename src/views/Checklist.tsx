@@ -94,7 +94,7 @@ const DEFAULT_CHECKLISTS: Checklist[] = [
 ];
 
 /** Barre d'avancement : grise pendant le travail, verte seulement une fois finie (vert = validé). */
-const barTone = (pct: number) => (pct >= 100 ? "bg-[var(--st-ok)]" : "bg-foreground/60");
+const barTone = (pct: number) => (pct >= 100 ? "bg-pill-ok" : "bg-primary");
 
 type ChecklistView = "cards" | "list" | "table";
 

@@ -1,13 +1,12 @@
+import { LogoMarque } from "@/components/ui/logo-marque";
 import { Ban, Check, ChevronRight, CircleCheck, Megaphone, Play } from "@/components/icons";
 import type { LigneAccordeon } from "@/components/ui/accordeon";
 import { PlatformIcon, platformKey } from "@/components/ui/platform-icon";
 import { TexteRepliable } from "@/components/ui/texte-repliable";
-import { IconTile } from "@/components/ui/icon-tile";
 import { NewDot } from "@/components/ui/new-dot";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import { TONE_TEXT } from "@/lib/statusTone";
-import { brandInitials } from "@/lib/mailAvatar";
 import { CREATOR_STAGES, creatorStage, missionAction, type Mission } from "@/lib/creatorMissions";
 import { clip45 } from "@/lib/creatorTodos";
 import type { BriefResume } from "@/lib/briefResume";
@@ -76,7 +75,7 @@ export function MissionCard({ m, dateText, whenText, late, briefRead = false, in
   return (
     <div className="flex min-w-0 flex-col gap-4 rounded-[20px] border border-border bg-surface p-4 shadow-card">
       <button type="button" onClick={onOpen} className="flex min-w-0 items-start gap-3 text-left">
-        <IconTile tone="info"><span className="text-[15px] font-medium">{brandInitials(m.brand)}</span></IconTile>
+        <LogoMarque marque={m.brand} />
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-1.5 text-[16px] font-medium text-foreground">
             {isNew && <NewDot label={t("Du nouveau de ton agence")} />}

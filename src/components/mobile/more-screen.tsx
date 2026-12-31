@@ -1,3 +1,5 @@
+import { TuileVive } from "@/components/ui/tuile-vive";
+import { teinteDePage, type Teinte } from "@/lib/teintes";
 import { useId, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, LogOut, Moon, type LucideIcon } from "@/components/icons";
 import { LiensLegaux } from "@/components/liens-legaux";
@@ -16,7 +18,7 @@ export type MoreSection = { id: string; label: string; items: MoreItem[] };
 
 const CARD = "overflow-hidden rounded-[20px] border border-border/60 bg-surface";
 /** Carte de lignes : dans l'app iPhone, chaque ligne devient sa propre tuile (`lignes`, src/index.css). */
-const LISTE = `lignes iphone:[--retrait:52px] ${CARD}`;
+const LISTE = `lignes iphone:[--retrait:60px] ${CARD}`;
 const PRESS = "transition-colors duration-[var(--dur-press)] active:bg-muted";
 const LINE = "border-t border-border/70 first:border-t-0";
 
@@ -45,8 +47,10 @@ export const MENU_LISTE = LISTE;
 export const MenuSection = Section;
 
 /** Une ligne du Menu sans sous-pages : icône nue, nom, puis un détail, un nombre, un chevron ou un bouton à droite. */
-export function MenuLine({ icon: Icon, label, detail, count, chevron, destructive, trailing, onClick }: {
+export function MenuLine({ icon: Icon, teinte, label, detail, count, chevron, destructive, trailing, onClick }: {
   icon: LucideIcon;
+  /** Couleur de la tuile de l'icône, comme dans Réglages. */
+  teinte?: Teinte;
   label: string;
   /** Texte discret à droite du nom (ex. « Changer », « Désactivée »). */
   detail?: ReactNode;
@@ -66,7 +70,7 @@ export function MenuLine({ icon: Icon, label, detail, count, chevron, destructiv
         onClick={onClick}
         className={cn("flex min-h-[52px] min-w-0 flex-1 items-center gap-3.5 pl-4 text-left", trailing ? "pr-1" : "pr-4", destructive ? "text-dangertext" : "text-foreground", PRESS)}
       >
-        <Icon className="h-[22px] w-[22px] shrink-0" strokeWidth={1.5} />
+        {teinte ? <TuileVive icon={Icon} teinte={teinte} /> : <Icon className="h-[22px] w-[22px] shrink-0" strokeWidth={1.5} />}
         <span className="min-w-0 flex-1 truncate text-[16px]">{label}</span>
         {detail != null && <span className="max-w-[45%] shrink-0 truncate text-[15px] text-muted-foreground">{detail}</span>}
         <MenuCount n={count} />
@@ -90,7 +94,7 @@ function PageRow({ item, badges, onSelect }: { item: MoreItem; badges: Record<st
     <div className={LINE}>
       <div className="flex items-stretch">
         <button type="button" data-haptic="nav" onClick={() => onSelect(item.id)} className={cn("flex min-h-[52px] min-w-0 flex-1 items-center gap-3.5 pl-4 text-left", kids.length ? "pr-1" : "pr-4", PRESS)}>
-          <item.icon className="h-[22px] w-[22px] shrink-0 text-foreground" strokeWidth={1.5} />
+          <TuileVive icon={item.icon} teinte={teinteDePage(item.id)} />
           <span className="min-w-0 flex-1 truncate text-[16px] text-foreground">{item.label}</span>
           <MenuCount n={open ? badges[item.id] : menuCount(item, badges)} />
           {!kids.length && <ChevronRight className="hidden h-[18px] w-[18px] shrink-0 text-faint iphone:block" strokeWidth={2} />}
@@ -113,7 +117,7 @@ function PageRow({ item, badges, onSelect }: { item: MoreItem; badges: Record<st
           <div className="overflow-hidden">
             <div className="pb-2">
               {kids.map((c) => (
-                <button key={c.id} type="button" data-haptic="nav" onClick={() => onSelect(item.id, c.id)} className={cn("flex min-h-11 w-full items-center gap-3 pl-[52px] pr-4 text-left", PRESS)}>
+                <button key={c.id} type="button" data-haptic="nav" onClick={() => onSelect(item.id, c.id)} className={cn("flex min-h-11 w-full items-center gap-3 pl-[60px] pr-4 text-left", PRESS)}>
                   <span className="min-w-0 flex-1 truncate text-[15px] text-muted-foreground">{c.label}</span>
                   <MenuCount n={badges[c.id]} />
                 </button>
