@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Target, Pencil, ChevronLeft, ChevronRight, Euro, Handshake, PiggyBank, PenLine, type LucideIcon } from "@/components/icons";
+import { useEffect, useRef, useState } from "react";
+import { BarChart3, CalendarDays, UserRound, Target, Pencil, ChevronLeft, ChevronRight, Euro, Handshake, PiggyBank, PenLine, type LucideIcon } from "@/components/icons";
 import {
   useAppState,
   mergeAppStateKey,
@@ -13,7 +13,7 @@ import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { toast } from "@/components/ui/toast";
 import { AddButton, InlineForm, TextField, DeleteButton } from "@/components/ui/form";
 import { ConfirmDialog } from "@/components/ui/action-menu";
-import { PageHeaderRow } from "@/components/ui/page-header";
+import { longueurTitre, PageHeaderRow } from "@/components/ui/page-header";
 import { IconTile } from "@/components/ui/icon-tile";
 import { StatusPill } from "@/components/ui/status-pill";
 import type { StatusTone } from "@/lib/statusTone";
@@ -31,9 +31,21 @@ import ObjectivesTrend from "./charts/ObjectivesTrend";
 import { MondayBoard } from "@/components/monday-board";
 import { PointLundi } from "@/components/point-lundi";
 import { ResultatsCommerciaux } from "@/components/resultats-commerciaux";
-import { PilotageArgent } from "@/components/pilotage-argent";
+import { PilotageArgent, type PartieArgent } from "@/components/pilotage-argent";
+import { RetourFiche } from "@/components/mobile/retour-fiche";
+import { GROUPE_LIGNES, LigneReglage, TitreGroupe } from "@/components/ui/ligne-reglage";
+import { glisser } from "@/lib/glisser";
+import { useIsPhone } from "@/lib/iosUi";
+import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
 import { useIsFounder } from "@/lib/useFounder";
 import { LoadingRows } from "@/components/ui/loading";
+
+/** Téléphone : ce qui s'ouvre sur sa propre page. */
+type Partie = PartieArgent | "lundi" | "semaine" | "gianni";
+const TITRES: Record<Partie, string> = {
+  prevision: "Prévision", rapporte: "Qui rapporte", perdus: "Deals perdus", avis: "Avis des créateurs",
+  lundi: "Point du lundi", semaine: "Semaine de l'équipe", gianni: "Mois de Gianni",
+};
 
 /** Un objectif du mois : intitulé, CA réalisé, cible, progression (%) et ton. */
 type Objective = {
@@ -196,7 +208,7 @@ const STATUS_PILL: Record<ObjectiveStatus, { tone: StatusTone; label: string }> 
 /** Anneau d'un objectif : il se remplit, puis se referme en vert quand c'est atteint. */
 function ProgressRing({ pct, reached }: { pct: number; reached: boolean }) {
   return (
-    <AnneauLueur ton={reached ? "ok" : "encours"} etat={reached ? "ferme" : pct / 100} taille={56} trait={3.4}>
+    <AnneauLueur ton={reached ? "ok" : "avance"} etat={reached ? "ferme" : pct / 100} taille={56} trait={3.4}>
       <span className="text-[12px] font-semibold tabular-nums text-foreground">{pct}&nbsp;%</span>
     </AnneauLueur>
   );
@@ -222,6 +234,11 @@ function withIds(list: Objective[]): Objective[] {
 export function Objectifs() {
   // Pilotage en € (factures, commissions) : fondateurs seulement, comme la page Facturation.
   const isFounder = useIsFounder() === true;
+  const telephone = useIsPhone();
+  const [partie, setPartie] = useState<Partie | null>(null);
+  const ouvrir = (p: Partie) => glisser("avant", () => setPartie(p));
+  const haut = useRef<HTMLDivElement>(null);
+  useEdgeSwipeBack(haut, telephone && partie ? () => setPartie(null) : null, telephone);
   const { data, loading, error } = useAppState<ObjByMonth>(
     (s: AppState) => (s["objByMonth"] as ObjByMonth) ?? {}
   );
@@ -363,8 +380,19 @@ export function Objectifs() {
   const card = "rounded-[24px] bg-surface p-5";
   const today = new Date();
 
+  if (telephone && partie)
+    return (
+      <div ref={haut} className="flex flex-col gap-3">
+        <RetourFiche label="Objectifs" onClick={() => setPartie(null)}>
+          <button type="button" onClick={() => glisser("arriere", () => setPartie(null))} className="flex items-center gap-1 text-[15px] font-medium text-primary"><ChevronLeft className="h-4 w-4" /> Objectifs</button>
+        </RetourFiche>
+        <h1 style={longueurTitre(TITRES[partie])} className="page-title text-[28px] leading-tight tracking-title text-foreground">{TITRES[partie]}</h1>
+        {partie === "lundi" ? <PointLundi /> : partie === "semaine" || partie === "gianni" ? <MondayBoard partie={partie} /> : <PilotageArgent telephone={{ partie, ouvrir }} />}
+      </div>
+    );
+
   return (
-    <div className="space-y-4">
+    <div ref={haut} className="space-y-4">
       {/* En-tête : sélecteur de mois + action */}
       <PageHeaderRow>
         <div className="flex items-center gap-2">
@@ -390,9 +418,21 @@ export function Objectifs() {
       </PageHeaderRow>
 
       {selectedMonth === CURRENT_KEY && <ResultatsCommerciaux />}
-      {selectedMonth === CURRENT_KEY && isFounder && <PilotageArgent />}
-      {selectedMonth === CURRENT_KEY && <PointLundi />}
-      {selectedMonth === CURRENT_KEY && <MondayBoard />}
+      {/* Téléphone : une ligne par sujet, chacun sur sa page. */}
+      {selectedMonth === CURRENT_KEY && telephone && (
+        <section>
+          <TitreGroupe>À suivre</TitreGroupe>
+          <div className={GROUPE_LIGNES}>
+            {isFounder && <PilotageArgent telephone={{ partie: null, ouvrir }} />}
+            <LigneReglage icon={CalendarDays} titre="Point du lundi" onClick={() => ouvrir("lundi")} />
+            <LigneReglage icon={BarChart3} titre="Semaine de l'équipe" onClick={() => ouvrir("semaine")} />
+            <LigneReglage icon={UserRound} titre="Mois de Gianni" onClick={() => ouvrir("gianni")} />
+          </div>
+        </section>
+      )}
+      {selectedMonth === CURRENT_KEY && !telephone && isFounder && <PilotageArgent />}
+      {selectedMonth === CURRENT_KEY && !telephone && <PointLundi />}
+      {selectedMonth === CURRENT_KEY && !telephone && <MondayBoard />}
 
       <InlineForm
         open={formOpen}
@@ -439,6 +479,13 @@ export function Objectifs() {
             Erreur de chargement
           </AnimatedBadge>
         </div>
+      ) : list.length === 0 && telephone ? (
+        <section>
+          <TitreGroupe>Fixer un objectif</TitreGroupe>
+          <div className={GROUPE_LIGNES}>
+            {TEMPLATES.map((t) => <LigneReglage key={t.key} icon={t.icon} titre={t.title} onClick={() => applyTemplate(t)} />)}
+          </div>
+        </section>
       ) : list.length === 0 ? (
         /* Mois vide : 4 modèles qui pré-remplissent le formulaire d'ajout */
         <section className={card}>
@@ -524,7 +571,7 @@ export function Objectifs() {
       )}
 
       {/* Réussite mois par mois : part moyenne atteinte, une barre par mois */}
-      {!loading && !error && (
+      {!loading && !error && !(telephone && bars.length === 0) && (
         <section className={card}>
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
             <div className="min-w-0">

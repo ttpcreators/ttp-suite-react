@@ -1,3 +1,5 @@
+import { LogoMarque } from "@/components/ui/logo-marque";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { fmtDay } from "@/lib/dates";
 import { useEffect, useMemo, useState } from "react";
 import { Copy, Send, BellRing, Check } from "@/components/icons";
@@ -118,8 +120,9 @@ export function Relances() {
           {overdue.map(({ iv, late }) => {
             const rem = reminders[iv.id];
             return (
-              <div key={iv.id} className="rounded-[24px] bg-surface p-5">
+              <div key={iv.id} className="rounded-[24px] bg-surface p-5 iphone:p-4">
                 <div className="flex items-start justify-between gap-3">
+                  {phone && <LogoMarque marque={iv.party || "?"} />}
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-titre text-foreground">{iv.party || "—"}</div>
                     <div className="mt-0.5 truncate text-[13px] text-muted-foreground">{iv.ref}</div>
@@ -143,8 +146,23 @@ export function Relances() {
                       })()}
                     </span>
                   ) : null}
+                  {phone && <span className="whitespace-nowrap">{rem ? ` · relancé le ${frDate(parseDueDate(rem.last) ?? new Date())}` : " · jamais relancé"}</span>}
                 </div>
 
+                {phone ? (
+                  <div className="mt-3.5 flex items-center gap-2">
+                    <button type="button" onClick={() => openRelance(iv)} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-primary text-[15px] font-medium text-primary-foreground">
+                      <Send className="h-4 w-4" /> Relancer
+                    </button>
+                    <ActionMenu
+                      buttonClassName="h-11 w-11 bg-field text-foreground"
+                      items={[
+                        { key: "copier", label: "Copier le mail", icon: Copy, onClick: () => void copyEmail(iv) },
+                        { key: "fait", label: "Marquer relancé", icon: BellRing, onClick: () => void markReminded(iv.id) },
+                      ]}
+                    />
+                  </div>
+                ) : (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <button type="button" onClick={() => copyEmail(iv)} className="flex items-center justify-center max-sm:flex-1 gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-semibold max-sm:h-11 text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
                     <Copy className="h-3.5 w-3.5" /> Copier le mail
@@ -163,6 +181,7 @@ export function Relances() {
                     <span className="text-[11px] text-faint max-sm:w-full">Jamais relancé</span>
                   )}
                 </div>
+                )}
               </div>
             );
           })}

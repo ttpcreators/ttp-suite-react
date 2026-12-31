@@ -1,3 +1,4 @@
+import { PhoneMenu } from "@/components/ui/phone-bar";
 import { loadAvoirs, type Avoir } from "@/lib/avoir";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -236,10 +237,11 @@ export function Compta() {
     <div className="flex flex-col gap-5">
       {onglets}
       <PageHeaderRow>
-        <span className="text-[13px] text-muted-foreground">
+        <PhoneMenu items={[{ key: "regler", label: "Régler", icon: Settings2, onClick: () => setSettingsOpen(true) }]} />
+        <span className="ios-phone-hide text-[13px] text-muted-foreground">
           Encaissé en {new Date().getFullYear()} : <b className="font-medium text-foreground tabular-nums">{formatEuro(box.caYear)}</b>
         </span>
-        <button type="button" onClick={() => setSettingsOpen(true)} className="flex h-10 items-center gap-1.5 rounded-full bg-field px-4 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover">
+        <button type="button" onClick={() => setSettingsOpen(true)} className="ios-phone-hide flex h-10 items-center gap-1.5 rounded-full bg-field px-4 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover">
           <Settings2 className="h-4 w-4" /> Régler
         </button>
       </PageHeaderRow>
@@ -294,13 +296,13 @@ export function Compta() {
           <div className="lignes overflow-hidden rounded-[20px] bg-surface">
             {alerts.map((a) => (
               <div key={a.text} className="flex items-start gap-3 border-b border-border px-4 py-3 text-[13px] leading-snug text-foreground last:border-0">
-                <span aria-hidden className={cn("mt-[5px] h-2 w-2 shrink-0 rounded-full", a.level === "late" ? "bg-danger" : a.level === "wait" ? "bg-wait" : "bg-faint")} />
+                <span aria-hidden className={cn(a.level !== "late" && a.level !== "wait" && "iphone:hidden", "mt-[5px] h-2 w-2 shrink-0 rounded-full", a.level === "late" ? "bg-danger" : a.level === "wait" ? "bg-wait" : "bg-faint")} />
                 <span className="min-w-0 flex-1">{a.text}</span>
               </div>
             ))}
             {!settings.saved && (
               <div className="flex items-center gap-3 border-b border-border px-4 py-3 text-[13px] text-muted-foreground last:border-0">
-                <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-faint" />
+                <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-faint iphone:hidden" />
                 <span className="min-w-0 flex-1">
                   Réglages par défaut : {pct(socialRate(settings))} de cotisations URSSAF, pas de TVA sur tes factures. Vérifie-les une fois.
                 </span>
@@ -605,7 +607,7 @@ function TresorerieSection({ tranches }: { tranches: Tranche[] }) {
           <button key={t.label} type="button" onClick={() => setOpen(open === i ? null : i)} className="-m-2 flex flex-col rounded-[20px] p-3 text-left transition-colors hover:bg-rowhover">
             <span className="text-[13px] text-muted-foreground">{t.label}</span>
             <span className={cn("mt-1.5 text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums sm:text-[36px]", t.net < 0 ? "text-dangertext" : "text-foreground")}>
-              {t.net >= 0 ? "+" : ""}
+              {t.net > 0 ? "+" : ""}
               {formatEuro(t.net)}
             </span>
             <span className="mt-2 text-[12px] tabular-nums text-muted-foreground">

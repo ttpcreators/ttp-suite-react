@@ -20,12 +20,12 @@ export function BrandTile({ brand, email, creator, photoUrl, size = "sm", onAcce
         name={brand}
         email={email ?? null}
         brand={brand}
-        className={size === "lg" ? "h-14 w-14 rounded-[20px]" : "h-9 w-9 rounded-[11px]"}
+        className={size === "lg" ? "h-14 w-14 rounded-[20px]" : "h-9 w-9 rounded-[11px] iphone:h-[42px] iphone:w-[42px] iphone:rounded-[13px]"}
         fallback={brandInitials(brand)}
         fallbackClassName={cn(
           "font-medium tracking-[-0.02em]",
           size === "lg" ? "text-[20px]" : "text-[12.5px]",
-          onAccent ? "bg-primary-foreground text-primary" : size === "lg" ? "bg-surface text-foreground ring-1 ring-inset ring-border" : "bg-field text-foreground",
+          onAccent ? "bg-field text-foreground lg:bg-primary-foreground lg:text-primary" : size === "lg" ? "bg-surface text-foreground ring-1 ring-inset ring-border" : "bg-field text-foreground",
         )}
       />
       {creator && (
@@ -34,8 +34,10 @@ export function BrandTile({ brand, email, creator, photoUrl, size = "sm", onAcce
           photoUrl={photoUrl ?? null}
           className={cn(
             "absolute rounded-full ring-2",
+            // Téléphone : sans photo, des initiales de 8 px ne se lisent pas, et le nom est écrit à côté.
+            !photoUrl && size === "sm" && "iphone:hidden",
             size === "lg" ? "-bottom-1 -right-1 h-6 w-6 text-[10px]" : "-bottom-1.5 -right-1.5 h-[18px] w-[18px] text-[8px]",
-            onAccent ? "ring-primary" : "ring-surface",
+            onAccent ? "ring-surface lg:ring-primary" : "ring-surface",
           )}
         />
       )}
@@ -54,7 +56,7 @@ export function MasterList<T extends { id: string }>({ groups, selectedId, onPic
     <div className={estMiseEnPageIphone() ? "flex flex-col gap-6" : "flex flex-col gap-3 rounded-[24px] bg-surface p-3 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto"}>
       {groups.filter((g) => g.items.length).map((g) => (
         <section key={g.key}>
-          <h3 className="flex items-center justify-between px-2 pb-1 pt-1.5 text-[12px] font-semibold text-muted-foreground iphone:justify-start iphone:gap-1.5 iphone:px-0.5 iphone:pb-2 iphone:pt-0 iphone:text-[18px]! iphone:font-medium iphone:text-foreground">
+          <h3 className="flex items-center justify-between px-2 pb-1 pt-1.5 text-[12px] font-semibold text-muted-foreground iphone:justify-start iphone:gap-1.5 iphone:px-0.5 iphone:pb-2 iphone:pt-0 iphone:text-[20px]! iphone:font-medium iphone:text-foreground">
             {g.label} <span className="tabular-nums iphone:font-normal iphone:text-muted-foreground">{g.items.length}</span>
           </h3>
           <div className="lignes flex flex-col gap-0.5 iphone:gap-0 iphone:overflow-hidden iphone:rounded-[24px] iphone:bg-surface">

@@ -31,6 +31,8 @@ import { useRestrictedViews } from "@/lib/restrictedViews";
 import { useSearch } from "@/lib/search";
 import { titleCase } from "@/lib/utils";
 import { QuiEstCe } from "@/components/qui-est-ce";
+import { LogoMarque } from "@/components/ui/logo-marque";
+import { useIsPhone } from "@/lib/iosUi";
 import { LoadingRows } from "@/components/ui/loading";
 
 /*
@@ -78,6 +80,7 @@ export function FicheMarque({ brand, data, contacts, prospects, onRetour, onCont
   /** `relance` : mail de relance prérempli. */
   onEcrire: (id: string, relance: boolean) => void;
 }) {
+  const telephone = useIsPhone();
   const fondateur = !useRestrictedViews().includes("facturation");
   const { setQuery } = useSearch();
   const setNavSub = useSetNavSub();
@@ -160,15 +163,20 @@ export function FicheMarque({ brand, data, contacts, prospects, onRetour, onCont
         <RetourFiche label="Contacts" onClick={onRetour}><button type="button" onClick={onRetour} className="-ml-1 flex min-h-11 items-center gap-0.5 pr-3 text-[15px] font-medium text-primary">
           <ChevronLeft className="h-5 w-5" /> Contacts
         </button></RetourFiche>
-        <h2 className="mt-1 text-[22px] font-semibold tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]">{brand}</h2>
-        <p className="mt-0.5 min-h-5 text-[13px] text-muted-foreground">{fiche?.resume}</p>
+        <div className="mt-1 flex items-center gap-3.5">
+          {telephone && <LogoMarque marque={brand} email={contacts.find((c) => c.email)?.email} className="h-14 w-14 rounded-[16px] text-[19px]" />}
+          <div className="min-w-0">
+            <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]">{brand}</h2>
+            <p className="mt-0.5 min-h-5 text-[13px] text-muted-foreground max-md:text-[15px] max-md:leading-snug">{telephone ? fiche?.phrase.map((m) => m.texte).join("") : fiche?.resume}</p>
+          </div>
+        </div>
       </div>
       <QuiEstCe marque={brand} />
       {!fiche ? (
         <LoadingRows bare rows={3} label="Chargement de la fiche" />
       ) : (
         <>
-          <PhraseAccueil>{fiche.phrase.map((m, i) => (m.fort ? <b key={i}>{insecable(m.texte)}</b> : <span key={i}>{insecable(m.texte)}</span>))}</PhraseAccueil>
+          {!telephone && <PhraseAccueil>{fiche.phrase.map((m, i) => (m.fort ? <b key={i}>{insecable(m.texte)}</b> : <span key={i}>{insecable(m.texte)}</span>))}</PhraseAccueil>}
           {/* Téléphone : une seule colonne, dans l'ordre des `order-…` ; grand écran : deux colonnes. */}
           <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-7">
             <div className={COLONNE}>

@@ -1,3 +1,6 @@
+import { Lettres } from "@/components/ui/lettres";
+import { teinteDuNom } from "@/lib/teintes";
+import { glisser } from "@/lib/glisser";
 import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { EMPTY } from "@/lib/dates";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -7,6 +10,7 @@ import { InstagramGlyph, InstagramIcon } from "@/components/ui/canal-icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
 import { SwipeRow } from "@/components/mobile/swipe-row";
+import { ListeLongue } from "@/components/ui/liste-longue";
 import { getCache, setCache } from "@/lib/viewCache";
 import { fmtWhen } from "@/components/mail-reader";
 import { mailCardListCls } from "@/components/mail-shell";
@@ -30,6 +34,7 @@ import { sansFormule } from "@/lib/fichierSur";
 import { insererContactAvecOrigine } from "@/lib/contactOrigineDb";
 import { LoadingRows } from "@/components/ui/loading";
 import { EmptyState } from "@/components/ui/empty-state";
+import { RepereEcran } from "@/components/ui/repere-ecran";
 
 /** Valeur vide stable : un `{}` neuf à chaque rendu relancerait les useMemo. */
 const SANS_LIBELLES: Record<string, string[]> = {};
@@ -113,8 +118,8 @@ const vus = new Set<string>();
 function Avatar({ t, size = 40 }: { t: Pick<Thread, "picture" | "name" | "username">; size?: number }) {
   const [ok, setOk] = useState(true);
   return (
-    <div className="relative grid shrink-0 place-items-center overflow-hidden rounded-[32%] bg-panel text-[12px] font-medium text-foreground" style={{ width: size, height: size }}>
-      {initials(t.name || t.username || "?")}
+    <div className={`initiales-vives t-${teinteDuNom(t.name || t.username || "?")} relative grid shrink-0 place-items-center overflow-hidden rounded-[32%] text-[12px]`} style={{ width: size, height: size }}>
+      <Lettres>{initials(t.name || t.username || "?")}</Lettres>
       {t.picture && ok && (
         <img
           src={t.picture}
@@ -150,27 +155,12 @@ function Rich({ text, q }: { text: string; q: string }) {
   return <>{parts}</>;
 }
 
-/** Bas de la liste : appelle la suite quand il approche de l'écran. */
-function Suite({ onVue }: { onVue: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const faire = useRef(onVue);
-  faire.current = onVue;
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) faire.current(); }, { rootMargin: "600px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  return <div ref={ref} aria-hidden className="h-10" />;
-}
-
 /** Première ouverture sur téléphone : la forme de la page, sans rien qui saute à l'arrivée des messages. */
 function ListeEnAttente() {
   return (
     <div role="status" aria-label="Chargement des messages" className="flex flex-col">
       <div className="h-11 rounded-full bg-field" />
-      <div className="my-2.5 flex gap-2 pb-0.5">{[56, 112, 122].map((w) => <span key={w} className="h-9 rounded-full bg-surface" style={{ width: w }} />)}</div>
+      <div className="mb-3 mt-3 flex gap-2">{[56, 112, 122].map((w) => <span key={w} className="h-9 rounded-full bg-surface" style={{ width: w }} />)}</div>
       <div className="overflow-hidden rounded-[24px] bg-surface">
         {[62, 44, 70, 52, 58, 40, 66].map((w, i) => (
           <div key={i} className="flex animate-pulse items-start gap-3 px-4 py-3 motion-reduce:animate-none">
@@ -199,7 +189,6 @@ export function Messages() {
   const [reload, setReload] = useState(0);
   const phone = useIosPhone();
   // Lignes affichées : la suite se dessine en descendant.
-  const [montrees, setMontrees] = useState(PREMIERS);
   const live = useLiveKey();
   // « Écrire à @marque » ailleurs dans l'app (comptes cités d'un créateur) : ouvre ce fil.
   useIntent("dm:open", (id) => {
@@ -374,10 +363,7 @@ export function Messages() {
     if (hide) toast("Conversation masquée", { action: { label: "Annuler", onClick: () => void masquer(t, false) } });
     setReload((n) => n + 1);
   };
-  const changerFiltre = (v: string) => {
-    setFilter(v as Filter);
-    setMontrees(PREMIERS);
-  };
+  const changerFiltre = (v: string) => setFilter(v as Filter);
 
   if (threads === null) return phone ? <ListeEnAttente /> : <LoadingRows label="Chargement des messages" />;
   if (missing) {
@@ -422,10 +408,12 @@ export function Messages() {
           contacts={contacts}
           onClose={() => setEmailsOpen(false)}
           onOpen={(id) => {
-            setEmailsOpen(false);
-            setFilter("toutes");
-            setQ("");
-            setSel(id);
+            glisser("avant", () => {
+              setEmailsOpen(false);
+              setFilter("toutes");
+              setQ("");
+              setSel(id);
+            });
           }}
         />
       )}
@@ -435,10 +423,10 @@ export function Messages() {
         <div className="flex flex-col">
           <label className="relative block">
             <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
-            <input type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Chercher un nom, un @, un mot, un mail" className="h-11 w-full bg-field pl-10 pr-10 [&::-webkit-search-cancel-button]:hidden text-[16px] outline-none placeholder:text-faint" />
+            <input type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Chercher un nom, un @, un mot, un mail" className="h-11 w-full appearance-none rounded-full bg-field pl-10 pr-10 [&::-webkit-search-cancel-button]:hidden text-[16px] outline-none placeholder:text-faint" />
             {q && <button type="button" onClick={() => setQ("")} className="absolute right-0 top-0 grid h-11 w-11 place-items-center text-faint" aria-label="Effacer"><X className="h-4 w-4" /></button>}
           </label>
-          <div className="-mx-4 mt-2.5 flex items-center gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="-mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {[{ v: "toutes", label: "Tout", n: 0 }, { v: "repondre", label: "À répondre", n: counts.repondre }, { v: "emails", label: "Mail trouvé", n: counts.emails }].map((c) => (
               <button key={c.v} type="button" aria-pressed={filter === c.v} data-haptic="nav" onClick={() => changerFiltre(c.v)} className={cn("puce", filter === c.v && "puce-on")}>
                 {c.label}
@@ -455,8 +443,8 @@ export function Messages() {
           </div>
           {view.length ? (
             <>
-              <ul className={mailCardListCls} style={{ "--retrait": "80px" } as CSSProperties}>
-                {view.slice(0, montrees).map((t) => {
+              <ul className={cn(mailCardListCls, "rounded-[20px] bg-surface max-md:overflow-hidden iphone:overflow-visible")} style={{ "--retrait": "80px" } as CSSProperties}>
+                <ListeLongue id="messages" ligne={71} lignes={view} rendre={(t) => {
                   const hit = hits?.get(t.id);
                   const attend = aRepondre(t);
                   return (
@@ -464,7 +452,7 @@ export function Messages() {
                       <SwipeRow actions={[t.hidden
                         ? { key: "voir", label: "Réafficher", icon: Inbox, tone: "gray", onClick: () => void masquer(t, false) }
                         : { key: "masquer", label: "Masquer", icon: EyeOff, tone: "gray", onClick: () => void masquer(t, true) }]}>
-                        <button type="button" onClick={() => setSel(t.id)} className="flex w-full items-start gap-3 px-4 py-3 text-left">
+                        <button type="button" onClick={() => glisser("avant", () => setSel(t.id))} className="flex w-full items-start gap-3 px-4 py-3 text-left">
                           <Avatar t={t} size={44} />
                           <span className="flex min-w-0 flex-1 flex-col">
                             <span className="flex items-baseline gap-2">
@@ -482,9 +470,8 @@ export function Messages() {
                       </SwipeRow>
                     </li>
                   );
-                })}
+                }} />
               </ul>
-              {view.length > montrees && <Suite onVue={() => setMontrees((n) => n + PREMIERS)} />}
               {state?.at && !problem && (
                 <p className="py-5 text-center text-[13px] text-faint">
                   À jour {since(direct && Date.parse(direct.at) > Date.parse(state.at) ? direct.at : state.at)}
@@ -500,7 +487,8 @@ export function Messages() {
       )}
 
       {/* Refonte : la liste des conversations et la conversation ouverte, deux cartes blanches côte à côte. */}
-      {(!phone || current) && <div ref={pageRef} data-mail-open={current ? "" : undefined} className="grid min-h-[60vh] grid-cols-1 gap-4 md:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
+      {current && <RepereEcran nom="mail-ouvert" />}
+      {(!phone || current) && <div ref={pageRef} className="grid min-h-[60vh] grid-cols-1 gap-4 md:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
         {/* Liste */}
         <div className={cn("flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[20px] border border-border bg-surface shadow-card", current && "hidden md:flex")}>
           <div className="space-y-2 border-b border-border px-4 pb-3 pt-4">
@@ -558,7 +546,7 @@ export function Messages() {
             {view.length ? view.map((t) => {
               const hit = hits?.get(t.id);
               return (
-                <button key={t.id} type="button" onClick={() => setSel(t.id)} aria-current={sel === t.id || undefined} className={cn("flex min-h-[64px] w-full items-center gap-3 border-b border-border px-4 py-3 text-left transition-colors hover:bg-rowhover max-md:min-h-[72px]", sel === t.id && "bg-muted hover:bg-muted")}>
+                <button key={t.id} type="button" onClick={() => glisser("avant", () => setSel(t.id))} aria-current={sel === t.id || undefined} className={cn("flex min-h-[64px] w-full items-center gap-3 border-b border-border px-4 py-3 text-left transition-colors hover:bg-rowhover max-md:min-h-[72px]", sel === t.id && "bg-muted hover:bg-muted")}>
                   <Avatar t={t} size={36} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
@@ -967,7 +955,7 @@ function Conversation({ t, q, contact, onBack, onChange, labels, mine, onLabels,
 
   return (
     // Téléphone : la conversation s'arrête au-dessus de la barre d'onglets, le champ de réponse
-    // reste visible (titre et onglets masqués par `data-mail-open`, comme un mail ouvert).
+    // reste visible (titre et onglets masqués par `RepereEcran`, comme un mail ouvert).
     <div className="ios-chat flex h-full max-h-[78vh] flex-col max-md:h-[calc(100dvh-126px-env(safe-area-inset-top)-max(0.75rem,env(safe-area-inset-bottom)))] max-md:max-h-none max-md:min-h-[320px]">
       <div className="flex items-center gap-3 border-b border-border px-4 py-3.5 max-md:gap-2 max-md:py-2 max-md:pl-1 max-md:pr-2 md:flex-wrap md:px-6">
         <button type="button" onClick={onBack} className="grid h-11 w-11 place-items-center rounded-[14px] text-muted-foreground hover:bg-rowhover max-md:w-9 max-md:text-foreground md:hidden" aria-label="Retour"><ChevronLeft className="h-6 w-6" /></button>

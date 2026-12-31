@@ -156,6 +156,8 @@ pour toute l'équipe dans Paramètres → Apparence → « Couleurs des classeur
 | `AgentEditor.tsx`, `agent-avatar.tsx` | Fiche d'un agent IA, photo commune des agents (la peluche). |
 | `accueil-blocs.tsx` | Accueil de la refonte : chiffres clés, Collabs par étape, Agenda du jour (cartes blanches). |
 | `ui/alfred-mark.tsx` | Alfred : la peluche des agents, en taille d'icône (onglets, menus). |
+| `ui/liste-longue.tsx` | `ListeLongue` : une liste de centaines de lignes dont seules celles proches de l'écran sont dessinées (règles dans `src/lib/fenetreListe.ts`). |
+| `ui/repere-ecran.tsx` | `RepereEcran` : dit à toute l'app ce qui est ouvert (mail, bandeau réseau), à la place d'un `:has()` sur la page. |
 | `ui/titre-champ.tsx` | `TitreChamp` : le titre d'un champ avec son icône, choisie d'après le mot (`iconeChamp.ts`). Tout nouveau champ passe par lui (ou par `form.tsx`, qui le fait déjà). |
 | `MonthlyReport.tsx` | Rapport mensuel d'un créateur (écran et PDF). |
 | `WeeklyRoutines.tsx` | Routines « Chaque semaine » de la To-do. |
@@ -221,7 +223,7 @@ pour toute l'équipe dans Paramètres → Apparence → « Couleurs des classeur
 |---|---|
 | `icons/` | `index.ts` : seule source d'icônes, app et site (réexporte `lucide-react` et remplace tout ce qui a un corps par la version pleine) ; `ttp-icons.tsx` : les icônes pleines (dessins Phosphor, MIT) ; `icons.test.ts` : liste des signes qui restent au trait. |
 | `contracts/` | `contracts-home.tsx` (page d'arrivée Contrats), `contract-ui.tsx` (réglages, document), `contract-circuit.tsx` (signer, envoyer, relancer, ajouter le signé : partagé par la liste et les générateurs). |
-| `mobile/` | Affichage iPhone : `ios-shell` (barre d'onglets, barre de titre, groupes), `ios-sheet` (feuilles, cachées avec leur page quand elle passe en arrière-plan), `more-screen` (écran « Plus »), `swipe-row`, `pull-to-refresh`, `offline-banner` (« Hors connexion » et mention « À jour à … » de la copie de l'appareil), `kept-page` (page d'un onglet du bas gardée ouverte et cachée : rafraîchissements, vidéos, animations et « + » de la barre de titre en pause tant qu'elle est cachée). |
+| `mobile/` | Affichage iPhone : `ios-shell` (barre d'onglets, barre de titre, groupes), `ios-sheet` (feuilles, cachées avec leur page quand elle passe en arrière-plan), `more-screen` (page Menu), `favoris-feuille` (choisir et ranger les favoris), `swipe-row`, `pull-to-refresh`, `offline-banner` (« Hors connexion » et mention « À jour à … » de la copie de l'appareil), `kept-page` (page d'un onglet du bas gardée ouverte et cachée : rafraîchissements, vidéos, animations et « + » de la barre de titre en pause tant qu'elle est cachée). |
 | `ui/` | Briques d'interface (voir ci-dessous). |
 
 ### `src/components/ui/` par famille

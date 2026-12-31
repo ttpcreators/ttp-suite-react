@@ -1,3 +1,5 @@
+import { Lettres } from "@/components/ui/lettres";
+import { teinteDuNom } from "@/lib/teintes";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useEffect, useMemo, useState } from "react";
 import { Check, Plus, Search, UserPlus, X } from "@/components/icons";
@@ -163,7 +165,7 @@ export function FindContactsDialog({ initialCompany = "", knownEmails, knownPeop
     return (
       <div key={p.id} className="flex items-center gap-3 rounded-[20px] bg-surface p-3.5 shadow-sm shadow-black/[0.03]">
         <span className="relative shrink-0">
-          <span className="grid h-11 w-11 place-items-center rounded-full bg-field text-[13px] font-semibold text-muted-foreground">{initials(p.name)}</span>
+          <span className={`initiales-vives t-${teinteDuNom(p.name)} grid h-11 w-11 place-items-center rounded-full text-[13px]`}><Lettres>{initials(p.name)}</Lettres></span>
           <MailAvatar name={p.company} brand={p.company} brandDomain={p.domain || null} size="sm" className="absolute -bottom-1 -right-1 h-5 w-5 text-[9px] ring-2 ring-surface" fallback={null} fallbackClassName="hidden" />
         </span>
         <div className="min-w-0 flex-1">

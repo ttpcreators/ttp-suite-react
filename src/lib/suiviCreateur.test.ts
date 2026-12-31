@@ -145,7 +145,7 @@ describe("ouOnEnEst : le résumé en haut de la fiche", () => {
   });
   it("fin de contrat : dite quand elle est à 60 jours ou moins, en rouge une fois passée", () => {
     const contrat = (finContrat: string | null) => ligne(ouOnEnEst({ today: TODAY, finContrat }), "contrat");
-    expect(contrat("2027-01-15")).toEqual({ cle: "contrat", libelle: "Contrat", texte: "Se termine le 15 janv. 2027", delai: "dans 23 j" });
+    expect(contrat("2027-01-15")).toEqual({ cle: "contrat", libelle: "Contrat", texte: "Se termine le 15 janv.", delai: "dans 23 j" });
     expect(contrat("2026-12-23")).toEqual({ cle: "contrat", libelle: "Contrat", texte: "Se termine aujourd'hui" });
     expect(contrat("2026-12-01")).toEqual({ cle: "contrat", libelle: "Contrat", texte: "Terminé le 1 déc.", delai: "depuis 22 j", retard: true });
     expect(contrat("2027-02-21")).toEqual({ cle: "contrat", libelle: "Contrat", texte: "Se termine le 21 févr. 2027", delai: "dans 60 j" });
@@ -180,7 +180,7 @@ describe("ouOnEnEst : le résumé en haut de la fiche", () => {
   });
   it("prochain point : à venir, aujourd'hui, ou prévu et pas encore noté (en rouge)", () => {
     const point = (prochainPoint: string) => ligne(ouOnEnEst({ today: TODAY, journal: [note("2026-12-01", { prochainPoint })] }), "point");
-    expect(point("2027-01-05")).toEqual({ cle: "point", libelle: "Prochain point", texte: "5 janv. 2027", delai: "dans 13 j" });
+    expect(point("2027-01-05")).toEqual({ cle: "point", libelle: "Prochain point", texte: "5 janv.", delai: "dans 13 j" });
     expect(point("2026-12-24")).toEqual({ cle: "point", libelle: "Prochain point", texte: "24 déc.", delai: "demain" });
     expect(point("2026-12-23")).toEqual({ cle: "point", libelle: "Prochain point", texte: "Aujourd'hui" });
     expect(point("2026-12-20")).toEqual({ cle: "point", libelle: "Prochain point", texte: "Prévu le 20 déc., pas encore noté", delai: "3 j de retard", retard: true });
@@ -198,7 +198,7 @@ describe("ouOnEnEst : le résumé en haut de la fiche", () => {
     // Un point prévu aujourd'hui aussi : il n'est pas en retard.
     expect(ligne(ouOnEnEst({ today: TODAY, journal: [note("2026-12-01", { prochainPoint: "2026-12-23" })], inactif: true }), "point")).toEqual({ cle: "point", libelle: "Prochain point", texte: "Aujourd'hui" });
     // Un point à venir reste dit, sorti du roster ou non.
-    expect(ligne(ouOnEnEst({ today: TODAY, journal: [note("2026-12-01", { prochainPoint: "2027-01-05" })], inactif: true }), "point")).toEqual({ cle: "point", libelle: "Prochain point", texte: "5 janv. 2027", delai: "dans 13 j" });
+    expect(ligne(ouOnEnEst({ today: TODAY, journal: [note("2026-12-01", { prochainPoint: "2027-01-05" })], inactif: true }), "point")).toEqual({ cle: "point", libelle: "Prochain point", texte: "5 janv.", delai: "dans 13 j" });
   });
   it("tâches ouvertes : le nombre, les trois premières, les autres comptées", () => {
     const taches = ["Relire le reel", "Envoyer le contrat", "Mettre à jour le media kit", "Caler le tournage"].map((text) => ({ text, done: false }));

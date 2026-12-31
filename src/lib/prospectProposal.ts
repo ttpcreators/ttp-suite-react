@@ -10,6 +10,7 @@
  */
 import { formatEuro, parseAmount } from "./money";
 import { sameBrand } from "./brandRecord";
+import { normBrand } from "./mailCollab";
 import { priceRange } from "./pricingForm";
 import { stageEnregistre } from "./collabTabs";
 
@@ -119,10 +120,20 @@ export function collabFromProspect(
  */
 export function inDealWith(
   brand: string | null | undefined,
-  collabs: readonly { brand: string | null; step?: number | null; status?: string | null }[],
+  collabs: readonly CollabLite[],
   prospects: readonly ProspectLite[],
 ): boolean {
-  if (!(brand ?? "").trim()) return false;
-  return collabs.some((c) => c.status === "active" && Number(c.step ?? 0) < 11 && sameBrand(c.brand, brand))
-    || prospects.some((p) => sameBrand(p.brand, brand) && !p.collab_id && pisteOuverte(p.stage));
+  return marquesEnAffaire(collabs, prospects)(brand);
+}
+
+type CollabLite = { brand: string | null; step?: number | null; status?: string | null };
+/** La même question posée pour beaucoup de contacts : la liste des marques en affaire n'est préparée qu'une fois. */
+export function marquesEnAffaire(collabs: readonly CollabLite[], prospects: readonly ProspectLite[]): (brand: string | null | undefined) => boolean {
+  const cle = (b: string | null | undefined) => normBrand(b).replace(/ /g, "");
+  const marques = new Set([
+    ...collabs.filter((c) => c.status === "active" && Number(c.step ?? 0) < 11).map((c) => cle(c.brand)),
+    ...prospects.filter((p) => !p.collab_id && pisteOuverte(p.stage)).map((p) => cle(p.brand)),
+  ]);
+  marques.delete("");
+  return (brand) => marques.size > 0 && marques.has(cle(brand));
 }

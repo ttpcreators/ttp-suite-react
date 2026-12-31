@@ -105,7 +105,7 @@ export function RangeePublications({ className }: { className?: string }) {
   if (!liste.length) return null;
   return (
     <section aria-label="Publications qui marchent" className={className}>
-      <div className="-mx-4 -mb-6 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="-mx-4 -mb-6 -mt-1.5 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-7 pt-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {liste.map((p) => (
           <Carte key={p.cle} p={p} seule={liste.length === 1} />
         ))}

@@ -1,3 +1,5 @@
+import { IconeLigne } from "@/components/ui/icone-ligne";
+import { glisser } from "@/lib/glisser";
 import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { AlfredMark } from "@/components/ui/alfred-mark";
 import { reglerAssistant } from "@/components/parler-alfred";
@@ -5,7 +7,9 @@ import { useAssistant } from "@/lib/useAssistant";
 import { CleMuse } from "@/components/cle-muse";
 import { MCP_URL } from "@/lib/cleAgentDb";
 import { longueurTitre } from "@/components/ui/page-header";
-import { estAppNative } from "@/lib/appNative";
+import { estAppNative, estMiseEnPageIphone } from "@/lib/appNative";
+import { RetourFiche } from "@/components/mobile/retour-fiche";
+import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
 import { roleDemo } from "@/lib/demo/role";
 import { askConfirm } from "@/components/ui/action-menu";
 import { fmtDay, fmtDayTime } from "@/lib/dates";
@@ -51,7 +55,7 @@ import { TONE_SOLID } from "@/lib/statusTone";
 import { readSticky, useStickyState } from "@/lib/useStickyState";
 import { FolderTabs } from "@/components/ui/folder-tabs";
 import { useNavSub } from "@/lib/navSub";
-import { bestHit, entriesOfTab, entryAnchor, groupHits, pagesVisibility, searchSettings, sectionAnchor, settingsTabs, settingsTarget, settingsTargetFor, type SettingsEntry } from "@/lib/settingsSearch";
+import { bestHit, entriesOfTab, entryAnchor, entryForTarget, groupHits, pagesVisibility, searchSettings, sectionAnchor, settingsTabs, settingsTarget, settingsTargetFor, type SettingsEntry } from "@/lib/settingsSearch";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
 import fondVerre from "@/assets/verre/fond-flou.webp";
 import fondVerreNet from "@/assets/verre/fond.webp";
@@ -682,7 +686,7 @@ function TeamNameField() {
  * de jetons live : les couleurs figées vivent toutes ici, dans cette seule table.
  */
 const PREVIEW_COLORS = {
-  studio: { bg: "#f4f5f7", side: "#ffffff", card: "#ffffff", line: "#ecedf0", strong: "#0b0b0d", accent: "#2563eb" },
+  studio: { bg: "#f4f5f7", side: "#ffffff", card: "#ffffff", line: "#ecedf0", strong: "#0b0b0d", accent: "#0060ff" },
   noir: { bg: "#0e0e10", side: "#18181b", card: "#18181b", line: "#2a2a2e", strong: "#f5f5f7", accent: "#3b82f6" },
   // Verre : la photo du thème en petit, deux vitres fumées par-dessus, la page active en blanc.
   verre: {
@@ -703,7 +707,7 @@ function MiniWindow({ kind, photo }: { kind: keyof typeof PREVIEW_COLORS; photo?
   return (
     <div className="absolute inset-0 flex gap-[6%] p-[7px]" style={{ background: photo ? `#1d2123 url("${photo}") center / cover` : c.bg }}>
       <div className="flex w-[28%] flex-col gap-[4px] rounded-[5px] p-[5px]" style={{ background: c.side }}>
-        <span className="block h-[4px] w-[70%] rounded-full" style={{ background: kind === "verre" ? c.accent : (choisie ?? c.accent) }} />
+        <span className="block h-[4px] w-[70%] rounded-full" style={{ background: kind === "verre" ? c.accent : (choisie ?? (kind === "studio" && estAppNative() ? "#53161d" : c.accent)) }} />
         {line("85%")}
         {line("60%")}
         {line("75%")}
@@ -892,12 +896,12 @@ function PagesCard() {
         {families.map((f) => (
           <div key={f.id}>
             <div className="mb-2 text-[12px] font-medium text-muted-foreground">{f.label}</div>
-            <div className="grid grid-cols-1 gap-2 @lg:grid-cols-2 @2xl:grid-cols-3">
+            <div className="pile-groupee grid grid-cols-1 gap-2 iphone:rounded-none @lg:grid-cols-2 @2xl:grid-cols-3">
               {f.items.map((i) => {
                 const shown = !parked.includes(i.id);
                 return (
-                  <div key={i.id} className="flex h-10 min-w-0 items-center gap-2 rounded-[16px] bg-panel px-3">
-                    <span className={cn("min-w-0 flex-1 truncate text-[13px]", shown ? "text-foreground" : "text-muted-foreground")}>{i.label}</span>
+                  <div key={i.id} className="flex h-10 min-w-0 items-center gap-2 rounded-[16px] bg-panel px-3 iphone:h-12 iphone:px-0">
+                    <span className={cn("min-w-0 flex-1 truncate text-[13px] iphone:text-[15px]", shown ? "text-foreground" : "text-muted-foreground")}>{i.label}</span>
                     <Toggle checked={shown} onChange={() => void toggle(i.id)} label={shown ? `Ranger ${i.label}` : `Remettre ${i.label} dans le menu`} />
                   </div>
                 );
@@ -1451,6 +1455,10 @@ export function Parametres() {
   });
   const [query, setQuery] = useState("");
   const [pendingAnchor, setPendingAnchor] = useState<string | null>(null);
+  // App iPhone : comme dans Réglages, une liste, puis chaque réglage dans sa page.
+  const natif = estMiseEnPageIphone();
+  const [ouverte, setOuverte] = useState<string | null>(null);
+  const haut = useRef<HTMLDivElement>(null);
   // Entrées réservées aux fondateurs (Connexions Claude) : cachées aux autres comptes.
   const founderEtat = useIsFounder();
   const founder = founderEtat === true;
@@ -1462,9 +1470,12 @@ export function Parametres() {
   const openEntry = (id: string, sectionTitle?: string | null) => {
     const t = settingsTarget(entries, id, sectionTitle);
     if (!t) return;
-    setTab(t.tab);
-    setPendingAnchor(t.anchor);
-    setQuery("");
+    glisser(natif ? "avant" : null, () => {
+      setTab(t.tab);
+      setOuverte(id);
+      setPendingAnchor(natif && !sectionTitle ? null : t.anchor);
+      setQuery("");
+    });
   };
 
   // Cible venue d'ailleurs : sous-page de nav (select("parametres", "signature")) ou ancre #reglage-….
@@ -1474,8 +1485,11 @@ export function Parametres() {
     const t = settingsTargetFor(entries, target);
     if (!t) return;
     setTab(t.tab);
+    setOuverte(entryForTarget(entries, target)?.id ?? null);
     setPendingAnchor(t.anchor);
   }, [navSub, setTab, entries]);
+  const entreeOuverte = natif && !query.trim() ? entries.find((e) => e.id === ouverte) : undefined;
+  useEdgeSwipeBack(haut, entreeOuverte ? () => setOuverte(null) : null, natif);
 
   // Carte ou bloc visé (résultat de recherche, ancre) : défile jusqu'à lui une fois l'onglet rendu.
   useEffect(() => {
@@ -1744,7 +1758,8 @@ export function Parametres() {
   };
 
   return (
-    <div className="@container/reglages">
+    <div ref={haut} className="@container/reglages">
+      <RetourFiche label="Paramètres" ouvert={!!entreeOuverte} onClick={() => setOuverte(null)} />
       <div className="page-head mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <h1 style={longueurTitre("Paramètres")} className="page-title text-[34px] font-normal leading-[1.05] tracking-title text-foreground md:text-title">Paramètres</h1>
         <div className="relative w-full @2xl/reglages:w-72">
@@ -1802,7 +1817,34 @@ export function Parametres() {
       )}
 
       {/* Un onglet « dossier » par groupe (comme Agents) : ses entrées les unes sous les autres. */}
-      <FolderTabs label="Rubriques des réglages" items={TABS} value={tab} onValueChange={setTab}>
+      {natif ? (
+        entreeOuverte ? (
+          <section id={entryAnchor(entreeOuverte.id)} aria-label={entreeOuverte.label}>
+            <h2 style={longueurTitre(entreeOuverte.label)} className="page-title text-[28px] leading-tight text-foreground">{entreeOuverte.label}</h2>
+            <p className="mt-2 text-[13px] leading-snug text-muted-foreground">{entreeOuverte.hint}</p>
+            <div className="@container mt-5 flex flex-col gap-4">{paneFor(entreeOuverte.id)}</div>
+          </section>
+        ) : !query.trim() && (
+          /* Des groupes séparés par du vide, sans titre : on lit les lignes, comme dans WhatsApp (Marc, 31 déc. 2026). */
+          <div className="flex flex-col gap-7">
+            {groupHits(searchSettings(entries, "")).map((g) => (
+              <section key={g.group} aria-label={g.group}>
+                <div className="lignes iphone:[--retrait:60px]">
+                  {g.hits.map(({ entry }) => (
+                    <div key={entry.id}>
+                    <button type="button" data-haptic="nav" onClick={() => openEntry(entry.id)} className="flex min-h-[52px]! w-full items-center gap-3.5 pl-4 pr-3.5 text-left transition-colors active:bg-muted">
+                      <IconeLigne icon={entry.icon} />
+                      <span className="min-w-0 flex-1 truncate text-[16px] text-foreground">{entry.label}</span>
+                      <ChevronRight aria-hidden className="h-[18px] w-[18px] shrink-0 text-faint" strokeWidth={2} />
+                    </button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        )
+      ) : <FolderTabs label="Rubriques des réglages" items={TABS} value={tab} onValueChange={setTab}>
         <div className="@container mx-auto flex w-full max-w-3xl flex-col gap-10 py-1">
           {entriesOfTab(entries, tab).map((entry) => (
             <section key={entry.id} id={entryAnchor(entry.id)} aria-label={entry.label} className="scroll-mt-6">
@@ -1817,7 +1859,7 @@ export function Parametres() {
             </section>
           ))}
         </div>
-      </FolderTabs>
+      </FolderTabs>}
     </div>
   );
 }

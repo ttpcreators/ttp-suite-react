@@ -15,6 +15,9 @@ import { cachetAmount } from "@/lib/collabLinks";
 import { useLiveKey } from "@/lib/useLive";
 import { useIsFounder } from "@/lib/useFounder";
 import { toast } from "@/components/ui/toast";
+import { CarteTotal } from "@/components/ui/carte-total";
+import { GroupeChiffres, LigneChiffre } from "@/components/ui/lignes-chiffres";
+import { useIsPhone } from "@/lib/iosUi";
 import { HelpTip } from "@/components/ui/help-tip";
 import { TitreChamp } from "@/components/ui/titre-champ";
 import { commission, lireTaux, relaisDuMois, tauxCommission } from "@/lib/tableauGianni";
@@ -35,6 +38,7 @@ function Tuile({ label, valeur, sous }: { label: string; valeur: string; sous?: 
 
 export function TableauGianni({ acquisition }: { acquisition: Semaine["gianni"] }) {
   const live = useLiveKey();
+  const telephone = useIsPhone();
   const fondateur = useIsFounder() === true;
   const { data: app } = useAppState<AppState>();
   const [collabs, setCollabs] = useState<CollabSigne[] | null>(null);
@@ -85,6 +89,37 @@ export function TableauGianni({ acquisition }: { acquisition: Semaine["gianni"] 
       toast("Taux enregistré ✓");
     } else if (r === "erreur") toast("Taux non enregistré, réessaie.");
   }
+
+  if (telephone)
+    return (
+      <>
+        <CarteTotal
+          label={`Signé grâce à lui en ${moisLabel}`}
+          valeur={collabs ? formatEuro(ht) : "…"}
+          note={collabs ? pluriel(deals, "deal") : undefined}
+          blocs={[
+            { label: "Contactées", valeur: String(acquisition.contactsTouches) },
+            { label: "Réponses", valeur: acquisition.tauxReponse != null ? `${acquisition.tauxReponse} %` : "—" },
+            { label: "Passées à Marc", valeur: String(passees) },
+          ]}
+        />
+        {fondateur && (
+          <GroupeChiffres titre="Sa commission" aide={<p>Le taux noté ici, sur ce montant HT. Sans taux noté, rien n'est calculé.</p>}>
+            <LigneChiffre titre="Ce mois-ci" valeur={taux == null ? <span className="text-muted-foreground">Taux à noter</span> : com != null && collabs ? formatEuro(com) : "…"} />
+            {saisie !== null ? (
+              <div className="flex min-h-[52px] items-center gap-2 px-4 py-2 text-[16px]">
+                <span className="min-w-0 flex-1">Taux</span>
+                <input autoFocus value={saisie} onChange={(e) => setSaisie(e.target.value)} inputMode="decimal" aria-label="Taux de commission de Gianni, en %" className="h-10 w-20 rounded-[12px] border border-border bg-field px-3 text-right text-[16px] tabular-nums text-foreground" />
+                <span className="text-muted-foreground">%</span>
+                <button type="button" onClick={() => void enregistrer()} className="h-10 pl-1 font-medium text-primary">OK</button>
+              </div>
+            ) : (
+              <LigneChiffre titre="Taux" valeur={taux == null ? <span className="text-primary">Noter</span> : `${String(taux).replace(".", ",")} %`} onClick={() => setSaisie(taux == null ? "" : String(taux).replace(".", ","))} />
+            )}
+          </GroupeChiffres>
+        )}
+      </>
+    );
 
   return (
     <section className="rounded-[24px] bg-surface p-5">

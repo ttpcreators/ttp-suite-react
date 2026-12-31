@@ -49,6 +49,8 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
 	<key>NSCalendarsUsageDescription</key>
 	<string>Pour ajouter un rendez-vous de TTP Suite à ton agenda. L'app ne lit pas tes autres rendez-vous.</string>
 	<key>NSCameraUsageDescription</key>

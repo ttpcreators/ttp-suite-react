@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { motion, useDragControls, useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { AlertTriangle, Check, CircleCheck, X, type LucideIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
+import { useFeuille } from "@/lib/feuille";
 import { usePageActive } from "@/lib/useLive";
+import { TitreFeuille } from "@/components/ui/titre-feuille";
 
 /*
  * La carte des menus et des confirmations (modèle donné par Marc, 29 déc. 2026) : une carte blanche
@@ -46,10 +48,11 @@ export function CarteAction({ onClose, label, children, vue = "" }: {
   vue?: string;
 }) {
   const reduce = useReducedMotion();
-  const drag = useDragControls();
   // Carte d'une page gardée ouverte mais cachée (iPhone, onglet du bas quitté) : cachée avec elle.
   const shown = usePageActive();
   const racine = useRef<HTMLDivElement>(null);
+  const panneau = useRef<HTMLDivElement>(null);
+  const fond = useRef<HTMLDivElement>(null);
   const contenu = useRef<HTMLDivElement>(null);
   const [hauteur, setHauteur] = useState<number | "auto">("auto");
 
@@ -92,24 +95,8 @@ export function CarteAction({ onClose, label, children, vue = "" }: {
     };
   }, []);
 
-  // La carte est retirée dès qu'on choisit, pour que l'action parte dans le geste (iOS bloque sinon
-  // l'ouverture d'un onglet). C'est son image qui redescend.
-  useLayoutEffect(() => {
-    const n = racine.current;
-    const debut = performance.now();
-    return () => {
-      if (!n || reduce || n.hidden || performance.now() - debut < 80) return;
-      const image = n.cloneNode(true) as HTMLElement;
-      image.setAttribute("aria-hidden", "true");
-      image.removeAttribute("role");
-      image.style.pointerEvents = "none";
-      document.body.appendChild(image);
-      const fin = image.querySelector<HTMLElement>("[data-carte]")?.animate([{}, { transform: "translateY(calc(100% + 2rem))" }], { duration: 220, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" });
-      image.querySelector<HTMLElement>("[data-fond]")?.animate([{}, { opacity: 0 }], { duration: 220, fill: "forwards" });
-      if (fin) fin.onfinish = fin.oncancel = () => image.remove();
-      else image.remove();
-    };
-  }, [reduce]);
+  // Entrée, geste du doigt, et sortie : la carte est retirée dès qu'on choisit, c'est son image qui redescend.
+  useFeuille({ racine, panneau, fond, onClose, immobile: !!reduce, bas: "calc(100% + 2rem)" });
 
   return createPortal(
     <div
@@ -121,30 +108,21 @@ export function CarteAction({ onClose, label, children, vue = "" }: {
       aria-label={label}
       onClick={(e) => e.stopPropagation()}
     >
-      <motion.div data-fond className="absolute inset-0 bg-black/40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduce ? 0 : 0.2 }} onClick={onClose} />
+      <div ref={fond} data-fond className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div ref={panneau} data-panneau className="relative w-full max-w-[361px]">
       <motion.div
-        data-carte
-        className="relative w-full max-w-[361px] overflow-hidden rounded-[36px] bg-surface text-foreground"
-        initial={reduce ? false : { y: "110%", height: "auto" }}
-        animate={{ y: 0, height: hauteur }}
+        className="relative w-full overflow-hidden rounded-[36px] bg-surface text-foreground"
+        initial={false}
+        animate={{ height: hauteur }}
         transition={reduce ? { duration: 0 } : RESSORT}
-        drag="y"
-        dragControls={drag}
-        dragListener={false}
-        dragConstraints={{ top: 0, bottom: 0 }}
-        dragElastic={{ top: 0, bottom: 0.9 }}
-        onDragEnd={(_, info) => {
-          if (info.offset.y > 90 || info.velocity.y > 600) onClose();
-        }}
       >
         <div ref={contenu} tabIndex={-1} className="p-6 outline-none">
-          {/* Le haut de la carte se tire vers le bas pour fermer. */}
-          <div aria-hidden className="absolute inset-x-0 top-0 h-6 touch-none" onPointerDown={(e) => drag.start(e)} />
           <motion.div key={vue} initial={vue && !reduce ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
             {children}
           </motion.div>
         </div>
       </motion.div>
+      </div>
     </div>,
     document.body,
   );
@@ -165,8 +143,8 @@ export function ListeActions({ title, message, actions, onClose }: { title: stri
   const serre = actions.length > 5;
   return (
     <>
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="min-w-0 text-pretty text-[18px] font-medium leading-snug">{title}</h2>
+      <div className="flex items-start justify-between gap-3">
+        <TitreFeuille>{title}</TitreFeuille>
         <Croix onClick={onClose} />
       </div>
       {message && <p className="mt-1.5 text-[15px] leading-snug text-muted-foreground">{message}</p>}
@@ -221,7 +199,7 @@ export function Confirmation({ title, message, confirmLabel, cancelLabel, danger
         </span>
         <Croix onClick={onClose ?? onCancel} />
       </div>
-      <h2 className="mt-4 text-pretty text-[20px] font-medium leading-snug">{title}</h2>
+      <TitreFeuille className="mt-4 md:text-[20px]">{title}</TitreFeuille>
       <p className="mt-2 text-pretty text-[17px] leading-snug text-muted-foreground">{message}</p>
       {/* Deux boutons côte à côte ; un libellé trop long passe au-dessus d'« Annuler ». */}
       <div className="mt-6 flex flex-wrap-reverse gap-3">

@@ -449,4 +449,12 @@ export const EN_CREATORPAGES: Record<string, string> = {
   "Connecter mon {name}": "Connect my {name}",
   "Le créateur le fait depuis son espace": "The creator does this from their space",
   "À publier chaque mois": "To post each month",
+  "Mes publications": "My posts",
+  "Un de moins : {quoi}": "One less: {quoi}",
+  "Un de plus : {quoi}": "One more: {quoi}",
+  "Objectif atteint": "Goal reached",
+  "Post du {date}": "Post from {date}",
+  "Comme d'habitude": "As usual",
+  "Mieux que d'habitude": "Better than usual",
+  "{n} fois plus que d'habitude": "{n} times more than usual",
 };

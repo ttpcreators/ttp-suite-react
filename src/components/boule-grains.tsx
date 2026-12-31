@@ -10,8 +10,8 @@ import { cn } from "@/lib/utils";
  */
 
 const GRAINS = 26000;
-/** Vingt-quatre images par seconde suffisent à un mouvement aussi lent, et ménagent la batterie. */
-const PAS = 1000 / 24;
+/** Soixante images par seconde : à vingt-quatre, elle saccadait sur l'iPhone (Marc, 31 déc. 2026). Un écran à 120 en saute une sur deux. */
+const PAS = 12;
 
 const SOMMET = `
 attribute vec4 a;

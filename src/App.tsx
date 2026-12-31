@@ -1,17 +1,18 @@
 import { emojiDuJour } from "@/lib/salut";
-import { useAssistant } from "@/lib/useAssistant";
-import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback, type ComponentType, type MouseEvent as ReactMouseEvent } from "react";
+import { lazy, memo, startTransition, Suspense, useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback, type ComponentType, type MouseEvent as ReactMouseEvent } from "react";
 import { oublierEnvoi } from "@/lib/envoiInterrompu";
 import { estAppNative, estMiseEnPageIphone } from "@/lib/appNative";
-import { ParlerAlfredHost, parlerAlfred } from "@/components/parler-alfred";
+import { ParlerAlfredHost } from "@/components/parler-alfred";
 import { lazyImport, preparerPage } from "@/lib/appUpdate";
-import { PageActiveContext } from "@/lib/useLive";
+import { glisser, oublierPages } from "@/lib/glisser";
+import { PageActive } from "@/lib/useLive";
 import { SIGNATURE_KEY, setCurrentSignature, validSig } from "@/lib/agencySignature";
 import { Loader } from "@/components/ui/loader";
-import { Bot, FileSignature, Moon, Sun, X, Columns2, SquareArrowRight, Plus, LogOut, Star, StarOff, Trash2, Eye } from "@/components/icons";
+import { FileSignature, Moon, Sun, X, Columns2, SquareArrowRight, Plus, LogOut, Star, StarOff, Trash2, Eye } from "@/components/icons";
 import { cn, titleCase } from "@/lib/utils";
 import { restoreTabs, navigateTab, addTab, closeTab as closeTabState } from "@/lib/tabs";
-import { prechargerPages } from "@/lib/prechargePages";
+import { preparerOnglets, prechargerPages } from "@/lib/prechargePages";
+import { enDefilement, marquerRappel, suivreDefilement } from "@/lib/defilement";
 import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { TtpBrief, TtpCollabs, TtpContacts, TtpHome, TtpMail, TtpMore, TtpPerson, TtpPlanning, TtpSearch, TtpTodo } from "@/components/icons/ttp-icons";
@@ -47,7 +48,7 @@ import { retourDuLien } from "@/lib/passwordRecovery";
 import { couperMesConnexionsClaude } from "@/lib/mesConnexionsClaudeDb";
 import { DoubleAuthCodeScreen } from "@/components/double-auth";
 import { codeAttendu } from "@/lib/doubleAuth";
-import { FAVORIS_BASE, FAVORIS_ID, MAX_PINS, NAV, findItem, findPinnable, viewTitle, withFavorites, type NavFamily, type NavItem, type ViewId } from "@/lib/nav";
+import { FAVORIS_BASE, FAVORIS_ID, MAX_PINS, NAV, findItem, findPinnable, mergeOrder, orderByIds, viewTitle, withFavorites, type NavFamily, type NavItem, type ViewId } from "@/lib/nav";
 import { NavSubContext, NavSubSetContext } from "@/lib/navSub";
 import { choisirASigner } from "@/lib/docASigner";
 import { setTeamSession } from "@/lib/team";
@@ -65,7 +66,8 @@ import { NavActionSlotContext } from "@/lib/navAction";
 import { useActionPage } from "@/lib/actionPage";
 import { poserRaccourcis } from "@/lib/raccourcis";
 import { IosBackButton, IosBarIcon, IosNavBar, IosTabBar, type IosTab } from "@/components/mobile/ios-shell";
-import { MoreScreen } from "@/components/mobile/more-screen";
+import { FavorisFeuille } from "@/components/mobile/favoris-feuille";
+import { MoreScreen, type MoreItem } from "@/components/mobile/more-screen";
 import { PullToRefresh } from "@/components/mobile/pull-to-refresh";
 import { OfflineBanner } from "@/components/mobile/offline-banner";
 import { langueAppareil, translate } from "@/lib/i18n";
@@ -100,49 +102,49 @@ const BOOT_APP = typeof document !== "undefined" && document.documentElement.cla
 // L'accueil se télécharge pendant la vérification de la session et du profil, au lieu d'après
 // (gain d'un aller-retour au lancement, 22/12/2026).
 if (BOOT_APP) void preparerPage("Aujourdhui").catch(() => {});
-const Stats = lazy(lazyImport(() => import("@/views/Stats").then((m) => ({ default: m.Stats }))));
+const Stats = lazy(lazyImport(() => import("@/views/Stats").then((m) => ({ default: m.Stats })), "Stats"));
 const Facturation = lazy(lazyImport(() => import("@/views/Facturation").then((m) => ({ default: m.Facturation })), "Facturation"));
-const Devis = lazy(lazyImport(() => import("@/views/Facturation").then((m) => ({ default: m.Devis }))));
-const Briefs = lazy(lazyImport(() => import("@/views/Briefs").then((m) => ({ default: m.Briefs }))));
+const Devis = lazy(lazyImport(() => import("@/views/Facturation").then((m) => ({ default: m.Devis })), "Devis"));
+const Briefs = lazy(lazyImport(() => import("@/views/Briefs").then((m) => ({ default: m.Briefs })), "Briefs"));
 const Collabs = lazy(lazyImport(() => import("@/views/Collabs").then((m) => ({ default: m.Collabs })), "Collabs"));
-const AgentView = lazy(lazyImport(() => import("@/views/Agent").then((m) => ({ default: m.AgentView }))));
-const WhatsappView = lazy(lazyImport(() => import("@/views/Whatsapp").then((m) => ({ default: m.WhatsappView }))));
-const Gifting = lazy(lazyImport(() => import("@/views/Gifting").then((m) => ({ default: m.Gifting }))));
-const Idees = lazy(lazyImport(() => import("@/views/Idees").then((m) => ({ default: m.Idees }))));
+const AgentView = lazy(lazyImport(() => import("@/views/Agent").then((m) => ({ default: m.AgentView })), "AgentView"));
+const WhatsappView = lazy(lazyImport(() => import("@/views/Whatsapp").then((m) => ({ default: m.WhatsappView })), "WhatsappView"));
+const Gifting = lazy(lazyImport(() => import("@/views/Gifting").then((m) => ({ default: m.Gifting })), "Gifting"));
+const Idees = lazy(lazyImport(() => import("@/views/Idees").then((m) => ({ default: m.Idees })), "Idees"));
 const Todo = lazy(lazyImport(() => import("@/views/Todo").then((m) => ({ default: m.Todo })), "Todo"));
 const Planning = lazy(lazyImport(() => import("@/views/Planning").then((m) => ({ default: m.Planning })), "Planning"));
-const Documents = lazy(lazyImport(() => import("@/views/Documents").then((m) => ({ default: m.Documents }))));
+const Documents = lazy(lazyImport(() => import("@/views/Documents").then((m) => ({ default: m.Documents })), "Documents"));
 const Contacts = lazy(lazyImport(() => import("@/views/Contacts").then((m) => ({ default: m.Contacts })), "Contacts"));
 const Mails = lazy(lazyImport(() => import("@/views/Mails").then((m) => ({ default: m.Mails })), "Mails"));
-const Contrats = lazy(lazyImport(() => import("@/views/Contrats").then((m) => ({ default: m.Contrats }))));
-const Prospection = lazy(lazyImport(() => import("@/views/Prospection").then((m) => ({ default: m.Prospection }))));
-const PagesVente = lazy(lazyImport(() => import("@/views/PagesVente").then((m) => ({ default: m.PagesVente }))));
-const Vivier = lazy(lazyImport(() => import("@/views/Vivier").then((m) => ({ default: m.Vivier }))));
-const Sourcing = lazy(lazyImport(() => import("@/views/Sourcing").then((m) => ({ default: m.Sourcing }))));
-const BaseCreateurs = lazy(lazyImport(() => import("@/views/BaseCreateurs").then((m) => ({ default: m.BaseCreateurs }))));
+const Contrats = lazy(lazyImport(() => import("@/views/Contrats").then((m) => ({ default: m.Contrats })), "Contrats"));
+const Prospection = lazy(lazyImport(() => import("@/views/Prospection").then((m) => ({ default: m.Prospection })), "Prospection"));
+const PagesVente = lazy(lazyImport(() => import("@/views/PagesVente").then((m) => ({ default: m.PagesVente })), "PagesVente"));
+const Vivier = lazy(lazyImport(() => import("@/views/Vivier").then((m) => ({ default: m.Vivier })), "Vivier"));
+const Sourcing = lazy(lazyImport(() => import("@/views/Sourcing").then((m) => ({ default: m.Sourcing })), "Sourcing"));
+const BaseCreateurs = lazy(lazyImport(() => import("@/views/BaseCreateurs").then((m) => ({ default: m.BaseCreateurs })), "BaseCreateurs"));
 const Messages = lazy(lazyImport(() => import("@/views/Messages").then((m) => ({ default: m.Messages })), "Messages"));
-const Acces = lazy(lazyImport(() => import("@/views/Acces").then((m) => ({ default: m.Acces }))));
-const Objectifs = lazy(lazyImport(() => import("@/views/Objectifs").then((m) => ({ default: m.Objectifs }))));
-const Debrief = lazy(lazyImport(() => import("@/views/Debrief").then((m) => ({ default: m.Debrief }))));
-const Checklist = lazy(lazyImport(() => import("@/views/Checklist").then((m) => ({ default: m.Checklist }))));
-const Mediakit = lazy(lazyImport(() => import("@/views/Mediakit").then((m) => ({ default: m.Mediakit }))));
-const Templates = lazy(lazyImport(() => import("@/views/Templates").then((m) => ({ default: m.Templates }))));
+const Acces = lazy(lazyImport(() => import("@/views/Acces").then((m) => ({ default: m.Acces })), "Acces"));
+const Objectifs = lazy(lazyImport(() => import("@/views/Objectifs").then((m) => ({ default: m.Objectifs })), "Objectifs"));
+const Debrief = lazy(lazyImport(() => import("@/views/Debrief").then((m) => ({ default: m.Debrief })), "Debrief"));
+const Checklist = lazy(lazyImport(() => import("@/views/Checklist").then((m) => ({ default: m.Checklist })), "Checklist"));
+const Mediakit = lazy(lazyImport(() => import("@/views/Mediakit").then((m) => ({ default: m.Mediakit })), "Mediakit"));
+const Templates = lazy(lazyImport(() => import("@/views/Templates").then((m) => ({ default: m.Templates })), "Templates"));
 const CreatorDetail = lazy(lazyImport(() => import("@/views/CreatorDetail").then((m) => ({ default: m.CreatorDetail })), "CreatorDetail"));
 const DocumentsRecus = lazy(lazyImport(() => import("@/components/documents-recus")));
 const CreatorSpace = lazy(lazyImport(() => import("@/views/CreatorSpace").then((m) => ({ default: m.CreatorSpace }))));
 const FreelanceSpace = lazy(lazyImport(() => import("@/views/FreelanceSpace").then((m) => ({ default: m.FreelanceSpace }))));
-const Corbeille = lazy(lazyImport(() => import("@/views/Corbeille").then((m) => ({ default: m.Corbeille }))));
-const Activite = lazy(lazyImport(() => import("@/views/Activite").then((m) => ({ default: m.Activite }))));
-const Reversements = lazy(lazyImport(() => import("@/views/Reversements").then((m) => ({ default: m.Reversements }))));
-const Compta = lazy(lazyImport(() => import("@/views/Compta").then((m) => ({ default: m.Compta }))));
-const Relances = lazy(lazyImport(() => import("@/views/Relances").then((m) => ({ default: m.Relances }))));
-const Echeances = lazy(lazyImport(() => import("@/views/Echeances").then((m) => ({ default: m.Echeances }))));
-const Exclusivites = lazy(lazyImport(() => import("@/views/Exclusivites").then((m) => ({ default: m.Exclusivites }))));
-const Parametres = lazy(lazyImport(() => import("@/views/Parametres").then((m) => ({ default: m.Parametres }))));
-const Diagnostique = lazy(lazyImport(() => import("@/views/Diagnostique").then((m) => ({ default: m.Diagnostique }))));
-const EngagementSuivi = lazy(lazyImport(() => import("@/views/EngagementSuivi").then((m) => ({ default: m.EngagementSuivi }))));
-const Engagement = lazy(lazyImport(() => import("@/views/Engagement").then((m) => ({ default: m.Engagement }))));
-const Pricing = lazy(lazyImport(() => import("@/views/Pricing").then((m) => ({ default: m.Pricing }))));
+const Corbeille = lazy(lazyImport(() => import("@/views/Corbeille").then((m) => ({ default: m.Corbeille })), "Corbeille"));
+const Activite = lazy(lazyImport(() => import("@/views/Activite").then((m) => ({ default: m.Activite })), "Activite"));
+const Reversements = lazy(lazyImport(() => import("@/views/Reversements").then((m) => ({ default: m.Reversements })), "Reversements"));
+const Compta = lazy(lazyImport(() => import("@/views/Compta").then((m) => ({ default: m.Compta })), "Compta"));
+const Relances = lazy(lazyImport(() => import("@/views/Relances").then((m) => ({ default: m.Relances })), "Relances"));
+const Echeances = lazy(lazyImport(() => import("@/views/Echeances").then((m) => ({ default: m.Echeances })), "Echeances"));
+const Exclusivites = lazy(lazyImport(() => import("@/views/Exclusivites").then((m) => ({ default: m.Exclusivites })), "Exclusivites"));
+const Parametres = lazy(lazyImport(() => import("@/views/Parametres").then((m) => ({ default: m.Parametres })), "Parametres"));
+const Diagnostique = lazy(lazyImport(() => import("@/views/Diagnostique").then((m) => ({ default: m.Diagnostique })), "Diagnostique"));
+const EngagementSuivi = lazy(lazyImport(() => import("@/views/EngagementSuivi").then((m) => ({ default: m.EngagementSuivi })), "EngagementSuivi"));
+const Engagement = lazy(lazyImport(() => import("@/views/Engagement").then((m) => ({ default: m.Engagement })), "Engagement"));
+const Pricing = lazy(lazyImport(() => import("@/views/Pricing").then((m) => ({ default: m.Pricing })), "Pricing"));
 
 
 // Pages regroupées en onglets (refonte du menu) : l'onglet suit la sous-page de la sidebar.
@@ -271,11 +273,12 @@ const PHONE_TABS: PhoneTab[] = [
   { id: "mails", label: "Messages", icon: TtpMail },
 ];
 /** Le « + » : ce qu'on crée, dans la page qui le range. Le plus courant d'abord, près du pouce. */
-const PHONE_CREER: { id: OpenIntent; label: string; view: ViewId; icon: IosTab["icon"] }[] = [
+/** `surPlace` : seulement sur sa propre page (Marc, 31/12/2026 : le menu était trop long), où c'est la seule façon d'en créer. */
+const PHONE_CREER: { id: OpenIntent; label: string; view: ViewId; icon: IosTab["icon"]; surPlace?: boolean }[] = [
+  { id: "mail:new", label: "Mail", view: "mails", icon: TtpMail, surPlace: true },
+  { id: "collab:new", label: "Collab", view: "collabs", icon: TtpCollabs, surPlace: true },
   { id: "todo:new", label: "Tâche", view: "todo", icon: TtpTodo },
-  { id: "mail:new", label: "Mail", view: "mails", icon: TtpMail },
   { id: "event:new", label: "Rendez-vous", view: "planning", icon: TtpPlanning },
-  { id: "collab:new", label: "Collab", view: "collabs", icon: TtpCollabs },
   { id: "brief:new", label: "Brief", view: "briefs", icon: TtpBrief },
   { id: "contact:new", label: "Contact", view: "contacts", icon: TtpContacts },
   { id: "roster:new", label: "Créateur", view: "roster", icon: TtpPerson },
@@ -672,18 +675,24 @@ export default function App() {
       if (typeof id === "string" && id.startsWith("creator:")) {
         const name = id.slice("creator:".length).trim();
         if (!name) return;
-        setPhoneScreen(null);
-        setDetailCreator(name);
-        setSpace("agency");
+        glisser("avant", () => {
+          setPhoneScreen(null);
+          setDetailCreator(name);
+          setSpace("agency");
+        });
         return;
       }
       if (id && isNavView(id)) {
         // Page devenue onglet d'une autre (Échéances, Exclusivités…) : page hôte, bon onglet.
         const merged = pageMerge(id);
-        navigateCurrentTab((merged?.view ?? id) as ViewId);
-        setSub(merged?.sub ?? null);
-        setDetailCreator(null);
-        setSpace("agency");
+        const page = (merged?.view ?? id) as ViewId;
+        // Un onglet du bas s'affiche d'un coup, les autres pages glissent.
+        glisser(PHONE_TABS.some((x) => x.id === page) ? null : "avant", () => {
+          navigateCurrentTab(page);
+          setSub(merged?.sub ?? null);
+          setDetailCreator(null);
+          setSpace("agency");
+        });
       }
     };
     window.addEventListener("ttp-navigate", onNav);
@@ -1078,8 +1087,10 @@ export default function App() {
   };
   // Stable : les pages gardées ouvertes sur iPhone (PhoneKeptView) ne se redessinent pas pour elle.
   const openDetail = useCallback((name: string) => {
-    setDetailCreator(name);
-    setPhoneScreen(null);
+    glisser("avant", () => {
+      setDetailCreator(name);
+      setPhoneScreen(null);
+    });
   }, []);
   // Navigation depuis la recherche globale : garde la requête pour que la vue
   // cible filtre dessus (contrairement à `select` qui remet à zéro).
@@ -1163,13 +1174,40 @@ export default function App() {
 
   // ── Affichage iPhone (téléphone) ──
   const iosPhone = useIsPhone();
-  const assistant = useAssistant();
+  // App iPhone : les pages des onglets du bas s'ouvrent d'avance, cachées (`KeptPage`).
+  useEffect(() => {
+    if (!agenceOuverte || !iosPhone || !estAppNative()) return;
+    suivreDefilement();
+    return preparerOnglets(
+      PHONE_TABS.map((t) => t.id),
+      (id) => {
+        marquerRappel(); // ce que la page cachée lit arrive entre deux gestes
+        startTransition(() => setPhoneRecent((prev) => (prev.includes(id) ? prev : [...prev, id])));
+      },
+      // Une page entière, c'est lourd : seulement après un vrai calme, pas entre deux glissements.
+      () => enDefilement(undefined, 1800) || document.hidden || !!document.querySelector("[data-copie]"),
+    );
+  }, [agenceOuverte, iosPhone]);
   const scrollRef = useRef<HTMLDivElement>(null);
   // Onglets du bas (refonte du 21 déc. 2026) : Accueil, Collabs, Alfred, Messages, Créateurs.
   // Un membre sans accès aux agents a sa To-do à la place d'Alfred. Le reste de l'app est dans
   // « Menu » (bouton en haut à gauche), qui porte un point quand une autre page a du nouveau.
   const phoneTabs = PHONE_TABS.filter((t) => inNav(t.id));
   const tabIds = phoneTabs.map((t) => t.id);
+  // Page Menu du téléphone : les favoris dans l'ordre choisi (le même que sur l'ordinateur) et les familles, sans les
+  // pages de la barre du bas, déjà sous le doigt.
+  const [favorisOuverts, setFavorisOuverts] = useState(false);
+  const horsBarre = (i: { id: string }) => !tabIds.includes(i.id as ViewId);
+  const favorisTous = orderByIds(navFiltered.find((f) => f.id === FAVORIS_ID)?.items ?? [], favOrder);
+  const favorisTel = favorisTous.filter(horsBarre);
+  const corbeille = { id: "corbeille", label: "Corbeille", icon: Trash2 };
+  const famillesTel = navFiltered.filter((f) => f.id !== FAVORIS_ID).map((f) => ({ id: f.id, label: f.label, items: f.items.filter(horsBarre) as MoreItem[] })).filter((f) => f.items.length > 0);
+  const menuTel = famillesTel.some((f) => f.id === "reglages")
+    ? famillesTel.map((f) => (f.id === "reglages" ? { ...f, items: [...f.items, corbeille] } : f))
+    : [...famillesTel, { id: "reglages", label: "Réglages", items: [corbeille] }];
+  /** Pages qu'on peut encore mettre en favoris, sous-pages comprises (Relances, DM Instagram…). */
+  const favorisPossibles = NAV.flatMap((f) => f.items.flatMap((i) => [i, ...(i.children ?? []).filter((c) => c.pinnable).flatMap((c) => findPinnable(c.id as ViewId) ?? [])]))
+    .filter((i) => inNav(i.id) && horsBarre(i) && !favorisTous.some((x) => x.id === i.id));
   const iosTabs: IosTab[] = phoneTabs.map((t) => ({ id: t.id, label: t.label, icon: t.icon, badge: tabBadge(t.id) }));
   const menuDot = Object.entries(navBadges).some(([id, c]) => c > 0 && !tabIds.includes(pageMerge(id)?.view ?? (id as ViewId)) && inNav(id as ViewId));
   const iosActive = phoneScreen ? "" : tabIds.includes(active) ? active : "";
@@ -1553,6 +1591,7 @@ export default function App() {
               /* Une seule page : mise en page d'origine (l'en-tête défile avec le contenu). */
               <div
                 ref={scrollRef}
+                data-defile
                 onScroll={iosPhone ? (e) => { lastScroll.current = e.currentTarget.scrollTop; } : undefined}
                 className={cn("flex-1 overflow-y-auto md:pb-7", iosPhone ? "pb-[calc(env(safe-area-inset-bottom)+6.5rem)]" : "pb-28")}
               >
@@ -1566,12 +1605,12 @@ export default function App() {
                         : detailCreator ? <IosBackButton label={title} onClick={() => setDetailCreator(null)} />
                         : !tabIds.includes(active) ? <IosBackButton label="Menu" onClick={() => setPhoneScreen("more")} />
                         : ongletPrincipal ? null
-                        : <IosBarIcon icon={TtpMore} label="Menu" dot={menuDot} onClick={() => setPhoneScreen("more")} />
+                        : <IosBarIcon icon={TtpMore} label="Menu" dot={menuDot} onClick={() => glisser("avant", () => setPhoneScreen("more"))} />
                     }
                     titreEnLigne={ongletPrincipal || phoneScreen === "more" || (pageSecondaire && !detailCreator) || (estMiseEnPageIphone() && phoneScreen === "search")}
                     right={
                       phoneScreen === "search" ? (
-                        <button type="button" onClick={() => { setPhoneScreen(null); setQuery(""); }} className="h-11 px-3 text-[17px] text-primary">Annuler</button>
+                        <button type="button" onClick={() => glisser("fondu", () => { setPhoneScreen(null); setQuery(""); })} className="h-11 px-3 text-[17px] text-primary">Annuler</button>
                       ) : (
                         <>
                           {/* App iPhone : sur un onglet du bas, la cloche puis le logo, qui ouvre le Menu
@@ -1579,11 +1618,11 @@ export default function App() {
                           {ongletPrincipal ? (
                             <>
                               <Notifications items={notifs} onDismiss={dismissNotifs} onOpenPage={(p) => select(p as ViewId)} variant="bar" />
-                              <BoutonLogo onClick={() => setPhoneScreen("more")} />
+                              <BoutonLogo onClick={() => glisser("avant", () => setPhoneScreen("more"))} />
                             </>
                           ) : pageSecondaire ? null : (
                             <>
-                              <IosBarIcon icon={TtpSearch} label="Rechercher" onClick={() => setPhoneScreen("search")} />
+                              <IosBarIcon icon={TtpSearch} label="Rechercher" onClick={() => glisser("fondu", () => setPhoneScreen("search"))} />
                               <Notifications items={notifs} onDismiss={dismissNotifs} onOpenPage={(p) => select(p as ViewId)} variant="bar" />
                             </>
                           )}
@@ -1634,14 +1673,12 @@ export default function App() {
                               avatar: <AgencyAvatar userId={uid!} readOnly className="h-[54px] w-[54px]" rounded="rounded-full" />,
                               name: <MyName userId={uid!} fallback="Marc & Gianni" />,
                               sub: isFounder ? "Direction · TTP" : "Équipe · TTP",
-                              onClick: () => select("parametres"),
+                              onClick: () => glisser("avant", () => select("parametres")),
                             }}
-                            favorites={navFiltered.find((f) => f.id === FAVORIS_ID)?.items ?? []}
-                            sections={[
-                              ...navFiltered.filter((f) => f.id !== FAVORIS_ID).map((f) => ({ id: f.id, label: f.label, items: f.items })),
-                              { id: "autres", label: "Autres", items: [{ id: "corbeille", label: "Corbeille", icon: Trash2 }] },
-                            ]}
-                            onSelect={(id, subId) => phoneSelect(id as ViewId, subId)}
+                            favorites={favorisTel}
+                            onEditFavorites={() => setFavorisOuverts(true)}
+                            sections={menuTel}
+                            onSelect={(id, subId) => glisser(tabIds.includes(id as ViewId) ? null : "avant", () => phoneSelect(id as ViewId, subId))}
                             dark={dark}
                             onToggleTheme={toggleTheme}
                             onExit={logout}
@@ -1709,7 +1746,7 @@ export default function App() {
                         const tabTitle = viewTitle(id);
                         return (
                           <div key={id} hidden={overlayActive || id !== active}>
-                            <PageActiveContext.Provider value={!overlayActive && id === active}>
+                            <PageActive active={!overlayActive && id === active}>
                             <ErrorBoundary variant="inline" label="Cette page" resetKey={`tab:${id}`}>
                               <Suspense fallback={PANE_FALLBACK}>
                                 <NavSubContext.Provider value={id === active ? sub : null}>
@@ -1723,7 +1760,7 @@ export default function App() {
                                 </NavSubContext.Provider>
                               </Suspense>
                             </ErrorBoundary>
-                            </PageActiveContext.Provider>
+                            </PageActive>
                           </div>
                         );
                       })}
@@ -1743,6 +1780,17 @@ export default function App() {
         </div>
 
         {iosPhone && <PullToRefresh scrollRef={scrollRef} />}
+        {iosPhone && favorisOuverts && (
+          <FavorisFeuille
+            favoris={favorisTel}
+            fixes={FAVORIS_BASE}
+            autres={favorisPossibles}
+            reste={MAX_PINS - pinned.length}
+            onOrdre={(ids) => void saveFavOrder(mergeOrder(favorisTous.map((f) => f.id), ids))}
+            onBascule={(id) => void togglePin(id as ViewId)}
+            onClose={() => setFavorisOuverts(false)}
+          />
+        )}
         <OfflineBanner copyAt={copyAt} forced={!session && !!offlineUid} />
         {/* Mode iPhone : barre d'onglets en bas */}
         {iosPhone && (
@@ -1753,17 +1801,17 @@ export default function App() {
               label: "Créer",
               icon: Plus,
               actions: [
+                ...(phoneScreen === "more" ? [] : [{ id: "menu", label: "Menu", icon: TtpMore, onClick: () => glisser("avant", () => setPhoneScreen("more")) }]),
                 ...(actionPage && !phoneScreen ? [{ id: "page", label: actionPage.label, icon: Plus, onClick: actionPage.onClick }] : []),
                 // Sur sa propre page, l'action de la page remplace le raccourci (pas deux fois « Tâche »).
-                ...PHONE_CREER.filter((c) => inNav(c.view) && !(actionPage && !phoneScreen && c.view === active)).map((c) => ({ id: c.id as string, label: c.label, icon: c.icon, onClick: () => { requestIntent(c.id); phoneSelect(c.view); } })),
+                ...PHONE_CREER.filter((c) => { const ici = !phoneScreen && c.view === active; return inNav(c.view) && (c.surPlace ? ici : !(actionPage && ici)); }).map((c) => ({ id: c.id as string, label: c.label, icon: c.icon, onClick: () => { requestIntent(c.id); phoneSelect(c.view); } })),
                 { id: "signer", label: "Signer un document", icon: FileSignature, onClick: choisirASigner },
-                ...(estMiseEnPageIphone() && canSee("agent") && inNav("agent") ? [{ id: "alfred", label: `Demander à ${assistant.nom}`, icon: Bot, onClick: () => parlerAlfred() }] : []),
               ],
             }}
-            onSelect={(id) => phoneSelect(id as ViewId)}
+            onSelect={(id) => { oublierPages(); phoneSelect(id as ViewId); }}
             onReselect={() => {
               // Comme iOS : retoucher l'onglet ouvert revient à sa racine, puis en haut.
-              if (detailCreator) setDetailCreator(null);
+              if (detailCreator) glisser("arriere", () => setDetailCreator(null));
               else scrollTop();
             }}
           />

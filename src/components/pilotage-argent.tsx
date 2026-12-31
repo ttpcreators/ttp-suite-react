@@ -1,4 +1,14 @@
 import { useEffect, useState } from "react";
+import { CheckCircle2, Clock, Euro, Handshake, Star, TrendingUp, XCircle } from "@/components/icons";
+import { JaugeObjectif } from "@/components/jauge-objectif";
+import { CarteTotal } from "@/components/ui/carte-total";
+import { CreatorAvatar } from "@/components/ui/creator-avatar";
+import { LigneReglage } from "@/components/ui/ligne-reglage";
+import { GroupeChiffres, LigneChiffre } from "@/components/ui/lignes-chiffres";
+import { LogoMarque } from "@/components/ui/logo-marque";
+import { IconeLigne } from "@/components/ui/icone-ligne";
+import { pourcentObjectif } from "@/lib/jauge";
+import { getCache, setCache } from "@/lib/viewCache";
 import { Picker } from "@/components/ui/form";
 import { HelpTip } from "@/components/ui/help-tip";
 import { toast } from "@/components/ui/toast";
@@ -20,12 +30,15 @@ import { nichesQuiRapportent } from "@/lib/talentScore";
  * attente, pipeline pondéré), qui rapporte sur 12 mois (créateurs, marques), et les deals
  * perdus par raison (raison notée ici, blob `prospectPerte`).
  */
-export function PilotageArgent() {
+export type PartieArgent = "prevision" | "rapporte" | "perdus" | "avis";
+
+/** `telephone` : sans partie ouverte, une ligne par sujet ; sinon la page de ce sujet. */
+export function PilotageArgent({ telephone }: { telephone?: { partie: string | null; ouvrir: (p: PartieArgent) => void } } = {}) {
   const live = useLiveKey();
   const creators = useCreators();
   const { data: app } = useAppState<AppState>();
-  const [invoices, setInvoices] = useState<InvoiceRow[] | null>(null);
-  const [prospects, setProspects] = useState<(ProspectPerdu & { stage: string | null })[]>([]);
+  const [invoices, setInvoices] = useState<InvoiceRow[] | null>(() => getCache<InvoiceRow[]>("stats:factures"));
+  const [prospects, setProspects] = useState<(ProspectPerdu & { stage: string | null })[]>(() => getCache<(ProspectPerdu & { stage: string | null })[]>("stats:prospects") ?? []);
   const [localRaisons, setLocalRaisons] = useState<Record<string, RaisonPerte>>({});
   // Avis du trimestre des créateurs (colonne `objectifs`, SQL du 2026-12-01 ; rien avant).
   const [avis, setAvis] = useState<{ name: string; note: number; commentaire?: string }[]>([]);
@@ -40,8 +53,15 @@ export function PilotageArgent() {
       supabase.from("prospects").select("id,brand,value,stage,updated_at"),
     ]).then(([iv, pr]) => {
       if (!alive) return;
-      if (iv.data) setInvoices(iv.data as InvoiceRow[]);
-      if (pr.data) setProspects(pr.data as (ProspectPerdu & { stage: string | null })[]);
+      // Gardés en mémoire (jamais sur l'appareil) : revenir d'une sous-page ne recharge pas l'écran.
+      if (iv.data) {
+        setCache("stats:factures", iv.data as InvoiceRow[]);
+        setInvoices(iv.data as InvoiceRow[]);
+      }
+      if (pr.data) {
+        setCache("stats:prospects", pr.data);
+        setProspects(pr.data as (ProspectPerdu & { stage: string | null })[]);
+      }
     });
     void supabase
       .from("creators")
@@ -63,7 +83,16 @@ export function PilotageArgent() {
     };
   }, [live]);
 
-  if (!invoices) return null;
+  if (!invoices) {
+    // Les deux lignes sont déjà là pendant la lecture : la page ne descend pas quand leurs chiffres arrivent.
+    if (telephone?.partie !== null) return null;
+    return (
+      <>
+        <LigneReglage icon={TrendingUp} titre="Prévision du mois" onClick={() => telephone.ouvrir("prevision")} />
+        <LigneReglage icon={Euro} titre="Qui rapporte" onClick={() => telephone.ouvrir("rapporte")} />
+      </>
+    );
+  }
   const details = (app?.invoiceDetails as Record<string, InvoiceDetailLike> | undefined) ?? {};
   const roster = commissionMap(creators);
   const saved = (app?.creatorCommission as Record<string, number> | undefined) ?? {};
@@ -90,6 +119,87 @@ export function PilotageArgent() {
   };
 
   const top = <T,>(xs: T[]) => xs.slice(0, 5);
+  const moyenneAvis = avis.length ? String(Math.round((avis.reduce((s, a) => s + a.note, 0) / avis.length) * 10) / 10).replace(".", ",") : "";
+
+  if (telephone) {
+    const { partie, ouvrir } = telephone;
+    if (partie === "prevision")
+      return (
+        <>
+          <CarteTotal label="Prévision du mois" valeur={formatEuro(Math.round(prev.total))} note={cible ? `${pourcentObjectif(prev.total, cible)} de l'objectif` : undefined}>
+            {!!cible && <JaugeObjectif signe={prev.total} cible={cible} className="mt-3" />}
+          </CarteTotal>
+          <GroupeChiffres titre="D'où ça vient" retrait="60px">
+            <LigneChiffre avant={<IconeLigne icon={CheckCircle2} />} titre="Encaissé" valeur={formatEuro(Math.round(prev.encaisse))} />
+            <LigneChiffre avant={<IconeLigne icon={Clock} />} titre="Factures en attente" detail="Comptées à 70 %" valeur={formatEuro(Math.round(prev.factures))} />
+            <LigneChiffre avant={<IconeLigne icon={Handshake} />} titre="En discussion" detail="Selon l'étape de chaque marque" valeur={formatEuro(Math.round(prev.pipeline))} />
+          </GroupeChiffres>
+        </>
+      );
+    if (partie === "rapporte")
+      return (
+        <>
+          <CarteTotal label="Commission sur 12 mois" valeur={formatEuro(renta.totalCommission)} note={`Sur ${formatEuro(renta.totalHt)} HT payés`} />
+          {renta.createurs.length > 0 && (
+            <GroupeChiffres titre="Créateurs" aide={<p>La commission de l'agence sur leurs factures payées des 12 derniers mois.</p>} retrait="68px">
+              {top(renta.createurs).map((c) => <LigneChiffre key={c.name} avant={<CreatorAvatar name={c.name} photoUrl={creators?.find((x) => x.name === c.name)?.photo_url} className="h-10 w-10 shrink-0 rounded-[12px] text-[13px]" />} titre={titleCase(c.name)} valeur={formatEuro(c.commission)} />)}
+            </GroupeChiffres>
+          )}
+          {renta.marques.length > 0 && (
+            <GroupeChiffres titre="Marques" aide={<p>Le montant HT qu'elles ont payé sur les 12 derniers mois.</p>} retrait="68px">
+              {top(renta.marques).map((m) => <LigneChiffre key={m.brand} avant={<LogoMarque marque={m.brand} className="h-10 w-10 shrink-0 rounded-[12px]" />} titre={m.brand} valeur={formatEuro(m.ht)} />)}
+            </GroupeChiffres>
+          )}
+          {parNiche.length > 1 && (
+            <GroupeChiffres titre="Niches" aide={<p>Ce que rapporte un créateur de chaque niche. Recrute là où ça paie.</p>}>
+              {parNiche.slice(0, 6).map((n) => <LigneChiffre key={n.niche} titre={n.niche} valeur={formatEuro(n.parCreateur)} detail={`${n.createurs} créateur${n.createurs > 1 ? "s" : ""}`} sous="par créateur" />)}
+            </GroupeChiffres>
+          )}
+        </>
+      );
+    if (partie === "perdus")
+      return (
+        <>
+          {perdus.parRaison.length > 0 && (
+            <GroupeChiffres titre="Pourquoi">
+              {perdus.parRaison.map((r) => <LigneChiffre key={r.raison} titre={r.raison} valeur={r.n} sous={r.valeur > 0 ? formatEuro(r.valeur) : undefined} compare part={Math.max(6, Math.round((r.n / Math.max(1, perdus.total)) * 100))} />)}
+            </GroupeChiffres>
+          )}
+          {aExpliquer.length > 0 && (
+            <GroupeChiffres titre="À expliquer" retrait="68px">
+              {aExpliquer.map((p) => (
+                <div key={p.id} className="flex items-center gap-3 px-4 py-2.5">
+                  <LogoMarque marque={p.brand || "Marque"} className="h-10 w-10 shrink-0 rounded-[12px]" />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[16px] leading-snug text-foreground">{p.brand || "Marque"}</div>
+                    {p.value && p.value !== "—" && <div className="truncate text-[13px] tabular-nums text-muted-foreground">{p.value}</div>}
+                  </div>
+                  <Picker size="xs" className="w-36 shrink-0" ariaLabel={`Raison de la perte, ${p.brand || "marque"}`} value="" onChange={(v) => v && void noter(p.id, v as RaisonPerte)} options={[{ value: "", label: "Raison" }, ...RAISONS_PERTE.map((r) => ({ value: r, label: r }))]} />
+                </div>
+              ))}
+            </GroupeChiffres>
+          )}
+        </>
+      );
+    if (partie === "avis")
+      return (
+        <>
+          <CarteTotal label="Note moyenne" valeur={`${moyenneAvis} / 5`} note={`${avis.length} créateur${avis.length > 1 ? "s" : ""} ce trimestre`} />
+          <GroupeChiffres titre="Leurs avis" retrait="68px">
+            {avis.map((a) => <LigneChiffre key={a.name} avant={<CreatorAvatar name={a.name} photoUrl={creators?.find((x) => x.name === a.name)?.photo_url} className="h-10 w-10 shrink-0 rounded-[12px] text-[13px]" />} titre={titleCase(a.name)} detail={a.commentaire} valeur={<span className={cn(a.note <= 3 && "text-wait")}>{a.note}/5</span>} />)}
+          </GroupeChiffres>
+        </>
+      );
+    if (partie) return null;
+    return (
+      <>
+        <LigneReglage icon={TrendingUp} titre="Prévision du mois" valeur={formatEuro(Math.round(prev.total))} onClick={() => ouvrir("prevision")} />
+        {renta.totalHt > 0 && <LigneReglage icon={Euro} titre="Qui rapporte" onClick={() => ouvrir("rapporte")} />}
+        {perdus.total > 0 && <LigneReglage icon={XCircle} titre="Deals perdus" valeur={perdus.sansRaison > 0 ? `${perdus.sansRaison} à expliquer` : String(perdus.total)} alerte={perdus.sansRaison > 0} onClick={() => ouvrir("perdus")} />}
+        {avis.length > 0 && <LigneReglage icon={Star} titre="Avis des créateurs" valeur={`${moyenneAvis} / 5`} onClick={() => ouvrir("avis")} />}
+      </>
+    );
+  }
   return (
     <div className="mb-5 grid grid-cols-1 gap-3 lg:grid-cols-3">
       {/* Prévision du mois */}
@@ -101,7 +211,7 @@ export function PilotageArgent() {
           </HelpTip>
         </div>
         <div className="mt-1.5 text-[26px] font-semibold leading-none tracking-tight tabular-nums text-foreground">{formatEuro(Math.round(prev.total))}</div>
-        {cible && <div className="mt-1 text-[12px] text-muted-foreground">{Math.round((prev.total / cible) * 100)} % de la cible ({formatEuro(cible)})</div>}
+        {cible && <div className="mt-1 text-[12px] text-muted-foreground">{pourcentObjectif(prev.total, cible)} de la cible ({formatEuro(cible)})</div>}
         <div className="mt-3 flex flex-col gap-1 text-[12px] tabular-nums text-muted-foreground">
           <span>Encaissé {formatEuro(Math.round(prev.encaisse))}</span>
           <span>Factures en attente (70 %) {formatEuro(Math.round(prev.factures))}</span>

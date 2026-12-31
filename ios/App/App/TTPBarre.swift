@@ -138,11 +138,15 @@ final class TTPBarre {
         guard actions != r.actions else { return }
         actions = r.actions
         rond.showsMenuAsPrimaryAction = !r.actions.isEmpty
-        rond.menu = r.actions.isEmpty ? nil : UIMenu(title: r.titre, children: r.actions.map { a in
-            UIAction(title: a.titre, image: a.icone) { [weak self] _ in
-                TTPVibration.jouer("nav")
-                self?.surAction?(a.id)
-            }
+        // « Menu » au plus près du pouce, séparé d'un trait de ce qu'on peut créer.
+        let groupes = [r.actions.filter { $0.id == "menu" }, r.actions.filter { $0.id != "menu" }].filter { !$0.isEmpty }
+        rond.menu = groupes.isEmpty ? nil : UIMenu(title: r.titre, children: groupes.map { g in
+            UIMenu(title: "", options: .displayInline, children: g.map { a in
+                UIAction(title: a.titre, image: a.icone) { [weak self] _ in
+                    TTPVibration.jouer("nav")
+                    self?.surAction?(a.id)
+                }
+            })
         })
     }
 

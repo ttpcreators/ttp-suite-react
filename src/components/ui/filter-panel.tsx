@@ -1,6 +1,8 @@
 import { cn } from "@/lib/utils";
 import { SlidersHorizontal, X } from "@/components/icons";
 import { useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useNavActionSlot } from "@/lib/navAction";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { Tabs } from "./animated-tabs";
 import { IosSheet, useIosPhone } from "@/components/mobile/ios-sheet";
@@ -8,12 +10,17 @@ import { Field } from "./form";
 import { PhoneDropdown } from "./phone-dropdown";
 import { BOUTON_LIGNE, DansFeuille } from "./feuille-contexte";
 import { TitreChamp } from "@/components/ui/titre-champ";
+import { TitreFeuille } from "@/components/ui/titre-feuille";
 
 /**
  * Filtres d'une page : un bouton « Filtres » (nombre de filtres actifs) qui ouvre
  * les groupes d'onglets segmentés (Tabs) dans une bulle (feuille sur iPhone).
  * Onglet actif NEUTRE (pas la couleur d'accent) : le bleu reste réservé aux
  * actions. « Effacer » en pied.
+ *
+ * Téléphone (31/12/2026, façon Apple) : un rond avec l'icône, dans la barre du haut à côté du titre,
+ * et tout le reste (affichage, filtres) dans une feuille. La page commence par son contenu, pas par
+ * une rangée de boutons.
  *
  * Composant natif (tokens app, lucide-react) — pas de dépendances Radix.
  */
@@ -52,9 +59,46 @@ export function FilterPanel({
 }) {
   const [sheet, setSheet] = useState(false);
   const ios = useIosPhone();
+  const barre = useNavActionSlot(true);
 
   // Mode iPhone : un bouton « Filtres » (avec le nombre actif) qui ouvre une feuille.
   if (ios) {
+    const feuille = sheet && (
+      <IosSheet onClose={() => setSheet(false)} label={title}>
+        <div className="bg-panel">
+          <div className="sticky top-0 z-10 flex items-start justify-between gap-5 bg-panel px-4 pb-2 pt-7">
+            <TitreFeuille className="flex-1">{title}</TitreFeuille>
+            {activeCount > 0 && onClear && <button type="button" onClick={onClear} className="text-[17px] text-primary">Effacer</button>}
+            <button type="button" onClick={() => setSheet(false)} className="text-[17px] font-semibold text-primary">OK</button>
+          </div>
+          {/* Une ligne par filtre, dans une seule carte : son nom, et le choix en cours à droite. */}
+          <div className="feuille-champs px-4 pt-3">
+            <DansFeuille.Provider value>
+              {barre && right && <Field label="Affichage" forme="ligne" lecture>{right}</Field>}
+              {groups.map((g) => (
+                <Field key={g.id} label={g.label} forme="ligne" lecture>
+                  <PhoneDropdown label={g.label} value={g.value} onChange={g.onChange} className={BOUTON_LIGNE} items={g.options} />
+                </Field>
+              ))}
+              {extra}
+            </DansFeuille.Provider>
+          </div>
+        </div>
+      </IosSheet>
+    );
+    if (barre)
+      return (
+        <>
+          {createPortal(
+            <button type="button" data-filtres onClick={() => setSheet(true)} aria-label={activeCount > 0 ? `${title}, ${activeCount} actifs` : title} className="relative -order-1 grid h-11 w-11 place-items-center text-foreground">
+              <SlidersHorizontal className="h-[22px] w-[22px]" />
+              {activeCount > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-badge px-1 text-[11px] font-medium leading-none tabular-nums text-on-badge">{activeCount}</span>}
+            </button>,
+            barre,
+          )}
+          {feuille}
+        </>
+      );
     return (
       <section className={cn("flex items-center justify-between gap-3", className)}>
         <button
@@ -71,32 +115,7 @@ export function FilterPanel({
           {!rond && activeCount > 0 && <span className="tabular-nums">· {activeCount}</span>}
         </button>
         {right && <div className="shrink-0">{right}</div>}
-        {sheet && (
-          <IosSheet onClose={() => setSheet(false)} label={title}>
-            <div className="bg-panel">
-              <div className="ios-bar sticky top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-border/70 px-4 pb-3 pt-6">
-                {activeCount > 0 && onClear ? (
-                  <button type="button" onClick={onClear} className="justify-self-start text-[17px] text-primary">Effacer</button>
-                ) : (
-                  <span />
-                )}
-                <div className="text-center text-[17px] font-semibold text-foreground">{title}</div>
-                <button type="button" onClick={() => setSheet(false)} className="justify-self-end text-[17px] font-semibold text-primary">OK</button>
-              </div>
-              {/* Une ligne par filtre, dans une seule carte : son nom, et le choix en cours à droite. */}
-              <div className="feuille-champs px-4 pt-4">
-                <DansFeuille.Provider value>
-                  {groups.map((g) => (
-                    <Field key={g.id} label={g.label} forme="ligne" lecture>
-                      <PhoneDropdown label={g.label} value={g.value} onChange={g.onChange} className={BOUTON_LIGNE} items={g.options} />
-                    </Field>
-                  ))}
-                  {extra}
-                </DansFeuille.Provider>
-              </div>
-            </div>
-          </IosSheet>
-        )}
+        {feuille}
       </section>
     );
   }

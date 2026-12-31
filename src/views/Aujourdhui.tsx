@@ -94,6 +94,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { Kbd } from "@/components/ui/kbd";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { toast } from "@/components/ui/toast";
+import { DessinRelief } from "@/components/ui/dessin-relief";
 import { BlocAccueil, CarteCollabs, CarteObjectif, CarteRdv, TuileDuo } from "@/components/accueil-iphone";
 import { parlerAlfred } from "@/components/parler-alfred";
 import { formatEuro } from "@/lib/money";
@@ -1402,9 +1403,9 @@ export function Aujourdhui() {
                   go("agent");
                 }} />
               ) : (
-                <TuileDuo cote="gauche" titre="Agenda" nombre={rdvDuJour.length} texte={noteRdv ?? "Rien de prévu"} dessin={<CalendarDays className="h-8 w-8" />} onOpen={() => go("planning")} />
+                <TuileDuo cote="gauche" titre="Agenda" nombre={rdvDuJour.length} texte={noteRdv ?? "Rien de prévu"} dessin={<DessinRelief nom="calendrier"><CalendarDays className="h-8 w-8" /></DessinRelief>} onOpen={() => go("planning")} />
               )}
-              <TuileDuo cote="droite" titre="Mails" nombre={nonLus} texte={nonLus ? "à lire dans les deux boîtes" : "Tout est lu"} dessin={<Mail className="h-8 w-8" />} onOpen={() => go("mails")} />
+              <TuileDuo cote="droite" titre="Mails" nombre={nonLus} texte={nonLus ? "à lire dans les deux boîtes" : "Tout est lu"} dessin={<DessinRelief nom="mail"><Mail className="h-8 w-8" /></DessinRelief>} onOpen={() => go("mails")} />
             </div>
           </div>
         </>
@@ -1423,7 +1424,7 @@ export function Aujourdhui() {
           {mesCartes && <MesTaches {...mesCartes} onOpen={ouvrirTache} onPrendre={(id) => void prendreTache(id)} onCocher={cocherTache} />}
           {natif && (
             <BlocAccueil titre="Rendez-vous" compte={rdvDuJour.length}>
-              <div className="flex flex-col gap-2.5">
+              <div className="lignes iphone:[--retrait:30px]">
                 {rdvDuJour.length === 0 && <CarteRdv titre="Rien de prévu aujourd'hui" quand="" fait onClick={() => go("planning")} />}
                 {rdvDuJour.map((r) => {
                   const m = parseTime(r.heure);
@@ -1493,7 +1494,7 @@ export function Aujourdhui() {
                         <IconTile tone="ok" size="sm">
                           <Check />
                         </IconTile>
-                        <span className="min-w-0 flex-1 truncate text-[14px] text-muted-foreground line-through decoration-faint">{d.label}</span>
+                        <span className="min-w-0 flex-1 truncate text-[14px] text-muted-foreground line-through iphone:no-underline decoration-faint">{d.label}</span>
                         {d.kind === "fait" && (
                           <button type="button" onClick={() => undoHandled(d.id)} className="shrink-0 rounded-full px-2.5 py-1 text-[12.5px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
                             Annuler

@@ -25,12 +25,12 @@ export function MetaQuotaBadge({ className, compact }: { className?: string; /**
             aria-label={label}
             title={label}
             className={cn(
-              "grid h-9 w-9 shrink-0 place-items-center rounded-full border transition-colors hover:bg-rowhover",
+              "grid h-9 w-9 shrink-0 place-items-center rounded-full border transition-colors hover:bg-rowhover iphone:h-11 iphone:w-11 iphone:border-0 iphone:bg-surface",
               tone === "red" ? "border-danger/30 text-dangertext" : tone === "amber" ? "border-amber/40 text-amber" : "border-border text-muted-foreground",
               className,
             )}
           >
-            <Gauge className="h-4 w-4" />
+            <Gauge className="h-4 w-4 iphone:h-5 iphone:w-5" />
           </button>
         ) : (
         <button

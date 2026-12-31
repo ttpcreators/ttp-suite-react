@@ -11,6 +11,9 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAppState } from "@/lib/appState";
+import { GroupeChiffres, LigneChiffre } from "@/components/ui/lignes-chiffres";
+import { Tabs } from "@/components/ui/animated-tabs";
+import { useIsPhone } from "@/lib/iosUi";
 import { cn } from "@/lib/utils";
 import { CANAUX, chargerTableau, tableauLundi, type Semaine, type Tableau } from "../../supabase/functions/_shared/tableauLundi.ts";
 import { VOLUMES_SEMAINE } from "../../supabase/functions/_shared/strategie.ts";
@@ -22,6 +25,9 @@ const frJour = (iso: string) => new Date(iso + "T12:00:00Z").toLocaleDateString(
 /** Une ligne chiffrée, avec sa barre quand il y a une cible. */
 function Ligne({ label, valeur, cible, note }: { label: string; valeur: number | null; cible?: number | null; note?: string }) {
   const pct = valeur != null && cible ? Math.min(100, Math.round((valeur / cible) * 100)) : null;
+  const telephone = useIsPhone();
+  if (telephone)
+    return <LigneChiffre titre={label} part={pct} detail={note?.replace(/^\(|\)$/g, "")} valeur={valeur == null ? <span className="text-muted-foreground">—</span> : <>{valeur}{cible ? <span className="text-muted-foreground"> / {cible}</span> : null}</>} />;
   return (
     <div className="py-2">
       <div className="flex items-baseline justify-between gap-3">
@@ -42,6 +48,8 @@ function Ligne({ label, valeur, cible, note }: { label: string; valeur: number |
 }
 
 function Colonne({ titre, sous, children }: { titre: string; sous: string; children: React.ReactNode }) {
+  const telephone = useIsPhone();
+  if (telephone) return <GroupeChiffres titre={titre}>{children}</GroupeChiffres>;
   return (
     <div className="min-w-0 rounded-[22px] border border-border p-4">
       <div className="text-[15px] font-semibold text-foreground">{titre}</div>
@@ -65,6 +73,17 @@ function Gianni({ s }: { s: Semaine }) {
   );
 }
 
+function LigneMontant({ label, valeur }: { label: string; valeur: string }) {
+  const telephone = useIsPhone();
+  if (telephone) return <LigneChiffre titre={label} valeur={valeur} />;
+  return (
+    <div className="flex items-baseline justify-between gap-3 py-2">
+      <span className="text-[13px] text-foreground">{label}</span>
+      <span className="text-[13px] font-semibold tabular-nums text-foreground">{valeur}</span>
+    </div>
+  );
+}
+
 function Marc({ s }: { s: Semaine }) {
   const m = s.marc;
   return (
@@ -73,19 +92,14 @@ function Marc({ s }: { s: Semaine }) {
       <Ligne label="Visios faites" valeur={m.visios} cible={6} />
       <Ligne label="Devis envoyés" valeur={m.devisEnvoyes} />
       <Ligne label="Deals signés" valeur={m.dealsSignes} note={m.dealsSignes ? `(${m.dealsPayes} payés)` : undefined} />
-      <div className="flex items-baseline justify-between gap-3 py-2">
-        <span className="text-[13px] text-foreground">Montant HT signé</span>
-        <span className="text-[13px] font-semibold tabular-nums text-foreground">{eur(m.montantHT)}</span>
-      </div>
-      <div className="flex items-baseline justify-between gap-3 py-2">
-        <span className="text-[13px] text-foreground">Montant moyen</span>
-        <span className="text-[13px] font-semibold tabular-nums text-foreground">{m.montantMoyen != null ? eur(m.montantMoyen) : "—"}</span>
-      </div>
+      <LigneMontant label="Montant HT signé" valeur={eur(m.montantHT)} />
+      <LigneMontant label="Montant moyen" valeur={m.montantMoyen != null ? eur(m.montantMoyen) : "—"} />
     </Colonne>
   );
 }
 
-export function MondayBoard() {
+/** `partie` (téléphone) : une seule page à la fois, « semaine » ou « gianni ». */
+export function MondayBoard({ partie }: { partie?: "semaine" | "gianni" } = {}) {
   const { data: quotesRaw } = useAppState((s) => s["quotes"]);
   const { data: journalRaw } = useAppState((s) => s["conformiteIncidents"]);
   const [t, setT] = useState<Tableau | null>(null);
@@ -112,6 +126,22 @@ export function MondayBoard() {
   const s = t[vue];
   const m = t.mois;
   const pct = m.cible ? Math.min(100, Math.round((m.montantHT / m.cible) * 100)) : null;
+  if (partie === "gianni") return <TableauGianni acquisition={m.gianni} />;
+  if (partie === "semaine")
+    return (
+      <>
+        <Tabs label="Semaine affichée" items={[{ value: "precedente", label: "Semaine dernière" }, { value: "maintenant", label: "Cette semaine" }]} value={vue} onValueChange={(v) => setVue(v as typeof vue)} />
+        <Gianni s={s} />
+        <Marc s={s} />
+        <GroupeChiffres titre="Ce mois-ci">
+          <LigneChiffre titre="Deals signés" detail={`${m.dealsPayes} payé${m.dealsPayes > 1 ? "s" : ""}`} valeur={m.deals} />
+          <LigneChiffre titre="Deal moyen" valeur={m.montantMoyen != null ? eur(m.montantMoyen) : "—"} />
+          <LigneChiffre titre="Créateurs qui signent" valeur={m.creatricesQuiSignent} />
+          <LigneChiffre titre="Carnet traité" valeur={<>{m.carnetTraite} <span className="text-muted-foreground">/ {m.carnetTotal}</span></>} part={m.carnetTotal ? Math.round((m.carnetTraite / m.carnetTotal) * 100) : null} />
+          <LigneChiffre titre="Agences actives" valeur={m.agencesActives} />
+        </GroupeChiffres>
+      </>
+    );
   const seg = (on: boolean) => cn("h-8 rounded-full px-3 text-[12px] font-medium transition-colors", on ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground");
   return (
     <>

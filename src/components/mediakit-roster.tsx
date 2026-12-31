@@ -3,7 +3,9 @@ import { ChevronRight, ExternalLink } from "@/components/icons";
 import { controlerBiosKit } from "@/components/kit-check";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { supabase } from "@/lib/supabase";
-import { HelpTip } from "@/components/ui/help-tip";
+import { StatusPill } from "@/components/ui/status-pill";
+import { useIsPhone } from "@/lib/iosUi";
+import type { StatusTone } from "@/lib/statusTone";
 import { todayISO } from "@/lib/dates";
 import { ilYAJours, ouverturesParCreateur, texteOuvertures, type Ouverture } from "@/lib/mediakitOuvertures";
 import { lienInterne } from "@/lib/mediakitSlug";
@@ -16,18 +18,19 @@ import { LoadingRows } from "@/components/ui/loading";
 
 type Blob = { id: string; mediakit: unknown; ig: unknown; tt: unknown; yt: unknown };
 
-const ETAT: Record<KitEtat, { label: string; dot: string }> = {
-  rempli: { label: "Kit rempli", dot: "bg-ok" },
-  incomplet: { label: "À compléter", dot: "bg-wait" },
-  vide: { label: "Kit vide", dot: "bg-closed" },
+type Etat = { label: string; /** Téléphone : la pastille à droite. */ court: string; tone: StatusTone; dot: string; alerte?: boolean };
+const ETAT: Record<KitEtat, Etat> = {
+  rempli: { label: "Kit rempli", court: "Prêt", tone: "ok", dot: "bg-ok" },
+  incomplet: { label: "À compléter", court: "À compléter", tone: "wait", dot: "bg-wait" },
+  vide: { label: "Kit vide", court: "Vide", tone: "closed", dot: "bg-closed" },
 };
 
 /** État affiché : un kit rempli dont la bio est à revoir le dit à la place de « Kit rempli ». */
-function etatAffiche(etat: KitEtat, mediakit: unknown): { label: string; dot: string; alerte?: boolean } {
+function etatAffiche(etat: KitEtat, mediakit: unknown): Etat {
   if (etat !== "rempli") return ETAT[etat];
   const bio = controlerBiosKit(mediakit);
-  if (bio.perimes.length) return { label: "Abonnés à revoir dans la bio", dot: "bg-wait", alerte: true };
-  if (bio.anglaiseManquante) return { label: "Bio anglaise manquante", dot: "bg-wait" };
+  if (bio.perimes.length) return { label: "Abonnés à revoir dans la bio", court: "Bio à revoir", tone: "wait", dot: "bg-wait", alerte: true };
+  if (bio.anglaiseManquante) return { label: "Bio anglaise manquante", court: "Sans anglais", tone: "wait", dot: "bg-wait" };
   return ETAT.rempli;
 }
 
@@ -49,6 +52,7 @@ export function MediakitRoster({
   mesures: Mesure[];
   onOpen: (id: string) => void;
 }) {
+  const phone = useIsPhone();
   const [blobs, setBlobs] = useState<Record<string, Blob> | null>(null);
   const [ouvertures, setOuvertures] = useState<Map<string, number> | null>(null);
   useEffect(() => {
@@ -95,14 +99,6 @@ export function MediakitRoster({
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="px-1 text-[12px] text-muted-foreground">Choisis un créateur pour ouvrir son media kit : il se met à jour en ligne sur ttpcreators.pro.
-        {ouvertures && (
-          <HelpTip title="Ouvertures des media kits" className="ml-1.5 align-[-2px]">
-            <span>Nombre de fois où la page d'un kit a été regardée au moins 5 secondes, sur 7 jours.</span>
-            <span>Compteur anonyme : on ne sait pas qui a ouvert. Les aperçus de lien et tes visites depuis l'app ne comptent pas, un PDF en pièce jointe non plus.</span>
-          </HelpTip>
-        )}
-      </p>
       <div className="lignes overflow-hidden rounded-2xl border border-border bg-surface">
         {rows.map(({ c, affiche, date, inactif, url }, i) => {
           const vieux = chiffresAnciens(date);
@@ -118,14 +114,19 @@ export function MediakitRoster({
                   onOpen(c.id);
                 }
               }}
-              className={cn("flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-rowhover", i > 0 && "border-t border-border", inactif && "opacity-60")}
+              className={cn("flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-rowhover iphone:[--retrait:68px]", i > 0 && "border-t border-border", inactif && "opacity-60")}
             >
               <CreatorAvatar name={c.name} photoUrl={c.photo_url} className="h-9 w-9 shrink-0 rounded-[32%] iphone:h-10 iphone:w-10" />
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="truncate text-[14px] font-semibold text-foreground">{titleCase(c.name)}</span>
+                  <span className="truncate text-[14px] font-semibold text-foreground iphone:text-[15px] iphone:font-normal">{titleCase(c.name)}</span>
                   {inactif && <span className="shrink-0 text-[11px] text-faint">inactif</span>}
                 </div>
+                {phone ? (
+                  <span className="block truncate text-[13px] text-muted-foreground">
+                    {!blobs ? "…" : [date ? (vieux ? `Chiffres du ${jourCourt(date)}, à revoir` : `Chiffres du ${jourCourt(date)}`) : "Aucun chiffre", ouvertures?.get(c.id) ? `${ouvertures.get(c.id)} vues en 7 j` : ""].filter(Boolean).join(" · ")}
+                  </span>
+                ) : (
                 <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-muted-foreground">
                   {affiche ? (
                     <span className={cn("flex items-center gap-1.5", affiche.alerte && "font-medium text-wait")}>
@@ -153,8 +154,10 @@ export function MediakitRoster({
                     </a>
                   )}
                 </div>
+                )}
               </div>
-              {ouvertures?.get(c.id) ? (
+              {phone && affiche && <StatusPill tone={affiche.tone} size="xs">{affiche.court}</StatusPill>}
+              {!phone && ouvertures?.get(c.id) ? (
                 <span className="shrink-0 text-right text-[12px] leading-tight tabular-nums text-foreground">
                   <span className="sm:hidden">{ouvertures.get(c.id)} ouv.</span>
                   <span className="hidden sm:inline">{texteOuvertures(ouvertures.get(c.id)!)}</span>

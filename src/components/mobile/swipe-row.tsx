@@ -1,4 +1,5 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { animate, motion, useDragControls, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import type { LucideIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
@@ -47,6 +48,10 @@ function Ligne({ actions, avant, children, className }: { actions: SwipeAction[]
   const largeur = useTransform(x, (v) => Math.max(W, -v));
   const largeurAvant = useTransform(x, (v) => Math.max(0, v));
   const [open, setOpen] = useState(false);
+  // Les boutons cachés ne se dessinent que si le doigt part sur le côté : une liste de tâches en portait des centaines.
+  const [tiree, setTiree] = useState(false);
+  // Doigt posé, sens pas encore connu : vers le haut ou le bas, c'est la page qui défile et la ligne ne fait rien.
+  const pose = useRef<PointerEvent | null>(null);
   // Où en est le doigt : assez tiré pour ouvrir, ou pour tout faire d'un coup. Un tic à chaque passage.
   const [seuil, setSeuil] = useState<"rien" | "ouvre" | "grand" | "avant">("rien");
   const boite = useRef<HTMLDivElement>(null);
@@ -68,13 +73,13 @@ function Ligne({ actions, avant, children, className }: { actions: SwipeAction[]
   const toutes = avant ? [avant, ...actions] : actions;
   return (
     // Ligne ouverte : la tirer vers la droite la referme, sans déclencher le retour par le bord (useEdgeSwipeBack).
-    <div ref={boite} className={cn("relative overflow-hidden", className)} data-no-edge-back={open || undefined}>
-      {avant && (
+    <div ref={boite} data-glisse className={cn("relative isolate overflow-hidden", className)} data-no-edge-back={open || undefined}>
+      {tiree && avant && (
         <motion.div aria-hidden style={{ width: largeurAvant, opacity: avantShown }} className={cn("absolute inset-y-0 left-0 flex items-center overflow-hidden pl-6 text-white transition-colors duration-150", seuil === "avant" ? TONE[avant.tone] : TONE.gray)}>
           <avant.icon className={cn("h-6 w-6 shrink-0 transition-transform duration-200", seuil === "avant" ? "scale-110" : "scale-90")} strokeWidth={2} />
         </motion.div>
       )}
-      <motion.div className="absolute inset-y-0 right-0 flex" style={{ width: largeur, opacity: actionsShown }} aria-hidden={!open}>
+      {tiree && <motion.div className="absolute inset-y-0 right-0 flex" style={{ width: largeur, opacity: actionsShown }} aria-hidden={!open}>
         {actions.map((a) => {
           const dernier = a === derniere;
           return (
@@ -97,16 +102,28 @@ function Ligne({ actions, avant, children, className }: { actions: SwipeAction[]
             </button>
           );
         })}
-      </motion.div>
+      </motion.div>}
       <motion.div
         {...appui}
         onPointerDown={(e) => {
           appui.onPointerDown(e);
           // Doigt posé au bord gauche : c'est le retour à la page d'avant, pas un balayage de la ligne.
-          if (open || e.clientX > DEPART_BORD) drag.start(e);
+          pose.current = open || e.clientX > DEPART_BORD ? e : null;
+        }}
+        onPointerMove={(e) => {
+          appui.onPointerMove(e);
+          const d = pose.current;
+          if (!d || (e.pointerType === "mouse" && !e.buttons)) return;
+          const dx = Math.abs(e.clientX - d.clientX);
+          const dy = Math.abs(e.clientY - d.clientY);
+          if (Math.max(dx, dy) < 4) return;
+          pose.current = null;
+          if (dy > dx) return;
+          if (!tiree) flushSync(() => setTiree(true));
+          drag.start(d); // depuis l'endroit où le doigt s'est posé : rien du chemin n'est perdu
         }}
         style={{ x, touchAction: "pan-y" }}
-        drag="x"
+        drag={tiree && "x"} // une ligne à glisser se remesure à chaque dessin : seulement celle sous le doigt
         dragControls={drag}
         dragListener={false}
         dragDirectionLock

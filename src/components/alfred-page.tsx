@@ -7,8 +7,18 @@
  * Refonte (lot 6, 22 déc. 2026, toile Design « Agents ») : cartes blanches à titre 17 px, sans
  * icône ; en tête, l'état d'Alfred (carré noir « A ») et le bouton vers ses envois à valider.
  */
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowRight, Check, Lock } from "@/components/icons";
+import { longueurTitre } from "@/components/ui/page-header";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { IosSwitch } from "@/components/mobile/ios-shell";
+import { RetourFiche } from "@/components/mobile/retour-fiche";
+import { ActionsFiche } from "@/components/ui/actions-fiche";
+import { GROUPE_LIGNES, LigneReglage, TitreGroupe } from "@/components/ui/ligne-reglage";
+import { GroupeChiffres, LigneChiffre } from "@/components/ui/lignes-chiffres";
+import { LogoMarque } from "@/components/ui/logo-marque";
+import { glisser } from "@/lib/glisser";
+import { useIsPhone } from "@/lib/iosUi";
+import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
+import { ArrowRight, Check, ChevronLeft, Clock, Lock, PenLine, Send, Settings2, XCircle } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { toast } from "@/components/ui/toast";
 import { HelpTip } from "@/components/ui/help-tip";
@@ -152,6 +162,7 @@ function ReglesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow; onSaved: ()
   const [local, setLocal] = useState<{ base: unknown; regles: Record<string, unknown> } | null>(null);
   const regles = local && local.base === alfred.reglages ? local.regles : ((alfred.reglages?.regles as Record<string, unknown> | undefined) ?? {});
   const [enCours, setEnCours] = useState<string | null>(null);
+  const telephone = useIsPhone();
 
   const basculer = async (cle: string) => {
     if (enCours) return;
@@ -175,6 +186,27 @@ function ReglesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow; onSaved: ()
     toast(allumer ? `${titre} : rallumé ✓` : `${titre} : coupé ✓`);
     onSaved();
   };
+
+  if (telephone)
+    return (
+      <>
+        <GroupeChiffres>
+          {REGLES_ALFRED.map((r) => {
+            const allume = regleAllumee(regles, r.cle);
+            return (
+              <div key={r.cle} className="flex min-h-[60px] items-center gap-3 px-4 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[16px] leading-snug text-foreground">{r.titre}</div>
+                  <div className="truncate text-[13px] leading-snug text-muted-foreground">{allume ? r.quand(heures) : "Coupé"}</div>
+                </div>
+                <IosSwitch label={r.titre} checked={allume} onChange={() => void basculer(r.cle)} />
+              </div>
+            );
+          })}
+        </GroupeChiffres>
+        <p className="px-4 text-[13px] leading-snug text-muted-foreground">Coupé, il ne le fait plus tout seul. Tu peux toujours le lui demander. Rien ne part sans ton « oui ».</p>
+      </>
+    );
 
   return (
     <Carte
@@ -214,13 +246,30 @@ function ReglesAlfredCarte({ alfred, onSaved }: { alfred: AlfredRow; onSaved: ()
   );
 }
 
+/** Téléphone : ce qui s'ouvre sur sa propre page. */
+export type PartieAlfred = "demander" | "passages" | "reglages" | "ecarte";
+const TITRES: Record<PartieAlfred, (nom: string) => string> = {
+  demander: (nom) => `Demander à ${nom}`,
+  passages: () => "Ce qu'il fait tout seul",
+  reglages: () => "Heures et sonnerie",
+  ecarte: () => "Écarté cette semaine",
+};
+
 export function OngletAlfred({
   alfred,
   propositions,
   connexions,
   onSaved,
   onVoirFile,
+  onParler,
+  partie,
+  setPartie,
 }: {
+  /** Téléphone : la page ouverte (la page Agents cache alors son menu). */
+  partie: PartieAlfred | null;
+  setPartie: (p: PartieAlfred | null) => void;
+  /** Téléphone : ouvre la discussion Telegram. */
+  onParler?: () => void;
   alfred: AlfredRow;
   propositions: readonly Proposition[];
   connexions: readonly Connexion[];
@@ -228,6 +277,10 @@ export function OngletAlfred({
   /** Ouvre « À valider », réduite aux propositions d'Alfred. */
   onVoirFile: () => void;
 }) {
+  const telephone = useIsPhone();
+  const ouvrir = (p: PartieAlfred) => glisser("avant", () => setPartie(p));
+  const haut = useRef<HTMLDivElement>(null);
+  useEdgeSwipeBack(haut, telephone && partie ? () => setPartie(null) : null, telephone);
   const grants = useMemo(() => connexionsAlfred(propositions, connexions, alfred.id), [propositions, connexions, alfred.id]);
   const journee = useJournee(alfred.id, grants);
   const siennes = propositions.filter((p) => p.agent_id === alfred.id);
@@ -250,6 +303,76 @@ export function OngletAlfred({
         : `${ecartees.length - parAlfred} par toi ou Gianni · ${parAlfred} par Alfred`
     : undefined;
   const statutJournee = journee.etat === "chargement" ? "Chargement…" : journee.etat === "erreur" ? "Journal illisible pour l'instant, réessaie plus tard." : null;
+
+  if (telephone && partie)
+    return (
+      <div ref={haut} className="flex flex-col gap-3">
+        <RetourFiche label="Agents" onClick={() => setPartie(null)}>
+          <button type="button" onClick={() => glisser("arriere", () => setPartie(null))} className="flex items-center gap-1 text-[15px] font-medium text-primary"><ChevronLeft className="h-4 w-4" /> Agents</button>
+        </RetourFiche>
+        <h1 style={longueurTitre(TITRES[partie](alfred.nom))} className="page-title text-[28px] leading-tight tracking-title text-foreground">{TITRES[partie](alfred.nom)}</h1>
+        {partie === "demander" && <DemanderAlfred champId="demander-alfred-texte" sansTitre />}
+        {partie === "passages" && <ReglesAlfredCarte alfred={alfred} onSaved={onSaved} />}
+        {partie === "reglages" && <ReglagesAlfredCarte alfred={alfred} onSaved={onSaved} sansTitre />}
+        {partie === "ecarte" && (
+          <>
+            {sousEcarte && <p className="text-[15px] text-muted-foreground">{sousEcarte}</p>}
+            <GroupeChiffres retrait="68px">
+              {groupes.map((g) => <LigneChiffre key={g.cle} avant={<LogoMarque marque={g.cible || typeDe(g.type)} className="h-10 w-10 shrink-0 rounded-[12px]" />} titre={g.cible || typeDe(g.type)} detail={[typeDe(g.type), ...g.raisons].join(" · ")} valeur={<span className="text-[13px] text-muted-foreground">{fmtDay(g.dernier)}</span>} sous={g.n > 1 ? `${g.n} fois` : undefined} />)}
+            </GroupeChiffres>
+          </>
+        )}
+      </div>
+    );
+  if (telephone) {
+    const regles = (alfred.reglages?.regles as Record<string, unknown> | undefined) ?? {};
+    const actifs = REGLES_ALFRED.filter((r) => regleAllumee(regles, r.cle)).length;
+    return (
+      <div ref={haut} className="flex flex-col gap-3">
+        <AlfredStatut alfred={alfred}>
+          {attente.length === 0 && (
+            <span className="flex items-center gap-1.5 text-[15px] text-foreground">
+              <Check aria-hidden className="h-[18px] w-[18px] text-ok" /> Rien n'attend ton « oui »
+            </span>
+          )}
+        </AlfredStatut>
+        <ActionsFiche
+          actions={[
+            { mot: "Demander", nom: `Demander à ${alfred.nom}`, icone: PenLine, onClick: () => ouvrir("demander") },
+            ...(onParler ? [{ mot: "Telegram", nom: "Ouvrir la discussion Telegram", icone: Send, onClick: onParler }] : []),
+            { mot: "Passages", nom: "Ce qu'il fait tout seul", icone: Clock, onClick: () => ouvrir("passages") },
+          ]}
+        />
+        {attente.length > 0 && (
+          <>
+            <GroupeChiffres titre="À valider" droite={<span className="text-[15px] tabular-nums text-muted-foreground">{attente.length}</span>} aide={<p>Ce qui attend ton « oui ». C'est la même liste que sur Telegram.</p>} retrait="68px">
+              {attente.slice(0, 5).map((p) => {
+                const titre = (p.cible ?? "").replace(/^\s*[ÀA]\s*:\s*/i, "").trim() || typeDe(p.type);
+                return <LigneChiffre key={p.id} avant={<LogoMarque marque={titre} className="h-10 w-10 shrink-0 rounded-[12px]" />} titre={titre} detail={(p.contexte ?? "").trim() || typeDe(p.type)} valeur={<span className="text-[13px] text-muted-foreground">{typeDe(p.type)}</span>} onClick={onVoirFile} />;
+              })}
+            </GroupeChiffres>
+            <button type="button" onClick={onVoirFile} className="flex h-[50px] w-full items-center justify-center rounded-full bg-primary px-6 text-[15px] text-primary-foreground transition-opacity active:opacity-80">
+              Lire et valider
+            </button>
+          </>
+        )}
+        {faits.length > 0 && (
+          <GroupeChiffres titre="Aujourd'hui" aide={<p>Ce que {alfred.nom} a changé seul dans l'app depuis minuit.</p>}>
+            {faits.slice(0, MAX).map((f, i) => <LigneChiffre key={`${f.at}-${i}`} titre={f.libelle} detail={f.detail} valeur={<span className="text-[13px] text-muted-foreground">{fmtTime(f.at)}</span>} />)}
+          </GroupeChiffres>
+        )}
+        {journee.etat === "erreur" && <p className="px-1 text-[15px] text-muted-foreground">Son journal ne s'ouvre pas. Réessaie plus tard.</p>}
+        <section>
+          <TitreGroupe>Régler</TitreGroupe>
+          <div className={GROUPE_LIGNES}>
+            <LigneReglage icon={Clock} titre="Ce qu'il fait tout seul" valeur={`${actifs} actif${actifs > 1 ? "s" : ""}`} onClick={() => ouvrir("passages")} />
+            <LigneReglage icon={Settings2} titre="Heures et sonnerie" onClick={() => ouvrir("reglages")} />
+            {ecartees.length > 0 && <LigneReglage icon={XCircle} titre="Écarté cette semaine" valeur={String(ecartees.length)} onClick={() => ouvrir("ecarte")} />}
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">

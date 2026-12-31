@@ -1,3 +1,5 @@
+import { Lettres } from "@/components/ui/lettres";
+import { teinteDuNom } from "@/lib/teintes";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Check, ChevronLeft, ChevronRight, Download } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
@@ -41,7 +43,7 @@ function Partie({ titre, children }: { titre: string; children: ReactNode }) {
 function Marque({ nom, detail, premiere, children }: { nom: string; detail?: string; premiere: boolean; children: ReactNode }) {
   return (
     <li className="flex items-center gap-3">
-      <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-field text-[13px] font-medium text-muted-foreground">{initials(nom)}</span>
+      <span aria-hidden className={`initiales-vives t-${teinteDuNom(nom)} grid h-10 w-10 shrink-0 place-items-center rounded-[13px] text-[13px]`}><Lettres>{initials(nom)}</Lettres></span>
       <div className={cn("flex min-h-[60px] min-w-0 flex-1 items-center justify-between gap-3 py-2.5", !premiere && "border-t border-border")}>
         <div className="min-w-0">
           <p className="truncate text-[16px] leading-snug text-foreground">{nom}</p>
@@ -65,7 +67,7 @@ function EnTete({ r, nom, photo, grand, mois, lang, onMois, onPdf }: {
   const [noir, gris] = !r ? ["", ""] : r.empty ? ["", t("Rien d'enregistré pour {month}.", { month: r.label })] : phraseDuMois(r, t);
   const fleche = "grid h-11 w-11 place-items-center rounded-full bg-surface text-foreground transition-opacity active:opacity-60 disabled:opacity-40 md:border md:border-border";
   return (
-    <header className="px-1 pb-1.5 md:px-0">
+    <header className="px-1 pb-1.5 iphone:px-0 md:px-0">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <CreatorAvatar name={nom} photoUrl={photo} className="h-11 w-11 shrink-0 rounded-[14px] bg-surface text-[14px]" />
@@ -110,7 +112,7 @@ function SaPart({ e }: { e: Report["earnings"] }) {
   return (
     <CarteTotal label={t("Ta part, après commission")} valeur={formatEuro(e.share)} blocs={seul ? [] : blocs} className={cadre}
       note={e.billed > 0 ? t("sur {amount} facturés · commission {rate} %", { amount: formatEuro(e.billed), rate: e.rate }) : undefined}>
-      <div className="mt-4 flex items-center gap-3 px-1">
+      <div className="mt-4 flex items-center gap-3 px-1 iphone:px-0">
         <JaugeObjectif signe={e.cashed} cible={e.share} haut={28} attendu className="min-w-0 flex-1" />
         {seul && <StatusPill tone={e.cashed > 0 ? "ok" : "wait"}>{e.cashed > 0 ? t("Encaissé") : t("En attente")}</StatusPill>}
       </div>

@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "./popover";
  * Téléphone : un menu déroulant à la place d'une rangée qui défile (Marc, déc. 2026 : « je dois
  * glisser, je préfère un dropdown », partout sur mobile, côté créateur aussi). Le bouton montre
  * le choix en cours ; un appui ouvre la liste complète. Utilisé par Tabs (4 onglets ou plus),
- * PhonePills et la barre des dossiers de Mails.
+ * la barre des dossiers de Mails et les vues du Planning.
  */
 
 export type DropItem = {

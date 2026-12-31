@@ -222,6 +222,7 @@ export function DoubleAuthSettings({ variant = "card", className }: { variant?: 
     return (
       <div className={cn(MENU_CARD, className)}>
         <MenuLine
+         
           icon={ShieldCheck}
           label={t("Double authentification")}
           detail={open ? undefined : active == null ? undefined : active ? t("Activée") : t("Désactivée")}

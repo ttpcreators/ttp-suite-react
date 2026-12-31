@@ -1,3 +1,4 @@
+import { StatusPill } from "@/components/ui/status-pill";
 import { useState, type ReactNode } from "react";
 import { JaugeObjectif } from "@/components/jauge-objectif";
 import { Check, ChevronRight } from "@/components/icons";
@@ -23,10 +24,10 @@ export function CarteObjectif({ mois, signe, cible, onOpen }: {
   const atteint = !!cible && signe >= cible;
   const note = !cible ? null : signe > cible ? "Objectif dépassé" : atteint ? "Objectif atteint" : `Objectif ${formatEuro(cible)}`;
   return (
-    <button type="button" data-haptic="nav" data-cote="long" onClick={onOpen} className="tuile-verre block w-full rounded-[24px] px-4 pb-4 pt-3.5 text-left transition-opacity active:opacity-80">
+    <button type="button" data-haptic="nav" data-cote="long" onClick={onOpen} className="tuile-verre tuile-mate block w-full rounded-[24px] px-4 pb-4 pt-3.5 text-left transition-opacity active:opacity-80">
       <span className="flex items-center justify-between gap-3 text-[13px] text-muted-foreground">
         <span className="min-w-0 truncate">Signé en {mois}</span>
-        {note && <span className={cn("shrink-0", atteint && "text-ok")}>{note}</span>}
+        {note && (atteint ? <StatusPill tone="ok" size="xs">{note}</StatusPill> : <span className="shrink-0">{note}</span>)}
       </span>
       <span className="mt-1.5 flex items-baseline justify-between gap-3">
         <span className="montant min-w-0 truncate text-[30px] font-medium leading-[1.2] tracking-[-0.03em] tabular-nums text-foreground">{formatEuro(signe)}</span>
@@ -108,7 +109,7 @@ export function CarteRdv({ titre, detail, quand, trait, fait, onClick }: {
   onClick: () => void;
 }) {
   return (
-    <button type="button" data-haptic="nav" onClick={onClick} className="flex w-full items-center gap-3 rounded-[24px] bg-surface px-[18px] py-3.5 text-left transition-colors active:bg-muted">
+    <button type="button" data-haptic="nav" onClick={onClick} className="flex w-full items-center gap-3 bg-surface px-3.5 py-3 text-left transition-colors active:bg-muted">
       <span className={cn("h-9 w-1 shrink-0 rounded-full", trait ?? "bg-foreground/20")} aria-hidden />
       <span className="min-w-0 flex-1">
         <span className={cn("block truncate text-[15px] leading-snug", fait ? "text-muted-foreground" : "text-foreground")}>{titre}</span>
@@ -132,7 +133,7 @@ function Rond({ n }: { n: number }) {
  */
 export function TuileDuo({ titre, nombre, texte, dessin, cote, onOpen }: { titre: string; nombre: number; texte: string; dessin: ReactNode; cote: "gauche" | "droite"; onOpen: () => void }) {
   return (
-    <button type="button" data-haptic="nav" data-cote={cote} onClick={onOpen} className="tuile-verre flex h-[132px] min-w-0 flex-col items-start rounded-[24px] p-4! text-left transition-opacity active:opacity-80">
+    <button type="button" data-haptic="nav" data-cote={cote} onClick={onOpen} className="tuile-verre tuile-mate flex h-[132px] min-w-0 flex-col items-start rounded-[24px] p-4! text-left transition-opacity active:opacity-80">
       <span className="relative z-[2] flex max-w-full items-center gap-2">
         <span className="min-w-0 truncate text-[17px] font-medium leading-tight">{titre}</span>
         <Rond n={nombre} />

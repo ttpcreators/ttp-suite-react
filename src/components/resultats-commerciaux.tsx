@@ -5,7 +5,15 @@ import { resultatsMois, type Apporteur, type CollabSigne } from "@/lib/apporteur
 import { cachetAmount } from "@/lib/collabLinks";
 import { supabase } from "@/lib/supabase";
 import { useLiveKey } from "@/lib/useLive";
+import { CarteTotal } from "@/components/ui/carte-total";
+import { JaugeObjectif } from "@/components/jauge-objectif";
+import { GroupeChiffres, LigneChiffre } from "@/components/ui/lignes-chiffres";
+import { useIsPhone } from "@/lib/iosUi";
+import { pourcentObjectif } from "@/lib/jauge";
+import { getCache, setCache } from "@/lib/viewCache";
 import { cn } from "@/lib/utils";
+
+const moisCourant = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()).slice(0, 7);
 
 /**
  * Résultats commerciaux du mois (lot 4, 2026-12-01), en tête de la page Objectifs : signé
@@ -14,10 +22,11 @@ import { cn } from "@/lib/utils";
  * idée 20 du 13/12).
  */
 export function ResultatsCommerciaux() {
+  const telephone = useIsPhone();
   const live = useLiveKey();
-  const [collabs, setCollabs] = useState<CollabSigne[] | null>(null);
+  const [collabs, setCollabs] = useState<CollabSigne[] | null>(() => getCache<CollabSigne[]>(`stats:signes:${moisCourant()}`));
   const { data: app } = useAppState<AppState>();
-  const mois = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()).slice(0, 7);
+  const mois = moisCourant();
 
   useEffect(() => {
     let alive = true;
@@ -27,24 +36,50 @@ export function ResultatsCommerciaux() {
       .gte("created_at", `${mois}-01`)
       .then(({ data }) => {
         if (!alive || !data) return;
-        setCollabs(
-          (data as { id: string; brand: string | null; cachet: string | null; created_at: string | null; status: string | null }[]).map((c) => ({
-            id: c.id,
-            brand: c.brand,
-            ht: cachetAmount(c.cachet),
-            created_at: c.created_at,
-            status: c.status,
-          })),
-        );
+        const signes = (data as { id: string; brand: string | null; cachet: string | null; created_at: string | null; status: string | null }[]).map((c) => ({
+          id: c.id,
+          brand: c.brand,
+          ht: cachetAmount(c.cachet),
+          created_at: c.created_at,
+          status: c.status,
+        }));
+        setCache(`stats:signes:${mois}`, signes);
+        setCollabs(signes);
       });
     return () => {
       alive = false;
     };
   }, [live, mois]);
 
-  if (!collabs) return null;
+  // Téléphone : la carte garde sa place pendant le chargement, le reste de la page ne saute pas.
+  if (!collabs) return telephone ? <div aria-hidden className="tuile-verre tuile-mate h-[214px] rounded-[24px]" /> : null;
   const r = resultatsMois(collabs, (app?.collabApporteur as Record<string, Apporteur> | undefined) ?? {}, mois);
   const moisLabel = new Intl.DateTimeFormat("fr-FR", { month: "long" }).format(new Date(`${mois}-15T12:00:00`));
+
+  if (telephone) {
+    const apporteurs = r.parApporteur.filter((p) => p.apporteur);
+    return (
+      <>
+        <CarteTotal
+          label={`Signé en ${moisLabel}`}
+          valeur={formatEuro(r.signeHt)}
+          droite={r.cible ? <span className={cn("text-[15px] tabular-nums", r.signeHt >= r.cible ? "text-ok" : "text-foreground")}>{pourcentObjectif(r.signeHt, r.cible)}</span> : undefined}
+          blocs={[
+            { label: "Deals", valeur: String(r.deals) },
+            { label: "En moyenne", valeur: formatEuro(r.panierMoyen) },
+            ...(r.cible ? [{ label: "Objectif", valeur: formatEuro(r.cible) }] : []),
+          ]}
+        >
+          {!!r.cible && <JaugeObjectif signe={r.signeHt} cible={r.cible} className="mt-3" />}
+        </CarteTotal>
+        {apporteurs.length > 0 && (
+          <GroupeChiffres titre="Apporté par">
+            {apporteurs.map((p) => <LigneChiffre key={p.label} titre={p.label} valeur={formatEuro(p.ht)} sous={`${p.deals} deal${p.deals > 1 ? "s" : ""}`} />)}
+          </GroupeChiffres>
+        )}
+      </>
+    );
+  }
 
   return (
     <section className="mb-5 rounded-2xl border border-border bg-surface p-5">
@@ -67,7 +102,7 @@ export function ResultatsCommerciaux() {
       <div className="mt-2 text-[12px] tabular-nums text-muted-foreground">
         {r.deals} deal{r.deals > 1 ? "s" : ""} · panier moyen {formatEuro(r.panierMoyen)}
         {r.sousMinimum > 0 ? ` · ${r.sousMinimum} sous 500 € HT` : ""}
-        {r.avancement !== null ? ` · ${r.avancement} % de la cible` : ""}
+        {r.cible ? ` · ${pourcentObjectif(r.signeHt, r.cible)} de la cible` : ""}
       </div>
 
       {r.parApporteur.length > 0 && (

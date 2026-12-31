@@ -1,3 +1,4 @@
+import { jourProche } from "@/lib/creatorIphone";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { buildDeepLink } from "@/lib/deepLink";
@@ -170,6 +171,9 @@ export function CreatorTodos(p: Props) {
   const filtered = mine.filter((r) => (view === "colonnes" || ctMatchFilter(filter, r, today)) && (!prio || r.priority === prio));
   const groups = ctGroups(filtered);
   const agencyRows = rows.filter((r) => !pourToi(r) && (view === "colonnes" ? !r.done : ctMatchFilter(filter, r, today)) && (!prio || r.priority === prio));
+  /** Téléphone, sans filtre, et plus rien à faire : la carte du haut le dit déjà. */
+  const toutFait = iosPhone && filter === "encours" && !prio && groups.length === 0;
+  const dernieres = toutFait ? mine.filter((r) => r.done).sort((a, b) => (b.done_at ?? "").localeCompare(a.done_at ?? "")).slice(0, 8) : [];
   const ordered = [...groups.flatMap((g) => g.rows), ...agencyRows];
   const showInspector = isLg && view === "liste" && rows.length > 0;
   const inspected = ordered.find((r) => r.id === selId) ?? ordered[0] ?? null;
@@ -238,6 +242,14 @@ export function CreatorTodos(p: Props) {
     return free && free !== "—" ? free : null;
   };
 
+  const natif = estMiseEnPageIphone();
+  const jourCourt = (td: CreatorTodo, due: string) => {
+    const iso = toISODate(td.due);
+    if (!iso) return due;
+    const n = Math.round((Date.parse(iso) - Date.parse(today)) / 86400000);
+    return n === 0 ? t("aujourd'hui") : n === 1 ? t("demain") : jourProche(iso, today, locale);
+  };
+
   const addPoint = async (td: CreatorTodo) => {
     const text = pointInput.trim();
     if (!text) return;
@@ -278,8 +290,8 @@ export function CreatorTodos(p: Props) {
     // Trois infos au plus : qui l'a demandée ou qui s'en occupe (tâche de l'agence, même
     // partagée : « Avec … » reste dans la fiche), sinon avec qui ; l'échéance ; un message de l'agence.
     const meta = [
-      td.source === "agency" ? t(ctSorte(td) === "suivie" ? "Suivie par ton agence" : "Demandée par l'agence") : shared,
-      due && !td.done ? t("Échéance {date}", { date: due }) : null,
+      td.source === "agency" ? t(ctSorte(td) === "suivie" ? "Suivie par ton agence" : natif ? "Ton agence" : "Demandée par l'agence") : shared,
+      due && !td.done && !natif ? t("Échéance {date}", { date: due }) : null,
     ].filter(Boolean) as string[];
     return (
       <li key={td.id}>
@@ -304,14 +316,14 @@ export function CreatorTodos(p: Props) {
               }
             }}
             className={cn(
-              "flex cursor-pointer items-center gap-3 rounded-[20px] px-2.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 sm:px-3",
+              "flex cursor-pointer items-center gap-3 rounded-[20px] px-2.5 py-2.5 iphone:px-4 iphone:py-3 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 sm:px-3",
               on ? "bg-primary/[0.06] ring-[1.5px] ring-inset ring-primary" : "hover:bg-rowhover",
             )}
           >
             {can.terminer && <DoneCircle done={td.done} high={td.priority === "haute"} onToggle={() => p.onToggleDone(td)} labels={doneLabels} />}
             <div className="min-w-0 flex-1">
               <div
-                className={cn("truncate text-[15px] font-medium leading-snug text-foreground iphone:line-clamp-2 iphone:whitespace-normal", td.done && "text-muted-foreground line-through decoration-faint")}
+                className={cn("truncate text-[15px] font-medium leading-snug text-foreground iphone:line-clamp-2 iphone:whitespace-normal", td.done && "text-muted-foreground line-through iphone:no-underline decoration-faint")}
                 title={td.text.length > 45 ? td.text : undefined}
               >
                 {activity.keys.has(`todo:${td.id}`) && <NewDot label={t("Du nouveau de ton agence")} className="mr-1.5 align-middle" />}
@@ -335,6 +347,8 @@ export function CreatorTodos(p: Props) {
                   {subDone} / {subs.length}
                 </span>
               )}
+              {/* App iPhone : le jour est à droite de la ligne, en un mot (« demain », « samedi »). */}
+              {natif && !td.done && late <= 0 && due && <span className="text-[15px] tabular-nums text-muted-foreground">{jourCourt(td, due)}</span>}
               {late > 0 ? (
                 <StatusPill tone="late">
                   <span className="sm:hidden">{t("{n} j", { n: late })}</span>
@@ -377,7 +391,7 @@ export function CreatorTodos(p: Props) {
             <h2
               className={cn(
                 "min-w-0 flex-1 pt-px text-[22px] font-medium leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]",
-                td.done && "text-muted-foreground line-through decoration-faint",
+                td.done && "text-muted-foreground line-through iphone:no-underline decoration-faint",
               )}
             >
               {td.text}
@@ -410,7 +424,7 @@ export function CreatorTodos(p: Props) {
 
           {/* Où j'en suis : le dernier point ; un message de l'agence ressort en bleu. Tâche suivie
               par l'agence : « Où ça en est » (on ne lui demande pas où il en est d'un travail de l'agence). */}
-          {p.progressOn && (
+          {p.progressOn && (last || !estMiseEnPageIphone()) && (
             <button
               type="button"
               onClick={() => {
@@ -512,7 +526,7 @@ export function CreatorTodos(p: Props) {
                           {s.done && <Check className="h-3 w-3" strokeWidth={3} />}
                         </span>
                       )}
-                      <span className={cn("min-w-0 flex-1 break-words text-[13px]", s.done ? "text-faint line-through" : "text-foreground")}>{s.text}</span>
+                      <span className={cn("min-w-0 flex-1 break-words text-[13px]", s.done ? "text-faint line-through iphone:no-underline" : "text-foreground")}>{s.text}</span>
                       {can.sousTaches && (
                         <button
                           type="button"
@@ -716,7 +730,7 @@ export function CreatorTodos(p: Props) {
                   >
                     <span className="flex items-start gap-2">
                       {td.priority === "haute" && <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-priority" />}
-                      <span className={cn("line-clamp-2 text-[13px] font-medium leading-snug text-foreground [overflow-wrap:anywhere]", td.done && "text-muted-foreground line-through")}>{td.text}</span>
+                      <span className={cn("line-clamp-2 text-[13px] font-medium leading-snug text-foreground [overflow-wrap:anywhere]", td.done && "text-muted-foreground line-through iphone:no-underline")}>{td.text}</span>
                     </span>
                     {(due || late > 0) && (
                       <span className={cn("text-[12px]", late > 0 ? TONE_TEXT.late : "text-muted-foreground")}>
@@ -736,16 +750,24 @@ export function CreatorTodos(p: Props) {
   // ── Contenu ──
   let content: ReactNode;
   if (rows.length === 0) {
-    content = <div className="rounded-[20px] border border-border bg-surface shadow-card px-4 py-3 text-sm text-muted-foreground">{t("Aucune tâche.")}</div>;
+    content = <EmptyState icon={Check} title={t("Aucune tâche.")} />;
   } else if (view === "colonnes") {
     content = renderColumns();
+  } else if (toutFait) {
+    // « Tout est fait » est déjà écrit juste au-dessus : pas une seconde carte qui dit « rien », mais ce qu'il a fini.
+    content = dernieres.length > 0 ? (
+      <section className="mt-6">
+        <h2 className="titre-groupe px-1 pb-2.5 text-[20px] font-semibold tracking-[-0.02em] text-foreground">{t("Faites récemment")}</h2>
+        <ul className="lignes flex flex-col gap-0.5 iphone:[--retrait:54px] rounded-[20px] border border-border bg-surface shadow-card p-1.5">{dernieres.map(renderRow)}</ul>
+      </section>
+    ) : null;
   } else if (groups.length === 0) {
     content = (
-      <EmptyState icon={Check} title={mine.length === 0 ? t("Aucune tâche.") : filter === "terminees" ? t("Aucune tâche faite.") : t("Aucune tâche pour ces filtres.")} />
+      <EmptyState className="iphone:mt-4" icon={Check} title={mine.length === 0 ? t("Aucune tâche.") : filter === "terminees" ? t("Aucune tâche faite.") : t("Aucune tâche pour ces filtres.")} />
     );
   } else {
     content = (
-      <div className="flex flex-col gap-4 iphone:pt-4">
+      <div className="flex flex-col gap-4 max-md:pt-4">
         {groups.map((g) => (
           <section key={g.key}>
             <div className="flex items-center gap-2 px-1 pb-2">
@@ -753,7 +775,7 @@ export function CreatorTodos(p: Props) {
               <h3 className="text-[13px] font-medium text-foreground">{t(GROUP_LABEL[g.key])}</h3>
               <span className="ml-auto text-[12px] font-medium tabular-nums text-muted-foreground">{g.rows.length}</span>
             </div>
-            <ul className="lignes flex flex-col gap-0.5 iphone:[--retrait:46px] rounded-[20px] border border-border bg-surface shadow-card p-1.5">{g.rows.map(renderRow)}</ul>
+            <ul className="lignes flex flex-col gap-0.5 iphone:[--retrait:54px] rounded-[20px] border border-border bg-surface shadow-card p-1.5">{g.rows.map(renderRow)}</ul>
           </section>
         ))}
       </div>
@@ -769,7 +791,7 @@ export function CreatorTodos(p: Props) {
           <HelpTip title={t("Ton agence s'en occupe")}>{t("Ce que ton agence fait pour toi. Tu peux répondre.")}</HelpTip>
           <span className="ml-auto text-[12px] font-medium tabular-nums text-muted-foreground">{agencyRows.length}</span>
         </div>
-        <ul className="lignes flex flex-col gap-0.5 iphone:[--retrait:46px] rounded-[20px] border border-border bg-surface shadow-card p-1.5">{agencyRows.map(renderRow)}</ul>
+        <ul className="lignes flex flex-col gap-0.5 iphone:[--retrait:54px] rounded-[20px] border border-border bg-surface shadow-card p-1.5">{agencyRows.map(renderRow)}</ul>
       </section>
     ) : null;
 
@@ -814,10 +836,11 @@ export function CreatorTodos(p: Props) {
 
   return (
     <div>
-      {/* Téléphone : où il en est, en un coup d'œil, avec les filtres au bout (le bouton seul faisait vide). */}
+      {/* Téléphone : où il en est, en un coup d'œil. Les filtres sont dans la barre du haut. */}
+      {iosPhone && rows.length > 0 && filtres}
       {iosPhone && rows.length > 0 && (
-        <section className="flex items-center gap-3.5 verre-liquide rounded-[26px] p-4">
-          <AnneauLueur ton={point.reste ? "encours" : "ok"} etat={point.reste ? point.part : "ferme"} taille={60} trait={3.6}>
+        <section className="flex items-center gap-4 rounded-[24px] bg-surface p-4">
+          <AnneauLueur ton={point.reste ? "avance" : "ok"} etat={point.reste ? point.part : "ferme"} taille={60} trait={3.6}>
             {point.reste ? <span className="text-[15px] font-medium tabular-nums leading-none text-foreground">{point.faites}/{point.reste + point.faites}</span> : <Check className="h-6 w-6 text-foreground" />}
           </AnneauLueur>
           <div className="min-w-0 flex-1">
@@ -830,7 +853,6 @@ export function CreatorTodos(p: Props) {
               ].filter(Boolean)[0] || t("Rien pour aujourd'hui")}
             </p>
           </div>
-          {filtres}
         </section>
       )}
       <PageHeaderRow>
@@ -871,7 +893,7 @@ export function CreatorTodos(p: Props) {
             </CardB>
           )}
           {p.form}
-          {agencySection && <h2 className="px-1 pb-2 text-[15px] font-medium text-foreground">{t("Pour toi")}</h2>}
+          {agencySection && !toutFait && <h2 className="px-1 pb-2 text-[15px] font-medium text-foreground">{t("Pour toi")}</h2>}
           {content}
           {agencySection}
         </div>
@@ -885,7 +907,7 @@ export function CreatorTodos(p: Props) {
 
       {sheetRow && (
         <Overlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" label={sheetRow.text} onClose={closeSheet}>
-          <div className="flex max-h-[88dvh] w-full max-w-md flex-col rounded-[20px] border border-border bg-surface p-5 shadow-card" onClick={(e) => e.stopPropagation()}>
+          <div className="feuille-groupee flex max-h-[88dvh] w-full max-w-md flex-col rounded-[20px] border border-border bg-surface p-5 shadow-card" onClick={(e) => e.stopPropagation()}>
             {renderInspector(sheetRow, true)}
           </div>
         </Overlay>

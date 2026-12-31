@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Lettres } from "@/components/ui/lettres";
+import { teinteDuNom } from "@/lib/teintes";
 import { cn, initials } from "@/lib/utils";
 
 
@@ -18,8 +20,8 @@ export function CreatorAvatar({
 
   if (!photoUrl || broken) {
     return (
-      <div className={cn("grid place-items-center bg-muted font-semibold text-muted-foreground", className)}>
-        {initials(name)}
+      <div className={cn("initiales-vives grid place-items-center", `t-${teinteDuNom(name)}`, className)}>
+        <Lettres>{initials(name)}</Lettres>
       </div>
     );
   }

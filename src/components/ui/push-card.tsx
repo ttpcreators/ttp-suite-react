@@ -5,6 +5,7 @@ import { notifsAutorisees, usePush } from "@/lib/push";
 import { reglagesNotifsIphone } from "@/lib/pushNatif";
 import { toast } from "@/components/ui/toast";
 import { WelcomeModal } from "@/components/ui/welcome-modal";
+import { IconeLigne } from "@/components/ui/icone-ligne";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 
@@ -75,7 +76,8 @@ export function PushCard({ mails = false }: { mails?: boolean }) {
     <>
       {/* Téléphone : deux lignes simples (l'état et l'action, puis l'aide). */}
       <div className="overflow-hidden rounded-[20px] border border-border bg-surface shadow-card md:hidden">
-        <div className="flex min-h-[60px] items-center gap-3 px-3.5 py-2">
+        <div className="flex min-h-[60px] items-center gap-3 px-3.5 py-2 iphone:px-4">
+          <IconeLigne icon={Bell} className="hidden iphone:grid" />
           <span className="min-w-0 flex-1">
             <span className="block text-[15px] text-foreground">{t("Notifications")}</span>
             <span className="block text-[13px] text-muted-foreground">{etatTexte}</span>
@@ -84,7 +86,7 @@ export function PushCard({ mails = false }: { mails?: boolean }) {
             {boutonTexte}
           </button>
         </div>
-        <button type="button" onClick={() => setHelpOpen(true)} className="flex min-h-[46px] w-full items-center border-t border-border/70 px-3.5 text-left text-[15px] text-foreground">
+        <button type="button" onClick={() => setHelpOpen(true)} className="flex min-h-[46px] w-full items-center border-t border-border/70 px-3.5 text-left text-[15px] text-foreground iphone:ml-[58px] iphone:w-auto! iphone:pl-0">
           <span className="min-w-0 flex-1">{t("Comment ça marche ?")}</span>
           <ChevronRight aria-hidden className="h-[18px] w-[18px] shrink-0 text-faint" />
         </button>

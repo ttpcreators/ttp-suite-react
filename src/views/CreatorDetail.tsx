@@ -1126,7 +1126,7 @@ export function CreatorDetail({
                 >
                   {t.done && <Check className="h-3 w-3" />}
                 </span>
-                <span className={cn("text-[14px] leading-snug", t.done && "text-muted-foreground line-through")}>
+                <span className={cn("text-[14px] leading-snug", t.done && "text-muted-foreground line-through iphone:no-underline")}>
                   {t.done && <span className="sr-only">Fait : </span>}
                   {t.text}
                 </span>
@@ -1271,7 +1271,7 @@ export function CreatorDetail({
     const rienDActif = tachesOuvertes.length + br.length + ideas.length + (founder ? inv.length : 0) === 0;
     return (
       <div>
-        <RetourFiche label="Créateurs" onClick={onBack} actions={<ActionMenu items={menu} label="Plus" sheetTitle={titleCase(name)} buttonClassName="grid h-11 w-11 place-items-center"><MoreHorizontal className="h-[22px] w-[22px]" /></ActionMenu>} />
+        <RetourFiche garde={false} label="Créateurs" onClick={onBack} actions={<ActionMenu items={menu} label="Plus" sheetTitle={titleCase(name)} buttonClassName="grid h-11 w-11 place-items-center"><MoreHorizontal className="h-[22px] w-[22px]" /></ActionMenu>} />
         <EnTeteFiche
           photo={<AvatarUpload creatorId={c?.id} name={name} photoUrl={c?.photo_url ?? null} size={96} rounded="rounded-[28px]" onUploaded={(url) => setC((prev) => (prev ? { ...prev, photo_url: url } : prev))} />}
           nom={titleCase(name)}

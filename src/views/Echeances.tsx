@@ -1,6 +1,11 @@
+import { useIosPhone } from "@/components/mobile/ios-sheet";
+import { SwipeRow } from "@/components/mobile/swipe-row";
+import { CreatorAvatar } from "@/components/ui/creator-avatar";
+import { StatusPill } from "@/components/ui/status-pill";
+import { GROUPE_LIGNES } from "@/components/ui/ligne-reglage";
 import { fmtDay } from "@/lib/dates";
 import { useEffect, useMemo, useState } from "react";
-import { Pencil, CalendarClock, RefreshCw } from "@/components/icons";
+import { Pencil, CalendarClock, RefreshCw, X } from "@/components/icons";
 import { useAppState, listAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { titleCase } from "@/lib/utils";
 import { useCreators } from "@/lib/useCreators";
@@ -223,6 +228,9 @@ export function Echeances() {
     }
   };
 
+  const telephone = useIosPhone();
+  const photoDe = (nom: string) => creators.find((c) => titleCase(c.name) === titleCase(nom))?.photo_url ?? null;
+
   const badgeFor = (left: number | null) => {
     if (left == null) return { cls: "bg-rowhover text-muted-foreground", label: "Date invalide" };
     if (left < 0) return { cls: "bg-pill-closed text-white", label: `Expiré depuis ${-left} j` };
@@ -234,7 +242,7 @@ export function Echeances() {
   return (
     <div className="space-y-4">
       <PageHeaderRow>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="ios-phone-hide flex items-center gap-2 text-xs text-muted-foreground">
           <CalendarClock className="h-4 w-4 text-faint" />
           <span className="font-medium text-foreground">{list.length}</span>
           <span>{list.length > 1 ? "contrats suivis" : "contrat suivi"}</span>
@@ -276,6 +284,23 @@ export function Echeances() {
         <div className="rounded-[24px] bg-surface p-8 text-center text-sm text-muted-foreground">
           Aucun contrat suivi
         </div>
+      ) : telephone ? (
+        <ul className={GROUPE_LIGNES}>
+          {rows.map(({ d, end, left }) => (
+            <li key={d.id}>
+              <SwipeRow actions={[{ key: "delete", label: "Arrêter", icon: X, tone: "red", onClick: () => setPendingDel({ message: `Ne plus suivre le contrat de ${titleCase(d.creator)} ? Le contrat reste enregistré.`, run: () => remove(d.id) }) }]}>
+                <button type="button" onClick={() => openEdit(d)} className="flex w-full items-center gap-3.5 px-4 py-3 text-left">
+                  <CreatorAvatar name={titleCase(d.creator)} photoUrl={photoDe(d.creator)} alt="" className="h-[42px] w-[42px] shrink-0 rounded-[13px] text-[13px]" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-medium text-foreground">{titleCase(d.creator)}</span>
+                    <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">{typeLabel(d.type)} · {end ? frDate(end) : `${d.months} mois`}</span>
+                  </span>
+                  <StatusPill tone={left === null || left < 0 ? "closed" : left <= 60 ? "wait" : "ok"} size="xs">{left === null ? "Date ?" : left < 0 ? "Expiré" : left === 0 ? "Aujourd'hui" : `${left} j`}</StatusPill>
+                </button>
+              </SwipeRow>
+            </li>
+          ))}
+        </ul>
       ) : (
         <div className="space-y-3">
           {rows.map(({ d, end, left }) => {

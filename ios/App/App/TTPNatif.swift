@@ -149,6 +149,11 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    /// Le retour depuis le bord, raconté à la page (`src/lib/useEdgeSwipeBack.ts`).
+    static func bord(phase: String, x: CGFloat, y: CGFloat, vitesse: CGFloat) {
+        actif?.notifyListeners("bord", data: ["phase": phase, "x": Double(x), "y": Double(y), "vitesse": Double(vitesse)])
+    }
+
     @objc func barreVisible(_ call: CAPPluginCall) {
         let oui = call.getBool("visible") ?? false
         let anime = call.getBool("anime") ?? true
@@ -424,7 +429,9 @@ final class TTPNatif: CAPPlugin, CAPBridgedPlugin {
 
 extension TTPNatif: NotificationHandlerProtocol {
     func willPresent(notification: UNNotification) -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+        // App ouverte : la page affiche tout de suite ce que la notification annonce.
+        notifyListeners("recue", data: [:])
+        return [.banner, .list, .sound]
     }
 
     func didReceive(response: UNNotificationResponse) {

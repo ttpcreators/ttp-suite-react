@@ -368,7 +368,7 @@ export function CreatorToday({ data, onOpen, onDoneTodo, isHigh, footer, apercu,
                         <IconTile tone="ok" size="sm">
                           <Check />
                         </IconTile>
-                        <span className="min-w-0 flex-1 truncate text-[14px] text-muted-foreground line-through decoration-faint">{d.label}</span>
+                        <span className="min-w-0 flex-1 truncate text-[14px] text-muted-foreground line-through iphone:no-underline decoration-faint">{d.label}</span>
                         {/* Tâche terminée ou contenu signalé à l'agence : pas d'« Annuler » (l'agence est déjà prévenue). */}
                         {!d.id.startsWith("todo:") && !(onContentSent && !apercu && isContentStepId(d.id)) && (
                           <button

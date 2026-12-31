@@ -1,3 +1,5 @@
+import { Lettres } from "@/components/ui/lettres";
+import { teinteDuNom } from "@/lib/teintes";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useEffect, useMemo, useState } from "react";
 import { Spin } from "@/components/ui/loader";
@@ -37,8 +39,8 @@ async function invokeRivals(body: Record<string, unknown>): Promise<{ read?: num
 function Pic({ src, name, size = 36 }: { src?: string; name: string; size?: number }) {
   const [ok, setOk] = useState(true);
   return (
-    <div className="relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-panel text-[10px] font-bold text-foreground" style={{ width: size, height: size }}>
-      {initials(name || "?")}
+    <div className={`initiales-vives t-${teinteDuNom(name || "?")} relative grid shrink-0 place-items-center overflow-hidden rounded-full text-[10px]`} style={{ width: size, height: size }}>
+      <Lettres>{initials(name || "?")}</Lettres>
       {src && ok && <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setOk(false)} className="absolute inset-0 h-full w-full object-cover" />}
     </div>
   );

@@ -1,3 +1,4 @@
+import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2, Copy, Users, SlidersHorizontal, RotateCcw, Minus, Search, Check, FileText, Handshake, ChevronDown, PenLine, Send, X, Image as ImageIcon, LayoutGrid } from "@/components/icons";
 import { Clapperboard } from "@/components/icons";
@@ -106,6 +107,7 @@ const lineLabel = (platform: PlatKey, format: string) =>
 const monthsLabel = (n: number) => (n ? `${n} mois` : "Aucun");
 
 export function Pricing() {
+  const telephone = useIosPhone();
   const creators = useCreators();
   // Onglet de la page : grille de prix (roster et scouting), calcul d'un deal influence, UGC.
   const [vue, setVue] = useStickyState("tarifs:vue", VUES, "grille");
@@ -438,9 +440,9 @@ export function Pricing() {
         className="mb-4"
         label="Type de package"
         items={[
-          { value: "grille", label: "Grille", icon: <LayoutGrid className="h-3.5 w-3.5" /> },
-          { value: "influence", label: "Influence", icon: <Users className="h-3.5 w-3.5" /> },
-          { value: "ugc", label: "UGC", icon: <Clapperboard className="h-3.5 w-3.5" /> },
+          { value: "grille", label: "Grille", icon: telephone ? undefined : <LayoutGrid className="h-3.5 w-3.5" /> },
+          { value: "influence", label: "Influence", icon: telephone ? undefined : <Users className="h-3.5 w-3.5" /> },
+          { value: "ugc", label: "UGC", icon: telephone ? undefined : <Clapperboard className="h-3.5 w-3.5" /> },
         ]}
         value={vue}
         onValueChange={(v) => setVue(v as (typeof VUES)[number])}
@@ -449,7 +451,7 @@ export function Pricing() {
       {vue === "grille" ? <PricingGrille /> : <>
       {/* Téléphone : le prix reste visible en haut pendant la saisie. */}
       {/* Téléphone : collée SOUS la barre de titre iOS (collante elle aussi : 44 px + encoche). */}
-      <div className="sticky top-0 z-20 -mx-4 mb-4 border-b border-border bg-background/95 px-4 py-3 backdrop-blur max-md:top-[calc(env(safe-area-inset-top)+2.75rem)] lg:hidden">{priceCard}</div>
+      <div className="sous-barre sticky top-0 z-20 -mx-4 mb-4 border-b border-border bg-background/95 px-4 py-3 backdrop-blur max-md:top-[calc(env(safe-area-inset-top)+2.75rem)] lg:hidden">{priceCard}</div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* ============ ENTRÉES ============ */}

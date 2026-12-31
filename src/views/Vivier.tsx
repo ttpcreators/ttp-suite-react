@@ -1,3 +1,5 @@
+import { Lettres } from "@/components/ui/lettres";
+import { teinteDuNom } from "@/lib/teintes";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
@@ -43,7 +45,6 @@ import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { useNavActionSlot } from "@/lib/navAction";
 import { FilterPanel } from "@/components/ui/filter-panel";
 import { texteSur } from "../../supabase/functions/_shared/texteSur.ts";
-import { PhonePills } from "@/components/ui/phone-bar";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { DateInput } from "@/components/ui/date-range-picker";
 import { fmtDay, todayISO } from "@/lib/dates";
@@ -53,6 +54,7 @@ import { CREATOR_NICHES, SPORTS, guessNiche } from "@/lib/niche";
 import { LoadingRows } from "@/components/ui/loading";
 import { TitreChamp } from "@/components/ui/titre-champ";
 import { TexteRepliable } from "@/components/ui/texte-repliable";
+import { ListeLongue } from "@/components/ui/liste-longue";
 
 /**
  * VIVIER créateurs (hors roster) : répertoire de créateurs à SOLLICITER pour des
@@ -140,8 +142,8 @@ function ScoutAvatar({ name, photos, size, className, tint = "bg-panel text-fore
   useEffect(() => setFailed(0), [sig]);
   const src = list[failed];
   return (
-    <div className={cn("relative grid shrink-0 place-items-center overflow-hidden font-semibold", tint, className)} style={{ width: size, height: size }}>
-      {initials(name)}
+    <div className={cn("relative grid shrink-0 place-items-center overflow-hidden", tint, "initiales-vives", `t-${teinteDuNom(name)}`, className)} style={{ width: size, height: size }}>
+      <Lettres>{initials(name)}</Lettres>
       {src && (
         <img src={src} alt="" loading="lazy" onError={() => setFailed((n) => n + 1)} className="absolute inset-0 h-full w-full bg-panel object-cover" />
       )}
@@ -932,25 +934,19 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
 
       <div className={cn("grid items-start gap-5", showInspector && "grid-cols-[minmax(0,1fr)_320px]")}>
         <div className="@container min-w-0">
-          {/* Téléphone : recherche, puis UNE rangée de statuts qui défile ; catégorie, contact et
-              tri dans la feuille « Filtres ». */}
+          {/* Téléphone : la recherche ; statut, catégorie, contact et tri derrière « Filtres », en haut. */}
           {iosPhone && (
             <>
-              <PillSearch className="mb-2 sm:max-w-none" value={pageQ} onChange={setPageQ} placeholder="Rechercher" />
-              <PhonePills
-                className="mb-3"
-                label="Filtrer par statut de scouting"
-                value={statusFilter}
-                onChange={(v) => setStatusFilter(v as ScoutStatus | "__all__")}
-                options={[{ value: "__all__", label: "Tous", count: filtered.length }, ...STATUSES.map((s) => ({ value: s.v, label: s.short }))]}
-                after={
+              <PillSearch className="mb-4 sm:max-w-none" value={pageQ} onChange={setPageQ} placeholder="Rechercher" />
                   <FilterPanel
-                    activeCount={(tagFilter !== ALL ? 1 : 0) + (contactFilter !== "all" ? 1 : 0)}
+                    activeCount={(statusFilter !== "__all__" ? 1 : 0) + (tagFilter !== ALL ? 1 : 0) + (contactFilter !== "all" ? 1 : 0)}
                     onClear={() => {
+                      setStatusFilter("__all__");
                       setTagFilter(ALL);
                       setContactFilter("all");
                     }}
                     groups={[
+                      { id: "statut", label: "Statut", value: statusFilter, onChange: (v: string) => setStatusFilter(v as ScoutStatus | "__all__"), options: [{ value: "__all__", label: "Tous" }, ...STATUSES.map((s) => ({ value: s.v, label: s.short }))] },
                       ...(tagList.length > 0
                         ? [{ id: "cat", label: K.catLabel, value: tagFilter, onChange: setTagFilter, options: [{ value: ALL, label: K.allCats, count: rows.length }, ...tagList.map((t) => ({ value: t.key, label: t.label, count: t.count }))] }]
                         : []),
@@ -958,8 +954,6 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                       { id: "tri", label: "Trier", value: sortBy, onChange: (v: string) => setSortBy(v as ScoutSort), options: SCOUT_SORTS.map((v) => ({ value: v, label: SORT_LABEL[v].charAt(0).toLocaleUpperCase("fr") + SORT_LABEL[v].slice(1) })) },
                     ]}
                   />
-                }
-              />
             </>
           )}
           {!iosPhone && <>
@@ -1062,7 +1056,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
             </div>
           ) : (
             <div className="lignes flex flex-col gap-0.5 rounded-[24px] bg-surface p-1.5">
-              {filtered.map((r) => {
+              <ListeLongue id={`scouting:${kind}`} paquet="flex flex-col gap-0.5" balise="div" lignes={filtered} rendre={(r) => {
                 const st = statusOf(r.id);
                 const tone = SCOUT_TONE[st];
                 const fol = latestFollowers(r.id);
@@ -1095,11 +1089,11 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                       <div className="min-w-0 flex-1">
                         <div className="flex min-w-0 items-center gap-1.5">
                           <span className="truncate text-[14px] font-semibold text-foreground">{r.name}</span>
-                          {r.last_contacted && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-foreground/45" title="Déjà contacté" />}
+                          {r.last_contacted && !iosPhone && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-foreground/45" title="Déjà contacté" />}
                           {/* Lot 8 : potentiel (0-100) et signaux d'alerte (src/lib/talentScore.ts). */}
                           {(() => {
                             const sig = signalTalent({ followers: fol, er: er ?? null, perWeek: tracking[r.id]?.igPw ?? null, growth: snapsOf(r.id).length >= 2 ? g : null });
-                            if (sig.score === null) return null;
+                            if (sig.score === null || iosPhone) return null;
                             return (
                               <span
                                 title={sig.alertes.length ? sig.alertes.join(" · ") : "Potentiel : engagement face à sa taille, régularité et taille du compte"}
@@ -1127,9 +1121,9 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                           {athletes && (r.club?.trim() || r.level?.trim()) && (
                             <span className="min-w-0 truncate">{(r.handle || r.email ? "· " : "") + [r.club?.trim(), r.level?.trim()].filter(Boolean).join(" · ")}</span>
                           )}
-                          {/* Petit écran : le statut passe sous le nom */}
-                          <span className={cn("inline-flex shrink-0 items-center gap-1 @xl:hidden", tone === "wait" ? cn("font-medium", TONE_TEXT.wait) : "text-muted-foreground")}>
-                            <span className={cn("ml-0.5 h-1.5 w-1.5 rounded-full", TONE_DOT[tone])} />
+                          {/* Petit écran : le statut a toujours sa ligne, sinon il suivait le @ ou non selon sa longueur */}
+                          <span className={cn("flex w-full shrink-0 items-center gap-1.5 @xl:hidden", tone === "wait" ? cn("font-medium", TONE_TEXT.wait) : "text-muted-foreground")}>
+                            <span className={cn("h-1.5 w-1.5 rounded-full", TONE_DOT[tone])} />
                             {statusMeta(st).label}
                           </span>
                         </div>
@@ -1169,7 +1163,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                     </div>
                   </SwipeRow>
                 );
-              })}
+              }} />
             </div>
           )}
         </div>

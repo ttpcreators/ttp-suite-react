@@ -57,10 +57,10 @@ struct Encre {
         func teinte(_ i: Int, _ defaut: UInt32) -> Color { t.flatMap { $0.count > i ? Color(texte: $0[i]) : nil } ?? Color(hex: defaut) }
         if sombre || fond == .noir {
             let accent = teinte(0, 0x0A84FF)
-            return Encre(texte: Color(hex: 0xF5F5F7), doux: Color(hex: 0xB2B2B8), eteint: .white.opacity(0.13), creux: .white.opacity(0.09), accent: accent, surAccent: teinte(1, 0xFFFFFF), jauge: [teinte(2, 0x4131B4), accent, teinte(3, 0x8FE0FE)], fait: Color(hex: 0x2BD17E), retard: Color(hex: 0xFF6A5C), lueur: true)
+            return Encre(texte: Color(hex: 0xF5F5F7), doux: Color(hex: 0xB2B2B8), eteint: .white.opacity(0.13), creux: .white.opacity(0.09), accent: accent, surAccent: teinte(1, 0xFFFFFF), jauge: [teinte(2, 0x4131B4), accent, teinte(3, 0x8FE0FE)], fait: Color(hex: 0x14E67D), retard: Color(hex: 0xFF4058), lueur: true)
         }
-        let accent = teinte(0, 0x0071E3)
-        return Encre(texte: Color(hex: 0x0B0B0D), doux: Color(hex: 0x6E6E73), eteint: .black.opacity(0.09), creux: Color(hex: 0xF2F2F7), accent: accent, surAccent: teinte(1, 0xFFFFFF), jauge: [teinte(2, 0x351F9A), accent, teinte(3, 0x1BC4F3)], fait: Color(hex: 0x12873F), retard: Color(hex: 0xD92D20))
+        let accent = teinte(0, 0x0060FF)
+        return Encre(texte: Color(hex: 0x0B0B0D), doux: Color(hex: 0x6E6E73), eteint: .black.opacity(0.09), creux: Color(hex: 0xF2F2F7), accent: accent, surAccent: teinte(1, 0xFFFFFF), jauge: [teinte(2, 0x3A14C8), accent, teinte(3, 0x00D0FF)], fait: Color(hex: 0x00913D), retard: Color(hex: 0xE8112D))
     }
 
     /// La couleur d'un type de rendez-vous : la même que dans le Planning (`src/lib/couleurRdv.ts`).

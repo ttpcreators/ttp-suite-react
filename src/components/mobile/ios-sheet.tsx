@@ -1,15 +1,16 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { motion, useDragControls, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
 import { CarteAction, ListeActions, type LigneAction } from "@/components/ui/carte-action";
+import { useFeuille } from "@/lib/feuille";
 import { useIsPhone } from "@/lib/iosUi";
 import { useT } from "@/lib/i18n";
 import { usePageActive } from "@/lib/useLive";
 
 /*
  * Feuilles façon iOS (mode iPhone, téléphone seulement) :
- *   - IosSheet       : feuille qui monte du bas, poignée en haut, se ferme en
- *                      glissant vers le bas ou en touchant le fond ;
+ *   - IosSheet       : feuille qui monte du bas, se ferme en la tirant vers le bas
+ *                      d'où on veut (`useFeuille`) ou en touchant le fond ;
  *   - IosActionSheet : liste d'actions dans la carte qui flotte en bas d'écran (menus ⋯,
  *                      statuts), voir components/ui/carte-action.tsx.
  */
@@ -18,8 +19,6 @@ import { usePageActive } from "@/lib/useLive";
 export function useIosPhone(): boolean {
   return useIsPhone();
 }
-
-const SPRING = { type: "spring" as const, damping: 34, stiffness: 380, mass: 0.9 };
 
 /**
  * Bloque le défilement de la page derrière une feuille ouverte. `on` false : feuille d'une page
@@ -42,45 +41,25 @@ function useLockScroll(on = true) {
  * du bas de l'iPhone (règles `.ios-sheet-panel` dans index.css).
  */
 export function IosSheet({ onClose, children, zIndex = 1000, label }: { onClose: () => void; children: ReactNode; zIndex?: number; label?: string }) {
-  const drag = useDragControls();
+  const racine = useRef<HTMLDivElement>(null);
+  const panneau = useRef<HTMLDivElement>(null);
+  const fond = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
   // Feuille d'une page gardée ouverte mais cachée (iPhone : on est passé à un autre onglet, ou un
   // lien a ouvert une autre page) : elle reste ouverte avec sa saisie, mais cachée jusqu'au retour.
   const shown = usePageActive();
   useLockScroll(shown);
+  useFeuille({ racine, panneau, fond, onClose, immobile: !!reduce });
   return createPortal(
-    <div hidden={!shown} className="ios-sheet fixed inset-0 flex items-end justify-center" style={{ zIndex }} role={shown ? "dialog" : undefined} aria-modal={shown ? true : undefined} aria-label={label}>
-      <motion.div
-        className="absolute inset-0 bg-black/40"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: reduce ? 0 : 0.2 }}
-        onClick={onClose}
-      />
-      <motion.div
-        className="ios-sheet-panel relative w-full"
-        initial={{ y: reduce ? 0 : "100%" }}
-        animate={{ y: 0 }}
-        transition={reduce ? { duration: 0 } : SPRING}
-        drag="y"
-        dragControls={drag}
-        dragListener={false}
-        dragConstraints={{ top: 0, bottom: 0 }}
-        dragElastic={{ top: 0, bottom: 0.9 }}
-        onDragEnd={(_, info) => {
-          if (info.offset.y > 110 || info.velocity.y > 650) onClose();
-        }}
-      >
-        {/* Poignée : on la tire vers le bas pour fermer. */}
-        <div
-          className="absolute inset-x-0 top-0 z-20 flex h-6 touch-none justify-center pt-[7px]"
-          onPointerDown={(e) => drag.start(e)}
-          aria-hidden
-        >
+    <div ref={racine} hidden={!shown} className="ios-sheet fixed inset-0 flex items-end justify-center" style={{ zIndex }} role={shown ? "dialog" : undefined} aria-modal={shown ? true : undefined} aria-label={label}>
+      <div ref={fond} data-fond className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div ref={panneau} data-panneau className="ios-sheet-panel relative w-full">
+        {/* Poignée : elle emmène la feuille même quand le contenu est descendu. */}
+        <div data-poignee className="absolute inset-x-0 top-0 z-20 flex h-6 touch-none justify-center pt-[7px]" aria-hidden>
           <span className="h-[5px] w-9 rounded-full bg-foreground/20" />
         </div>
         {children}
-      </motion.div>
+      </div>
     </div>,
     document.body,
   );

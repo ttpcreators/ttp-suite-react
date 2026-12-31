@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { brancherAttente, fetchAttente } from "./attenteDb";
+import { finDuGeste } from "./defilement";
 import { creerLectures, type Compteurs } from "./lectures";
 import { lireSessionGardee, requeteBloquee } from "./sessionHorsLigne";
 
@@ -96,6 +97,7 @@ const guardedFetch: typeof fetch = (input, init) => {
 export const lectures = creerLectures({
   envoyer: guardedFetch,
   compteurs: async () => {
+    if (!storedSessionRaw()) return null; // page de connexion : la base refuserait
     const { data, error } = await supabase.rpc("compteurs_tables");
     return !error && data && typeof data === "object" && !Array.isArray(data) ? (data as Compteurs) : null;
   },
@@ -115,7 +117,9 @@ export function watchDbFailures(fn: (f: DbFailureInfo) => void): void {
  * journal. On lit une copie de la réponse, sans retarder ni modifier celle de l'app.
  */
 const watchedFetch: typeof fetch = async (input, init) => {
+  const depart = performance.now();
   const res = await lectures.fetch(input, init);
+  if (!init?.method || init.method === "GET") await finDuGeste(depart); // la page ne se redessine pas sous le doigt
   const cb = onDbFailure;
   if (cb && res.status >= 400) {
     try {

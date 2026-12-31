@@ -61,7 +61,7 @@ export function SignaturePad({ value, onChange }: { value: SignatureData | null;
     <canvas
       ref={ref}
       aria-label="Zone de signature : dessine ta signature"
-      className="h-[130px] w-full max-w-[360px] cursor-crosshair touch-none rounded-xl border border-dashed border-border bg-white"
+      className="h-[130px] w-full max-w-[360px] cursor-crosshair touch-none rounded-2xl border border-border bg-white"
       style={{ aspectRatio: `${W} / ${H}` }}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);

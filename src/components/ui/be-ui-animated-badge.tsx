@@ -213,7 +213,7 @@ export function AnimatedBadge({
               initial={reduce ? false : "initial"}
               animate={reduce ? { opacity: 1 } : "animate"}
               exit={reduce ? undefined : "exit"}
-              className="inline-flex will-change-transform"
+              className="inline-flex"
             >
               {status === "loading" && !icon ? (
                 // Chargement : les trois points animés de l'app (components/ui/loader).
@@ -236,7 +236,7 @@ export function AnimatedBadge({
               initial={reduce ? false : "initial"}
               animate={reduce ? { opacity: 1 } : "animate"}
               exit={reduce ? undefined : "exit"}
-              className="inline-block will-change-transform"
+              className="inline-block"
             >
               {children}
             </motion.span>

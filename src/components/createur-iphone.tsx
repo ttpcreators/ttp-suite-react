@@ -1,6 +1,9 @@
+import { LogoMarque } from "@/components/ui/logo-marque";
 import { useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { ChevronRight } from "@/components/icons";
+import { BarChart3, ChevronRight, PenLine, Send, Upload, type LucideIcon } from "@/components/icons";
+import { TtpGains, TtpPlanning, TtpTodo } from "@/components/icons/ttp-icons";
+import { IconeLigne } from "@/components/ui/icone-ligne";
 import { CochonTirelire } from "@/components/cochon-tirelire";
 import { MissionStages } from "@/components/creator-missions";
 import { NewDot } from "@/components/ui/new-dot";
@@ -37,7 +40,7 @@ export function CarteEtape({ titre, detail, late, bouton, boutonInactif, busy, o
 }) {
   const t = useT();
   return (
-    <section aria-label={t("Ta prochaine étape")} data-cote="long" className="tuile-verre rounded-[24px] p-5">
+    <section aria-label={t("Ta prochaine étape")} data-cote="long" className="tuile-verre tuile-mate rounded-[24px] p-5">
       <button type="button" onClick={onOpen ?? onAction} disabled={!onOpen && !onAction} className="block w-full py-0! text-left">
         <span role="heading" aria-level={2} className="block text-balance text-[18px] font-semibold leading-[1.2] tracking-[-0.015em] text-foreground [overflow-wrap:anywhere]">{titre}</span>
         {detail && <span className={cn("mt-1.5 line-clamp-2", PETIT, late ? "text-foreground" : "text-muted-foreground")}>{detail}</span>}
@@ -73,7 +76,7 @@ export function CarteCollab({ label, valeur, detail, late, etape, publication, b
 }) {
   const t = useT();
   return (
-    <section data-cote="long" className="tuile-verre rounded-[24px] p-4">
+    <section data-cote="long" className="tuile-verre tuile-mate rounded-[24px] p-4">
       {valeur && (
         <div className="px-1 pb-4">
           <p className={cn("text-muted-foreground", PETIT)}>{label}</p>
@@ -109,7 +112,7 @@ export function CarteArgent({ label, valeur, note, retard, ouvrir, onOpen }: {
   onOpen: () => void;
 }) {
   return (
-    <button type="button" data-haptic="nav" onClick={onOpen} data-cote="long" className="tuile-verre flex w-full items-end justify-between gap-3 rounded-[24px] p-4! pt-[18px]! text-left transition-opacity active:opacity-70">
+    <button type="button" data-haptic="nav" onClick={onOpen} data-cote="long" className="tuile-verre tuile-mate flex w-full items-end justify-between gap-3 rounded-[24px] p-4! pt-[18px]! text-left transition-opacity active:opacity-70">
       <span className="min-w-0">
         <span className={cn("block truncate text-muted-foreground", PETIT)}>{label}</span>
         <span className="montant mt-0.5 block truncate text-[36px] font-medium leading-[1.2] tracking-[-0.03em] tabular-nums text-foreground">{valeur}</span>
@@ -134,7 +137,7 @@ export function TuileAccueil({ cote, label, valeur, texte, note, ton, dessin, on
   onOpen: () => void;
 }) {
   return (
-    <button type="button" data-haptic="nav" onClick={onOpen} data-cote={cote} className="tuile-verre flex min-w-0 flex-col rounded-[24px] p-4! text-left transition-opacity active:opacity-70">
+    <button type="button" data-haptic="nav" onClick={onOpen} data-cote={cote} className="tuile-verre tuile-mate flex min-w-0 flex-col rounded-[24px] p-4! text-left transition-opacity active:opacity-70">
       <span className="flex h-9 w-full items-start justify-between gap-1">
         <span className={cn("block min-w-0 truncate text-muted-foreground", PETIT)}>{label}</span>
         {dessin}
@@ -159,10 +162,23 @@ export function ListeIphone({ titre, droite, children }: { titre: string; droite
   );
 }
 
+/** Ce qu'est une ligne de l'accueil : son icône se retrouve dans le Menu et le Planning. */
+export type SorteLigne = "tache" | "rdv" | "publication" | "contenu" | "script" | "facture" | "stats";
+const SORTES: Record<SorteLigne, { icon: LucideIcon }> = {
+  tache: { icon: TtpTodo },
+  rdv: { icon: TtpPlanning },
+  publication: { icon: Send },
+  contenu: { icon: Upload },
+  script: { icon: PenLine },
+  facture: { icon: TtpGains },
+  stats: { icon: BarChart3 },
+};
+
 /** Une ligne de l'accueil : ce qu'il faut faire, et à droite l'heure, la date ou une flèche. */
-export function LigneJour({ titre, detail, quand, onOpen }: { titre: string; detail?: string; quand?: string; onOpen: () => void }) {
+export function LigneJour({ sorte, titre, detail, quand, onOpen }: { sorte: SorteLigne; titre: string; detail?: string; quand?: string; onOpen: () => void }) {
   return (
-    <button type="button" data-haptic="nav" onClick={onOpen} className="flex min-h-[52px] w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-muted">
+    <button type="button" data-haptic="nav" onClick={onOpen} className="flex min-h-[52px] w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-muted iphone:[--retrait:58px]">
+      <IconeLigne icon={SORTES[sorte].icon} />
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[15px] leading-snug text-foreground [overflow-wrap:anywhere]">{titre}</span>
         {detail && <span className={cn("block truncate text-muted-foreground", PETIT)}>{detail}</span>}
@@ -173,9 +189,8 @@ export function LigneJour({ titre, detail, quand, onOpen }: { titre: string; det
 }
 
 /** Une collab : la marque, où elle en est en une phrase, les 5 étapes en barre, et son bouton s'il y a une chose à faire. */
-export function LigneCollab({ marque, initiales, phrase, etape, quand, late, nouveau, action, premier, onAction, onOpen }: {
+export function LigneCollab({ marque, phrase, etape, quand, late, nouveau, action, premier, onAction, onOpen }: {
   marque: string;
-  initiales: string;
   phrase: string;
   /** Dernière étape faite, de -1 à 4. Absente : pas de barre (collab terminée, accueil). */
   etape?: number;
@@ -193,7 +208,7 @@ export function LigneCollab({ marque, initiales, phrase, etape, quand, late, nou
   return (
     <div className={cn("iphone:[--retrait:70px]", action && "pb-4")}>
       <button type="button" data-haptic="nav" onClick={onOpen} className={cn("flex w-full gap-3 px-4 pt-3.5! text-left", action ? "pb-0!" : "pb-3.5!", etape !== undefined && "flex-wrap", "items-center")}>
-        <span aria-hidden className={cn("grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[13px] bg-field text-muted-foreground", PETIT)}>{initiales}</span>
+        <LogoMarque marque={marque} />
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-1.5 text-[15px] leading-snug text-foreground">
             {nouveau && <NewDot label={t("Du nouveau de ton agence")} />}
@@ -208,7 +223,7 @@ export function LigneCollab({ marque, initiales, phrase, etape, quand, late, nou
         )}
         {etape !== undefined && (
           <span role="img" aria-label={t("Étape {n} sur 5", { n: Math.max(0, etape + 1) })} className="ml-[54px] flex basis-full gap-1">
-            {[0, 1, 2, 3, 4].map((i) => <span key={i} className={cn("h-[5px] flex-1 rounded-full", i <= etape ? "bg-primary" : "bg-foreground/[0.1]")} />)}
+            {[0, 1, 2, 3, 4].map((i) => <span key={i} className={cn("h-[5px] flex-1 rounded-full", i > etape ? "bg-[var(--progres-vide)]" : etape === 4 ? "bg-pill-ok iphone:bg-[var(--progres)]" : "bg-[var(--progres)]")} />)}
           </span>
         )}
       </button>
@@ -267,7 +282,7 @@ export function GraphiqueMois({ titre, total, serie, aVenir, montant, court, lon
                   initial={calme ? false : { height: "3%" }}
                   animate={{ height: `${m.total ? h[i] * 100 : 3}%` }}
                   transition={{ duration: calme ? 0 : 0.5, delay: calme ? 0 : i * 0.03, ease: [0.16, 1, 0.3, 1] }}
-                  className={cn("w-full rounded-[10px] transition-colors", (choisi === null ? i === fin : i === choisi) ? "bg-primary" : i === fin ? "bg-primary/30" : "bg-foreground/[0.12]")}
+                  className={cn("w-full rounded-[10px] transition-colors", (choisi === null ? i === fin : i === choisi) ? "bg-primary" : "bg-primary/30")}
                 />
               </span>
               <span className={cn("truncate text-center text-[12px] leading-tight", (choisi === null ? i === fin : i === choisi) ? "text-primary" : "text-muted-foreground")}>{nom(i, court)}</span>
@@ -286,10 +301,10 @@ export function GraphiqueMois({ titre, total, serie, aVenir, montant, court, lon
 }
 
 /** Un versement : la marque et sa date, le montant et où il en est. */
-export function LigneVersement({ marque, initiales, detail, montant, ton, statut, objet }: { marque: string; initiales: string; detail: string; montant: string; ton: StatusTone; statut: string; /** Collab visée par une notification. */ objet?: string }) {
+export function LigneVersement({ marque, detail, montant, ton, statut, objet }: { marque: string; detail: string; montant: string; ton: StatusTone; statut: string; /** Collab visée par une notification. */ objet?: string }) {
   return (
     <div data-objet={objet} className="flex min-h-16 items-center gap-3 px-4 py-3 iphone:[--retrait:70px]">
-      <span aria-hidden className={cn("grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[13px] bg-field text-muted-foreground", PETIT)}>{initiales}</span>
+      <LogoMarque marque={marque} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] leading-snug text-foreground">{marque}</span>
         {detail && <span className={cn("block text-muted-foreground", PETIT)}>{detail}</span>}

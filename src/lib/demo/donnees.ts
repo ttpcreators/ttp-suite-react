@@ -70,9 +70,11 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
     ig: { followers: abonnes, username: `${sansAccent(name)}.demo`, feed: publicationsDe(i, abonnes) }, tt: null, yt: null,
     mediakit: {
       slug: sansAccent(name), bio: `${name.split(" ")[0]} partage son quotidien autour de la discipline « ${niche} » : entraînements, conseils simples et coulisses.`, tags: [niche, "Lifestyle", ville],
-      audience: { age: [{ label: "18-24", value: "31" }, { label: "25-34", value: "46" }, { label: "35-44", value: "15" }], gender: { femmes: "58", hommes: "42" }, pays: [{ country: "France", value: "78" }, { country: "Belgique", value: "9" }] },
-      platforms: [{ name: "instagram", handle: `@${sansAccent(name)}.demo`, followers: enK(abonnes), engagement: er }],
+      audience: { age: [{ label: "18-24", pct: "31" }, { label: "25-34", pct: "46" }, { label: "35-44", pct: "15" }], gender: { femmes: "58", hommes: "42" }, pays: [{ name: "France", pct: "78" }, { name: "Belgique", pct: "9" }] },
+      platforms: [{ key: "instagram", handle: `@${sansAccent(name)}.demo`, followers: enK(abonnes), engagement: er }],
       rates: [{ label: "Reel", price: String(900 + i * 150) }, { label: "Story", price: String(300 + i * 40) }],
+      ...(i % 3 === 0 ? { bioEn: `${name.split(" ")[0]} shares a daily routine built around training, simple advice and behind the scenes.` } : {}),
+      brands: ["Maison Alba", "Orizon Nutrition", "Studio Velta"].slice(0, 1 + (i % 3)).map((b) => ({ name: b })), theme: ["bordeaux", "blanc", "sauge", "ivoire"][i % 4],
     },
   }));
   const nom = (i: number) => creators[i].name;

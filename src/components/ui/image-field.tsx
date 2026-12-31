@@ -120,14 +120,14 @@ export function ImageField({
         <button
           type="button"
           onClick={() => !busy && inputRef.current?.click()}
-          className={`relative grid shrink-0 place-items-center overflow-hidden rounded-lg border border-dashed border-border bg-surface text-faint transition-colors hover:border-primary hover:text-primary ${boxClass}`}
+          className={`relative grid shrink-0 place-items-center overflow-hidden rounded-[16px] bg-field text-muted-foreground transition-colors hover:text-primary ${boxClass}`}
         >
           {url ? (
             <img src={url} alt="" className="h-full w-full object-cover" />
           ) : busy ? (
             <Spin size={16} />
           ) : (
-            <Camera className="h-4 w-4" />
+            <Camera className="h-6 w-6" />
           )}
         </button>
         {url ? (

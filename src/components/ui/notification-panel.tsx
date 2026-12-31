@@ -69,12 +69,12 @@ function Avatar({ item }: { item: PanelItem }) {
   const Icon = item.icon;
   return (
     <span className="relative block h-9 w-9 shrink-0">
-      <span aria-hidden className={cn("grid h-9 w-9 place-items-center rounded-full bg-field text-[12px] font-semibold", item.tone === "late" ? "text-late" : item.tone === "wait" ? "text-wait" : "text-muted-foreground")}>
+      <span aria-hidden className={cn("rond-trait grid h-9 w-9 place-items-center rounded-full bg-field text-[12px] font-semibold", item.tone === "late" ? "text-late" : item.tone === "wait" ? "text-wait" : "text-muted-foreground")}>
         {item.initials ? item.initials : <Icon className="h-[18px] w-[18px]" />}
       </span>
       {/* Genre d'évènement, lisible sans lire la phrase */}
       {item.initials && (
-        <span aria-hidden className={cn("absolute -bottom-0.5 -right-0.5 grid h-[15px] w-[15px] place-items-center rounded-full ring-2 ring-surface", item.tone === "late" || item.tone === "wait" ? TONE_SOLID[item.tone] : "bg-primary text-primary-foreground")}>
+        <span aria-hidden className={cn("absolute -bottom-0.5 -right-0.5 grid h-[15px] w-[15px] place-items-center rounded-full ring-2 ring-surface", item.tone === "late" || item.tone === "wait" ? TONE_SOLID[item.tone] : "rond-trait bg-primary text-primary-foreground")}>
           <Icon className="h-[9px] w-[9px]" />
         </span>
       )}

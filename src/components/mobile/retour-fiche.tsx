@@ -1,8 +1,20 @@
-import { useContext, useLayoutEffect, type ReactNode } from "react";
+import { useContext, useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { estMiseEnPageIphone } from "@/lib/appNative";
 import { NavActionSlotContext } from "@/lib/navAction";
 import { IosBackButton } from "@/components/mobile/ios-shell";
+import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
+
+/**
+ * La dernière position connue de chaque zone qui défile. À l'ouverture d'une fiche courte, le navigateur
+ * remonte la page avant qu'on puisse la lire : sans cette note, la liste revenait tout en haut.
+ */
+const positions = new WeakMap<EventTarget, number>();
+if (typeof document !== "undefined") {
+  document.addEventListener("scroll", (e) => {
+    if (e.target instanceof HTMLElement) positions.set(e.target, e.target.scrollTop);
+  }, { capture: true, passive: true });
+}
 
 /**
  * Le retour d'une fiche ouverte DANS une page (une collab, un mail, un cadeau…).
@@ -14,16 +26,44 @@ import { IosBackButton } from "@/components/mobile/ios-shell";
  * L'emplacement vient de NavActionSlotContext : une page gardée ouverte mais cachée n'en a pas,
  * elle ne touche donc jamais la barre de la page affichée.
  */
-export function RetourFiche({ label, onClick, ouvert = true, actions, children }: {
+export function RetourFiche({ label, onClick, ouvert = true, actions, children, garde = true }: {
   label: string;
   onClick: () => void;
   /** Fiche affichée ? (certaines pages la gardent montée, cachée) */
   ouvert?: boolean;
   actions?: ReactNode;
   children?: ReactNode;
+  /** La fiche s'ouvre en haut et la liste retrouve sa place au retour ; non : la page s'en charge elle-même. */
+  garde?: boolean;
 }) {
   const slot = useContext(NavActionSlotContext);
+  const place = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const zone = garde ? slot?.closest<HTMLElement>(".barre-titre")?.parentElement : null;
+    if (!zone || !ouvert) return;
+    place.current ??= positions.get(zone) ?? zone.scrollTop;
+    zone.scrollTop = 0;
+  }, [garde, ouvert, slot]);
+  useLayoutEffect(() => {
+    if (!ouvert) return;
+    const zone = slot?.closest<HTMLElement>(".barre-titre")?.parentElement;
+    return () => {
+      const y = place.current;
+      place.current = null;
+      // Une fois la liste remise dans la page, avant qu'elle ne s'affiche.
+      if (zone && y !== null) queueMicrotask(() => { zone.scrollTop = y; });
+    };
+    // Seulement à la fermeture : quitter l'onglet puis revenir garde la place.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [ouvert]);
   const barre = ouvert && estMiseEnPageIphone() ? slot?.closest<HTMLElement>(".barre-titre") ?? null : null;
+  // Tirer depuis le bord gauche fait comme ce bouton, sur toutes les fiches. Une page qui pose sa propre
+  // zone, plus profonde, garde la main (voir useEdgeSwipeBack).
+  const contenu = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    contenu.current = (barre?.nextElementSibling as HTMLElement | null) ?? null;
+  }, [barre]);
+  useEdgeSwipeBack(contenu, barre ? onClick : null);
   const avecActions = !!actions;
   useLayoutEffect(() => {
     if (!barre) return;

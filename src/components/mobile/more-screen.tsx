@@ -1,3 +1,4 @@
+import { IconeLigne } from "@/components/ui/icone-ligne";
 import { useId, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, LogOut, Moon, type LucideIcon } from "@/components/icons";
 import { LiensLegaux } from "@/components/liens-legaux";
@@ -7,8 +8,8 @@ import { menuCount } from "@/lib/menuCount";
 import { cn } from "@/lib/utils";
 
 /*
- * Page « Menu » du téléphone (agence) : le profil, les favoris en grandes tuiles, puis toutes
- * les pages. Les sous-pages restent repliées (la page a déjà ses onglets) : une flèche les ouvre.
+ * Page « Menu » du téléphone (agence) : le profil, les favoris en tuiles, dans l'ordre choisi, puis toutes
+ * les pages. Celles de la barre du bas n'y sont pas répétées (Marc, 31/12/2026). Les sous-pages restent repliées (la page a déjà ses onglets) : une flèche les ouvre.
  */
 
 export type MoreItem = { id: string; label: string; icon: LucideIcon; children?: { id: string; label: string }[] };
@@ -16,7 +17,7 @@ export type MoreSection = { id: string; label: string; items: MoreItem[] };
 
 const CARD = "overflow-hidden rounded-[20px] border border-border/60 bg-surface";
 /** Carte de lignes : dans l'app iPhone, chaque ligne devient sa propre tuile (`lignes`, src/index.css). */
-const LISTE = `lignes iphone:[--retrait:52px] ${CARD}`;
+const LISTE = `lignes iphone:[--retrait:60px] ${CARD}`;
 const PRESS = "transition-colors duration-[var(--dur-press)] active:bg-muted";
 const LINE = "border-t border-border/70 first:border-t-0";
 
@@ -26,10 +27,15 @@ export function MenuCount({ n, className }: { n?: number; className?: string }) 
   return <span className={cn("shrink-0 text-[15px] font-medium tabular-nums text-primary", className)}>{n > 99 ? "99+" : n}</span>;
 }
 
-function Section({ title, children }: { title?: string; children: ReactNode }) {
+function Section({ title, action, children }: { title?: string; /** Bouton à droite du titre. */ action?: { label: string; onClick: () => void }; children: ReactNode }) {
   return (
     <section>
-      {title && <h2 className="px-1 pb-2 text-[15px] font-medium text-foreground">{title}</h2>}
+      {title && (
+        <div className="flex items-end justify-between gap-3">
+          <h2 className="px-1 pb-2 text-[15px] font-medium text-foreground">{title}</h2>
+          {action && <button type="button" onClick={action.onClick} className="-mt-3 min-h-11 shrink-0 px-1 pb-2 pt-3 text-[15px] text-primary">{action.label}</button>}
+        </div>
+      )}
       {children}
     </section>
   );
@@ -66,7 +72,7 @@ export function MenuLine({ icon: Icon, label, detail, count, chevron, destructiv
         onClick={onClick}
         className={cn("flex min-h-[52px] min-w-0 flex-1 items-center gap-3.5 pl-4 text-left", trailing ? "pr-1" : "pr-4", destructive ? "text-dangertext" : "text-foreground", PRESS)}
       >
-        <Icon className="h-[22px] w-[22px] shrink-0" strokeWidth={1.5} />
+        <IconeLigne icon={Icon} className={destructive ? "text-dangertext" : undefined} />
         <span className="min-w-0 flex-1 truncate text-[16px]">{label}</span>
         {detail != null && <span className="max-w-[45%] shrink-0 truncate text-[15px] text-muted-foreground">{detail}</span>}
         <MenuCount n={count} />
@@ -90,7 +96,7 @@ function PageRow({ item, badges, onSelect }: { item: MoreItem; badges: Record<st
     <div className={LINE}>
       <div className="flex items-stretch">
         <button type="button" data-haptic="nav" onClick={() => onSelect(item.id)} className={cn("flex min-h-[52px] min-w-0 flex-1 items-center gap-3.5 pl-4 text-left", kids.length ? "pr-1" : "pr-4", PRESS)}>
-          <item.icon className="h-[22px] w-[22px] shrink-0 text-foreground" strokeWidth={1.5} />
+          <IconeLigne icon={item.icon} />
           <span className="min-w-0 flex-1 truncate text-[16px] text-foreground">{item.label}</span>
           <MenuCount n={open ? badges[item.id] : menuCount(item, badges)} />
           {!kids.length && <ChevronRight className="hidden h-[18px] w-[18px] shrink-0 text-faint iphone:block" strokeWidth={2} />}
@@ -113,7 +119,7 @@ function PageRow({ item, badges, onSelect }: { item: MoreItem; badges: Record<st
           <div className="overflow-hidden">
             <div className="pb-2">
               {kids.map((c) => (
-                <button key={c.id} type="button" data-haptic="nav" onClick={() => onSelect(item.id, c.id)} className={cn("flex min-h-11 w-full items-center gap-3 pl-[52px] pr-4 text-left", PRESS)}>
+                <button key={c.id} type="button" data-haptic="nav" onClick={() => onSelect(item.id, c.id)} className={cn("flex min-h-11 w-full items-center gap-3 pl-[60px] pr-4 text-left", PRESS)}>
                   <span className="min-w-0 flex-1 truncate text-[15px] text-muted-foreground">{c.label}</span>
                   <MenuCount n={badges[c.id]} />
                 </button>
@@ -127,12 +133,13 @@ function PageRow({ item, badges, onSelect }: { item: MoreItem; badges: Record<st
 }
 
 export function MoreScreen({
-  profile, favorites, sections, onSelect, dark, onToggleTheme, onExit, links = [], badges = {},
+  profile, favorites, onEditFavorites, sections, onSelect, dark, onToggleTheme, onExit, links = [], badges = {},
 }: {
   /** Carte du haut (photo, nom, rôle) : `onClick` ouvre les paramètres. */
   profile: { avatar: ReactNode; name: ReactNode; sub: string; onClick?: () => void };
   /** Pages favorites, en tuiles. */
   favorites: MoreItem[];
+  onEditFavorites?: () => void;
   sections: MoreSection[];
   onSelect: (id: string, sub?: string) => void;
   dark: boolean;
@@ -164,27 +171,23 @@ export function MoreScreen({
         ))}
       </div>
 
-      {favorites.length > 0 && (
-        <Section title={t("Favoris")}>
+      {(favorites.length > 0 || onEditFavorites) && (
+        <Section title={t("Favoris")} action={onEditFavorites && { label: t("Modifier"), onClick: onEditFavorites }}>
           <div className="grid grid-cols-2 gap-2.5">
-            {favorites.map((it, i) => {
-              // Nombre impair : la dernière prend la largeur, en une ligne.
-              const wide = i === favorites.length - 1 && i % 2 === 0;
-              const count = <MenuCount n={menuCount(it, badges)} className="text-[20px] leading-6" />;
-              const icon = <it.icon className="h-6 w-6 shrink-0 text-foreground" strokeWidth={1.5} />;
-              const label = <span className="min-w-0 max-w-full truncate text-[16px] font-medium text-foreground">{it.label}</span>;
-              return (
-                <button
-                  key={it.id}
-                  type="button"
-                  data-haptic="nav"
-                  onClick={() => onSelect(it.id)}
-                  className={cn(CARD, PRESS, "flex p-4 text-left", wide ? "col-span-2 min-h-[60px] items-center gap-3.5" : "min-h-[88px] flex-col justify-between")}
-                >
-                  {wide ? <>{icon}<span className="flex min-w-0 flex-1">{label}</span>{count}</> : <><span className="flex w-full items-start justify-between">{icon}{count}</span>{label}</>}
-                </button>
-              );
-            })}
+            {favorites.map((it, i) => (
+              // Nombre impair : la dernière prend la largeur.
+              <button
+                key={it.id}
+                type="button"
+                data-haptic="nav"
+                onClick={() => onSelect(it.id)}
+                className={cn(CARD, PRESS, "flex items-center gap-3 p-[18px] text-left", i === favorites.length - 1 && i % 2 === 0 && "col-span-2")}
+              >
+                <it.icon className="h-6 w-6 shrink-0 text-foreground" strokeWidth={1.5} />
+                <span className="min-w-0 flex-1 truncate text-[16px] text-foreground">{it.label}</span>
+                <MenuCount n={menuCount(it, badges)} />
+              </button>
+            ))}
           </div>
         </Section>
       )}

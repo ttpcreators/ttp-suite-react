@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { orderByIds } from "./nav";
+import { mergeOrder, orderByIds } from "./nav";
 
 describe("ordre des favoris", () => {
   const items = ["aujourdhui", "todo", "mails", "contacts"].map((id) => ({ id }));
@@ -10,5 +10,11 @@ describe("ordre des favoris", () => {
   it("sans ordre : inchangé ; ids inconnus ignorés", () => {
     expect(orderByIds(items, null)).toBe(items);
     expect(orderByIds(items, ["inconnu", "todo"]).map((x) => x.id)).toEqual(["todo", "aujourdhui", "mails", "contacts"]);
+  });
+});
+
+describe("mergeOrder", () => {
+  it("range ce qui est affiché, le reste garde sa place", () => {
+    expect(mergeOrder(["aujourdhui", "todo", "mails", "planning", "contacts"], ["contacts", "todo", "planning"])).toEqual(["aujourdhui", "contacts", "mails", "todo", "planning"]);
   });
 });

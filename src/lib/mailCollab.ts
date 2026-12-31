@@ -51,14 +51,22 @@ const GENERIC_DOMAINS = new Set([
 /** Suffixes à deux niveaux (marque.co.uk) : la racine est avant. */
 const TWO_LEVEL = new Set(["co", "com", "org", "net", "gouv"]);
 
+/** Les mêmes marques reviennent des milliers de fois (contacts × collabs) : chacune n'est mise au propre qu'une fois. */
+const normalises = new Map<string, string>();
 /** « Saucony France » → « saucony france » (accents, casse, ponctuation). */
 export function normBrand(s: string | null | undefined): string {
-  return String(s ?? "")
+  const nom = String(s ?? "");
+  const connu = normalises.get(nom);
+  if (connu !== undefined) return connu;
+  const cle = nom
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
+  if (normalises.size > 8000) normalises.clear();
+  normalises.set(nom, cle);
+  return cle;
 }
 const compact = (s: string) => normBrand(s).replace(/ /g, "");
 

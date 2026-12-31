@@ -242,7 +242,7 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   (accent).
   Les logos des réseaux (Instagram, TikTok, YouTube, Snapchat) sont toujours les vrais, en couleurs
   (Marc, 30 déc. 2026) : `platform-icon.tsx` et `canal-icons.tsx`, jamais un dessin gris.
-- **Garder** les boutons bleus et la police Inter (`--font-app` dans `src/index.css`). Une
+- **Garder** les boutons bleus (webapp ; app iPhone : voir « blanche, aux textes noirs ») et la police Inter (`--font-app` dans `src/index.css`). Une
   maquette sert pour la mise en page, pas pour changer ces deux choix.
 - **Rien qui « fait vide »** (Marc, 30 déc. 2026) : un statut est une petite pastille pleine au texte
   blanc (`TONE_PILL`) ; une section vide disparaît, une page vide montre `EmptyState` ; pas de cadre en
@@ -252,7 +252,7 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   se passer » ou « voilà où tu en es » (message, annuler, envoi, hors connexion, tirer pour actualiser).
   Blanche dans le thème clair, sombre dans Noir et Verre : son texte suit le thème, jamais `text-white`.
   Toujours `AnneauLueur` (`src/components/ui/anneau-lueur.tsx`) et `PASTILLE_MESSAGE` (`toast.tsx`),
-  jamais une lueur ailleurs.
+  jamais une lueur ailleurs. Son halo est un dégradé, sans `filter` : iOS 26 coupe un flou au carré.
 - **Verre liquide, jamais de noir sur du blanc** (Marc, 30 déc. 2026) : une carte mise en avant sur une
   page blanche est en verre liquide (`.verre-liquide`, posé sur la photo floue ; ses boutons et tuiles :
   `.vitre`), pas une carte noire. Sur téléphone, le verre clair et transparent (`.tuile-verre`,
@@ -260,12 +260,82 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   objectif du mois, prochaine étape et tuiles des deux accueils, total en haut d'une page (`CarteTotal`),
   chiffres et carrés d'action d'une fiche (`ChiffresIphone`, `carreAction`), carte d'Alfred. Jamais les
   listes, les messages, les onglets, les filtres ni les formulaires. Les pastilles de statut prennent `--pill-ok`, `--pill-wait` et
-  `--pill-late` : un vert, un orange et un rouge vifs, de même force.
+  `--pill-late` : un vert, un orange et un rouge vifs, de même force, presque néon (Marc, 31 déc. 2026 : « ça fait un peu
+  fade »), le bleu aussi, thème Verre compris (texte blanc dessus ; écrit sur la vitre, il s'éclaircit : `--accent-texte`).
 - **Les placements sur iPhone** (Marc, 30 déc. 2026) : le premier bloc commence à la même hauteur sur
   chaque page ; une ligne de liste a un titre de 15 px sans gras (en gras, `font-titre`, dans
   Facturation, Documents et Contrats) et un détail de 13 px ; un avatar est un carré arrondi ; la
   recherche d'une page à sous-pages se met à côté de leur menu (`ACoteDesOnglets`, `folder-tabs.tsx`) ;
   un nombre déjà lisible dans la liste n'est pas répété en haut.
+- **La retouche « Apple »** (Marc, 31 déc. 2026 : « avec du recul, je suis pas fan ») : sur téléphone, une page
+  se lit de haut en bas : son titre, un seul bloc qui compte, puis la liste. Les titres de section partent du
+  bord des cartes, demi-gras. Une recherche est une pastille blanche sans contour. Le verre n'a ni relief ni
+  ombre intérieure. La jauge d'objectif est d'une seule couleur. Le contenu s'efface sous la barre du bas
+  (`.bas-doux`). Le « ? » du titre s'en va après trois visites : toucher le titre ouvre l'aide
+  (`src/lib/aideVue.ts`). Dans une fiche, « … » et les actions vont dans la barre du titre (`RetourFiche`). Paramètres est une liste, chaque réglage a sa page. Une fiche
+  en feuille : cartes blanches sur fond gris (`feuille-groupee`), les petites cartes empilées n'en font qu'une
+  (`pile-groupee`). Un écart se dit en mots (« 3 fois plus que d'habitude »), jamais « ×3,4 ». Les boutons
+  secondaires d'une ligne passent sous le doigt (glisser, appui long). `.lignes` n'est dessiné que dans l'app :
+  sur le site ouvert au téléphone, donner aussi les classes de la carte.
+- **Une vraie app, pas un site** (Marc, 31 déc. 2026 : « on est à pas 40 % ») :
+  - les pages glissent : ouvrir une page passe par `glisser("avant", …)`, revenir par `glisser("arriere", …)`
+    (`src/lib/glisser.ts`). Toute fiche ouverte dans une page pose `RetourFiche` : il donne le « ‹ », le retour au doigt
+    depuis le bord, et rend à la liste sa place exacte ;
+  - l'en-tête s'efface quand on descend et revient dès qu'on remonte, partout (Marc, 31 déc. 2026) : `IosNavBar` s'en charge
+    (`src/lib/enTete.ts`). Ce qui se colle juste dessous porte `sous-barre` pour le suivre ; le fond derrière l'heure reste ;
+  - rien ne s'attend : chaque page de `App.tsx` a sa clé `lazyImport`, préparée d'avance par
+    `src/lib/prechargePages.ts`. Côté agence, les pages des onglets du bas s'ouvrent même d'avance, cachées
+    (`preparerOnglets`) : une page doit donc supporter d'être ouverte sans être vue (rien à marquer « lu » à
+    l'ouverture sans regarder `usePageActive`). Un bloc qui arrive après les autres garde sa place (sa
+    hauteur est réservée) ;
+  - une ligne devient grise sous le doigt, une tuile se resserre, et tout s'éteint dès que la page défile
+    (`data-appui`, `src/lib/appuiDoigt.ts` ; `active:` de Tailwind le suit sur téléphone) : ne rien ajouter page par page ;
+  - le défilement passe avant tout (Marc, 31 déc. 2026 : « c'est comme si elle buguait ») : jamais d'écoute `touchmove`
+    qui peut bloquer (`passive: false`) sur la page entière, elle retient chaque glissement ; un rechargement attend la
+    fin du geste (`src/lib/defilement.ts`) ; ce qui suit le doigt ne bouge que par `transform` et `opacity`, sans repasser
+    par React. Le conteneur qui défile porte `data-defile` : même courte, la page suit le doigt et rebondit ;
+  - une fenêtre du bas se tire du doigt depuis n'importe où (`useFeuille`, `src/lib/feuille.ts`). Un geste se mesure depuis
+    l'endroit où le doigt s'est posé, jamais depuis le premier mouvement reçu : quand le téléphone est occupé, iOS regroupe les
+    mouvements et le geste serait perdu. Rien de lourd ne part sous le doigt : une actualisation automatique (`finDuGeste`) ou
+    une page préparée d'avance attend la fin du geste. Jamais de style écrit sur `data-defile` : 9 ms à chaque fois ;
+  - rien de lourd dans ce qui défile (Marc, 31 déc. 2026 : « que ce soit vraiment fluide »). Une liste qui peut dépasser
+    40 lignes passe par `ListeLongue` (`src/components/ui/liste-longue.tsx`) : seules les lignes proches de l'écran sont
+    dessinées. Pas de flou, de masque ni d'animation sans fin dans une liste. Pas de `:has()` posé sur la page entière
+    (`RepereEcran`, `src/components/ui/repere-ecran.tsx`, le remplace), pas de variable CSS écrite sur le conteneur de la
+    page, pas de composant déclaré à l'intérieur d'une page. À essayer avec un vrai volume
+    (2 800 contacts, 1 500 tâches), dans le moteur de l'iPhone (simulateur) : Chrome n'a pas les mêmes lenteurs.
+  - un élément qui a sa propre couche (`will-change`, rangée qui défile de côté) passe devant le reste de la page (`z-index: 5`,
+    `index.css`) et une ligne à glisser est isolée (`isolate`) : sinon l'iPhone donne une couche à chaque ligne qui suit, et des
+    blancs passent sous le doigt. Un appui long attend les mouvements du doigt avant d'ouvrir son menu (`src/lib/appuiLong.ts`).
+- **De très grands titres fins** (Marc, 31 déc. 2026) : sur téléphone, le titre d'une page fait 56 px, sans gras, seul sur sa ligne
+  sous les boutons ; celui d'une fenêtre, d'une carte d'actions ou d'une page dans une page, 44 px (`TitreFeuille`,
+  `src/components/ui/titre-feuille.tsx`). Un long titre rétrécit tout seul grâce à `longueurTitre` (`page-header.tsx`) : le poser sur
+  tout nouveau `page-title`.
+- **L'app iPhone claire est blanche, aux textes noirs et aux bentos bordeaux** (Marc, 31 déc. 2026) : fond blanc, cartes blanches
+  dessinées d'un trait fin (`--bord`), titres et sous-titres en noir. Le bordeaux `#53161D` (`--bleu`) est la matière mate et grainée
+  des bentos de l'accueil et du total en haut d'une page (`.tuile-mate`, texte clair, « je veux garder comme ça ») ; ailleurs il
+  teinte à peine le verre transparent (`--verre`), ou il est plein avec un texte blanc : tout bouton principal (« tu les passes en
+  burgundy, écriture blanche, partout »), jour ou filtre choisi, case cochée, nombre à lire. C'est `bg-primary` avec
+  `text-primary-foreground`, jamais un `bg-primary/10` pour un bouton. Refusés sur les autres pages : titres et textes bordeaux, cartes beiges, ronds et bouton « + » bordeaux. Noir, Verre et la webapp gardent leur bleu.
+- **La page Menu et les favoris** (Marc, 31 déc. 2026) : « Menu » est la ligne la plus basse du « + », dans les deux espaces. Côté
+  agence, « Mail » et « Collab » n'y sont que sur leur propre page, et l'assistant n'y est plus. La page ne
+  répète pas les onglets du bas ; ses favoris sont ceux de l'ordinateur, dans le même ordre (« Modifier » : `favoris-feuille.tsx`).
+- **Ce qui avance est en vert vif dans l'app iPhone** (Marc, 31 déc. 2026) : objectif du mois, étapes d'une collab, mails partis, part
+  faite d'un anneau. Toujours `--progres` (et `--progres-vide`, `--progres-avant`), jamais `bg-primary`.
+- **Le dessin d'une tuile est en relief dans sa matière** (`DessinRelief`, images de `src/assets/relief`) : jamais un filtre SVG calculé en direct.
+- **Une page par sujet plutôt qu'un long formulaire** (Marc, 31 déc. 2026 : « beaucoup trop de texte ») : sur téléphone,
+  une fiche montre une ligne par partie (`LigneReglage` dans `GROUPE_LIGNES`, `src/components/ui/ligne-reglage.tsx`), et
+  chaque partie a sa page. Des chiffres à comparer : `GroupeChiffres` et `LigneChiffre`. Un réglage à choix : `LigneChoix`,
+  jamais trois boutons empilés. Ce qui est fini se range (pastille « Fait »), jamais un texte barré.
+- **Les initiales : une grande lettre fine sur un carré blanc bordé d'un trait** (Marc, 31 déc. 2026, choisi parmi quatre styles ; les
+  carrés gris-rose étaient fades), dans l'app iPhone. Toujours `<Lettres>` (`src/components/ui/lettres.tsx`) dans un élément
+  `initiales-vives` : la taille suit celle du carré. Même dessin pour le rond d'une icône dans la cloche (`.rond-trait`). La webapp
+  garde ses initiales en couleur. Un vrai logo ou une photo passe toujours avant.
+- **Des icônes au trait, sans carré de couleur** (Marc, 31 déc. 2026, sur les réglages de WhatsApp : « le côté couleur, ça
+  fait IA ») : l'icône d'une ligne est un simple trait de la couleur du texte (`IconeLigne`, `IconeDocument`), dans des
+  groupes arrondis séparés par un vide, sans titre quand la liste se comprend seule. La couleur reste aux statuts, aux
+  vrais logos et aux initiales (`LogoMarque`, teinte de `src/lib/teintes.ts`, jamais choisie à la main).
+- **Deux cartes ne se touchent jamais** (Marc, 31 déc. 2026) : 12 px au moins entre deux blocs, états vides compris.
 - **Le thème Verre sur iPhone** est un verre dépoli posé sur une photo floue (`fond-soir.webp`, bloc
   `.app-iphone[data-theme="verre"]` de `index.css`) : tout texte y garde un contraste de 4,5.
 - **Le rapport du mois sur fond clair** (Marc, 30 déc. 2026 : « sur fond gris ou blanc, pas une photo ») : le
@@ -278,7 +348,7 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
     action porte le même nom partout ; seul le style (plein ou gris) dit si c'est urgent ;
   - un titre de ligne : 45 caractères maximum, ce qui dépasse va dans le détail ;
   - les métadonnées sous un titre : trois éléments maximum, séparés par « · » ;
-  - les dates : « 21 oct. » pour une date (`fmtDay`), « 23 j » ou « 4 mois » pour une durée
+  - les dates : « 21 oct. » pour une date (`fmtDay`, qui dit l'année seulement si elle lève un doute), « 23 j » ou « 4 mois » pour une durée
     (`fmtAgoDays`, `fmtAgoSince`), tous dans `src/lib/dates.ts` ; l'heure seulement là où elle
     est l'information (`fmtDayTime`) ; jamais de format maison dans une page (les documents
     PDF et factures gardent leur date longue ou `frDate`) ;
@@ -287,7 +357,9 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   - les explications : jamais affichées en permanence, toujours derrière un « ? »
     (`src/components/ui/help-tip.tsx`) ;
   - pas de doublon : une info ou un filtre n'apparaît qu'une fois par page ; les filtres
-    d'une page = un bouton « Filtres » (`FilterPanel`), pas une carte.
+    d'une page = un bouton « Filtres » (`FilterPanel`), pas une carte. Sur téléphone, ce bouton est un rond
+    dans la barre du titre et tout s'y range : statut, tri, affichage. Jamais une rangée de menus au-dessus
+    d'une liste.
 - **Gestes « à la Apple » sur téléphone** (Marc, 8 déc. 2026), agence et créateur :
   - une ligne de liste qu'on peut supprimer se glisse vers la gauche (`SwipeRow`,
     `src/components/mobile/swipe-row.tsx`) ;
@@ -345,6 +417,13 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   une liste dont la table n'a pas bougé (compteurs de la fonction SQL `compteurs_tables`) et n'envoie que huit
   lectures à la fois. Une page n'a rien à faire. Toute écriture fait tout oublier, une Edge Function aussi : en
   ajouter une qui ne fait que lire à `SERVEUR_LECTURE`, une fonction SQL à `FONCTIONS_LECTURE`.
+  Une règle d'accès en lecture qui dépend d'une autre table (un créateur lit une tâche parce qu'une collab est à
+  lui) s'ajoute à `DEPEND_DE`, sinon le changement ne se voit pas : `lecturesRegles.test.ts` compare avec `SETUP.sql`.
+- **Les échanges entre l'app iPhone et la webapp** (Marc, 31 déc. 2026 : « je veux 0 bug ») : chaque appareil
+  demande toutes les 10 secondes ce qui a changé (`src/lib/useLive.ts`), à chaque retour dans l'app, au retour du
+  réseau et à chaque notification reçue (`ttp-nouveau`). Postgres publie ses compteurs une dizaine de secondes
+  après une écriture : `sql/2026-12-31-echanges-rapides.sql` les fait publier tout de suite (10 secondes au plus
+  au lieu de 20). Une nouvelle table reçoit ce déclencheur (`zz_compter_tout_de_suite`) en relançant ce fichier.
 - **Événements Agenda** : toute modification depuis l'app repasse par `src/lib/db.ts` (qui
   pose `sync_source = 'agence'` pour la synchro Google, puis la relance quelques secondes
   après : `synchroAgendaApresEcriture` de `src/lib/googleCalendar.ts`). Une écriture faite

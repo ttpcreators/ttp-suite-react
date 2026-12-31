@@ -20,12 +20,18 @@ import { pdfFileTitle, pdfShell, pdfHeading, pdfMeta, pdfSection } from "@/lib/p
 import { toast } from "@/components/ui/toast";
 import { toastTrashed } from "@/lib/trashUndo";
 import { AddButton, InlineForm, TextField, AutoGrowTextField, SelectField, Picker, Field } from "@/components/ui/form";
+import { RetourFiche } from "@/components/mobile/retour-fiche";
+import { ActionsFiche } from "@/components/ui/actions-fiche";
+import { LogoMarque } from "@/components/ui/logo-marque";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
+import { glisser } from "@/lib/glisser";
+import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
 import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { Groupe } from "@/components/ui/feuille-contexte";
 import { ActionMenu } from "@/components/ui/action-menu";
-import { StatusSelect, type StatusOption } from "@/components/ui/status-select";
+import { PLEINE, StatusSelect, type StatusOption } from "@/components/ui/status-select";
 import { useCreators } from "@/lib/useCreators";
-import { BriefResumeView, ResumeClaudeButton, useBriefResumeClaude } from "@/components/brief-resume";
+import { BriefResumeLignes, BriefResumeView, ResumeClaudeButton, useBriefResumeClaude } from "@/components/brief-resume";
 import { hasResume, listToText, parseResume, RESUME_BLOCKS, textToList, type BriefResume, type ResumeKey } from "@/lib/briefResume";
 import { useLiveKey } from "@/lib/useLive";
 import { toISODate, frDate, fmtDayAny } from "@/lib/dates";
@@ -117,6 +123,7 @@ async function pdfCreateur(row: Row) {
 
 export function Briefs() {
   const iosPhone = useIosPhone();
+  const haut = useRef<HTMLDivElement>(null);
   const [rows, setRows] = useState<Row[] | null>(() => getCache<Row[]>("briefs"));
   // Repères « nouveau » : briefs modifiés par un créateur (activity_events).
   const activity = useActivityEvents("agency");
@@ -132,6 +139,7 @@ export function Briefs() {
   const [creatorFilter, setCreatorFilter] = useState<string>("");
   // Liste : le brief ouvert sous sa ligne.
   const [openId, setOpenId] = useState<string | null>(null);
+  useEdgeSwipeBack(haut, iosPhone && openId ? () => setOpenId(null) : null, iosPhone);
   const [formOpen, setFormOpen] = useState(false);
   const [brand, setBrand] = useState("");
   const [creator, setCreator] = useState("");
@@ -645,11 +653,11 @@ export function Briefs() {
           <div className="flex items-center gap-1 bg-card pr-2 transition-colors hover:bg-rowhover">
             <button
               type="button"
-              onClick={() => { setOpenId(isOpen ? null : row.id); if (activity.keys.has(`brief:${row.id}`)) void markActivityRead("brief", row.id); }}
+              onClick={() => { if (iosPhone) glisser("avant", () => setOpenId(row.id)); else setOpenId(isOpen ? null : row.id); if (activity.keys.has(`brief:${row.id}`)) void markActivityRead("brief", row.id); }}
               aria-expanded={isOpen}
               className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left"
             >
-              <span className={cn("size-2 shrink-0 rounded-full", st?.dot ?? "bg-closed")} title={st?.label} />
+              {iosPhone ? <LogoMarque marque={row.brand ?? ""} className="h-[42px] w-[42px] shrink-0" /> : <span className={cn("size-2 shrink-0 rounded-full", st?.dot ?? "bg-closed")} title={st?.label} />}
               <span className="flex min-w-0 shrink items-center gap-1.5 md:w-[34%] md:shrink-0">
                 {activity.keys.has(`brief:${row.id}`) && <NewDot label="Du nouveau d'un créateur" />}
                 {/* Téléphone : la créatrice sous la marque, pour ne couper ni l'une ni l'autre. */}
@@ -660,13 +668,20 @@ export function Briefs() {
               </span>
               <span className="hidden min-w-0 flex-1 truncate text-[12px] text-muted-foreground md:block" title={deliverables || undefined}>{deliverables}</span>
               <span className="hidden shrink-0 lg:block"><DealBadge kind={briefKind(row)} /></span>
-              <span className="ml-auto shrink-0 text-[12px] tabular-nums text-muted-foreground">{due}</span>
+              {iosPhone ? (
+                <span className="ml-auto flex shrink-0 flex-col items-end gap-1 pr-2">
+                  <span className="text-[13px] leading-snug tabular-nums text-muted-foreground">{due}</span>
+                  {st && <span className={cn("rounded-full px-2 py-px text-[12px] font-medium", PLEINE[st.dot] ?? PLEINE["bg-closed"])}>{st.label}</span>}
+                </span>
+              ) : (
+                <span className="ml-auto shrink-0 text-[12px] tabular-nums text-muted-foreground">{due}</span>
+              )}
             </button>
-            <ActionMenu items={menuItems(row)} />
+            {!iosPhone && <ActionMenu items={menuItems(row)} />}
             <ChevronRight className={cn("h-4 w-4 shrink-0 text-faint transition-transform duration-200 iphone:hidden", isOpen && "rotate-90")} />
           </div>
         </SwipeRow>
-        {isOpen && renderCard(row, true)}
+        {isOpen && !iosPhone && renderCard(row, true)}
       </div>
     );
   };
@@ -712,7 +727,7 @@ export function Briefs() {
     const sorted = sortByAction(filtered);
     const open = sorted.filter((r) => colKey(r.status) !== "terminé");
     const done = sorted.filter((r) => colKey(r.status) === "terminé");
-    const list = "lignes overflow-hidden rounded-[24px] bg-card";
+    const list = "lignes iphone:[--retrait:70px] overflow-hidden rounded-[24px] bg-card";
     content =
       open.length === 0 || done.length === 0 ? (
         <div className={list}>{sorted.map((r) => renderRow(r))}</div>
@@ -735,8 +750,59 @@ export function Briefs() {
       );
   }
 
+  // Téléphone : un brief s'ouvre sur sa page. Les gestes d'abord, puis une ligne par information.
+  const ouvert = iosPhone ? (rows ?? []).find((r) => r.id === openId) : undefined;
+  const pageBrief = (row: Row) => {
+    const lignes = ([["Contenus à produire", filled(row.deliverables)], ["Budget", filled(row.budget)], ["Objectif", filled(row.objectif)], ["Échéance", fmtDayAny(row.due)]] as const).filter(([, v]) => v);
+    const plus = menuItems(row).filter((m) => m.key !== "edit" && m.key !== "pdfcrea" && m.key !== "pdfopen");
+    return (
+      <div className="flex flex-col gap-3">
+        <RetourFiche label="Briefs" onClick={() => setOpenId(null)} />
+        <div className="flex items-center gap-3">
+          <LogoMarque marque={row.brand ?? ""} className="h-14 w-14 shrink-0 rounded-[17px] text-[16px]" />
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-[24px] font-semibold leading-tight tracking-[-0.02em] text-foreground">{row.brand}</h1>
+            <p className="truncate text-[15px] text-muted-foreground">{titleCase(filled(row.creator) || "Sans créateur")}</p>
+          </div>
+          <StatusSelect pastille value={colKey(row.status)} options={STATUS_OPTS} onChange={(v) => changeStatus(row.id, v)} />
+        </div>
+        <ActionsFiche
+          actions={[
+            { mot: "Créateur", nom: "PDF du créateur", icone: FileDown, onClick: () => void pdfCreateur(row) },
+            ...(row.pdf ? [{ mot: "Brief reçu", nom: "Ouvrir le PDF joint", icone: FileText, onClick: () => openPdf(row) }] : []),
+            { mot: "Modifier", icone: Pencil, onClick: () => startEdit(row) },
+          ]}
+          plus={plus}
+        />
+        {lignes.length > 0 && (
+          <div className="lignes iphone:[--retrait:16px] overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
+            {lignes.map(([l, v]) => (
+              <div key={l} className="px-4 py-3">
+                <div className="text-[13px] leading-snug text-muted-foreground">{l}</div>
+                <TexteRepliable lignes={3} className="mt-0.5 text-[16px] leading-snug text-foreground">{v}</TexteRepliable>
+              </div>
+            ))}
+          </div>
+        )}
+        <section>
+          <div className="titre-groupe flex items-center justify-between gap-3">
+            <h2 className="flex items-center gap-1.5 text-[20px] font-semibold tracking-[-0.02em] text-foreground">
+              Pour le créateur
+              <HelpTip title="Résumé pour le créateur"><p>Claude lit le brief de la marque et le résume ici.</p></HelpTip>
+            </h2>
+            <ResumeClaudeButton has={hasResume(row.resume)} waiting={claude.waitingId === row.id} onClick={() => claude.ask(row)} onCancel={claude.cancel} />
+          </div>
+          {hasResume(row.resume) && <BriefResumeLignes resume={row.resume} />}
+        </section>
+        {editId === row.id && renderCard(row)}
+      </div>
+    );
+  };
+
   return (
-    <div>
+    <div ref={haut}>
+      {ouvert && pageBrief(ouvert)}
+      <div className={ouvert ? "hidden" : undefined}>
       {/* Input caché pour joindre un PDF à un brief (cible = attachTargetRef) */}
       <input ref={pdfInputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => onPdfPicked(e.target.files)} />
       <PageHeaderRow>
@@ -831,7 +897,8 @@ export function Briefs() {
         />
       </InlineForm>
 
-      {content}
+      {!ouvert && content}
+      </div>
     </div>
   );
 }

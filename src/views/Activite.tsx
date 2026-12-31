@@ -1,3 +1,6 @@
+import { estMiseEnPageIphone } from "@/lib/appNative";
+import { Lettres } from "@/components/ui/lettres";
+import { teinteDuNom } from "@/lib/teintes";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useStickyState } from "@/lib/useStickyState";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -9,10 +12,10 @@ import { Tabs } from "@/components/ui/animated-tabs";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { PhoneMenu } from "@/components/ui/phone-bar";
 import { useLiveKey } from "@/lib/useLive";
-import { letterColor } from "@/lib/mailAvatar";
 import { teamNames, type AgencyActivity } from "@/lib/team";
 import { activityText } from "../../supabase/functions/_shared/activityText";
 import { LoadingRows } from "@/components/ui/loading";
+import { ListeLongue } from "@/components/ui/liste-longue";
 
 /*
  * Page « Activité » : le journal de l'équipe agence (Marc, Gianni…), écrit par la
@@ -37,8 +40,6 @@ function dayLabel(iso: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 /** Couleur de la pastille : une couleur bien à soi pour chaque fondateur. */
-const personColor = (name: string) =>
-  /^marc/i.test(name) ? "#7f1d1d" : /^gianni/i.test(name) ? "#0e7490" : letterColor(name);
 const hour = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
 export function Activite() {
@@ -105,11 +106,12 @@ export function Activite() {
         </button>
       </PageHeaderRow>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2 iphone:gap-y-3">
         <Tabs
           size="sm"
           label="Personne"
           wrap
+          fullWidth={estMiseEnPageIphone()}
           value={who}
           onValueChange={setWho}
           items={[
@@ -134,13 +136,13 @@ export function Activite() {
                 {d.label} <span className="font-normal text-faint">· {d.items.length}</span>
               </div>
               <ul className="divide-y divide-border">
-                {d.items.map((r) => {
+                <ListeLongue id={`activite:${d.key}`} paquet="[&>:not(:last-child)]:border-b [&>:not(:last-child)]:border-border" lignes={d.items} rendre={(r) => {
                   const name = nameOf(r);
                   const t = activityText(r);
                   return (
                     <li key={r.id} className="flex items-start gap-3 px-4 py-3 sm:px-5">
-                      <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[12px] font-semibold uppercase text-white" style={{ backgroundColor: personColor(name) }}>
-                        {name.charAt(0)}
+                      <span aria-hidden className={cn("initiales-vives grid h-9 w-9 shrink-0 place-items-center rounded-[11px] text-[13px] font-semibold uppercase", `t-${teinteDuNom(name)}`)}>
+                        <Lettres>{name.charAt(0)}</Lettres>
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-[13px] text-foreground [overflow-wrap:anywhere]">
@@ -151,7 +153,7 @@ export function Activite() {
                       <span className="shrink-0 text-[11px] tabular-nums text-faint">{hour(r.created_at)}</span>
                     </li>
                   );
-                })}
+                }} />
               </ul>
             </DashPanel>
           ))}

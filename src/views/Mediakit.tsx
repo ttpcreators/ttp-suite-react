@@ -6,7 +6,10 @@ import { fetchAllRows } from "@/lib/fetchAllRows";
 import { dbInsert } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { notifyCreator } from "@/lib/push";
-import { ConfirmDialog } from "@/components/ui/action-menu";
+import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
+import { SwipeRow } from "@/components/mobile/swipe-row";
+import { IconeLigne } from "@/components/ui/icone-ligne";
+import { useIsPhone } from "@/lib/iosUi";
 import { useCreators } from "@/lib/useCreators";
 import { useAppState, updateAppStateKey, type AppState } from "@/lib/appState";
 import { titleCase } from "@/lib/utils";
@@ -91,6 +94,7 @@ function monthLabel(key: string): string {
 }
 
 function MediakitFiles() {
+  const phone = useIsPhone();
   const creators = useCreators();
   const [selected, setSelected] = useState<string>("");
   const [archives, setArchives] = useState<ArchiveRow[] | null>(null);
@@ -341,7 +345,7 @@ function MediakitFiles() {
   return (
     <div className="space-y-4">
       {/* Barre : créateur + actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 max-md:flex-nowrap max-md:gap-2">
         <Select
           value={selected}
           onValueChange={(v) => {
@@ -349,7 +353,7 @@ function MediakitFiles() {
             setFilterMonth("all");
           }}
         >
-          <SelectTrigger className="h-10 w-auto min-w-[220px] rounded-xl bg-surface" placeholder="Tous les créateurs" />
+          <SelectTrigger className="h-10 w-auto min-w-[220px] rounded-xl bg-surface max-md:min-w-0 max-md:flex-1" placeholder="Tous les créateurs" />
           <SelectContent>
             <SelectItem index={0} value="">
               Tous les créateurs
@@ -363,7 +367,7 @@ function MediakitFiles() {
         </Select>
 
         <div className="flex flex-wrap items-center gap-2">
-          {months.length > 0 && (
+          {!phone && months.length > 0 && (
             <Select value={filterMonth} onValueChange={setFilterMonth}>
               <SelectTrigger className="h-10 w-auto min-w-[150px] rounded-xl bg-surface" placeholder="Tous les mois" />
               <SelectContent>
@@ -389,6 +393,19 @@ function MediakitFiles() {
               e.target.value = "";
             }}
           />
+          {phone ? (
+            <ActionMenu
+              label="Ajouter un media kit"
+              buttonClassName="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
+              items={[
+                { key: "fichier", label: "Importer un fichier", icon: Upload, onClick: () => (selected ? fileRef.current?.click() : toast("Choisis d'abord un créateur")) },
+                { key: "lien", label: "Ajouter un lien", icon: Link2, onClick: () => (selected ? setLinkOpen(true) : toast("Choisis d'abord un créateur")) },
+              ]}
+            >
+              <Plus className="h-5 w-5" />
+            </ActionMenu>
+          ) : (
+            <>
           <button
             type="button"
             onClick={() => (selected ? setLinkOpen(true) : toast("Choisis d'abord un créateur"))}
@@ -404,10 +421,12 @@ function MediakitFiles() {
           >
             <Upload className="h-3.5 w-3.5" /> {uploading ? "Import…" : "Importer un fichier"}
           </button>
+            </>
+          )}
         </div>
       </div>
 
-      <p className="text-[11px] leading-snug text-faint">
+      <p className="text-[11px] leading-snug text-faint max-md:hidden">
         Fichier de {MAX_MB} Mo max ; au-delà, colle un lien Drive ou Canva.
       </p>
 
@@ -425,6 +444,26 @@ function MediakitFiles() {
           <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
             {selected ? "Dépose le premier via « Ajouter » ou « Par lien »." : "Choisis un créateur puis dépose son media kit."}
           </p>
+        </div>
+      ) : phone ? (
+        <div className="lignes divide-y divide-border overflow-hidden rounded-[20px] border border-border bg-surface shadow-card iphone:divide-y-0 iphone:[--retrait:60px]">
+          {shown.map((row) => (
+            <SwipeRow
+              key={row.id}
+              actions={[
+                { key: "mail", label: "Envoyer", icon: Mail, tone: "blue", onClick: () => openSend(row) },
+                { key: "suppr", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => setDel(row) },
+              ]}
+            >
+              <button type="button" onClick={() => open(row)} className="flex min-h-[60px] w-full items-center gap-3.5 bg-surface px-4 text-left">
+                <IconeLigne icon={isLink(row.path) ? Link2 : FileText} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] text-foreground">{titleCase(row.creator ?? "—")}</span>
+                  <span className="block truncate text-[13px] text-muted-foreground">{[fmtDay(row.created_at), row.size].filter(Boolean).join(" · ") || EMPTY}</span>
+                </span>
+              </button>
+            </SwipeRow>
+          ))}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

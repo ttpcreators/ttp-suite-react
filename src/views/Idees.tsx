@@ -1,3 +1,4 @@
+import { GROUPE_LIGNES } from "@/components/ui/ligne-reglage";
 import { useViser } from "@/lib/viser";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
@@ -334,7 +335,7 @@ export function Idees() {
           <StatsBento phoneStrip
             className="mb-5"
             primary={{ eyebrow: "Idées publiées", value: String(publiee), caption: `sur ${rows.length} idée${rows.length > 1 ? "s" : ""} au total.` }}
-            bars={{ label: "Par statut", value: `${aFaire} à faire`, series: [explorer, aFaire, enCours, publiee] }}
+            bars={{ label: telephone ? "À faire" : "Par statut", value: telephone ? String(aFaire) : `${aFaire} à faire`, series: [explorer, aFaire, enCours, publiee] }}
             small={{ value: String(enCours), label: "En cours" }}
             accent={{ value: String(explorer), label: "À explorer", icon: Sparkles }}
           />
@@ -399,7 +400,7 @@ export function Idees() {
               : "Aucune idée"}
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className={telephone ? cn(GROUPE_LIGNES, "iphone:[--retrait:1rem]") : "flex flex-col gap-3"}>
           {(filtered ?? []).map((row) => {
             const e = etatEcheance(row, todayISO());
             const date = avecDates && (row.echeance || row.status === "En cours") && (
@@ -428,6 +429,12 @@ export function Idees() {
                 buttonClassName={telephone ? "-mr-2 -mt-2.5 h-10 w-10" : undefined}
                 items={[
                   { key: "edit", label: "Modifier l'idée", icon: Pencil, onClick: () => startEdit(row) },
+                  ...(telephone
+                    ? [
+                        { key: "note", label: notes[row.id] ? "Modifier le commentaire" : "Commenter", icon: MessageSquarePlus, onClick: () => { setEditNoteId(row.id); setEditNoteText(notes[row.id] ?? ""); } },
+                        { key: "sous", label: "Sous-tâches", icon: ListChecks, onClick: () => setSousId(sousId === row.id ? null : row.id) },
+                      ]
+                    : []),
                   { key: "delete", label: "Mettre à la corbeille", icon: Trash2, danger: true, onClick: () => removeRow(row.id) },
                 ]}
               />
@@ -435,12 +442,12 @@ export function Idees() {
             const subs = row.subtasks ?? [];
             const sousOuverte = sousId === row.id;
             return (
-            <SwipeRow key={row.id} className="rounded-[24px]" actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void removeRow(row.id) }]}>
+            <SwipeRow key={row.id} className={telephone ? undefined : "rounded-[24px]"} actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void removeRow(row.id) }]}>
               <div
                 data-objet={row.id}
                 // Un clic sur l'idée efface son repère « nouveau ».
                 onClickCapture={() => activity.keys.has(`idea:${row.id}`) && void markActivityRead("idea", row.id)}
-                className="relative overflow-hidden rounded-[24px] bg-card p-4 transition-colors hover:bg-rowhover md:pl-5"
+                className={cn("relative overflow-hidden bg-card p-4", !telephone && "rounded-[24px] transition-colors hover:bg-rowhover md:pl-5")}
               >
                 {editId === row.id ? (
                   <div className="flex flex-col gap-2">
@@ -562,16 +569,11 @@ export function Idees() {
                     {statut}
                     {date}
                     <span className="flex-1" />
-                    {!notes[row.id] && editNoteId !== row.id && (
-                      <button type="button" aria-label="Ajouter un commentaire" onClick={() => { setEditNoteId(row.id); setEditNoteText(""); }} className="relative after:absolute after:-inset-1.5 after:content-[''] grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full bg-field text-foreground active:opacity-60">
-                        <MessageSquarePlus className="h-[18px] w-[18px]" />
-                      </button>
-                    )}
-                    <button type="button" aria-label="Sous-tâches" aria-expanded={sousOuverte} onClick={() => setSousId(sousOuverte ? null : row.id)}
+                    {(subs.length > 0 || sousOuverte) && <button type="button" aria-label="Sous-tâches" aria-expanded={sousOuverte} onClick={() => setSousId(sousOuverte ? null : row.id)}
                       className={cn("relative after:absolute after:-inset-1.5 after:content-[''] flex h-[34px] min-w-[34px] shrink-0 items-center justify-center gap-1.5 rounded-full text-[13px] font-medium tabular-nums active:opacity-60", subs.length > 0 && "px-3", sousOuverte ? "bg-primary/12 text-primary" : "bg-field text-foreground")}>
                       <ListChecks className="h-[18px] w-[18px]" />
                       {subs.length > 0 && `${subs.filter((x) => x.done).length}/${subs.length}`}
-                    </button>
+                    </button>}
                   </div>
                 )}
 

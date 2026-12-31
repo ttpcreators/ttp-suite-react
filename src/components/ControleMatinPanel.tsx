@@ -1,3 +1,6 @@
+import { useIosPhone } from "@/components/mobile/ios-sheet";
+import { GROUPE_LIGNES, LigneEtat, SectionLignes } from "@/components/ui/ligne-reglage";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useState } from "react";
 import { CheckCircle2, RefreshCw, Sunrise, XCircle } from "@/components/icons";
 import { HelpTip } from "@/components/ui/help-tip";
@@ -16,6 +19,7 @@ import { CONTROLE_MATIN_KEY, NOMS_SERVICES, SERVICES, lireControle, pannes } fro
 export function ControleMatinPanel() {
   const { data } = useAppState((s) => s[CONTROLE_MATIN_KEY]);
   const [busy, setBusy] = useState(false);
+  const telephone = useIosPhone();
   const c = lireControle(data);
   const enPanne = c ? pannes(c.verifs) : [];
 
@@ -37,6 +41,24 @@ export function ControleMatinPanel() {
   };
 
   const ligne = !c ? "Pas encore passé" : `${fmtDayTime(c.at)} · ${enPanne.length ? `${enPanne.length} en panne` : "tout répond"}`;
+  if (telephone) {
+    return (
+      <SectionLignes titre="Contrôle du matin" action={{ label: busy ? "Vérification…" : "Vérifier", onClick: () => void verifier(), occupe: busy }}>
+        {c ? (
+          <div className={cn(GROUPE_LIGNES, "iphone:[--retrait:1rem]")}>
+            {SERVICES.map((s) => {
+              const v = c.verifs.find((x) => x.service === s);
+              const etat = v?.etat ?? "non_regle";
+              return <LigneEtat key={s} titre={NOMS_SERVICES[s]} detail={etat === "ok" ? undefined : v?.detail || "Pas installé"} etat={etat === "ok" ? "ok" : etat === "panne" ? "alerte" : "neutre"} alerte="En panne" />;
+            })}
+          </div>
+        ) : (
+          <EmptyState title="Pas encore passé" />
+        )}
+      </SectionLignes>
+    );
+  }
+
   return (
     <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
       <div className="mb-3 flex flex-wrap items-center gap-2">

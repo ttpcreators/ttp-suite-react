@@ -1,8 +1,17 @@
 import { EmptyState } from "@/components/ui/empty-state";
 import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { useStickyState } from "@/lib/useStickyState";
-import { useEffect, useState } from "react";
-import { Pencil, Share2, Download, LayoutGrid, List, Table2, Trash2, Send, Eye, X, FileText, Activity } from "@/components/icons";
+import { useEffect, useRef, useState } from "react";
+import { RetourFiche } from "@/components/mobile/retour-fiche";
+import { SwipeRow } from "@/components/mobile/swipe-row";
+import { ActionsFiche } from "@/components/ui/actions-fiche";
+import { CarteTotal } from "@/components/ui/carte-total";
+import { GroupeChiffres, LigneChiffre } from "@/components/ui/lignes-chiffres";
+import { LogoMarque } from "@/components/ui/logo-marque";
+import { glisser } from "@/lib/glisser";
+import { useIsPhone } from "@/lib/iosUi";
+import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
+import { CheckCircle2, ChevronLeft, Pencil, Share2, Download, LayoutGrid, List, Table2, Trash2, Send, Eye, X, FileText, Activity } from "@/components/icons";
 import {
   useAppState,
   updateAppStateKey,
@@ -293,6 +302,7 @@ export function Debrief() {
   const needsDebrief = briefRows.filter((b) => b.brand && briefDone(b) && !isDebriefed(b));
 
 
+  const telephone = useIsPhone();
   const [view, setView] = useStickyState<DebriefView>("debrief:vue", ["cards", "list", "table"], "cards");
   const [viewD, setViewD] = useState<Debrief | null>(null); // fiche détail (clic sur une ligne)
   const [formOpen, setFormOpen] = useState(false);
@@ -802,6 +812,19 @@ export function Debrief() {
     />
   );
 
+  if (telephone && viewD)
+    return (
+      <PageBilan
+        d={viewD}
+        onRetour={() => setViewD(null)}
+        onEdit={() => { const d = viewD; setViewD(null); startEdit(d); }}
+        onShare={() => { const d = viewD; setViewD(null); openShare(d); }}
+        onPdf={() => printDebrief(viewD)}
+        onCopy={() => shareDebrief(viewD)}
+        onDelete={() => { const d = viewD; setViewD(null); remove(d); }}
+      />
+    );
+
   return (
     <div className="space-y-4">
       {/* En-tête : résumé + action */}
@@ -817,7 +840,7 @@ export function Debrief() {
           )}
         </div>
         <div className="flex items-center gap-2">
-          {list.length > 0 && (
+          {list.length > 0 && !telephone && (
             <Tabs
               label="Affichage des bilans"
               value={view}
@@ -1014,6 +1037,24 @@ export function Debrief() {
         </div>
       ) : shown.length === 0 ? (
         <EmptyState icon={FileText} title="Aucun debrief" text="Touche « + » pour créer le premier bilan." />
+      ) : telephone ? (
+        <GroupeChiffres titre="Bilans" retrait="68px">
+          {shown.map((d) => {
+            const vues = figuresOf(normCalc(d.calc).stats).views;
+            return (
+              <SwipeRow key={debriefSig(d)} actions={[{ key: "share", label: "Partager", icon: Send, tone: "blue", onClick: () => openShare(d) }]}>
+                <LigneChiffre
+                  avant={<LogoMarque marque={d.brand} className="h-10 w-10 shrink-0 rounded-[12px]" />}
+                  titre={d.brand}
+                  detail={[titleCase(d.creator), d.period !== "—" && d.period].filter(Boolean).join(" · ")}
+                  valeur={vues > 0 ? fmtCompact(vues) : undefined}
+                  sous={vues > 0 ? "vues" : undefined}
+                  onClick={() => glisser("avant", () => setViewD(d))}
+                />
+              </SwipeRow>
+            );
+          })}
+        </GroupeChiffres>
       ) : view === "cards" ? (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {shown.map((d, index) => (
@@ -1170,6 +1211,72 @@ export function Debrief() {
           onPdf={() => printDebrief(viewD)}
         />
       )}
+    </div>
+  );
+}
+
+/** Téléphone : un bilan sur sa page. Les vues en grand, les gestes, puis des lignes courtes. */
+function PageBilan({ d, onRetour, onEdit, onShare, onPdf, onCopy, onDelete }: { d: Debrief; onRetour: () => void; onEdit: () => void; onShare: () => void; onPdf: () => void; onCopy: () => void; onDelete: () => void }) {
+  const haut = useRef<HTMLDivElement>(null);
+  useEdgeSwipeBack(haut, onRetour, true);
+  const f = figuresOf(normCalc(d.calc).stats);
+  const ok = (v?: string) => (v && v !== "—" ? v : "");
+  const kpi = (l: string) => ok(d.kpis.find((k) => k.l === l)?.v);
+  const er = f.er != null ? fmtPct(f.er) : kpi("Engagement");
+  const chiffres = [
+    f.reach > 0 && { label: f.posts > 1 ? "Couverture" : "Personnes", valeur: fmtCompact(f.reach) },
+    f.interactions > 0 && { label: "Interactions", valeur: fmtCompact(f.interactions) },
+    er && { label: "Engagement", valeur: er },
+  ].filter(Boolean) as { label: string; valeur: string }[];
+  const max = Math.max(1, ...f.perPost.map((p) => p.value));
+  const couts = d.kpis.filter((k) => ok(k.v) && (k.l.startsWith("Coût") || k.l === "Clics" || k.l === "Ventes attribuées"));
+  const COURT: Record<string, string> = { "Coût pour 1000 vues (CPM)": "Pour 1 000 vues", "Coût pour 1000 de couverture cumulée": "Pour 1 000 personnes", "Coût pour 1000 de couverture": "Pour 1 000 personnes", "Coût par interaction": "Par interaction" };
+  return (
+    <div ref={haut} className="flex flex-col gap-3">
+      <RetourFiche label="Debrief" onClick={onRetour}>
+        <button type="button" onClick={() => glisser("arriere", onRetour)} className="flex items-center gap-1 text-[15px] font-medium text-primary"><ChevronLeft className="h-4 w-4" /> Debrief</button>
+      </RetourFiche>
+      <div className="flex items-center gap-3">
+        <LogoMarque marque={d.brand} className="h-14 w-14 shrink-0 rounded-[17px] text-[16px]" />
+        <div className="min-w-0">
+          <h1 className="truncate text-[24px] font-semibold leading-tight tracking-[-0.02em] text-foreground">{d.brand}</h1>
+          <p className="truncate text-[15px] text-muted-foreground">{[titleCase(d.creator), ok(d.period)].filter(Boolean).join(" · ")}</p>
+        </div>
+      </div>
+      <CarteTotal label={f.views > 0 ? "Vues" : "Budget HT"} valeur={f.views > 0 ? fmtCompact(f.views) : ok(d.budget) || "—"} note={f.posts > 0 ? `${f.posts} contenu${f.posts > 1 ? "s" : ""}` : ok(d.deliverables) || undefined} blocs={chiffres} />
+      <ActionsFiche
+        actions={[
+          { mot: "Partager", nom: "Partager à la marque", icone: Send, onClick: onShare },
+          { mot: "PDF", nom: "Voir en PDF", icone: FileText, onClick: onPdf },
+          { mot: "Modifier", icone: Pencil, onClick: onEdit },
+        ]}
+        plus={[
+          { key: "copy", label: "Copier le texte", icon: Share2, onClick: onCopy },
+          { key: "delete", label: "Supprimer", icon: Trash2, danger: true, onClick: onDelete, confirm: { title: "Supprimer ce bilan ?", message: "C'est définitif.", confirmLabel: "Supprimer" } },
+        ]}
+      />
+      {f.perPost.length > 1 && (
+        <GroupeChiffres titre="Contenu par contenu">
+          {f.perPost.map((p, i) => <LigneChiffre key={p.id} titre={f.perPost.filter((x) => x.kind === p.kind).length > 1 ? `${p.kind} ${f.perPost.slice(0, i + 1).filter((x) => x.kind === p.kind).length}` : p.kind} valeur={fmtCompact(p.value)} sous="interactions" compare part={Math.max(2, Math.round((p.value / max) * 100))} />)}
+        </GroupeChiffres>
+      )}
+      <GroupeChiffres titre="Budget">
+        <LigneChiffre titre="Budget HT" valeur={ok(d.budget) || <span className="text-muted-foreground">À indiquer</span>} />
+        {ok(d.revenue) && <LigneChiffre titre="Ventes de la marque" valeur={d.revenue} detail={ok(d.roi) ? roasText(d.roi) : undefined} />}
+        {couts.map((k) => <LigneChiffre key={k.l} titre={COURT[k.l] ?? k.l} valeur={k.v} />)}
+      </GroupeChiffres>
+      {(ok(d.summary) || d.highlights.length > 0) && (
+        <GroupeChiffres titre="À retenir">
+          {ok(d.summary) && <div className="px-4 py-3"><TexteRepliable lignes={3} className="text-[15px] leading-relaxed text-foreground">{d.summary}</TexteRepliable></div>}
+          {d.highlights.map((h) => (
+            <div key={h} className="flex items-center gap-3 px-4 py-3 text-[15px] leading-snug text-foreground">
+              <CheckCircle2 className="h-5 w-5 shrink-0 text-ok" />
+              <span className="min-w-0 flex-1">{h}</span>
+            </div>
+          ))}
+        </GroupeChiffres>
+      )}
+      <ShotStrip shots={d.calc?.shots} />
     </div>
   );
 }

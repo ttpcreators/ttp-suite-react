@@ -1,8 +1,9 @@
+import { glisser } from "@/lib/glisser";
 import { EmptyState } from "@/components/ui/empty-state";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Pencil, LayoutGrid, List, Table2, ListChecks } from "@/components/icons";
+import { Check, ChevronLeft, ChevronRight, Pencil, LayoutGrid, List, Table2, ListChecks, Trash2 } from "@/components/icons";
 import { Progress } from "@/components/ui/progress";
 import { useAppState, updateAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { AddButton, InlineForm, TextField, DeleteButton } from "@/components/ui/form";
@@ -10,6 +11,12 @@ import { ConfirmDialog } from "@/components/ui/action-menu";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { PageHeaderRow } from "@/components/ui/page-header";
+import { SwipeRow } from "@/components/mobile/swipe-row";
+import { GroupeChiffres, LigneChiffre } from "@/components/ui/lignes-chiffres";
+import { LogoMarque } from "@/components/ui/logo-marque";
+import { Accordeon } from "@/components/ui/accordeon";
+import { StatusPill } from "@/components/ui/status-pill";
+import { useIsPhone } from "@/lib/iosUi";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { supabase } from "@/lib/supabase";
 import { useLiveKey } from "@/lib/useLive";
@@ -93,7 +100,7 @@ const DEFAULT_CHECKLISTS: Checklist[] = [
 ];
 
 /** Barre d'avancement : grise pendant le travail, verte seulement une fois finie (vert = validé). */
-const barTone = (pct: number) => (pct >= 100 ? "bg-[var(--st-ok)]" : "bg-foreground/60");
+const barTone = (pct: number) => (pct >= 100 ? "bg-pill-ok" : "bg-[var(--progres)]");
 
 type ChecklistView = "cards" | "list" | "table";
 
@@ -102,6 +109,7 @@ export function Checklist() {
     (s: AppState) => (s["checklists"] as Checklist[]) ?? DEFAULT_CHECKLISTS
   );
   const [lists, setLists] = useState<Checklist[]>(DEFAULT_CHECKLISTS);
+  const telephone = useIsPhone();
   const [view, setView] = useStickyState<ChecklistView>("checklist:vue", ["cards", "list", "table"], "cards");
   // Les checklists finies (100 %) : repliées en bas, pour ne voir que celles en cours.
   const [doneOpen, setDoneOpen] = useStickyState<"0" | "1">("checklist:terminees", ["0", "1"], "0");
@@ -282,7 +290,7 @@ export function Checklist() {
             {shown.length} en cours
           </div>
           <div className="flex items-center gap-2">
-            {all.length > 0 && (
+            {all.length > 0 && !telephone && (
               <Tabs
                 label="Affichage des checklists"
                 items={[
@@ -318,6 +326,25 @@ export function Checklist() {
 
         {shown.length === 0 ? (
           <EmptyState icon={ListChecks} title={finished.length ? "Aucune en cours" : "Aucune checklist"} />
+        ) : telephone ? (
+          <GroupeChiffres retrait="68px">
+            {shown.map((ck) => {
+              const dc = doneCountOf(ck);
+              const pct = TOTAL_STEPS ? Math.round((dc / TOTAL_STEPS) * 100) : 0;
+              return (
+                <SwipeRow key={ck.id} actions={ck.collab ? [] : [{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => askRemove(ck) }]}>
+                  <LigneChiffre
+                    avant={<LogoMarque marque={ck.collab?.brand ?? ck.name} className="h-10 w-10 shrink-0 rounded-[12px]" />}
+                    titre={ck.name}
+                    detail={ck.collab ? stepDef(ck.collab.step).short : `${TOTAL_STEPS} étapes`}
+                    sous={`${dc} / ${TOTAL_STEPS}`}
+                    part={pct}
+                    onClick={() => glisser("avant", () => setSelectedId(ck.id))}
+                  />
+                </SwipeRow>
+              );
+            })}
+          </GroupeChiffres>
         ) : view === "cards" ? (
           <div className="grid gap-3 sm:grid-cols-2">
             {shown.map((ck) => {
@@ -331,7 +358,7 @@ export function Checklist() {
                   <div className="flex items-start justify-between gap-3 max-md:-my-2.5 max-md:items-center">
                     <button
                       type="button"
-                      onClick={() => setSelectedId(ck.id)}
+                      onClick={() => glisser("avant", () => setSelectedId(ck.id))}
                       className="min-w-0 flex-1 text-left"
                     >
                       <div className="truncate text-sm font-semibold text-foreground">
@@ -348,7 +375,7 @@ export function Checklist() {
                       {!ck.collab && <DeleteButton onClick={() => askRemove(ck)} />}
                     </div>
                   </div>
-                  <button type="button" onClick={() => setSelectedId(ck.id)} aria-label={`Ouvrir ${ck.name}`} className="-my-2 py-2">
+                  <button type="button" onClick={() => glisser("avant", () => setSelectedId(ck.id))} aria-label={`Ouvrir ${ck.name}`} className="-my-2 py-2">
                     <Progress value={pct} className="h-2 bg-field" indicatorClassName={barTone(pct)} />
                   </button>
                 </div>
@@ -365,7 +392,7 @@ export function Checklist() {
                   key={ck.id}
                   className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-b-0 hover:bg-rowhover"
                 >
-                  <button type="button" onClick={() => setSelectedId(ck.id)} className="min-w-0 flex-1 text-left">
+                  <button type="button" onClick={() => glisser("avant", () => setSelectedId(ck.id))} className="min-w-0 flex-1 text-left">
                     <div className="truncate text-[13px] font-semibold text-foreground">{ck.name}</div>
                     <div className="mt-0.5 text-[11px] text-faint tabular-nums">{subLine(ck, dc)}</div>
                   </button>
@@ -396,7 +423,7 @@ export function Checklist() {
                   return (
                     <tr key={ck.id} className="border-b border-border last:border-b-0 hover:bg-rowhover">
                       <td className="px-4 py-3">
-                        <button type="button" onClick={() => setSelectedId(ck.id)} className="text-left text-[13px] font-semibold text-foreground hover:text-primary">
+                        <button type="button" onClick={() => glisser("avant", () => setSelectedId(ck.id))} className="text-left text-[13px] font-semibold text-foreground hover:text-primary">
                           {ck.name}
                         </button>
                       </td>
@@ -433,7 +460,7 @@ export function Checklist() {
                 {finished.map((ck) => (
                   <div key={ck.id} className="flex items-center gap-3 border-b border-border px-4 py-2.5 last:border-b-0 hover:bg-rowhover">
                     <Check className="h-4 w-4 shrink-0 text-[var(--st-ok)]" />
-                    <button type="button" onClick={() => setSelectedId(ck.id)} className="min-w-0 flex-1 truncate text-left text-[13px] text-foreground">{ck.name}</button>
+                    <button type="button" onClick={() => glisser("avant", () => setSelectedId(ck.id))} className="min-w-0 flex-1 truncate text-left text-[13px] text-foreground">{ck.name}</button>
                     {ck.collab && <span className="shrink-0 text-[11px] text-faint">{stepDef(ck.collab.step).short}</span>}
                     {!ck.collab && <DeleteButton onClick={() => askRemove(ck)} />}
                   </div>
@@ -450,6 +477,52 @@ export function Checklist() {
   /* ─────────────────────────── VUE DÉTAIL ─────────────────────────── */
   const doneCount = doneCountOf(selected);
   const pct = TOTAL_STEPS ? Math.round((doneCount / TOTAL_STEPS) * 100) : 0;
+
+  // Téléphone : ce qui reste à faire est ouvert, le reste tient sur une ligne par étape.
+  if (telephone && editingId !== selected.id) {
+    const auto = !!selected.collab;
+    const faites = (p: Phase) => p.steps.filter((st) => isChecked(selected, st.id)).length;
+    return (
+      <div className="flex flex-col gap-5">
+        <RetourFiche label="Toutes les checklists" onClick={() => setSelectedId(null)}><button type="button" onClick={() => setSelectedId(null)} className="-ml-1 flex min-h-11 items-center gap-0.5 self-start pr-3 text-[15px] font-medium text-primary"><ChevronLeft className="h-5 w-5" /> Checklist</button></RetourFiche>
+        <div className="flex items-center gap-3.5">
+          <LogoMarque marque={selected.collab?.brand ?? selected.name} className="h-14 w-14 shrink-0 rounded-[16px] text-[19px]" />
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]">{selected.name}</h2>
+            <p className="mt-0.5 text-[15px] tabular-nums text-muted-foreground">{doneCount === TOTAL_STEPS ? "Tout est fait" : `${doneCount} étapes faites sur ${TOTAL_STEPS}`}</p>
+          </div>
+          {!selected.virtual && <button type="button" onClick={() => startEdit(selected)} aria-label="Modifier le titre" className="grid h-11 w-11 shrink-0 place-items-center text-muted-foreground"><Pencil className="h-5 w-5" /></button>}
+        </div>
+        <Accordeon
+          ouvrir={PHASES.find((p) => faites(p) < p.steps.length)?.title ?? null}
+          lignes={PHASES.map((p) => ({
+            cle: p.title,
+            titre: p.title,
+            droite: faites(p) === p.steps.length ? <StatusPill tone="ok" size="xs">Fait</StatusPill> : `${faites(p)} sur ${p.steps.length}`,
+            contenu: (
+              <ul className="-mt-1 flex flex-col">
+                {p.steps.map((st) => {
+                  const fait = isChecked(selected, st.id);
+                  return (
+                    <li key={st.id}>
+                      <button type="button" disabled={auto} aria-pressed={fait} onClick={() => toggleStep(st.id)} className="flex min-h-[44px] w-full items-center gap-3 text-left">
+                        <span aria-hidden className={cn("grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border-[1.5px] transition-colors", fait ? "border-primary bg-primary text-primary-foreground" : "border-faint text-transparent")}><Check className="h-3.5 w-3.5" strokeWidth={3} /></span>
+                        <span className={cn("min-w-0 flex-1 text-[15px]", fait ? "text-muted-foreground" : "text-foreground")}>{st.label}</span>
+                        {st.who === "Créateur" && <span className="shrink-0 text-[13px] text-muted-foreground">Créateur</span>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ),
+          }))}
+        />
+        {auto && <p className="px-1 text-[13px] text-muted-foreground">Les cases suivent l'étape de la collab.</p>}
+        {!auto && doneCount > 0 && <button type="button" onClick={resetSelected} className="h-11 self-center rounded-full bg-field px-5 text-[15px] font-medium text-foreground">Tout décocher</button>}
+        {confirmDialog}
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -568,7 +641,7 @@ export function Checklist() {
                         <span
                           className={cn(
                             "min-w-0 flex-1 truncate text-[13px] font-medium transition-colors",
-                            checked ? "text-faint line-through" : "text-foreground"
+                            checked ? "text-faint line-through iphone:no-underline" : "text-foreground"
                           )}
                         >
                           {step.label}

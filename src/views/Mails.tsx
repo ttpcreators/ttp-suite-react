@@ -1,3 +1,4 @@
+import { glisser } from "@/lib/glisser";
 import { TtpPlanning } from "@/components/icons/ttp-icons";
 import { absoluteDeepLink, buildDeepLink } from "@/lib/deepLink";
 import { lireRdv } from "@/lib/phraseRdv";
@@ -10,12 +11,13 @@ import { useSeen } from "@/lib/useSeen";
 import { ExcluAlert } from "@/components/exclu-alert";
 import { lazyImport } from "@/lib/appUpdate";
 import { contextPrompt, threadTranscript } from "@/lib/mailThreadContext";
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Suspense, cloneElement, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from "react";
 import { ExpandableActionBar } from "@/components/ui/expandable-action-bar";
 import { Loader, Spin } from "@/components/ui/loader";
 import { Mail, MailOpen, ArrowDownLeft, ArrowUpRight, ArrowLeft, Archive, Inbox, Search, PenLine, Reply, Forward, Settings2, RefreshCw, Send, Copy, MessageSquareText, Trash2, Undo2, BookUser, UsersRound, ChevronLeft, ChevronRight, ChevronDown, CircleAlert, Keyboard, RotateCw, X, FilePen, Smartphone, CircleSlash, type LucideIcon, UserRound } from "@/components/icons";
 import { GmailIcon } from "@/components/ui/canal-icons";
 import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
+import { PhoneMenu } from "@/components/ui/phone-bar";
 import {
   deleteGmailDraft, draftBodyText, draftDeleteErrText, gmailDraftLocalKey, isReplyDraft, parseDraftsRes, parseReplyDraftKey, seedReplyDraft,
   type GmailDraftRow, type ReplyDraft,
@@ -69,6 +71,7 @@ import { isIgnoredSender, type IgnoredSenders } from "../../supabase/functions/_
 import { haptic } from "@/lib/haptics";
 import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
 import { EmptyState } from "@/components/ui/empty-state";
+import { RepereEcran } from "@/components/ui/repere-ecran";
 
 // Espace mails d'un créateur (statuts, remarques, suivi), chargé seulement à la demande.
 const CreatorMailsAgency = lazy(lazyImport(() => import("@/views/CreatorMails").then((m) => ({ default: m.CreatorMailsAgency }))));
@@ -491,8 +494,10 @@ function RowAction({ icon: Icon, label, shortcut, onClick, danger, side = "botto
 }
 
 /** Une conversation de la liste : expéditeur et heure, objet, une ligne d'extrait. */
-function ThreadRow({ t, folder, on, cursor, showBox, draft, creator, creatorPhoto, tags, sentBy, onOpen, onArchive, onTrash, onToggleRead, onNotTodo }: {
+function ThreadRow({ t, folder, on, cursor, "data-fin": fin, showBox, draft, creator, creatorPhoto, tags, sentBy, onOpen, onArchive, onTrash, onToggleRead, onNotTodo }: {
   t: InboxThread; folder: Folder; on: boolean; cursor: boolean; showBox?: boolean; draft: boolean;
+  /** Dernière ligne avant un titre (« Hier ») : la carte s'arrête là, ses coins sont ronds. */
+  "data-fin"?: "";
   creator: string | null; creatorPhoto: string | null;
   /** Prénom de qui de l'équipe a envoyé le dernier mail du fil (« Envoyé par »), sinon "". */
   sentBy?: string;
@@ -514,7 +519,7 @@ function ThreadRow({ t, folder, on, cursor, showBox, draft, creator, creatorPhot
     { key: "trash", label: "Supprimer", icon: Trash2, tone: "red", onClick: onTrash },
   ];
   return (
-    <li className={mailCardCls(on, cursor)} data-key={keyOf(t)}>
+    <li className={mailCardCls(on, cursor)} data-key={keyOf(t)} data-fin={fin}>
       <SwipeRow actions={swipe} avant={{ key: "lu", label: t.unread ? "Marquer comme lu" : "Marquer non lu", icon: t.unread ? MailOpen : Mail, tone: "blue", onClick: onToggleRead }}>
         <button type="button" aria-current={on || undefined} onClick={onOpen} className={mailCardBtnCls}>
           <span className="flex w-full min-w-0 items-center gap-3 max-md:items-start">
@@ -1346,7 +1351,9 @@ export function Mails() {
     });
   };
 
-  const openThread = (m: OpenRef) => {
+  /** La liste laisse la place au mail en glissant ; de mail en mail, il change sur place. */
+  const openThread = (m: OpenRef) => glisser(threadRef.current ? null : "avant", () => montrerFil(m));
+  const montrerFil = (m: OpenRef) => {
     const contact = (m.contact ?? selected?.email ?? "").toLowerCase();
     const t: OpenThread = { contact, name: m.name ?? selected?.person ?? "", subject: m.subject, threadId: m.threadId, box: m.box };
     // Téléphone : on retient où on était dans la liste, et le mail s'ouvre en haut.
@@ -2282,7 +2289,7 @@ export function Mails() {
   // Refonte : la liste et la lecture sont deux cartes blanches côte à côte (ordinateur) ;
   // sur téléphone, la liste des fils est la carte, l'en-tête (recherche, filtres) reste sur le fond.
   const cardCls = "lg:overflow-hidden lg:rounded-[20px] lg:border lg:border-border lg:bg-surface lg:shadow-card";
-  const phoneListCardCls = "iphone:overflow-visible! iphone:rounded-none! iphone:border-0! iphone:bg-transparent! max-lg:overflow-hidden max-lg:rounded-[20px] max-lg:border max-lg:border-border max-lg:bg-surface max-lg:shadow-card";
+  const phoneListCardCls = "iphone:overflow-visible! iphone:rounded-none! iphone:border-0! iphone:bg-transparent! iphone:shadow-none! iphone:backdrop-filter-none! max-lg:overflow-hidden max-lg:rounded-[20px] max-lg:border max-lg:border-border max-lg:bg-surface max-lg:shadow-card";
   const listCls = cn("flex min-h-0 min-w-0 flex-col", cardCls);
   const centerNote = (icon: ReactNode, text: string) => (
     <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
@@ -2461,9 +2468,15 @@ export function Mails() {
     setTodoOnly(v === "todo");
   };
   const hasUnreadShown = boxAll.some((t) => t.unread);
+  const actionsListe = [
+    ...(folder === "inbox" && hasUnreadShown && !allReadBusy ? [{ key: "allread", label: "Tout marquer comme lu", icon: MailOpen, onClick: () => void markAllRead() }] : []),
+    ...(busyNow ? [] : [{ key: "refresh", label: "Actualiser", icon: RefreshCw, onClick: () => void refreshList(folder) }]),
+    { key: "settings", label: "Signature et délai d'annulation", icon: Settings2, onClick: () => setSettingsOpen(true) },
+    ...(phone ? [] : [{ key: "keys", label: "Raccourcis clavier", icon: Keyboard, onClick: () => setHelpOpen((v) => !v) }]),
+  ];
   const inboxCol = (
     <section className={cn(listCls, readerOpen && "max-lg:hidden")} aria-label={folder === "sent" ? "Envoyés" : "Boîte de réception"}>
-      <div className="shrink-0 pb-3 pt-2 lg:border-b lg:border-border lg:px-4 lg:pb-2.5 lg:pt-3">
+      <div className="shrink-0 pb-3 pt-2 iphone:pt-0 lg:border-b lg:border-border lg:px-4 lg:pb-2.5 lg:pt-3">
         <div className="flex items-center gap-1">
           <div className="min-w-0 flex-1">
             <SearchField size="sm" inputRef={searchRef} value={inboxQuery} onChange={setInboxQuery} placeholder="Rechercher"
@@ -2477,19 +2490,19 @@ export function Mails() {
           </div>
           <span className="max-lg:hidden">{boxSelect}</span>
           {busyNow && <Spin size={14} />}
-          <ActionMenu
-            label="Plus d'actions"
-            buttonClassName="grid h-8 w-8 shrink-0 place-items-center rounded-[14px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-lg:h-11 max-lg:w-11"
-            items={[
-              ...(folder === "inbox" && hasUnreadShown && !allReadBusy ? [{ key: "allread", label: "Tout marquer comme lu", icon: MailOpen, onClick: () => void markAllRead() }] : []),
-              ...(busyNow ? [] : [{ key: "refresh", label: "Actualiser", icon: RefreshCw, onClick: () => void refreshList(folder) }]),
-              { key: "settings", label: "Signature et délai d'annulation", icon: Settings2, onClick: () => setSettingsOpen(true) },
-              ...(phone ? [] : [{ key: "keys", label: "Raccourcis clavier", icon: Keyboard, onClick: () => setHelpOpen((v) => !v) }]),
-            ]}
-          />
+          {/* Téléphone : « … » monte dans la barre du haut, la recherche prend toute la largeur. */}
+          {phone ? (
+            <PhoneMenu items={readerOpen ? [] : actionsListe} />
+          ) : (
+            <ActionMenu
+              label="Plus d'actions"
+              buttonClassName="grid h-8 w-8 shrink-0 place-items-center rounded-[14px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-lg:h-11 max-lg:w-11"
+              items={actionsListe}
+            />
+          )}
         </div>
         {/* Téléphone : une seule rangée, le dossier puis ce qu'on veut voir. */}
-        <div className="-mx-4 mt-2.5 flex items-center gap-2 overflow-x-auto px-4 lg:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="-mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 lg:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {dossiers}
           {(folder === "inbox"
             ? [
@@ -2609,6 +2622,7 @@ export function Mails() {
                         </li>,
                       );
                     }
+                    if (i < runs.length - 1 && dayGroup(runs[i + 1].head.ts) !== g) nodes.push(cloneElement(nodes.pop() as ReactElement<{ "data-fin"?: "" }>, { "data-fin": "" }));
                     return head ? [<li key={`g:${g}:${i}`} data-titre className="sticky top-0 z-[3] border-b border-border bg-surface px-4 pb-1.5 pt-3 text-[12px] font-medium text-muted-foreground">{g}</li>, ...nodes] : nodes;
                   })}
             </ul>
@@ -2694,7 +2708,7 @@ export function Mails() {
   };
   const draftsCol = (
     <section className={cn(listCls, readerOpen && "max-lg:hidden")} aria-label="Brouillons">
-      <div className="shrink-0 pb-3 pt-2 lg:border-b lg:border-border lg:px-4 lg:pb-2.5 lg:pt-3">
+      <div className="shrink-0 pb-3 pt-2 iphone:pt-0 lg:border-b lg:border-border lg:px-4 lg:pb-2.5 lg:pt-3">
         <div className="flex items-center gap-1">
           <h2 className="min-w-0 flex-1 truncate text-[17px] font-medium text-foreground lg:pl-1">Brouillons</h2>
           {boxSelect}
@@ -2758,7 +2772,7 @@ export function Mails() {
   // ── Liste : contacts ─────────────────────────────────────────────────────
   const contactsCol = (
     <section className={cn(listCls, readerOpen && "max-lg:hidden")} aria-label="Contacts">
-      <div className="shrink-0 pb-3 pt-2 lg:border-b lg:border-border lg:px-4 lg:pt-3">
+      <div className="shrink-0 pb-3 pt-2 iphone:pt-0 lg:border-b lg:border-border lg:px-4 lg:pt-3">
         <h2 className="truncate text-[17px] font-medium text-foreground lg:pl-1">Contacts</h2>
         <p className="mt-0.5 text-[12px] text-muted-foreground lg:pl-1">
           {contacts ? `${filtered.length} contact${filtered.length > 1 ? "s" : ""} avec mail` : "Chargement…"}
@@ -2898,8 +2912,8 @@ export function Mails() {
   const threadReader = thread && tgt && (
     <section className={cn("flex min-h-0 min-w-0 flex-col", cardCls)} aria-label="Lecture du mail">
       {/* Téléphone : « ‹ Mails », précédent / suivant et « ⋯ » (toutes les actions du fil). */}
-      <RetourFiche label="Mails" onClick={closeThread} actions={filActions}>
-      <div className="ios-bar sticky top-[calc(2.75rem+env(safe-area-inset-top))] z-20 flex h-12 shrink-0 items-center gap-0.5 px-1 md:hidden">
+      <RetourFiche garde={false} label="Mails" onClick={closeThread} actions={filActions}>
+      <div className="sous-barre ios-bar sticky top-[calc(2.75rem+env(safe-area-inset-top))] z-20 flex h-12 shrink-0 items-center gap-0.5 px-1 md:hidden">
         <button type="button" onClick={closeThread} className="flex h-11 items-center gap-0.5 pr-2 text-[17px] text-primary">
           <ChevronLeft className="h-6 w-6" /> Mails
         </button>
@@ -3085,7 +3099,7 @@ export function Mails() {
   const visibleHistory = history ?? [];
   const contactReader = selected && (
     <section className={cn("flex min-h-0 min-w-0 flex-col", cardCls)} aria-label="Échanges avec ce contact">
-      <div className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-1 border-b border-border bg-surface px-2 max-md:top-[calc(2.75rem+env(safe-area-inset-top))] sm:px-3 lg:static">
+      <div className="sous-barre sticky top-0 z-20 flex h-14 shrink-0 items-center gap-1 border-b border-border bg-surface px-2 max-md:top-[calc(2.75rem+env(safe-area-inset-top))] sm:px-3 lg:static">
         <ToolButton icon={ArrowLeft} label="Retour aux contacts" className="lg:hidden" onClick={() => setSelected(null)} />
         <span className="min-w-0 flex-1 truncate px-2 text-[12.5px] text-muted-foreground">Échanges avec ce contact, dans les deux boîtes</span>
       </div>
@@ -3269,9 +3283,9 @@ export function Mails() {
           <WriteButton onClick={openNewMail} />
         </PageHeaderRow>
       )}
+      {thread && <RepereEcran nom="mail-ouvert" />}
       <div
         ref={rootRef}
-        data-mail-open={thread ? "" : undefined}
         style={fillH ? { height: fillH } : undefined}
         className={cn(
           // Refonte : la barre des dossiers en haut, sur le fond, puis la liste et la lecture en cartes blanches.

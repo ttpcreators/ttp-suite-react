@@ -12,6 +12,16 @@ describe("formats d'affichage", () => {
     expect(fmtDay("—", "fr-FR", NOW)).toBe("");
     expect(fmtDay("pas une date", "fr-FR", NOW)).toBe("");
   });
+
+  it("autour du Nouvel An, l'année se tait à un mois près et ne laisse jamais de doute", () => {
+    const reveillon = new Date(2026, 11, 31, 12);
+    expect(fmtDay("2027-01-04", "fr-FR", reveillon)).toBe("4 janv.");
+    expect(fmtDay("2026-01-04", "fr-FR", reveillon)).toBe("4 janv. 2026");
+    expect(fmtDay("2027-02-20", "fr-FR", reveillon)).toBe("20 févr. 2027");
+    expect(fmtDay("2026-03-09", "fr-FR", reveillon)).toBe("9 mars");
+    expect(fmtDay("2026-12-20", "fr-FR", new Date(2027, 0, 5, 12))).toBe("20 déc.");
+    expect(fmtDay("2027-12-20", "fr-FR", new Date(2027, 0, 5, 12))).toBe("20 déc. 2027");
+  });
   it("un jour et l'heure", () => {
     expect(fmtDayTime(new Date(2026, 9, 21, 18, 44), "fr-FR", NOW)).toBe("21 oct. à 18:44");
   });

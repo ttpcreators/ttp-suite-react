@@ -1,6 +1,7 @@
 import { EmptyState } from "@/components/ui/empty-state";
 import { parlerAlfred } from "@/components/parler-alfred";
 import { useAssistant } from "@/lib/useAssistant";
+import { useIsPhone } from "@/lib/iosUi";
 import { InstagramGlyph, LinkedInGlyph, WhatsAppGlyph } from "@/components/ui/canal-icons";
 import { useStickyState } from "@/lib/useStickyState";
 import { useIntent } from "@/lib/openIntent";
@@ -21,7 +22,7 @@ import { Tabs } from "@/components/ui/animated-tabs";
 import { AgentEditor, type AgentDraft, type AgentRow } from "@/components/AgentEditor";
 import { AgentAvatar, PHOTO_AGENT } from "@/components/agent-avatar";
 import { useAlfred } from "@/components/alfred-app";
-import { OngletAlfred } from "@/components/alfred-page";
+import { OngletAlfred, type PartieAlfred } from "@/components/alfred-page";
 import { AValiderFile } from "@/components/a-valider-file";
 import { FiabiliteAlfred } from "@/components/fiabilite-alfred";
 import { avanceCollabOf, gesteValider, statutApresValidation, texteModifie, typeAffiche, validablesEnLot } from "@/lib/aValider";
@@ -237,6 +238,8 @@ export function AgentView() {
   const { alfred, recharger: rechargerAlfred } = useAlfred();
   // Alfred est l'assistant de Marc : un fondateur qui a le sien ne voit pas son onglet (30/12/2026).
   const lui = useAssistant();
+  const telephone = useIsPhone();
+  const [partieAlfred, setPartieAlfred] = useState<PartieAlfred | null>(null);
   const ongletAlfred = !!alfred && lui.alfred !== false;
   const live = useLiveKey();
   const [notExposed, setNotExposed] = useState(false);
@@ -736,6 +739,9 @@ export function AgentView() {
           propositions={actions}
           connexions={[...connexions.values()]}
           onSaved={rechargerAlfred}
+          onParler={parlerAlfred}
+          partie={partieAlfred}
+          setPartie={setPartieAlfred}
           onVoirFile={() => {
             setMesSeuls(false);
             // Le filtre par agent ne s'affiche qu'avec deux agents ou plus : sinon, la file entière.
@@ -1197,7 +1203,7 @@ export function AgentView() {
   };
   return (
     <div className="flex flex-col gap-4">
-      {alfred && (
+      {alfred && !(telephone && tab === "alfred") && (
         <PageHeaderRow>
           <button type="button" onClick={demander}
             className="flex h-11 items-center gap-2 rounded-[14px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 md:h-10">
@@ -1205,7 +1211,7 @@ export function AgentView() {
           </button>
         </PageHeaderRow>
       )}
-      <Tabs label="Sous-pages Agents" value={tab} onValueChange={(v) => setTab(v as Tab)} items={sortByOrder(tabItems, tabOrder)} />
+      {!(telephone && tab === "alfred" && partieAlfred) && <Tabs label="Sous-pages Agents" value={tab} onValueChange={(v) => setTab(v as Tab)} items={sortByOrder(tabItems, tabOrder)} />}
       {panel}
     </div>
   );

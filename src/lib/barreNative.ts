@@ -94,10 +94,10 @@ async function dessinerPhoto(photo: HTMLImageElement | null | undefined, cote: n
 function couleur(jeton: string): string {
   const v = getComputedStyle(document.documentElement).getPropertyValue(jeton).trim();
   const c = document.createElement("canvas").getContext("2d");
-  if (!c || !v) return "#2563eb";
+  if (!c || !v) return "#0060ff";
   c.fillStyle = v;
   const r = String(c.fillStyle);
-  return /^#[0-9a-f]{6}$/i.test(r) ? r : "#2563eb";
+  return /^#[0-9a-f]{6}$/i.test(r) ? r : "#0060ff";
 }
 
 /** iOS écrit toujours le nombre en blanc : une couleur choisie trop claire est foncée. Le bleu reste tel quel. */

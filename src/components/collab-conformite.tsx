@@ -47,7 +47,7 @@ export function CollabConformite({ collabId, montantHt }: { collabId: string; mo
                 {coche[i.key] && <Check className="h-2.5 w-2.5" />}
               </span>
               <span className="min-w-0 flex-1">
-                <span className={cn(coche[i.key] && "line-through decoration-faint")}>{i.label}</span>
+                <span className={cn(coche[i.key] && "line-through iphone:no-underline decoration-faint")}>{i.label}</span>
                 <span className="block text-[10px] leading-snug text-faint">{i.aide}</span>
               </span>
             </button>

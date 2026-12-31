@@ -1,3 +1,4 @@
+import { estMiseEnPageIphone } from "@/lib/appNative";
 import { EmptyState } from "@/components/ui/empty-state";
 import { buildDeepLink } from "@/lib/deepLink";
 import { agendaPossible, ajouterAgenda } from "@/lib/agendaDb";
@@ -81,6 +82,7 @@ import { aTrier, autreTacheDansFiche, dateReport, estClassee, faitParSansMarque,
 import { LoadingRows, LoadingStat } from "@/components/ui/loading";
 import { TitreChamp } from "@/components/ui/titre-champ";
 import { TexteRepliable } from "@/components/ui/texte-repliable";
+import { ListeLongue } from "@/components/ui/liste-longue";
 
 type Priority = "haute" | "moyenne" | "basse";
 type Source = "agency" | "creator";
@@ -1172,7 +1174,7 @@ export function Todo() {
               }
             }}
             className={cn(
-              "flex cursor-pointer items-center gap-3 rounded-[20px] px-2.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 sm:px-3",
+              "flex cursor-pointer items-center gap-3 rounded-[20px] px-2.5 py-2.5 iphone:px-4 iphone:py-3 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 sm:px-3",
               on ? "bg-primary/[0.06] ring-[1.5px] ring-inset ring-primary" : "hover:bg-rowhover",
             )}
           >
@@ -1181,12 +1183,12 @@ export function Todo() {
               <div
                 className={cn(
                   "text-[15px] font-medium leading-snug text-foreground [overflow-wrap:anywhere] max-md:line-clamp-2 md:truncate",
-                  row.done && "text-muted-foreground line-through decoration-faint",
+                  row.done && "text-muted-foreground line-through iphone:no-underline decoration-faint",
                 )}
                 title={row.text.length > 45 ? row.text : undefined}
               >
                 {activity.keys.has(`todo:${row.id}`) && <NewDot label="Du nouveau d'un créateur" className="mr-1.5 align-middle" />}
-                {clip45(row.text)}
+                {telephone ? row.text : clip45(row.text)}
               </div>
               <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-muted-foreground">
                 <CreatorStack names={who.names} photoOf={photoOf} size="xs" />
@@ -1359,7 +1361,7 @@ export function Todo() {
             <h2
               className={cn(
                 "min-w-0 flex-1 pt-px text-[22px] font-medium leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]",
-                row.done && "text-muted-foreground line-through decoration-faint",
+                row.done && "text-muted-foreground line-through iphone:no-underline decoration-faint",
               )}
             >
               {row.text}
@@ -1383,8 +1385,9 @@ export function Todo() {
 
           {row.descr && <DescriptionTache key={row.id} texte={row.descr} />}
 
-          {/* Où j'en suis : le dernier point d'avancement, visible sans faire défiler. */}
-          <button
+          {/* Où j'en suis : le dernier point d'avancement, visible sans faire défiler. App iPhone : rien
+              tant qu'il n'y en a pas, le champ est plus bas. */}
+          {(last || !estMiseEnPageIphone()) && <button
             type="button"
             onClick={() => focusPoint(row.id)}
             className={cn("flex w-full flex-col gap-1 rounded-[20px] bg-panel px-3.5 text-left transition-colors hover:bg-rowhover", last ? "py-3" : "min-h-12 justify-center")}
@@ -1395,7 +1398,7 @@ export function Todo() {
               {last?.date && <span className="text-[11px] tabular-nums text-faint">{last.who === "Créateur" ? "Le créateur, " : ""}le {last.date}</span>}
             </span>
             {last && <span className="line-clamp-3 whitespace-pre-wrap text-[13px] leading-snug text-foreground [overflow-wrap:anywhere]">{last.text}</span>}
-          </button>
+          </button>}
 
           {/* Infos groupées */}
           <dl className="divide-y divide-border overflow-hidden rounded-[20px] bg-panel">
@@ -1514,7 +1517,7 @@ export function Todo() {
                     >
                       {s.done && <Check className="h-3 w-3" strokeWidth={3} />}
                     </button>
-                    <span className={cn("min-w-0 flex-1 break-words text-[13px]", s.done ? "text-faint line-through" : "text-foreground")}>{s.text}</span>
+                    <span className={cn("min-w-0 flex-1 break-words text-[13px]", s.done ? "text-faint line-through iphone:no-underline" : "text-foreground")}>{s.text}</span>
                     <button
                       type="button"
                       onClick={() => delSubtask(row, s.id)}
@@ -1740,7 +1743,7 @@ export function Todo() {
             {colRows.length === 0 ? (
               <div className="px-2 py-8 text-center text-[12px] text-faint">Aucune tâche</div>
             ) : (
-              colRows.map((row) => {
+              <ListeLongue id={`taches:colonne:${col.value}`} paquet="flex flex-col gap-2" balise="div" ligne={96} lignes={colRows} rendre={(row) => {
                 const late = lateDays(row);
                 const subs = row.subtasks ?? [];
                 const who = whoOf(row);
@@ -1761,7 +1764,7 @@ export function Todo() {
                   >
                     <div className="flex items-start gap-2">
                       <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", row.priority === "haute" ? "bg-priority" : "bg-faint")} title={`Priorité ${prioLabel(row.priority).toLowerCase()}`} />
-                      <span className={cn("min-w-0 flex-1 text-[13px] font-medium leading-snug text-foreground [overflow-wrap:anywhere]", row.done && "text-muted-foreground line-through")}>
+                      <span className={cn("min-w-0 flex-1 text-[13px] font-medium leading-snug text-foreground [overflow-wrap:anywhere]", row.done && "text-muted-foreground line-through iphone:no-underline")}>
                         {row.text}
                       </span>
                     </div>
@@ -1782,7 +1785,7 @@ export function Todo() {
                     </div>
                   </div>
                 );
-              })
+              }} />
             )}
           </div>
         );
@@ -1804,9 +1807,7 @@ export function Todo() {
     );
   } else if (rows.length === 0) {
     content = (
-      <div className="rounded-[20px] bg-surface px-4 py-3">
-        <p className="text-sm text-muted-foreground">Aucune tâche.</p>
-      </div>
+      <EmptyState icon={Check} title="Aucune tâche" />
     );
   } else if (triOpen) {
     content = (
@@ -1855,7 +1856,7 @@ export function Todo() {
               <h3 className="text-[13px] font-medium text-foreground">{g.label}</h3>
               <span className="ml-auto text-[12px] font-medium tabular-nums text-muted-foreground">{g.rows.length}</span>
             </div>
-            <ul className="lignes flex flex-col gap-0.5 iphone:[--retrait:46px] rounded-[20px] bg-surface p-1.5">{g.rows.map(renderRow)}</ul>
+            <ul className="lignes flex flex-col gap-0.5 iphone:[--retrait:54px] rounded-[20px] bg-surface p-1.5"><ListeLongue id={`taches:${g.key}`} paquet="flex flex-col gap-0.5" lignes={g.rows} rendre={renderRow} /></ul>
           </section>
         ))}
       </div>
@@ -1863,6 +1864,21 @@ export function Todo() {
   }
 
   // Filtres : un simple bouton à côté de « Liste / Colonnes » (en-tête de page).
+  const affichage = (
+    <Tabs
+      size="sm"
+      label="Affichage"
+      items={[
+        { value: "liste", label: "Liste", icon: <List className="h-3.5 w-3.5" />, hideLabel: "mobile" },
+        { value: "colonnes", label: "Colonnes", icon: <Columns3 className="h-3.5 w-3.5" />, hideLabel: "mobile" },
+      ]}
+      value={vueAffichee}
+      onValueChange={(v) => {
+        setTriOpen(false);
+        setViewMode(v as "liste" | "colonnes");
+      }}
+    />
+  );
   const filterButton =
     rows !== null && rows.length > 0
       ? (() => {
@@ -1915,6 +1931,7 @@ export function Todo() {
           ];
           return (
             <FilterPanel
+              right={iosPhone ? affichage : undefined}
               activeCount={activeCount}
               groups={groups}
               onClear={() => { setQuiFilter("tous"); setCreatorFilter(null); setPriorityFilter(null); setTodoFilter("encours"); }}
@@ -1963,20 +1980,8 @@ export function Todo() {
     <div>
       <PageHeaderRow>
         {/* Place du bouton Filtres gardée pendant le chargement : « Liste / Colonnes » ne bouge pas. */}
-        {rows === null ? <span aria-hidden className="h-9 w-[92px] rounded-full bg-field motion-safe:animate-pulse" /> : filterButton}
-        <Tabs
-          size="sm"
-          label="Affichage"
-          items={[
-            { value: "liste", label: "Liste", icon: <List className="h-3.5 w-3.5" />, hideLabel: "mobile" },
-            { value: "colonnes", label: "Colonnes", icon: <Columns3 className="h-3.5 w-3.5" />, hideLabel: "mobile" },
-          ]}
-          value={vueAffichee}
-          onValueChange={(v) => {
-            setTriOpen(false);
-            setViewMode(v as "liste" | "colonnes");
-          }}
-        />
+        {rows === null ? <span aria-hidden className="h-9 w-[92px] rounded-full bg-field motion-safe:animate-pulse max-md:hidden" /> : filterButton}
+        {!iosPhone && affichage}
         <AddMenuButton
           label="Tâche"
           items={[
@@ -2108,7 +2113,7 @@ export function Todo() {
               }}
               className="relative mb-4"
             >
-              <label className="flex h-11 w-full items-center gap-2.5 rounded-full border border-border bg-surface px-4 transition-colors focus-within:border-primary">
+              <label className="flex h-11 w-full items-center gap-2.5 rounded-full border border-border bg-surface px-4 transition-colors focus-within:border-primary iphone:border-0">
                 <Plus className="h-4 w-4 shrink-0 text-muted-foreground" />
                 <input
                   ref={quickRef}
@@ -2223,7 +2228,7 @@ export function Todo() {
       {sheetRow && (
         <Overlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" label={sheetRow.text} onClose={closeSheet}>
           <div
-            className="flex max-h-[88vh] max-h-[88dvh] w-full max-w-md flex-col rounded-[20px] bg-surface p-5 shadow-sm"
+            className="feuille-groupee flex max-h-[88vh] max-h-[88dvh] w-full max-w-md flex-col rounded-[20px] bg-surface p-5 shadow-sm"
             onClick={(e) => e.stopPropagation()}
           >
             {renderInspector(sheetRow, true)}

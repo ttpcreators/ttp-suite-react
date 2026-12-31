@@ -139,8 +139,6 @@ export const EN_SHARED: Record<string, string> = {
   "Mode sombre": "Dark mode",
   "Se déconnecter": "Log out",
   "Actualisation…": "Refreshing…",
-  "Relâcher pour actualiser": "Release to refresh",
-  "Tirer pour actualiser": "Pull to refresh",
 
   // ── Photo de profil ────────────────────────────────────────────────────────
   "Choisis une image": "Choose an image",

@@ -1,3 +1,4 @@
+import { LogoMarque } from "@/components/ui/logo-marque";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { useIosPhone } from "@/components/mobile/ios-sheet";
@@ -46,7 +47,6 @@ import { cn, titleCase } from "@/lib/utils";
 import { parseDecimal, parseFxRate } from "@/lib/money";
 import { parseAmount, formatEuro, useAppState, saveAppStateKeyIf, updateAppStateKey, cachedAppStateValue, mergeAppStateKey, listAppStateKey, getAppState, invalidateAppState, type AppState } from "@/lib/appState";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
-import { brandInitials } from "@/lib/mailAvatar";
 import { actionDrive } from "@/components/voir-drive";
 import { ChangerNumero } from "@/components/changer-numero";
 import { useDrive } from "@/lib/driveDb";
@@ -61,6 +61,7 @@ import { ActionMenu, askConfirm, type ActionItem } from "@/components/ui/action-
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { PeriodFilter, periodsFrom, inPeriod, periodToRange, periodLabel } from "@/components/ui/period-filter";
+import { FilterPanel } from "@/components/ui/filter-panel";
 import { fullMonthOf, rangeLabel } from "@/lib/dateRange";
 import { useCreators } from "@/lib/useCreators";
 import { ACOMPTE_DEFAUT, acompte as acompteMontants, acomptesDuDevis, alertePrix, baseHorsOptions, devisOptions, lignesAcompte, marqueNouvelle, OPTION_PREFIX, relancesAFaire } from "@/lib/devisPlus";
@@ -377,7 +378,7 @@ function LignePiece({ titre, detail, montant, statut, menu, onOpen, children }: 
   return (
     <div onClick={onOpen} className="cursor-pointer px-4 py-3 iphone:[--retrait:70px] md:hidden">
       <div className="flex items-center gap-3">
-        <span aria-hidden className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[13px] bg-field text-[13px] text-muted-foreground">{brandInitials(titre)}</span>
+        <LogoMarque marque={titre} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] font-titre leading-snug text-foreground">{titre}</span>
           <span className="block truncate text-[13px] leading-snug text-muted-foreground">{detail}</span>
@@ -2059,7 +2060,14 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
           </section>
         )}
 
-        <div className="mb-4 flex iphone:mt-4 flex-wrap items-center justify-between gap-3">
+        {iosPhone && (
+          <FilterPanel
+            activeCount={quoteFilter !== "Tous" ? 1 : 0}
+            onClear={() => setQuoteFilter("Tous")}
+            groups={[{ id: "statut", label: "Statut", value: quoteFilter, onChange: (v) => setQuoteFilter(v as QuoteShownStatus | "Tous"), options: chips }]}
+          />
+        )}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 max-md:hidden">
           <FilterBar value={quoteFilter} onChange={(v) => setQuoteFilter(v as QuoteShownStatus | "Tous")} options={chips} className="min-w-0 flex-1 md:min-w-auto md:flex-initial" />
         </div>
 
@@ -2327,20 +2335,27 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
         </div>
       )}
 
-      {/* Filtres (pastilles desktop · sélecteur mobile) */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      {/* Filtres : des pastilles sur ordinateur ; sur téléphone, derrière le bouton du haut. */}
+      {iosPhone && (
+        <FilterPanel
+          activeCount={(statusFilter !== "Tous" ? 1 : 0) + (period ? 1 : 0)}
+          onClear={() => { setStatusFilter("Tous"); setPeriod(""); }}
+          groups={[{ id: "statut", label: "Statut", value: statusFilter, onChange: (v) => setStatusFilter(v as InvoiceStatus | "Tous"), options: statusChips }]}
+          extra={periods.length > 0 ? <Field label="Période" forme="ligne"><PeriodFilter value={period} onChange={setPeriod} periods={periods} allLabel="Toutes dates" forward /></Field> : undefined}
+        />
+      )}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 max-md:hidden">
         <FilterBar
           value={statusFilter}
           onChange={(v) => setStatusFilter(v as InvoiceStatus | "Tous")}
           options={statusChips}
           className="min-w-0 flex-1 md:min-w-auto md:flex-initial"
         />
-        {periods.length > 0 && iosPhone && <PeriodFilter value={period} onChange={setPeriod} periods={periods} allLabel="Toutes dates" forward className="shrink-0" />}
       </div>
 
       {/* Liste */}
       {/* Tableau dans UN panneau blanc (style B) */}
-      <div className="lignes overflow-hidden rounded-[20px] bg-surface">
+      <div className={cn("lignes overflow-hidden rounded-[20px] bg-surface", rows.length === 0 && "iphone:mt-4")}>
         <div className={cn(COLS_FACTURES, "hidden gap-3 border-b border-border px-4 py-3 text-[12px] text-muted-foreground md:grid")}>
           <span>Réf.</span>
           <span>Marque × Créateur</span>

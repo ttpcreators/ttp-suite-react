@@ -116,6 +116,8 @@ export function CreatorStack({
   size: "xs" | "sm";
   max?: number;
 }) {
+  // En tout petit, ni initiales ni icône ne se lisent : le nom est écrit juste à côté, seule une photo y sert.
+  if (size === "xs" && !names.some((n) => photoOf(n))) return null;
   const cls = size === "xs" ? "h-4 w-4 rounded-[5px] text-[8px]" : "h-6 w-6 rounded-full text-[10px]";
   if (names.length === 0) {
     return (
@@ -124,7 +126,7 @@ export function CreatorStack({
       </span>
     );
   }
-  const { shown, more } = avatarStack(names, max);
+    const { shown, more } = avatarStack(names, max);
   return (
     <span aria-hidden className="flex shrink-0 items-center">
       {shown.map((n, i) => (

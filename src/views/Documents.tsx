@@ -1,3 +1,4 @@
+import { glisser } from "@/lib/glisser";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { useIntent } from "@/lib/openIntent";
@@ -10,7 +11,12 @@ import { useSearch, matchQuery, matchWords } from "@/lib/search";
 import { PillSearch } from "@/components/ui/pill-search";
 import { useLiveKey } from "@/lib/useLive";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
-import { AddButton, InlineForm, SelectField } from "@/components/ui/form";
+import { AddButton, Field, InlineForm, Picker, SelectField } from "@/components/ui/form";
+import { FilterPanel } from "@/components/ui/filter-panel";
+import { useIsPhone } from "@/lib/iosUi";
+import { IconeLigne } from "@/components/ui/icone-ligne";
+import { IconeDocument } from "@/components/ui/icone-document";
+import { GROUPE_LIGNES, TitreGroupe } from "@/components/ui/ligne-reglage";
 import { FilterBar, type FilterOpt } from "@/components/ui/filter-bar";
 import { PeriodFilter, periodsFrom, inPeriod } from "@/components/ui/period-filter";
 import { isoDay } from "@/lib/dateRange";
@@ -34,7 +40,7 @@ import { lienPartage } from "@/lib/lienPartage";
 import { goToTab, openBlankTab, openExternal } from "@/lib/openLater";
 import { estPdf, genreFichier, type GenreFichier } from "@/lib/fichierSur";
 import { useEffect, useRef, useState } from "react";
-import { PencilLine, LayoutGrid, ReceiptText, FileSignature, FileText, Download, Eye, Share2, X, Trash2, BarChart3, ChevronLeft, Clapperboard, type LucideIcon, Search } from "@/components/icons";
+import { PencilLine, LayoutGrid, ReceiptText, FileSignature, FileText, Download, Eye, Share2, X, Trash2, BarChart3, ChevronLeft, ChevronRight, Clapperboard, type LucideIcon, Search } from "@/components/icons";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Overlay } from "@/components/mobile/ios-sheet";
@@ -81,6 +87,8 @@ const TYPE_FMT: Record<string, FormatFileProps> = {
   contract: "pdf",
   autre: "pdf",
 };
+
+/** La couleur de chaque type de document (liste du téléphone). */
 
 const TYPE_OPTIONS = [
   { value: "brief", label: "Brief" },
@@ -134,6 +142,7 @@ export function Documents() {
   const rows = fiches && [...fiches, ...emis];
   const [error, setError] = useState(false);
   const { query } = useSearch();
+  const phone = useIsPhone();
   const [pageQ, setPageQ] = useState("");
   const live = useLiveKey();
   const drive = useDrive();
@@ -422,6 +431,41 @@ export function Documents() {
   // Carte document réutilisable (liste plate en recherche + dans un dossier).
   const docCard = (row: Row) => {
     const meta = metaFor(row.type);
+    const menu = (
+      <ActionMenu
+        items={[
+          ...(row.path
+            ? [
+                { key: "preview", label: "Prévisualiser", icon: Eye, onClick: () => preview(row) },
+                ...(!row.emis && signable(row.path) && !isExternalUrl(row.path) ? [{ key: "sign", label: "Signer", icon: FileSignature, onClick: () => signer(row) }] : []),
+                { key: "share", label: "Partager le lien", icon: Share2, onClick: () => share(row) },
+                { key: "download", label: "Télécharger", icon: Download, onClick: () => openDoc(row) },
+                ...actionDrive(drive.lien(row.path)),
+              ]
+            : []),
+          ...(row.emis ? [] : [{ key: "delete", label: "Supprimer", icon: Trash2, danger: true, onClick: () => void del(row) }]),
+        ]}
+      />
+    );
+    if (phone) {
+      return (
+        <li key={row.id} data-objet={row.id} className="flex min-h-[64px] items-center gap-3.5 py-2 pl-4 pr-2">
+          <button type="button" onClick={() => openDoc(row)} className="flex min-w-0 flex-1 items-center gap-3.5 py-1 text-left">
+            {row.creator
+              ? <CreatorAvatar name={row.creator} photoUrl={photoOf(row.creator)} alt="" className="h-[42px] w-[42px] shrink-0 rounded-[12px] text-[14px]" />
+              : <IconeDocument type={normType(row.type)} className="w-[42px]" />}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] font-titre text-foreground">
+                {isNew(row) && <NewDot label="Envoyé par le créateur, pas encore vu" className="mr-1.5 align-middle" />}
+                {row.name}
+              </span>
+              <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">{[!openType && meta.label, row.creator && titleCase(row.creator), formatDate(row.created_at)].filter(Boolean).join(" · ")}</span>
+            </span>
+          </button>
+          {menu}
+        </li>
+      );
+    }
     const details = [row.size, formatDate(row.created_at)].filter(Boolean).join(" · ");
     return (
       <li key={row.id} data-objet={row.id} className="flex items-center gap-4 rounded-[24px] bg-surface px-4 py-3 transition-colors hover:bg-rowhover">
@@ -447,20 +491,7 @@ export function Documents() {
         ) : null}
         {/* Dans un dossier, son titre dit déjà le type. */}
         {!openType && <span className={cn("shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-medium", meta.tagClassName)}>{meta.label}</span>}
-        <ActionMenu
-          items={[
-            ...(row.path
-              ? [
-                  { key: "preview", label: "Prévisualiser", icon: Eye, onClick: () => preview(row) },
-                  ...(!row.emis && signable(row.path) && !isExternalUrl(row.path) ? [{ key: "sign", label: "Signer", icon: FileSignature, onClick: () => signer(row) }] : []),
-                  { key: "share", label: "Partager le lien", icon: Share2, onClick: () => share(row) },
-                  { key: "download", label: "Télécharger", icon: Download, onClick: () => openDoc(row) },
-                  ...actionDrive(drive.lien(row.path)),
-                ]
-              : []),
-            ...(row.emis ? [] : [{ key: "delete", label: "Supprimer", icon: Trash2, danger: true, onClick: () => void del(row) }]),
-          ]}
-        />
+        {menu}
       </li>
     );
   };
@@ -489,7 +520,28 @@ export function Documents() {
         <CreatorPickerField label="Créateur" value={docCreator} onChange={setDocCreator} creators={creators} />
       </InlineForm>
 
-      {rows !== null && rows.length > 1 && (
+      {/* Téléphone : la recherche, et tout le reste derrière « Filtres », en haut à côté du titre. */}
+      {phone && (rows === null || rows.length > 1) && (
+        <>
+          <PillSearch className="mb-4" value={pageQ} onChange={setPageQ} placeholder="Rechercher" />
+          <FilterPanel
+            activeCount={(creatorFilter ? 1 : 0) + (period ? 1 : 0)}
+            onClear={() => { setCreatorFilter(""); setPeriod(""); }}
+            groups={[{ id: "tri", label: "Trier par", value: sort, onChange: setSort, options: SORT_OPTIONS }]}
+            extra={
+              <>
+                {docCreators.length > 0 && (
+                  <Field label="Créateur" forme="ligne">
+                    <Picker ariaLabel="Filtrer par créateur" value={creatorFilter} onChange={setCreatorFilter} options={[{ value: "", label: "Tous" }, ...docCreators.map((c) => ({ value: c, label: titleCase(c), img: photoOf(c) }))]} />
+                  </Field>
+                )}
+                {periods.length > 0 && <Field label="Période" forme="ligne"><PeriodFilter value={period} onChange={setPeriod} periods={periods} /></Field>}
+              </>
+            }
+          />
+        </>
+      )}
+      {!phone && rows !== null && rows.length > 1 && (
         <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
           <div className="flex min-w-0 items-center gap-2 sm:flex-[1_0_auto]">
             <PillSearch className="max-sm:min-w-0" size="md" value={pageQ} onChange={setPageQ} placeholder="Rechercher…" />
@@ -529,7 +581,7 @@ export function Documents() {
           <EmptyState icon={Search} title="Aucun document pour ces filtres" />
         ) : query.trim() ? (
           /* Recherche : liste plate transversale */
-          <ul className="flex flex-col gap-2.5">{filtered.map(docCard)}</ul>
+          <ul className={phone ? cn(GROUPE_LIGNES, "iphone:[--retrait:72px]") : "flex flex-col gap-2.5"}>{filtered.map(docCard)}</ul>
         ) : openType ? (
           /* Dossier ouvert */
           <div>
@@ -540,11 +592,34 @@ export function Documents() {
             >
               <ChevronLeft className="h-3.5 w-3.5" /> Tous les dossiers
             </button></RetourFiche>
-            <div className="mb-3 flex items-center gap-3 text-sm font-titre text-foreground">
+            {phone && <TitreGroupe>{metaFor(openType).label}</TitreGroupe>}
+            <div className="mb-3 flex items-center gap-3 text-sm font-titre text-foreground max-md:hidden">
               <FileCard formatFile={TYPE_FMT[openType] ?? "doc"} />
               <span>{metaFor(openType).label} <span className="font-normal text-faint">· {typeCount[openType] ?? 0}</span></span>
             </div>
-            <ul className="flex flex-col gap-2.5">{filtered.filter((r) => normType(r.type) === openType).map(docCard)}</ul>
+            <ul className={phone ? cn(GROUPE_LIGNES, "mt-2.5 iphone:[--retrait:72px]") : "flex flex-col gap-2.5"}>{filtered.filter((r) => normType(r.type) === openType).map(docCard)}</ul>
+          </div>
+        ) : phone ? (
+          /* Téléphone : une seule liste, comme dans Fichiers. */
+          <div className="flex flex-col gap-[14px]">
+            <div className="lignes iphone:[--retrait:60px] overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
+              {folders.map((t) => {
+                const M = metaFor(t);
+                const n = typeCount[t];
+                return (
+                  <button key={t} type="button" onClick={() => glisser("avant", () => setOpenType(t))} data-haptic="nav" className="flex min-h-[56px] w-full items-center gap-3.5 px-4 py-2 text-left">
+                    <IconeLigne icon={M.icon} />
+                    <span className="min-w-0 flex-1 truncate text-[15px] font-titre text-foreground">
+                      {newCount[t] ? <NewDot label="Du nouveau d'un créateur" className="mr-1.5 align-middle" /> : null}
+                      {M.label}
+                    </span>
+                    <span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">{n}</span>
+                    <ChevronRight aria-hidden className="h-[18px] w-[18px] shrink-0 text-faint" />
+                  </button>
+                );
+              })}
+            </div>
+            <CarteDrive dossier={drive.dossier} />
           </div>
         ) : (
           /* Grille de dossiers par type (« portails ») */
@@ -555,7 +630,7 @@ export function Documents() {
                 <button
                   key={t}
                   type="button"
-                  onClick={() => setOpenType(t)}
+                  onClick={() => glisser("avant", () => setOpenType(t))}
                   className="flex items-center gap-4 rounded-[24px] bg-surface p-4 text-left transition-colors hover:bg-rowhover"
                 >
                   <div className="shrink-0 pr-1"><FileCard formatFile={TYPE_FMT[t] ?? "doc"} /></div>

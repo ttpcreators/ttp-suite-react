@@ -1,3 +1,4 @@
+import { glisser } from "@/lib/glisser";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { fmtDay as fmtDayShared, fmtDayTime } from "@/lib/dates";
 import { useStickyState } from "@/lib/useStickyState";
@@ -40,6 +41,7 @@ import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
 import { signalBell } from "@/lib/bellRefresh";
 import { ActionMenu } from "@/components/ui/action-menu";
+import { FilterPanel } from "@/components/ui/filter-panel";
 import { HelpTip } from "@/components/ui/help-tip";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { reactionOf, splitThreadReactions } from "@/lib/mailThreadReactions";
@@ -94,6 +96,13 @@ const sentOnly = (t: Pick<MailThreadLite, "status">) => t.status === "demarchee"
 function StatusDot({ status, by }: { status: string; by?: string }) {
   const t = useT();
   const m = statusMeta(status);
+  if (useIsPhone())
+    return (
+      <span className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap pt-0.5 text-[12px] text-muted-foreground">
+        <span className={cn("rounded-full px-2 py-px font-medium", m.badge)}>{t(m.label)}</span>
+        {by && <span className="truncate text-faint">{t("· par {who}", { who: by })}</span>}
+      </span>
+    );
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[12px] text-muted-foreground">
       <span className={cn("size-1.5 shrink-0 rounded-full", m.dot)} />
@@ -740,7 +749,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
       const el = scrollerOf(rootRef.current);
       listScroll.current = { el, top: el?.scrollTop ?? 0 };
     }
-    setOpenId(id);
+    glisser("avant", () => setOpenId(id));
   };
   // Une entrée d'historique par échange ouvert : « précédent » (geste, bouton) ferme l'échange.
   const pushed = useRef(false);
@@ -1202,11 +1211,11 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
           setUnreadOnly(null);
           setFilter(e.target.value as typeof filter);
         }}
-        className="h-8 min-w-0 max-w-[170px] appearance-none truncate rounded-lg border border-border bg-surface pl-2.5 pr-7 max-md:w-[104px] max-md:pl-4 iphone:rounded-full iphone:bg-surface! text-[12px] font-medium text-foreground outline-none transition-colors hover:bg-rowhover focus:border-primary"
+        className="h-8 min-w-0 max-w-[170px] appearance-none truncate rounded-lg border border-border bg-surface pl-2.5 pr-7 text-[12px] font-medium text-foreground outline-none transition-colors hover:bg-rowhover focus:border-primary"
       >
         {STATUS_KEYS.filter((k) => k !== "demarchage" || counts.demarchage > 0).map((k) => (
           <option key={k} value={k}>
-            {k === "tous" ? (phone ? t("Statut") : t("Tous les statuts")) : `${t(FILTERS.find((x) => x.key === k)!.short)} · ${nb(counts[k], boite.incomplete)}`}
+            {k === "tous" ? t("Tous les statuts") : `${t(FILTERS.find((x) => x.key === k)!.short)} · ${nb(counts[k], boite.incomplete)}`}
           </option>
         ))}
       </select>
@@ -1232,15 +1241,27 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
       ))}
       <div className={cn("flex items-center gap-2", shownAddresses.length ? "mt-1" : "mt-2 max-md:mt-0")}>
         <div className="min-w-0 flex-1"><SearchField size="sm" value={query} onChange={setQuery} placeholder={t("Rechercher")} /></div>
-        {phone && !sentView && statusSelect}
       </div>
+      {/* Téléphone : le statut est derrière « Filtres », en haut à côté du titre. */}
+      {phone && !sentView && !openId && (
+        <FilterPanel
+          title={t("Filtres")}
+          activeCount={statusValue !== "tous" ? 1 : 0}
+          onClear={() => { setUnreadOnly(null); setFilter("tous"); }}
+          groups={[{
+            id: "statut", label: t("Statut"), value: statusValue,
+            onChange: (v) => { setUnreadOnly(null); setFilter(v as typeof filter); },
+            options: STATUS_KEYS.filter((k) => k !== "demarchage" || counts.demarchage > 0).map((k) => ({ value: k, label: k === "tous" ? t("Tous") : t(FILTERS.find((x) => x.key === k)!.short), count: k === "tous" ? undefined : counts[k] || undefined })),
+          }]}
+        />
+      )}
       {sentView && !phone ? (
         <p className="mt-2 pl-1 text-[12.5px] text-muted-foreground">
           {asAgency ? t("Les échanges où l'agence a écrit pour {name}.", { name: creatorName.split(" ")[0] }) : t("Les mails que ton agence envoie pour toi.")}
         </p>
       ) : (
         <Tabs
-          className="mt-2"
+          className="mt-2 iphone:mt-3"
           size="sm"
           fullWidth
           label={t("Mails affichés")}
@@ -1398,8 +1419,10 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
             {shown.map((th, i) => {
               const on = openId === th.id;
               const fresh = unseen.has(th.id) || activity.keys.has(`mail:${th.id}`);
+              const groupe = (x: { ts: number }) => dayGroup(x.ts, new Date(), locale);
+              const fin = !q && i < shown.length - 1 && groupe(shown[i + 1]) !== groupe(th);
               const row = (
-                <li key={th.id} className={mailCardCls(on)}>
+                <li key={th.id} className={mailCardCls(on)} data-fin={fin ? "" : undefined}>
                   <button type="button" aria-current={on || undefined} onClick={() => openFromList(th.id)} className={mailCardBtnCls}>
                     <span className="flex w-full min-w-0 items-start gap-3">
                       <Initial name={prettyName(th.brand)} email={th.brandEmail} size="md" />
@@ -1427,8 +1450,8 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
                 </li>
               );
               if (q) return row;
-              const g = dayGroup(th.ts, new Date(), locale);
-              const head = i === 0 || dayGroup(shown[i - 1].ts, new Date(), locale) !== g;
+              const g = groupe(th);
+              const head = i === 0 || groupe(shown[i - 1]) !== g;
               return head
                 ? [<li key={`g:${g}:${i}`} data-titre className="sticky top-0 z-[3] border-b border-border/70 bg-panel/95 px-4 pb-1.5 pt-3 text-[12px] font-medium text-muted-foreground backdrop-blur-sm">{t(g)}</li>, row]
                 : row;
@@ -1491,7 +1514,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
   );
   const view = openId ? (
     <section ref={viewRef} className="flex min-h-0 min-w-0 flex-col">
-      <RetourFiche label={t("Mail")} onClick={() => setOpenId(null)} actions={filActions}>
+      <RetourFiche garde={false} label={t("Mail")} onClick={() => setOpenId(null)} actions={filActions}>
       <div className="flex h-12 shrink-0 items-center gap-0.5 px-1 lg:h-14 lg:border-b lg:border-border lg:px-3">
         <button type="button" onClick={() => setOpenId(null)} className="flex h-11 items-center gap-0.5 rounded-full pl-0.5 pr-2.5 text-[17px] text-primary transition-opacity hover:opacity-80 lg:hidden">
           <ChevronLeft className="h-6 w-6" /> {t("Mail")}

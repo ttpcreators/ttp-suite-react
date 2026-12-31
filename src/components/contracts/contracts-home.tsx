@@ -14,7 +14,8 @@ import { CONTRACT_DRAFTS_KEY, lireBrouillons, type ContractDraft } from "../../.
 import { useCreators } from "@/lib/useCreators";
 import { printHtml } from "@/lib/printPdf";
 import { toast } from "@/components/ui/toast";
-import { AddMenuButton, Picker } from "@/components/ui/form";
+import { AddMenuButton, Field, Picker } from "@/components/ui/form";
+import { FilterPanel } from "@/components/ui/filter-panel";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { actionDrive } from "@/components/voir-drive";
 import { useDrive } from "@/lib/driveDb";
@@ -25,7 +26,6 @@ import { useIsPhone } from "@/lib/iosUi";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { StatusPill } from "@/components/ui/status-pill";
 import { MotionTabs, MotionTabsList, MotionTabsTrigger } from "@/components/ui/motion-tabs";
-import { PhoneDropdown } from "@/components/ui/phone-dropdown";
 import { IosActionSheet, Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
 import { TitreChamp } from "@/components/ui/titre-champ";
 import {
@@ -181,6 +181,7 @@ export function ContractsHome({
 
   const pending = counts.pending;
   const telephone = useIsPhone();
+  const optionsCreateur = (tous: string) => [{ value: "", label: tous }, ...creatorOpts.map((n) => ({ value: n, label: rows.find((r) => (r.creator ?? r.creatorLabel) === n)?.creatorLabel ?? n, img: photoOf(n) }))];
 
   const recherche = (
     <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-border bg-surface px-3.5 iphone:h-11 transition-shadow focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 sm:w-64 sm:flex-none">
@@ -263,24 +264,31 @@ export function ContractsHome({
 
       {/* ── Tes contrats ── */}
       <section className="-mt-4 iphone:mt-0 md:mt-8">
-        <div className="mb-3 flex flex-wrap items-center gap-2">
+        {/* Téléphone : tout est dans la feuille du bouton « Filtres », en haut à côté du titre. */}
+        {telephone && active && (
+          <FilterPanel
+            activeCount={activeFilters + (tab !== "all" ? 1 : 0)}
+            onClear={() => { setTab("all"); setFCreator(""); setFType(""); }}
+            groups={[
+              {
+                id: "statut", label: "Statut", value: tab, onChange: (v) => setTab(v as StatusTab),
+                options: (["all", "signed", "pending", "changes"] as StatusTab[]).map((t) => ({ value: t, label: TAB_LABEL[t], count: t === "all" ? undefined : counts[t] || undefined })),
+              },
+              { id: "type", label: "Type", value: fType, onChange: (v) => setFType(v as "" | CtType), options: [{ value: "", label: "Tous" }, ...CT_TYPES.map((t) => ({ value: t, label: TYPE_META[t].label }))] },
+              { id: "tri", label: "Trier par", value: sort, onChange: (v) => setSort(v as SortKey), options: SORT_OPTS },
+            ]}
+            extra={
+              <Field label="Créateur" forme="ligne">
+                <Picker ariaLabel="Filtrer par créateur" value={fCreator} onChange={setFCreator} options={optionsCreateur("Tous")} />
+              </Field>
+            }
+          />
+        )}
+        <div className="mb-3 flex flex-wrap items-center gap-2 max-md:hidden">
           <h2 className="text-[16px] font-titre text-foreground">Tes contrats</h2>
-          <span className="text-[12.5px] tabular-nums text-muted-foreground iphone:hidden">{visible.length}</span>
+          <span className="text-[12.5px] tabular-nums text-muted-foreground">{visible.length}</span>
           <div className="ml-auto flex items-center gap-2">
-            {/* Téléphone : le statut à côté des filtres, sur la même ligne que le titre. */}
-            <PhoneDropdown
-              className="md:hidden"
-              label="Statut"
-              value={tab}
-              onChange={(v) => setTab(v as StatusTab)}
-              items={(["all", "signed", "pending", "changes"] as StatusTab[]).map((t) => ({
-                value: t,
-                label: t === "all" ? "Tous" : TAB_LABEL[t],
-                count: t === "all" ? undefined : counts[t] || undefined,
-                dot: t === "pending" && pending > 0 ? "bg-wait" : undefined,
-              }))}
-            />
-            <button type="button" onClick={() => setFilterOpen((o) => !o)} aria-expanded={filterOpen} className={cn(outlineBtn, "h-8 px-3 iphone:h-11 iphone:px-4 iphone:text-[15px]!", activeFilters > 0 && "border-foreground")}>
+            <button type="button" onClick={() => setFilterOpen((o) => !o)} aria-expanded={filterOpen} className={cn(outlineBtn, "h-8 px-3", activeFilters > 0 && "border-foreground")}>
               <ListFilter className="h-3.5 w-3.5" /> Filtres
               {activeFilters > 0 && <span className="text-[12px] tabular-nums text-muted-foreground">{activeFilters}</span>}
             </button>
@@ -288,15 +296,14 @@ export function ContractsHome({
           </div>
         </div>
         {filterOpen && (
-          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface p-3">
-            <Picker size="sm" className="w-full md:hidden" ariaLabel="Trier par" value={sort} onChange={(v) => setSort(v as SortKey)} options={SORT_OPTS} />
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface p-3 max-md:hidden">
             <Picker
               size="sm"
               className="w-full sm:w-56"
               ariaLabel="Filtrer par créateur"
               value={fCreator}
               onChange={setFCreator}
-              options={[{ value: "", label: "Tous les créateurs" }, ...creatorOpts.map((n) => ({ value: n, label: rows.find((r) => (r.creator ?? r.creatorLabel) === n)?.creatorLabel ?? n, img: photoOf(n) }))]}
+              options={optionsCreateur("Tous les créateurs")}
             />
             <Picker
               size="sm"

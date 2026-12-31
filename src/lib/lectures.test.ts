@@ -7,7 +7,7 @@ const TODOS = `${U}todos?select=*&order=sort_order.asc`;
 /** Un faux serveur : les lignes de chaque table, et le compteur qui bouge à chaque écriture. */
 function banc(sansFonction = false) {
   let t = 1_000_000;
-  const n: Record<string, number> = { "public.todos": 1, "public.briefs": 1, "public.nav_seen": 1 };
+  const n: Record<string, number> = { "public.todos": 1, "public.briefs": 1, "public.nav_seen": 1, "public.profiles": 1, "public.collabs": 1, "public.collab_steps": 1 };
   const lus: string[] = [];
   const compteurs = vi.fn(async (): Promise<Compteurs | null> => (sansFonction ? null : Object.fromEntries(Object.entries(n).map(([k, v]) => [k, String(v)]))));
   const envoyer = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -53,6 +53,48 @@ describe("ne relire que ce qui a changé", () => {
     expect(b.lus.map((u) => /v1\/(\w+)/.exec(u)![1])).toEqual(["todos", "briefs", "todos"]);
   });
 
+  it("relit quand le droit de voir a changé : la collab a changé de créateur, ou le compte de rôle", async () => {
+    const b = banc();
+    await b.amorcer();
+    const etapes = `${U}collab_steps?select=*`;
+    await b.lire(etapes);
+    b.ailleurs("public.collabs");
+    b.avancer(20_000);
+    await b.lire(etapes);
+    expect(b.lus).toHaveLength(2);
+    b.ailleurs("public.profiles");
+    b.avancer(20_000);
+    await b.lire(etapes);
+    expect(b.lus).toHaveLength(3);
+  });
+
+  it("ne ressert jamais une liste de plus de dix minutes : certaines règles suivent l'heure", async () => {
+    const b = banc();
+    await b.amorcer();
+    await b.lire();
+    b.avancer(9 * 60_000);
+    await b.lire();
+    expect(b.lus).toHaveLength(1);
+    b.avancer(2 * 60_000);
+    await b.lire();
+    expect(b.lus).toHaveLength(2);
+  });
+
+  it("change de compte pendant la demande des compteurs : la vieille réponse ne compte pas", async () => {
+    const b = banc();
+    let rendre!: (c: null) => void;
+    b.compteurs.mockImplementationOnce(() => new Promise((r) => { rendre = r; }));
+    const vieille = b.l.duNouveau();
+    b.l.repartir();
+    rendre(null); // sans cela : cinq minutes sans compteurs pour le nouveau compte
+    await vieille;
+    await b.amorcer();
+    await b.lire();
+    b.avancer(20_000);
+    await b.lire();
+    expect(b.lus).toHaveLength(1);
+  });
+
   it("montre tout de suite ce qu'on vient d'écrire, même si le compteur est en retard", async () => {
     const b = banc();
     await b.amorcer();
@@ -92,7 +134,7 @@ describe("ne relire que ce qui a changé", () => {
     b.avancer(20_000);
     await b.lire();
     expect(b.lus).toHaveLength(2);
-    expect(await b.l.duNouveau()).toBe(true);
+    expect(await b.l.duNouveau()).toBeNull();
     expect(b.compteurs).toHaveBeenCalledTimes(1); // pas redemandés à chaque tour
   });
 

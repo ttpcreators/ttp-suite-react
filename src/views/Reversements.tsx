@@ -26,6 +26,7 @@ import { DateInput } from "@/components/ui/date-range-picker";
 import { fmtDayAny } from "@/lib/dates";
 import { HelpTip } from "@/components/ui/help-tip";
 import { cn } from "@/lib/utils";
+import { estMiseEnPageIphone } from "@/lib/appNative";
 import { LoadingRows } from "@/components/ui/loading";
 import { TitreChamp } from "@/components/ui/titre-champ";
 
@@ -309,13 +310,14 @@ export function Reversements() {
     </div>
   );
 
+  const natif = estMiseEnPageIphone();
   const boutonVerser = (r: RevRow, plein: boolean) => (
     <button
       type="button"
       onClick={() => openAdd(r.creator, r.reste)}
       className={
         plein
-          ? "h-9 rounded-full bg-primary px-4 text-[12.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+          ? "h-9 rounded-full bg-primary px-4 text-[12.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 iphone:text-[15px] iphone:font-medium"
           : "h-9 rounded-full border border-border bg-surface px-4 text-[12.5px] font-semibold text-foreground transition-colors hover:bg-rowhover"
       }
     >
@@ -374,22 +376,28 @@ export function Reversements() {
                 const restantes = r.lines.filter((l) => l.state !== "reverse");
                 const ouvert = ouverts.has(r.creator);
                 return (
-                  <div key={r.creator} className="rounded-[24px] bg-surface p-5">
+                  <div key={r.creator} className="rounded-[24px] bg-surface p-5 iphone:p-4">
                     <div className="flex items-start gap-3">
-                      <CreatorAvatar name={titleCase(r.creator)} photoUrl={photoOf(r.creator)} className="h-10 w-10 shrink-0 rounded-xl" />
+                      <CreatorAvatar name={titleCase(r.creator)} photoUrl={photoOf(r.creator)} className="h-10 w-10 shrink-0 rounded-xl iphone:h-[42px] iphone:w-[42px] iphone:rounded-[13px]" />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[15px] font-semibold text-foreground">{titleCase(r.creator)}</div>
                         <div className="truncate text-[12px] text-faint">{meta(r)}</div>
                       </div>
                       <div className="shrink-0 text-right">
                         <div className="text-[20px] font-semibold tabular-nums tracking-tight text-foreground">{formatEuro(trop ? -r.reste : r.reste)}</div>
-                        <StatusPill tone={trop ? "closed" : "wait"} size="xs">{trop ? "Trop versé" : "À reverser"}</StatusPill>
+                        {/* App iPhone : le titre « À payer » le dit déjà. */}
+                        {(trop || !natif) && <StatusPill tone={trop ? "closed" : "wait"} size="xs">{trop ? "Trop versé" : "À reverser"}</StatusPill>}
                       </div>
                     </div>
 
                     {/* Pourquoi on doit cet argent : les factures pas encore reversées. */}
-                    {restantes.length > 0 && (
-                      <ul className="mt-4 divide-y divide-border overflow-hidden rounded-xl bg-panel">
+                    {natif && restantes.length === 1 && restantes[0].state !== "partiel" ? (
+                      <p className="mt-3 text-[13px] text-muted-foreground">
+                        {restantes[0].brand || "Marque"}
+                        {[restantes[0].ref, restantes[0].paidOn ? `payée le ${fmtDayAny(restantes[0].paidOn)}` : ""].filter(Boolean).map((x) => ` · ${x}`).join("")}
+                      </p>
+                    ) : restantes.length > 0 && (
+                      <ul className="mt-4 divide-y divide-border overflow-hidden rounded-xl bg-panel iphone:mt-3 iphone:rounded-none iphone:border-t iphone:border-[var(--filet)] iphone:bg-transparent">
                         {restantes.map((l) => (
                           <LigneFacture key={l.id} l={l} resteSeul />
                         ))}
@@ -402,7 +410,7 @@ export function Reversements() {
                     {openFor === r.creator ? (
                       formulaire(r)
                     ) : (
-                      <div className="mt-4 flex flex-wrap items-center gap-2">
+                      <div className="mt-4 flex flex-wrap items-center gap-2 iphone:mt-3 iphone:flex-nowrap">
                         {!trop && boutonVerser(r, true)}
                         <BoutonDetail ouvert={ouvert} onClick={() => bascule(setOuverts, r.creator)} />
                       </div>
@@ -426,9 +434,9 @@ export function Reversements() {
                         type="button"
                         onClick={() => bascule(setOuverts, r.creator)}
                         aria-expanded={ouvert}
-                        className="flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-rowhover"
+                        className="flex w-full items-center gap-3 px-5 py-3 iphone:gap-3.5 iphone:px-4 text-left transition-colors hover:bg-rowhover"
                       >
-                        <CreatorAvatar name={titleCase(r.creator)} photoUrl={photoOf(r.creator)} className="h-8 w-8 shrink-0 rounded-lg" />
+                        <CreatorAvatar name={titleCase(r.creator)} photoUrl={photoOf(r.creator)} className="h-8 w-8 shrink-0 rounded-lg iphone:h-[42px] iphone:w-[42px] iphone:rounded-[13px]" />
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-[14px] font-medium text-foreground">{titleCase(r.creator)}</div>
                           <div className="truncate text-[12px] text-faint">{meta(r, `${formatEuro(r.reverse)} versés`)}</div>
@@ -495,7 +503,7 @@ function Bloc({ titre, children }: { titre: string; children: ReactNode }) {
   return (
     <div>
       <div className="mb-1.5 text-[12px] font-medium text-muted-foreground">{titre}</div>
-      <ul className="divide-y divide-border overflow-hidden rounded-xl bg-panel">{children}</ul>
+      <ul className="divide-y divide-border overflow-hidden rounded-xl bg-panel iphone:rounded-none iphone:bg-transparent">{children}</ul>
     </div>
   );
 }
@@ -516,7 +524,7 @@ function Chiffre({ label, value, children }: { label: string; value: string; chi
 // `resteSeul` : dans la liste « à payer », toutes sont à reverser, seul un reste partiel s'affiche.
 function LigneFacture({ l, resteSeul = false }: { l: RevRow["lines"][number]; resteSeul?: boolean }) {
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[12.5px]">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[12.5px] iphone:px-0 iphone:py-2.5 iphone:text-[13px]">
       <span className="min-w-0 flex-1 font-medium text-foreground sm:truncate">
         {l.collabId ? (
           <button type="button" onClick={() => void openCollab(l.collabId as string)} className="hover:text-primary hover:underline" title="Voir la collab">

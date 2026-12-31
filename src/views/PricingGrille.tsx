@@ -1,3 +1,4 @@
+import { GROUPE_LIGNES } from "@/components/ui/ligne-reglage";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, Copy, FileDown, FileText, Search, TriangleAlert, Image as ImageIcon } from "@/components/icons";
 import { FeuilleFiche } from "@/components/fiche-createur-iphone";
@@ -150,7 +151,7 @@ export function PricingGrille() {
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-      <section className={cn(BLOCK, "min-w-0 lg:col-span-7")}>
+      <section className={cn(BLOCK, "min-w-0 lg:col-span-7", telephone && "bg-transparent p-0")}>
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <Tabs
             size="sm"
@@ -159,15 +160,15 @@ export function PricingGrille() {
             value={origine}
             onValueChange={(v) => { setOrigine(v as "roster" | "scouting"); setChoisi(null); }}
           />
-          <label className="relative min-w-[12rem] flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Nom ou @" aria-label="Chercher un profil" className={cn(T_INPUT, "pl-8")} />
+          <label className="relative min-w-[12rem] flex-1 iphone:min-w-0">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground iphone:left-4 iphone:h-4 iphone:w-4" />
+            <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder={telephone ? "Nom" : "Nom ou @"} aria-label="Chercher un profil" className={cn(T_INPUT, "pl-8 iphone:rounded-full iphone:border-0 iphone:pl-10")} />
           </label>
-          <HelpTip title="Grille Instagram">
+          {!telephone && <HelpTip title="Grille Instagram">
             <p>Prix d'un reel = abonnés × barème par tranches (40, 22, 16, 12 puis 10 € pour 1 000 abonnés), minimum 100 €.</p>
             <p>±15 % si l'engagement est dans le quart le plus faible ou le plus fort des comptes de même taille, ±15 % selon les vues d'un reel quand on les connaît. Jamais sous la médiane des reels déjà signés.</p>
             <p>Post 60 %, carrousel 75 %, 3 stories 35 % du reel ; UGC entre 150 et 400 € ; plancher 75 %. Prix HT, à valider par Marc.</p>
-          </HelpTip>
+          </HelpTip>}
         </div>
 
         {source === undefined ? (
@@ -185,7 +186,7 @@ export function PricingGrille() {
               <span className="text-right">3 stories</span>
               <span className="text-right">Plancher</span>
             </div>
-            <ul className="flex flex-col">
+            <ul className={telephone ? GROUPE_LIGNES : "flex flex-col"}>
               {visibles.map((l) => {
                 const on = l.p.cle === choisi;
                 return (
@@ -194,10 +195,10 @@ export function PricingGrille() {
                       type="button"
                       onClick={() => setChoisi(on ? null : l.p.cle)}
                       aria-expanded={on}
-                      className={cn("grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl px-2 py-2 text-left transition-colors md:grid-cols-[minmax(0,1fr)_repeat(4,4.75rem)]", on ? "bg-primary/10" : "hover:bg-rowhover")}
+                      className={cn("grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl px-2 py-2 iphone:rounded-none iphone:px-4 iphone:py-3 text-left transition-colors md:grid-cols-[minmax(0,1fr)_repeat(4,4.75rem)]", on ? "bg-primary/10" : "hover:bg-rowhover")}
                     >
-                      <span className="flex min-w-0 items-center gap-2.5">
-                        <CreatorAvatar name={l.p.nom} photoUrl={l.p.photo} className="h-8 w-8 shrink-0" />
+                      <span className="flex min-w-0 items-center gap-2.5 iphone:gap-3.5">
+                        <CreatorAvatar name={l.p.nom} photoUrl={l.p.photo} className="h-8 w-8 shrink-0 rounded-[10px] iphone:h-[42px] iphone:w-[42px] iphone:rounded-[13px] iphone:text-[13px]" />
                         <span className="min-w-0">
                           <span className="block truncate text-[13px] font-medium text-foreground">{l.p.nom}</span>
                           <span className="block truncate text-[11px] text-muted-foreground">

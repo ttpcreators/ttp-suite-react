@@ -58,11 +58,16 @@ function asDate(v: unknown): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/** Une date : « 21 oct. », ou « 21 oct. 2025 » hors de l'année en cours. "" si illisible. */
+/**
+ * Une date : « 21 oct. », ou « 21 oct. 2025 » hors de l'année en cours. "" si illisible.
+ * Autour du Nouvel An : à un mois près, l'année ne se dit pas (fin décembre, « 4 janv. » est la semaine
+ * prochaine) ; du coup, le 4 janvier d'il y a presque un an la dit, pour qu'on ne les confonde jamais.
+ */
 export function fmtDay(v: unknown, locale = "fr-FR", now: Date = new Date()): string {
   const d = asDate(v);
   if (!d) return "";
-  const year = d.getFullYear() !== now.getFullYear();
+  const jours = Math.abs(d.getTime() - now.getTime()) / 86_400_000;
+  const year = d.getFullYear() === now.getFullYear() ? jours > 333 : jours > 31;
   return d.toLocaleDateString(locale, { day: "numeric", month: "short", ...(year ? { year: "numeric" as const } : {}) });
 }
 

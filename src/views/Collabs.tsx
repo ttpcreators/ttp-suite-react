@@ -1,3 +1,4 @@
+import { glisser } from "@/lib/glisser";
 import { contexte, programmer } from "@/lib/programmer";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { estMiseEnPageIphone } from "@/lib/appNative";
@@ -151,6 +152,9 @@ function daysSince(iso?: string | null): number | null {
   return Math.floor((Date.now() - t) / 86400000);
 }
 
+/** Une ligne de « La collab » : une pastille grise sur le site ; dans l'app iPhone, une ligne de liste avec son filet. */
+const LIGNE_FAIT = "rounded-[14px] bg-panel px-3 py-2 iphone:min-h-[46px] iphone:rounded-none iphone:border-b iphone:border-border iphone:bg-transparent iphone:px-0 iphone:last:border-b-0";
+
 export function Collabs() {
   const iosPhone = useIosPhone();
   const [rows, setRows] = useState<Row[] | null>(() => getCache<Row[]>("collabs"));
@@ -236,8 +240,10 @@ export function Collabs() {
     setLayout(v);
   };
   const pick = (id: string) => {
-    setSelId(id);
-    setPhoneDetail(true);
+    glisser("avant", () => {
+      setSelId(id);
+      setPhoneDetail(true);
+    });
     try {
       localStorage.setItem("ttp:ui:collabs:ouverte", id);
     } catch {
@@ -451,7 +457,7 @@ export function Collabs() {
           fallbackClassName={cn(
             "font-medium tracking-[-0.02em]",
             size === "lg" ? "text-[20px]" : "text-[12.5px]",
-            onAccent ? "bg-primary-foreground text-primary" : size === "lg" ? "bg-surface text-foreground ring-1 ring-inset ring-border" : "bg-field text-foreground",
+            onAccent ? "bg-primary-foreground text-primary" : size === "lg" ? "text-foreground ring-1 ring-inset ring-border iphone:ring-0" : "bg-field text-foreground",
           )}
         />
         {row.creator && (
@@ -842,8 +848,9 @@ export function Collabs() {
     : isDone(row.step) ? { variant: "success" as const, label: "Bouclée" }
     : { variant: "info" as const, label: "En cours" };
 
-  const menuFor = (row: Row) => (
+  const menuFor = (row: Row, taille?: string) => (
     <ActionMenu
+      buttonClassName={taille}
       items={[
         { key: "edit", label: "Modifier", icon: Pencil, onClick: () => startEdit(row) },
         { key: "rdv", label: "Planifier", icon: TtpPlanning, onClick: () => programmer({
@@ -1285,7 +1292,7 @@ export function Collabs() {
     return (
       <span role="img" aria-label={lbl} title={lbl} className="flex min-w-0 flex-1 gap-0.5">
         {ETAPES_REFONTE.map((x, i) => (
-          <span key={x.key} className={cn("h-[3px] flex-1 rounded-[2px]", i <= at ? cn(ETAPE_BG[e], "iphone:bg-primary") : "bg-input")} />
+          <span key={x.key} className={cn("h-[3px] flex-1 rounded-[2px] iphone:h-[5px] iphone:rounded-[3px]", i <= at ? cn(ETAPE_BG[e], "iphone:bg-[var(--progres)]") : "bg-input iphone:bg-[var(--progres-vide)]")} />
         ))}
       </span>
     );
@@ -1449,7 +1456,7 @@ export function Collabs() {
                 type="button"
                 onClick={() => voirMarque(row.brand)}
                 title={`Voir ${row.brand}`}
-                className="text-left underline-offset-4 hover:underline"
+                className="py-0 text-left underline-offset-4 hover:underline"
               >
                 {row.brand}
               </button>
@@ -1460,16 +1467,17 @@ export function Collabs() {
               <span>{[row.title, row.deliverables, cachetText(row.cachet)].filter(Boolean).join(" · ") || "Collab"}</span>
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          {/* App iPhone : « Modifier » et le reste sont dans « … », en haut à droite. */}
+          <div className="flex flex-wrap items-center gap-2 empty:hidden">
             {row.status !== "active" && <AnimatedBadge status={statusMeta.variant} size="sm">{statusMeta.label}</AnimatedBadge>}
             <button
               type="button"
               onClick={() => startEdit(row)}
-              className="flex h-9 items-center gap-1.5 rounded-full bg-field px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover"
+              className="flex h-9 iphone:hidden items-center gap-1.5 rounded-full bg-field px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-rowhover"
             >
               <Pencil className="h-3.5 w-3.5" /> Modifier
             </button>
-            {menuFor(row)}
+            <span className="contents iphone:hidden">{menuFor(row)}</span>
             {isDone(row.step) && (
               <span className="flex h-9 items-center gap-1.5 rounded-full bg-ok-soft px-4 text-[13px] font-semibold text-ok">
                 <Check className="h-4 w-4" /> Collab bouclée
@@ -1482,17 +1490,17 @@ export function Collabs() {
         <EtapesCollab step={row.step} ouvert={expanded.has(row.id)} onToggle={() => toggleExpand(row.id)}>{stepsListFor(row)}</EtapesCollab>
 
         {(facts.length > 0 || row.note || row.step >= 4 || avecDate) && (
-          <div className="flex flex-col gap-1.5 rounded-[20px] bg-surface p-4">
+          <div className="flex flex-col gap-1.5 rounded-[20px] bg-surface p-4 iphone:gap-0">
             <h3 className="mb-1.5 text-[17px] font-medium text-foreground">La collab</h3>
             {facts.map((f) => (
-              <div key={f.label} className="flex items-center gap-2.5 rounded-[14px] bg-panel px-3 py-2">
+              <div key={f.label} className={cn("flex items-center gap-2.5", LIGNE_FAIT)}>
                 <f.icon className="h-4 w-4 shrink-0 text-muted-foreground" />
                 <span className="text-[13px] text-muted-foreground">{f.label}</span>
                 <span className="ml-auto truncate text-[13px] font-medium text-foreground">{f.value}</span>
               </div>
             ))}
             {avecDate && (
-              <div className="flex items-center gap-2.5 rounded-[14px] bg-panel px-3 py-2">
+              <div className={cn("flex items-center gap-2.5", LIGNE_FAIT)}>
                 <TtpPlanning className="h-4 w-4 shrink-0 text-muted-foreground" />
                 <span className="text-[13px] text-muted-foreground">Publication</span>
                 <DateInput
@@ -1508,7 +1516,7 @@ export function Collabs() {
               </div>
             )}
             {row.note && (
-              <div className="flex items-start gap-2 rounded-[14px] bg-panel px-3 py-2 text-[13px] text-foreground/80">
+              <div className={cn("flex items-start gap-2.5 text-[13px] text-foreground/80", LIGNE_FAIT)}>
                 <TtpNote className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                 <TexteRepliable lignes={3}>{row.note}</TexteRepliable>
               </div>
@@ -1570,7 +1578,7 @@ export function Collabs() {
     content = layout === "board" ? (
       boardSel && phoneDetail ? (
         <div className="min-w-0">
-          <RetourFiche label="Collabs" onClick={() => setPhoneDetail(false)} ouvert={phoneDetail}><button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex min-h-11 items-center gap-1 text-[14px] font-medium text-primary md:min-h-0">
+          <RetourFiche label="Collabs" onClick={() => setPhoneDetail(false)} ouvert={phoneDetail} actions={menuFor(boardSel, "h-11 w-11")}><button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex min-h-11 items-center gap-1 text-[14px] font-medium text-primary md:min-h-0">
             <ChevronLeft className="h-4 w-4" /> Collabs
           </button></RetourFiche>
           {renderDetail(boardSel)}
@@ -1583,7 +1591,7 @@ export function Collabs() {
         <div className={cn(phoneDetail && "max-lg:hidden")}>{renderMaster(filtered, selected)}</div>
         {selected && (
           <div className={cn("min-w-0", !phoneDetail && "max-lg:hidden")}>
-            <RetourFiche label="Collabs" onClick={() => setPhoneDetail(false)} ouvert={phoneDetail}><button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex items-center gap-1 text-[14px] font-medium text-primary lg:hidden">
+            <RetourFiche label="Collabs" onClick={() => setPhoneDetail(false)} ouvert={phoneDetail} actions={menuFor(selected, "h-11 w-11")}><button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex items-center gap-1 text-[14px] font-medium text-primary lg:hidden">
               <ChevronLeft className="h-4 w-4" /> Collabs
             </button></RetourFiche>
             {renderDetail(selected)}

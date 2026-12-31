@@ -1,3 +1,5 @@
+import { Lettres } from "@/components/ui/lettres";
+import { teinteDuNom } from "@/lib/teintes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Mail, Pencil, Search, ShieldAlert } from "@/components/icons";
 import { Spin } from "@/components/ui/loader";
@@ -79,7 +81,7 @@ function CarteExclu({ e, today, onEdit, onDelete, onPdf }: { e: Exclusivite; tod
   return (
     <article className={cn("overflow-hidden rounded-[20px] border border-border bg-surface shadow-card", st === "terminee" && "opacity-70")}>
       <div className="flex items-start gap-3 p-4 sm:p-5">
-        <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-field text-[13px] font-medium text-muted-foreground">{initiales(e.creator || "?")}</span>
+        <span aria-hidden className={cn("initiales-vives grid h-10 w-10 shrink-0 place-items-center rounded-[12px] text-[13px] font-medium", `t-${teinteDuNom(e.creator || "?")}`)}><Lettres>{initiales(e.creator || "?")}</Lettres></span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h4 className="min-w-0 truncate text-[16px] font-medium text-foreground">
@@ -340,7 +342,7 @@ export function Exclusivites() {
   const section = (title: string, items: Exclusivite[]) =>
     items.length > 0 && (
       <section className="flex flex-col gap-3">
-        <h3 className="px-1 text-[13px] font-medium text-muted-foreground">{title} · {items.length}</h3>
+        <h3 className="px-1 text-[13px] font-medium text-muted-foreground iphone:text-foreground">{title} <span className="tabular-nums">{items.length}</span></h3>
         {items.map(card)}
       </section>
     );
@@ -348,7 +350,7 @@ export function Exclusivites() {
   return (
     <div className="space-y-5">
       <PageHeaderRow>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="ios-phone-hide flex items-center gap-2 text-xs text-muted-foreground">
           <ShieldAlert className="h-4 w-4 text-faint" />
           <span className="font-medium text-foreground">{groups.en_cours.length}</span>
           <span>en cours</span>
@@ -369,7 +371,7 @@ export function Exclusivites() {
       </PageHeaderRow>
 
       {/* Vérifier une marque avant de proposer un créateur */}
-      <label className="flex items-center gap-2 rounded-[16px] border border-border bg-surface px-4 py-1.5 shadow-card ring-1 ring-transparent focus-within:ring-primary/40">
+      <label className="flex items-center gap-2 rounded-[16px] border border-border bg-surface px-4 py-1.5 shadow-card ring-1 ring-transparent focus-within:ring-primary/40 iphone:h-11 iphone:rounded-full iphone:border-0 iphone:py-0 iphone:shadow-none">
         <Search className="h-4 w-4 shrink-0 text-faint" />
         <input
           value={check}
@@ -412,7 +414,7 @@ export function Exclusivites() {
             </HelpTip>
           </h3>
           {toConfirm.map((e) => (
-            <div key={e.id} className="flex flex-col gap-3 rounded-[20px] border border-dashed border-border bg-surface p-4 sm:p-5">
+            <div key={e.id} className="flex flex-col gap-3 rounded-[20px] border border-border bg-surface p-4 sm:p-5">
               <div className="min-w-0">
                 <div className="truncate text-[16px] font-medium text-foreground">
                   {e.creator ? titleCase(e.creator) : "Créateur à préciser"} × {e.brand || "marque à préciser"}
@@ -454,7 +456,7 @@ export function Exclusivites() {
         <section className="flex flex-col gap-2.5">
           <h3 className="px-1 text-[13px] font-medium text-muted-foreground">Dans tes contrats · {fromContracts.length}</h3>
           {fromContracts.map(({ c, d }) => (
-            <div key={c.id} className="flex flex-wrap items-center gap-3 rounded-[20px] border border-dashed border-border bg-surface px-4 py-3">
+            <div key={c.id} className="flex flex-wrap items-center gap-3 rounded-[20px] border border-border bg-surface px-4 py-3">
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[14px] font-medium text-foreground">{titleCase(c.ctName)} × {c.brand}</div>
                 <div className="text-[12px] text-muted-foreground">{d.scope} · {fmtDay(d.start)} → {d.end ? fmtDay(d.end) : "durée du contrat"}</div>
