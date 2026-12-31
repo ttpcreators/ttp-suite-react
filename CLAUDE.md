@@ -242,7 +242,7 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   (accent).
   Les logos des réseaux (Instagram, TikTok, YouTube, Snapchat) sont toujours les vrais, en couleurs
   (Marc, 30 déc. 2026) : `platform-icon.tsx` et `canal-icons.tsx`, jamais un dessin gris.
-- **Garder** les boutons bleus et la police Inter (`--font-app` dans `src/index.css`). Une
+- **Garder** les boutons bleus (webapp ; app iPhone : voir « blanche, aux textes noirs ») et la police Inter (`--font-app` dans `src/index.css`). Une
   maquette sert pour la mise en page, pas pour changer ces deux choix.
 - **Rien qui « fait vide »** (Marc, 30 déc. 2026) : un statut est une petite pastille pleine au texte
   blanc (`TONE_PILL`) ; une section vide disparaît, une page vide montre `EmptyState` ; pas de cadre en
@@ -306,6 +306,15 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   sous les boutons ; celui d'une fenêtre, d'une carte d'actions ou d'une page dans une page, 44 px (`TitreFeuille`,
   `src/components/ui/titre-feuille.tsx`). Un long titre rétrécit tout seul grâce à `longueurTitre` (`page-header.tsx`) : le poser sur
   tout nouveau `page-title`.
+- **L'app iPhone claire est blanche, aux textes noirs** (Marc, 31 déc. 2026, sur planches d'essai) : fond blanc, cartes blanches
+  dessinées d'un trait fin (`--bord`), titres et sous-titres en noir, jamais en bordeaux. La couleur d'office y est le bordeaux
+  `#53161D` (`--bleu`), mais il ne remplit ni une carte, ni une tuile, ni un rond : il teinte seulement les bords du verre transparent
+  (`--verre`, `.tuile-verre` ; `--verre-plein` pour le bouton principal et le jour choisi, texte noir). Là où il est plein (filtre
+  choisi, case cochée, nombre à lire), le texte est blanc. Refusés : tuiles bordeaux, cartes beiges, titres bordeaux. Noir, Verre et
+  la webapp gardent leur bleu.
+- **Ce qui avance est en vert vif dans l'app iPhone** (Marc, 31 déc. 2026) : objectif du mois, étapes d'une collab, mails partis, part
+  faite d'un anneau. Toujours `--progres` (et `--progres-vide`, `--progres-avant`), jamais `bg-primary`.
+- **Le dessin d'une tuile est en verre** (`DessinRelief`, images de `src/assets/relief`) : jamais un filtre SVG calculé en direct.
 - **Une page par sujet plutôt qu'un long formulaire** (Marc, 31 déc. 2026 : « beaucoup trop de texte ») : sur téléphone,
   une fiche montre une ligne par partie (`LigneReglage` dans `GROUPE_LIGNES`, `src/components/ui/ligne-reglage.tsx`), et
   chaque partie a sa page. Des chiffres à comparer : `GroupeChiffres` et `LigneChiffre`. Un réglage à choix : `LigneChoix`,

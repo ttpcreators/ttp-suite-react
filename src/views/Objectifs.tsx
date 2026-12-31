@@ -208,7 +208,7 @@ const STATUS_PILL: Record<ObjectiveStatus, { tone: StatusTone; label: string }> 
 /** Anneau d'un objectif : il se remplit, puis se referme en vert quand c'est atteint. */
 function ProgressRing({ pct, reached }: { pct: number; reached: boolean }) {
   return (
-    <AnneauLueur ton={reached ? "ok" : "encours"} etat={reached ? "ferme" : pct / 100} taille={56} trait={3.4}>
+    <AnneauLueur ton={reached ? "ok" : "avance"} etat={reached ? "ferme" : pct / 100} taille={56} trait={3.4}>
       <span className="text-[12px] font-semibold tabular-nums text-foreground">{pct}&nbsp;%</span>
     </AnneauLueur>
   );

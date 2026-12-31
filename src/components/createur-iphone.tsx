@@ -223,7 +223,7 @@ export function LigneCollab({ marque, phrase, etape, quand, late, nouveau, actio
         )}
         {etape !== undefined && (
           <span role="img" aria-label={t("Étape {n} sur 5", { n: Math.max(0, etape + 1) })} className="ml-[54px] flex basis-full gap-1">
-            {[0, 1, 2, 3, 4].map((i) => <span key={i} className={cn("h-[5px] flex-1 rounded-full", i > etape ? "bg-foreground/[0.1]" : etape === 4 ? "bg-pill-ok" : "bg-primary")} />)}
+            {[0, 1, 2, 3, 4].map((i) => <span key={i} className={cn("h-[5px] flex-1 rounded-full", i > etape ? "bg-[var(--progres-vide)]" : etape === 4 ? "bg-pill-ok iphone:bg-[var(--progres)]" : "bg-[var(--progres)]")} />)}
           </span>
         )}
       </button>

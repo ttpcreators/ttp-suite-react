@@ -29,12 +29,12 @@ export function MissionStages({ stage, compact = false }: { stage: number; compa
         return (
           <li key={label} className="relative flex min-w-0 flex-col items-center gap-1.5" aria-current={now ? "step" : undefined}>
             {i < CREATOR_STAGES.length - 1 && (
-              <span aria-hidden className={cn("absolute left-1/2 top-[9px] h-0.5 w-full", i < stage ? "bg-primary" : "bg-border")} />
+              <span aria-hidden className={cn("absolute left-1/2 top-[9px] h-0.5 w-full", i < stage ? "bg-[var(--progres)]" : "bg-border iphone:bg-[var(--progres-vide)]")} />
             )}
             <span
               className={cn(
                 "relative z-10 grid h-5 w-5 place-items-center rounded-full",
-                done ? "bg-primary text-primary-foreground" : now ? "border-2 border-primary [background:var(--surface)]" : "bg-field iphone:ring-1 iphone:ring-inset iphone:ring-foreground/20 iphone:[background:linear-gradient(var(--field),var(--field)),var(--surface)]",
+                done ? "bg-[var(--progres)] text-[var(--sur-progres)]" : now ? "border-2 border-primary [background:var(--surface)]" : "bg-field iphone:ring-1 iphone:ring-inset iphone:ring-foreground/20 iphone:[background:linear-gradient(var(--field),var(--field)),var(--surface)]",
               )}
             >
               {done ? <Check className="h-3 w-3" strokeWidth={3} /> : now ? <span className="h-1.5 w-1.5 rounded-full bg-primary" /> : null}

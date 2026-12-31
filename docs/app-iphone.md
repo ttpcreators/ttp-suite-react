@@ -234,8 +234,8 @@ Le site ne change pas : tout tient à la classe `app-iphone`, posée sur `<html>
 - **Cartes et champs** : cartes blanches à plat sur le gris, champs gris sans trait, onglets
   segmentés (`data-piste`, `data-pouce`). Une nouvelle page suit ces règles sans rien ajouter.
 - **Style « claire façon Apple »** (choisi par Marc sur trois maquettes, 29 décembre 2026 ; il
-  remplace le bento et sa tuile bordeaux, refusés) : fond gris clair, cartes blanches de 24 px
-  (`--tuile`) sans trait ni ombre, 10 px entre deux cartes (`--joint`), titres posés sur le fond.
+  remplace le bento et sa tuile bordeaux, refusés) : fond blanc depuis le 31 décembre 2026, cartes blanches
+  de 24 px (`--tuile`) dessinées d'un trait fin (`--bord`), textes noirs, bordeaux seulement dans le verre, 10 px entre deux cartes (`--joint`), titres posés sur le fond.
   En sombre : fond noir, cartes `#1c1c1e`. Règles dans `src/index.css`, blocs `.app-iphone` :
   - une liste : classe `lignes` (ou `divide-y`) sur son conteneur, une seule carte et un filet
     entre deux lignes. Le filet part du texte : `iphone:[--retrait:52px]` quand la ligne commence

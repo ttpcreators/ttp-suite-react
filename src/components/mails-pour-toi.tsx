@@ -31,7 +31,7 @@ export function CarteMailsPourToi({ mails, natif }: { mails: MailsPourToi; natif
         {j7.mails > 0 && (
           <span className="flex shrink-0 items-center gap-1.5 text-[15px] tabular-nums text-foreground">
             {/* Le même trait vif que dans le dessin : c'est sa légende. */}
-            <span aria-hidden className="h-3 w-1 rounded-[2px] bg-primary" />
+            <span aria-hidden className="h-3 w-1 rounded-[2px] bg-[var(--progres)]" />
             {t("{n} ces 7 derniers jours", { n: j7.mails })}
           </span>
         )}

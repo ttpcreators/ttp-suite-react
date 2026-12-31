@@ -58,7 +58,7 @@ export function EtapesCollab({ step, ouvert, onToggle, children }: { step: numbe
           </span>
         </span>
         <span aria-hidden className="mt-3 flex gap-1">
-          {STEPS.map((s) => <span key={s.n} className={cn("h-1 flex-1 rounded-full", s.n <= step ? "bg-foreground" : "bg-border")} />)}
+          {STEPS.map((s) => <span key={s.n} className={cn("h-1 flex-1 rounded-full", s.n <= step ? "bg-foreground iphone:bg-[var(--progres)]" : "bg-border iphone:bg-[var(--progres-vide)]")} />)}
         </span>
         {!isDone(step) && <span className="mt-2.5 block text-[13px] text-muted-foreground">Ensuite : {stepDef(step + 1).short}</span>}
       </button>

@@ -94,6 +94,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { Kbd } from "@/components/ui/kbd";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { toast } from "@/components/ui/toast";
+import { DessinRelief } from "@/components/ui/dessin-relief";
 import { BlocAccueil, CarteCollabs, CarteObjectif, CarteRdv, TuileDuo } from "@/components/accueil-iphone";
 import { parlerAlfred } from "@/components/parler-alfred";
 import { formatEuro } from "@/lib/money";
@@ -1402,9 +1403,9 @@ export function Aujourdhui() {
                   go("agent");
                 }} />
               ) : (
-                <TuileDuo cote="gauche" titre="Agenda" nombre={rdvDuJour.length} texte={noteRdv ?? "Rien de prévu"} dessin={<CalendarDays className="h-8 w-8" />} onOpen={() => go("planning")} />
+                <TuileDuo cote="gauche" titre="Agenda" nombre={rdvDuJour.length} texte={noteRdv ?? "Rien de prévu"} dessin={<DessinRelief nom="calendrier"><CalendarDays className="h-8 w-8" /></DessinRelief>} onOpen={() => go("planning")} />
               )}
-              <TuileDuo cote="droite" titre="Mails" nombre={nonLus} texte={nonLus ? "à lire dans les deux boîtes" : "Tout est lu"} dessin={<Mail className="h-8 w-8" />} onOpen={() => go("mails")} />
+              <TuileDuo cote="droite" titre="Mails" nombre={nonLus} texte={nonLus ? "à lire dans les deux boîtes" : "Tout est lu"} dessin={<DessinRelief nom="mail"><Mail className="h-8 w-8" /></DessinRelief>} onOpen={() => go("mails")} />
             </div>
           </div>
         </>

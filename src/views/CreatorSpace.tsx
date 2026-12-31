@@ -118,6 +118,7 @@ import { mailBadgeCount } from "@/lib/creatorMailBadge";
 import { collabIdMissing } from "@/lib/collabLinks";
 import { CreatorToday } from "@/components/CreatorToday";
 import { CochonTirelire } from "@/components/cochon-tirelire";
+import { DessinRelief } from "@/components/ui/dessin-relief";
 import { CarteArgent, CarteCollab, CarteEtape, GraphiqueMois, LigneCollab, LigneJour, LigneVersement, ListeIphone, TuileAccueil, type SorteLigne } from "@/components/createur-iphone";
 import { attenteGains, jourProche, parJour, phraseCollab, rdvRestants } from "@/lib/creatorIphone";
 import { lireMailsPourToi, type MailsPourToi } from "@/lib/mailsPourToi";
@@ -3767,7 +3768,7 @@ export function CreatorSpace({
                               label={t("Rendez-vous")}
                               valeur={dans === 0 ? e.time || t("Aujourd'hui") : dans === 1 ? t("Demain") : sansAnnee(jour)}
                               texte={[dans > 0 ? e.time : "", titreRdv(e)].filter(Boolean).join(" · ")}
-                              dessin={<CalendarDays className="h-6 w-6 shrink-0 text-muted-foreground" />}
+                              dessin={<DessinRelief nom="calendrier" petit><CalendarDays className="h-6 w-6 shrink-0 text-muted-foreground" /></DessinRelief>}
                               onOpen={() => openRdv(e.id)}
                             />
                           );

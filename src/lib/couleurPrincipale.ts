@@ -11,8 +11,12 @@
 export type ThemeCouleur = "studio" | "noir" | "verre";
 export type Teintes = { fond: string; sur: string; texte: string };
 
-/** Les couleurs prêtes. Le bleu n'y est pas : c'est celui de la feuille de style, choix vide. */
+/**
+ * Les couleurs prêtes. Le choix vide est la couleur de la feuille de style : le bleu, et le bordeaux dans l'app
+ * iPhone claire (`--bleu`, index.css). La page Apparence cache celle qui ferait doublon.
+ */
 export const COULEURS: { id: string; nom: string; nomSombre?: string; clair: string; sombre: string }[] = [
+  { id: "bleu", nom: "Bleu", clair: "#0060ff", sombre: "#0a84ff" },
   { id: "bordeaux", nom: "Bordeaux", clair: "#7d1128", sombre: "#b23a55" },
   { id: "violet", nom: "Violet", clair: "#7b3fb5", sombre: "#9a5fd6" },
   { id: "rose", nom: "Rose", clair: "#d11a66", sombre: "#e8437f" },

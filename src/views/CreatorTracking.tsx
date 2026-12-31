@@ -255,7 +255,7 @@ export function EditorialProfileCard({ name }: { name: string }) {
             <div className="mb-5 flex gap-1.5">
               {STEPS.map((title, i) => (
                 <button key={i} type="button" onClick={() => { if (i <= s) setStep(i); }} aria-label={title} aria-current={i === s ? "step" : undefined} className={cn("flex min-w-0 flex-1 flex-col gap-2 py-1 text-left", i > s && "cursor-default")}>
-                  <span className={cn("h-1 w-full rounded-full transition-colors", i <= s ? "bg-primary" : "bg-muted")} />
+                  <span className={cn("h-1 w-full rounded-full transition-colors", i <= s ? "bg-primary iphone:bg-[var(--progres)]" : "bg-muted iphone:bg-[var(--progres-vide)]")} />
                   {/* Carte étroite (téléphone) : seul le nom de l'étape en cours. */}
                   <span className={cn("whitespace-nowrap text-[12px]", i === s ? "font-medium text-primary" : "text-muted-foreground @max-md:hidden")}>{title}</span>
                 </button>

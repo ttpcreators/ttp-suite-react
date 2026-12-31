@@ -707,7 +707,7 @@ function MiniWindow({ kind, photo }: { kind: keyof typeof PREVIEW_COLORS; photo?
   return (
     <div className="absolute inset-0 flex gap-[6%] p-[7px]" style={{ background: photo ? `#1d2123 url("${photo}") center / cover` : c.bg }}>
       <div className="flex w-[28%] flex-col gap-[4px] rounded-[5px] p-[5px]" style={{ background: c.side }}>
-        <span className="block h-[4px] w-[70%] rounded-full" style={{ background: kind === "verre" ? c.accent : (choisie ?? c.accent) }} />
+        <span className="block h-[4px] w-[70%] rounded-full" style={{ background: kind === "verre" ? c.accent : (choisie ?? (kind === "studio" && estAppNative() ? "#53161d" : c.accent)) }} />
         {line("85%")}
         {line("60%")}
         {line("75%")}

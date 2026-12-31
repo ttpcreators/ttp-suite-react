@@ -840,7 +840,7 @@ export function CreatorTodos(p: Props) {
       {iosPhone && rows.length > 0 && filtres}
       {iosPhone && rows.length > 0 && (
         <section className="flex items-center gap-4 rounded-[24px] bg-surface p-4">
-          <AnneauLueur ton={point.reste ? "encours" : "ok"} etat={point.reste ? point.part : "ferme"} taille={60} trait={3.6}>
+          <AnneauLueur ton={point.reste ? "avance" : "ok"} etat={point.reste ? point.part : "ferme"} taille={60} trait={3.6}>
             {point.reste ? <span className="text-[15px] font-medium tabular-nums leading-none text-foreground">{point.faites}/{point.reste + point.faites}</span> : <Check className="h-6 w-6 text-foreground" />}
           </AnneauLueur>
           <div className="min-w-0 flex-1">

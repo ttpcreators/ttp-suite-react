@@ -9,15 +9,16 @@ import { cn } from "@/lib/utils";
  *   un nombre  il se remplit : la part faite, de 0 à 1 ;
  *   « tourne » on attend.
  * Sa couleur dit le résultat, comme les statuts : vert fait, rouge erreur, couleur principale en
- * cours, gris rien de spécial. Autour de lui, un halo : fort sur du sombre, léger dans la pastille
+ * cours, gris rien de spécial, « avance » la part faite (vert vif dans l'app iPhone). Autour de lui, un halo : fort sur du sombre, léger dans la pastille
  * blanche des messages, absent sur une carte claire (voir `.anneau-lueur` dans index.css).
  */
-export type TonAnneau = "ok" | "erreur" | "encours" | "calme";
+export type TonAnneau = "ok" | "erreur" | "encours" | "avance" | "calme";
 
 const COULEUR: Record<TonAnneau, string> = {
   ok: "var(--lueur-ok)",
   erreur: "var(--lueur-erreur)",
   encours: "var(--lueur-info)",
+  avance: "var(--progres)",
   calme: "var(--lueur-calme)",
 };
 
