@@ -283,7 +283,8 @@ async function main() {
     mkdirSync(dir, { recursive: true });
     const chemin = join(dir, `${info.id}-${nomSur(info.name)}`);
     copyFileSync(info.path, chemin);
-    const sortie = { ...info, path: chemin, account: boite };
+    const { lecture } = await import("./pieces.mjs");
+    const sortie = { ...info, path: chemin, account: boite, lecture: lecture(here, chemin) };
     console.log(opts["--json"] ? JSON.stringify(sortie, null, 2) : Object.entries(sortie).map(([k, v]) => `${k}: ${v}`).join("\n"));
     return;
   }

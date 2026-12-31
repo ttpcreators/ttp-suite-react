@@ -20,6 +20,7 @@ import { isAutoReply } from "../_shared/mailKind.ts";
 import { estReponseAuto } from "../_shared/sequence.ts";
 import { construireRaw, nomPropre, type Piece } from "../_shared/piecesJointes.ts";
 import { placePiece } from "../_shared/nomPiece.ts";
+import { fichiersDuMessage, imagesEnLigne, liensDeFichiers, type FichierMail } from "../_shared/fichiersMail.ts";
 import { addressOf, findSendAs, fromHeader, refusSendAs, usableSendAs, type RawSendAs, type SendAs } from "../_shared/sendAs.ts";
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
@@ -41,8 +42,8 @@ async function tokenFor(sb: SupabaseClient, box: MailBox, mode: "read" | "modify
   return box === "talent" ? await boxToken(sb, "talent", mode) : await getAccessToken(sb);
 }
 
-async function gjson(token: string, url: string, init: RequestInit = {}): Promise<Record<string, unknown>> {
-  const res = await gfetch(url, { ...init, headers: { Authorization: `Bearer ${token}`, ...(init.headers ?? {}) } }, { timeoutMs: 12_000 });
+async function gjson(token: string, url: string, init: RequestInit = {}, timeoutMs = 12_000): Promise<Record<string, unknown>> {
+  const res = await gfetch(url, { ...init, headers: { Authorization: `Bearer ${token}`, ...(init.headers ?? {}) } }, { timeoutMs });
   const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {
     const m = (body.error as { message?: string } | undefined)?.message ?? String(res.status);
@@ -112,13 +113,12 @@ export async function searchThreads(sb: SupabaseClient, box: string | undefined,
 }
 
 /** Texte lisible d'un message : la partie texte, sinon le HTML sans balises. */
-function textOf(p: Part | undefined): { text: string; files: string[] } {
-  const files: string[] = [];
+function textOf(p: Part | undefined): { text: string; files: string[]; html: string } {
+  const files = fichiersDuMessage(p).filter((f) => !(f.genre === "decor" && f.nom.startsWith("photo-"))).map((f) => f.nom);
   let plain = "";
   let html = "";
   const walk = (x: Part | undefined) => {
     if (!x) return;
-    if (x.filename && x.body?.attachmentId) files.push(x.filename);
     if (x.body?.data && !x.filename) {
       if (x.mimeType === "text/plain" && !plain) plain = decodeGmailBody(x.body.data, charsetOf(x.headers));
       else if (x.mimeType === "text/html" && !html) html = decodeGmailBody(x.body.data, charsetOf(x.headers));
@@ -133,7 +133,7 @@ function textOf(p: Part | undefined): { text: string; files: string[] } {
   // Sans la partie citée (« Le … a écrit : » / « On … wrote: »), plus courte à lire.
   const cut = text.search(/\n\s*(Le .{5,120}a écrit\s*:|On .{5,120}wrote\s*:)/);
   if (cut > 40) text = text.slice(0, cut);
-  return { text: text.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim(), files };
+  return { text: text.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim(), files, html };
 }
 
 /** `auto` : réponse automatique (absence, accusé de réception), pas une vraie réponse. */
@@ -179,26 +179,41 @@ export async function attachmentFromThread(sb: SupabaseClient, box: MailBox, thr
   const token = await tokenFor(sb, box, "read");
   const t = await gjson(token, `${GMAIL}/threads/${encodeURIComponent(threadId)}?format=full`);
   const msgs = [...((t.messages as Msg[] | undefined) ?? [])].reverse();
-  const pieces: { m: Msg; p: Part }[] = [];
-  for (const m of msgs) {
-    const walk = (p?: Part) => {
-      if (!p) return;
-      if (p.filename && p.body?.attachmentId) pieces.push({ m, p });
-      for (const c of p.parts ?? []) walk(c);
-    };
-    walk(m.payload);
-  }
-  const noms = pieces.map(({ p }) => String(p.filename));
+  const pieces = msgs.flatMap((m) => fichiersDuMessage(m.payload).map((f) => ({ m, f })));
+  const noms = pieces.map(({ f }) => f.nom);
   const choix = pieces[placePiece(noms, nom)];
   if (choix) {
-    const { m, p } = choix;
-    const a = await gjson(token, `${GMAIL}/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(String(p.body?.attachmentId))}`);
-    const data = String(a.data ?? "").replace(/-/g, "+").replace(/_/g, "/");
-    return { nom: nomPropre(String(p.filename)), type: String(p.mimeType ?? "application/octet-stream").toLowerCase(), base64: data };
+    const { m, f } = choix;
+    const brut = f.data ?? (await gjson(token, `${GMAIL}/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(String(f.piece))}`, {}, 60_000)).data;
+    return { nom: nomPropre(f.nom), type: f.type, base64: String(brut ?? "").replace(/-/g, "+").replace(/_/g, "/") };
   }
   // Les vrais noms du fil : l'appelant se corrige tout seul au lieu d'abandonner.
   const dispo = [...new Set(noms)].slice(0, 8).map((n) => `« ${n.slice(0, 80)} »`).join(", ");
   throw new Error(`piece_introuvable: ${nom.slice(0, 80)}. ${dispo ? `Fichiers de ce fil : ${dispo}` : "Aucun fichier joint dans ce fil"}`);
+}
+
+export type FichierDuFil = FichierMail & { message: string; de: string; date: string };
+/** Tout ce qui peut sortir d'un fil, le plus récent d'abord : fichiers, photos du texte, liens, images en ligne. */
+export async function fichiersDuFil(sb: SupabaseClient, box: MailBox, threadId: string): Promise<{ fichiers: FichierDuFil[]; liens: { nom: string; url: string }[]; images: string[] }> {
+  const token = await tokenFor(sb, box, "read");
+  const t = await gjson(token, `${GMAIL}/threads/${encodeURIComponent(threadId)}?format=full`);
+  const msgs = ((t.messages as Msg[] | undefined) ?? []).filter((m) => !m.labelIds?.includes("DRAFT")).reverse();
+  const fichiers = new Map<string, FichierDuFil>(), liens = new Map<string, string>(), images = new Set<string>();
+  for (const m of msgs) {
+    const meta = { message: m.id, de: header(m.payload?.headers, "from"), date: m.internalDate ? frDate(Number(m.internalDate)) : "" };
+    // La même photo recopiée à chaque réponse ne compte qu'une fois.
+    for (const f of fichiersDuMessage(m.payload)) if (!fichiers.has(`${f.nom}|${f.octets}`)) fichiers.set(`${f.nom}|${f.octets}`, { ...f, ...meta });
+    const { text, html } = textOf(m.payload);
+    for (const l of liensDeFichiers(html, text)) if (!liens.has(l.url)) liens.set(l.url, l.nom);
+    for (const u of imagesEnLigne(html)) images.add(u);
+  }
+  return { fichiers: [...fichiers.values()].slice(0, 60), liens: [...liens].slice(0, 12).map(([url, nom]) => ({ nom, url })), images: [...images].slice(0, 8) };
+}
+
+/** Le contenu d'une pièce, tel que Gmail l'envoie ({ data }), sans le garder en mémoire : 25 Mo et plus passent. */
+export async function ouvrirPiece(sb: SupabaseClient, box: MailBox, message: string, piece: string): Promise<Response> {
+  const token = await tokenFor(sb, box, "read");
+  return await gfetch(`${GMAIL}/messages/${encodeURIComponent(message)}/attachments/${encodeURIComponent(piece)}?fields=data`, { headers: { Authorization: `Bearer ${token}` } }, { timeoutMs: 80_000 });
 }
 
 export async function readThread(sb: SupabaseClient, box: MailBox, threadId: string): Promise<string> {
@@ -209,14 +224,14 @@ export async function readThread(sb: SupabaseClient, box: MailBox, threadId: str
   const subject = header(msgs[0].payload?.headers, "subject") || "(sans objet)";
   // Les plus récents d'abord dans le budget, citations retirées, aucun message sauté (voir mailFil.ts).
   const lus = msgs.map((m) => {
-    const { text, files } = textOf(m.payload);
-    return { m, files, text: sansCitation(text) };
+    const { text, files, html } = textOf(m.payload);
+    return { m, files, liens: liensDeFichiers(html, text), text: sansCitation(text) };
   });
   const budgets = partsDuBudget(lus.map((x) => x.text.length));
   const parts: string[] = [`# ${subject}`, `Boîte : ${box.includes("@") ? box : `${box}@`} · ${msgs.length} message(s), du plus ancien au plus récent · fil ${threadId}`];
   // Un brouillon du fil est marqué comme tel, avec son Cci (jamais celui d'un mail parti ou reçu).
   const reperes = reperesDuFil(msgs.map((m) => !!m.labelIds?.includes("DRAFT")));
-  lus.forEach(({ m, files, text }, i) => {
+  lus.forEach(({ m, files, liens, text }, i) => {
     const h = m.payload?.headers;
     const cci = m.labelIds?.includes("DRAFT") ? `\nCci : ${header(h, "bcc") || "aucun"}` : "";
     // Corps neutralisé : une ligne qui imite « --- », « De : » ou « DERNIER MESSAGE » est préfixée (contenuExterne.ts).
@@ -224,6 +239,7 @@ export async function readThread(sb: SupabaseClient, box: MailBox, threadId: str
     parts.push(
       `\n---\n${reperes[i] ? `${reperes[i]}\n` : ""}De : ${header(h, "from")}\nÀ : ${header(h, "to")}${header(h, "cc") ? `\nCc : ${header(h, "cc")}` : ""}${cci}\nDate : ${frDate(Number(m.internalDate ?? 0))}` +
         (files.length ? `\nPièces jointes : ${files.join(", ")}` : "") +
+        (liens.length ? `\nLiens vers des fichiers : ${liens.slice(0, 5).map((l) => neutraliser(`${l.nom} ${l.url.slice(0, 300)}`).replace(/\s+/g, " ")).join(" · ")}` : "") +
         `\n\n${body || "(message vide)"}${text.length > budgets[i] ? "\n[…raccourci : message ancien]" : ""}`,
     );
   });
