@@ -281,7 +281,10 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
     (`src/lib/glisser.ts`). Toute fiche ouverte dans une page pose `RetourFiche` : il donne le « ‹ », le retour au doigt
     depuis le bord, et rend à la liste sa place exacte ;
   - rien ne s'attend : chaque page de `App.tsx` a sa clé `lazyImport`, préparée d'avance par
-    `src/lib/prechargePages.ts`. Un bloc qui arrive après les autres garde sa place (sa hauteur est réservée) ;
+    `src/lib/prechargePages.ts`. Côté agence, les pages des onglets du bas s'ouvrent même d'avance, cachées
+    (`preparerOnglets`) : une page doit donc supporter d'être ouverte sans être vue (rien à marquer « lu » à
+    l'ouverture sans regarder `PageActiveContext`). Un bloc qui arrive après les autres garde sa place (sa
+    hauteur est réservée) ;
   - une ligne devient grise sous le doigt, une tuile se resserre (`index.css`) : ne rien ajouter page par page.
 - **Une page par sujet plutôt qu'un long formulaire** (Marc, 31 déc. 2026 : « beaucoup trop de texte ») : sur téléphone,
   une fiche montre une ligne par partie (`LigneReglage` dans `GROUPE_LIGNES`, `src/components/ui/ligne-reglage.tsx`), et
