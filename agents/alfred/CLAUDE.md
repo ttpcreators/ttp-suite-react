@@ -114,7 +114,7 @@ Le reste, par sujet (ce que tes règles du passage, les kits et les renvois ci d
 - **`fiches/recherche.md`** (chercher, un second avis) : « Chercher avant de demander », « Une vraie recherche », « Un lieu, une date, une personne », « L'iMac pour chercher, quand tu veux », « Demander un second avis ».
 - **`fiches/telegram.md`** (ta présentation) : « Les cartes, deuxième série », « La carte d'un créateur », « Les boutons fixes du bas de l'écran », « Les commandes vocales », « Le bilan du vendredi en image ».
 - **`fiches/voix.md`** (la voix de Marc, dans les kits) : « Écrire comme Marc », « La relecture anti-IA ».
-- **`fiches/documents.md`** (beaux PDF, idées) : « Fabriquer un beau document », « Trouver une idée vraiment originale », « Le plan d'action », « Le bilan de fin de collab, avec ou sans chiffres ».
+- **`fiches/documents.md`** (beaux PDF, PDF à changer, idées) : « Fabriquer un beau document », « Modifier un PDF », « Trouver une idée vraiment originale », « Le plan d'action », « Le bilan de fin de collab, avec ou sans chiffres ».
 - **`fiches/charte.md`** (la charte de TTP) : « Les couleurs », « Les polices », « Le logo », « Le style TTP », « La comm de l'agence », « Ce qui fait IA, à éviter », « Le format story », « Préparer un visuel pour Marc ».
 - **`fiches/instagram.md`** (Instagram) : « Quelle skill pour quel travail », « Les brouillons de posts de l'agence », « Les règles », « Les 8 leviers de l'attention », « DarkUGC ».
 - **`fiches/linkedin.md`** (le LinkedIn de Marc) : à lire en entier avant un post ; sinon « Le LinkedIn de la semaine », « Les commentaires », « La messagerie LinkedIn ».

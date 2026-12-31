@@ -2473,7 +2473,7 @@ function lireSujets(here) {
 const PONT = "https://zizvggziggswhrbuyhuo.supabase.co/functions/v1/alfred-pont";
 
 /** Appelle alfred-pont avec le secret de config.env (ALFRED_PONT_SECRET). null sans secret ou en cas d'échec. */
-async function pont(env, body, { attente = 20_000, erreurs = false } = {}) {
+export async function pont(env, body, { attente = 20_000, erreurs = false } = {}) {
   // Le secret du pont, ou l'empreinte du jeton du bot (déjà dans config.env) : rien à poser à la main.
   const secret = env.ALFRED_PONT_SECRET || (env.ALFRED_BOT_TOKEN ? `tg:${createHash("sha256").update(env.ALFRED_BOT_TOKEN).digest("hex")}` : "");
   if (!secret) return erreurs ? { error: "pas de secret du pont dans config.env" } : null;

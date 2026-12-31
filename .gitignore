@@ -44,3 +44,5 @@ src/__preview__/
 
 # Système
 .DS_Store
+# Le moteur PDF d'Alfred, fabriqué sur chaque Mac (agents/alfred/pdf/construire.sh)
+agents/alfred/pdf/moteur/

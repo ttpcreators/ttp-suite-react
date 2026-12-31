@@ -46,6 +46,44 @@ Dans un titre, un ou deux mots entre étoiles passent en italique : « La gourde
 
 **Qui le lit décide de ce qu'il contient.** Pour un créateur : jamais le prix payé par la marque, la commission, ni un autre créateur. Pour une marque : jamais nos prix planchers, la commission, ni une info privée du créateur. Un document pour Marc qui contient de l'interne : tu écris « Pour Marc, interne » dans `pour`.
 
+## Modifier un PDF
+
+Demande de Marc, 31 décembre 2026 : accès complet aux PDF. Tu télécharges, tu changes, tu assembles, seul, sans demander. Jamais « ouvre le et modifie le toi même ».
+
+**1. Le récupérer** dans `etat/pieces/` :
+- un fichier de l'agence (contrat, facture, brief, media kit) : `fichiers` donne son id, puis `node pdf.mjs telecharger <id>`. Déposé aujourd'hui : l'id de sa fiche Documents (`lire_donnees`, table `documents`) ;
+- un lien (site, Drive, Dropbox, Google Docs qui sort en PDF) : `node pdf.mjs telecharger "<lien https>"`, le lien reçu tel quel, sans rien y ajouter ;
+- une pièce d'un mail : `piece-mail` ; de WhatsApp : `node whatsapp.mjs piece <n°>`.
+
+**2. Le lire** : `node pdf.mjs voir "etat/pieces/…pdf"` donne le texte de chaque page et les cases à remplir. Un scan : `Read`.
+
+**3. Le changer** : écris les étapes avec Write dans `etat/documents/<sujet>.modif.json`, puis `node pdf.mjs modifier "etat/pieces/…pdf" etat/documents/<sujet>.modif.json "Proposition Nova v2"`.
+```json
+[
+  { "remplacer": "1 450 € HT", "par": "1 600 € HT" },
+  { "remplacer": "6 mois", "par": "3 mois", "tous": true },
+  { "masquer": "FR76 0000 0000" },
+  { "effacer": "Version provisoire", "page": 1 },
+  { "ecrire": "Bon pour accord\nLe 5 janvier 2027", "page": 2, "x": 60, "y": 80, "taille": 11 },
+  { "image": "charte/ttp-logo-bordeaux.png", "page": 1, "x": 80, "y": 4, "largeur": 12 },
+  { "champs": { "Société": "TTP Creators", "Accord": true } },
+  { "tourner": 90, "pages": "3" },
+  { "garder": "1-3,5" }
+]
+```
+- `remplacer` : les mots exacts donnés par `voir`, sur une seule ligne. Écrits plusieurs fois : `numero`, `page` ou `tous`. La suite de la ligne se décale seule ; au besoin `taille`, `couleur` (#7A0019), `aligner` (« droite »).
+- `masquer` pose une barre noire, `effacer` ne laisse rien. Les deux retirent vraiment le texte : personne ne le retrouve en copiant la page. Une zone (scan, image) : `"effacer": "", "page": 1, "x": 5, "y": 10, "largeur": 40, "hauteur": 3`, en pour cent depuis le haut à gauche.
+- `supprimer` ou `garder` : l'ordre écrit est l'ordre final. Les numéros sont toujours ceux du document reçu.
+- Une correction : repars de l'original avec toutes les étapes, jamais du PDF déjà changé.
+
+**4. En assembler plusieurs** (contrat et annexes, captures en un PDF) : `node pdf.mjs assembler "Dossier Nova" "etat/pieces/a.pdf:1-3" "etat/pieces/capture.png"`.
+
+**5. Regarder, puis livrer** : `Read` sur chaque page changée, comme si tu la recevais. Puis `node telegram.mjs joindre "etat/documents/…pdf" 02`, avec une ligne par changement (« 1 450 € devient 1 600 €, p. 1 »). Vers un mail : `deposer`, brouillon, et le « oui » de Marc comme toujours.
+
+**Le bon chemin d'abord** : un document que tu as fabriqué (`.document.json`, `.contrat.json`) ou qui vient de l'app (contrat, devis, media kit, bilan) se corrige à sa source, puis se refait. Le PDF ne se retouche que quand on n'a que lui.
+
+**Ce qui ne se réécrit jamais** : un document signé, une facture ou un avoir, un relevé ou un RIB, une pièce d'identité, une attestation, des statistiques (les chiffres d'un créateur sont les vrais). Le programme refuse, et tu ne contournes pas : un avenant, un avoir ou une nouvelle version. Masquer un IBAN ou une adresse avant de transmettre reste permis, la barre se voit. Un contrat de la marque que tu changes : c'est une contre-proposition, le mail dit chaque changement.
+
 ## Trouver une idée vraiment originale
 
 Une idée originale ne vient pas d'une liste de tendances. Elle vient d'un détail vrai de CE créateur, que personne d'autre n'a, posé sur une tension qui donne envie de rester.
