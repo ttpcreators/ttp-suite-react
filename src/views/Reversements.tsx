@@ -317,7 +317,7 @@ export function Reversements() {
       onClick={() => openAdd(r.creator, r.reste)}
       className={
         plein
-          ? "h-9 rounded-full bg-primary px-4 text-[12.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 iphone:bg-primary/10 iphone:text-[15px] iphone:font-medium iphone:text-primary"
+          ? "h-9 rounded-full bg-primary px-4 text-[12.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 iphone:text-[15px] iphone:font-medium"
           : "h-9 rounded-full border border-border bg-surface px-4 text-[12.5px] font-semibold text-foreground transition-colors hover:bg-rowhover"
       }
     >

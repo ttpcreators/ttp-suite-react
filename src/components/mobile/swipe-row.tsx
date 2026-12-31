@@ -73,7 +73,7 @@ function Ligne({ actions, avant, children, className }: { actions: SwipeAction[]
   const toutes = avant ? [avant, ...actions] : actions;
   return (
     // Ligne ouverte : la tirer vers la droite la referme, sans déclencher le retour par le bord (useEdgeSwipeBack).
-    <div ref={boite} data-glisse className={cn("relative overflow-hidden", className)} data-no-edge-back={open || undefined}>
+    <div ref={boite} data-glisse className={cn("relative isolate overflow-hidden", className)} data-no-edge-back={open || undefined}>
       {tiree && avant && (
         <motion.div aria-hidden style={{ width: largeurAvant, opacity: avantShown }} className={cn("absolute inset-y-0 left-0 flex items-center overflow-hidden pl-6 text-white transition-colors duration-150", seuil === "avant" ? TONE[avant.tone] : TONE.gray)}>
           <avant.icon className={cn("h-6 w-6 shrink-0 transition-transform duration-200", seuil === "avant" ? "scale-110" : "scale-90")} strokeWidth={2} />

@@ -24,6 +24,11 @@ export function enDefilement(maintenant = performance.now(), repos = ELAN_MS): b
   return doigt || maintenant - dernier < repos;
 }
 
+/** La page a-t-elle bougé depuis cet instant ? */
+export function aDefileDepuis(depuis: number): boolean {
+  return dernier > depuis;
+}
+
 /** Lance `f` tout de suite, ou dès que ça ne défile plus (au plus `max` ms plus tard). */
 export function apresDefilement(f: () => void, max = 4000): void {
   const debut = performance.now();

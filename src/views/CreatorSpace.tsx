@@ -6189,7 +6189,7 @@ export function CreatorSpace({
                   <div className="flex flex-col gap-1.5">
                     {subs.map((s) => (
                       <div key={s.id} className="group flex items-center gap-2 rounded-lg border border-border bg-panel/40 px-2.5 py-1.5">
-                        <button type="button" disabled={!canSubs} onClick={() => toggleSubtask(taskView, s.id)} className={cn("grid h-4 w-4 shrink-0 place-items-center rounded border transition-colors", s.done ? "coche border-primary bg-primary text-primary-foreground" : "border-faint")}>
+                        <button type="button" disabled={!canSubs} onClick={() => toggleSubtask(taskView, s.id)} className={cn("grid h-4 w-4 shrink-0 place-items-center rounded border transition-colors", s.done ? "border-primary bg-primary text-primary-foreground" : "border-faint")}>
                           {s.done && <Check className="h-3 w-3" />}
                         </button>
                         <span className={cn("min-w-0 flex-1 break-words text-[13px]", s.done ? "text-faint line-through iphone:no-underline" : "text-foreground")}>{s.text}</span>

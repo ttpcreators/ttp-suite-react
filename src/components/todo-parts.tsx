@@ -25,7 +25,7 @@ export function DoneCircle({ done, high, onToggle, size = "md", labels = ["Rouvr
         // Zone de toucher agrandie à 44 px (invisible), le rond garde sa taille.
         "group/c relative grid shrink-0 place-items-center rounded-full transition-[transform,background-color,border-color] active:scale-90 before:absolute before:-inset-2.5 before:content-['']",
         size === "lg" ? "h-7 w-7" : "h-6 w-6",
-        done ? "coche bg-primary text-primary-foreground" : cn("border-2 text-muted-foreground hover:bg-rowhover", high ? "border-priority" : "border-faint"),
+        done ? "bg-primary text-primary-foreground" : cn("border-2 text-muted-foreground hover:bg-rowhover", high ? "border-priority" : "border-faint"),
       )}
     >
       <Check

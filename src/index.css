@@ -290,12 +290,9 @@
   --progres: #16c75c;
   --progres-avant: color-mix(in srgb, var(--accent) 24%, transparent);
   --progres-vide: rgb(18 10 13 / 0.09);
-  /* Le verre : blanc, à peine teinté sur ses bords.
-     `--verre-plein` est le verre d'un bouton principal ou du jour choisi. */
+  /* Le verre : blanc, à peine teinté sur ses bords. */
   --verre: linear-gradient(118deg, color-mix(in srgb, var(--accent) 10%, transparent), color-mix(in srgb, var(--accent) 2%, transparent) 34%, color-mix(in srgb, var(--accent) 1.2%, transparent) 66%, color-mix(in srgb, var(--accent) 8.5%, transparent));
   --verre-bord: inset 0 0 0 1px rgb(255 255 255 / 0.75), inset 2px 2.5px 1.5px rgb(255 255 255 / 0.95), inset -2px -2.5px 2px rgb(255 255 255 / 0.8), inset 4px 5px 9px color-mix(in srgb, var(--accent) 10%, transparent), inset -4px -6px 11px color-mix(in srgb, var(--accent) 12%, transparent), 0 0 0 0.75px color-mix(in srgb, var(--accent) 20%, transparent), 0 16px 28px -18px color-mix(in srgb, var(--accent) 45%, transparent);
-  --verre-plein: linear-gradient(118deg, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--accent) 12%, transparent) 38%, color-mix(in srgb, var(--accent) 11%, transparent) 64%, color-mix(in srgb, var(--accent) 21%, transparent));
-  --verre-plein-bord: inset 0 0 0 1px rgb(255 255 255 / 0.5), inset 1.5px 2px 1.5px rgb(255 255 255 / 0.9), inset -2px -3px 7px color-mix(in srgb, var(--accent) 16%, transparent), 0 0 0 0.75px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 .app-iphone[data-theme="noir"] {
   --bleu: #0a84ff;
@@ -1524,6 +1521,14 @@ html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
    le haut, et on lisait un chiffre qui n'existe pas (Marc, 30/12/2026). Une petite couche se refait
    toujours en entier. Vaut pour tout nouveau chiffre : lui donner « tabular-nums » suffit. */
 .app-iphone .tuile-verre .tabular-nums, .app-iphone .montant { will-change: transform; }
+/* Ce qui a sa propre couche passe devant le reste de la page. Sinon l'iPhone donne une couche à TOUT ce qui suit, ligne
+   par ligne : en défilant, il les dessinait une à une et laissait des blancs (Marc, 31/12/2026 : « les swipes, ça bugue »).
+   Une couche, c'est : un chiffre du dessus, une boule animée, une rangée qui défile de côté. Sous 10 : les titres collés
+   en haut restent devant. Les lignes à glisser sont isolées pour la même raison (`isolate`, swipe-row.tsx). */
+.app-iphone .tuile-verre { z-index: 5; }
+@layer base {
+  .app-iphone :is(.overflow-x-auto, .montant) { position: relative; z-index: 5; }
+}
 /* Le vert de « Objectif dépassé », un peu plus foncé : sur le verre clair, il se lisait mal. */
 :root:not([data-theme="noir"], [data-theme="verre"]) .tuile-verre .text-ok { color: #00843a; }
 [data-theme="noir"] .tuile-verre { --muted-foreground: #b9bdc3; background-color: rgba(255, 255, 255, 0.07); box-shadow: none; }
@@ -1551,10 +1556,8 @@ html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
   --vitre: rgb(255 255 255 / 0.5);
   --vitre-bord: inset 0 0 0 1px rgb(255 255 255 / 0.9), inset 1px 1.5px 1px #fff, inset -2px -3px 6px color-mix(in srgb, var(--accent) 13%, transparent), 0 0 0 0.75px color-mix(in srgb, var(--accent) 16%, transparent);
 }
-/* Le bouton principal, le jour choisi : le même verre, plus teinté, au texte noir. Un simple point reste
-   plein. Un fond blanc sous le verre : une barre d'actions flotte au-dessus du texte, qui se lirait au travers.
-   Là où le bordeaux est plein (`.puce-on`, une coche ou un nombre à lire : `.coche`), le texte est toujours blanc. */
-.app-iphone:not(.dark) .bg-primary:is(.text-primary-foreground, .text-white):not(.tuile-mate *, .rond-trait, .coche) { --primary-foreground: var(--foreground); background: var(--verre-plein), linear-gradient(#fff, #fff); color: var(--foreground); box-shadow: var(--verre-plein-bord); }
+/* Le bouton principal, le jour choisi, une coche : bordeaux plein, texte blanc (Marc, 31/12/2026 : « tu les passes en burgundy,
+   écriture blanche, partout »). C'est `bg-primary` tel quel : rien à écrire ici. */
 .app-iphone:not(.dark) .puce:not(.puce-on) { box-shadow: inset 0 0 0 0.75px var(--bord); }
 /* Cartes, recherches et filtres : blancs sur blanc, un trait fin les dessine. Dans une liste, ce sont les lignes qui le portent. */
 .app-iphone.app-iphone:not(.dark) .shell-panel :is(.bg-surface, .bg-card):not(.bg-surface *, .bg-card *, .tuile-verre *, .ios-bar, .barre-titre *, .divide-y, .divide-y *, .lignes, .lignes *, .tuiles *, [data-piste], [role="dialog"], [role="dialog"] *) { box-shadow: inset 0 0 0 var(--trait-carte, 0.75px) var(--bord); }

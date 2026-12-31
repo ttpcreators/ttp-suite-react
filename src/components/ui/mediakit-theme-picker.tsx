@@ -53,7 +53,7 @@ export function MediakitThemePicker({ value, onChange, previewBase }: { value: s
                   <span className="h-[3px] w-3/5 rounded-full opacity-35" style={{ background: t.ink }} />
                 </span>
                 {on && (
-                  <span className="coche absolute right-2 top-1.5 grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground">
+                  <span className="absolute right-2 top-1.5 grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground">
                     <Check className="h-3 w-3" strokeWidth={3} />
                   </span>
                 )}

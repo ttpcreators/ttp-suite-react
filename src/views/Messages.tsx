@@ -10,6 +10,7 @@ import { InstagramGlyph, InstagramIcon } from "@/components/ui/canal-icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
 import { SwipeRow } from "@/components/mobile/swipe-row";
+import { ListeLongue } from "@/components/ui/liste-longue";
 import { getCache, setCache } from "@/lib/viewCache";
 import { fmtWhen } from "@/components/mail-reader";
 import { mailCardListCls } from "@/components/mail-shell";
@@ -154,21 +155,6 @@ function Rich({ text, q }: { text: string; q: string }) {
   return <>{parts}</>;
 }
 
-/** Bas de la liste : appelle la suite quand il approche de l'écran. */
-function Suite({ onVue }: { onVue: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const faire = useRef(onVue);
-  faire.current = onVue;
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) faire.current(); }, { rootMargin: "600px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  return <div ref={ref} aria-hidden className="h-10" />;
-}
-
 /** Première ouverture sur téléphone : la forme de la page, sans rien qui saute à l'arrivée des messages. */
 function ListeEnAttente() {
   return (
@@ -203,7 +189,6 @@ export function Messages() {
   const [reload, setReload] = useState(0);
   const phone = useIosPhone();
   // Lignes affichées : la suite se dessine en descendant.
-  const [montrees, setMontrees] = useState(PREMIERS);
   const live = useLiveKey();
   // « Écrire à @marque » ailleurs dans l'app (comptes cités d'un créateur) : ouvre ce fil.
   useIntent("dm:open", (id) => {
@@ -378,10 +363,7 @@ export function Messages() {
     if (hide) toast("Conversation masquée", { action: { label: "Annuler", onClick: () => void masquer(t, false) } });
     setReload((n) => n + 1);
   };
-  const changerFiltre = (v: string) => {
-    setFilter(v as Filter);
-    setMontrees(PREMIERS);
-  };
+  const changerFiltre = (v: string) => setFilter(v as Filter);
 
   if (threads === null) return phone ? <ListeEnAttente /> : <LoadingRows label="Chargement des messages" />;
   if (missing) {
@@ -462,7 +444,7 @@ export function Messages() {
           {view.length ? (
             <>
               <ul className={mailCardListCls} style={{ "--retrait": "80px" } as CSSProperties}>
-                {view.slice(0, montrees).map((t) => {
+                <ListeLongue id="messages" ligne={71} lignes={view} rendre={(t) => {
                   const hit = hits?.get(t.id);
                   const attend = aRepondre(t);
                   return (
@@ -488,9 +470,8 @@ export function Messages() {
                       </SwipeRow>
                     </li>
                   );
-                })}
+                }} />
               </ul>
-              {view.length > montrees && <Suite onVue={() => setMontrees((n) => n + PREMIERS)} />}
               {state?.at && !problem && (
                 <p className="py-5 text-center text-[13px] text-faint">
                   À jour {since(direct && Date.parse(direct.at) > Date.parse(state.at) ? direct.at : state.at)}
@@ -766,7 +747,7 @@ function LabelPicker({ labels, mine, onChange, onAdd, onRemove }: {
           return (
             <div key={l} className="group/l flex items-center rounded-lg hover:bg-rowhover">
               <button type="button" onClick={() => onChange(on ? mine.filter((x) => x !== l) : [...mine, l])} className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-[13px] text-foreground max-md:min-h-12 max-md:gap-3 max-md:text-[16px]">
-                <span className={cn("grid h-4 w-4 shrink-0 place-items-center rounded border max-md:h-5 max-md:w-5 max-md:rounded-md", on ? "coche border-primary bg-primary text-primary-foreground" : "border-border")}>{on && <Check className="h-3 w-3" />}</span>
+                <span className={cn("grid h-4 w-4 shrink-0 place-items-center rounded border max-md:h-5 max-md:w-5 max-md:rounded-md", on ? "border-primary bg-primary text-primary-foreground" : "border-border")}>{on && <Check className="h-3 w-3" />}</span>
                 <span className="truncate">{l}</span>
               </button>
               {ask === l ? (

@@ -769,7 +769,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                       <span
                         className={cn(
                           "grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full",
-                          state === "done" ? "coche bg-primary text-primary-foreground" : state === "current" ? "bg-surface ring-2 ring-foreground" : "border border-border bg-surface",
+                          state === "done" ? "bg-primary text-primary-foreground" : state === "current" ? "bg-surface ring-2 ring-foreground" : "border border-border bg-surface",
                         )}
                       >
                         {state === "done" ? <Check className="h-3 w-3" strokeWidth={3} /> : state === "current" ? <span className="h-2 w-2 rounded-full bg-foreground" /> : null}

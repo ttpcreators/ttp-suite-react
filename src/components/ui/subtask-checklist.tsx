@@ -82,7 +82,7 @@ export function SubtaskChecklist({
                 onClick={() => toggle(s.id)}
                 className={cn(
                   "grid h-4 w-4 shrink-0 place-items-center rounded border transition-colors",
-                  s.done ? "coche border-primary bg-primary text-primary-foreground" : "border-faint",
+                  s.done ? "border-primary bg-primary text-primary-foreground" : "border-faint",
                 )}
                 aria-label={s.done ? t("Décocher") : t("Cocher")}
               >

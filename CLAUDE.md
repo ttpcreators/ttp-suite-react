@@ -304,6 +304,9 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
     (`RepereEcran`, `src/components/ui/repere-ecran.tsx`, le remplace), pas de variable CSS écrite sur le conteneur de la
     page, pas de composant déclaré à l'intérieur d'une page. À essayer avec un vrai volume
     (2 800 contacts, 1 500 tâches), dans le moteur de l'iPhone (simulateur) : Chrome n'a pas les mêmes lenteurs.
+  - un élément qui a sa propre couche (`will-change`, rangée qui défile de côté) passe devant le reste de la page (`z-index: 5`,
+    `index.css`) et une ligne à glisser est isolée (`isolate`) : sinon l'iPhone donne une couche à chaque ligne qui suit, et des
+    blancs passent sous le doigt. Un appui long attend les mouvements du doigt avant d'ouvrir son menu (`src/lib/appuiLong.ts`).
 - **De très grands titres fins** (Marc, 31 déc. 2026) : sur téléphone, le titre d'une page fait 56 px, sans gras, seul sur sa ligne
   sous les boutons ; celui d'une fenêtre, d'une carte d'actions ou d'une page dans une page, 44 px (`TitreFeuille`,
   `src/components/ui/titre-feuille.tsx`). Un long titre rétrécit tout seul grâce à `longueurTitre` (`page-header.tsx`) : le poser sur
@@ -311,9 +314,9 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
 - **L'app iPhone claire est blanche, aux textes noirs et aux bentos bordeaux** (Marc, 31 déc. 2026) : fond blanc, cartes blanches
   dessinées d'un trait fin (`--bord`), titres et sous-titres en noir. Le bordeaux `#53161D` (`--bleu`) est la matière mate et grainée
   des bentos de l'accueil et du total en haut d'une page (`.tuile-mate`, texte clair, « je veux garder comme ça ») ; ailleurs il
-  teinte à peine le verre transparent (`--verre`, et `--verre-plein` pour le bouton principal et le jour choisi, texte noir). Là où il
-  est plein (filtre choisi, case cochée, nombre à lire), le texte est blanc : une coche ou un nombre porte la classe `coche`. Refusés sur les autres pages : titres et textes bordeaux,
-  cartes beiges, ronds et bouton « + » bordeaux. Noir, Verre et la webapp gardent leur bleu.
+  teinte à peine le verre transparent (`--verre`), ou il est plein avec un texte blanc : tout bouton principal (« tu les passes en
+  burgundy, écriture blanche, partout »), jour ou filtre choisi, case cochée, nombre à lire. C'est `bg-primary` avec
+  `text-primary-foreground`, jamais un `bg-primary/10` pour un bouton. Refusés sur les autres pages : titres et textes bordeaux, cartes beiges, ronds et bouton « + » bordeaux. Noir, Verre et la webapp gardent leur bleu.
 - **La page Menu et les favoris** (Marc, 31 déc. 2026) : « Menu » est la ligne la plus basse du « + », dans les deux espaces. Côté
   agence, « Mail » et « Collab » n'y sont que sur leur propre page, et l'assistant n'y est plus. La page ne
   répète pas les onglets du bas ; ses favoris sont ceux de l'ordinateur, dans le même ordre (« Modifier » : `favoris-feuille.tsx`).

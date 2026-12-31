@@ -88,7 +88,7 @@ export function Diagnostique() {
             <div className="text-[15px] font-medium text-foreground">{overallLine}</div>
             <div className="mt-0.5 text-[13px] text-muted-foreground">{running ? "Vérification…" : snap ? fmtWhen(snap.ts) : ""}</div>
           </div>
-          <button type="button" onClick={run} disabled={running} className="h-10 shrink-0 rounded-full bg-primary/10 px-4 text-[15px] font-medium text-primary disabled:opacity-50">
+          <button type="button" onClick={run} disabled={running} className="h-10 shrink-0 rounded-full bg-primary px-4 text-[15px] font-medium text-primary-foreground disabled:opacity-50">
             Relancer
           </button>
         </div>
