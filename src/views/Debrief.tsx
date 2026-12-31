@@ -32,7 +32,9 @@ import { useCreators } from "@/lib/useCreators";
 import { cn, titleCase } from "@/lib/utils";
 import { DebriefCalculator, ShotStrip, useShotUrls, resolveShots, type CalcState } from "@/views/DebriefCalculator";
 import { aideImpression, printHtml } from "@/lib/printPdf";
-import { pdfFileTitle, pdfShell, pdfHeading, pdfMeta, pdfSection, pdfKpis, pdfTicks, pdfShots } from "@/lib/pdfDoc";
+import { bilanPdf, type BilanAPresenter } from "@/lib/bilanPdf";
+import { PHOTO_BRIEF } from "@/lib/briefCreateurPdf";
+import { photoDocument } from "@/lib/photoDocument";
 import { totalsOf as engTotals, parseNum as engParse, fmtCompact, fmtPct, allHaveReach, singlePlatform } from "@/lib/engagement";
 import { campaignCosts } from "@/lib/pricing";
 import { PageHeaderRow } from "@/components/ui/page-header";
@@ -106,13 +108,17 @@ type Debrief = {
   liveAt?: string;
 };
 
+/** Un montant vraiment saisi : « — » ne part jamais à la marque. */
+const connu = (x: string | undefined) => !!x?.trim() && x.trim() !== "—";
+
 /** Formate un debrief en texte lisible (partage / téléchargement). */
 function debriefToText(d: Debrief): string {
   const lines: string[] = [];
   lines.push(`${d.brand} × ${titleCase(d.creator)}`);
   if (d.period && d.period !== "—") lines.push(d.period);
   lines.push("");
-  lines.push(`Budget HT : ${d.budget}  →  CA généré : ${d.revenue}${d.roi && d.roi !== "—" ? `   (CA généré / budget : ${roasText(d.roi)})` : ""}`);
+  const argent = [connu(d.budget) ? `Budget HT : ${d.budget}` : "", connu(d.revenue) ? `CA généré : ${d.revenue}` : ""].filter(Boolean).join("  →  ");
+  if (argent) lines.push(`${argent}${d.roi && d.roi !== "—" ? `   (CA généré / budget : ${roasText(d.roi)})` : ""}`);
   if (d.summary && d.summary !== "—") {
     lines.push("");
     lines.push(d.summary);
@@ -191,7 +197,7 @@ function debriefHTML(d: Debrief, shotUrls: Record<string, string> = {}): string 
     (d.period && d.period !== "—" ? `<div style="opacity:.85;margin-top:2px">${escHtml(d.period)}</div>` : "") +
     `</div><div style="padding:24px 26px">` +
     `<table style="width:100%"><tr>` +
-    `<td style="font-size:15px;color:#333">Budget HT <b>${escHtml(d.budget)}</b> &nbsp;→&nbsp; CA généré <b style="color:#16a34a">${escHtml(d.revenue)}</b></td>` +
+    `<td style="font-size:15px;color:#333">${[connu(d.budget) ? `Budget HT <b>${escHtml(d.budget)}</b>` : "", connu(d.revenue) ? `CA généré <b style="color:#16a34a">${escHtml(d.revenue)}</b>` : ""].filter(Boolean).join(" &nbsp;→&nbsp; ")}</td>` +
     (d.roi && d.roi !== "—" ? `<td align="right"><span style="background:#dcfce7;color:#15803d;font-weight:800;border-radius:999px;padding:6px 14px;font-size:14px">CA généré : ${escHtml(roasText(d.roi))}</span></td>` : "") +
     `</tr></table>` +
     (d.deliverables && d.deliverables !== "—" ? `<div style="margin-top:10px;font-size:13px;color:#666">Livrables : ${escHtml(d.deliverables)}</div>` : "") +
@@ -206,37 +212,18 @@ function debriefHTML(d: Debrief, shotUrls: Record<string, string> = {}): string 
   );
 }
 
-/**
- * PDF du debrief — identité de document partagée (cf. `src/lib/pdfDoc.ts`).
- * SÉPARÉ de `debriefHTML` : celui-ci sert de corps d'EMAIL (Gmail/Resend) et doit
- * rester en tableaux + styles en ligne. Ne pas fusionner les deux.
- */
-function debriefPdfHTML(d: Debrief, shotUrls: Record<string, string> = {}): string {
-  const money =
-    `<div class="money"><span><span class="k">Budget HT</span><b>${escHtml(d.budget)}</b></span>` +
-    `<span class="arrow">→</span><span><span class="k">CA généré</span><b>${escHtml(d.revenue)}</b></span>` +
-    (d.roi && d.roi !== "—" ? `<span class="roi"><span class="k">CA généré / budget</span><b>${escHtml(roasText(d.roi))}</b></span>` : "") +
-    `</div>`;
-  const shots = (d.calc?.shots ?? []).map((s) => shotUrls[s.path]).filter(Boolean);
-  const body =
-    money +
-    pdfMeta([
-      ["Créateur", d.creator ? titleCase(d.creator) : ""],
-      ["Période", d.period],
-      ["Livrables", d.deliverables],
-    ]) +
-    (d.summary && d.summary !== "—" ? pdfSection("Synthèse", `<p class="lede">${escHtml(d.summary)}</p>`) : "") +
-    (d.kpis.length ? pdfSection("Indicateurs", pdfKpis(d.kpis.map((k) => ({ ...k, l: kpiLabel(k.l, d) })))) : "") +
-    (d.highlights.length ? pdfSection("Points forts", pdfTicks(d.highlights)) : "") +
-    (d.renewal?.trim() ? pdfSection("Et ensuite ?", `<p class="lede">${escHtml(d.renewal.trim())}</p>`) : "") +
-    (shots.length ? pdfSection("Captures des statistiques", pdfShots(shots)) : "");
-  return pdfShell({
-    title: pdfFileTitle("Debrief", [d.brand, d.creator ? titleCase(d.creator) : ""].filter(Boolean).join(" x ")),
-    eyebrow: "Bilan de campagne",
-    heading: pdfHeading(d.brand, d.creator ? titleCase(d.creator) : undefined),
-    sub: d.period && d.period !== "—" ? d.period : undefined,
-    body,
-  });
+/** Le bilan prêt pour son PDF (`src/lib/bilanPdf.ts`). SÉPARÉ de `debriefHTML`, le corps du mail : ne pas fusionner les deux. */
+function bilanAPresenter(d: Debrief): BilanAPresenter {
+  const stats = d.calc?.stats ?? [];
+  const tot = engTotals(d.calc?.mode === "global" ? stats.slice(0, 1) : stats);
+  return {
+    ...d,
+    creator: d.creator ? titleCase(d.creator) : "",
+    contenus: d.calc?.mode === "detail" ? stats : [],
+    vues: tot.views,
+    interactions: tot.interactions,
+    nombre: contentCount(d.calc),
+  };
 }
 
 type DebriefView = "cards" | "list" | "table";
@@ -757,7 +744,10 @@ export function Debrief() {
   // avec Contrats / Briefs). L'await sur les captures ne pose donc plus de problème
   // de « geste utilisateur perdu » comme avec window.open.
   async function printDebrief(d: Debrief) {
-    printHtml(debriefPdfHTML(d, await resolveShots(d.calc?.shots)));
+    const photo = creators.find((c) => c.name.toLowerCase() === d.creator.toLowerCase())?.photo_url;
+    const [image, urls] = await Promise.all([photoDocument(photo, ...PHOTO_BRIEF), resolveShots(d.calc?.shots)]);
+    const captures = (d.calc?.shots ?? []).map((s) => urls[s.path]).filter(Boolean);
+    printHtml(bilanPdf(bilanAPresenter(d), { photo: image, captures }));
     aideImpression();
   }
   async function sendDebriefEmail() {

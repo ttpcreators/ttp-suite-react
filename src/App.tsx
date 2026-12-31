@@ -79,6 +79,7 @@ import { KeptPage } from "@/components/mobile/kept-page";
 import { keptPages, subToRestore, touchRecent } from "@/lib/keptPages";
 import { creatorIdOf, onDeepLink, setCurrentPlace, takeDeepLink } from "@/lib/deepLink";
 import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
+import { useGlisseMenu } from "@/lib/glisseMenu";
 import { requestIntent, type OpenIntent } from "@/lib/openIntent";
 import { collabTabRedirect } from "@/lib/collabTabs";
 import { PAGE_MERGES, pageMerge } from "@/lib/pageMerges";
@@ -1246,11 +1247,21 @@ export default function App() {
   // Glisser depuis le bord gauche fait comme le bouton « ‹ » de la barre de titre : fiche
   // créateur → page d'origine, page ouverte depuis « Plus » → « Plus ». Un mail ouvert dans
   // Mails (ou dans la fiche) se referme d'abord : sa zone est plus profonde.
-  const edgeBack = phoneScreen ? null
+  const fermerMenu = () => {
+    setPhoneScreen(null);
+    if (!tabIds.includes(active)) phoneSelect(tabIds[0]);
+  };
+  const edgeBack = phoneScreen === "more" ? fermerMenu
+    : phoneScreen ? null
     : detailCreator ? () => setDetailCreator(null)
     : !tabIds.includes(active) ? () => setPhoneScreen("more")
     : null;
   useEdgeSwipeBack(scrollRef, edgeBack, iosPhone);
+  // Glisser vers la gauche depuis un onglet du bas ouvre le Menu, vers la droite le referme (Marc, 31/12/2026).
+  useGlisseMenu(scrollRef, !iosPhone || detailCreator ? null
+    : phoneScreen === "more" ? { droite: () => glisser("arriere", fermerMenu) }
+    : !phoneScreen && tabIds.includes(active) ? { gauche: () => glisser("avant", () => setPhoneScreen("more")) }
+    : null);
 
   // Pastille sur l'icône de l'app (écran d'accueil iPhone) : même chiffre que la cloche
   // (notifications ni lues ni archivées), remise au bon chiffre au retour au premier plan
@@ -1614,9 +1625,10 @@ export default function App() {
                       ) : (
                         <>
                           {/* App iPhone : sur un onglet du bas, la cloche puis le logo, qui ouvre le Menu
-                              (Marc, 30/12/2026). La recherche vit dans le Menu. */}
+                              (Marc, 30/12/2026), et la loupe (31/12), sauf dans Messages et Roster, qui ont déjà leur champ. */}
                           {ongletPrincipal ? (
                             <>
+                              {!["mails", "roster"].includes(active) && <IosBarIcon icon={TtpSearch} label="Rechercher" onClick={() => glisser("fondu", () => setPhoneScreen("search"))} />}
                               <Notifications items={notifs} onDismiss={dismissNotifs} onOpenPage={(p) => select(p as ViewId)} variant="bar" />
                               <BoutonLogo onClick={() => glisser("avant", () => setPhoneScreen("more"))} />
                             </>
@@ -1688,7 +1700,7 @@ export default function App() {
                         </PageFrame>
                       ) : iosPhone && phoneScreen === "search" ? (
                         <PageFrame title="Rechercher">
-                          <GlobalSearch inline autoFocus query={query} setQuery={setQuery} onOpenCreator={openDetail} onGoto={phoneGotoSearch} hidden={navHidden} />
+                          <GlobalSearch inline query={query} setQuery={setQuery} onOpenCreator={openDetail} onGoto={phoneGotoSearch} hidden={navHidden} suggestions={favorisTel.map((f) => f.id as ViewId)} />
                         </PageFrame>
                       ) : showPrimaryH1 ? (
                         <PageFrame title={title} hint={VIEW_HINTS[active]}>{mainInner}</PageFrame>

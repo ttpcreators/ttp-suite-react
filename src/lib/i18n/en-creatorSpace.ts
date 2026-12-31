@@ -1108,4 +1108,12 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "reçu le {date}": "received {date}",
   "À publier : {items}": "To post: {items}",
   "À rendre": "Due",
+  // Recherche de l'espace (31/12/2026)
+  "Aller à": "Go to",
+  "Pages": "Pages",
+  "Tâches": "Tasks",
+  "Cadeaux": "Gifts",
+  "Marque, tâche, document…": "Brand, task, document…",
+  "Rien pour « {q} ».": "Nothing for “{q}”.",
+  "Chercher « {q} » dans mes mails": "Search “{q}” in my emails",
 };

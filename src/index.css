@@ -1562,6 +1562,8 @@ html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
 /* Cartes, recherches et filtres : blancs sur blanc, un trait fin les dessine. Dans une liste, ce sont les lignes qui le portent. */
 .app-iphone.app-iphone:not(.dark) .shell-panel :is(.bg-surface, .bg-card):not(.bg-surface *, .bg-card *, .tuile-verre *, .ios-bar, .barre-titre *, .divide-y, .divide-y *, .lignes, .lignes *, .tuiles *, [data-piste], [role="dialog"], [role="dialog"] *) { box-shadow: inset 0 0 0 var(--trait-carte, 0.75px) var(--bord); }
 .app-iphone:not(.dark) .shell-panel :is(.tuiles.quatre, .tuiles:not(.quatre) > :is(div, button):not([aria-pressed="true"])) { box-shadow: inset 0 0 0 0.75px var(--bord); }
+/* Dans la fenêtre « Rechercher », les groupes de lignes gardent ce trait : la fenêtre est blanche elle aussi. */
+.app-iphone:not(.dark) .feuille-groupee .lignes.bg-surface { box-shadow: inset 0 0 0 0.75px var(--bord); }
 /* Un champ ou un bouton « Ajouter… » posé sur la page : le même trait fin que les cartes. */
 .app-iphone:not(.dark) .shell-panel :is(input:is([type="search"], [placeholder^="Rechercher"], [placeholder^="Search"]).bg-field:not(.border), :is(button, label, [role="button"]).border-dashed, .iphone\:bg-surface:not(.lignes, .bg-surface)):not(:focus, .bg-surface *, .bg-card *, .tuile-verre *, [role="dialog"] *) { box-shadow: inset 0 0 0 0.75px var(--bord); }
 /*

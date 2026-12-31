@@ -1,3 +1,4 @@
+import { useIntent } from "@/lib/openIntent";
 import { glisser } from "@/lib/glisser";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { fmtDay as fmtDayShared, fmtDayTime } from "@/lib/dates";
@@ -512,6 +513,10 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
   }, [openId, onThreadOpen]);
   const [query, setQuery] = useState(""); // recherche : ce qui est affiché, puis toute la boîte
   const q = query.trim().toLowerCase();
+  // Depuis la recherche de l'espace : le mot tapé, cherché dans toute la boîte.
+  useIntent("cs-mails:chercher", (mot) => {
+    if (mot) setQuery(mot);
+  });
   // La première page est dans `threads` ; la suite et les résultats de la recherche sont ici.
   const boite = useSuiteBoite(threads, forCreator, q);
   const { base, trouves, premierePageLue, changer: changerSuite, vider: viderSuite } = boite;

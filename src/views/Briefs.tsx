@@ -6,6 +6,7 @@ import { useSearch, matchQuery } from "@/lib/search";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { NewDot } from "@/components/ui/new-dot";
 import { cn, titleCase } from "@/lib/utils";
+import { TONE_PILL } from "@/lib/statusTone";
 import { CalendarClock, Pencil, X, Columns3, List as ListIcon, Trash2, FileDown, Paperclip, FileText, ChevronRight, Search } from "@/components/icons";
 import { FilterPanel, type FilterGroup } from "@/components/ui/filter-panel";
 import { Tabs } from "@/components/ui/animated-tabs";
@@ -13,10 +14,9 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
 import { dbTrash } from "@/lib/trash";
 import { printHtml } from "@/lib/printPdf";
-import { briefCreateurPdf, PHOTO_BRIEF } from "@/lib/briefCreateurPdf";
+import { briefCreateurPdf, briefMarquePdf, PHOTO_BRIEF } from "@/lib/briefCreateurPdf";
 import { photoDocument } from "@/lib/photoDocument";
 import { langOf, loadLang, translate } from "@/lib/i18n";
-import { pdfFileTitle, pdfShell, pdfHeading, pdfMeta, pdfSection } from "@/lib/pdfDoc";
 import { toast } from "@/components/ui/toast";
 import { toastTrashed } from "@/lib/trashUndo";
 import { AddButton, InlineForm, TextField, AutoGrowTextField, SelectField, Picker, Field } from "@/components/ui/form";
@@ -27,6 +27,7 @@ import { TexteRepliable } from "@/components/ui/texte-repliable";
 import { glisser } from "@/lib/glisser";
 import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
 import { useIosPhone } from "@/components/mobile/ios-sheet";
+import { estMiseEnPageIphone } from "@/lib/appNative";
 import { Groupe } from "@/components/ui/feuille-contexte";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { PLEINE, StatusSelect, type StatusOption } from "@/components/ui/status-select";
@@ -34,7 +35,7 @@ import { useCreators } from "@/lib/useCreators";
 import { BriefResumeLignes, BriefResumeView, ResumeClaudeButton, useBriefResumeClaude } from "@/components/brief-resume";
 import { hasResume, listToText, parseResume, RESUME_BLOCKS, textToList, type BriefResume, type ResumeKey } from "@/lib/briefResume";
 import { useLiveKey } from "@/lib/useLive";
-import { toISODate, frDate, fmtDayAny } from "@/lib/dates";
+import { toISODate, todayISO, fmtDayAny } from "@/lib/dates";
 import { HelpTip } from "@/components/ui/help-tip";
 import { getCache, setCache } from "@/lib/viewCache";
 import { openLater } from "@/lib/openLater";
@@ -80,42 +81,18 @@ const STATUS_OPTS: StatusOption[] = [
   { value: "terminé", label: "Terminé", dot: "bg-ok" },
 ];
 
-function escHtml(s: string): string {
-  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
+const ficheDe = async (creator: string) =>
+  ((await supabase.from("creators").select("lang,photo_url").eq("name", creator).maybeSingle()).data as { lang?: unknown; photo_url?: string | null } | null) ?? null;
 
-/** Brief + script en HTML « pro » → impression navigateur → « Enregistrer en PDF ».
- *  Document destiné à la MARQUE : même DA que la facture / le bilan de campagne. */
-/** PDF du brief — identité de document partagée (cf. `src/lib/pdfDoc.ts`). */
-function briefHTML(row: Row): string {
-  const script = (row.consignes || "").trim();
-  const body =
-    pdfMeta([
-      ["Créateur", row.creator ? titleCase(row.creator) : ""],
-      ["Livrables", row.deliverables],
-      ["Objectif", row.objectif],
-      ["Budget", row.budget],
-      ["Échéance", frDate(row.due)],
-    ]) +
-    pdfSection(
-      "Script",
-      script
-        ? `<div class="pre">${escHtml(script)}</div>`
-        : `<p class="muted">Aucun script renseigné.</p>`,
-    );
-  return pdfShell({
-    // Le <title> devient le nom de fichier proposé à l'enregistrement PDF.
-    title: pdfFileTitle("Brief", [row.brand, row.creator ? titleCase(row.creator) : ""].filter(Boolean).join(" x ")),
-    eyebrow: "Brief & script",
-    heading: pdfHeading(row.brand, row.creator ? titleCase(row.creator) : undefined),
-    body,
-  });
+/** Le brief remis à la marque : même document que celui du créateur, dit pour elle (`briefMarquePdf`). */
+async function pdfMarque(row: Row) {
+  const fiche = row.creator ? await ficheDe(row.creator) : null;
+  printHtml(briefMarquePdf(row, titleCase(row.creator ?? ""), { photo: await photoDocument(fiche?.photo_url, ...PHOTO_BRIEF) }));
 }
 
 /** Le brief tel que le créateur le reçoit, dans sa langue. */
 async function pdfCreateur(row: Row) {
-  const { data } = await supabase.from("creators").select("lang,photo_url").eq("name", row.creator).maybeSingle();
-  const fiche = data as { lang?: unknown; photo_url?: string | null } | null;
+  const fiche = await ficheDe(row.creator);
   const lang = langOf(fiche?.lang);
   const [photo] = await Promise.all([photoDocument(fiche?.photo_url, ...PHOTO_BRIEF), loadLang(lang)]);
   printHtml(briefCreateurPdf(row, titleCase(row.creator), (fr, vars) => translate(lang, fr, vars), lang, { photo }));
@@ -474,7 +451,7 @@ export function Briefs() {
   const menuItems = (row: Row) => [
                   { key: "edit", label: "Modifier", icon: Pencil, onClick: () => startEdit(row) },
                   { key: "pdfcrea", label: "PDF du créateur", icon: FileDown, onClick: () => void pdfCreateur(row) },
-                  { key: "pdf", label: "PDF de la marque", icon: FileDown, onClick: () => printHtml(briefHTML(row)) },
+                  { key: "pdf", label: "PDF de la marque", icon: FileDown, onClick: () => void pdfMarque(row) },
                   ...(row.pdf
                     ? [
                         { key: "pdfopen", label: "Ouvrir le PDF joint", icon: FileText, onClick: () => openPdf(row) },
@@ -753,8 +730,17 @@ export function Briefs() {
   // Téléphone : un brief s'ouvre sur sa page. Les gestes d'abord, puis une ligne par information.
   const ouvert = iosPhone ? (rows ?? []).find((r) => r.id === openId) : undefined;
   const pageBrief = (row: Row) => {
-    const lignes = ([["Contenus à produire", filled(row.deliverables)], ["Budget", filled(row.budget)], ["Objectif", filled(row.objectif)], ["Échéance", fmtDayAny(row.due)]] as const).filter(([, v]) => v);
-    const plus = menuItems(row).filter((m) => m.key !== "edit" && m.key !== "pdfcrea" && m.key !== "pdfopen");
+    // App iPhone : l'échéance et le contenu en tête, dans la carte bordeaux ; le reste ligne par ligne.
+    const tuile = estMiseEnPageIphone() && !!(fmtDayAny(row.due) || filled(row.deliverables));
+    const jours = tuile && colKey(row.status) !== "terminé" && toISODate(row.due) ? Math.round((Date.parse(toISODate(row.due)) - Date.parse(todayISO())) / 86_400_000) : null;
+    const quand = jours === null ? "" : jours === 0 ? "Aujourd'hui" : jours === 1 ? "Demain" : jours > 1 ? `Dans ${jours} j` : `${-jours} j de retard`;
+    const contenu = filled(row.deliverables);
+    const [gros, petit] = quand ? [quand, [fmtDayAny(row.due), contenu].filter(Boolean).join(" · ")] : [contenu || fmtDayAny(row.due), contenu ? fmtDayAny(row.due) : ""];
+    const lignes = ([
+      ...(tuile ? [] : [["Contenus à produire", contenu], ["Échéance", fmtDayAny(row.due)]] as const),
+      ["Budget", filled(row.budget)], ["Objectif", filled(row.objectif)], ["Script", filled(row.consignes)],
+    ] as const).filter(([, v]) => v);
+    const plus = menuItems(row).filter((m) => m.key !== "pdfcrea" && m.key !== "pdf" && (row.pdf ? m.key !== "pdfopen" : m.key !== "edit"));
     return (
       <div className="flex flex-col gap-3">
         <RetourFiche label="Briefs" onClick={() => setOpenId(null)} />
@@ -766,11 +752,18 @@ export function Briefs() {
           </div>
           <StatusSelect pastille value={colKey(row.status)} options={STATUS_OPTS} onChange={(v) => changeStatus(row.id, v)} />
         </div>
+        {tuile && (
+          <section className="tuile-verre tuile-mate rounded-[24px] p-5">
+            <p className="text-[13px] leading-snug text-muted-foreground">{quand ? "À rendre" : contenu ? "À produire" : "Échéance"}</p>
+            <p className={cn("mt-0.5 font-medium leading-[1.12] tracking-[-0.03em] text-foreground [overflow-wrap:anywhere]", gros.length > 26 ? "text-[20px]" : "text-[32px]")}>{gros}</p>
+            {petit && <p className="mt-1.5 text-[15px] leading-snug text-muted-foreground">{petit}</p>}
+          </section>
+        )}
         <ActionsFiche
           actions={[
             { mot: "Créateur", nom: "PDF du créateur", icone: FileDown, onClick: () => void pdfCreateur(row) },
-            ...(row.pdf ? [{ mot: "Brief reçu", nom: "Ouvrir le PDF joint", icone: FileText, onClick: () => openPdf(row) }] : []),
-            { mot: "Modifier", icone: Pencil, onClick: () => startEdit(row) },
+            { mot: "Marque", nom: "PDF de la marque", icone: FileDown, onClick: () => void pdfMarque(row) },
+            row.pdf ? { mot: "Brief reçu", nom: "Ouvrir le PDF joint", icone: FileText, onClick: () => openPdf(row) } : { mot: "Modifier", icone: Pencil, onClick: () => startEdit(row) },
           ]}
           plus={plus}
         />
@@ -815,10 +808,11 @@ export function Briefs() {
         const cnt = (k: string) => rows.filter((r) => colKey(r.status) === k).length;
         const attente = cnt("attente"), valider = cnt("valider"), cours = cnt("cours"), termine = cnt("terminé");
         return (
-          <div className="tuiles quatre mb-5 flex flex-wrap items-baseline gap-x-8 gap-y-2 rounded-[24px] bg-surface px-5 py-3.5 max-md:grid max-md:grid-cols-4 max-md:gap-2 max-md:px-4">
-            {([["À valider", valider], ["En cours", cours], ["En attente", attente], ["Terminés", termine]] as const).map(([l, n]) => (
-              <span key={l} className="flex items-baseline gap-2 max-md:flex-col max-md:gap-1">
-                <span className="text-[24px] font-extralight leading-none tabular-nums text-foreground">{n}</span>
+          <div className="tuiles quatre mb-5 flex flex-wrap items-baseline gap-x-8 gap-y-2 rounded-[24px] bg-surface px-5 py-3.5 md:items-center max-md:grid max-md:grid-cols-4 max-md:gap-2 max-md:px-4">
+            {/* Un sens par couleur, la même que la pastille de chaque ligne (Marc, 31/12/2026). À zéro, rien à signaler : gris. */}
+            {([["À valider", valider, "info"], ["En cours", cours, "progress"], ["En attente", attente, "wait"], ["Terminés", termine, "ok"]] as const).map(([l, n, ton]) => (
+              <span key={l} className="flex items-center gap-2 max-md:flex-col max-md:items-start max-md:gap-1.5">
+                <span className={cn("grid h-8 min-w-8 place-items-center rounded-full px-2.5 text-[16px] font-medium leading-none tabular-nums", n ? TONE_PILL[ton] : "bg-field text-muted-foreground")}>{n}</span>
                 <span className="text-[12px] text-muted-foreground">{l}</span>
               </span>
             ))}
