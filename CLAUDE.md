@@ -306,15 +306,15 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   sous les boutons ; celui d'une fenêtre, d'une carte d'actions ou d'une page dans une page, 44 px (`TitreFeuille`,
   `src/components/ui/titre-feuille.tsx`). Un long titre rétrécit tout seul grâce à `longueurTitre` (`page-header.tsx`) : le poser sur
   tout nouveau `page-title`.
-- **L'app iPhone claire est blanche, aux textes noirs** (Marc, 31 déc. 2026, sur planches d'essai) : fond blanc, cartes blanches
-  dessinées d'un trait fin (`--bord`), titres et sous-titres en noir, jamais en bordeaux. La couleur d'office y est le bordeaux
-  `#53161D` (`--bleu`), mais il ne remplit ni une carte, ni une tuile, ni un rond : il teinte seulement les bords du verre transparent
-  (`--verre`, `.tuile-verre` ; `--verre-plein` pour le bouton principal et le jour choisi, texte noir). Là où il est plein (filtre
-  choisi, case cochée, nombre à lire), le texte est blanc. Refusés : tuiles bordeaux, cartes beiges, titres bordeaux. Noir, Verre et
-  la webapp gardent leur bleu.
+- **L'app iPhone claire est blanche, aux textes noirs et aux bentos bordeaux** (Marc, 31 déc. 2026) : fond blanc, cartes blanches
+  dessinées d'un trait fin (`--bord`), titres et sous-titres en noir. Le bordeaux `#53161D` (`--bleu`) est la matière mate et grainée
+  des bentos de l'accueil et du total en haut d'une page (`.tuile-mate`, texte clair, « je veux garder comme ça ») ; ailleurs il
+  teinte à peine le verre transparent (`--verre`, et `--verre-plein` pour le bouton principal et le jour choisi, texte noir). Là où il
+  est plein (filtre choisi, case cochée, nombre à lire), le texte est blanc. Refusés sur les autres pages : titres et textes bordeaux,
+  cartes beiges, ronds et bouton « + » bordeaux. Noir, Verre et la webapp gardent leur bleu.
 - **Ce qui avance est en vert vif dans l'app iPhone** (Marc, 31 déc. 2026) : objectif du mois, étapes d'une collab, mails partis, part
   faite d'un anneau. Toujours `--progres` (et `--progres-vide`, `--progres-avant`), jamais `bg-primary`.
-- **Le dessin d'une tuile est en verre** (`DessinRelief`, images de `src/assets/relief`) : jamais un filtre SVG calculé en direct.
+- **Le dessin d'une tuile est en relief dans sa matière** (`DessinRelief`, images de `src/assets/relief`) : jamais un filtre SVG calculé en direct.
 - **Une page par sujet plutôt qu'un long formulaire** (Marc, 31 déc. 2026 : « beaucoup trop de texte ») : sur téléphone,
   une fiche montre une ligne par partie (`LigneReglage` dans `GROUPE_LIGNES`, `src/components/ui/ligne-reglage.tsx`), et
   chaque partie a sa page. Des chiffres à comparer : `GroupeChiffres` et `LigneChiffre`. Un réglage à choix : `LigneChoix`,

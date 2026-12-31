@@ -52,7 +52,7 @@ export function ResultatsCommerciaux() {
   }, [live, mois]);
 
   // Téléphone : la carte garde sa place pendant le chargement, le reste de la page ne saute pas.
-  if (!collabs) return telephone ? <div aria-hidden className="tuile-verre h-[214px] rounded-[24px]" /> : null;
+  if (!collabs) return telephone ? <div aria-hidden className="tuile-verre tuile-mate h-[214px] rounded-[24px]" /> : null;
   const r = resultatsMois(collabs, (app?.collabApporteur as Record<string, Apporteur> | undefined) ?? {}, mois);
   const moisLabel = new Intl.DateTimeFormat("fr-FR", { month: "long" }).format(new Date(`${mois}-15T12:00:00`));
 

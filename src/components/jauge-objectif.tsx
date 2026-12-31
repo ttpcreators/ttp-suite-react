@@ -36,9 +36,9 @@ export function JaugeObjectif({ signe, cible, haut = HAUT, attendu, className }:
   const pleins = traitsAllumes(signe, cible, TRAITS);
   const traits = Array.from({ length: TRAITS }, (_, i) => i);
   return (
-    <svg aria-hidden viewBox={`0 0 ${TRAITS * PAS - (PAS - LARGE)} ${haut}`} className={cn("block w-full", className)}>
+    <svg aria-hidden viewBox={`0 0 ${TRAITS * PAS - (PAS - LARGE)} ${haut}`} className={cn("jauge-traits block w-full", className)}>
       {traits.map((i) => (
-        <rect key={i} x={i * PAS} width={LARGE} height={haut} rx="2" className={attendu ? "fill-primary/25" : "fill-foreground/[0.09]"} />
+        <rect key={i} x={i * PAS} width={LARGE} height={haut} rx="2" className={cn("trait-vide", attendu ? "fill-primary/25" : "fill-foreground/[0.09]")} />
       ))}
       {traits.map((i) => (
         <rect key={i} x={i * PAS} width={LARGE} height={haut} rx="2" className="trait-jauge fill-[var(--progres)]" data-allume={allume && i < pleins} style={{ transitionDelay: `${i * 16}ms` }} />

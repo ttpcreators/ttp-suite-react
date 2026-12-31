@@ -40,7 +40,7 @@ export function CarteEtape({ titre, detail, late, bouton, boutonInactif, busy, o
 }) {
   const t = useT();
   return (
-    <section aria-label={t("Ta prochaine étape")} data-cote="long" className="tuile-verre rounded-[24px] p-5">
+    <section aria-label={t("Ta prochaine étape")} data-cote="long" className="tuile-verre tuile-mate rounded-[24px] p-5">
       <button type="button" onClick={onOpen ?? onAction} disabled={!onOpen && !onAction} className="block w-full py-0! text-left">
         <span role="heading" aria-level={2} className="block text-balance text-[18px] font-semibold leading-[1.2] tracking-[-0.015em] text-foreground [overflow-wrap:anywhere]">{titre}</span>
         {detail && <span className={cn("mt-1.5 line-clamp-2", PETIT, late ? "text-foreground" : "text-muted-foreground")}>{detail}</span>}
@@ -76,7 +76,7 @@ export function CarteCollab({ label, valeur, detail, late, etape, publication, b
 }) {
   const t = useT();
   return (
-    <section data-cote="long" className="tuile-verre rounded-[24px] p-4">
+    <section data-cote="long" className="tuile-verre tuile-mate rounded-[24px] p-4">
       {valeur && (
         <div className="px-1 pb-4">
           <p className={cn("text-muted-foreground", PETIT)}>{label}</p>
@@ -112,7 +112,7 @@ export function CarteArgent({ label, valeur, note, retard, ouvrir, onOpen }: {
   onOpen: () => void;
 }) {
   return (
-    <button type="button" data-haptic="nav" onClick={onOpen} data-cote="long" className="tuile-verre flex w-full items-end justify-between gap-3 rounded-[24px] p-4! pt-[18px]! text-left transition-opacity active:opacity-70">
+    <button type="button" data-haptic="nav" onClick={onOpen} data-cote="long" className="tuile-verre tuile-mate flex w-full items-end justify-between gap-3 rounded-[24px] p-4! pt-[18px]! text-left transition-opacity active:opacity-70">
       <span className="min-w-0">
         <span className={cn("block truncate text-muted-foreground", PETIT)}>{label}</span>
         <span className="montant mt-0.5 block truncate text-[36px] font-medium leading-[1.2] tracking-[-0.03em] tabular-nums text-foreground">{valeur}</span>
@@ -137,7 +137,7 @@ export function TuileAccueil({ cote, label, valeur, texte, note, ton, dessin, on
   onOpen: () => void;
 }) {
   return (
-    <button type="button" data-haptic="nav" onClick={onOpen} data-cote={cote} className="tuile-verre flex min-w-0 flex-col rounded-[24px] p-4! text-left transition-opacity active:opacity-70">
+    <button type="button" data-haptic="nav" onClick={onOpen} data-cote={cote} className="tuile-verre tuile-mate flex min-w-0 flex-col rounded-[24px] p-4! text-left transition-opacity active:opacity-70">
       <span className="flex h-9 w-full items-start justify-between gap-1">
         <span className={cn("block min-w-0 truncate text-muted-foreground", PETIT)}>{label}</span>
         {dessin}

@@ -273,9 +273,9 @@
   --progres: #1fe070;
   --sur-progres: #06290f;
 }
-/* Tout en blanc, textes noirs (Marc, 31 déc. 2026 : « je veux que ce soit blanc, le bordeaux arrive juste s'il y a du
-   transparent »). Le bordeaux #53161D ne remplit donc jamais une carte ni un bouton : il teinte le verre
-   (`.tuile-verre`, bouton principal, ronds). Couleur d'office de l'app iPhone claire ; Noir et Verre gardent la leur. */
+/* Blanc, textes noirs, bentos bordeaux (Marc, 31 déc. 2026). Le bordeaux #53161D remplit les bentos de l'accueil et les
+   totaux (`.tuile-mate`), jamais un titre, une carte de liste, un avatar ni le bouton « + ». Couleur d'office de l'app
+   iPhone claire ; Noir et Verre gardent la leur. */
 .app-iphone:not(.dark) {
   --bleu: #53161d;
   --foreground: #0a0a0b;
@@ -290,7 +290,7 @@
   --progres: #16c75c;
   --progres-avant: color-mix(in srgb, var(--accent) 24%, transparent);
   --progres-vide: rgb(18 10 13 / 0.09);
-  /* Le verre : blanc, à peine teinté sur ses bords (Marc a refusé les tuiles bordeaux, puis choisi ce blanc).
+  /* Le verre : blanc, à peine teinté sur ses bords.
      `--verre-plein` est le verre d'un bouton principal ou du jour choisi. */
   --verre: linear-gradient(118deg, color-mix(in srgb, var(--accent) 10%, transparent), color-mix(in srgb, var(--accent) 2%, transparent) 34%, color-mix(in srgb, var(--accent) 1.2%, transparent) 66%, color-mix(in srgb, var(--accent) 8.5%, transparent));
   --verre-bord: inset 0 0 0 1px rgb(255 255 255 / 0.75), inset 2px 2.5px 1.5px rgb(255 255 255 / 0.95), inset -2px -2.5px 2px rgb(255 255 255 / 0.8), inset 4px 5px 9px color-mix(in srgb, var(--accent) 10%, transparent), inset -4px -6px 11px color-mix(in srgb, var(--accent) 12%, transparent), 0 0 0 0.75px color-mix(in srgb, var(--accent) 20%, transparent), 0 16px 28px -18px color-mix(in srgb, var(--accent) 45%, transparent);
@@ -1492,8 +1492,8 @@ html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
 
 /*
  * L'app iPhone claire (Marc, 31/12/2026) : blanc partout, textes noirs. Une carte est blanche, un trait fin la dessine.
- * Ce qui compte (argent, objectif, prochaine étape) et ce qui se touche en premier est en verre transparent, et c'est
- * là, sur les bords du verre, que passe le bordeaux. Rien ne bouge derrière ces verres : pas de flou à calculer.
+ * Le bordeaux est la matière des bentos et des totaux (`.tuile-mate`, plus bas) ; ailleurs, il teinte à peine les bords
+ * du verre transparent. Rien ne bouge derrière ces verres : pas de flou à calculer.
  */
 .app-iphone:not(.dark) .tuile-verre { --muted-foreground: #4a4a4f; background: var(--verre); box-shadow: var(--verre-bord); }
 .app-iphone:not(.dark) .tuile-verre::before { content: none; }
@@ -1505,21 +1505,61 @@ html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
 /* Le bouton principal, un choix coché, le jour choisi : le même verre, plus teinté, au texte noir. Un simple point reste
    plein. Un fond blanc sous le verre : une barre d'actions flotte au-dessus du texte, qui se lirait au travers.
    Là où le bordeaux est plein (`.puce-on`, case cochée, nombre à lire), le texte est toujours blanc. */
-.app-iphone:not(.dark) .bg-primary:is(.text-primary-foreground, .text-white) { --primary-foreground: var(--foreground); background: var(--verre-plein), linear-gradient(#fff, #fff); color: var(--foreground); box-shadow: var(--verre-plein-bord); }
+.app-iphone:not(.dark) .bg-primary:is(.text-primary-foreground, .text-white):not(.tuile-mate *) { --primary-foreground: var(--foreground); background: var(--verre-plein), linear-gradient(#fff, #fff); color: var(--foreground); box-shadow: var(--verre-plein-bord); }
 .app-iphone:not(.dark) .puce:not(.puce-on) { box-shadow: inset 0 0 0 0.75px var(--bord); }
 /* Cartes, recherches et filtres : blancs sur blanc, un trait fin les dessine. Dans une liste, ce sont les lignes qui le portent. */
 .app-iphone.app-iphone:not(.dark) .shell-panel :is(.bg-surface, .bg-card):not(.bg-surface *, .bg-card *, .tuile-verre *, .ios-bar, .barre-titre *, .divide-y, .divide-y *, .lignes, .lignes *, .tuiles *, [data-piste], [role="dialog"], [role="dialog"] *) { box-shadow: inset 0 0 0 var(--trait-carte, 0.75px) var(--bord); }
 .app-iphone:not(.dark) .shell-panel :is(.tuiles.quatre, .tuiles:not(.quatre) > :is(div, button):not([aria-pressed="true"])) { box-shadow: inset 0 0 0 0.75px var(--bord); }
 /* Un champ ou un bouton « Ajouter… » posé sur la page : le même trait fin que les cartes. */
 .app-iphone:not(.dark) .shell-panel :is(input:is([type="search"], [placeholder^="Rechercher"], [placeholder^="Search"]).bg-field:not(.border), :is(button, label, [role="button"]).border-dashed, .iphone\:bg-surface:not(.lignes, .bg-surface)):not(:focus, .bg-surface *, .bg-card *, .tuile-verre *, [role="dialog"] *) { box-shadow: inset 0 0 0 0.75px var(--bord); }
-/* Le dessin d'une tuile, en verre lui aussi (DessinRelief). */
+/*
+ * Les bentos de l'accueil et le total en haut d'une page : une matière bordeaux, mate et grainée (Marc, 31/12/2026 :
+ * « je veux garder comme ça »). Le texte y est clair, l'avancée en vert, les dessins en relief. Rien d'autre n'est bordeaux.
+ */
+.app-iphone:not(.dark) {
+  --mat: linear-gradient(168deg, #6e2a31, #61222a 34%, #571a22 66%, #4d131b);
+  --encre-mat: #fffbf0;
+}
+.app-iphone[data-couleur]:not(.dark) {
+  --mat: linear-gradient(168deg, color-mix(in oklab, var(--accent) 86%, #fff), var(--accent) 48%, color-mix(in oklab, var(--accent) 86%, #000));
+  --encre-mat: var(--on-accent);
+}
+.app-iphone:not(.dark) .tuile-verre.tuile-mate {
+  --surface: var(--accent); /* un rond « blanc » de la tuile (l'étape en cours) prend sa matière */
+  --foreground: var(--encre-mat);
+  --muted-foreground: color-mix(in srgb, var(--encre-mat) 80%, transparent);
+  --primary: var(--encre-mat);
+  --primary-foreground: var(--accent);
+  --accent-texte: var(--encre-mat);
+  --filet: color-mix(in srgb, var(--encre-mat) 22%, transparent);
+  --field: color-mix(in srgb, var(--encre-mat) 14%, transparent);
+  --progres: #1fe070;
+  --progres-vide: rgb(0 0 0 / 0.3);
+  --st-ok: #7df0a8;
+  --st-wait: #ffc99a;
+  --st-late: #ffb9ac;
+  --vitre: rgb(255 240 232 / 0.12);
+  --vitre-bord: inset 0 0 0 1px rgb(255 240 232 / 0.2), inset 1px 1.5px 1px rgb(255 248 242 / 0.35);
+  background: url("./assets/relief/grain.webp") 0 0 / 64px, var(--mat);
+  box-shadow: inset 0 1px rgb(255 225 215 / 0.16), 0 10px 24px -14px rgb(60 10 18 / 0.55);
+  color: var(--foreground);
+}
+.app-iphone:not(.dark) .tuile-verre.tuile-mate .text-ok { color: var(--st-ok); }
+.app-iphone:not(.dark) .tuile-mate .help-tip.help-tip { border-color: transparent; background: rgb(255 240 232 / 0.16); color: var(--encre-mat); }
+.app-iphone:not(.dark) .tuile-mate button.bg-primary { background: rgb(255 240 232 / 0.12); color: var(--encre-mat); box-shadow: inset 0 0 0 1px rgb(255 240 232 / 0.28), inset 1px 1.5px 1px rgb(255 248 242 / 0.55), inset -1px -1.5px 1.5px rgb(255 235 226 / 0.25); }
+/* Le dessin d'une tuile, en relief dans la matière (DessinRelief). */
 .relief { display: none; }
-.app-iphone:not(.dark) .tuile-verre .relief { display: block; flex-shrink: 0; width: 84px; height: 84px; margin: 0 -8px -14px 0; background: center / contain no-repeat; }
-.app-iphone:not(.dark) .tuile-verre .relief-petit { width: 48px; height: 48px; margin: -9px -8px -16px 0; }
-.app-iphone:not(.dark) .tuile-verre .relief + svg { display: none; }
-.app-iphone:not(.dark) .tuile-verre .relief[data-relief="mail"] { background-image: url("./assets/relief/mail.webp"); }
-.app-iphone:not(.dark) .tuile-verre .relief[data-relief="calendrier"] { background-image: url("./assets/relief/calendrier.webp"); }
-.app-iphone[data-couleur]:not([data-couleur="bordeaux"], .dark) .tuile-verre .relief { filter: grayscale(1); } /* une autre couleur choisie : verre gris */
+.app-iphone:not(.dark) .tuile-mate .relief { display: block; flex-shrink: 0; width: 84px; height: 84px; margin: 0 -8px -14px 0; background: center / contain no-repeat; }
+.app-iphone:not(.dark) .tuile-mate .relief-petit { width: 48px; height: 48px; margin: -9px -8px -16px 0; }
+.app-iphone:not(.dark) .tuile-mate .relief + svg { display: none; }
+.app-iphone:not(.dark) .tuile-mate .relief[data-relief="mail"] { background-image: url("./assets/relief/mail.webp"); }
+.app-iphone:not(.dark) .tuile-mate .relief[data-relief="calendrier"] { background-image: url("./assets/relief/calendrier.webp"); }
+.app-iphone:not(.dark) .tuile-mate .jauge-traits { background: url("./assets/relief/jauge.webp") center / 100% 100% no-repeat; }
+.app-iphone:not(.dark) .tuile-mate .jauge-traits .trait-vide { opacity: 0; }
+/* Une autre couleur choisie : la matière la suit, les reliefs passent en gris. */
+.app-iphone[data-couleur]:not([data-couleur="bordeaux"], .dark) .tuile-mate .relief { opacity: 0.6; filter: grayscale(1); }
+.app-iphone[data-couleur]:not([data-couleur="bordeaux"], .dark) .tuile-mate .jauge-traits { background: none; }
+.app-iphone[data-couleur]:not([data-couleur="bordeaux"], .dark) .tuile-mate .jauge-traits .trait-vide { opacity: 1; }
 /* Les ronds du haut. */
 .app-iphone:not(.dark) .barre-groupe :is(button, a), .app-iphone:not(.dark) button.barre-groupe { background: rgb(255 255 255 / 0.9); box-shadow: var(--vitre-bord), 0 12px 24px -16px color-mix(in srgb, var(--accent) 40%, transparent); }
 

@@ -26,7 +26,7 @@ export type CarteTotalProps = {
 
 export function CarteTotal({ label, valeur, note, retard, aide, droite, blocs = [], className, children }: CarteTotalProps) {
   return (
-    <section data-cote="long" className={cn("tuile-verre rounded-[24px] p-4", className)}>
+    <section data-cote="long" className={cn("tuile-verre tuile-mate rounded-[24px] p-4", className)}>
       <div className="flex items-start justify-between gap-3 px-1">
         <div className="min-w-0">
           <div className="flex items-center gap-1 text-[15px] leading-snug text-muted-foreground">{label}{aide}</div>
