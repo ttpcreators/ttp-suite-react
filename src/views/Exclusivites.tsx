@@ -1,3 +1,4 @@
+import { Lettres } from "@/components/ui/lettres";
 import { teinteDuNom } from "@/lib/teintes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Mail, Pencil, Search, ShieldAlert } from "@/components/icons";
@@ -80,7 +81,7 @@ function CarteExclu({ e, today, onEdit, onDelete, onPdf }: { e: Exclusivite; tod
   return (
     <article className={cn("overflow-hidden rounded-[20px] border border-border bg-surface shadow-card", st === "terminee" && "opacity-70")}>
       <div className="flex items-start gap-3 p-4 sm:p-5">
-        <span aria-hidden className={cn("initiales-vives grid h-10 w-10 shrink-0 place-items-center rounded-[12px] text-[13px] font-medium", `t-${teinteDuNom(e.creator || "?")}`)}>{initiales(e.creator || "?")}</span>
+        <span aria-hidden className={cn("initiales-vives grid h-10 w-10 shrink-0 place-items-center rounded-[12px] text-[13px] font-medium", `t-${teinteDuNom(e.creator || "?")}`)}><Lettres>{initiales(e.creator || "?")}</Lettres></span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h4 className="min-w-0 truncate text-[16px] font-medium text-foreground">

@@ -8,6 +8,7 @@ import { GROUPE_LIGNES, LigneReglage, TitreGroupe } from "@/components/ui/ligne-
 import { toast } from "@/components/ui/toast";
 import { CREATOR_THEMES, mkCreatorTheme } from "@/lib/mediakitThemes";
 import { envNavigateur, partagerLien } from "@/lib/partage";
+import { Lettres } from "@/components/ui/lettres";
 import { teinteDuNom } from "@/lib/teintes";
 import { cn, initials, titleCase } from "@/lib/utils";
 import { lienInterne } from "@/lib/mediakitSlug";
@@ -68,7 +69,7 @@ function Couverture({ nom, metier, photo, theme }: { nom: string; metier: string
       {photo && !cassee ? (
         <img src={photo} alt="" onError={() => setCassee(true)} className="h-full w-[42%] shrink-0 object-cover" />
       ) : (
-        <div className={cn("initiales-vives grid w-[42%] shrink-0 place-items-center", `t-${teinteDuNom(nom)}`)} style={{ fontSize: 40 }}>{initials(nom)}</div>
+        <div className={cn("initiales-vives grid w-[42%] shrink-0 place-items-center", `t-${teinteDuNom(nom)}`)} style={{ fontSize: 40 }}><Lettres>{initials(nom)}</Lettres></div>
       )}
     </div>
   );

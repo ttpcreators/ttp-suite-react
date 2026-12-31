@@ -1,4 +1,5 @@
 import { GROUPE_LIGNES } from "@/components/ui/ligne-reglage";
+import { Lettres } from "@/components/ui/lettres";
 import { teinteDuNom } from "@/lib/teintes";
 import { useStickyState } from "@/lib/useStickyState";
 import { matchWords } from "@/lib/search";
@@ -126,7 +127,7 @@ function Pic({ src, name, size = 40, square }: { src?: string; name: string; siz
       className={cn("relative grid shrink-0 place-items-center overflow-hidden initiales-vives", `t-${teinteDuNom(name || "?")}`, square ? "rounded-xl" : "rounded-full")}
       style={{ width: size, height: size, fontSize: Math.max(11, Math.round(size * 0.3)) }}
     >
-      {initials(name || "?")}
+      <Lettres>{initials(name || "?")}</Lettres>
       {src && ok && <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setOk(false)} className="absolute inset-0 h-full w-full bg-panel object-cover" />}
     </div>
   );

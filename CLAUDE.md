@@ -319,6 +319,10 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   une fiche montre une ligne par partie (`LigneReglage` dans `GROUPE_LIGNES`, `src/components/ui/ligne-reglage.tsx`), et
   chaque partie a sa page. Des chiffres à comparer : `GroupeChiffres` et `LigneChiffre`. Un réglage à choix : `LigneChoix`,
   jamais trois boutons empilés. Ce qui est fini se range (pastille « Fait »), jamais un texte barré.
+- **Les initiales : une grande lettre fine sur un carré blanc bordé d'un trait** (Marc, 31 déc. 2026, choisi parmi quatre styles ; les
+  carrés gris-rose étaient fades), dans l'app iPhone. Toujours `<Lettres>` (`src/components/ui/lettres.tsx`) dans un élément
+  `initiales-vives` : la taille suit celle du carré. Même dessin pour le rond d'une icône dans la cloche (`.rond-trait`). La webapp
+  garde ses initiales en couleur. Un vrai logo ou une photo passe toujours avant.
 - **Des icônes au trait, sans carré de couleur** (Marc, 31 déc. 2026, sur les réglages de WhatsApp : « le côté couleur, ça
   fait IA ») : l'icône d'une ligne est un simple trait de la couleur du texte (`IconeLigne`, `IconeDocument`), dans des
   groupes arrondis séparés par un vide, sans titre quand la liste se comprend seule. La couleur reste aux statuts, aux

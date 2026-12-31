@@ -1,4 +1,5 @@
 import { estMiseEnPageIphone } from "@/lib/appNative";
+import { Lettres } from "@/components/ui/lettres";
 import { teinteDuNom } from "@/lib/teintes";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useStickyState } from "@/lib/useStickyState";
@@ -141,7 +142,7 @@ export function Activite() {
                   return (
                     <li key={r.id} className="flex items-start gap-3 px-4 py-3 sm:px-5">
                       <span aria-hidden className={cn("initiales-vives grid h-9 w-9 shrink-0 place-items-center rounded-[11px] text-[13px] font-semibold uppercase", `t-${teinteDuNom(name)}`)}>
-                        {name.charAt(0)}
+                        <Lettres>{name.charAt(0)}</Lettres>
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-[13px] text-foreground [overflow-wrap:anywhere]">

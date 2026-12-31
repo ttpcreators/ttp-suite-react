@@ -1,3 +1,4 @@
+import { Lettres } from "@/components/ui/lettres";
 import { teinteDuNom } from "@/lib/teintes";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SwipeRow } from "@/components/mobile/swipe-row";
@@ -142,7 +143,7 @@ function ScoutAvatar({ name, photos, size, className, tint = "bg-panel text-fore
   const src = list[failed];
   return (
     <div className={cn("relative grid shrink-0 place-items-center overflow-hidden", tint, "initiales-vives", `t-${teinteDuNom(name)}`, className)} style={{ width: size, height: size }}>
-      {initials(name)}
+      <Lettres>{initials(name)}</Lettres>
       {src && (
         <img src={src} alt="" loading="lazy" onError={() => setFailed((n) => n + 1)} className="absolute inset-0 h-full w-full bg-panel object-cover" />
       )}

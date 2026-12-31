@@ -1,3 +1,4 @@
+import { Lettres } from "@/components/ui/lettres";
 import { teinteDuNom } from "@/lib/teintes";
 import { useEffect, useState } from "react";
 import { SpiderScan } from "@/components/SpiderScan";
@@ -278,7 +279,7 @@ function StatsSheet({ u, s, roster, inScouting, adding, onClose, onAdd }: {
           {/* En-tête : photo, nom, @ */}
           <div className="flex items-start gap-4">
             <span className={`initiales-vives t-${teinteDuNom(s.name || u)} relative grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full text-[18px]`}>
-              {initials(s.name || u)}
+              <Lettres>{initials(s.name || u)}</Lettres>
               {s.picture && imgOk && <img src={s.picture} alt="" onError={() => setImgOk(false)} className="absolute inset-0 h-full w-full object-cover" />}
             </span>
             <div className="min-w-0 flex-1">

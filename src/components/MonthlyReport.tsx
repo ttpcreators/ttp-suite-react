@@ -1,3 +1,4 @@
+import { Lettres } from "@/components/ui/lettres";
 import { teinteDuNom } from "@/lib/teintes";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Check, ChevronLeft, ChevronRight, Download } from "@/components/icons";
@@ -42,7 +43,7 @@ function Partie({ titre, children }: { titre: string; children: ReactNode }) {
 function Marque({ nom, detail, premiere, children }: { nom: string; detail?: string; premiere: boolean; children: ReactNode }) {
   return (
     <li className="flex items-center gap-3">
-      <span aria-hidden className={`initiales-vives t-${teinteDuNom(nom)} grid h-10 w-10 shrink-0 place-items-center rounded-[13px] text-[13px]`}>{initials(nom)}</span>
+      <span aria-hidden className={`initiales-vives t-${teinteDuNom(nom)} grid h-10 w-10 shrink-0 place-items-center rounded-[13px] text-[13px]`}><Lettres>{initials(nom)}</Lettres></span>
       <div className={cn("flex min-h-[60px] min-w-0 flex-1 items-center justify-between gap-3 py-2.5", !premiere && "border-t border-border")}>
         <div className="min-w-0">
           <p className="truncate text-[16px] leading-snug text-foreground">{nom}</p>

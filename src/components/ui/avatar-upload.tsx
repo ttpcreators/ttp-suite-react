@@ -1,3 +1,4 @@
+import { Lettres } from "@/components/ui/lettres";
 import { teinteDuNom } from "@/lib/teintes";
 import { downscaleImage } from "@/components/ui/image-field";
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
@@ -136,7 +137,7 @@ export function AvatarUpload({
           className={`initiales-vives t-${teinteDuNom(name)} grid h-full w-full place-items-center ` + rounded}
           style={px}
         >
-          {initials(name)}
+          <Lettres>{initials(name)}</Lettres>
         </div>
       )}
       {interactive && (

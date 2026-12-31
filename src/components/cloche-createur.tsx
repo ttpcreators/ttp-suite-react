@@ -75,7 +75,7 @@ export function ClocheCreateur({ items, variant, onReglages }: { items: NotifCre
     const quand = moment(n.quand);
     return (
       <button key={n.id} type="button" data-haptic="nav" onClick={() => ouvrir(n)} className="flex w-full items-center gap-3 rounded-[20px] px-3 py-3 text-left transition-colors hover:bg-rowhover active:bg-rowhover">
-        <span aria-hidden className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full", neuve ? "bg-primary text-primary-foreground" : "bg-field text-muted-foreground")}>
+        <span aria-hidden className={cn("rond-trait grid h-10 w-10 shrink-0 place-items-center rounded-full", neuve ? "bg-primary text-primary-foreground" : "bg-field text-muted-foreground")}>
           <Icone className="h-[19px] w-[19px]" />
         </span>
         <span className="min-w-0 flex-1">

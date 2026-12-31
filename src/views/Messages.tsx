@@ -1,3 +1,4 @@
+import { Lettres } from "@/components/ui/lettres";
 import { teinteDuNom } from "@/lib/teintes";
 import { glisser } from "@/lib/glisser";
 import { telechargerFichier } from "@/lib/fichierNavigateur";
@@ -117,7 +118,7 @@ function Avatar({ t, size = 40 }: { t: Pick<Thread, "picture" | "name" | "userna
   const [ok, setOk] = useState(true);
   return (
     <div className={`initiales-vives t-${teinteDuNom(t.name || t.username || "?")} relative grid shrink-0 place-items-center overflow-hidden rounded-[32%] text-[12px]`} style={{ width: size, height: size }}>
-      {initials(t.name || t.username || "?")}
+      <Lettres>{initials(t.name || t.username || "?")}</Lettres>
       {t.picture && ok && (
         <img
           src={t.picture}

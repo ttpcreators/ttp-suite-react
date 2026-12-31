@@ -457,7 +457,7 @@ export function Collabs() {
           fallbackClassName={cn(
             "font-medium tracking-[-0.02em]",
             size === "lg" ? "text-[20px]" : "text-[12.5px]",
-            onAccent ? "bg-primary-foreground text-primary" : size === "lg" ? "bg-surface text-foreground ring-1 ring-inset ring-border" : "bg-field text-foreground",
+            onAccent ? "bg-primary-foreground text-primary" : size === "lg" ? "text-foreground ring-1 ring-inset ring-border iphone:ring-0" : "bg-field text-foreground",
           )}
         />
         {row.creator && (

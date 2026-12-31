@@ -1,4 +1,5 @@
 import { LogoMarque } from "@/components/ui/logo-marque";
+import { Lettres } from "@/components/ui/lettres";
 import { teinteDuNom } from "@/lib/teintes";
 import { viserObjet } from "@/lib/viser";
 import { SwipeRow, type SwipeAction } from "@/components/mobile/swipe-row";
@@ -3573,7 +3574,7 @@ export function CreatorSpace({
                     {creator?.photo_url ? (
                       <img src={creator.photo_url} alt="" className="h-8 w-8 rounded-full object-cover iphone:h-11 iphone:w-11" />
                     ) : (
-                      <span className={cn("initiales-vives grid h-8 w-8 place-items-center rounded-full text-[12px] iphone:h-11 iphone:w-11 iphone:text-[15px]", `t-${teinteDuNom(name)}`)}>{initials(name)}</span>
+                      <span className={cn("initiales-vives grid h-8 w-8 place-items-center rounded-full text-[12px] iphone:h-11 iphone:w-11 iphone:[--ini-trait:transparent]", `t-${teinteDuNom(name)}`)}><Lettres>{initials(name)}</Lettres></span>
                     )}
                   </button>
                 ) : null}

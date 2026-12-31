@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { apresDefilement } from "@/lib/defilement";
+import { Lettres } from "@/components/ui/lettres";
 import { teinteDuNom } from "@/lib/teintes";
 import { cn } from "@/lib/utils";
 import { avatarConnu, emailOf, isAgencyEmail, logoImmediat, resolveAvatar, type Avatar } from "@/lib/mailAvatar";
@@ -83,7 +84,7 @@ export function MailAvatar({
         vue ? (image.kind === "logo" ? "bg-white ring-1 ring-black/[0.06]" : "bg-muted") : cn(fallbackClassName, "initiales-vives uppercase", `t-${teinteDuNom(brand || label)}`),
       )}
     >
-      {!vue && (fallback !== undefined ? fallback : label.replace(/^[^\p{L}\p{N}]+/u, "").charAt(0) || "?")}
+      {!vue && <Lettres>{fallback !== undefined ? fallback : label.replace(/^[^\p{L}\p{N}]+/u, "").charAt(0) || "?"}</Lettres>}
       {/* Posée d'avance, vide : l'image qui arrive ne fait pas recalculer la liste entière sous le doigt. */}
       {utile && (
         <img

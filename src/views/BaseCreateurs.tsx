@@ -1,3 +1,4 @@
+import { Lettres } from "@/components/ui/lettres";
 import { teinteDuNom } from "@/lib/teintes";
 import { askConfirm } from "@/components/ui/action-menu";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -452,7 +453,7 @@ function Avatar({ src, name }: { src?: string; name: string }) {
   return src && !bad ? (
     <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} className="h-9 w-9 shrink-0 rounded-[32%] object-cover" />
   ) : (
-    <span className={cn("initiales-vives flex h-9 w-9 shrink-0 items-center justify-center rounded-[32%] text-[12px] font-semibold", `t-${teinteDuNom(name)}`)}>{name.slice(0, 1).toUpperCase()}</span>
+    <span className={cn("initiales-vives flex h-9 w-9 shrink-0 items-center justify-center rounded-[32%] text-[12px] font-semibold", `t-${teinteDuNom(name)}`)}><Lettres>{name.slice(0, 1).toUpperCase()}</Lettres></span>
   );
 }
 

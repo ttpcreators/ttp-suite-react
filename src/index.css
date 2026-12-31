@@ -1505,7 +1505,7 @@ html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
 /* Le bouton principal, un choix coché, le jour choisi : le même verre, plus teinté, au texte noir. Un simple point reste
    plein. Un fond blanc sous le verre : une barre d'actions flotte au-dessus du texte, qui se lirait au travers.
    Là où le bordeaux est plein (`.puce-on`, case cochée, nombre à lire), le texte est toujours blanc. */
-.app-iphone:not(.dark) .bg-primary:is(.text-primary-foreground, .text-white):not(.tuile-mate *) { --primary-foreground: var(--foreground); background: var(--verre-plein), linear-gradient(#fff, #fff); color: var(--foreground); box-shadow: var(--verre-plein-bord); }
+.app-iphone:not(.dark) .bg-primary:is(.text-primary-foreground, .text-white):not(.tuile-mate *, .rond-trait) { --primary-foreground: var(--foreground); background: var(--verre-plein), linear-gradient(#fff, #fff); color: var(--foreground); box-shadow: var(--verre-plein-bord); }
 .app-iphone:not(.dark) .puce:not(.puce-on) { box-shadow: inset 0 0 0 0.75px var(--bord); }
 /* Cartes, recherches et filtres : blancs sur blanc, un trait fin les dessine. Dans une liste, ce sont les lignes qui le portent. */
 .app-iphone.app-iphone:not(.dark) .shell-panel :is(.bg-surface, .bg-card):not(.bg-surface *, .bg-card *, .tuile-verre *, .ios-bar, .barre-titre *, .divide-y, .divide-y *, .lignes, .lignes *, .tuiles *, [data-piste], [role="dialog"], [role="dialog"] *) { box-shadow: inset 0 0 0 var(--trait-carte, 0.75px) var(--bord); }
@@ -1931,7 +1931,18 @@ textarea[rows="1"]::placeholder {
 .t-gris { --teinte: var(--vif-gris); }
 .initiales-vives.initiales-vives { background: color-mix(in srgb, var(--teinte) 20%, #fff); color: color-mix(in srgb, var(--teinte) 82%, #000); font-weight: 600; }
 .dark .initiales-vives.initiales-vives { background: color-mix(in srgb, var(--teinte) 42%, #1c1c1e); color: color-mix(in srgb, var(--teinte) 34%, #fff); }
-.app-iphone:not(.dark) .initiales-vives.initiales-vives { background: color-mix(in srgb, var(--accent) 9%, #fff); color: var(--foreground); }
+/* App iPhone : une grande lettre fine sur un carré bordé d'un trait, sans couleur (Marc, 31/12/2026 : « je pars sur le 2 »).
+   La lettre suit la taille du carré ; dans un tout petit, elle épaissit pour rester lisible. */
+.app-iphone .initiales-vives.initiales-vives { container-type: size; background: var(--ini-fond, #fff); color: var(--foreground); box-shadow: inset 0 0 0 0.75px var(--ini-trait, rgb(18 10 13 / 0.2)), var(--tw-ring-shadow, 0 0 #0000); }
+.app-iphone.dark { --ini-fond: rgb(255 255 255 / 0.07); --ini-trait: rgb(255 255 255 / 0.24); }
+.app-iphone.dark .initiales-vives.initiales-vives.absolute { background: #242427; } /* posé sur une autre image : jamais transparent */
+/* Le rond d'une icône dans la cloche : même dessin que les initiales, un trait sur le fond. L'état reste dans la couleur de l'icône. */
+.app-iphone .rond-trait.rond-trait.rond-trait { background: var(--ini-fond, #fff); box-shadow: inset 0 0 0 0.75px var(--ini-trait, rgb(18 10 13 / 0.2)), var(--tw-ring-shadow, 0 0 #0000); }
+.app-iphone.dark .rond-trait.rond-trait.rond-trait.absolute { background: #242427; }
+.app-iphone .rond-trait.bg-primary { color: var(--foreground); }
+.app-iphone .lettres { font-size: 43cqmin; font-weight: 300; line-height: 1; letter-spacing: -0.045em; }
+.app-iphone .lettres[data-seule] { font-size: 52cqmin; }
+@container (max-width: 30px) { .app-iphone .lettres { font-weight: 500; letter-spacing: -0.02em; } }
 .rdv-vif { background: color-mix(in srgb, var(--teinte) 15%, var(--surface)) !important; border-color: transparent !important; box-shadow: none !important; }
 .dark .rdv-vif { background: color-mix(in srgb, var(--teinte) 28%, var(--surface)) !important; }
 /* ── Passage d'une page à l'autre (src/lib/glisser.ts) : la nouvelle page et la copie de l'ancienne, l'une sur
