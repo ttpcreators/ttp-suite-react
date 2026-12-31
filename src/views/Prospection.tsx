@@ -1,3 +1,4 @@
+import { glisser } from "@/lib/glisser";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/fetchAllRows";
@@ -828,8 +829,10 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
               groups={stages.map((st) => ({ key: st, label: stageLabel(st), items: filtered.filter((r) => stageKey(r.stage) === st) }))}
               selectedId={sel?.id}
               onPick={(id) => {
-                setSelId(id);
-                setPhoneDetail(true);
+                glisser("avant", () => {
+                  setSelId(id);
+                  setPhoneDetail(true);
+                });
               }}
               row={(r, on) => ({
                 tile: <BrandTile brand={r.brand} email={contactOf(r)?.email} creator={r.creator} photoUrl={photoOf(r.creator)} onAccent={on} />,

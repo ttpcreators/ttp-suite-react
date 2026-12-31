@@ -1,3 +1,4 @@
+import { glisser } from "@/lib/glisser";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { useIntent } from "@/lib/openIntent";
@@ -578,7 +579,7 @@ export function Documents() {
                 const M = metaFor(t);
                 const n = typeCount[t];
                 return (
-                  <button key={t} type="button" onClick={() => setOpenType(t)} data-haptic="nav" className="flex min-h-[56px] w-full items-center gap-3.5 px-4 py-2 text-left">
+                  <button key={t} type="button" onClick={() => glisser("avant", () => setOpenType(t))} data-haptic="nav" className="flex min-h-[56px] w-full items-center gap-3.5 px-4 py-2 text-left">
                     <M.icon className="h-6 w-6 shrink-0 text-foreground" />
                     <span className="min-w-0 flex-1 truncate text-[15px] font-titre text-foreground">
                       {newCount[t] ? <NewDot label="Du nouveau d'un créateur" className="mr-1.5 align-middle" /> : null}
@@ -601,7 +602,7 @@ export function Documents() {
                 <button
                   key={t}
                   type="button"
-                  onClick={() => setOpenType(t)}
+                  onClick={() => glisser("avant", () => setOpenType(t))}
                   className="flex items-center gap-4 rounded-[24px] bg-surface p-4 text-left transition-colors hover:bg-rowhover"
                 >
                   <div className="shrink-0 pr-1"><FileCard formatFile={TYPE_FMT[t] ?? "doc"} /></div>

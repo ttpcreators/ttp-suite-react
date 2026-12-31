@@ -1,3 +1,4 @@
+import { glisser } from "@/lib/glisser";
 import { contexte, programmer } from "@/lib/programmer";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { estMiseEnPageIphone } from "@/lib/appNative";
@@ -239,8 +240,10 @@ export function Collabs() {
     setLayout(v);
   };
   const pick = (id: string) => {
-    setSelId(id);
-    setPhoneDetail(true);
+    glisser("avant", () => {
+      setSelId(id);
+      setPhoneDetail(true);
+    });
     try {
       localStorage.setItem("ttp:ui:collabs:ouverte", id);
     } catch {

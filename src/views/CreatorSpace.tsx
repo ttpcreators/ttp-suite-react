@@ -103,6 +103,7 @@ import { hasResume, parseResume, type BriefResume } from "@/lib/briefResume";
 import { briefPdfDoc, type BriefPdfLink } from "@/lib/briefPdf";
 import { briefCreateurPdf, PHOTO_BRIEF } from "@/lib/briefCreateurPdf";
 import { photoDocument } from "@/lib/photoDocument";
+import { glisser, oublierPages } from "@/lib/glisser";
 import { printHtml } from "@/lib/printPdf";
 import { brandInitial, briefKey, buildMissions, CREATOR_STAGES, creatorStage, missionAction, missionState, type Mission, type MissionCollab } from "@/lib/creatorMissions";
 import { BriefContenus, lignesConsignes, MissionCard, MissionStages } from "@/components/creator-missions";
@@ -619,6 +620,8 @@ export function CreatorSpace({
     setMissionId(null);
     lsSet("ttp:cs-tab", n);
   };
+  /** Toucher un lien vers une page : elle glisse ; un onglet du bas s'affiche d'un coup. */
+  const allerA = (next: Tab | string) => glisser(isMainTab(normalizeCsTab(next)) ? null : "avant", () => setTab(next));
   useNouvellesVues(!preview, tab); // il est là : son mail du soir ne redira pas ce qu'il a sous les yeux
   const [confirmDoneTodo, setConfirmDoneTodo] = useState<Todo | null>(null); // anti-missclick « fait »
   const [taskView, setTaskView] = useState<Todo | null>(null); // fiche tâche (texte complet)
@@ -1115,7 +1118,7 @@ export function CreatorSpace({
           }),
     [preview, t, activity.events, mailBadgeOn, mailUnseen, docs, money, events],
   );
-  const cloche = (variant: "bar" | "sidebar") => (preview ? null : <ClocheCreateur items={nouveautes} variant={variant} onReglages={() => setTab("profil")} />);
+  const cloche = (variant: "bar" | "sidebar") => (preview ? null : <ClocheCreateur items={nouveautes} variant={variant} onReglages={() => allerA("profil")} />);
 
   const firstName = titleCase(name).split(" ")[0];
   // Media kit public du créateur : adresse calculée EXACTEMENT comme le build du site
@@ -2930,14 +2933,14 @@ export function CreatorSpace({
     return brand ? t("Dernier versement : {amount} · {brand}", { amount, brand }) : t("Dernier versement : {amount}", { amount });
   };
   /** Ouvre la fiche d'une mission (et, au besoin, l'éditeur de script de son brief). */
-  const goMission = (m: Mission, writeScript = false) => {
+  const goMission = (m: Mission, writeScript = false) => glisser("avant", () => {
     setTab("missions");
     setMissionId(m.id);
     if (writeScript && m.brief) {
       setBriefScriptId(m.brief.id);
       setBriefScriptText(m.brief.consignes ?? "");
     }
-  };
+  });
   /** Un rendez-vous : le Planning, placé sur lui et sa fiche ouverte (src/lib/agendaFocus.ts). */
   const openRdv = (id: string | null) => {
     setPlanningFocus(id);
@@ -3103,7 +3106,7 @@ export function CreatorSpace({
     if (e.id === "infos") return { ...base, titre: t("Tes informations"), detail: e.etat === "fait" ? undefined : plural(e.manque?.length ?? 0, "Il manque {n} élément", "Il manque {n} éléments") };
     if (e.id === "instagram") return { ...base, titre: t("Ton Instagram"), detail: e.etat === "fait" ? undefined : e.etat === "attente" ? t("Ton agence s'en occupe") : t("Tes stats arrivent toutes seules") };
     if (e.id === "notifications") return { ...base, titre: t("Les notifications"), detail: e.etat === "fait" ? undefined : e.push === "bloquees" ? t("Bloquées : autorise-les dans les réglages de ton téléphone") : t("Messages et paiements") };
-    if (e.id === "mediakit") return { etape: e, titre: t("Ton media kit"), detail: e.etat === "fait" ? t("En ligne") : mkLive === null ? undefined : t("Ton agence le prépare"), ...(e.etat === "fait" ? { verbe: t("Voir"), onClick: () => setTab("mediakit") } : {}) };
+    if (e.id === "mediakit") return { etape: e, titre: t("Ton media kit"), detail: e.etat === "fait" ? t("En ligne") : mkLive === null ? undefined : t("Ton agence le prépare"), ...(e.etat === "fait" ? { verbe: t("Voir"), onClick: () => allerA("mediakit") } : {}) };
     return { etape: e, titre: t("Ta première collab"), detail: t("Elle s'affichera ici") };
   };
   const carteMails = mailsPourToi && <CarteMailsPourToi mails={mailsPourToi} natif={estMiseEnPageIphone()} />;
@@ -3112,7 +3115,7 @@ export function CreatorSpace({
     if (!carteHaut) return null;
     if (carteHaut.type === "tache") return carteAFaire(carteHaut.tache);
     if (carteHaut.type === "partage") {
-      return { quand: null, titre: t("Partage ton media kit"), detail: t("Ta page est en ligne : c'est elle que les marques regardent."), bouton: canShare ? t("Partager") : t("Copier le lien"), onAction: () => mkUrl && shareMediakit(mkUrl), onOpen: () => setTab("mediakit") };
+      return { quand: null, titre: t("Partage ton media kit"), detail: t("Ta page est en ligne : c'est elle que les marques regardent."), bouton: canShare ? t("Partager") : t("Copier le lien"), onAction: () => mkUrl && shareMediakit(mkUrl), onOpen: () => allerA("mediakit") };
     }
     const e = carteHaut.etape;
     const a = actionDepart(e);
@@ -3190,7 +3193,7 @@ export function CreatorSpace({
   const nomMois = (mois: string, month: "short" | "long") => new Intl.DateTimeFormat(locale, { month }).format(new Date(`${mois}-15T12:00:00`));
   /** Rien au planning (les rendez-vous à venir sont déjà dans « Ensuite ») : la carte dit où ils arriveront. */
   const blocRdvVide = prochainsRdv.length === 0 && (
-    <ListeAccueil titre={t("Tes prochains rendez-vous")} onToutVoir={() => setTab("planning")}>
+    <ListeAccueil titre={t("Tes prochains rendez-vous")} onToutVoir={() => allerA("planning")}>
       <p className="px-4 py-5 text-[14px] leading-snug text-muted-foreground md:px-5">{t("Rien de prévu ces 2 semaines.")}</p>
     </ListeAccueil>
   );
@@ -3440,7 +3443,7 @@ export function CreatorSpace({
                 <button
                   key={it.id}
                   type="button"
-                  onClick={() => setTab(it.id)}
+                  onClick={() => allerA(it.id)}
                   title={it.id === "mails" && mailBadge ? t("{label} · {n} à voir", { label: it.label, n: mailBadge }) : it.label}
                   className={cn(sbRailCls(tab === it.id), "relative")}
                 >
@@ -3550,7 +3553,7 @@ export function CreatorSpace({
                 {tab !== "profil" && !(estMiseEnPageIphone() && (openMission || !isMainTab(tab))) ? (
                   <button
                     type="button"
-                    onClick={() => setTab("profil")}
+                    onClick={() => allerA("profil")}
                     aria-label={t("Ouvrir le menu")}
                     className="grid h-11 w-11 place-items-center rounded-full transition-transform duration-200 ease-out active:scale-90"
                   >
@@ -3671,7 +3674,7 @@ export function CreatorSpace({
                   busy={igBusy ? "instagram" : ttBusy ? "tiktok" : ytBusy ? "youtube" : null}
                   preview={!!preview}
                   onConnect={(n) => void (n === "instagram" ? connectIg() : n === "tiktok" ? connectTt() : connectYt())}
-                  onOpenStats={() => setTab("evolution")}
+                  onOpenStats={() => allerA("evolution")}
                 />
               }
             />
@@ -3740,7 +3743,7 @@ export function CreatorSpace({
                           note={net.coming <= 0 || !attente ? undefined : attente.retards > 0 ? (attente.n > 1 ? t("{n} en retard", { n: attente.retards }) : t("en retard")) : attente.etat === "arrive" ? t("en route") : attente.date ? t("échéance {date}", { date: sansAnnee(attente.date) }) : undefined}
                           ton={attente && attente.retards > 0 ? "retard" : undefined}
                           dessin={<CochonTirelire className="-mr-2 w-9" />}
-                          onOpen={() => setTab("gains")}
+                          onOpen={() => allerA("gains")}
                         />
                         {(() => {
                           const e = rdvApp[0];
@@ -3765,7 +3768,7 @@ export function CreatorSpace({
                         note={net.late > 0 ? t("Dont {a} en retard", { a: formatEuro(net.late) }) : net.coming > 0 ? t("Déjà versé : {a}", { a: formatEuro(net.paid) }) : t("Rien en attente")}
                         retard={net.late > 0}
                         ouvrir={t("Ouvrir tes gains")}
-                        onOpen={() => setTab("gains")}
+                        onOpen={() => allerA("gains")}
                       />
                     )}
                     {carteMails}
@@ -3773,13 +3776,13 @@ export function CreatorSpace({
                       <ListeIphone
                         key={g.quand}
                         titre={g.titre}
-                        droite={i === 0 && aFaireApp.length > 6 && <button type="button" onClick={() => setTab("aujourdhui")} className="-my-2 py-2 text-[17px] text-primary">{t("Tout voir")}</button>}
+                        droite={i === 0 && aFaireApp.length > 6 && <button type="button" onClick={() => allerA("aujourdhui")} className="-my-2 py-2 text-[17px] text-primary">{t("Tout voir")}</button>}
                       >
                         {g.items.map((x) => <LigneJour key={x.id} titre={x.titre} detail={x.detail} quand={(g.quand === "ensuite" && x.date ? jourAVenir(x.date) : x.heure) || undefined} onOpen={x.onOpen} />)}
                       </ListeIphone>
                     ))}
                     {collabsEnCours.length > 0 && (
-                      <ListeIphone titre={t("Tes collabs")} droite={collabsEnCours.length > 3 && <button type="button" onClick={() => setTab("missions")} className="-my-2 py-2 text-[17px] text-primary">{t("Tout voir")}</button>}>
+                      <ListeIphone titre={t("Tes collabs")} droite={collabsEnCours.length > 3 && <button type="button" onClick={() => allerA("missions")} className="-my-2 py-2 text-[17px] text-primary">{t("Tout voir")}</button>}>
                         {collabsEnCours.slice(0, 3).map((m) => <LigneCollab key={m.id} marque={m.brand} initiales={brandInitials(m.brand)} phrase={etatCollab(m).phrase} onOpen={() => goMission(m)} />)}
                       </ListeIphone>
                     )}
@@ -3845,7 +3848,7 @@ export function CreatorSpace({
               </div>
               <div className="flex min-w-0 flex-col gap-7">
                 {!natif && collabsEnCours.length > 0 && (
-                  <ListeAccueil titre={t("Tes collabs")} onToutVoir={() => setTab("missions")}>
+                  <ListeAccueil titre={t("Tes collabs")} onToutVoir={() => allerA("missions")}>
                     {collabsEnCours.slice(0, 5).map((m) => {
                       const part = partVisible && m.collab ? partDeCollab(m.collab, [...invoices, ...(money?.invoices ?? [])], rate) : null;
                       const rendre = m.due && !contenuDejaEnvoye(docs, { brand: m.brand, collabId: m.collab?.id ?? null }, new Date()) ? m.due : "";
@@ -3866,16 +3869,16 @@ export function CreatorSpace({
                   </ListeAccueil>
                 )}
                 {/* App iPhone : le montant et sa date sont dans la tuile du haut. */}
-                {!natif && <ListeAccueil titre={t("Tes gains")} onToutVoir={() => setTab("gains")}>
+                {!natif && <ListeAccueil titre={t("Tes gains")} onToutVoir={() => allerA("gains")}>
                   <div className="px-4 pb-4 pt-4 iphone:hidden md:px-5">
                     <div className="text-[13px] text-muted-foreground">{t("Tu vas toucher")}</div>
                     <div className="mt-1 truncate text-[42px] font-extralight leading-[1.1] tracking-[-0.04em] tabular-nums text-foreground">{formatEuro(net.coming)}</div>
                   </div>
                   {(owed ?? []).filter((l) => l.status !== "verse").slice(0, 3).map((l) => {
                     const phrase = owedPhrase(l, (iso) => fmtDay(iso, locale));
-                    return <LigneAccueil key={l.key} titre={brandOnly(l.brand) || t("Versement")} detail={t(phrase.key, phrase.vars)} montant={formatEuro(l.amount)} onClick={() => setTab("gains")} />;
+                    return <LigneAccueil key={l.key} titre={brandOnly(l.brand) || t("Versement")} detail={t(phrase.key, phrase.vars)} montant={formatEuro(l.amount)} onClick={() => allerA("gains")} />;
                   })}
-                  {!natif && <LigneAccueil titre={t("Déjà versé")} detail={net.last ? lastPayoutText(net.last) : t("Pas encore de versement.")} montant={formatEuro(net.paid)} onClick={() => setTab("gains")} />}
+                  {!natif && <LigneAccueil titre={t("Déjà versé")} detail={net.last ? lastPayoutText(net.last) : t("Pas encore de versement.")} montant={formatEuro(net.paid)} onClick={() => allerA("gains")} />}
                 </ListeAccueil>}
                 {!natif && carteMails && <div className="hidden lg:block">{carteMails}</div>}
                 {aFaire[0] && blocDiscussions(false)}
@@ -4373,7 +4376,7 @@ export function CreatorSpace({
                 icon={SquareCheckBig}
                 title={t("Pas de collab en cours.")}
                 text={t("On te prévient dès qu'une marque dit oui.")}
-                action={{ label: t("Voir mon media kit"), onClick: () => setTab("mediakit") }}
+                action={{ label: t("Voir mon media kit"), onClick: () => allerA("mediakit") }}
               />
             ) : (
               <div className="flex flex-col gap-6">
@@ -5292,7 +5295,7 @@ export function CreatorSpace({
                     onUploaded={(url) => setCreator((c) => (c ? { ...c, photo_url: url } : c))}
                   />
                   {/* Un tap sur le nom ouvre « Mes informations » (coordonnées et chiffres). */}
-                  <button type="button" data-haptic="nav" onClick={() => setTab("infos")} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left">
+                  <button type="button" data-haptic="nav" onClick={() => allerA("infos")} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[20px] font-medium leading-tight tracking-[-0.01em] text-foreground">{titleCase(name)}</span>
                       <span className="mt-0.5 block truncate text-[14px] text-muted-foreground">{t("Mes informations")}</span>
@@ -5301,7 +5304,7 @@ export function CreatorSpace({
                   </button>
                 </div>
                 {/* Gains sous le profil : ce que la créatrice regarde le plus, sans section d'une seule ligne. */}
-                <MenuLine icon={TtpGains} label={t("Gains")} onClick={() => setTab("gains")} chevron />
+                <MenuLine icon={TtpGains} label={t("Gains")} onClick={() => allerA("gains")} chevron />
               </div>
 
               {/* Le reste de l'espace, rangé par usage. Les onglets de la barre du bas (Accueil, Collabs,
@@ -5324,7 +5327,7 @@ export function CreatorSpace({
                           <TtpStar className="h-5 w-5" fill={fav ? "currentColor" : "none"} />
                         </button>
                       ) : null;
-                      return <MenuLine key={it.id} icon={it.icon} label={it.label} onClick={() => setTab(it.id)} count={star ? undefined : "badge" in it ? it.badge : undefined} trailing={star} />;
+                      return <MenuLine key={it.id} icon={it.icon} label={it.label} onClick={() => allerA(it.id)} count={star ? undefined : "badge" in it ? it.badge : undefined} trailing={star} />;
                     })}
                     {g.id === "chiffres" && <MenuLine icon={BarChart3} label={t("Envoyer mes stats")} onClick={() => setStatsModalOpen(true)} />}
                   </div>
@@ -5925,12 +5928,12 @@ export function CreatorSpace({
               { id: "tache", label: t("Nouvelle tâche"), icon: TtpTodo, onClick: () => { setTab("todo"); setTdOpen(true); } },
               { id: "idee", label: t("Nouvelle idée"), icon: TtpIdea, onClick: () => { setTab("ideas"); setIdOpen(true); } },
               ...(preview ? [] : [{ id: "signer", label: t("Signer un document"), icon: FileSignature, onClick: choisirASigner }]),
-              { id: "gains", label: t("Mes gains"), icon: TtpGains, onClick: () => setTab("gains") },
-              { id: "mediakit", label: t("Mon media kit"), icon: TtpMediakit, onClick: () => setTab("mediakit") },
-              { id: "menu", label: t("Tout le menu"), icon: TtpMore, onClick: () => setTab("profil") },
+              { id: "gains", label: t("Mes gains"), icon: TtpGains, onClick: () => allerA("gains") },
+              { id: "mediakit", label: t("Mon media kit"), icon: TtpMediakit, onClick: () => allerA("mediakit") },
+              { id: "menu", label: t("Tout le menu"), icon: TtpMore, onClick: () => allerA("profil") },
             ],
           }}
-          onSelect={(id) => setTab(id as Tab)}
+          onSelect={(id) => { oublierPages(); setTab(id as Tab); }}
           onReselect={(id) => {
             // Toucher l'onglet ouvert : retour à la liste (fiche mission, rubrique de Profil), sinon en haut.
             if (missionId || tab !== id) setTab(id);

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
+import { glisser, pageDessous } from "./glisser";
 import { haptic } from "./haptics";
 import { commitBack, dragDirection, dragOffset, edgeBackBlocked, innermost, startsAtEdge, type PathBox } from "./edgeSwipe";
 
@@ -29,6 +30,8 @@ type Drag = {
   lastX: number;
   lastT: number;
   velocity: number;
+  /** Téléphone : la page entière suit le doigt et laisse voir celle d'en dessous (`glisser.ts`). */
+  dessous?: ReturnType<typeof pageDessous>;
 };
 let drag: Drag | null = null;
 let installed = false;
@@ -89,7 +92,8 @@ function onMove(e: TouchEvent) {
     d.mode = dragDirection(d, { x: p.clientX, y: p.clientY });
     if (d.mode === "vertical") { drag = null; return; }
     if (d.mode === "pending") return;
-    d.el.style.willChange = "transform";
+    d.dessous = pageDessous();
+    if (!d.dessous) d.el.style.willChange = "transform";
   }
   // Geste horizontal : la page suit le doigt, sans défilement vertical en même temps.
   if (e.cancelable) e.preventDefault();
@@ -98,7 +102,8 @@ function onMove(e: TouchEvent) {
   d.lastX = p.clientX;
   d.lastT = e.timeStamp;
   d.dx = dragOffset(p.clientX - d.x, d.el.clientWidth || window.innerWidth);
-  setOffset(d.el, d.dx, false);
+  if (d.dessous) d.dessous.suivre(d.dx);
+  else setOffset(d.el, d.dx, false);
 }
 
 function onEnd() {
@@ -108,6 +113,18 @@ function onEnd() {
   const el = d.el;
   const width = el.clientWidth || window.innerWidth;
   const back = d.zone.cb.current;
+  if (d.dessous) {
+    const { suivre, retirer } = d.dessous;
+    if (back && commitBack(d.dx, width, d.velocity)) {
+      haptic("nav");
+      retirer();
+      glisser("arriere", back, d.dx);
+    } else {
+      suivre(0, true);
+      window.setTimeout(retirer, 280);
+    }
+    return;
+  }
   if (!back || !commitBack(d.dx, width, d.velocity)) {
     if (reduceMotion()) { clearOffset(el); return; }
     setOffset(el, 0, true);
@@ -128,7 +145,8 @@ function onEnd() {
 function onCancel() {
   const d = drag;
   drag = null;
-  if (d && d.mode === "horizontal") clearOffset(d.el);
+  if (d?.dessous) d.dessous.retirer();
+  else if (d && d.mode === "horizontal") clearOffset(d.el);
 }
 
 function install() {

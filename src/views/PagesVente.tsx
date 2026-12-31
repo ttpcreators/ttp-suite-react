@@ -1,3 +1,4 @@
+import { glisser } from "@/lib/glisser";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { useEffect, useState } from "react";
 import { ChevronLeft } from "@/components/icons";
@@ -55,7 +56,7 @@ export function PagesVente() {
   }, [live]);
   const pages = lu && "pages" in lu ? lu.pages : [];
   const poser = (l: Proposition) => setLu((r) => (r && "pages" in r ? { ...r, pages: r.pages.some((x) => x.id === l.id) ? r.pages.map((x) => (x.id === l.id ? l : x)) : [l, ...r.pages] } : r));
-  const ouvrir = (id: string) => { setOnglet("pages"); setSel(id); setDetail(true); };
+  const ouvrir = (id: string) => glisser("avant", () => { setOnglet("pages"); setSel(id); setDetail(true); });
 
   // Un lien (« Ouvrir dans l'app » d'Alfred, notification) : cette page. Le bouton du Pipeline : la page de ce deal.
   useIntent("page-vente:open", (id) => {
@@ -176,7 +177,7 @@ function Dossiers({ creators, query, detail, setDetail, retour }: { creators: Cr
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
       <div className={cn("min-w-0", detail && "max-lg:hidden")}>
-        <MasterList groups={[{ key: "tous", label: "Créateurs", items: liste }]} selectedId={c.id} onPick={(id) => { setSel(id); setDetail(true); }}
+        <MasterList groups={[{ key: "tous", label: "Créateurs", items: liste }]} selectedId={c.id} onPick={(id) => glisser("avant", () => { setSel(id); setDetail(true); })}
           row={(x) => ({ tile: <CreatorAvatar name={x.name} photoUrl={x.photo_url} alt="" className="h-9 w-9 shrink-0 rounded-full text-[12px]" />, title: titleCase(x.name), sub: x.handle ?? "" })} />
       </div>
       <div className={cn("min-w-0", !detail && "max-lg:hidden")}>{retour}<Dossier key={c.id} c={c} /></div>

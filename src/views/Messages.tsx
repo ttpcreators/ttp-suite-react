@@ -1,3 +1,4 @@
+import { glisser } from "@/lib/glisser";
 import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { EMPTY } from "@/lib/dates";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -422,10 +423,12 @@ export function Messages() {
           contacts={contacts}
           onClose={() => setEmailsOpen(false)}
           onOpen={(id) => {
-            setEmailsOpen(false);
-            setFilter("toutes");
-            setQ("");
-            setSel(id);
+            glisser("avant", () => {
+              setEmailsOpen(false);
+              setFilter("toutes");
+              setQ("");
+              setSel(id);
+            });
           }}
         />
       )}
@@ -464,7 +467,7 @@ export function Messages() {
                       <SwipeRow actions={[t.hidden
                         ? { key: "voir", label: "Réafficher", icon: Inbox, tone: "gray", onClick: () => void masquer(t, false) }
                         : { key: "masquer", label: "Masquer", icon: EyeOff, tone: "gray", onClick: () => void masquer(t, true) }]}>
-                        <button type="button" onClick={() => setSel(t.id)} className="flex w-full items-start gap-3 px-4 py-3 text-left">
+                        <button type="button" onClick={() => glisser("avant", () => setSel(t.id))} className="flex w-full items-start gap-3 px-4 py-3 text-left">
                           <Avatar t={t} size={44} />
                           <span className="flex min-w-0 flex-1 flex-col">
                             <span className="flex items-baseline gap-2">
@@ -558,7 +561,7 @@ export function Messages() {
             {view.length ? view.map((t) => {
               const hit = hits?.get(t.id);
               return (
-                <button key={t.id} type="button" onClick={() => setSel(t.id)} aria-current={sel === t.id || undefined} className={cn("flex min-h-[64px] w-full items-center gap-3 border-b border-border px-4 py-3 text-left transition-colors hover:bg-rowhover max-md:min-h-[72px]", sel === t.id && "bg-muted hover:bg-muted")}>
+                <button key={t.id} type="button" onClick={() => glisser("avant", () => setSel(t.id))} aria-current={sel === t.id || undefined} className={cn("flex min-h-[64px] w-full items-center gap-3 border-b border-border px-4 py-3 text-left transition-colors hover:bg-rowhover max-md:min-h-[72px]", sel === t.id && "bg-muted hover:bg-muted")}>
                   <Avatar t={t} size={36} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">

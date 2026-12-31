@@ -5,6 +5,7 @@ import { oublierEnvoi } from "@/lib/envoiInterrompu";
 import { estAppNative, estMiseEnPageIphone } from "@/lib/appNative";
 import { ParlerAlfredHost, parlerAlfred } from "@/components/parler-alfred";
 import { lazyImport, preparerPage } from "@/lib/appUpdate";
+import { glisser, oublierPages } from "@/lib/glisser";
 import { PageActiveContext } from "@/lib/useLive";
 import { SIGNATURE_KEY, setCurrentSignature, validSig } from "@/lib/agencySignature";
 import { Loader } from "@/components/ui/loader";
@@ -672,18 +673,24 @@ export default function App() {
       if (typeof id === "string" && id.startsWith("creator:")) {
         const name = id.slice("creator:".length).trim();
         if (!name) return;
-        setPhoneScreen(null);
-        setDetailCreator(name);
-        setSpace("agency");
+        glisser("avant", () => {
+          setPhoneScreen(null);
+          setDetailCreator(name);
+          setSpace("agency");
+        });
         return;
       }
       if (id && isNavView(id)) {
         // Page devenue onglet d'une autre (Échéances, Exclusivités…) : page hôte, bon onglet.
         const merged = pageMerge(id);
-        navigateCurrentTab((merged?.view ?? id) as ViewId);
-        setSub(merged?.sub ?? null);
-        setDetailCreator(null);
-        setSpace("agency");
+        const page = (merged?.view ?? id) as ViewId;
+        // Un onglet du bas s'affiche d'un coup, les autres pages glissent.
+        glisser(PHONE_TABS.some((x) => x.id === page) ? null : "avant", () => {
+          navigateCurrentTab(page);
+          setSub(merged?.sub ?? null);
+          setDetailCreator(null);
+          setSpace("agency");
+        });
       }
     };
     window.addEventListener("ttp-navigate", onNav);
@@ -1078,8 +1085,10 @@ export default function App() {
   };
   // Stable : les pages gardées ouvertes sur iPhone (PhoneKeptView) ne se redessinent pas pour elle.
   const openDetail = useCallback((name: string) => {
-    setDetailCreator(name);
-    setPhoneScreen(null);
+    glisser("avant", () => {
+      setDetailCreator(name);
+      setPhoneScreen(null);
+    });
   }, []);
   // Navigation depuis la recherche globale : garde la requête pour que la vue
   // cible filtre dessus (contrairement à `select` qui remet à zéro).
@@ -1566,12 +1575,12 @@ export default function App() {
                         : detailCreator ? <IosBackButton label={title} onClick={() => setDetailCreator(null)} />
                         : !tabIds.includes(active) ? <IosBackButton label="Menu" onClick={() => setPhoneScreen("more")} />
                         : ongletPrincipal ? null
-                        : <IosBarIcon icon={TtpMore} label="Menu" dot={menuDot} onClick={() => setPhoneScreen("more")} />
+                        : <IosBarIcon icon={TtpMore} label="Menu" dot={menuDot} onClick={() => glisser("avant", () => setPhoneScreen("more"))} />
                     }
                     titreEnLigne={ongletPrincipal || phoneScreen === "more" || (pageSecondaire && !detailCreator) || (estMiseEnPageIphone() && phoneScreen === "search")}
                     right={
                       phoneScreen === "search" ? (
-                        <button type="button" onClick={() => { setPhoneScreen(null); setQuery(""); }} className="h-11 px-3 text-[17px] text-primary">Annuler</button>
+                        <button type="button" onClick={() => glisser("fondu", () => { setPhoneScreen(null); setQuery(""); })} className="h-11 px-3 text-[17px] text-primary">Annuler</button>
                       ) : (
                         <>
                           {/* App iPhone : sur un onglet du bas, la cloche puis le logo, qui ouvre le Menu
@@ -1579,11 +1588,11 @@ export default function App() {
                           {ongletPrincipal ? (
                             <>
                               <Notifications items={notifs} onDismiss={dismissNotifs} onOpenPage={(p) => select(p as ViewId)} variant="bar" />
-                              <BoutonLogo onClick={() => setPhoneScreen("more")} />
+                              <BoutonLogo onClick={() => glisser("avant", () => setPhoneScreen("more"))} />
                             </>
                           ) : pageSecondaire ? null : (
                             <>
-                              <IosBarIcon icon={TtpSearch} label="Rechercher" onClick={() => setPhoneScreen("search")} />
+                              <IosBarIcon icon={TtpSearch} label="Rechercher" onClick={() => glisser("fondu", () => setPhoneScreen("search"))} />
                               <Notifications items={notifs} onDismiss={dismissNotifs} onOpenPage={(p) => select(p as ViewId)} variant="bar" />
                             </>
                           )}
@@ -1634,14 +1643,14 @@ export default function App() {
                               avatar: <AgencyAvatar userId={uid!} readOnly className="h-[54px] w-[54px]" rounded="rounded-full" />,
                               name: <MyName userId={uid!} fallback="Marc & Gianni" />,
                               sub: isFounder ? "Direction · TTP" : "Équipe · TTP",
-                              onClick: () => select("parametres"),
+                              onClick: () => glisser("avant", () => select("parametres")),
                             }}
                             favorites={navFiltered.find((f) => f.id === FAVORIS_ID)?.items ?? []}
                             sections={[
                               ...navFiltered.filter((f) => f.id !== FAVORIS_ID).map((f) => ({ id: f.id, label: f.label, items: f.items })),
                               { id: "autres", label: "Autres", items: [{ id: "corbeille", label: "Corbeille", icon: Trash2 }] },
                             ]}
-                            onSelect={(id, subId) => phoneSelect(id as ViewId, subId)}
+                            onSelect={(id, subId) => glisser(tabIds.includes(id as ViewId) ? null : "avant", () => phoneSelect(id as ViewId, subId))}
                             dark={dark}
                             onToggleTheme={toggleTheme}
                             onExit={logout}
@@ -1760,10 +1769,10 @@ export default function App() {
                 ...(estMiseEnPageIphone() && canSee("agent") && inNav("agent") ? [{ id: "alfred", label: `Demander à ${assistant.nom}`, icon: Bot, onClick: () => parlerAlfred() }] : []),
               ],
             }}
-            onSelect={(id) => phoneSelect(id as ViewId)}
+            onSelect={(id) => { oublierPages(); phoneSelect(id as ViewId); }}
             onReselect={() => {
               // Comme iOS : retoucher l'onglet ouvert revient à sa racine, puis en haut.
-              if (detailCreator) setDetailCreator(null);
+              if (detailCreator) glisser("arriere", () => setDetailCreator(null));
               else scrollTop();
             }}
           />

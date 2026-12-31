@@ -1,3 +1,4 @@
+import { glisser } from "@/lib/glisser";
 import { estMiseEnPageIphone } from "@/lib/appNative";
 import { TtpPlanning } from "@/components/icons/ttp-icons";
 import { carreAction } from "@/components/ui/carre-action";
@@ -516,11 +517,11 @@ export function Contacts() {
   const [ficheTout, setFicheTout] = useState<string | null>(null); // téléphone : fiche dont tout l'historique est affiché
   // Fiche marque (components/fiche-marque.tsx) : remplace la liste ; une personne s'y ouvre en feuille.
   const [marque, setMarque] = useState<string | null>(null);
-  const ouvrirMarque = (nom: string) => {
+  const ouvrirMarque = (nom: string) => glisser("avant", () => {
     setSheetOpen(false);
     setLogOpen(false);
     setMarque(nom);
-  };
+  });
   useIntent("contacts:marque", (nom) => {
     if (nom?.trim()) ouvrirMarque(nom.trim());
   });

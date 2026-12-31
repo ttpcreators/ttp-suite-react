@@ -1,3 +1,4 @@
+import { glisser } from "@/lib/glisser";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ChevronLeft, ChevronRight, type LucideIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
@@ -207,7 +208,7 @@ export function IosNavBar({ scrollRef, title, left, right, className, actionSlot
 /** Bouton « ‹ Retour » de la barre de titre. */
 export function IosBackButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} data-haptic="nav" className="barre-groupe flex h-11 min-w-0 items-center gap-0.5 pr-2 text-[17px] text-primary iphone:w-11 iphone:justify-center iphone:pr-0 iphone:text-foreground">
+    <button type="button" onClick={() => glisser("arriere", onClick)} data-haptic="nav" className="barre-groupe flex h-11 min-w-0 items-center gap-0.5 pr-2 text-[17px] text-primary iphone:w-11 iphone:justify-center iphone:pr-0 iphone:text-foreground">
       <ChevronLeft className="h-7 w-7 shrink-0 iphone:-ml-0.5" strokeWidth={2.2} />
       <span className="truncate iphone:sr-only">{label}</span>
     </button>

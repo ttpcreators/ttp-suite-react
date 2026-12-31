@@ -1,3 +1,4 @@
+import { glisser } from "@/lib/glisser";
 import { TtpPlanning } from "@/components/icons/ttp-icons";
 import { absoluteDeepLink, buildDeepLink } from "@/lib/deepLink";
 import { lireRdv } from "@/lib/phraseRdv";
@@ -1347,7 +1348,9 @@ export function Mails() {
     });
   };
 
-  const openThread = (m: OpenRef) => {
+  /** La liste laisse la place au mail en glissant ; de mail en mail, il change sur place. */
+  const openThread = (m: OpenRef) => glisser(threadRef.current ? null : "avant", () => montrerFil(m));
+  const montrerFil = (m: OpenRef) => {
     const contact = (m.contact ?? selected?.email ?? "").toLowerCase();
     const t: OpenThread = { contact, name: m.name ?? selected?.person ?? "", subject: m.subject, threadId: m.threadId, box: m.box };
     // Téléphone : on retient où on était dans la liste, et le mail s'ouvre en haut.
@@ -2905,7 +2908,7 @@ export function Mails() {
   const threadReader = thread && tgt && (
     <section className={cn("flex min-h-0 min-w-0 flex-col", cardCls)} aria-label="Lecture du mail">
       {/* Téléphone : « ‹ Mails », précédent / suivant et « ⋯ » (toutes les actions du fil). */}
-      <RetourFiche label="Mails" onClick={closeThread} actions={filActions}>
+      <RetourFiche garde={false} label="Mails" onClick={closeThread} actions={filActions}>
       <div className="ios-bar sticky top-[calc(2.75rem+env(safe-area-inset-top))] z-20 flex h-12 shrink-0 items-center gap-0.5 px-1 md:hidden">
         <button type="button" onClick={closeThread} className="flex h-11 items-center gap-0.5 pr-2 text-[17px] text-primary">
           <ChevronLeft className="h-6 w-6" /> Mails

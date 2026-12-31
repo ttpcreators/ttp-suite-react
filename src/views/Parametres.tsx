@@ -1,3 +1,4 @@
+import { glisser } from "@/lib/glisser";
 import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { AlfredMark } from "@/components/ui/alfred-mark";
 import { reglerAssistant } from "@/components/parler-alfred";
@@ -1468,10 +1469,12 @@ export function Parametres() {
   const openEntry = (id: string, sectionTitle?: string | null) => {
     const t = settingsTarget(entries, id, sectionTitle);
     if (!t) return;
-    setTab(t.tab);
-    setOuverte(id);
-    setPendingAnchor(natif && !sectionTitle ? null : t.anchor);
-    setQuery("");
+    glisser(natif ? "avant" : null, () => {
+      setTab(t.tab);
+      setOuverte(id);
+      setPendingAnchor(natif && !sectionTitle ? null : t.anchor);
+      setQuery("");
+    });
   };
 
   // Cible venue d'ailleurs : sous-page de nav (select("parametres", "signature")) ou ancre #reglage-….
@@ -1485,9 +1488,6 @@ export function Parametres() {
     setPendingAnchor(t.anchor);
   }, [navSub, setTab, entries]);
   const entreeOuverte = natif && !query.trim() ? entries.find((e) => e.id === ouverte) : undefined;
-  useEffect(() => {
-    if (natif) haut.current?.closest(".overflow-y-auto")?.scrollTo({ top: 0 });
-  }, [natif, ouverte]);
   useEdgeSwipeBack(haut, entreeOuverte ? () => setOuverte(null) : null, natif);
 
   // Carte ou bloc visé (résultat de recherche, ancre) : défile jusqu'à lui une fois l'onglet rendu.

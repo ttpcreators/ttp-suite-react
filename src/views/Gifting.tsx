@@ -1,3 +1,4 @@
+import { glisser } from "@/lib/glisser";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useIntent } from "@/lib/openIntent";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
@@ -419,8 +420,10 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
                   groups={GIFT_STATUS.map((st) => ({ key: st.value, label: st.label, items: shown.filter((g) => (g.status ?? "recu") === st.value) }))}
                   selectedId={sel?.id}
                   onPick={(id) => {
-                    setSelId(id);
-                    setPhoneDetail(true);
+                    glisser("avant", () => {
+                      setSelId(id);
+                      setPhoneDetail(true);
+                    });
                   }}
                   row={(g, on) => ({
                     tile: <BrandTile brand={g.brand || g.product || "?"} email={g.contact_email} creator={g.creator} photoUrl={photoOf(g.creator)} onAccent={on} />,

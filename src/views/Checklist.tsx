@@ -1,3 +1,4 @@
+import { glisser } from "@/lib/glisser";
 import { EmptyState } from "@/components/ui/empty-state";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { useStickyState } from "@/lib/useStickyState";
@@ -331,7 +332,7 @@ export function Checklist() {
                   <div className="flex items-start justify-between gap-3 max-md:-my-2.5 max-md:items-center">
                     <button
                       type="button"
-                      onClick={() => setSelectedId(ck.id)}
+                      onClick={() => glisser("avant", () => setSelectedId(ck.id))}
                       className="min-w-0 flex-1 text-left"
                     >
                       <div className="truncate text-sm font-semibold text-foreground">
@@ -348,7 +349,7 @@ export function Checklist() {
                       {!ck.collab && <DeleteButton onClick={() => askRemove(ck)} />}
                     </div>
                   </div>
-                  <button type="button" onClick={() => setSelectedId(ck.id)} aria-label={`Ouvrir ${ck.name}`} className="-my-2 py-2">
+                  <button type="button" onClick={() => glisser("avant", () => setSelectedId(ck.id))} aria-label={`Ouvrir ${ck.name}`} className="-my-2 py-2">
                     <Progress value={pct} className="h-2 bg-field" indicatorClassName={barTone(pct)} />
                   </button>
                 </div>
@@ -365,7 +366,7 @@ export function Checklist() {
                   key={ck.id}
                   className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-b-0 hover:bg-rowhover"
                 >
-                  <button type="button" onClick={() => setSelectedId(ck.id)} className="min-w-0 flex-1 text-left">
+                  <button type="button" onClick={() => glisser("avant", () => setSelectedId(ck.id))} className="min-w-0 flex-1 text-left">
                     <div className="truncate text-[13px] font-semibold text-foreground">{ck.name}</div>
                     <div className="mt-0.5 text-[11px] text-faint tabular-nums">{subLine(ck, dc)}</div>
                   </button>
@@ -396,7 +397,7 @@ export function Checklist() {
                   return (
                     <tr key={ck.id} className="border-b border-border last:border-b-0 hover:bg-rowhover">
                       <td className="px-4 py-3">
-                        <button type="button" onClick={() => setSelectedId(ck.id)} className="text-left text-[13px] font-semibold text-foreground hover:text-primary">
+                        <button type="button" onClick={() => glisser("avant", () => setSelectedId(ck.id))} className="text-left text-[13px] font-semibold text-foreground hover:text-primary">
                           {ck.name}
                         </button>
                       </td>
@@ -433,7 +434,7 @@ export function Checklist() {
                 {finished.map((ck) => (
                   <div key={ck.id} className="flex items-center gap-3 border-b border-border px-4 py-2.5 last:border-b-0 hover:bg-rowhover">
                     <Check className="h-4 w-4 shrink-0 text-[var(--st-ok)]" />
-                    <button type="button" onClick={() => setSelectedId(ck.id)} className="min-w-0 flex-1 truncate text-left text-[13px] text-foreground">{ck.name}</button>
+                    <button type="button" onClick={() => glisser("avant", () => setSelectedId(ck.id))} className="min-w-0 flex-1 truncate text-left text-[13px] text-foreground">{ck.name}</button>
                     {ck.collab && <span className="shrink-0 text-[11px] text-faint">{stepDef(ck.collab.step).short}</span>}
                     {!ck.collab && <DeleteButton onClick={() => askRemove(ck)} />}
                   </div>

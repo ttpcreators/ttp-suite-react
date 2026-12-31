@@ -1,3 +1,4 @@
+import { glisser } from "@/lib/glisser";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { fmtDay as fmtDayShared, fmtDayTime } from "@/lib/dates";
 import { useStickyState } from "@/lib/useStickyState";
@@ -741,7 +742,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
       const el = scrollerOf(rootRef.current);
       listScroll.current = { el, top: el?.scrollTop ?? 0 };
     }
-    setOpenId(id);
+    glisser("avant", () => setOpenId(id));
   };
   // Une entrée d'historique par échange ouvert : « précédent » (geste, bouton) ferme l'échange.
   const pushed = useRef(false);
@@ -1504,7 +1505,7 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
   );
   const view = openId ? (
     <section ref={viewRef} className="flex min-h-0 min-w-0 flex-col">
-      <RetourFiche label={t("Mail")} onClick={() => setOpenId(null)} actions={filActions}>
+      <RetourFiche garde={false} label={t("Mail")} onClick={() => setOpenId(null)} actions={filActions}>
       <div className="flex h-12 shrink-0 items-center gap-0.5 px-1 lg:h-14 lg:border-b lg:border-border lg:px-3">
         <button type="button" onClick={() => setOpenId(null)} className="flex h-11 items-center gap-0.5 rounded-full pl-0.5 pr-2.5 text-[17px] text-primary transition-opacity hover:opacity-80 lg:hidden">
           <ChevronLeft className="h-6 w-6" /> {t("Mail")}

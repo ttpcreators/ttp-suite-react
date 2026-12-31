@@ -1698,6 +1698,17 @@ textarea[rows="1"]::placeholder {
     width: 100% !important;
   }
 }
+/* ── Passage d'une page à l'autre (src/lib/glisser.ts) : la nouvelle page et la copie de l'ancienne, l'une sur
+   l'autre dans le cadre de l'app, avec un voile léger entre les deux. */
+.ios-ui .shell-panel { position: relative; }
+.shell-panel > [data-glisse] { position: relative; z-index: 2; will-change: transform; }
+.shell-panel > [data-glisse], .shell-panel > [data-copie] { overflow-anchor: none; }
+.shell-panel > [data-copie] { position: absolute; inset: 0; will-change: transform; pointer-events: none; scrollbar-width: none; }
+.shell-panel > [data-copie] * { animation: none !important; transition: none !important; }
+.shell-panel > [data-voile] { position: absolute; inset: 0; z-index: 1; background: rgb(0 0 0 / 0.08); pointer-events: none; will-change: opacity; }
+/* Le flou de la barre du titre ne suit pas un mouvement : elle devient pleine le temps de passer. */
+.app-iphone:not([data-theme="verre"]) .shell-panel > :is([data-glisse], [data-copie]) .ios-bar.ios-bar { background: var(--background); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.shell-panel:has(> [data-copie][style*="z-index: 3"]) > [data-voile] { z-index: 2; }
 @keyframes ios-sheet-up {
   from {
     transform: translateY(100%);
