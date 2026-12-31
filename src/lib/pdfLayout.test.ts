@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { CONTRACT_CSS } from "./pdfDoc";
 import {
   PDF_CONTENT_HEIGHT,
+  POLICE_CHARTE,
+  POLICE_CHARTE_TITRE,
+  charteFixe,
+  estPleinePage,
+  shiftOp,
+  surFond,
   PDF_CONTENT_WIDTH,
   PDF_PAGE_CONTRAT,
   applyTextTransform,
@@ -201,4 +207,26 @@ describe("placeImage", () => {
     expect(placeImage({ l: 100, h: 50 }, { l: 10, h: 10 }, "cover", "50% 50%")).toEqual({ x: 0, y: -0.5, l: 1, h: 2 });
     expect(placeImage({ l: 100, h: 50 }, { l: 0, h: 0 }, "contain", "50% 50%")).toEqual({ x: 0, y: 0, l: 1, h: 1 }); // image pas chargée
   });
+});
+
+describe("la charte des briefs et des bilans", () => {
+  it("une page qui va jusqu'au bord se reconnaît à sa règle d'impression", () => {
+    expect(estPleinePage("<style>@page { size: A4; margin: 0; }</style>")).toBe(true);
+    expect(estPleinePage(`<style>${CONTRACT_CSS}</style>`)).toBe(false);
+  });
+  it("chaque graisse a son fichier, le même à l'écran et dans le PDF", () => {
+    expect([200, 300, 400, 600].map((g) => pdfFontKey(`"${POLICE_CHARTE}", sans-serif`, g, "normal"))).toEqual(["bricoFin", "bricoLeger", "bricoTexte", "bricoTexte"]);
+    expect(pdfFontKey(POLICE_CHARTE_TITRE, 400, "normal")).toBe("bricoTitre");
+    const css = charteFixe((c) => `https://exemple.fr/${c}`);
+    expect(css.match(/@font-face/g)).toHaveLength(4);
+    expect(css).toContain("bricolage-fin.ttf");
+  });
+  it("une couleur transparente devient celle que l'œil voit", () => {
+    expect(surFond({ rgb: [255, 255, 255], a: 0.5 }, [83, 22, 29])).toEqual([169, 139, 142]);
+    expect(surFond({ rgb: [10, 20, 30], a: 1 }, [0, 0, 0])).toEqual([10, 20, 30]);
+  });
+  it("une image calée en haut reste en haut, écrite 0, 0px ou 0%", () => {
+    for (const haut of ["0", "0px", "0%"]) expect(placeImage({ l: 100, h: 50 }, { l: 10, h: 10 }, "cover", `50% ${haut}`).y).toBe(-0);
+  });
+  it("un tracé remonte sur sa page", () => expect(shiftOp(word(300), 297)).toMatchObject({ top: 3, bottom: 7 }));
 });

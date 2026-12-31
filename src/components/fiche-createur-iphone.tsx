@@ -150,7 +150,7 @@ export function ChiffresIphone({ items }: { items: { label: string; valeur: stri
   const connus = items.filter((x) => x.valeur && x.valeur !== "—");
   if (!connus.length) return null;
   return (
-    <dl data-cote="long" className="tuile-verre grid grid-cols-2 rounded-[20px]">
+    <dl data-cote="long" className="tuile-verre tuile-mate grid grid-cols-2 rounded-[24px]">
       {connus.map((x, i) => (
         <div
           key={x.label}

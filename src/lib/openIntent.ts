@@ -15,10 +15,12 @@ import { useEffect, useRef } from "react";
 export type OpenIntent = "todo:new" | "todo:open" | "cs-todo:open" | "collab:new" | "collab:open" | "collab:recap" | "mail:open" | "collabs:tab" | "cs-missions:tab" | "dm:open" | "brief:new" | "brief:open" | "facture:open" | "contacts:chercher" | "contacts:marque" | "proposition:open" | "page-vente:open" | "page-vente:deal"
   // Le « + » de la barre du bas (téléphone) : ouvre le formulaire vide de la page.
   | "todo:qui" | "agents:valider" | "nouvelles:donner" | "mail:new" | "contact:new" | "event:new" | "roster:new"
+  // Recherche de l'espace créateur : le mot tapé, à chercher dans sa boîte mail.
+  | "cs-mails:chercher"
   // Un rendez-vous précis (widget de l'iPhone) : l'agenda se place sur son jour et ouvre sa fiche.
   | "event:open"
   // Notification touchée : la page montre cet objet (src/lib/viser.ts).
-  | "idea:voir" | "brief:voir" | "document:voir" | "gift:voir" | "prospect:voir" | "contact:voir" | "mail:createur";
+  | "idea:voir" | "brief:voir" | "document:voir" | "gift:voir" | "prospect:voir" | "contact:voir" | "mail:createur" | "envois:open";
 
 const EVENT = "ttp-intent";
 let pending: OpenIntent | null = null;

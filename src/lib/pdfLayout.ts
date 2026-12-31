@@ -15,6 +15,10 @@ export type PdfPage = { width: number; height: number; top: number; right: numbe
 export const PDF_PAGE: PdfPage = { width: 210, height: 297, top: 14, right: 14, bottom: 16, left: 14 };
 /** Celles des contrats (`CONTRACT_CSS` les relit ici) : 16 mm, 17 mm, 18 mm. */
 export const PDF_PAGE_CONTRAT: PdfPage = { width: 210, height: 297, top: 16, right: 17, bottom: 18, left: 17 };
+/** Celles d'un document à la charte de la page de vente (brief, bilan, rapport) : la page entière, sans marge. */
+export const PDF_PAGE_PLEINE: PdfPage = { width: 210, height: 297, top: 0, right: 0, bottom: 0, left: 0 };
+/** Un document dont chaque feuille (`.pg`) est composée à la main, bord à bord (`charteCss`). */
+export const estPleinePage = (html: string): boolean => /@page\s*\{\s*size:\s*A4;\s*margin:\s*0\s*;/.test(html);
 /** Largeur du contenu imprimé (210 − 2 × 14 mm). */
 export const pdfContentWidth = (p: PdfPage): number => p.width - p.left - p.right;
 /** Hauteur utile d'une page (297 − 14 − 16 mm). */
@@ -34,14 +38,27 @@ export const pxToMm = (px: number): number => px * MM_PER_PX;
 export const pxToPt = (px: number): number => px * 0.75;
 
 /** Les polices embarquées dans le PDF (fichiers TTF de `public/fonts/`) ; `livre` : celle des contrats. */
-export type PdfFontKey = "serif" | "serifItalic" | "sans" | "sansBold" | "livre";
+export type PdfFontKey = "serif" | "serifItalic" | "sans" | "sansBold" | "livre" | "bricoTexte" | "bricoTitre" | "bricoLeger" | "bricoFin";
 export const PDF_FONT_FILES: Record<PdfFontKey, string> = {
   serif: "fonts/instrument-serif-normal.ttf",
   serifItalic: "fonts/instrument-serif-italic.ttf",
   sans: "fonts/instrument-sans-regular.ttf",
   sansBold: "fonts/instrument-sans-semibold.ttf",
   livre: "fonts/livre.ttf",
+  // Tirées de la police variable du site par `scripts/police-pdf.mjs`.
+  bricoTexte: "fonts/bricolage-texte.ttf",
+  bricoTitre: "fonts/bricolage-titre.ttf",
+  bricoLeger: "fonts/bricolage-leger.ttf",
+  bricoFin: "fonts/bricolage-fin.ttf",
 };
+/** Nom CSS de la police de la charte, et celui de son dessin pour les grands titres (posé par `htmlPdf.ts`). */
+export const POLICE_CHARTE = "Bricolage Grotesque";
+export const POLICE_CHARTE_TITRE = "Bricolage Titre";
+/** Les mêmes graisses à l'écran et dans le fichier : la mise en page mesurée est exactement celle écrite. */
+export const charteFixe = (adresse: (chemin: string) => string): string =>
+  ([[POLICE_CHARTE, 200, "bricoFin"], [POLICE_CHARTE, 300, "bricoLeger"], [POLICE_CHARTE, 400, "bricoTexte"], [POLICE_CHARTE_TITRE, 400, "bricoTitre"]] as const)
+    .map(([nom, graisse, cle]) => `@font-face{font-family:"${nom}";src:url("${adresse(PDF_FONT_FILES[cle])}") format("truetype");font-weight:${graisse};font-display:block}`)
+    .join("");
 /** Nom CSS de la police des contrats (`@font-face` de `pdfDoc.ts`). */
 export const POLICE_LIVRE = "TTP Livre";
 
@@ -102,7 +119,7 @@ export function opSpan(op: PdfOp): Span {
   }
 }
 
-function shiftOp(op: PdfOp, dy: number): PdfOp {
+export function shiftOp(op: PdfOp, dy: number): PdfOp {
   switch (op.kind) {
     case "text":
       return { ...op, y: op.y - dy, top: op.top - dy, bottom: op.bottom - dy };
@@ -195,7 +212,7 @@ export function placeImage(boite: { l: number; h: number }, image: { l: number; 
   const kx = boite.l / image.l, ky = boite.h / image.h;
   const k = fit === "cover" ? Math.max(kx, ky) : fit === "scale-down" ? Math.min(1, kx, ky) : Math.min(kx, ky);
   const l = (image.l * k) / boite.l, h = (image.h * k) / boite.h;
-  const [px, py] = position.trim().split(/\s+/).map((v) => (/%$/.test(v) ? parseFloat(v) / 100 : 0.5));
+  const [px, py] = position.trim().split(/\s+/).map((v) => (/%$/.test(v) ? parseFloat(v) / 100 : /^0(px)?$/.test(v) ? 0 : 0.5));
   return { x: (1 - l) * (Number.isFinite(px) ? px : 0.5), y: (1 - h) * (Number.isFinite(py) ? py : 0.5), l, h };
 }
 
@@ -210,6 +227,11 @@ export function pdfFontKey(fontFamily: string, fontWeight: string | number, font
     .trim()
     .toLowerCase();
   if (first === POLICE_LIVRE.toLowerCase()) return "livre";
+  if (first === POLICE_CHARTE_TITRE.toLowerCase()) return "bricoTitre";
+  if (first === POLICE_CHARTE.toLowerCase()) {
+    const g = Number(fontWeight) || 400;
+    return g <= 250 ? "bricoFin" : g <= 350 ? "bricoLeger" : "bricoTexte";
+  }
   const serif = first.includes("serif") && !first.includes("sans") ? true : ["georgia", "times", "times new roman", "iowan old style"].includes(first);
   const italic = /italic|oblique/i.test(String(fontStyle ?? ""));
   if (serif) return italic ? "serifItalic" : "serif";
@@ -235,6 +257,10 @@ export function parseCssColor(s: string | null | undefined): { rgb: Rgb; a: numb
   }
   return null;
 }
+
+/** Une couleur en partie transparente, posée sur son fond : celle que l'œil voit (un PDF n'écrit que des couleurs pleines). */
+export const surFond = (c: { rgb: Rgb; a: number }, fond: Rgb): Rgb =>
+  c.a >= 1 ? c.rgb : (c.rgb.map((v, i) => Math.round(v * c.a + fond[i] * (1 - c.a))) as Rgb);
 
 /** `text-transform` appliqué à un mot (le navigateur l'affiche ainsi, le DOM garde l'original). */
 export function applyTextTransform(text: string, transform: string | null | undefined): string {

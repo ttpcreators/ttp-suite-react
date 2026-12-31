@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { briefCreateurPdf, contenusDe, momentsDe, pagesDeScript, type BriefAPresenter } from "./briefCreateurPdf";
+import { briefCreateurPdf, briefMarquePdf, contenusDe, momentsDe, pagesDeScript, type BriefAPresenter } from "./briefCreateurPdf";
 import { loadLang, translate } from "./i18n";
 
 // Marque et créatrice inventées.
@@ -86,5 +86,20 @@ describe("brief du créateur en PDF", () => {
     expect(h).toContain("What you create");
     expect(h).toContain("2 January");
     expect(h).not.toContain("<img onerror");
+  });
+});
+
+describe("briefMarquePdf", () => {
+  it("dit le budget et la date, jamais les conseils donnés au créateur ni ses étapes", () => {
+    const h = briefMarquePdf({ ...base, budget: "2 000 €", resume: { faire: ["Conseil interne"], eviter: ["Limite interne"], livrables: [], mentions: [] } }, "Nina Valois");
+    expect(h).toContain("2 000 €");
+    expect(h).toContain("Ce que Nina crée");
+    for (const x of ["Conseil interne", "Limite interne", "La suite", "Écris-nous dans l'app", "Ton script", "Ce que tu"]) expect(h).not.toContain(x);
+  });
+  it("presque rien de rempli : une couverture et le contenu, sans champ vide", () => {
+    const h = briefMarquePdf({ brand: "Maison Alba", deliverables: "1 vidéo UGC", due: "", objectif: "", consignes: "", budget: "—" }, "Nina Valois");
+    expect(h.split('<section class="pg').length - 1).toBe(2);
+    expect(h.slice(h.indexOf("<body"))).not.toContain("—");
+    expect(h).not.toContain("Aucun");
   });
 });

@@ -1027,7 +1027,7 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
       {/* Téléphone : le cap et le rythme dans une carte de verre, la stratégie en lignes à ouvrir. */}
       {telephone && hasRoadmap && rm.objectifs90 && (
-        <section data-cote="long" className="tuile-verre rounded-[24px] p-4">
+        <section data-cote="long" className="tuile-verre tuile-mate rounded-[24px] p-4">
           {/* Le nombre à publier est déjà sur chaque ligne de « Mes publications ». */}
           <p className="text-[13px] leading-[1.35] text-muted-foreground">{t("Objectifs 90 jours")}</p>
           <TexteRepliable className="mt-1 text-[17px] font-medium leading-snug text-foreground">{rm.objectifs90}</TexteRepliable>

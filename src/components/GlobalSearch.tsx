@@ -7,6 +7,8 @@ import { titleCase } from "@/lib/utils";
 import { ALL_ITEMS, type ViewId } from "@/lib/nav";
 import { PAGE_ALIASES, normSearch } from "@/lib/pageAliases";
 import { KIND_META } from "@/lib/searchKinds";
+import { ChampRecherche, ResultatsRecherche } from "@/components/ui/recherche";
+import { buildDeepLink, openDeepLink } from "@/lib/deepLink";
 
 // Pages navigables depuis la recherche (nav agence + Corbeille).
 const PAGES: { id: ViewId; label: string; icon: LucideIcon }[] = [
@@ -22,7 +24,7 @@ export function GlobalSearch({
   onGoto,
   hidden = [],
   inline = false,
-  autoFocus = false,
+  suggestions = [],
   variant = "bar",
   onActivate,
   className,
@@ -35,7 +37,8 @@ export function GlobalSearch({
   hidden?: ViewId[];
   /** Résultats affichés sous le champ, dans la page (écran de recherche plein écran sur téléphone). */
   inline?: boolean;
-  autoFocus?: boolean;
+  /** Écran du téléphone : les pages à proposer avant d'écrire (les favoris). */
+  suggestions?: ViewId[];
   /** « sidebar » : champ compact en tête du menu (⌘K pour y aller), résultats sur le côté. */
   variant?: "bar" | "sidebar";
   /** Sidebar : le champ devient un bouton qui ouvre la palette ⌘K (qui gère alors ⌘K). */
@@ -64,7 +67,7 @@ export function GlobalSearch({
   const { hits: rawHits, loading } = useGlobalSearch(query);
   // Résultats menant à une page masquée : retirés (jamais de page fondateur pour un membre).
   const hits = rawHits.filter((h) => { const v = KIND_META[h.kind].view; return !v || !hidden.includes(v); });
-  const show = (inline || open) && query.trim().length >= 2;
+  const show = open && query.trim().length >= 2;
 
   const q = norm(query.trim());
   const pageHits =
@@ -89,6 +92,37 @@ export function GlobalSearch({
     }
   };
 
+  // Téléphone : l'écran « Rechercher ». Une ligne ouvre l'objet lui-même, pas seulement sa page.
+  if (inline) {
+    const mot = query.trim();
+    const lignePage = (p: (typeof PAGES)[number]) => ({ cle: p.id, icon: p.icon, titre: p.label, onClick: () => gotoPage(p.id) });
+    const ouvrir = (h: SearchHit) => {
+      const vue = KIND_META[h.kind].view;
+      if (!h.id || !vue) return pick(h);
+      setQuery("");
+      openDeepLink(buildDeepLink({ open: "view", view: vue, item: h.id }));
+    };
+    const sortes = [["creator", "Créateurs"], ["collab", "Collabs"], ["contact", "Contacts"], ["prospect", "Négociations"], ["brief", "Briefs"], ["invoice", "Factures"], ["todo", "Tâches"]] as const;
+    const proposees = [...suggestions, "roster", "facturation", "contacts", "briefs", "planning"].filter((id, i, l) => l.indexOf(id) === i && !hidden.includes(id as ViewId)).flatMap((id) => PAGES.find((p) => p.id === id) ?? []);
+    return (
+      <div className={className}>
+        <ChampRecherche value={query} onChange={setQuery} placeholder="Page, créateur, marque, facture…" />
+        <ResultatsRecherche
+          groupes={mot.length < 2
+            ? [{ titre: "Aller à", lignes: proposees.slice(0, 7).map(lignePage) }]
+            : [
+                { titre: "Pages", lignes: pageHits.map(lignePage) },
+                ...sortes.map(([sorte, titre]) => ({
+                  titre,
+                  lignes: hits.filter((h) => h.kind === sorte).map((h, i) => ({ cle: `${h.id ?? h.value}-${i}`, icon: KIND_META[sorte].icon, titre: sorte === "creator" ? titleCase(h.label) : h.label, detail: sorte === "todo" && h.sub ? titleCase(h.sub) : h.sub, onClick: () => ouvrir(h) })),
+                })),
+              ]}
+          vide={loading ? "Recherche…" : `Rien pour « ${mot} ».`}
+        />
+      </div>
+    );
+  }
+
   // Menu (ordinateur) avec la palette : un faux champ qui l'ouvre, même allure.
   if (side && onActivate) {
     return (
@@ -106,14 +140,13 @@ export function GlobalSearch({
   }
 
   return (
-    <div className={cn("relative w-full", !inline && !side && "max-w-[220px] sm:max-w-md md:max-w-xl", className)}>
-      {/* Champ contrôlé — langage de l’Aperçu : champ clair bordé, halo discret au focus.
-          Écran plein (téléphone) : champ gris façon iOS. */}
+    <div className={cn("relative w-full", !side && "max-w-[220px] sm:max-w-md md:max-w-xl", className)}>
+      {/* Champ contrôlé — langage de l’Aperçu : champ clair bordé, halo discret au focus. */}
       <div className={cn(
         "flex items-center gap-2.5 text-foreground transition-shadow",
         side
           ? "h-9 rounded-[12px] bg-field pl-2.5 pr-2 focus-within:ring-2 focus-within:ring-ring/30"
-          : cn("h-10 rounded-full px-4", inline ? "bg-foreground/[0.06]" : "border border-border bg-surface focus-within:border-foreground/30 focus-within:ring-2 focus-within:ring-foreground/10"),
+          : "h-10 rounded-full border border-border bg-surface px-4 focus-within:border-foreground/30 focus-within:ring-2 focus-within:ring-foreground/10",
       )}>
         <TtpSearch className="h-4 w-4 shrink-0 text-muted-foreground" />
         <input
@@ -133,9 +166,8 @@ export function GlobalSearch({
               setOpen(false);
             }
           }}
-          autoFocus={autoFocus}
           enterKeyHint="search"
-          placeholder={side ? "Rechercher" : narrow && !inline ? "Rechercher…" : "Page, créateur, contact, facture…"}
+          placeholder={side ? "Rechercher" : narrow ? "Rechercher…" : "Page, créateur, contact, facture…"}
           aria-label="Rechercher une page, un créateur, un contact, une facture"
           className={cn("h-full min-w-0 flex-1 bg-transparent text-foreground outline-none", side ? "text-[14px] placeholder:text-muted-foreground" : "text-[13px] placeholder:text-faint")}
         />
@@ -157,10 +189,10 @@ export function GlobalSearch({
 
       {show && (
         <>
-          {!inline && <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />}
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div className={cn(
             "overflow-y-auto rounded-xl border border-border bg-surface p-1.5",
-            inline ? "mt-3" : side ? "absolute left-0 top-[calc(100%+8px)] z-50 max-h-[70vh] w-[440px] shadow-xl" : "absolute left-0 right-0 top-[calc(100%+8px)] z-50 max-h-[60vh] shadow-xl",
+            side ? "absolute left-0 top-[calc(100%+8px)] z-50 max-h-[70vh] w-[440px] shadow-xl" : "absolute left-0 right-0 top-[calc(100%+8px)] z-50 max-h-[60vh] shadow-xl",
           )}>
             {loading && hits.length === 0 && pageHits.length === 0 ? (
               <div className="px-3 py-4 text-xs text-muted-foreground">Recherche…</div>

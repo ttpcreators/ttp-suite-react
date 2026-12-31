@@ -87,6 +87,9 @@ function liveZones(target: Node): Zone[] {
   return savent.filter((z) => touchees.includes(z) || touchees.some((t) => t.ref.current!.contains(z.ref.current) && affichee(z.ref.current!)));
 }
 
+/** Une fiche, un mail ou une page ouverte par-dessus attend un « retour » à cet endroit. */
+export const pageOuverteIci = (cible: Node): boolean => liveZones(cible).length > 0;
+
 /** Le doigt se pose contre le bord : quelle zone va revenir ? Aucune : le geste ne fait rien. */
 function debut(target: Node | null, x: number, y: number, t: number): Drag | null {
   if (!target) return null;

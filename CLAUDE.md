@@ -313,13 +313,18 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   tout nouveau `page-title`.
 - **L'app iPhone claire est blanche, aux textes noirs et aux bentos bordeaux** (Marc, 31 déc. 2026) : fond blanc, cartes blanches
   dessinées d'un trait fin (`--bord`), titres et sous-titres en noir. Le bordeaux `#53161D` (`--bleu`) est la matière mate et grainée
-  des bentos de l'accueil et du total en haut d'une page (`.tuile-mate`, texte clair, « je veux garder comme ça ») ; ailleurs il
+  des bentos de l'accueil, du total en haut d'une page et des chiffres d'une fiche (`.tuile-mate`, texte clair, « je veux garder comme ça ») ; ailleurs il
   teinte à peine le verre transparent (`--verre`), ou il est plein avec un texte blanc : tout bouton principal (« tu les passes en
   burgundy, écriture blanche, partout »), jour ou filtre choisi, case cochée, nombre à lire. C'est `bg-primary` avec
   `text-primary-foreground`, jamais un `bg-primary/10` pour un bouton. Refusés sur les autres pages : titres et textes bordeaux, cartes beiges, ronds et bouton « + » bordeaux. Noir, Verre et la webapp gardent leur bleu.
 - **La page Menu et les favoris** (Marc, 31 déc. 2026) : « Menu » est la ligne la plus basse du « + », dans les deux espaces. Côté
   agence, « Mail » et « Collab » n'y sont que sur leur propre page, et l'assistant n'y est plus. La page ne
   répète pas les onglets du bas ; ses favoris sont ceux de l'ordinateur, dans le même ordre (« Modifier » : `favoris-feuille.tsx`).
+  Glisser vers la gauche depuis un onglet du bas l'ouvre, vers la droite la referme (`src/lib/glisseMenu.ts`) ; une ligne à glisser,
+  une rangée qui défile ou un champ garde son propre geste.
+- **La loupe** (Marc, 31 déc. 2026) : en haut des onglets du bas et du Menu, dans les deux espaces, sauf là où la page a déjà son champ
+  (Messages, Roster, Mail du créateur). Un résultat ouvre l'objet exact. Côté créateur, elle ne cherche que dans ce que son espace a
+  déjà lu (`src/lib/rechercheCreateur.ts`).
 - **Ce qui avance est en vert vif dans l'app iPhone** (Marc, 31 déc. 2026) : objectif du mois, étapes d'une collab, mails partis, part
   faite d'un anneau. Toujours `--progres` (et `--progres-vide`, `--progres-avant`), jamais `bg-primary`.
 - **Le dessin d'une tuile est en relief dans sa matière** (`DessinRelief`, images de `src/assets/relief`) : jamais un filtre SVG calculé en direct.
@@ -531,6 +536,10 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   Mails : outil `preparer_reponse_mail`, table `mail_reply_drafts`, composant
   `src/components/mail-claude.tsx`. Briefs : outil `resumer_brief`, colonne `briefs.resume`,
   composant `src/components/brief-resume.tsx`.
+- **Envois** (Marc, 31 déc. 2026) : un brief, un bilan, une facture ou un contrat part avec un lien vers `/recu/`. La
+  marque choisit « Ouvrir et confirmer » ou « Ouvrir sans confirmer » : jamais de compteur d'ouverture caché. Tout envoi de
+  document passe par `preparerEnvoi` (`src/lib/envoisDb.ts`), qui rend null si le lien n'est pas possible : le mail part
+  sans. Voir [`docs/envois.md`](docs/envois.md).
 - **Circuit des contrats** (Marc, 30 déc. 2026) : « À signer », « À envoyer », « Envoyé »,
   « Signé », avec le bouton de l'étape sur chaque ligne. Règles dans `src/lib/contratCircuit.ts`,
   fenêtres dans `src/components/contracts/contract-circuit.tsx` (liste et générateurs).
@@ -593,7 +602,10 @@ Tous les PDF de l'app partagent UNE identité, celle des media kits du site (dir
 - Le brief remis au créateur (`src/lib/briefCreateurPdf.ts`) suit la même charte que le rapport (`charteCss`), et
   ce sont les images qui parlent (Marc, 31 déc. 2026 : des puces et des blocs vides font « 5 ans ») : sa photo, chaque
   contenu dessiné à sa vraie forme avec ses mentions, oui face à non, le script moment par moment (ce qui se dit en
-  bordeaux), la suite. Jamais de budget. Celui de la marque reste dans `src/views/Briefs.tsx`.
+  bordeaux), la suite. Jamais de budget. Celui de la marque (`briefMarquePdf`, même fichier) a le
+  même dessin, avec le budget et sans les consignes internes.
+- Le bilan de campagne (`src/lib/bilanPdf.ts`) suit aussi cette charte : un seul chiffre géant, le budget et les ventes en deux blocs
+  à l'échelle, un bloc par contenu. Une valeur absente ne s'affiche jamais.
 - Impression via `printHtml` (`src/lib/printPdf.ts`), qui attend polices et images. Dans l'app
   iPhone, le même document devient un vrai PDF (`ios/App/App/TTPPdf.swift`). À l'écran, un document
   s'affiche avec `FeuilleA4` (`src/components/ui/feuille-a4.tsx`), jamais dans un iframe nu.

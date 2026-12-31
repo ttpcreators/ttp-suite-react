@@ -70,6 +70,11 @@ verify_jwt = false
 [functions.proposition]
 verify_jwt = false
 
+# envoi : la page /recu/ d'un document envoyé (la marque confirme, ou pas) → verify_jwt=false ;
+# lien au hasard de 96 bits avec une date de fin, confirmations plafonnées par lien.
+[functions.envoi]
+verify_jwt = false
+
 # lien : ouvre un lien court envoyé par l'agence (pages /document/ et /relier/) → verify_jwt=false ;
 # CORS app, code au hasard de 48 bits, date de fin obligatoire, rien gardé du visiteur.
 [functions.lien]

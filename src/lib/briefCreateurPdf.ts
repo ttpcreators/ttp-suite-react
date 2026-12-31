@@ -6,9 +6,13 @@
  * qui parlent (Marc, 31 déc. : la première version, sans image, était « digne d'un enfant de 5 ans »).
  * Une idée par page : lui et la marque ; ce qu'il publie, dessiné à sa vraie forme avec ce qu'il doit y
  * mentionner ; oui face à non ; le script comme un film, moment par moment ; la suite. Une page sans rien
- * à dire n'existe pas. Le PDF de la marque reste celui de `src/views/Briefs.tsx`.
+ * à dire n'existe pas.
  *
- * Fonction pure : tout texte échappé, rien d'inventé. Jamais de budget ici : il ne regarde que l'agence.
+ * Le PDF remis à la MARQUE est le même document, dit autrement (`briefMarquePdf`, Marc, 31 déc. : « plus beau
+ * quand je dois faire passer un brief ») : ce qu'elle a commandé, le budget et le script, sans les conseils
+ * donnés au créateur ni ses étapes dans l'app.
+ *
+ * Fonction pure : tout texte échappé, rien d'inventé. Jamais de budget dans celui du créateur.
  */
 import { appAssetUrl, docHead, esc, pdfFileTitle } from "./pdfDoc";
 import { charteCss, corps, fort, tons } from "./rapportPdf";
@@ -171,10 +175,13 @@ export function pagesDeScript(texte: string, place = 26, parLigne = 62): string[
   return pages;
 }
 
-export function briefCreateurPdf(b: BriefAPresenter, nom: string, t: T, lang: "fr" | "en", o: { photo?: string | null } = {}): string {
+export function briefCreateurPdf(b: BriefAPresenter, nom: string, t: T, lang: "fr" | "en", o: { photo?: string | null; /** Le document de la marque, et son budget s'il est connu. */ marque?: { budget: string } } = {}): string {
+  const m = o.marque;
+  const prenom = nom.split(" ")[0];
   const dit = (x: string | null | undefined) => (x && x.trim() !== "—" ? soude(x.trim()) : "");
-  const marque = dit(b.brand) || t("Ta collab");
-  const r = parseResume(b.resume);
+  const marque = dit(b.brand) || (m ? "Votre campagne" : t("Ta collab"));
+  // Les conseils au créateur restent entre lui et l'agence.
+  const r = m ? null : parseResume(b.resume);
   const faire = (r?.faire ?? []).map(soude);
   const eviter = (r?.eviter ?? []).map(soude);
   const mentions = (r?.mentions ?? []).map(soude);
@@ -190,15 +197,18 @@ export function briefCreateurPdf(b: BriefAPresenter, nom: string, t: T, lang: "f
   const objectif = dit(b.objectif);
   const but = [objectif && fort(phrase(objectif)), resumeLivre && objectif.length + resumeLivre.length < 230 ? phrase(resumeLivre) : ""].filter(Boolean).join(" ");
   const corpsBut = but.length > 200 ? 12.5 : 16;
-  const quand = jour ? `<div class="quand"><p class="g">${esc(t("À rendre le"))}</p><strong>${esc(jour)}</strong></div>` : "";
-  const avec = t("avec {name}", { name: nom.split(" ")[0] });
+  const cote = (titre: string, x: string) => `<div${titre ? ' style="margin-bottom:6mm"' : ""}><p class="g">${esc(titre)}</p><strong>${esc(x)}</strong></div>`;
+  const quand = m
+    ? jour || m.budget ? `<div class="quand">${jour ? cote("Livraison le", jour) : ""}${m.budget ? cote("Budget", m.budget) : ""}</div>` : `<div class="quand"><strong>Brief</strong></div>`
+    : jour ? `<div class="quand"><p class="g">${esc(t("À rendre le"))}</p><strong>${esc(jour)}</strong></div>` : "";
+  const avec = !prenom ? "" : t("avec {name}", { name: prenom });
   // Un petit mot (« et », « de ») reste avec le suivant.
   const mots = marque.split(/\s+/).reduce<string[]>((l, x) => (l.length && l[l.length - 1].split(" ").pop()!.length < 4 ? [...l.slice(0, -1), `${l[l.length - 1]} ${x}`] : [...l, x]), []);
   const plusLong = mots.reduce((a, x) => (x.length > a.length ? x : a), "");
   if (o.photo)
     pages.push({
       classe: "couv",
-      html: `<div class="visage" style="background-image:url('${esc(o.photo).replace(/'/g, "%27")}')"></div><div class="dessous"><div><h1 style="font-size:${Math.min(50, corps(plusLong, 118, 50), Math.max(28, Math.min(corps(marque, 118, 50), corps(avec, 118, 50))))}pt"><span>${esc(marque)}</span><span class="g">${esc(avec)}</span></h1>${but ? `<p class="but g" style="font-size:${corpsBut}pt">${tons(but)}</p>` : ""}</div><div>${quand || "<span></span>"}${logo()}</div></div>`,
+      html: `<div class="visage" style="background-image:url('${esc(o.photo).replace(/'/g, "%27")}')"></div><div class="dessous"><div><h1 style="font-size:${Math.min(50, corps(plusLong, 118, 50), Math.max(28, Math.min(corps(marque, 118, 50), corps(avec, 118, 50))))}pt"><span>${esc(marque)}</span>${avec ? `<span class="g">${esc(avec)}</span>` : ""}</h1>${but ? `<p class="but g" style="font-size:${corpsBut}pt">${tons(but)}</p>` : ""}</div><div>${quand || "<span></span>"}${logo()}</div></div>`,
     });
   else
     pages.push({
@@ -232,7 +242,8 @@ export function briefCreateurPdf(b: BriefAPresenter, nom: string, t: T, lang: "f
   const hMots = rangees.reduce((n, l) => n + hRangee(l), 0);
   const blocDe = (l: string[][]) => `<div class="mots" style="--m:${corpsMots}pt">${l.flat().map((x) => mention(x, false)).join("")}</div>`;
   const blocMots = blocDe(rangees);
-  const titreLivre = `<h2>${esc(t("Ce que tu crées"))}</h2>`;
+  const titreLivre = `<h2>${esc(m ? (prenom ? `Ce que ${prenom} crée` : "Les contenus") : t("Ce que tu crées"))}</h2>`;
+  const h2Reste = `<h2>${esc(m ? "Ce qui est livré" : t("Ce que tu livres"))}</h2>`;
   const [grand, second, ...autres] = contenus;
   const nomDans = (c: Contenu, l: number) => `<i style="font-size:${corps(nomDe(c), l * 0.8, 96)}pt">${esc(nomDe(c))}</i>`;
   const mentionHaut = (l: number, x: string) => `<p class="haut">${esc(x)}</p><span class="trait" style="width:${Math.max(6, l - 14 - x.length * 1.95).toFixed(1)}mm"></span>`;
@@ -312,10 +323,10 @@ export function briefCreateurPdf(b: BriefAPresenter, nom: string, t: T, lang: "f
   while (hListe(aLister) > 215) {
     let k = 0;
     for (let n = 0; k < aLister.length && (k === 0 || n + hListe([aLister[k]]) < 205); k++) n += hListe([aLister[k]]);
-    pages.push({ classe: "", html: `<h2>${esc(t("Ce que tu livres"))}</h2><div style="margin-top:12mm">${liste(aLister.slice(0, k))}</div>` });
+    pages.push({ classe: "", html: `${h2Reste}<div style="margin-top:12mm">${liste(aLister.slice(0, k))}</div>` });
     aLister = aLister.slice(k);
   }
-  const suiteListe = aLister.length ? `<h2>${esc(t("Ce que tu livres"))}</h2><div class="${peu(aLister) ? "grand bas-page" : ""}"${peu(aLister) ? "" : ' style="margin-top:12mm"'}>${liste(aLister)}</div>` : "";
+  const suiteListe = aLister.length ? `${h2Reste}<div class="${peu(aLister) ? "grand bas-page" : ""}"${peu(aLister) ? "" : ' style="margin-top:12mm"'}>${liste(aLister)}</div>` : "";
   const h2Mots = `<h2>${esc(t("Ce que tu mentionnes"))}</h2>`;
   if (!aDire) {
     if (suiteListe) pages.push({ classe: "", html: suiteListe });
@@ -371,7 +382,8 @@ export function briefCreateurPdf(b: BriefAPresenter, nom: string, t: T, lang: "f
   // 4. Le script, en entier : un film quand il est écrit par moments.
   const moments = script ? momentsDe(script) : null;
   const parle = /<q/.test(paroles(script));
-  const titreScript = `<h2>${esc(t("Ton script"))}</h2>${parle ? `<p class="cle">${tons(t("{a} ce que tu dis. En noir, ce que tu montres.", { a: fort(t("En bordeaux,")) })).replace("<b>", "<em>").replace("</b>", "</em>")}</p>` : ""}`;
+  const legende = m ? `${fort("En bordeaux,")} ce qui se dit. En noir, ce qui se montre.` : t("{a} ce que tu dis. En noir, ce que tu montres.", { a: fort(t("En bordeaux,")) });
+  const titreScript = `<h2>${esc(m ? "Le script" : t("Ton script"))}</h2>${parle ? `<p class="cle">${tons(legende).replace("<b>", "<em>").replace("</b>", "</em>")}</p>` : ""}`;
   if (moments) {
     // La plus grande taille qui tient sur une page ; sinon la taille normale, sur plusieurs.
     const haut = (x: string, k: number) =>
@@ -409,7 +421,7 @@ export function briefCreateurPdf(b: BriefAPresenter, nom: string, t: T, lang: "f
       ? [t("Rien à publier"), t("La marque s'en sert sur ses comptes.")]
       : [t("Publie"), t("Une fois validée. Colle ensuite le lien dans l'app.")],
   ];
-  pages.push({
+  if (!m) pages.push({
     classe: "bx",
     html: `<h2>${esc(t("La suite"))}</h2><div class="pas">${pas.map(([h, p], i) => `<div><p class="no">${i + 1}</p><h3>${esc(h)}</h3><p class="g">${tons(p)}</p></div>`).join("")}</div><div class="fin" style="margin-bottom:8mm">${logo(true)}<p class="g">${tons(t("{q} Écris-nous dans l'app avant de tourner.", { q: fort(t("Un doute ?")) }))}</p></div>`,
   });
@@ -420,3 +432,7 @@ export function briefCreateurPdf(b: BriefAPresenter, nom: string, t: T, lang: "f
     `<body class="plein">${pages.map((p, i) => `<section class="pg ${p.classe}">${p.html}${bord(i)}</section>`).join("")}</body></html>`
   );
 }
+
+/** Le brief remis à la marque : en français, sans rien de ce qui se dit entre l'agence et le créateur. */
+export const briefMarquePdf = (b: BriefAPresenter & { budget?: string | null }, nom: string, o: { photo?: string | null } = {}) =>
+  briefCreateurPdf(b, nom, (fr, vars) => fr.replace(/\{(\w+)\}/g, (x, k: string) => String(vars?.[k] ?? x)), "fr", { ...o, marque: { budget: b.budget && b.budget.trim() !== "—" ? b.budget.trim() : "" } });

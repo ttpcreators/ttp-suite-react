@@ -54,7 +54,7 @@ const BRUIT = new Set(["agent.agents", "public.nav_seen", "public.mcp_log"]);
 const FONCTIONS_LECTURE = new Set(["compteurs_tables", "taches_personnes", "liens_drive", "is_founder", "creator_echeances", "creator_discussions", "creator_mails_envoyes", "connexions_claude", "agency_accounts", "freelances_liste"]);
 
 /** Des fonctions du serveur (Edge Functions) qui n'écrivent dans aucune liste de l'app. */
-const SERVEUR_LECTURE = new Set(["gmail-thread", "gmail-history", "mail-photos", "creator-history", "creator-report", "debrief-history", "carte-vendredi", "report-error", "google-status"]);
+const SERVEUR_LECTURE = new Set(["gmail-thread", "gmail-history", "mail-photos", "creator-history", "creator-report", "debrief-history", "carte-vendredi", "report-error", "google-status", "envoi"]);
 
 const REST = "/rest/v1/";
 

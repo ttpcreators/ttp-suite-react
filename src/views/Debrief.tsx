@@ -11,7 +11,10 @@ import { LogoMarque } from "@/components/ui/logo-marque";
 import { glisser } from "@/lib/glisser";
 import { useIsPhone } from "@/lib/iosUi";
 import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
-import { CheckCircle2, ChevronLeft, Pencil, Share2, Download, LayoutGrid, List, Table2, Trash2, Send, Eye, X, FileText, Activity } from "@/components/icons";
+import { copierLienEnvoi, envoisPrets, noterEnvois, preparerEnvoi } from "@/lib/envoisDb";
+import type { Envoi } from "@/lib/envois";
+import { lienEnvoi } from "../../supabase/functions/_shared/envoi.ts";
+import { Copy, CheckCircle2, ChevronLeft, Pencil, Share2, Download, LayoutGrid, List, Table2, Trash2, Send, Eye, X, FileText, Activity } from "@/components/icons";
 import {
   useAppState,
   updateAppStateKey,
@@ -32,7 +35,9 @@ import { useCreators } from "@/lib/useCreators";
 import { cn, titleCase } from "@/lib/utils";
 import { DebriefCalculator, ShotStrip, useShotUrls, resolveShots, type CalcState } from "@/views/DebriefCalculator";
 import { aideImpression, printHtml } from "@/lib/printPdf";
-import { pdfFileTitle, pdfShell, pdfHeading, pdfMeta, pdfSection, pdfKpis, pdfTicks, pdfShots } from "@/lib/pdfDoc";
+import { bilanPdf, type BilanAPresenter } from "@/lib/bilanPdf";
+import { PHOTO_BRIEF } from "@/lib/briefCreateurPdf";
+import { photoDocument } from "@/lib/photoDocument";
 import { totalsOf as engTotals, parseNum as engParse, fmtCompact, fmtPct, allHaveReach, singlePlatform } from "@/lib/engagement";
 import { campaignCosts } from "@/lib/pricing";
 import { PageHeaderRow } from "@/components/ui/page-header";
@@ -106,13 +111,17 @@ type Debrief = {
   liveAt?: string;
 };
 
+/** Un montant vraiment saisi : « — » ne part jamais à la marque. */
+const connu = (x: string | undefined) => !!x?.trim() && x.trim() !== "—";
+
 /** Formate un debrief en texte lisible (partage / téléchargement). */
 function debriefToText(d: Debrief): string {
   const lines: string[] = [];
   lines.push(`${d.brand} × ${titleCase(d.creator)}`);
   if (d.period && d.period !== "—") lines.push(d.period);
   lines.push("");
-  lines.push(`Budget HT : ${d.budget}  →  CA généré : ${d.revenue}${d.roi && d.roi !== "—" ? `   (CA généré / budget : ${roasText(d.roi)})` : ""}`);
+  const argent = [connu(d.budget) ? `Budget HT : ${d.budget}` : "", connu(d.revenue) ? `CA généré : ${d.revenue}` : ""].filter(Boolean).join("  →  ");
+  if (argent) lines.push(`${argent}${d.roi && d.roi !== "—" ? `   (CA généré / budget : ${roasText(d.roi)})` : ""}`);
   if (d.summary && d.summary !== "—") {
     lines.push("");
     lines.push(d.summary);
@@ -155,7 +164,7 @@ function debriefSig(d: Debrief): string {
  * `shotUrls` = URL signées déjà résolues (chemin → URL) ; sans elles, l'annexe captures
  * est simplement omise plutôt que d'afficher des images cassées.
  */
-function debriefHTML(d: Debrief, shotUrls: Record<string, string> = {}): string {
+function debriefHTML(d: Debrief, shotUrls: Record<string, string> = {}, lien = ""): string {
   const burgundy = "#3d0000";
   const kpis = d.kpis.filter((k) => k.v && k.v !== "—");
   const cell = (k: Kpi) =>
@@ -191,7 +200,7 @@ function debriefHTML(d: Debrief, shotUrls: Record<string, string> = {}): string 
     (d.period && d.period !== "—" ? `<div style="opacity:.85;margin-top:2px">${escHtml(d.period)}</div>` : "") +
     `</div><div style="padding:24px 26px">` +
     `<table style="width:100%"><tr>` +
-    `<td style="font-size:15px;color:#333">Budget HT <b>${escHtml(d.budget)}</b> &nbsp;→&nbsp; CA généré <b style="color:#16a34a">${escHtml(d.revenue)}</b></td>` +
+    `<td style="font-size:15px;color:#333">${[connu(d.budget) ? `Budget HT <b>${escHtml(d.budget)}</b>` : "", connu(d.revenue) ? `CA généré <b style="color:#16a34a">${escHtml(d.revenue)}</b>` : ""].filter(Boolean).join(" &nbsp;→&nbsp; ")}</td>` +
     (d.roi && d.roi !== "—" ? `<td align="right"><span style="background:#dcfce7;color:#15803d;font-weight:800;border-radius:999px;padding:6px 14px;font-size:14px">CA généré : ${escHtml(roasText(d.roi))}</span></td>` : "") +
     `</tr></table>` +
     (d.deliverables && d.deliverables !== "—" ? `<div style="margin-top:10px;font-size:13px;color:#666">Livrables : ${escHtml(d.deliverables)}</div>` : "") +
@@ -199,6 +208,7 @@ function debriefHTML(d: Debrief, shotUrls: Record<string, string> = {}): string 
     (kpis.length ? `<table style="width:100%;border-collapse:collapse;margin:8px 0">${kpiRows}</table>` : "") +
     (highlights ? `<div style="margin-top:16px"><div style="font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#8a8a8a;margin-bottom:6px">Points forts</div>${highlights}</div>` : "") +
     (d.renewal?.trim() ? `<div style="margin-top:18px;border-radius:12px;background:#f7f3ee;padding:14px 16px"><div style="font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:${burgundy};margin-bottom:6px;font-weight:700">Et ensuite ?</div><div style="font-size:14px;line-height:1.6;color:#222">${escHtml(d.renewal.trim())}</div></div>` : "") +
+    (lien ? `<div style="margin-top:22px;text-align:center"><a href="${escHtml(lien)}" style="display:inline-block;background:${burgundy};color:#fff;text-decoration:none;font-weight:700;font-size:14px;border-radius:999px;padding:12px 24px">Ouvrir le bilan en PDF</a></div>` : "") +
     shotsBlock +
     `</div>` +
     `<div style="border-top:1px solid #ececec;padding:16px 26px;font-size:12px;color:#8a8a8a">TTP Creators · Trust the Process · partnerships@ttpcreators.pro · ttpcreators.pro</div>` +
@@ -206,37 +216,18 @@ function debriefHTML(d: Debrief, shotUrls: Record<string, string> = {}): string 
   );
 }
 
-/**
- * PDF du debrief — identité de document partagée (cf. `src/lib/pdfDoc.ts`).
- * SÉPARÉ de `debriefHTML` : celui-ci sert de corps d'EMAIL (Gmail/Resend) et doit
- * rester en tableaux + styles en ligne. Ne pas fusionner les deux.
- */
-function debriefPdfHTML(d: Debrief, shotUrls: Record<string, string> = {}): string {
-  const money =
-    `<div class="money"><span><span class="k">Budget HT</span><b>${escHtml(d.budget)}</b></span>` +
-    `<span class="arrow">→</span><span><span class="k">CA généré</span><b>${escHtml(d.revenue)}</b></span>` +
-    (d.roi && d.roi !== "—" ? `<span class="roi"><span class="k">CA généré / budget</span><b>${escHtml(roasText(d.roi))}</b></span>` : "") +
-    `</div>`;
-  const shots = (d.calc?.shots ?? []).map((s) => shotUrls[s.path]).filter(Boolean);
-  const body =
-    money +
-    pdfMeta([
-      ["Créateur", d.creator ? titleCase(d.creator) : ""],
-      ["Période", d.period],
-      ["Livrables", d.deliverables],
-    ]) +
-    (d.summary && d.summary !== "—" ? pdfSection("Synthèse", `<p class="lede">${escHtml(d.summary)}</p>`) : "") +
-    (d.kpis.length ? pdfSection("Indicateurs", pdfKpis(d.kpis.map((k) => ({ ...k, l: kpiLabel(k.l, d) })))) : "") +
-    (d.highlights.length ? pdfSection("Points forts", pdfTicks(d.highlights)) : "") +
-    (d.renewal?.trim() ? pdfSection("Et ensuite ?", `<p class="lede">${escHtml(d.renewal.trim())}</p>`) : "") +
-    (shots.length ? pdfSection("Captures des statistiques", pdfShots(shots)) : "");
-  return pdfShell({
-    title: pdfFileTitle("Debrief", [d.brand, d.creator ? titleCase(d.creator) : ""].filter(Boolean).join(" x ")),
-    eyebrow: "Bilan de campagne",
-    heading: pdfHeading(d.brand, d.creator ? titleCase(d.creator) : undefined),
-    sub: d.period && d.period !== "—" ? d.period : undefined,
-    body,
-  });
+/** Le bilan prêt pour son PDF (`src/lib/bilanPdf.ts`). SÉPARÉ de `debriefHTML`, le corps du mail : ne pas fusionner les deux. */
+function bilanAPresenter(d: Debrief): BilanAPresenter {
+  const stats = d.calc?.stats ?? [];
+  const tot = engTotals(d.calc?.mode === "global" ? stats.slice(0, 1) : stats);
+  return {
+    ...d,
+    creator: d.creator ? titleCase(d.creator) : "",
+    contenus: d.calc?.mode === "detail" ? stats : [],
+    vues: tot.views,
+    interactions: tot.interactions,
+    nombre: contentCount(d.calc),
+  };
 }
 
 type DebriefView = "cards" | "list" | "table";
@@ -355,10 +346,13 @@ export function Debrief() {
   const [shareTo, setShareTo] = useState("");
   const [shareSubject, setShareSubject] = useState("");
   const [shareVia, setShareVia] = useState<"gmail" | "resend">("gmail");
+  const [shareLien, setShareLien] = useState<Envoi | null>(null);
+  const partage = useRef(0);
   const [shareSending, setShareSending] = useState(false);
   // Captures du debrief en cours de partage : résolues ici pour que l'aperçu ET l'email
   // partent avec les mêmes URL signées (7 j de validité côté marque).
   const shareShotUrls = useShotUrls(shareD?.calc?.shots);
+  const lienBilan = shareLien ? lienEnvoi(shareLien, shareLien.jeton) : "";
 
 
   // ── Chiffres à jour tout seuls ──────────────────────────────────────────────
@@ -750,15 +744,31 @@ export function Debrief() {
     setShareTo("");
     setShareSubject(`Bilan de campagne · ${d.brand}${d.creator ? ` × ${titleCase(d.creator)}` : ""}`);
     setShareVia("gmail");
+    setShareLien(null);
+    const tour = ++partage.current;
+    void lierBilan(d).then((e) => tour === partage.current && setShareLien(e)).catch(() => {});
     // Destinataire prérempli avec l'adresse de la marque (modifiable avant l'envoi).
     void brandEmail(d.brand, d.collabId).then((to) => to && setShareTo((cur) => cur || to)).catch(() => {});
   }
   // `printHtml` = iframe caché même origine → pas de pop-up à autoriser (et cohérent
   // avec Contrats / Briefs). L'await sur les captures ne pose donc plus de problème
   // de « geste utilisateur perdu » comme avec window.open.
+  async function htmlBilan(d: Debrief): Promise<string> {
+    const photo = creators.find((c) => c.name.toLowerCase() === d.creator.toLowerCase())?.photo_url;
+    const [image, urls] = await Promise.all([photoDocument(photo, ...PHOTO_BRIEF), resolveShots(d.calc?.shots)]);
+    const captures = (d.calc?.shots ?? []).map((s) => urls[s.path]).filter(Boolean);
+    return bilanPdf(bilanAPresenter(d), { photo: image, captures });
+  }
   async function printDebrief(d: Debrief) {
-    printHtml(debriefPdfHTML(d, await resolveShots(d.calc?.shots)));
+    printHtml(await htmlBilan(d));
     aideImpression();
+  }
+  /** Le lien du bilan en PDF, qui dit si la marque l'a bien reçu (page « Envois »). Prêt un instant après l'ouverture. */
+  async function lierBilan(d: Debrief): Promise<Envoi | null> {
+    if (!(await envoisPrets())) return null;
+    const createur = titleCase(d.creator ?? "");
+    const piece = await (await import("@/lib/htmlPdf")).htmlToPdfAttachment(await htmlBilan(d));
+    return preparerEnvoi({ type: "bilan", titre: `Bilan ${d.brand}${createur ? ` × ${createur}` : ""}`, marque: d.brand || null, createur: createur || null, objet_id: (d.collabId ?? `${d.brand}|${d.creator}|${d.period}`).slice(0, 80) }, piece);
   }
   async function sendDebriefEmail() {
     if (!shareD || shareSending) return;
@@ -770,7 +780,7 @@ export function Debrief() {
     const subject = shareSubject.trim() || `Bilan de campagne · ${shareD.brand}`;
     setShareSending(true);
     try {
-      const html = debriefHTML(shareD, shareShotUrls);
+      const html = debriefHTML(shareD, shareShotUrls, lienBilan);
       const jsonOf = async (error: unknown, data: unknown) => {
         if (error && (error as { context?: { json?: () => Promise<unknown> } }).context?.json)
           return await (error as { context: { json: () => Promise<unknown> } }).context.json().catch(() => null);
@@ -784,6 +794,7 @@ export function Debrief() {
         else toast(res?.detail ? `Échec : ${res.detail}` : "Envoi échoué, réessaie");
         return;
       }
+      void noterEnvois(html, to).catch(() => undefined);
       toast("Debrief envoyé à la marque ✓");
       setShareD(null);
     } finally {
@@ -1169,7 +1180,7 @@ export function Debrief() {
               </div>
               <div>
                 <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Aperçu (ce que reçoit la marque)</div>
-                <iframe title="Aperçu debrief" srcDoc={debriefHTML(shareD, shareShotUrls)} sandbox="" className="h-[44vh] w-full rounded-lg border border-border bg-white" />
+                <iframe title="Aperçu debrief" srcDoc={debriefHTML(shareD, shareShotUrls, lienBilan)} sandbox="" className="h-[44vh] w-full rounded-lg border border-border bg-white" />
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3.5">
@@ -1184,6 +1195,11 @@ export function Debrief() {
                 <button type="button" onClick={() => printDebrief(shareD)} className="flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover">
                   <FileText className="h-3.5 w-3.5" /> PDF
                 </button>
+                {shareLien && (
+                  <button type="button" onClick={() => void copierLienEnvoi(shareLien).then((ok) => toast(ok ? "Lien copié ✓" : "Copie impossible, réessaie"))} className="flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover">
+                    <Copy className="h-3.5 w-3.5" /> Copier le lien
+                  </button>
+                )}
                 <button type="button" onClick={sendDebriefEmail} disabled={shareSending} className="flex items-center gap-1.5 rounded-full bg-primary px-5 py-2 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50">
                   <Send className="h-3.5 w-3.5" /> {shareSending ? "Envoi…" : "Envoyer"}
                 </button>

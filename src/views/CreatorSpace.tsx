@@ -8,7 +8,7 @@ import { useStickyState } from "@/lib/useStickyState";
 import { estAppNative, estMiseEnPageIphone } from "@/lib/appNative";
 import { lazyImport, preparerPage } from "@/lib/appUpdate";
 import { prechargerPages } from "@/lib/prechargePages";
-import { TtpMail, TtpMore, TtpStar, TtpContacts, TtpEvolution, TtpFiles, TtpGains, TtpGuide, TtpHome, TtpIdea, TtpMediakit, TtpCollabs, TtpPlanning, TtpRoad, TtpTodo, TtpLinked, TtpSettings } from "@/components/icons/ttp-icons";
+import { TtpMail, TtpMore, TtpStar, TtpContacts, TtpEvolution, TtpFiles, TtpGains, TtpGuide, TtpHome, TtpIdea, TtpMediakit, TtpCollabs, TtpPlanning, TtpRoad, TtpSearch, TtpTodo, TtpLinked, TtpSettings } from "@/components/icons/ttp-icons";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, lazy, Suspense, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 
 import { motion, AnimatePresence } from "motion/react";
@@ -27,6 +27,7 @@ import { envNavigateur, partagerLien, peutPartager } from "@/lib/partage";
 import { haptic } from "@/lib/haptics";
 import { titleCase, cn, initials } from "@/lib/utils";
 import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
+import { useGlisseMenu } from "@/lib/glisseMenu";
 import { UndoBar, undoable } from "@/components/creator-undo";
 import { HelpTip } from "@/components/ui/help-tip";
 import { AncienneIcone } from "@/components/ancienne-icone";
@@ -44,6 +45,7 @@ import { dbInsert, dbUpdate, dbDelete, nextOrder } from "@/lib/db";
 import { writeTodoStatus } from "@/lib/todoStatus";
 import { namePattern, sameName } from "@/lib/nameMatch";
 import { ClocheCreateur } from "@/components/cloche-createur";
+import { RechercheCreateur } from "@/components/recherche-createur";
 import { AnneauLueur } from "@/components/ui/anneau-lueur";
 import { PASTILLE_MESSAGE, toast } from "@/components/ui/toast";
 import { openExternal, openLater } from "@/lib/openLater";
@@ -95,7 +97,7 @@ import { useNouvellesVues } from "@/lib/nouvellesVues";
 import { lireNouvelle, type EtatNouvelle } from "@/lib/nouvelles";
 import { MENU_CARD, MENU_LISTE, MenuLine, MenuSection } from "@/components/mobile/more-screen";
 import { PhoneStrip } from "@/components/ui/phone-bar";
-import { IosBackButton, IosNavBar, IosTabBar } from "@/components/mobile/ios-shell";
+import { IosBackButton, IosBarIcon, IosNavBar, IosTabBar } from "@/components/mobile/ios-shell";
 import { StatusPill } from "@/components/ui/status-pill";
 import { IconTile } from "@/components/ui/icon-tile";
 import { TONE_TEXT } from "@/lib/statusTone";
@@ -798,9 +800,16 @@ export function CreatorSpace({
   // Retour par glissement depuis le bord gauche : fiche mission → Missions, rubrique du Menu → Menu.
   useEdgeSwipeBack(
     mainRef,
-    missionId ? () => setMissionId(null) : !isMainTab(tab) && tab !== "profil" ? () => setTab("profil") : null,
+    missionId ? () => setMissionId(null) : !isMainTab(tab) ? () => setTab(tab === "profil" ? dernierOnglet.current : "profil") : null,
     iosPhone,
   );
+  // Glisser vers la gauche depuis un onglet du bas ouvre le Menu, vers la droite le referme (Marc, 31/12/2026).
+  const dernierOnglet = useRef<Tab>("accueil");
+  useEffect(() => { if (isMainTab(tab)) dernierOnglet.current = tab; }, [tab]);
+  useGlisseMenu(mainRef, !iosPhone || missionId ? null
+    : tab === "profil" ? { droite: () => glisser("arriere", () => setTab(dernierOnglet.current)) }
+    : isMainTab(tab) ? { gauche: () => glisser("avant", () => setTab("profil")) }
+    : null);
   const prevScreen = useRef(screenKey);
   useLayoutEffect(() => {
     const el = mainRef.current;
@@ -2832,6 +2841,20 @@ export function CreatorSpace({
     setMissionVisee(null);
     setMissionId(m.id);
   }, [missionVisee, missions, tab]);
+  // « Rechercher » (loupe de la barre du haut) : dans ce que l'espace a déjà lu.
+  const [recherche, setRecherche] = useState(false);
+  const sourcesRecherche = useMemo(
+    () => ({
+      collabs: missions.map((m) => ({ id: m.id, brand: m.brand, title: m.title, deliverables: m.deliverables, done: m.done, objet: m.brief?.id ?? m.collab?.id ?? "" })),
+      taches: todos,
+      rdvs: events,
+      documents: docs,
+      factures: invoices.map((f) => ({ ref: f.ref, party: partyBrand(f.party, name), date: f.date })),
+      idees: ideas,
+      cadeaux: gifts,
+    }),
+    [missions, todos, events, docs, invoices, ideas, gifts, name],
+  );
   // « J'ai lu » déjà touché pour le brief de la mission (colonnes absentes : non).
   const briefRead = (m: Mission) => !!(m.brief && concepts?.[m.brief.id]?.read_at);
   const openMission = missionId ? missions.find((m) => m.id === missionId) ?? null : null;
@@ -3562,6 +3585,8 @@ export function CreatorSpace({
                     {invUploading ? t("Envoi…") : t("Déposer une facture")}
                   </button>
                 )}
+                {/* Partout où la page n'a pas déjà son propre champ (Mail) ni une page ouverte par-dessus. */}
+                {!openMission && tab !== "mails" && (isMainTab(tab) || tab === "profil") && <IosBarIcon icon={TtpSearch} label={t("Rechercher")} onClick={() => setRecherche(true)} />}
                 {tab === "accueil" && !openMission && cloche("bar")}
                 {/* La langue se choisit dans Menu › Paramètres (plus de petit FR / EN sur chaque page). */}
                 {tab !== "profil" && !(estMiseEnPageIphone() && (openMission || !isMainTab(tab))) ? (
@@ -5933,6 +5958,15 @@ export function CreatorSpace({
       <OfflineBanner />
       <UndoBar />
       {iosPhone && <PullToRefresh scrollRef={mainRef} />}
+      {recherche && (
+        <RechercheCreateur
+          sources={sourcesRecherche}
+          pages={(["gains", ...MENU_GROUPS.flatMap((g) => g.items), ...CS_MAIN_TABS] as Tab[]).flatMap((id) => navTabs.find((x) => x.id === id) ?? [])}
+          mail={mailBadgeOn}
+          onPage={(id) => allerA(id)}
+          onClose={() => setRecherche(false)}
+        />
+      )}
       {iosPhone && (
         <IosTabBar
           items={CS_MAIN_TABS.map((id) => {
