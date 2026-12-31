@@ -14,7 +14,7 @@ import { useEffect, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { PageHeaderRow } from "@/components/ui/page-header";
-import { PhoneMenu, PhonePills } from "@/components/ui/phone-bar";
+import { PhoneMenu } from "@/components/ui/phone-bar";
 import { FilterPanel } from "@/components/ui/filter-panel";
 import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { StatsBento } from "@/components/ui/stats-bento";
@@ -449,22 +449,13 @@ export function WhatsappView() {
       )}
 
       {/* Filtres : quelle file afficher + quel type de contact */}
-      {/* Téléphone : UNE rangée de files qui défile ; la catégorie passe dans « Filtres ». */}
+      {/* Téléphone : la file et la catégorie derrière « Filtres », en haut à côté du titre. */}
       {iosPhone && (
-        <PhonePills
-          className="mb-4"
-          label="Choisir la file à afficher"
-          value={view}
-          onChange={(v) => setView(v as View)}
-          options={fileOptions}
-          after={tagList.length > 0 ? (
             <FilterPanel
-              activeCount={tagFilter !== "__all__" ? 1 : 0}
-              onClear={() => setTagFilter("__all__")}
-              groups={[{ id: "cat", label: "Catégorie", value: tagFilter, onChange: setTagFilter, options: [{ value: "__all__", label: "Toutes" }, ...tagList.map((t) => ({ value: t, label: t }))] }]}
+              activeCount={(view !== "all" ? 1 : 0) + (tagFilter !== "__all__" ? 1 : 0)}
+              onClear={() => { setView("all"); setTagFilter("__all__"); }}
+              groups={[{ id: "file", label: "Afficher", value: view, onChange: (v) => setView(v as View), options: fileOptions }, ...(tagList.length === 0 ? [] : [{ id: "cat", label: "Catégorie", value: tagFilter, onChange: setTagFilter, options: [{ value: "__all__", label: "Toutes" }, ...tagList.map((t) => ({ value: t, label: t }))] }])]}
             />
-          ) : undefined}
-        />
       )}
       <div className={iosPhone ? "hidden" : "mb-4 space-y-2"}>
         <Tabs

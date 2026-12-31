@@ -62,6 +62,7 @@ export function IosTabBar({ items, active, onSelect, onReselect, rond }: {
   );
   return (
     <>
+      <div aria-hidden className="bas-doux md:hidden" />
       <nav
         ref={nav}
         aria-label={tr("Navigation principale")}
@@ -194,7 +195,7 @@ export function IosNavBar({ scrollRef, title, left, right, className, actionSlot
         <div className="z-10 flex min-w-fit flex-1 basis-0 items-center justify-end gap-0.5">
           <div ref={droite} className="barre-groupe contents">
             {right}
-            {actionSlotRef && <div ref={actionSlotRef} className="flex items-center empty:hidden" />}
+            {actionSlotRef && <div ref={actionSlotRef} data-page className="flex items-center empty:hidden" />}
             <div data-actions className="flex items-center empty:hidden" />
           </div>
         </div>

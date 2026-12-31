@@ -1863,6 +1863,21 @@ export function Todo() {
   }
 
   // Filtres : un simple bouton à côté de « Liste / Colonnes » (en-tête de page).
+  const affichage = (
+    <Tabs
+      size="sm"
+      label="Affichage"
+      items={[
+        { value: "liste", label: "Liste", icon: <List className="h-3.5 w-3.5" />, hideLabel: "mobile" },
+        { value: "colonnes", label: "Colonnes", icon: <Columns3 className="h-3.5 w-3.5" />, hideLabel: "mobile" },
+      ]}
+      value={vueAffichee}
+      onValueChange={(v) => {
+        setTriOpen(false);
+        setViewMode(v as "liste" | "colonnes");
+      }}
+    />
+  );
   const filterButton =
     rows !== null && rows.length > 0
       ? (() => {
@@ -1915,6 +1930,7 @@ export function Todo() {
           ];
           return (
             <FilterPanel
+              right={iosPhone ? affichage : undefined}
               activeCount={activeCount}
               groups={groups}
               onClear={() => { setQuiFilter("tous"); setCreatorFilter(null); setPriorityFilter(null); setTodoFilter("encours"); }}
@@ -1963,20 +1979,8 @@ export function Todo() {
     <div>
       <PageHeaderRow>
         {/* Place du bouton Filtres gardée pendant le chargement : « Liste / Colonnes » ne bouge pas. */}
-        {rows === null ? <span aria-hidden className="h-9 w-[92px] rounded-full bg-field motion-safe:animate-pulse" /> : filterButton}
-        <Tabs
-          size="sm"
-          label="Affichage"
-          items={[
-            { value: "liste", label: "Liste", icon: <List className="h-3.5 w-3.5" />, hideLabel: "mobile" },
-            { value: "colonnes", label: "Colonnes", icon: <Columns3 className="h-3.5 w-3.5" />, hideLabel: "mobile" },
-          ]}
-          value={vueAffichee}
-          onValueChange={(v) => {
-            setTriOpen(false);
-            setViewMode(v as "liste" | "colonnes");
-          }}
-        />
+        {rows === null ? <span aria-hidden className="h-9 w-[92px] rounded-full bg-field motion-safe:animate-pulse max-md:hidden" /> : filterButton}
+        {!iosPhone && affichage}
         <AddMenuButton
           label="Tâche"
           items={[

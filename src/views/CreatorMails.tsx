@@ -40,6 +40,7 @@ import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
 import { signalBell } from "@/lib/bellRefresh";
 import { ActionMenu } from "@/components/ui/action-menu";
+import { FilterPanel } from "@/components/ui/filter-panel";
 import { HelpTip } from "@/components/ui/help-tip";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { reactionOf, splitThreadReactions } from "@/lib/mailThreadReactions";
@@ -1202,11 +1203,11 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
           setUnreadOnly(null);
           setFilter(e.target.value as typeof filter);
         }}
-        className="h-8 min-w-0 max-w-[170px] appearance-none truncate rounded-lg border border-border bg-surface pl-2.5 pr-7 max-md:w-[104px] max-md:pl-4 iphone:rounded-full iphone:bg-surface! text-[12px] font-medium text-foreground outline-none transition-colors hover:bg-rowhover focus:border-primary"
+        className="h-8 min-w-0 max-w-[170px] appearance-none truncate rounded-lg border border-border bg-surface pl-2.5 pr-7 text-[12px] font-medium text-foreground outline-none transition-colors hover:bg-rowhover focus:border-primary"
       >
         {STATUS_KEYS.filter((k) => k !== "demarchage" || counts.demarchage > 0).map((k) => (
           <option key={k} value={k}>
-            {k === "tous" ? (phone ? t("Statut") : t("Tous les statuts")) : `${t(FILTERS.find((x) => x.key === k)!.short)} · ${nb(counts[k], boite.incomplete)}`}
+            {k === "tous" ? t("Tous les statuts") : `${t(FILTERS.find((x) => x.key === k)!.short)} · ${nb(counts[k], boite.incomplete)}`}
           </option>
         ))}
       </select>
@@ -1232,8 +1233,20 @@ export function CreatorMailbox({ creator, mode, creatorSees = true, initialThrea
       ))}
       <div className={cn("flex items-center gap-2", shownAddresses.length ? "mt-1" : "mt-2 max-md:mt-0")}>
         <div className="min-w-0 flex-1"><SearchField size="sm" value={query} onChange={setQuery} placeholder={t("Rechercher")} /></div>
-        {phone && !sentView && statusSelect}
       </div>
+      {/* Téléphone : le statut est derrière « Filtres », en haut à côté du titre. */}
+      {phone && !sentView && !openId && (
+        <FilterPanel
+          title={t("Filtres")}
+          activeCount={statusValue !== "tous" ? 1 : 0}
+          onClear={() => { setUnreadOnly(null); setFilter("tous"); }}
+          groups={[{
+            id: "statut", label: t("Statut"), value: statusValue,
+            onChange: (v) => { setUnreadOnly(null); setFilter(v as typeof filter); },
+            options: STATUS_KEYS.filter((k) => k !== "demarchage" || counts.demarchage > 0).map((k) => ({ value: k, label: k === "tous" ? t("Tous") : t(FILTERS.find((x) => x.key === k)!.short), count: k === "tous" ? undefined : counts[k] || undefined })),
+          }]}
+        />
+      )}
       {sentView && !phone ? (
         <p className="mt-2 pl-1 text-[12.5px] text-muted-foreground">
           {asAgency ? t("Les échanges où l'agence a écrit pour {name}.", { name: creatorName.split(" ")[0] }) : t("Les mails que ton agence envoie pour toi.")}

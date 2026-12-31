@@ -47,7 +47,7 @@ import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { SignaturePicker } from "@/components/ui/signature-picker";
 import { renderSignatureHtml, type MailSignature } from "@/lib/useMailSignatures";
 import { PageHeaderRow } from "@/components/ui/page-header";
-import { PhoneMenu, PhonePills, PhoneStrip } from "@/components/ui/phone-bar";
+import { PhoneMenu, PhoneStrip } from "@/components/ui/phone-bar";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { NewMailDialog } from "@/components/mail-tools";
 import { FindContactsDialog } from "@/components/find-contacts";
@@ -2122,43 +2122,41 @@ export function Contacts() {
           )}
 
           {/* Mode iPhone : les trois filtres dans une feuille « Filtres » */}
-          {iosPhone && <PillSearch className="mb-2 sm:max-w-none" value={pageQ} onChange={setPageQ} placeholder="Rechercher" />}
           {iosPhone ? (
-            <PhonePills
-              className="mb-3"
-              label="Filtrer par suivi de contact"
-              value={contactFilter}
-              onChange={(v) => setContactFilter(v as ContactFilter)}
-              options={[
-                { value: "all", label: "Tous" },
-                { value: "relancer", label: "À relancer", count: relancerCount },
-                { value: "never", label: "Jamais contactés" },
-                { value: "contacted", label: "Déjà contactés" },
-              ]}
-              after={
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="mb-4 flex items-center gap-2">
+            <PillSearch className="sm:max-w-none" value={pageQ} onChange={setPageQ} placeholder="Rechercher" />
             {favoris !== null && (
               <button
                 type="button"
                 aria-pressed={tagFilter === FAV_FILTER}
+                aria-label="Favoris"
                 onClick={() => setTagFilter(tagFilter === FAV_FILTER ? ALL_TAGS : FAV_FILTER)}
-                className={cn(
-                  "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors iphone:text-[15px]! iphone:font-normal",
-                  tagFilter === FAV_FILTER ? "bg-primary text-primary-foreground" : "bg-surface text-foreground hover:bg-rowhover",
-                )}
+                className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors", tagFilter === FAV_FILTER ? "bg-primary text-primary-foreground" : "bg-surface text-foreground active:opacity-60")}
               >
-                <Star className="h-3.5 w-3.5" fill={tagFilter === FAV_FILTER ? "currentColor" : "none"} />
-                Favoris{favCount ? ` ${favCount}` : ""}
+                <Star className="h-5 w-5" fill={tagFilter === FAV_FILTER ? "currentColor" : "none"} />
               </button>
             )}
             <FilterPanel
-              activeCount={(tagFilter !== ALL_TAGS ? 1 : 0) + (cityFilter ? 1 : 0) + (origineFilter ? 1 : 0)}
+              activeCount={(contactFilter !== "all" ? 1 : 0) + (tagFilter !== ALL_TAGS ? 1 : 0) + (cityFilter ? 1 : 0) + (origineFilter ? 1 : 0)}
               onClear={() => {
+                setContactFilter("all");
                 setTagFilter(ALL_TAGS);
                 setCityFilter("");
                 setOrigineFilter("");
               }}
               groups={[
+                {
+                  id: "suivi",
+                  label: "Suivi",
+                  value: contactFilter,
+                  onChange: (v) => setContactFilter(v as ContactFilter),
+                  options: [
+                    { value: "all", label: "Tous" },
+                    { value: "relancer", label: "À relancer", count: relancerCount },
+                    { value: "never", label: "Jamais contactés" },
+                    { value: "contacted", label: "Déjà contactés" },
+                  ],
+                },
                 {
                   id: "tag",
                   label: "Catégorie",
@@ -2189,8 +2187,6 @@ export function Contacts() {
               ) : undefined}
             />
             </div>
-              }
-            />
           ) : (
             /* Catégorie (segments) + suivi de contact + ville */
             <div className="mb-4 flex flex-wrap items-center gap-2">

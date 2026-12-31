@@ -10,7 +10,9 @@ import { useSearch, matchQuery, matchWords } from "@/lib/search";
 import { PillSearch } from "@/components/ui/pill-search";
 import { useLiveKey } from "@/lib/useLive";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
-import { AddButton, InlineForm, SelectField } from "@/components/ui/form";
+import { AddButton, Field, InlineForm, Picker, SelectField } from "@/components/ui/form";
+import { FilterPanel } from "@/components/ui/filter-panel";
+import { useIsPhone } from "@/lib/iosUi";
 import { FilterBar, type FilterOpt } from "@/components/ui/filter-bar";
 import { PeriodFilter, periodsFrom, inPeriod } from "@/components/ui/period-filter";
 import { isoDay } from "@/lib/dateRange";
@@ -34,7 +36,7 @@ import { lienPartage } from "@/lib/lienPartage";
 import { goToTab, openBlankTab, openExternal } from "@/lib/openLater";
 import { estPdf, genreFichier, type GenreFichier } from "@/lib/fichierSur";
 import { useEffect, useRef, useState } from "react";
-import { PencilLine, LayoutGrid, ReceiptText, FileSignature, FileText, Download, Eye, Share2, X, Trash2, BarChart3, ChevronLeft, Clapperboard, type LucideIcon, Search } from "@/components/icons";
+import { PencilLine, LayoutGrid, ReceiptText, FileSignature, FileText, Download, Eye, Share2, X, Trash2, BarChart3, ChevronLeft, ChevronRight, Clapperboard, type LucideIcon, Search } from "@/components/icons";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Overlay } from "@/components/mobile/ios-sheet";
@@ -134,6 +136,7 @@ export function Documents() {
   const rows = fiches && [...fiches, ...emis];
   const [error, setError] = useState(false);
   const { query } = useSearch();
+  const phone = useIsPhone();
   const [pageQ, setPageQ] = useState("");
   const live = useLiveKey();
   const drive = useDrive();
@@ -489,7 +492,28 @@ export function Documents() {
         <CreatorPickerField label="Créateur" value={docCreator} onChange={setDocCreator} creators={creators} />
       </InlineForm>
 
-      {rows !== null && rows.length > 1 && (
+      {/* Téléphone : la recherche, et tout le reste derrière « Filtres », en haut à côté du titre. */}
+      {phone && rows !== null && rows.length > 1 && (
+        <>
+          <PillSearch className="mb-4" value={pageQ} onChange={setPageQ} placeholder="Rechercher" />
+          <FilterPanel
+            activeCount={(creatorFilter ? 1 : 0) + (period ? 1 : 0)}
+            onClear={() => { setCreatorFilter(""); setPeriod(""); }}
+            groups={[{ id: "tri", label: "Trier par", value: sort, onChange: setSort, options: SORT_OPTIONS }]}
+            extra={
+              <>
+                {docCreators.length > 0 && (
+                  <Field label="Créateur" forme="ligne">
+                    <Picker ariaLabel="Filtrer par créateur" value={creatorFilter} onChange={setCreatorFilter} options={[{ value: "", label: "Tous" }, ...docCreators.map((c) => ({ value: c, label: titleCase(c), img: photoOf(c) }))]} />
+                  </Field>
+                )}
+                {periods.length > 0 && <Field label="Période" forme="ligne"><PeriodFilter value={period} onChange={setPeriod} periods={periods} /></Field>}
+              </>
+            }
+          />
+        </>
+      )}
+      {!phone && rows !== null && rows.length > 1 && (
         <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
           <div className="flex min-w-0 items-center gap-2 sm:flex-[1_0_auto]">
             <PillSearch className="max-sm:min-w-0" size="md" value={pageQ} onChange={setPageQ} placeholder="Rechercher…" />
@@ -545,6 +569,28 @@ export function Documents() {
               <span>{metaFor(openType).label} <span className="font-normal text-faint">· {typeCount[openType] ?? 0}</span></span>
             </div>
             <ul className="flex flex-col gap-2.5">{filtered.filter((r) => normType(r.type) === openType).map(docCard)}</ul>
+          </div>
+        ) : phone ? (
+          /* Téléphone : une seule liste, comme dans Fichiers. */
+          <div className="flex flex-col gap-[14px]">
+            <div className="lignes iphone:[--retrait:56px] overflow-hidden rounded-[20px] border border-border bg-surface">
+              {folders.map((t) => {
+                const M = metaFor(t);
+                const n = typeCount[t];
+                return (
+                  <button key={t} type="button" onClick={() => setOpenType(t)} data-haptic="nav" className="flex min-h-[56px] w-full items-center gap-3.5 px-4 py-2 text-left">
+                    <M.icon className="h-6 w-6 shrink-0 text-foreground" />
+                    <span className="min-w-0 flex-1 truncate text-[15px] font-titre text-foreground">
+                      {newCount[t] ? <NewDot label="Du nouveau d'un créateur" className="mr-1.5 align-middle" /> : null}
+                      {M.label}
+                    </span>
+                    <span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">{n}</span>
+                    <ChevronRight aria-hidden className="h-[18px] w-[18px] shrink-0 text-faint" />
+                  </button>
+                );
+              })}
+            </div>
+            <CarteDrive dossier={drive.dossier} />
           </div>
         ) : (
           /* Grille de dossiers par type (« portails ») */

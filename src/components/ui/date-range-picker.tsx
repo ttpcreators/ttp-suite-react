@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "@/components/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { BOUTON_LIGNE, useDansLigne } from "@/components/ui/feuille-contexte";
 import { useLang, useLocale, useT } from "@/lib/i18n";
 import { isoDay, parseDay, rangeDays, rangeLabel, sameRange, type DateRange, type RangePreset } from "@/lib/dateRange";
 
@@ -157,6 +158,8 @@ export function DateRangePicker({
     setOpen(false);
   };
 
+  // Posé dans une ligne de la feuille « Filtres » : la valeur seule, sans cadre ni icône.
+  const ligne = useDansLigne();
   const draft = from && to ? { from, to } : null;
   const second = new Date(view.getFullYear(), view.getMonth() + 1, 1);
   const shift = (n: number) => setView((v) => new Date(v.getFullYear(), v.getMonth() + n, 1));
@@ -168,11 +171,13 @@ export function DateRangePicker({
         <button
           type="button"
           className={cn(
-            "champ inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-medium tabular-nums text-foreground iphone:h-11 iphone:px-4 iphone:text-[15px]! iphone:font-normal transition-colors hover:bg-rowhover data-[state=open]:bg-rowhover",
+            !ligne && "champ",
+            "inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[12px] font-medium tabular-nums text-foreground iphone:h-11 iphone:px-4 iphone:text-[15px]! iphone:font-normal transition-colors hover:bg-rowhover data-[state=open]:bg-rowhover",
+            ligne && cn(BOUTON_LIGNE, "iphone:h-auto iphone:min-h-[52px] iphone:px-0 iphone:text-[15px]!"),
             className,
           )}
         >
-          <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />
+          {!ligne && <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />}
           <span className="truncate">{value ? rangeLabel(value) : placeholder}</span>
           <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
         </button>

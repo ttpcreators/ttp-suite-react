@@ -29,6 +29,7 @@ import { fmtDay } from "@/lib/dates";
 import { useIsPhone } from "@/lib/iosUi";
 import { birthdayEcheances, contractEcheances, excluEcheances, joursDeMarque, publicationEcheances, type BirthCreator, type PubliCollab } from "@/lib/planningEcheances";
 import { LoadingRows } from "@/components/ui/loading";
+import { Accordeon } from "@/components/ui/accordeon";
 
 /**
  * PLANNING = 2 onglets : l'AGENDA (rendez-vous, échéances de briefs / to-do /
@@ -384,7 +385,22 @@ function Agenda({ onOpenPost, rdv, onRdvOuvert }: { onOpenPost: (id: string) => 
       <p className="text-[14px] leading-snug text-muted-foreground md:text-[15px]">
         <span className="text-foreground">{dateDuJour()}</span> · {todayLine}
       </p>
-      {proches.length > 0 && (
+      {/* Téléphone : une ligne à ouvrir, la journée reste en haut de l'écran. */}
+      {proches.length > 0 && phone && (
+        <Accordeon
+          lignes={[{
+            cle: "sponsos",
+            titre: <span className="flex items-center gap-2.5"><span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-[var(--pill-wait)]" />Sponsos trop rapprochés</span>,
+            droite: proches.length > 1 ? proches.length : undefined,
+            contenu: proches.map((p) => (
+              <p key={p.creator + p.days.join()}>
+                {titleCase(p.creator)} : {p.brands.join(" et ")} ({p.days.map((d) => fmtDay(d)).join(" puis ")}). Espace-les d'au moins 2 jours.
+              </p>
+            )),
+          }]}
+        />
+      )}
+      {proches.length > 0 && !phone && (
         <div role="note" className="relative overflow-hidden rounded-[20px] border border-border bg-surface py-3 pl-5 pr-4 text-[13px] leading-relaxed text-muted-foreground shadow-card">
           <span aria-hidden className="absolute inset-y-3 left-2 w-[3px] rounded-full bg-wait" />
           <div className="mb-0.5 text-[14px] font-medium text-wait">Sponsos trop rapprochés</div>

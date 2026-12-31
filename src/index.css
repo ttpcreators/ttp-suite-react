@@ -332,7 +332,10 @@ html:not([data-theme="verre"]) :is(.bg-surface, .bg-card) .border:is(.border-bor
 .app-iphone :is(.text-\[13px\], .text-\[13\.5px\]) { font-size: var(--t-detail); }
 .app-iphone :is(.text-\[14px\], .text-\[14\.5px\]) { font-size: var(--t-texte); }
 .app-iphone :is(.text-\[15px\], .text-\[16px\], .text-sm, .text-\[17px\]) { font-size: var(--t-ligne); }
-.app-iphone :is(h1, h2, h3):is(.font-medium, .font-semibold) { font-weight: 500; }
+/* Trois niveaux qui se distinguent d'un coup d'œil : le titre de la page, celui d'une section, puis des
+   lignes sans gras (sauf Facturation, Relances, Documents et Contrats : `font-titre`). */
+.app-iphone :is(h1, h2, h3):is(.font-medium, .font-semibold):not(.page-phrase) { font-weight: 600; }
+.app-iphone .titre-aide { display: flex; align-items: center; gap: 0.375rem; min-height: 0; font: inherit; letter-spacing: inherit; line-height: inherit; color: inherit; }
 /* Le même arrondi pour toutes les cartes. */
 .app-iphone :is(.bg-surface, .bg-card):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-2xl) {
   border-radius: var(--tuile);
@@ -407,14 +410,14 @@ html:not([data-theme="verre"]) :is(.bg-surface, .bg-card) .border:is(.border-bor
     background: transparent;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    padding: 1.5rem 0.25rem 0.5rem;
+    padding: 1.5rem 0 0.5rem;
   }
   & > [data-titre]:first-child {
     padding-top: 0.875rem;
   }
   & > [data-titre] h2 {
     font-size: var(--t-section);
-    font-weight: 500;
+    font-weight: 600;
     letter-spacing: -0.02em;
   }
 }
@@ -427,17 +430,20 @@ html:not([data-theme="verre"]) :is(.bg-surface, .bg-card) .border:is(.border-bor
 
   & > :first-child:not(.divide-y, .lignes) {
     border: 0;
-    padding: 1.125rem 0.125rem 0.6875rem;
+    padding: 1.125rem 0 0.6875rem;
   }
   & > :first-child :is(h2, h3) {
     font-size: var(--t-section);
-    font-weight: 500;
+    font-weight: 600;
     letter-spacing: -0.02em;
   }
 }
 /* Un titre de section : 28 px au-dessus, puis sa carte. */
 .app-iphone section:not(.bg-surface, .bg-card, [role="dialog"] *) > :is(h2, h3, div:has(> :is(h2, h3))):first-child {
-  padding: 1.125rem 0.125rem 0.6875rem;
+  padding: 1.125rem 0 0.6875rem;
+}
+.app-iphone section > :is(h2, h3, div).px-1:first-child {
+  padding-inline: 0;
 }
 /* Le nombre à côté d'un titre : même taille, en gris (« À faire 5 »). */
 .app-iphone :is(section, .lignes, .divide-y) :is(h2, h3):is(section > div > *, [data-titre] > *) + span.tabular-nums:last-child {
@@ -460,10 +466,13 @@ html:not([data-theme="verre"]) :is(.bg-surface, .bg-card) .border:is(.border-bor
 .app-iphone section:not(.bg-surface, .bg-card, [role="dialog"] *) > :is(h2, h3):first-child,
 .app-iphone section:not(.bg-surface, .bg-card, [role="dialog"] *) > div:first-child:not(.bg-surface, .bg-card, .bg-panel, .bg-field) > :is(:is(h2, h3):first-child, [aria-hidden]:first-child + :is(h2, h3)) {
   font-size: var(--t-section);
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.2;
   letter-spacing: -0.02em;
 }
+/* Dans un encadré gris (le brief), un titre reste à la taille du texte. */
+.app-iphone :is(.bg-panel, .bg-field):not(.shell-panel) section > :is(h2, h3):first-child,
+.app-iphone section:is(.bg-panel, .bg-field) > :is(h2, h3):first-child { padding: 0 0 0.25rem; font-size: var(--t-ligne); letter-spacing: 0; }
 /* Page en chargement : les mêmes cartes, pour que rien ne saute quand elle arrive. */
 html.app-iphone .boot-main {
   gap: var(--joint);
@@ -630,20 +639,30 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
   }
 }
 
-/* Recherche : un champ gris en gélule, sans trait. */
+/* Recherche : une gélule de la couleur des cartes, sans contour foncé (31/12/2026). Dans une carte ou une
+   feuille, elle passe en gris, sinon elle disparaîtrait. Le trait foncé reste aux champs où l'on saisit. */
 .app-iphone input:is([type="search"], [placeholder^="Rechercher"], [placeholder^="Search"]) {
+  --champ-trait: transparent;
   border-color: transparent;
   border-radius: 999px;
-  background: var(--piste);
+  background: var(--surface);
 }
-.app-iphone label:has(> input:is([type="search"], [placeholder^="Rechercher"], [placeholder^="Search"])) {
+.app-iphone :is(label, .border):has(> input:is([type="search"], [placeholder^="Rechercher"], [placeholder^="Search"])) {
+  --champ-trait: transparent;
   border-color: transparent;
   border-radius: 999px;
-  background: var(--piste);
+  background: var(--surface);
 
   & > input {
     background: transparent;
   }
+}
+.app-iphone :is(.bg-surface, .bg-card, .ios-sheet, [role="dialog"]) :is(input:is([type="search"], [placeholder^="Rechercher"], [placeholder^="Search"]), :is(label, .border):has(> input:is([type="search"], [placeholder^="Rechercher"], [placeholder^="Search"]))) {
+  --champ-fond: var(--piste);
+  background: var(--piste);
+}
+.app-iphone :is(label, .border) > input:is([type="search"], [placeholder^="Rechercher"], [placeholder^="Search"]).bg-transparent {
+  background: transparent;
 }
 /* Cartes sans trait, et boutons d'une carte blanche en gris (blanc sur blanc, ils disparaîtraient). */
 .app-iphone:not([data-theme="verre"]) .bg-surface.border-border,
@@ -815,7 +834,7 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
   backdrop-filter: blur(22px) saturate(170%);
 }
 /* Onglet principal : les boutons de la page d'abord, puis la cloche et le logo, toujours au bout. */
-.app-iphone .barre-titre[data-seul] div.barre-groupe > div {
+.app-iphone .barre-titre[data-seul] div.barre-groupe > [data-page] {
   order: -1;
 }
 .app-iphone div.barre-groupe > div:empty {
@@ -892,6 +911,7 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
 .app-iphone .barre-titre[data-fiche] ~ .page-head,
 .app-iphone .barre-titre[data-fiche] ~ * .page-head,
 .app-iphone .barre-titre[data-fiche] [data-gauche] > :not([data-retour]),
+.app-iphone .barre-titre[data-fiche] [data-filtres],
 .app-iphone .barre-titre[data-fiche="actions"] div.barre-groupe > :not([data-actions]) {
   display: none;
 }
@@ -1270,8 +1290,8 @@ html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
 }
 /* Le petit verre (`.vitre`) : un bouton rond, un carré d'action, un bloc dans une carte de verre. */
 :root {
-  --vitre: linear-gradient(150deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.5));
-  --vitre-bord: inset 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 -3px 6px -3px rgba(70, 82, 98, 0.2), 0 0 0 0.5px rgba(40, 48, 58, 0.1), 0 5px 12px -5px rgba(24, 30, 38, 0.3);
+  --vitre: rgba(255, 255, 255, 0.78);
+  --vitre-bord: inset 0 0 0 1px rgba(255, 255, 255, 0.85), 0 0 0 0.5px rgba(40, 48, 58, 0.08), 0 4px 14px -6px rgba(24, 30, 38, 0.18);
 }
 :is([data-theme="noir"], [data-theme="verre"]) {
   --vitre: linear-gradient(150deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.08));
@@ -1287,23 +1307,23 @@ html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
  */
 .tuile-verre {
   --muted-foreground: #55595f;
-  position: relative; isolation: isolate; overflow: hidden; color: var(--foreground); background-color: rgba(255, 255, 255, 0.34);
-  box-shadow: 0 0 0 0.5px rgba(40, 48, 58, 0.09), 0 10px 24px -14px rgba(24, 30, 38, 0.26);
+  position: relative; isolation: isolate; overflow: hidden; color: var(--foreground); background-color: rgba(255, 255, 255, 0.5);
+  box-shadow: 0 0 0 0.5px rgba(40, 48, 58, 0.07), 0 10px 28px -18px rgba(24, 30, 38, 0.22);
 }
 .tuile-verre::before {
   /* La photo est déjà floue et grise dans le fichier, et le reflet porte lui-même l'arrondi : sous iOS 26,
      un « filter: blur » n'est pas coupé par les coins ronds de la carte (Marc, 30/12/2026 : « ça déborde »). */
   content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
-  background: url("./assets/verre/reflet-gris.jpg") 22% 62% / 410% auto no-repeat; opacity: 0.1;
+  background: url("./assets/verre/reflet-gris.jpg") 22% 62% / 410% auto no-repeat; opacity: 0.05;
 }
 .tuile-verre[data-cote="droite"]::before { background-position: 78% 62%; }
 .tuile-verre[data-cote="long"]::before { background-position: 50% 58%; background-size: 190% auto; }
 .tuile-verre[data-cote]::after { inset: 0 !important; } /* la zone de toucher des liens agrandit leur « ::after » : ici, c'est le bord du verre */
-/* L'épaisseur du verre : le bord accroche la lumière, et s'assombrit à peine juste après. */
+/* Le bord du verre accroche la lumière, sans relief ni ombre à l'intérieur (31/12/2026 : une vitre fine, pas un bouton bombé). */
 .tuile-verre::after {
   content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
-  background: linear-gradient(150deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0) 72%, rgba(255, 255, 255, 0.45) 100%);
-  box-shadow: inset 1.5px 1.5px 0.5px -0.5px #fff, inset -1.5px -1.5px 0.5px -0.5px #fff, inset 0 0 0 1px rgba(255, 255, 255, 0.55), inset 0 0 9px 1px rgba(70, 82, 98, 0.13), inset 0 -10px 16px -13px rgba(70, 82, 98, 0.22);
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 36%);
+  box-shadow: inset 1px 1px 0.5px -0.5px #fff, inset -1px -1px 0.5px -0.5px #fff, inset 0 0 0 1px rgba(255, 255, 255, 0.6);
 }
 /* Un chiffre posé sur le verre a sa propre couche. L'iPhone redessine l'écran par carreaux : quand un
    chiffre changeait juste après l'ouverture (« 4,1K » puis « 4,2K »), il lui arrivait de n'en refaire que
@@ -1316,7 +1336,7 @@ html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
 [data-theme="noir"] .tuile-verre::before { opacity: 0.075; }
 [data-theme="noir"] .tuile-verre::after {
   background: linear-gradient(150deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0) 32%, rgba(255, 255, 255, 0) 74%, rgba(255, 255, 255, 0.07) 100%);
-  box-shadow: inset 1.5px 1.5px 0.5px -0.5px rgba(255, 255, 255, 0.42), inset -1.5px -1.5px 0.5px -0.5px rgba(255, 255, 255, 0.26), inset 0 0 0 1px rgba(255, 255, 255, 0.09), inset 0 0 10px rgba(255, 255, 255, 0.05);
+  box-shadow: inset 1px 1px 0.5px -0.5px rgba(255, 255, 255, 0.34), inset -1px -1px 0.5px -0.5px rgba(255, 255, 255, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 [data-theme="verre"] .tuile-verre { --filet: rgb(255 255 255 / 0.24); --muted-foreground: rgb(255 255 255 / 0.9); background-color: rgba(22, 25, 27, 0.2); }
 [data-theme="verre"] .tuile-verre::before { content: none; }
@@ -1437,6 +1457,23 @@ html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
   .ios-ui.kb-open .ios-tabbar-nav {
     display: none;
   }
+  /* Le contenu s'efface doucement sous la barre du bas, comme dans les apps d'Apple : on ne lit plus une
+     demi-ligne coincée derrière elle. */
+  .bas-doux {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    height: calc(env(safe-area-inset-bottom) + 6.5rem);
+    pointer-events: none;
+    background: linear-gradient(to top, var(--background) 18%, color-mix(in srgb, var(--background) 72%, transparent) 52%, transparent);
+  }
+  /* Thème Verre : le bas de la photo (une forêt, la nuit) remonte derrière la barre. */
+  [data-theme="verre"] .bas-doux {
+    background: linear-gradient(to top, rgb(11 19 24 / 0.94) 22%, rgb(11 19 24 / 0.78) 55%, transparent);
+  }
+  .kb-open .bas-doux {
+    display: none;
+  }
   /* La barre flottante du bas : verre dépoli, bord fin, ombre courte. */
   .ios-verre {
     background-color: color-mix(in srgb, var(--surface) 78%, transparent);
@@ -1543,7 +1580,7 @@ textarea[rows="1"]::placeholder {
     line-height: 1.05;
   }
   .app-iphone.ios-ui .page-title {
-    font-weight: 500;
+    font-weight: 600;
     text-wrap: balance;
   }
   .app-iphone.ios-ui .barre-titre[data-seul] ~ * .page-title {
@@ -1552,7 +1589,7 @@ textarea[rows="1"]::placeholder {
   /* La place qui reste entre la flèche et les boutons, partagée entre les lettres du titre. */
   .app-iphone.ios-ui main .barre-titre[data-fleche] ~ * .page-title:not(.text-\[28px\]),
   .app-iphone.ios-ui .barre-titre[data-fleche] ~ main .page-title:not(.text-\[28px\]) {
-    font-size: clamp(20px, calc((100vw - 8rem - var(--barre-droite, 0px)) / (var(--lettres, 10) * 0.54)), var(--t-page));
+    font-size: clamp(20px, calc((100vw - 8rem - var(--barre-droite, 0px)) / (var(--lettres, 10) * 0.56)), var(--t-page));
   }
   /* La phrase du haut (accueil, collabs, fiche marque) : une taille sous le grand titre. */
   .ios-ui .page-phrase {

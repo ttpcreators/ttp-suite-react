@@ -16,6 +16,7 @@ import { Loader, Spin } from "@/components/ui/loader";
 import { Mail, MailOpen, ArrowDownLeft, ArrowUpRight, ArrowLeft, Archive, Inbox, Search, PenLine, Reply, Forward, Settings2, RefreshCw, Send, Copy, MessageSquareText, Trash2, Undo2, BookUser, UsersRound, ChevronLeft, ChevronRight, ChevronDown, CircleAlert, Keyboard, RotateCw, X, FilePen, Smartphone, CircleSlash, type LucideIcon, UserRound } from "@/components/icons";
 import { GmailIcon } from "@/components/ui/canal-icons";
 import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
+import { PhoneMenu } from "@/components/ui/phone-bar";
 import {
   deleteGmailDraft, draftBodyText, draftDeleteErrText, gmailDraftLocalKey, isReplyDraft, parseDraftsRes, parseReplyDraftKey, seedReplyDraft,
   type GmailDraftRow, type ReplyDraft,
@@ -2461,6 +2462,12 @@ export function Mails() {
     setTodoOnly(v === "todo");
   };
   const hasUnreadShown = boxAll.some((t) => t.unread);
+  const actionsListe = [
+    ...(folder === "inbox" && hasUnreadShown && !allReadBusy ? [{ key: "allread", label: "Tout marquer comme lu", icon: MailOpen, onClick: () => void markAllRead() }] : []),
+    ...(busyNow ? [] : [{ key: "refresh", label: "Actualiser", icon: RefreshCw, onClick: () => void refreshList(folder) }]),
+    { key: "settings", label: "Signature et délai d'annulation", icon: Settings2, onClick: () => setSettingsOpen(true) },
+    ...(phone ? [] : [{ key: "keys", label: "Raccourcis clavier", icon: Keyboard, onClick: () => setHelpOpen((v) => !v) }]),
+  ];
   const inboxCol = (
     <section className={cn(listCls, readerOpen && "max-lg:hidden")} aria-label={folder === "sent" ? "Envoyés" : "Boîte de réception"}>
       <div className="shrink-0 pb-3 pt-2 lg:border-b lg:border-border lg:px-4 lg:pb-2.5 lg:pt-3">
@@ -2477,16 +2484,16 @@ export function Mails() {
           </div>
           <span className="max-lg:hidden">{boxSelect}</span>
           {busyNow && <Spin size={14} />}
-          <ActionMenu
-            label="Plus d'actions"
-            buttonClassName="grid h-8 w-8 shrink-0 place-items-center rounded-[14px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-lg:h-11 max-lg:w-11"
-            items={[
-              ...(folder === "inbox" && hasUnreadShown && !allReadBusy ? [{ key: "allread", label: "Tout marquer comme lu", icon: MailOpen, onClick: () => void markAllRead() }] : []),
-              ...(busyNow ? [] : [{ key: "refresh", label: "Actualiser", icon: RefreshCw, onClick: () => void refreshList(folder) }]),
-              { key: "settings", label: "Signature et délai d'annulation", icon: Settings2, onClick: () => setSettingsOpen(true) },
-              ...(phone ? [] : [{ key: "keys", label: "Raccourcis clavier", icon: Keyboard, onClick: () => setHelpOpen((v) => !v) }]),
-            ]}
-          />
+          {/* Téléphone : « … » monte dans la barre du haut, la recherche prend toute la largeur. */}
+          {phone ? (
+            <PhoneMenu items={readerOpen ? [] : actionsListe} />
+          ) : (
+            <ActionMenu
+              label="Plus d'actions"
+              buttonClassName="grid h-8 w-8 shrink-0 place-items-center rounded-[14px] text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-lg:h-11 max-lg:w-11"
+              items={actionsListe}
+            />
+          )}
         </div>
         {/* Téléphone : une seule rangée, le dossier puis ce qu'on veut voir. */}
         <div className="-mx-4 mt-2.5 flex items-center gap-2 overflow-x-auto px-4 lg:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

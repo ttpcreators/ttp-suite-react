@@ -120,7 +120,7 @@ export function CarteNouvelles({ titre, dernier, onChoisir }: { titre: string; d
     return (
       <section aria-label={titre} data-objet="nouvelles">
         <h2 className="px-1 text-[17px] font-medium leading-tight text-foreground">{titre}</h2>
-        {echange && <div className="px-1">{echange}</div>}
+        {echange && <div className="px-1 iphone:px-0">{echange}</div>}
         <ActionsFiche
           className="mt-3"
           actions={[

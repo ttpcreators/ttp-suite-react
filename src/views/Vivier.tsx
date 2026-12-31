@@ -43,7 +43,6 @@ import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { useNavActionSlot } from "@/lib/navAction";
 import { FilterPanel } from "@/components/ui/filter-panel";
 import { texteSur } from "../../supabase/functions/_shared/texteSur.ts";
-import { PhonePills } from "@/components/ui/phone-bar";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { DateInput } from "@/components/ui/date-range-picker";
 import { fmtDay, todayISO } from "@/lib/dates";
@@ -932,25 +931,19 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
 
       <div className={cn("grid items-start gap-5", showInspector && "grid-cols-[minmax(0,1fr)_320px]")}>
         <div className="@container min-w-0">
-          {/* Téléphone : recherche, puis UNE rangée de statuts qui défile ; catégorie, contact et
-              tri dans la feuille « Filtres ». */}
+          {/* Téléphone : la recherche ; statut, catégorie, contact et tri derrière « Filtres », en haut. */}
           {iosPhone && (
             <>
-              <PillSearch className="mb-2 sm:max-w-none" value={pageQ} onChange={setPageQ} placeholder="Rechercher" />
-              <PhonePills
-                className="mb-3"
-                label="Filtrer par statut de scouting"
-                value={statusFilter}
-                onChange={(v) => setStatusFilter(v as ScoutStatus | "__all__")}
-                options={[{ value: "__all__", label: "Tous", count: filtered.length }, ...STATUSES.map((s) => ({ value: s.v, label: s.short }))]}
-                after={
+              <PillSearch className="mb-4 sm:max-w-none" value={pageQ} onChange={setPageQ} placeholder="Rechercher" />
                   <FilterPanel
-                    activeCount={(tagFilter !== ALL ? 1 : 0) + (contactFilter !== "all" ? 1 : 0)}
+                    activeCount={(statusFilter !== "__all__" ? 1 : 0) + (tagFilter !== ALL ? 1 : 0) + (contactFilter !== "all" ? 1 : 0)}
                     onClear={() => {
+                      setStatusFilter("__all__");
                       setTagFilter(ALL);
                       setContactFilter("all");
                     }}
                     groups={[
+                      { id: "statut", label: "Statut", value: statusFilter, onChange: (v: string) => setStatusFilter(v as ScoutStatus | "__all__"), options: [{ value: "__all__", label: "Tous" }, ...STATUSES.map((s) => ({ value: s.v, label: s.short }))] },
                       ...(tagList.length > 0
                         ? [{ id: "cat", label: K.catLabel, value: tagFilter, onChange: setTagFilter, options: [{ value: ALL, label: K.allCats, count: rows.length }, ...tagList.map((t) => ({ value: t.key, label: t.label, count: t.count }))] }]
                         : []),
@@ -958,8 +951,6 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
                       { id: "tri", label: "Trier", value: sortBy, onChange: (v: string) => setSortBy(v as ScoutSort), options: SCOUT_SORTS.map((v) => ({ value: v, label: SORT_LABEL[v].charAt(0).toLocaleUpperCase("fr") + SORT_LABEL[v].slice(1) })) },
                     ]}
                   />
-                }
-              />
             </>
           )}
           {!iosPhone && <>

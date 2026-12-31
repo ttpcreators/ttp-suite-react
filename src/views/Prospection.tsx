@@ -27,6 +27,7 @@ import { openCollab } from "@/lib/collabLinksDb";
 import { fmtAgoDays, fmtAgoSince, fmtDay } from "@/lib/dates";
 import { titleCase } from "@/lib/utils";
 import { FilterPanel } from "@/components/ui/filter-panel";
+import { useIsPhone } from "@/lib/iosUi";
 import { HelpTip } from "@/components/ui/help-tip";
 import { TONE_PILL, TONE_TEXT } from "@/lib/statusTone";
 import {
@@ -130,6 +131,7 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
   // Lot 8, puis idée 12 du 13/12 : prospects passés à Marc pour le closing, avec 4 champs
   // obligatoires (blob agence `prospectRelais`, clé = id ; forme dans _shared/dealsEquipe.ts).
   const { data: relaisBlob } = useAppState<Record<string, Relais>>((st: AppState) => (st.prospectRelais as Record<string, Relais> | undefined) ?? {});
+  const phone = useIsPhone();
   const [relaisLocal, setRelaisLocal] = useState<Record<string, Relais | null>>({});
   const relais: Record<string, Relais> = Object.fromEntries(
     Object.entries({ ...(relaisBlob ?? {}), ...relaisLocal }).filter((e): e is [string, Relais] => !!e[1]),
@@ -617,20 +619,27 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
     />
   ) : undefined;
   const toolbar = (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-      {stageTabs}
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-2 empty:hidden iphone:mb-0">
+      {/* Téléphone : l'étape est avec les autres filtres, en haut à côté du titre. */}
+      {!phone && stageTabs}
       {/* Filtre d'ordre seulement une fois les contacts lus (dernier échange noté connu). */}
-      {!brandContacts ? layoutTabs : (
+      {!brandContacts && !phone ? layoutTabs : (
         <FilterPanel
-          activeCount={ordre === "anciennes" ? 1 : 0}
-          onClear={() => setOrdre("pipeline")}
-          groups={[{
+          activeCount={(ordre === "anciennes" ? 1 : 0) + (phone && effStage !== "Tous" ? 1 : 0)}
+          onClear={() => { setOrdre("pipeline"); if (phone) setStageFilter("Tous"); }}
+          groups={[...(phone ? [{
+            id: "etape",
+            label: "Étape",
+            value: effStage,
+            onChange: setStageFilter,
+            options: stageChips.map((chip) => ({ value: chip, label: chipLabel(chip), count: chip === DORMANTES ? dormantes.length : undefined })),
+          }] : []), ...(brandContacts ? [{
             id: "ordre",
             label: "Ordre",
             value: ordre,
-            onChange: (v) => setOrdre(v === "anciennes" ? "anciennes" : "pipeline"),
+            onChange: (v: string) => setOrdre(v === "anciennes" ? "anciennes" : "pipeline"),
             options: [{ value: "pipeline", label: "Pipeline" }, { value: "anciennes", label: "Les plus anciennes d'abord" }],
-          }]}
+          }] : [])]}
           right={layoutTabs}
         />
       )}

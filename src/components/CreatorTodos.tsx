@@ -814,9 +814,10 @@ export function CreatorTodos(p: Props) {
 
   return (
     <div>
-      {/* Téléphone : où il en est, en un coup d'œil, avec les filtres au bout (le bouton seul faisait vide). */}
+      {/* Téléphone : où il en est, en un coup d'œil. Les filtres sont dans la barre du haut. */}
+      {iosPhone && rows.length > 0 && filtres}
       {iosPhone && rows.length > 0 && (
-        <section className="flex items-center gap-3.5 verre-liquide rounded-[26px] p-4">
+        <section className="flex items-center gap-4 rounded-[24px] bg-surface p-4">
           <AnneauLueur ton={point.reste ? "encours" : "ok"} etat={point.reste ? point.part : "ferme"} taille={60} trait={3.6}>
             {point.reste ? <span className="text-[15px] font-medium tabular-nums leading-none text-foreground">{point.faites}/{point.reste + point.faites}</span> : <Check className="h-6 w-6 text-foreground" />}
           </AnneauLueur>
@@ -830,7 +831,6 @@ export function CreatorTodos(p: Props) {
               ].filter(Boolean)[0] || t("Rien pour aujourd'hui")}
             </p>
           </div>
-          {filtres}
         </section>
       )}
       <PageHeaderRow>

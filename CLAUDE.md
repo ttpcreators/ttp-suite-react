@@ -266,6 +266,12 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   Facturation, Documents et Contrats) et un détail de 13 px ; un avatar est un carré arrondi ; la
   recherche d'une page à sous-pages se met à côté de leur menu (`ACoteDesOnglets`, `folder-tabs.tsx`) ;
   un nombre déjà lisible dans la liste n'est pas répété en haut.
+- **La retouche « Apple »** (Marc, 31 déc. 2026 : « avec du recul, je suis pas fan ») : sur téléphone, une page
+  se lit de haut en bas : son titre, un seul bloc qui compte, puis la liste. Les titres de section partent du
+  bord des cartes, demi-gras. Une recherche est une pastille blanche sans contour. Le verre n'a ni relief ni
+  ombre intérieure. La jauge d'objectif est d'une seule couleur. Le contenu s'efface sous la barre du bas
+  (`.bas-doux`). Le « ? » du titre s'en va après trois visites : toucher le titre ouvre l'aide
+  (`src/lib/aideVue.ts`). Dans une fiche, « … » et les actions vont dans la barre du titre (`RetourFiche`).
 - **Le thème Verre sur iPhone** est un verre dépoli posé sur une photo floue (`fond-soir.webp`, bloc
   `.app-iphone[data-theme="verre"]` de `index.css`) : tout texte y garde un contraste de 4,5.
 - **Le rapport du mois sur fond clair** (Marc, 30 déc. 2026 : « sur fond gris ou blanc, pas une photo ») : le
@@ -287,7 +293,9 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   - les explications : jamais affichées en permanence, toujours derrière un « ? »
     (`src/components/ui/help-tip.tsx`) ;
   - pas de doublon : une info ou un filtre n'apparaît qu'une fois par page ; les filtres
-    d'une page = un bouton « Filtres » (`FilterPanel`), pas une carte.
+    d'une page = un bouton « Filtres » (`FilterPanel`), pas une carte. Sur téléphone, ce bouton est un rond
+    dans la barre du titre et tout s'y range : statut, tri, affichage. Jamais une rangée de menus au-dessus
+    d'une liste.
 - **Gestes « à la Apple » sur téléphone** (Marc, 8 déc. 2026), agence et créateur :
   - une ligne de liste qu'on peut supprimer se glisse vers la gauche (`SwipeRow`,
     `src/components/mobile/swipe-row.tsx`) ;
@@ -345,6 +353,13 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   une liste dont la table n'a pas bougé (compteurs de la fonction SQL `compteurs_tables`) et n'envoie que huit
   lectures à la fois. Une page n'a rien à faire. Toute écriture fait tout oublier, une Edge Function aussi : en
   ajouter une qui ne fait que lire à `SERVEUR_LECTURE`, une fonction SQL à `FONCTIONS_LECTURE`.
+  Une règle d'accès en lecture qui dépend d'une autre table (un créateur lit une tâche parce qu'une collab est à
+  lui) s'ajoute à `DEPEND_DE`, sinon le changement ne se voit pas : `lecturesRegles.test.ts` compare avec `SETUP.sql`.
+- **Les échanges entre l'app iPhone et la webapp** (Marc, 31 déc. 2026 : « je veux 0 bug ») : chaque appareil
+  demande toutes les 10 secondes ce qui a changé (`src/lib/useLive.ts`), à chaque retour dans l'app, au retour du
+  réseau et à chaque notification reçue (`ttp-nouveau`). Postgres publie ses compteurs une dizaine de secondes
+  après une écriture : `sql/2026-12-31-echanges-rapides.sql` les fait publier tout de suite (10 secondes au plus
+  au lieu de 20). Une nouvelle table reçoit ce déclencheur (`zz_compter_tout_de_suite`) en relançant ce fichier.
 - **Événements Agenda** : toute modification depuis l'app repasse par `src/lib/db.ts` (qui
   pose `sync_source = 'agence'` pour la synchro Google, puis la relance quelques secondes
   après : `synchroAgendaApresEcriture` de `src/lib/googleCalendar.ts`). Une écriture faite

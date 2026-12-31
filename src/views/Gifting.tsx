@@ -24,6 +24,7 @@ import { toISODate, fmtDayAny } from "@/lib/dates";
 import { cn, titleCase } from "@/lib/utils";
 import { GIFT_COLS, GIFT_STATUS, DEFAULT_MENTIONS, giftObjet, giftStatusMeta, type Gift as GiftRow } from "@/lib/gifting";
 import { PeriodFilter, periodsFrom, inPeriod } from "@/components/ui/period-filter";
+import { FilterPanel } from "@/components/ui/filter-panel";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
@@ -296,24 +297,37 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
         </div>
       </PageHeaderRow>
 
-      {/* Affichage + période : barre sous l'en-tête (comme Briefs et Collabs) */}
-      {(list.length > 0 || periods.length > 0) && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {periods.length > 0 ? <PeriodFilter value={period} onChange={setPeriod} periods={periods} /> : <span />}
-          {list.length > 0 && (
-            <Tabs
-              label="Affichage des giftings"
-              value={view}
-              onValueChange={(v) => setView(v as GView)}
-              items={[
-                ...(embedded ? [{ value: "detail", label: "Détail", icon: <PanelsTopLeft className="h-4 w-4" />, hideLabel: "mobile" as const }] : []),
-                { value: "cards", label: "Cartes", icon: <LayoutGrid className="h-4 w-4" />, hideLabel: "mobile" },
-                { value: "list", label: "Liste", icon: <ListIcon className="h-4 w-4" />, hideLabel: "mobile" },
-              ]}
+      {/* Affichage et période : sous l'en-tête (comme Briefs et Collabs) ; sur téléphone, derrière « Filtres ». */}
+      {(list.length > 0 || periods.length > 0) && (() => {
+        const vues = list.length > 0 && (
+          <Tabs
+            label="Affichage des giftings"
+            value={view}
+            onValueChange={(v) => setView(v as GView)}
+            items={[
+              ...(embedded ? [{ value: "detail", label: "Détail", icon: <PanelsTopLeft className="h-4 w-4" />, hideLabel: "mobile" as const }] : []),
+              { value: "cards", label: "Cartes", icon: <LayoutGrid className="h-4 w-4" />, hideLabel: "mobile" },
+              { value: "list", label: "Liste", icon: <ListIcon className="h-4 w-4" />, hideLabel: "mobile" },
+            ]}
+          />
+        );
+        if (iosPhone)
+          return (
+            <FilterPanel
+              activeCount={period ? 1 : 0}
+              onClear={() => setPeriod("")}
+              groups={[]}
+              right={vues}
+              extra={periods.length > 0 ? <Field label="Période" forme="ligne"><PeriodFilter value={period} onChange={setPeriod} periods={periods} /></Field> : undefined}
             />
-          )}
-        </div>
-      )}
+          );
+        return (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {periods.length > 0 ? <PeriodFilter value={period} onChange={setPeriod} periods={periods} /> : <span />}
+            {vues}
+          </div>
+        );
+      })()}
 
       {embedded && !loading && list.length > 0 && (() => {
         const c = giftCounts(shown);

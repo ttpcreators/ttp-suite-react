@@ -61,6 +61,7 @@ import { ActionMenu, askConfirm, type ActionItem } from "@/components/ui/action-
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { PeriodFilter, periodsFrom, inPeriod, periodToRange, periodLabel } from "@/components/ui/period-filter";
+import { FilterPanel } from "@/components/ui/filter-panel";
 import { fullMonthOf, rangeLabel } from "@/lib/dateRange";
 import { useCreators } from "@/lib/useCreators";
 import { ACOMPTE_DEFAUT, acompte as acompteMontants, acomptesDuDevis, alertePrix, baseHorsOptions, devisOptions, lignesAcompte, marqueNouvelle, OPTION_PREFIX, relancesAFaire } from "@/lib/devisPlus";
@@ -2059,7 +2060,14 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
           </section>
         )}
 
-        <div className="mb-4 flex iphone:mt-4 flex-wrap items-center justify-between gap-3">
+        {iosPhone && (
+          <FilterPanel
+            activeCount={quoteFilter !== "Tous" ? 1 : 0}
+            onClear={() => setQuoteFilter("Tous")}
+            groups={[{ id: "statut", label: "Statut", value: quoteFilter, onChange: (v) => setQuoteFilter(v as QuoteShownStatus | "Tous"), options: chips }]}
+          />
+        )}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 max-md:hidden">
           <FilterBar value={quoteFilter} onChange={(v) => setQuoteFilter(v as QuoteShownStatus | "Tous")} options={chips} className="min-w-0 flex-1 md:min-w-auto md:flex-initial" />
         </div>
 
@@ -2327,15 +2335,22 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
         </div>
       )}
 
-      {/* Filtres (pastilles desktop · sélecteur mobile) */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      {/* Filtres : des pastilles sur ordinateur ; sur téléphone, derrière le bouton du haut. */}
+      {iosPhone && (
+        <FilterPanel
+          activeCount={(statusFilter !== "Tous" ? 1 : 0) + (period ? 1 : 0)}
+          onClear={() => { setStatusFilter("Tous"); setPeriod(""); }}
+          groups={[{ id: "statut", label: "Statut", value: statusFilter, onChange: (v) => setStatusFilter(v as InvoiceStatus | "Tous"), options: statusChips }]}
+          extra={periods.length > 0 ? <Field label="Période" forme="ligne"><PeriodFilter value={period} onChange={setPeriod} periods={periods} allLabel="Toutes dates" forward /></Field> : undefined}
+        />
+      )}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 max-md:hidden">
         <FilterBar
           value={statusFilter}
           onChange={(v) => setStatusFilter(v as InvoiceStatus | "Tous")}
           options={statusChips}
           className="min-w-0 flex-1 md:min-w-auto md:flex-initial"
         />
-        {periods.length > 0 && iosPhone && <PeriodFilter value={period} onChange={setPeriod} periods={periods} allLabel="Toutes dates" forward className="shrink-0" />}
       </div>
 
       {/* Liste */}
