@@ -12,7 +12,9 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 it("le passage des nouvelles rend la main tout de suite, un seul à la fois, et rien ne se perd", async () => {
   const [fichierEv, lu] = [join(dir, "ev.txt"), join(dir, "lu.txt")];
   const fins: ((code: number) => void)[] = [];
-  const nouvelles = passageDesNouvelles({ fichierEv, lu, lancer: () => new Promise<number>((r) => fins.push(r)) });
+  let heure = 0;
+  let pause = false;
+  const nouvelles = passageDesNouvelles({ fichierEv, lu, lancer: () => new Promise<number>((r) => fins.push(r)), enPause: () => pause, maintenant: () => heure });
   expect(nouvelles()).toBeNull(); // rien à lire
   writeFileSync(fichierEv, "a\n");
   const premier = nouvelles();
@@ -25,6 +27,12 @@ it("le passage des nouvelles rend la main tout de suite, un seul à la fois, et 
   fins[0](1); // raté : « a » revient dans la file
   await premier;
   expect(readFileSync(fichierEv, "utf8")).toBe("b\na\n");
+  // Pas de nouvel essai dans la seconde, ni tant que Claude est déconnecté.
+  expect(nouvelles()).toBeNull();
+  heure = 5 * 60_000;
+  pause = true;
+  expect(nouvelles()).toBeNull();
+  pause = false;
   const second = nouvelles();
   expect(readFileSync(lu, "utf8")).toBe("b\na\n");
   fins[1](0);
