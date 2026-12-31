@@ -75,7 +75,16 @@ export function PilotageArgent({ telephone }: { telephone?: { partie: string | n
     };
   }, [live]);
 
-  if (!invoices) return null;
+  if (!invoices) {
+    // Les deux lignes sont déjà là pendant la lecture : la page ne descend pas quand leurs chiffres arrivent.
+    if (telephone?.partie !== null) return null;
+    return (
+      <>
+        <LigneReglage icon={TrendingUp} teinte="bleu" titre="Prévision du mois" onClick={() => telephone.ouvrir("prevision")} />
+        <LigneReglage icon={Euro} teinte="vert" titre="Qui rapporte" onClick={() => telephone.ouvrir("rapporte")} />
+      </>
+    );
+  }
   const details = (app?.invoiceDetails as Record<string, InvoiceDetailLike> | undefined) ?? {};
   const roster = commissionMap(creators);
   const saved = (app?.creatorCommission as Record<string, number> | undefined) ?? {};
@@ -194,7 +203,7 @@ export function PilotageArgent({ telephone }: { telephone?: { partie: string | n
           </HelpTip>
         </div>
         <div className="mt-1.5 text-[26px] font-semibold leading-none tracking-tight tabular-nums text-foreground">{formatEuro(Math.round(prev.total))}</div>
-        {cible && <div className="mt-1 text-[12px] text-muted-foreground">{Math.round((prev.total / cible) * 100)} % de la cible ({formatEuro(cible)})</div>}
+        {cible && <div className="mt-1 text-[12px] text-muted-foreground">{pourcentObjectif(prev.total, cible)} de la cible ({formatEuro(cible)})</div>}
         <div className="mt-3 flex flex-col gap-1 text-[12px] tabular-nums text-muted-foreground">
           <span>Encaissé {formatEuro(Math.round(prev.encaisse))}</span>
           <span>Factures en attente (70 %) {formatEuro(Math.round(prev.factures))}</span>

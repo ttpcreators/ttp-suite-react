@@ -1,13 +1,15 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FenetreFilNouvelles } from "@/components/nouvelles";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { BlocAccueil } from "@/components/accueil-iphone";
 import { CheckCircle2, ChevronRight, MessageCircle } from "@/components/icons";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
+import { LoadingRows } from "@/components/ui/loading";
 import { NewDot } from "@/components/ui/new-dot";
 import { nextPoint, norm } from "@/lib/creatorTracking";
 import { etatRoster, rangerRoster, TITRE_GROUPE, type EtatRoster } from "@/lib/equipe";
 import { rangerNouvelles } from "@/lib/nouvelles";
+import { useIsFounder } from "@/lib/useFounder";
 import { useNouvelles } from "@/lib/nouvellesDb";
 import { requestIntent } from "@/lib/openIntent";
 import { TONE_TEXT } from "@/lib/statusTone";
@@ -25,8 +27,17 @@ export type CreateurRoster = { id: string; name: string; photo: string; status: 
 export function RosterIphone({ liste, onOpen }: { liste: CreateurRoster[]; onOpen?: (name: string) => void }) {
   const blobs = useSuiviBlobs();
   const signaux = useSuiviSignals();
-  const { liste: nouvelles, relire } = useNouvelles();
+  const { liste: nouvelles, lues, relire } = useNouvelles();
   const [ecrire, setEcrire] = useState<string | null>(null);
+  // Les groupes dépendent des collabs et des échanges : on les attend (2,5 s au plus), sinon un créateur
+  // change de groupe sous les yeux.
+  const fondateur = useIsFounder() === true;
+  const [assez, setAssez] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setAssez(true), 2500);
+    return () => clearTimeout(t);
+  }, []);
+  const pret = assez || (signaux.collabs !== null && lues && blobs.pret && (!fondateur || signaux.reversements !== null));
 
   const etats = useMemo(() => {
     const attendent = new Set(rangerNouvelles(nouvelles).filter((f) => f.attend).map((f) => norm(f.creator)));
@@ -43,6 +54,14 @@ export function RosterIphone({ liste, onOpen }: { liste: CreateurRoster[]; onOpe
     }
     return m;
   }, [liste, blobs, signaux, nouvelles]);
+
+  // Même hauteur que les groupes (64 px par créateur, plus le titre) : ce qui suit ne bouge pas.
+  if (!pret)
+    return (
+      <div style={{ minHeight: 64 * liste.length + 110 }}>
+        <LoadingRows rows={Math.min(Math.max(liste.length, 3), 8)} className="mt-3" />
+      </div>
+    );
 
   return (
     <div className="blocs-accueil">

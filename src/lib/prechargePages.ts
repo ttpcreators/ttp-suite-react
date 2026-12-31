@@ -2,8 +2,9 @@
  * Pages principales téléchargées en silence une fois l'accueil affiché : la première
  * ouverture de Collabs, To-do, Mails… n'attend plus son fichier (à chaque mise en ligne,
  * tous les fichiers sont à reprendre). Une page à la fois, quand l'appareil est au repos.
- * Rien en économie de données ou sur un réseau très lent.
+ * Rien en économie de données ou sur un réseau très lent (sauf dans l'app iPhone : rien à télécharger).
  */
+import { estAppNative } from "./appNative";
 import { preparerPage } from "./appUpdate";
 
 type Reseau = { saveData?: boolean; effectiveType?: string };
@@ -20,8 +21,16 @@ const PAGES: (() => Promise<unknown>)[] = ["Collabs", "Todo", "Mails", "RosterTa
   (cle) => () => preparerPage(cle),
 );
 
+/** Toutes les autres pages de l'agence : préparées dans l'app iPhone seulement, où elles sont déjà sur
+    le téléphone. Sans cela, React laisse l'écran vide 300 ms à la première ouverture de chacune. */
+const AUTRES: (() => Promise<unknown>)[] = [
+  "Stats", "Objectifs", "Briefs", "Documents", "Contrats", "Relances", "Devis", "Checklist", "AgentView", "Mediakit", "Gifting", "Debrief", "Idees", "Parametres",
+  "Reversements", "Echeances", "Exclusivites", "Prospection", "PagesVente", "Vivier", "Sourcing", "BaseCreateurs", "WhatsappView", "Compta", "Templates", "Activite",
+  "Corbeille", "Acces", "Diagnostique", "EngagementSuivi", "Engagement", "Pricing",
+].map((cle) => () => preparerPage(cle));
+
 /** Lance le préchargement `delai` ms plus tard ; renvoie la fonction qui l'arrête. */
-export function prechargerPages(delai = 2500, pages = PAGES): () => void {
+export function prechargerPages(delai = 2500, pages = estAppNative() ? [...PAGES, ...AUTRES] : PAGES): () => void {
   let arret = false;
   let t: ReturnType<typeof setTimeout> | undefined;
   const auRepos = (f: () => void) => {
@@ -32,7 +41,7 @@ export function prechargerPages(delai = 2500, pages = PAGES): () => void {
   const suivante = (i: number) => {
     if (arret || i >= pages.length) return;
     const c = (navigator as Navigator & { connection?: Reseau }).connection;
-    if (!reseauPermet(c, navigator.onLine)) return;
+    if (!estAppNative() && !reseauPermet(c, navigator.onLine)) return;
     // Échec (coupure, nouvelle version en ligne) : on s'arrête, la page se chargera à l'ouverture.
     pages[i]().then(() => auRepos(() => suivante(i + 1)), () => {});
   };

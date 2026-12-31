@@ -499,7 +499,7 @@ export function Documents() {
       </InlineForm>
 
       {/* Téléphone : la recherche, et tout le reste derrière « Filtres », en haut à côté du titre. */}
-      {phone && rows !== null && rows.length > 1 && (
+      {phone && (rows === null || rows.length > 1) && (
         <>
           <PillSearch className="mb-4" value={pageQ} onChange={setPageQ} placeholder="Rechercher" />
           <FilterPanel

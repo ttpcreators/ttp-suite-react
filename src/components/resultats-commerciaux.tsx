@@ -48,7 +48,8 @@ export function ResultatsCommerciaux() {
     };
   }, [live, mois]);
 
-  if (!collabs) return null;
+  // Téléphone : la carte garde sa place pendant le chargement, le reste de la page ne saute pas.
+  if (!collabs) return telephone ? <div aria-hidden className="tuile-verre h-[214px] rounded-[24px]" /> : null;
   const r = resultatsMois(collabs, (app?.collabApporteur as Record<string, Apporteur> | undefined) ?? {}, mois);
   const moisLabel = new Intl.DateTimeFormat("fr-FR", { month: "long" }).format(new Date(`${mois}-15T12:00:00`));
 
@@ -98,7 +99,7 @@ export function ResultatsCommerciaux() {
       <div className="mt-2 text-[12px] tabular-nums text-muted-foreground">
         {r.deals} deal{r.deals > 1 ? "s" : ""} · panier moyen {formatEuro(r.panierMoyen)}
         {r.sousMinimum > 0 ? ` · ${r.sousMinimum} sous 500 € HT` : ""}
-        {r.avancement !== null ? ` · ${r.avancement} % de la cible` : ""}
+        {r.cible ? ` · ${pourcentObjectif(r.signeHt, r.cible)} de la cible` : ""}
       </div>
 
       {r.parApporteur.length > 0 && (

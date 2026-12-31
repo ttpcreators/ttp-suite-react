@@ -418,10 +418,10 @@ function frTime(s: string): number {
 }
 
 const WidgetsCreateur = lazy(lazyImport(() => import("@/components/widgets-iphone").then((m) => ({ default: m.WidgetsCreateur }))));
-const CreatorStatsCard = lazy(lazyImport(() => import("./charts/CreatorStatsCard")));
+const CreatorStatsCard = lazy(lazyImport(() => import("./charts/CreatorStatsCard"), "CreatorStatsCard"));
 const CreatorMailbox = lazy(lazyImport(() => import("./CreatorMails").then((m) => ({ default: m.CreatorMailbox })), "CreatorMails"));
 /** Pages prises d'avance, comme côté agence : le premier toucher sur « Mail » n'attend rien. */
-const PAGES_CREATEUR = [() => preparerPage("CreatorMails"), () => import("./charts/CreatorStatsCard")];
+const PAGES_CREATEUR = [() => preparerPage("CreatorMails"), () => preparerPage("CreatorStatsCard")];
 
 /** Salutation selon l'heure (comme l'Aperçu agence). */
 function greetingWord(): string {

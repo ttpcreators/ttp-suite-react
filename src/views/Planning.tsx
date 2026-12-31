@@ -22,6 +22,7 @@ import { IgPlanner } from "@/components/IgPlanner";
 import { KIND_LABEL, type PlanKind } from "@/lib/igPlanner";
 import { useAppState, type AppState } from "@/lib/appState";
 import { useExclusivites } from "@/lib/useExclusivites";
+import { useStickyState } from "@/lib/useStickyState";
 import type { AujDeadline } from "@/lib/aujourdhui";
 import { ChevronDown } from "@/components/icons";
 import { titleCase } from "@/lib/utils";
@@ -37,6 +38,33 @@ import { Accordeon } from "@/components/ui/accordeon";
  * (programmation, publiés tout seuls à l'heure). Un clic sur un post de l'agenda
  * ouvre ce post dans l'onglet Posts Instagram.
  */
+/**
+ * Téléphone : « Sponsos trop rapprochés », une ligne à ouvrir. L'alerte arrive après le calendrier : sa
+ * place est gardée quand elle était là la dernière fois, et la journée ne descend plus toute seule.
+ */
+function AlerteProches({ proches, prete }: { proches: ReturnType<typeof sponsosRapproches>; prete: boolean }) {
+  const [avant, setAvant] = useStickyState<"oui" | "non">("planning:alerte", ["oui", "non"], "non");
+  const la = proches.length > 0 ? "oui" : "non";
+  useEffect(() => {
+    if (prete) setAvant(la);
+  }, [prete, la, setAvant]);
+  if (!proches.length) return !prete && avant === "oui" ? <div aria-hidden className="h-[52px] rounded-[20px] bg-surface" /> : null;
+  return (
+    <Accordeon
+      lignes={[{
+        cle: "sponsos",
+        titre: <span className="flex items-center gap-2.5"><span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-[var(--pill-wait)]" />Sponsos trop rapprochés</span>,
+        droite: proches.length > 1 ? proches.length : undefined,
+        contenu: proches.map((p) => (
+          <p key={p.creator + p.days.join()}>
+            {titleCase(p.creator)} : {p.brands.join(" et ")} ({p.days.map((d) => fmtDay(d)).join(" puis ")}). Espace-les d'au moins 2 jours.
+          </p>
+        )),
+      }]}
+    />
+  );
+}
+
 export function Planning() {
   const [tab, setTab] = useState<"agenda" | "instagram">("agenda");
   const [focus, setFocus] = useState<string | null>(null);
@@ -151,10 +179,12 @@ function Agenda({ onOpenPost, rdv, onRdvOuvert }: { onOpenPost: (id: string) => 
     };
   }, [live]);
   const [publis, setPublis] = useState<PubliCollab[]>([]);
+  const [publisLues, setPublisLues] = useState(false);
   useEffect(() => {
     let alive = true;
     // Colonne pas encore créée (SQL 2026-12-30) ou lecture ratée : aucune publication affichée.
     void supabase.from("collabs").select("id,brand,creator,step,status,publication_le").not("publication_le", "is", null).then(({ data }) => {
+      if (alive) setPublisLues(true);
       if (alive && data) setPublis(data as PubliCollab[]);
     });
     return () => {
@@ -388,21 +418,7 @@ function Agenda({ onOpenPost, rdv, onRdvOuvert }: { onOpenPost: (id: string) => 
           <span className="text-foreground">{dateDuJour()}</span> · {todayLine}
         </p>
       )}
-      {/* Téléphone : une ligne à ouvrir, la journée reste en haut de l'écran. */}
-      {proches.length > 0 && phone && (
-        <Accordeon
-          lignes={[{
-            cle: "sponsos",
-            titre: <span className="flex items-center gap-2.5"><span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-[var(--pill-wait)]" />Sponsos trop rapprochés</span>,
-            droite: proches.length > 1 ? proches.length : undefined,
-            contenu: proches.map((p) => (
-              <p key={p.creator + p.days.join()}>
-                {titleCase(p.creator)} : {p.brands.join(" et ")} ({p.days.map((d) => fmtDay(d)).join(" puis ")}). Espace-les d'au moins 2 jours.
-              </p>
-            )),
-          }]}
-        />
-      )}
+      {phone && <AlerteProches proches={proches} prete={rows !== null && publisLues} />}
       {proches.length > 0 && !phone && (
         <div role="note" className="relative overflow-hidden rounded-[20px] border border-border bg-surface py-3 pl-5 pr-4 text-[13px] leading-relaxed text-muted-foreground shadow-card">
           <span aria-hidden className="absolute inset-y-3 left-2 w-[3px] rounded-full bg-wait" />

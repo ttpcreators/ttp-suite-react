@@ -1486,6 +1486,21 @@ html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
     opacity: 0.55;
     transition: opacity 0s;
   }
+  /* Une ligne de liste se grise sous le doigt au lieu de pâlir, et une tuile s'enfonce un peu : ce sont
+     les deux réponses des listes et des widgets d'Apple. */
+  .app-iphone.ios-ui :is(.lignes, .divide-y) :is(button, a, [role="button"]):is(.w-full, .min-h-16, .flex-1.text-left):not(:disabled):not(.bg-primary):active,
+  .app-iphone.ios-ui :is(.lignes, .divide-y) > :is(button, a, [role="button"]):not(:disabled):active {
+    opacity: 1;
+    background-color: color-mix(in srgb, var(--surface) 90%, var(--foreground));
+  }
+  .app-iphone.ios-ui :is(button, a, [role="button"]):is(.tuile-verre, .vitre, .bg-surface[class*="rounded-[2"]):not(:disabled) {
+    transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .app-iphone.ios-ui :is(button, a, [role="button"]):is(.tuile-verre, .vitre, .bg-surface[class*="rounded-[2"]):not(:disabled):active {
+    opacity: 1;
+    transform: scale(0.97);
+    transition-duration: 0.09s;
+  }
   /* Barres de l'app (onglets, titre) : pas de sélection de texte au toucher long. */
   .ios-ui .ios-chrome {
     -webkit-user-select: none;
@@ -2181,6 +2196,8 @@ html.app-iphone[data-theme="verre"] {
     0 16px 32px -20px rgba(0, 0, 0, 0.55);
 }
 /* Une liste rend ses coins aux lignes du haut et du bas : sans les siens, le bord de lumière était carré. */
+/* Une ligne qui se glisse porte déjà son fond : deux couches de verre la rendaient plus sombre que ses voisines. */
+.app-iphone[data-theme="verre"] [data-glisse] { background-color: transparent !important; }
 .app-iphone[data-theme="verre"] .shell-panel :is(.divide-y, .lignes):is(.bg-surface, .bg-card):is([class*="rounded-"]):not(:has(> [data-titre])) {
   border-radius: var(--tuile);
 }

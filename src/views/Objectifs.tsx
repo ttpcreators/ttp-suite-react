@@ -571,7 +571,7 @@ export function Objectifs() {
       )}
 
       {/* Réussite mois par mois : part moyenne atteinte, une barre par mois */}
-      {!loading && !error && (
+      {!loading && !error && !(telephone && bars.length === 0) && (
         <section className={card}>
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
             <div className="min-w-0">
