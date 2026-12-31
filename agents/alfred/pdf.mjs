@@ -267,8 +267,7 @@ const USAGE = `Usage :
   node pdf.mjs assembler <nom du PDF> <etat/…pdf[:1-3]> <etat/…jpg> …
 Le détail : node fiche.mjs "Modifier un PDF"`;
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  const [ordre, ...args] = process.argv.slice(2);
+async function main([ordre, ...args]) {
   try {
     console.log(
       ordre === "telecharger" && args[0] ? await telecharger(ICI, args[0])
@@ -279,3 +278,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
     console.log(`Pas fait : ${e.message}.`);
   }
 }
+// Sans await ici : pieces.mjs importe ce fichier, qui doit avoir fini de se charger.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) main(process.argv.slice(2));

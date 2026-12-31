@@ -1,5 +1,5 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -82,6 +82,14 @@ describe("sortir un document ou une photo d'un mail", () => {
     expect(a).not.toBe(b);
     expect(() => ranger(d, o("MZ\x90"), "media-kit.pdf")).toThrow("programme");
     expect(readdirSync(join(d, "etat/pieces"))).toHaveLength(2);
+  });
+  it("les vraies commandes répondent (les fichiers s'importent entre eux, sans se bloquer)", () => {
+    const node = (...a: string[]) => { const r = spawnSync("node", a, { cwd: d, encoding: "utf8", timeout: 20_000 }); return r.stdout + r.stderr; };
+    for (const f of readdirSync(ici).filter((x) => x.endsWith(".mjs"))) copyFileSync(join(ici, f), join(d, f));
+    writeFileSync(join(d, "config.env"), "ALFRED_BOT_TOKEN=x\nTELEGRAM_CHAT_ID=1\n");
+    expect(node("pdf.mjs", "telecharger", "https://127.0.0.1/a.pdf")).toBe("Pas fait : ce lien mène au réseau de la maison, pas à un site public.\n");
+    expect(node("telegram.mjs", "piece-mail")).toContain("Usage : node telegram.mjs piece-mail");
+    expect(node("spark.mjs", "attachment")).toContain("Usage : node spark.mjs attachment");
   });
   it("est installé avec les autres, et Spark s'en sert", () => {
     const inst = readFileSync(join(ici, "installer.sh"), "utf8");
