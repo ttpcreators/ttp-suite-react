@@ -3167,9 +3167,10 @@ export function CreatorSpace({
       ], todayIso)
     : [];
   /** Demain et la suite dans une seule carte : le jour est écrit à droite de chaque ligne. */
+  const aVenirApp = joursApp.filter((g) => g.quand !== "aujourdhui").flatMap((g) => g.items);
   const listesApp = [
     { quand: "aujourdhui", titre: t("Aujourd'hui"), items: joursApp.filter((g) => g.quand === "aujourdhui").flatMap((g) => g.items) },
-    { quand: "ensuite", titre: t("À venir"), items: joursApp.filter((g) => g.quand !== "aujourdhui").flatMap((g) => g.items).slice(0, 5) },
+    { quand: "ensuite", titre: t("À venir"), items: [...aVenirApp.filter((x) => x.date).slice(0, 5), ...aVenirApp.filter((x) => !x.date).slice(0, 2)] }, // sans date (« Envoyer tes stats du mois ») : jamais coupé par les autres
   ].filter((g) => g.items.length > 0);
   const jourAVenir = (iso: string) => (daysBetweenIso(todayIso, iso.slice(0, 10)) === 1 ? t("demain") : jourProche(iso, todayIso, locale));
   /** « Publié, paiement attendu » ; une fois versé, la date du versement. */
