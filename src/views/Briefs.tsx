@@ -7,7 +7,11 @@ import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { NewDot } from "@/components/ui/new-dot";
 import { cn, titleCase } from "@/lib/utils";
 import { TONE_PILL } from "@/lib/statusTone";
-import { CalendarClock, Pencil, X, Columns3, List as ListIcon, Trash2, FileDown, Paperclip, FileText, ChevronRight, Search } from "@/components/icons";
+import { TtpPerson } from "@/components/icons/ttp-icons";
+import { EnvoyerDocument, type ChoixEnvoi } from "@/components/envoyer-document";
+import { mailBrief } from "@/lib/envois";
+import { brandContactEmail } from "@/lib/docMailDb";
+import { Building2, Send, CalendarClock, Pencil, X, Columns3, List as ListIcon, Trash2, FileDown, Paperclip, FileText, ChevronRight, Search } from "@/components/icons";
 import { FilterPanel, type FilterGroup } from "@/components/ui/filter-panel";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { useEffect, useRef, useState, type ReactElement } from "react";
@@ -85,17 +89,46 @@ const ficheDe = async (creator: string) =>
   ((await supabase.from("creators").select("lang,photo_url").eq("name", creator).maybeSingle()).data as { lang?: unknown; photo_url?: string | null } | null) ?? null;
 
 /** Le brief remis à la marque : même document que celui du créateur, dit pour elle (`briefMarquePdf`). */
-async function pdfMarque(row: Row) {
+async function htmlMarque(row: Row): Promise<string> {
   const fiche = row.creator ? await ficheDe(row.creator) : null;
-  printHtml(briefMarquePdf(row, titleCase(row.creator ?? ""), { photo: await photoDocument(fiche?.photo_url, ...PHOTO_BRIEF) }));
+  return briefMarquePdf(row, titleCase(row.creator ?? ""), { photo: await photoDocument(fiche?.photo_url, ...PHOTO_BRIEF) });
 }
+const pdfMarque = async (row: Row) => printHtml(await htmlMarque(row));
 
 /** Le brief tel que le créateur le reçoit, dans sa langue. */
-async function pdfCreateur(row: Row) {
+async function htmlCreateur(row: Row): Promise<string> {
   const fiche = await ficheDe(row.creator);
   const lang = langOf(fiche?.lang);
   const [photo] = await Promise.all([photoDocument(fiche?.photo_url, ...PHOTO_BRIEF), loadLang(lang)]);
-  printHtml(briefCreateurPdf(row, titleCase(row.creator), (fr, vars) => translate(lang, fr, vars), lang, { photo }));
+  return briefCreateurPdf(row, titleCase(row.creator), (fr, vars) => translate(lang, fr, vars), lang, { photo });
+}
+const pdfCreateur = async (row: Row) => printHtml(await htmlCreateur(row));
+
+const enFichier = async (html: Promise<string>) => (await import("@/lib/htmlPdf")).htmlToPdfAttachment(await html);
+/** « Envoyer » un brief : au créateur dans sa langue, ou à la marque. Le lien dit s'il est bien reçu (page « Envois »). */
+function choixEnvoi(row: Row): ChoixEnvoi[] {
+  const createur = titleCase(filled(row.creator)), marque = filled(row.brand);
+  const doc = { type: "brief" as const, titre: `Brief ${marque}${createur ? ` × ${createur}` : ""}`, marque: marque || null, createur: createur || null, objet_id: row.id };
+  return [
+    ...(createur ? [{
+      key: "createur", label: "Au créateur", icon: TtpPerson, doc: { ...doc, vers: "createur" as const, nom_attendu: createur.split(" ")[0] },
+      pdf: () => enFichier(htmlCreateur(row)),
+      mail: async () => {
+        const { data } = await supabase.from("creators").select("email,email_pro,lang").eq("name", row.creator).maybeSingle();
+        const c = data as { email?: string | null; email_pro?: string | null; lang?: unknown } | null;
+        const langue = langOf(c?.lang);
+        return { to: (c?.email || c?.email_pro || "").trim(), langue, ...mailBrief("createur", marque, createur, langue === "en"), box: "talent" as const };
+      },
+    }] : []),
+    {
+      key: "marque", label: "À la marque", icon: Building2, doc: { ...doc, vers: "marque" as const },
+      pdf: () => enFichier(htmlMarque(row)),
+      mail: async () => {
+        const to = await brandContactEmail([marque]);
+        return { to, ...mailBrief("marque", marque, createur), box: "partnerships" as const, ...(to ? { toNote: "Adresse prise dans Contacts : vérifie-la avant d'envoyer." } : {}) };
+      },
+    },
+  ];
 }
 
 export function Briefs() {
@@ -118,6 +151,7 @@ export function Briefs() {
   const [openId, setOpenId] = useState<string | null>(null);
   useEdgeSwipeBack(haut, iosPhone && openId ? () => setOpenId(null) : null, iosPhone);
   const [formOpen, setFormOpen] = useState(false);
+  const [aEnvoyer, setAEnvoyer] = useState<Row | null>(null);
   const [brand, setBrand] = useState("");
   const [creator, setCreator] = useState("");
   const [deliverables, setDeliverables] = useState("");
@@ -449,6 +483,7 @@ export function Briefs() {
 
   // ---- rendu d'une carte (compacte pour le board, riche pour la liste) ----
   const menuItems = (row: Row) => [
+                  { key: "envoyer", label: "Envoyer", icon: Send, onClick: () => setAEnvoyer(row) },
                   { key: "edit", label: "Modifier", icon: Pencil, onClick: () => startEdit(row) },
                   { key: "pdfcrea", label: "PDF du créateur", icon: FileDown, onClick: () => void pdfCreateur(row) },
                   { key: "pdf", label: "PDF de la marque", icon: FileDown, onClick: () => void pdfMarque(row) },
@@ -740,7 +775,7 @@ export function Briefs() {
       ...(tuile ? [] : [["Contenus à produire", contenu], ["Échéance", fmtDayAny(row.due)]] as const),
       ["Budget", filled(row.budget)], ["Objectif", filled(row.objectif)], ["Script", filled(row.consignes)],
     ] as const).filter(([, v]) => v);
-    const plus = menuItems(row).filter((m) => m.key !== "pdfcrea" && m.key !== "pdf" && (row.pdf ? m.key !== "pdfopen" : m.key !== "edit"));
+    const plus = menuItems(row).filter((m) => !["envoyer", "pdfcrea", "pdf"].includes(m.key));
     return (
       <div className="flex flex-col gap-3">
         <RetourFiche label="Briefs" onClick={() => setOpenId(null)} />
@@ -761,9 +796,9 @@ export function Briefs() {
         )}
         <ActionsFiche
           actions={[
+            { mot: "Envoyer", nom: "Envoyer le brief", icone: Send, onClick: () => setAEnvoyer(row) },
             { mot: "Créateur", nom: "PDF du créateur", icone: FileDown, onClick: () => void pdfCreateur(row) },
             { mot: "Marque", nom: "PDF de la marque", icone: FileDown, onClick: () => void pdfMarque(row) },
-            row.pdf ? { mot: "Brief reçu", nom: "Ouvrir le PDF joint", icone: FileText, onClick: () => openPdf(row) } : { mot: "Modifier", icone: Pencil, onClick: () => startEdit(row) },
           ]}
           plus={plus}
         />
@@ -795,6 +830,7 @@ export function Briefs() {
   return (
     <div ref={haut}>
       {ouvert && pageBrief(ouvert)}
+      {aEnvoyer && <EnvoyerDocument titre={`Envoyer le brief ${filled(aEnvoyer.brand)}`} choix={choixEnvoi(aEnvoyer)} onClose={() => setAEnvoyer(null)} />}
       <div className={ouvert ? "hidden" : undefined}>
       {/* Input caché pour joindre un PDF à un brief (cible = attachTargetRef) */}
       <input ref={pdfInputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => onPdfPicked(e.target.files)} />

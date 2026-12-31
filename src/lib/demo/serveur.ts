@@ -109,7 +109,7 @@ async function table(tables: Tables, nom: string, req: Request, url: URL): Promi
     const faits = (Array.isArray(corps) ? corps : corps ? [corps] : []).map((n) => {
       const deja = fusion ? lignes.find((l) => cles.every((c) => n[c] != null && l[c] === n[c])) : undefined;
       if (deja) return Object.assign(deja, n);
-      const neuf = { id: crypto.randomUUID(), created_at: new Date().toISOString(), ...n };
+      const neuf = { id: crypto.randomUUID(), created_at: new Date().toISOString(), ...(nom === "envois" ? ENVOI_NEUF() : null), ...n };
       lignes.push(neuf);
       return neuf;
     });
@@ -120,6 +120,12 @@ async function table(tables: Tables, nom: string, req: Request, url: URL): Promi
   if (req.method === "DELETE") tables[nom] = lignes.filter((l) => !vises.includes(l));
   return relire ? rend(vises) : json(null, 204);
 }
+
+/** Ce que la base remplit seule quand un lien se crée (`sql/2026-12-31-envois.sql`). */
+const ENVOI_NEUF = (): Ligne => ({
+  jeton: crypto.randomUUID().replace(/-/g, "").slice(0, 24), expire_le: new Date(Date.now() + 60 * 86_400_000).toISOString(),
+  envoye_le: null, recu_le: null, recu_par: null, relance_le: null, ferme_le: null,
+});
 
 /** Écritures du bloc de réglages (`src/lib/appState.ts`) : gardées dans la ligne `__app_state__`. */
 function reglages(tables: Tables, a: Ligne): { ok: true } {
@@ -172,8 +178,8 @@ export function serveurDemo(role: RoleDemo): (req: Request, url: URL) => Promise
       return json(d.fonction(chemin.slice("/functions/v1/".length), corps));
     }
     // Documents : tous s'ouvrent sur le même exemple livré avec l'app ; un dépôt est accepté, puis oublié.
-    if (chemin.startsWith("/storage/v1/object/sign/documents/")) return json({ signedURL: `/object/sign/documents/${CHEMIN_DEMO}?token=demo` });
-    if (/^\/storage\/v1\/object\/(authenticated\/)?documents(\/|$)/.test(chemin)) {
+    if (/^\/storage\/v1\/object\/sign\/(documents|envois)\//.test(chemin)) return json({ signedURL: `/object/sign/documents/${CHEMIN_DEMO}?token=demo` });
+    if (/^\/storage\/v1\/object\/(authenticated\/)?(documents|envois)(\/|$)/.test(chemin)) {
       if (req.method === "GET") return fetch(`/${CHEMIN_DEMO}`);
       return req.method === "DELETE" ? json([]) : json({ Id: crypto.randomUUID(), Key: chemin.slice("/storage/v1/object/".length) });
     }

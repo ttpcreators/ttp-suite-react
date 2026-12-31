@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { noterEnvois } from "@/lib/envoisDb";
 import { cachedAppStateValue, saveAppStateKeyIf, type AppState } from "@/lib/appState";
 
 /*
@@ -181,7 +182,10 @@ export async function sendGmail(p: SendParams, track?: { label: string; draftKey
     res = { error: "reseau" };
   }
   // « deja_envoye » : le même mail vient de partir (gmail-send), rien à réessayer.
-  if (res.ok || res.error === "deja_envoye") forgetFailedLike(p);
+  if (res.ok || res.error === "deja_envoye") {
+    forgetFailedLike(p);
+    void noterEnvois(p.html, p.to).catch(() => undefined); // un document parti par lien : page « Envois »
+  }
   else if (track) recordFailedSend(track.label, p, res.error, track.draftKey);
   return res;
 }

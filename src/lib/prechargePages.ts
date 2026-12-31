@@ -25,7 +25,7 @@ const PAGES: (() => Promise<unknown>)[] = ["Collabs", "Todo", "Mails", "RosterTa
 /** Toutes les autres pages de l'agence : préparées dans l'app iPhone seulement, où elles sont déjà sur
     le téléphone. Sans cela, React laisse l'écran vide 300 ms à la première ouverture de chacune. */
 const AUTRES: (() => Promise<unknown>)[] = [
-  "Stats", "Objectifs", "Briefs", "Documents", "Contrats", "Relances", "Devis", "Checklist", "AgentView", "Mediakit", "Gifting", "Debrief", "Idees", "Parametres",
+  "Stats", "Objectifs", "Briefs", "Documents", "Contrats", "Relances", "Devis", "Checklist", "AgentView", "Mediakit", "Gifting", "Debrief", "Envois", "Idees", "Parametres",
   "Reversements", "Echeances", "Exclusivites", "Prospection", "PagesVente", "Vivier", "Sourcing", "BaseCreateurs", "WhatsappView", "Compta", "Templates", "Activite",
   "Corbeille", "Acces", "Diagnostique", "EngagementSuivi", "Engagement", "Pricing",
 ].map((cle) => () => preparerPage(cle));

@@ -257,10 +257,24 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
   const creator_mail_settings = [{ creator: nom(0), alias: "nina@example.com", aliases: null, label_id: null, label_name: null, enabled: true }];
   // Les mails partis de l'agence depuis un mois : seul leur nombre sert, dans un widget.
   const email_activity = Array.from({ length: 128 }, (_, i) => ({ id: uid("e", i + 1), direction: "out", source: "manual", contact_email: null, thread_id: null, subject: null, created_at: iso(-(i % 30)) }));
-  const tous: Tables = { ...suite.tables, memoire_createurs, email_activity, creator_mail_settings, agents, mcp_grants, actions, ig_threads, ig_messages, ig_sync_state, messages: nouvelles, profiles: [profil], creators, collabs, todos, events, briefs, contacts, invoices, ideas, gifting, module_rows, prospects, documents, agency_activity, creator_roadmap };
+  // La page « Envois » : ce qui est parti par lien, et qui l'a bien reçu.
+  const ENVOIS: [Ligne["type"], string | null, number, string, string, string, number, number | null, string | null][] = [
+    ["facture", "TTP-042", 5, invoices[0].id, "marque", "Sarah Klein", -5, null, null],
+    ["facture", "TTP-041", 7, invoices[1].id, "marque", "Paul Roche", -1, 0, "Paul Roche"],
+    ["contrat", "TTP-2026-103", 1, "demo-contrat-2", "marque", "Julie Martin", -2, -1, "Julie Martin"],
+    ["brief", null, 0, briefs[0].id, "createur", "Nina", -4, -4, "Nina Valois"],
+    ["brief", null, 2, briefs[2].id, "createur", "Inès", -4, null, null],
+    ["bilan", null, 3, "demo-bilan", "marque", "Romain Ruiz", -1, null, null],
+    ["facture", "TTP-040", 4, invoices[2].id, "marque", "Anna Tessier", -30, null, null],
+  ];
+  const envois = ENVOIS.map(([type, ref, c, objet_id, vers, nom_attendu, j, recu, recu_par], i) => ({
+    id: uid("e", 300 + i), jeton: String(i + 1).repeat(24), type, titre: ref ?? String(type), ref, marque: collabs[c].brand, createur: collabs[c].creator, objet_id, vers, nom_attendu, langue: "fr", chemin: `doc/${uid("e", 300 + i)}.pdf`,
+    destinataire: `${sansAccent(nom_attendu).toLowerCase().replace(/[^a-z]/g, "")}@example.com`, envoye_le: iso(j, 9), recu_le: recu === null ? null : iso(recu, 8), recu_par, relance_le: null, ferme_le: null, expire_le: iso(j + 60), created_at: iso(j, 9),
+  }));
+  const tous: Tables = { ...suite.tables, envois, memoire_createurs, email_activity, creator_mail_settings, agents, mcp_grants, actions, ig_threads, ig_messages, ig_sync_state, messages: nouvelles, profiles: [profil], creators, collabs, todos, events, briefs, contacts, invoices, ideas, gifting, module_rows, prospects, documents, agency_activity, creator_roadmap };
   // Côté créateur, les règles de la base ne laissent voir que ses lignes : même chose ici.
   const tables: Tables = role === "agency" ? tous : {
-    ...tous, creators: creators.slice(0, 1), collabs: collabs.filter(aMoi), events: events.filter(aMoi), briefs: briefs.filter(aMoi), messages: nouvelles.filter(aMoi), invoices: invoices.filter(aMoi), documents: documents.filter(aMoi), memoire_createurs: [], agents: [], actions: [], ig_threads: [], ig_messages: [], ig_sync_state: [], prospects: [], contacts: [], module_rows: [], agency_activity: [], email_activity: [],
+    ...tous, envois: [], creators: creators.slice(0, 1), collabs: collabs.filter(aMoi), events: events.filter(aMoi), briefs: briefs.filter(aMoi), messages: nouvelles.filter(aMoi), invoices: invoices.filter(aMoi), documents: documents.filter(aMoi), memoire_createurs: [], agents: [], actions: [], ig_threads: [], ig_messages: [], ig_sync_state: [], prospects: [], contacts: [], module_rows: [], agency_activity: [], email_activity: [],
     public_mediakit: [{ name: nom(0), mediakit: creators[0].mediakit, sort_order: 0 }],
     // Sa cloche : ce que l'agence vient de faire pour elle.
     activity_events: [["todo", todos[1].id, "Envoyer deux idées de miniature", "new", 0, 9], ["todo", todos[0].id, "Filmer la séance de fractionné pour Maison Alba", "progress", 0, 8], ["brief", briefs.find(aMoi)?.id, "Maison Alba", "text", -1, 17]].map(([object_type, object_id, object_title, what, j, h], i) => ({

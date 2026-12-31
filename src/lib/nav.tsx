@@ -40,6 +40,7 @@ export type ViewId =
   | "pagesvente"
   | "contrats"
   | "debrief"
+  | "envois"
   | "templates"
   | "checklist"
   | "acces"
@@ -180,6 +181,7 @@ export const NAV: NavFamily[] = [
         ],
       },
       { id: "debrief", label: "Debrief", icon: TtpReport },
+      { id: "envois", label: "Envois", icon: TtpSend },
       { id: "ideas", label: "Idées", icon: TtpIdea },
     ],
   },

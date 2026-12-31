@@ -79,6 +79,9 @@ import { estFigee, figerFacture, lirePdf, loadFigees, rangerPdf } from "@/lib/fa
 import { detailsDepuis, docAvoir, docFigee, htmlAvoir, htmlFigee, type DocEmis, type FactureFigee } from "@/lib/factureFigee";
 import { FactureSuivi } from "@/components/facture-suivi";
 import { dejaEmise, numeroAffiche, numeroDe, passeEmise, retourBrouillonInterdit } from "../../supabase/functions/_shared/factureNumero.ts";
+import { EtatEnvoi } from "@/components/etat-envoi";
+import { avecLien, ligneLien } from "@/lib/envois";
+import { envoisPrets, preparerEnvoi, useEnvois } from "@/lib/envoisDb";
 import { avoirPossible, creerAvoir, loadAvoirs, type Avoir } from "@/lib/avoir";
 import { mentionsManquantes, REGLEMENTS } from "@/lib/factureMentions";
 import { DEFAULT_ISSUER, euro2, fmtQty, fmtRate, frDate, invoiceHTML, money, type AvoirContenu, type BankAccount, type Details, type Issuer } from "@/lib/factureHtml";
@@ -550,6 +553,8 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   // Comptes bancaires : après un échec d'enregistrement, fermer (croix, Échap) annule au lieu de bloquer.
   const banksFailed = useRef(false);
   const [preview, setPreview] = useState<{ html: string; ref: string; emis?: DocEmis } | null>(null);
+  const { envois } = useEnvois();
+  const envoiDe = (id: string) => envois.find((e) => e.type === "facture" && e.objet_id === id);
   // « Envoyer au client » : mail préparé dans le rédacteur de l'app, PDF joint. `rev` : nouvelle
   // préparation (fenêtre refaite avec le nouveau contenu) ; `n` : nouvelle ouverture (fenêtre
   // ré-agrandie) ; `quoteId` : devis à passer « Envoyé » une fois le mail parti.
@@ -981,11 +986,12 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
    * PDF impossible à fabriquer : le rédacteur s'ouvre sans pièce jointe et le dit ;
    * « Enregistrer en PDF » reste le repli.
    */
-  async function openDocMail(o: { kind: "facture" | "devis" | "avoir"; factureRef?: string; acompte?: boolean; id: string; ref: string; html: string; emis?: DocEmis; docEmail: string; names: string[]; amount: string; date: string; quoteId?: string; relance?: string; sentOn?: string }) {
+  async function openDocMail(o: { kind: "facture" | "devis" | "avoir"; factureRef?: string; acompte?: boolean; id: string; ref: string; html: string; emis?: DocEmis; docEmail: string; names: string[]; amount: string; date: string; quoteId?: string; relance?: string; sentOn?: string; createur?: string | null }) {
     if (preparingRef.current) return;
     preparingRef.current = true;
     setPreparing(o.id);
     toast(`Préparation du PDF ${o.kind === "devis" ? "du devis" : o.kind === "avoir" ? "de l'avoir" : "de la facture"} ${o.ref}…`, { variant: "info" });
+    void envoisPrets(); // la réponse arrive pendant que le PDF se fabrique
     try {
       const docTo = firstEmail(o.docEmail);
       const [pdf, found] = await Promise.all([
@@ -994,7 +1000,10 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
         docTo ? Promise.resolve("") : brandContactEmail(o.names).catch(() => ""),
       ]);
       const to = docTo || found;
-      const { subject, body } = docMailText({ kind: o.kind, factureRef: o.factureRef, acompte: o.acompte, ref: o.ref, issuerName: issuer.name, amount: o.amount, date: o.date, relance: o.relance, sentOn: o.sentOn });
+      // Le lien qui dit si la marque a bien reçu le document (page « Envois »). Sans lui, le mail part comme avant.
+      const envoi = await preparerEnvoi({ type: o.kind, titre: `${o.kind === "devis" ? "Devis" : o.kind === "avoir" ? "Avoir" : "Facture"} ${o.ref}`, ref: o.ref, marque: o.names[0] ?? null, createur: o.createur || null, objet_id: o.id, destinataire: to || null, reprendre: !!o.emis || !!o.relance }, pdf);
+      const { subject, body: texte } = docMailText({ kind: o.kind, factureRef: o.factureRef, acompte: o.acompte, ref: o.ref, issuerName: issuer.name, amount: o.amount, date: o.date, relance: o.relance, sentOn: o.sentOn });
+      const body = envoi ? avecLien(texte, ligneLien(envoi)) : texte;
       const now = Date.now();
       const m = {
         key: docMailKey(o.kind, o.id), to, subject, body, attachments: pdf ? [pdf] : [], box: "partnerships" as const, rev: now, n: now, ref: o.ref,
@@ -1039,7 +1048,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   function sendQuote(q: Quote, relance?: string) {
     const t = totalsOf(q.items ?? [], q.franchise, q.vatRate, q.commissionRate);
     const amount = q.franchise ? `${money(t.ht, q.currency)} HT` : `${money(t.ht, q.currency)} HT (${money(t.ttc, q.currency)} TTC)`;
-    void openDocMail({ kind: "devis", id: q.id, ref: q.ref, html: quoteHTML(q), docEmail: q.clientEmail, names: brandNames(q.brand, q.clientName), amount, date: frDate(q.dueDate), quoteId: q.id, ...(relance ? { relance, sentOn: q.sentAt ? frDate(q.sentAt) : undefined } : {}) });
+    void openDocMail({ kind: "devis", id: q.id, ref: q.ref, html: quoteHTML(q), docEmail: q.clientEmail, names: brandNames(q.brand, q.clientName), amount, date: frDate(q.dueDate), createur: q.creator, quoteId: q.id, ...(relance ? { relance, sentOn: q.sentAt ? frDate(q.sentAt) : undefined } : {}) });
   }
 
   /** Relance d'un devis envoyé (J+2, J+5, J+10) : le mail est préparé, la relance sort de « À relancer ». */
@@ -1328,7 +1337,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
   const voirAvoir = (a: Avoir<AvoirContenu>) => setPreview({ html: htmlAvoir(a), ref: a.ref, emis: docAvoir(a) });
   function sendAvoir(a: Avoir<AvoirContenu>, r: Row) {
     const d = a.contenu.details;
-    void openDocMail({ kind: "avoir", id: a.id, ref: a.ref, html: htmlAvoir(a), emis: docAvoir(a), docEmail: d.clientEmail, names: brandNames(partyBrand(r.party), d.clientName), amount: money(a.ttc, d.currency), date: frDate(a.date_emission), factureRef: a.invoice_ref });
+    void openDocMail({ kind: "avoir", id: a.id, ref: a.ref, html: htmlAvoir(a), emis: docAvoir(a), docEmail: d.clientEmail, names: brandNames(partyBrand(r.party), d.clientName), amount: money(a.ttc, d.currency), date: frDate(a.date_emission), createur: r.creator, factureRef: a.invoice_ref });
   }
 
   /**
@@ -1425,7 +1434,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
 
   function openInvoiceMail(r: Row, enregistres: Details, g: FactureFigee | undefined) {
     const d = g?.contenu.details ?? enregistres;
-    void openDocMail({ kind: "facture", acompte: !!d.acompteDevis, id: r.id, ref: r.ref, html: buildHTML(r, d, g), emis: g && docFigee(g), docEmail: d.clientEmail, names: brandNames(partyBrand(r.party), d.clientName), amount: ttcDe(d), date: frDate(d.dueDate) });
+    void openDocMail({ kind: "facture", acompte: !!d.acompteDevis, id: r.id, ref: r.ref, html: buildHTML(r, d, g), emis: g && docFigee(g), docEmail: d.clientEmail, names: brandNames(partyBrand(r.party), d.clientName), amount: ttcDe(d), date: frDate(d.dueDate), createur: r.creator });
   }
 
   /** Les factures qui citent ce numéro dans leurs lignes ou leurs notes : elles ne se corrigent pas seules. */
@@ -2385,7 +2394,10 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                   className={cn(COLS_FACTURES, "hidden cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-rowhover md:grid")}
                 >
                   <span className="whitespace-nowrap text-[11px] font-medium text-faint">{r.ref ? `#${r.ref}` : "Brouillon"}{avoir && <span className="block">{avoir.ref}</span>}</span>
-                  <span className="truncate text-sm font-titre text-foreground">{r.party}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-titre text-foreground">{r.party}</span>
+                    {r.status !== "payee" && <EtatEnvoi envoi={envoiDe(r.id)} className="mt-0.5" />}
+                  </span>
                   <span className="text-right text-[13px] font-medium tabular-nums text-foreground">{euroUi(fin.ht)}</span>
                   <span className="text-right tabular-nums">
                     <span className="block text-[13px] font-medium text-foreground">{euroUi(fin.commission)}</span>
@@ -2408,7 +2420,9 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                   montant={euroUi(fin.ht)}
                   statut={<StatusPicker row={r} onPick={(st) => void actionsFacture(r).pickStatus(st)} />}
                   onOpen={() => setFinView(r)}
-                />
+                >
+                  {r.status !== "payee" && envoiDe(r.id) && <EtatEnvoi envoi={envoiDe(r.id)} className="-mt-1" />}
+                </LignePiece>
               </div>
             );
           })
@@ -2493,7 +2507,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                   ]}
                 />
                 <ActionsFiche className="mt-2.5" actions={carres} plus={menuItems.filter((it) => it.key !== (brouillon ? "emit" : "preview") && !CARRES[it.key ?? ""])} />
-                {emise && <div className="mt-3 px-2 text-[13px] text-muted-foreground">{emise}</div>}
+                {(emise || envoiDe(r.id)) && <div className="mt-3 grid gap-1.5 px-2 text-[13px] text-muted-foreground">{emise && <div>{emise}</div>}<EtatEnvoi envoi={envoiDe(r.id)} entier /></div>}
                 {suivi && <section className="mt-2.5 rounded-[24px] bg-surface px-4 pb-4 pt-px">{suivi}</section>}
               </>
             ) : (<>
@@ -2501,6 +2515,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
               <AnimatedBadge status={shownMetaOf(r).badge} size="sm">{shownMetaOf(r).label}</AnimatedBadge>
               <span>{[`Échéance ${uiDate(r.date)}`, r.creator].filter(Boolean).join(" · ")}</span>
               {emise}
+              <EtatEnvoi envoi={envoiDe(r.id)} entier className="basis-full" />
             </div>
             <div className="divide-y divide-border rounded-xl border border-border px-4">
               {line("Montant HT", euroUi(f.ht))}

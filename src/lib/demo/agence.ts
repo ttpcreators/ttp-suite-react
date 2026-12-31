@@ -52,7 +52,7 @@ export function donneesAgence({ uid, iso, jour, creators }: Outils): { tables: T
   };
   const contrats = [
     contrat(1, "marque", "Maison Alba", 0, "2 400 € HT", "1 Reel + 3 stories", "signed", -12),
-    contrat(2, "marque", "Orizon Nutrition", 1, "3 000 € HT", "2 Reels", "pending", -5),
+    { ...contrat(2, "marque", "Orizon Nutrition", 1, "3 000 € HT", "2 Reels", "pending", -5), envoyeLe: Date.parse(iso(-2)) },
     contrat(3, "ugc", "Studio Velta", 2, "1 500 € HT", "3 vidéos", "changes", -2),
     contrat(4, "marque", "Lueur Bien-être", 4, "2 100 € HT", "1 Reel + 1 carrousel", "signed", -34),
   ];

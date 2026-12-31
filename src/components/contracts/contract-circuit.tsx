@@ -19,6 +19,8 @@ import { openLater } from "@/lib/openLater";
 import { printHtml } from "@/lib/printPdf";
 import { DOC_MAX, partagerDocument, rangerDocument, remplacerFichier } from "@/lib/rangerDocument";
 import { estContratTest, representationHTML } from "@/lib/representationContract";
+import { avecLien, ligneLien } from "@/lib/envois";
+import { envoisPrets, preparerEnvoi, useEnvois } from "@/lib/envoisDb";
 import { useIsFounder } from "@/lib/useFounder";
 import { refreshNow, useLiveKey } from "@/lib/useLive";
 import type { MailPrefill } from "@/components/mail-tools";
@@ -72,6 +74,9 @@ export function useCircuitContrats() {
   const occupe = useRef(false);
   const live = useLiveKey();
   const [docs, setDocs] = useState<DocSigne[]>([]);
+  const { envois } = useEnvois();
+  /** Le contrat parti par lien, s'il l'a été depuis qu'il attend. */
+  const envoiDe = (d: Dossier) => (d.r.etape === "attente" ? envois.find((e) => e.type === "contrat" && e.objet_id === d.r.id) : undefined);
   useEffect(() => {
     let vif = true;
     void docsSignesCreateurs().then((l) => vif && setDocs(l));
@@ -157,12 +162,20 @@ export function useCircuitContrats() {
   const ecrire = (d: Dossier, relance: boolean) =>
     seul(async () => {
       toast("Préparation du contrat…", { variant: "info" });
+      void envoisPrets(); // la réponse arrive pendant que le PDF se fabrique
       const saisi = (d.raw.form ?? d.raw.config ?? {}) as Raw;
       const connue = d.r.type === "apporteur" ? saisi.apporteurEmail : saisi.talentMail || saisi.talentEmailPro;
       const [piece, qui] = await Promise.all([pdf(d), destinataireContrat(d.r, typeof connue === "string" ? connue : "").catch(() => ({ email: "", prenom: "", source: "", anglais: false }))]);
       // La signature de Paramètres est déjà sur le PDF : le mail peut dire « signé de notre côté ».
       const r = { ...d.r, signeAuto: d.r.signeAuto || (!d.r.signeLe && aSignatureAuto(htmlDuContrat(d))) };
-      const { subject, body } = (relance ? mailRelance : mailEnvoi)(r, qui.prenom, { anglais: qui.anglais });
+      const { subject, body: texte } = (relance ? mailRelance : mailEnvoi)(r, qui.prenom, { anglais: qui.anglais });
+      // Le lien qui dit si le contrat est bien reçu (page « Envois »). Sans lui, le mail part comme avant.
+      const repr = d.r.type === "repr";
+      const envoi = await preparerEnvoi({
+        type: "contrat", titre: nomDuContrat(d, htmlDuContrat(d)), ref: repr ? null : d.r.ref || null, marque: repr ? null : d.r.brand || rowName(d.r), createur: d.r.type === "apporteur" ? null : d.r.creatorLabel || null,
+        objet_id: d.r.id, vers: repr ? "createur" : "marque", destinataire: qui.email || null, nom_attendu: qui.prenom || null, langue: qui.anglais ? "en" : "fr", reprendre: relance,
+      }, piece);
+      const body = envoi ? avecLien(texte, ligneLien(envoi)) : texte;
       const n = Date.now();
       setMail({
         key: `contrat:${d.r.id}:${relance ? "relance" : "envoi"}`, to: qui.email, subject, body, attachments: piece ? [piece] : [], box: d.r.type === "repr" ? "talent" : "partnerships", rev: n, n, d, relance,
@@ -363,7 +376,7 @@ export function useCircuitContrats() {
     </>
   );
 
-  return { fondateur, locales, oublier, recu, pdfSigne, completer, changer, signer, envoyer: (d: Dossier) => void ecrire(d, false), relancer: (d: Dossier) => void ecrire(d, true), ajouter, numeroCorrigeable, changerNumero: setNumeroPour, ouvrir: (d: Dossier) => void ouvrir(d), enregistrer, partager, fenetres };
+  return { fondateur, locales, oublier, recu, envoiDe, pdfSigne, completer, changer, signer, envoyer: (d: Dossier) => void ecrire(d, false), relancer: (d: Dossier) => void ecrire(d, true), ajouter, numeroCorrigeable, changerNumero: setNumeroPour, ouvrir: (d: Dossier) => void ouvrir(d), enregistrer, partager, fenetres };
 }
 
 /** Le bouton bleu d'un générateur : « Signer » ou, si le contrat est rangé tel quel et déjà signé (`ouvert`), la suite. */

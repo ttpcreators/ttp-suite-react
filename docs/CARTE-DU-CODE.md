@@ -82,6 +82,7 @@ pour toute l'équipe dans Paramètres → Apparence → « Couleurs des classeur
 | `Echeances.tsx` | `echeances` (F) | Fins de contrat, alertes à 30 et 60 jours. |
 | `Exclusivites.tsx` | `exclusivites` | Exclusivités : qui est engagé avec quelle marque, jusqu'à quand, contre quels concurrents ; lecture d'un contrat PDF (`pdfText.ts`). Un créateur bloqué n'est jamais suggéré en premier, et une alerte s'affiche au-dessus d'une réponse à une marque concurrente. Une ligne lue toute seule dans un contrat reçu par mail reste « à vérifier » (signalée partout, jamais sûre) jusqu'à ce qu'on la confirme ou l'écarte. |
 | `Gifting.tsx` | `gifting` | Produits offerts et contenus attendus. |
+| `Envois.tsx` | `envois` | Documents envoyés par lien : reçus, à relancer (règles `envois.ts`, voir [`envois.md`](envois.md)). |
 | `Debrief.tsx` | `debrief` | Bilans de campagne pour les marques (PDF, mail) ; calculateur dans `DebriefCalculator.tsx`. |
 | `Idees.tsx` | `ideas` | Idées de contenus et de collabs. |
 | `Facturation.tsx` | `facturation` (F) | Factures et devis : éditeur, statuts, PDF ; une facture émise ne change plus (« Corriger » : avoir puis nouvelle facture), sauf un numéro faux (« Changer le numéro », `changer-numero.tsx`, aussi pour les devis et les contrats) ; « Envoyer au client » ouvre le rédacteur de mails de l'app avec le PDF déjà joint (un devis passe « Envoyé » une fois le mail parti). |
@@ -174,6 +175,7 @@ pour toute l'équipe dans Paramètres → Apparence → « Couleurs des classeur
 | `choix-couleur.tsx` | Paramètres › Apparence : la couleur principale de cet appareil (le bleu, six couleurs prêtes, ou « Autre »). |
 | `fiche-createur-iphone.tsx` | App iPhone : la fiche d'un créateur côté agence, en listes comme une fiche Contacts ; les formulaires s'ouvrent dans une feuille. |
 | `roster-iphone.tsx`, `equipe-accueil.tsx` | App iPhone : le Roster rangé par ce qui demande une action, et le bloc « Équipe » de l'accueil (règles dans `src/lib/equipe.ts`). |
+| `envoyer-document.tsx`, `etat-envoi.tsx` | « Envoyer » un brief par mail ou par lien ; où en est un envoi, sur une facture ou un contrat (`src/lib/envois.ts`, `envoisDb.ts`). |
 | `documents-recus.tsx`, `signer-document.tsx` | Un document glissé, partagé ou choisi : le signer (signature, paraphe, date, texte) ou le ranger dans Documents (`src/lib/docASigner.ts`, `rangerDocument.ts`, `signatureDb.ts`). Agence et créateur. |
 | `parler-alfred.tsx` | « Demander à Alfred » : ouvre sa discussion Telegram (`src/lib/alfredTelegram.ts`). |
 | `carte-reseau.tsx` | Pièces communes des trois cartes réseau de la fiche créateur (`InstagramCard`, `TikTokCard`, `YouTubeCard`) : la carte, le titre avec le logo, les tuiles de chiffres alignées, la note, le pied « compte connecté » et la vignette d'une vidéo. |
@@ -369,6 +371,7 @@ fonction avec `Authorization: Bearer <CRON_SECRET>`.
 | `mediakit-publish` | « Publier maintenant » des media kits : relance le déploiement du site (`GITHUB_SITE_TOKEN`) | `publish-site-button.tsx` | non | rôle agence | |
 | `fullenrich` | FullEnrich pour la page Contacts : personnes d'une marque, e-mail pro (et téléphone sur demande) ; la clé reste sur le serveur (appels `_shared/fullenrichApi.ts`) | `src/lib/fullenrich.ts` | oui (absente de `config.toml`, défaut) | rôle agence | |
 | `rdv` | Page publique « Réserver une visio » (`app.ttpcreators.pro/rdv/`) : créneaux libres de Marc, rendez-vous Meet, contact et tâche, push, Telegram et mail (logique `_shared/rdv.ts`) | `public/rdv/rdv.js` | non | public : piège à robots, plafonds (`rdv_journal`) | |
+| `envoi` | Page d'un document envoyé (`app.ttpcreators.pro/recu/`) : le rend, note « Ouvrir et confirmer » ou son annulation, prévient l'agence une fois, efface les fichiers finis. Règles `_shared/envoi.ts` | `public/recu/recu.js`, `envoisDb.ts` (ping) | **non** | lien au hasard, 60 jours, 30 confirmations par lien | |
 | `proposition` | Page de vente privée d'une marque (`app.ttpcreators.pro/proposition/`) : rend la version en ligne, garde un choix ou une question, compte une ouverture avec l'accord du visiteur, prévient Marc et Alfred. |
 | `lien` | Ouvre un lien court envoyé par l'agence (`/document/`, `/relier/`) : adresse signée du fichier refaite à chaque ouverture, ou départ d'une connexion Gmail ou Instagram. Même réponse si le lien est inconnu ou fini. |
 | `site-lead` | Formulaire « Recevoir le roster » du site : contact « Lead site », tâche de tri pour Gianni, push générique (logique `_shared/siteLead.ts`) | site ttpcreators.pro | non | public : CORS du site, piège à robots, 30 demandes par heure | |
@@ -614,12 +617,13 @@ commandes en base contiennent le secret des crons : ne jamais les recopier dans 
 | `.well-known/` | Découverte OAuth du connecteur Claude (dossier caché : voir `deploy.yml`). |
 | `sw.js` | Service worker. |
 | `manifest.webmanifest`, icônes, `splash/` | PWA et écrans de lancement iOS. |
-| `fonts/` | Polices Instrument Serif et Sans des PDF : `.woff2` pour l'impression, `.ttf` (même dessin, licence `OFL.txt`) embarquées par `htmlPdf.ts` dans le fichier PDF joint. `livre.ttf` : celle des contrats, à l'impression comme dans le fichier. |
+| `fonts/` | Polices Instrument Serif et Sans des PDF : `.woff2` pour l'impression, `.ttf` (même dessin, licence `OFL.txt`) embarquées par `htmlPdf.ts` dans le fichier PDF joint. `livre.ttf` : celle des contrats, à l'impression comme dans le fichier. `bricolage-*.ttf` : une graisse par fichier, pour les briefs et les bilans (`scripts/police-pdf.mjs`). |
 | `agents/` | `peluche.webp`, l'image de tous les agents IA et d'Alfred (`agent-avatar.tsx`) ; les sept anciennes figurines ne servent plus. |
 | `yt-callback/index.html` | Page relais du retour Google pour YouTube. |
 | `rdv/` | Page publique « Réserver une visio » (`rdv.js` appelle la fonction `rdv`). |
 | `proposition/` | Page de vente privée d'une marque (`page.js` appelle la fonction `proposition` ; `?apercu=1` : aperçu dans l'éditeur). |
 | `document/` | Les fichiers envoyés : `/document/?<nom>-<code>` (lien court : contrat affiché, photo ou vidéo à regarder, PDF à ouvrir). Aussi `/document/#<lien signé>`, ouvert depuis l'app. Scripts du fichier bloqués. |
+| `recu/` | Un document envoyé par lien : « Ouvrir et confirmer » ou « Ouvrir sans confirmer » (`recu.js` appelle la fonction `envoi`). |
 | `relier/` | Un créateur relie son Gmail ou son Instagram : les étapes, puis le bouton (`/relier/?gmail-lea-<code>`). |
 | `boite-reliee/` | Page de fin de la liaison d'une boîte Gmail de créateur (`creator-box-callback`). |
 | `instagram-relie/` | Page de fin de la connexion Instagram par lien (`ig-callback`). |

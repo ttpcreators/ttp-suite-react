@@ -127,6 +127,7 @@ const Messages = lazy(lazyImport(() => import("@/views/Messages").then((m) => ({
 const Acces = lazy(lazyImport(() => import("@/views/Acces").then((m) => ({ default: m.Acces })), "Acces"));
 const Objectifs = lazy(lazyImport(() => import("@/views/Objectifs").then((m) => ({ default: m.Objectifs })), "Objectifs"));
 const Debrief = lazy(lazyImport(() => import("@/views/Debrief").then((m) => ({ default: m.Debrief })), "Debrief"));
+const Envois = lazy(lazyImport(() => import("@/views/Envois").then((m) => ({ default: m.Envois })), "Envois"));
 const Checklist = lazy(lazyImport(() => import("@/views/Checklist").then((m) => ({ default: m.Checklist })), "Checklist"));
 const Mediakit = lazy(lazyImport(() => import("@/views/Mediakit").then((m) => ({ default: m.Mediakit })), "Mediakit"));
 const Templates = lazy(lazyImport(() => import("@/views/Templates").then((m) => ({ default: m.Templates })), "Templates"));
@@ -192,6 +193,7 @@ const VIEWS: Partial<Record<ViewId, ComponentType>> = {
   acces: Acces,
   objectifs: Objectifs,
   debrief: Debrief,
+  envois: Envois,
   checklist: Checklist,
   mediakit: Mediakit,
   templates: Templates,
@@ -212,6 +214,7 @@ const OUVRIR_OBJET: Partial<Record<string, OpenIntent>> = {
   planning: "event:open",
   agent: "proposition:open",
   pagesvente: "page-vente:open",
+  envois: "envois:open",
   ideas: "idea:voir",
   briefs: "brief:voir",
   documents: "document:voir",

@@ -536,6 +536,10 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   Mails : outil `preparer_reponse_mail`, table `mail_reply_drafts`, composant
   `src/components/mail-claude.tsx`. Briefs : outil `resumer_brief`, colonne `briefs.resume`,
   composant `src/components/brief-resume.tsx`.
+- **Envois** (Marc, 31 déc. 2026) : un brief, un bilan, une facture ou un contrat part avec un lien vers `/recu/`. La
+  marque choisit « Ouvrir et confirmer » ou « Ouvrir sans confirmer » : jamais de compteur d'ouverture caché. Tout envoi de
+  document passe par `preparerEnvoi` (`src/lib/envoisDb.ts`), qui rend null si le lien n'est pas possible : le mail part
+  sans. Voir [`docs/envois.md`](docs/envois.md).
 - **Circuit des contrats** (Marc, 30 déc. 2026) : « À signer », « À envoyer », « Envoyé »,
   « Signé », avec le bouton de l'étape sur chaque ligne. Règles dans `src/lib/contratCircuit.ts`,
   fenêtres dans `src/components/contracts/contract-circuit.tsx` (liste et générateurs).

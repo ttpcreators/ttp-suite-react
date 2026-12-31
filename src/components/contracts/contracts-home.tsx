@@ -1,3 +1,4 @@
+import { EtatEnvoi } from "@/components/etat-envoi";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { useStickyState } from "@/lib/useStickyState";
@@ -405,6 +406,8 @@ function ContractLine({ d, circuit, lienDrive, onView, onEdit, onDelete }: { d: 
           <span className="max-md:hidden">{[signePar, row.ref, TYPE_META[row.type].label].filter(Boolean).join(" · ")}</span>
           <span className="md:hidden">{[signePar || (row.type === "repr" ? "" : row.ref), TYPE_META[row.type].label, fmtDate(row.ts)].filter(Boolean).join(" · ")}</span>
         </div>
+        {/* La pastille dit déjà « Envoyé » : seule la confirmation s'ajoute. */}
+        <EtatEnvoi envoi={circuit.envoiDe(d)} recuSeul className="mt-1" />
       </div>
       <div className="hidden md:contents">
         <Cell label="Créé le">
