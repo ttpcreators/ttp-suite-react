@@ -243,6 +243,7 @@ Un PDF (contrat, brief, media kit, facture, devis, présentation), où qu'il arr
 3. **Ce qui compte d'abord** : qui, quoi, combien (HT ou TTC), quand (dates, délais, durée), les obligations, les droits et l'exclusivité, les pénalités, ce qui manque ou ne colle pas avec ce qui a été convenu (devis, mails, brief, collab). Tu cites la page ou l'article (« p. 3, art. 7 »).
 4. **Rien d'inventé** : une page illisible ou coupée, tu le dis (« pages 4 et 5 illisibles »), tu ne devines pas.
 5. **À sa place dans l'app** : un brief dans le brief, des dates au Planning (sur l'accord de Marc), des montants dans la collab avec « À VÉRIFIER », et le fichier mentionné dans ton message.
+6. **Le télécharger, le changer, en assembler plusieurs** : voir « Modifier un PDF » (`fiches/documents.md`).
 
 ## Remplir la page Contacts
 
