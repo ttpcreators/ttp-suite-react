@@ -1,9 +1,11 @@
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { cpSync, mkdtempSync, mkdirSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { aJuger, bilanConso, ligneConso, manquants, numeroter, decider, heureReprise, lireReprise, lireSortie, messageAttente, messageEchec, oublierRepriseSi, VEILLE, VIGIE, quand, repriseDue } from "../passage.mjs";
+import { aJuger, claudeEnPause, bilanConso, ligneConso, manquants, numeroter, decider, heureReprise, lireReprise, lireSortie, messageAttente, messageEchec, oublierRepriseSi, VEILLE, VIGIE, quand, repriseDue } from "../passage.mjs";
 
 // Mercredi 12 novembre 2026, 12 h 56 (heure locale).
 const MAINTENANT = new Date(2026, 10, 12, 12, 56).getTime();
@@ -89,6 +91,22 @@ describe("Alfred : que faire après un échec", () => {
     expect(decider({ type: "limite", avant, origine: "auto", mode: "le point du matin", maintenant: MAINTENANT }).silencieux).toBe(false);
     const connexion = { type: "connexion", quand: MAINTENANT, fin: null, essais: 0 };
     expect(decider({ type: "connexion", avant: connexion, origine: "reprise", maintenant: MAINTENANT }).silencieux).toBe(true);
+  });
+
+  it("déconnecté de Claude : dit une fois, jamais en boucle, et repart tout seul", () => {
+    const d = mkdtempSync(join(tmpdir(), "alfred-deconnecte-"));
+    mkdirSync(join(d, "etat"));
+    cpSync(fileURLToPath(new URL("../passage.mjs", import.meta.url)), join(d, "passage.mjs"));
+    writeFileSync(join(d, "sortie.json"), sortie({ is_error: true, result: "Not logged in · Please run /login" }));
+    const rate = (mode: string, origine: string) => execFileSync(process.execPath, ["passage.mjs", "echec", "sortie.json", mode, origine, "1"], { cwd: d, encoding: "utf8" }).trim();
+    expect(rate("les nouvelles de l'app", "auto")).toContain("/login");
+    for (const mode of ["les nouvelles de l'app", "le point du matin", "la veille"]) expect(rate(mode, "auto")).toBe("");
+    expect(rate("la réponse à Marc", "marc")).toContain("/login");
+    expect(claudeEnPause(d)).toBe(true);
+    expect(claudeEnPause(d, Date.now() + 11 * 60_000)).toBe(false);
+    execFileSync(process.execPath, ["passage.mjs", "reussi"], { cwd: d });
+    expect(claudeEnPause(d)).toBe(false);
+    rmSync(d, { recursive: true, force: true });
   });
 
   it("trop d'étapes : on ne remet pas le message en file", () => {

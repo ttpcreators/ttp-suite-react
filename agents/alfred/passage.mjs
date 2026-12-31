@@ -25,8 +25,11 @@ const ESSAIS_MAX = 2;
 const PAUSE_ESSAI = 10 * MINUTE;
 /** Limite atteinte sans heure de reprise lisible : on réessaie un quart d'heure plus tard. */
 const PAUSE_LIMITE = 15 * MINUTE;
-/** Connexion perdue : on réessaie toutes les heures, sans redire à Marc ce qu'il sait déjà. */
-const PAUSE_CONNEXION = 60 * MINUTE;
+/** Connexion perdue : on réessaie toutes les 10 minutes, sans redire à Marc ce qu'il sait déjà. Reconnecté,
+ * Alfred repart donc tout seul. */
+const PAUSE_CONNEXION = 10 * MINUTE;
+/** Une reprise d'un échec passager plus vieille que ça ne compte plus. */
+const ESSAI_PERIME = 120 * MINUTE;
 const REPONSE = "la réponse à Marc";
 /** La veille de 11 h, 13 h et 15 h : silencieuse si elle ne peut pas se faire. */
 export const VEILLE = "la veille";
@@ -135,7 +138,7 @@ export function lireReprise(brut) {
  * `avant` : la reprise déjà prévue (ou null) ; `origine` : marc, auto ou reprise. */
 export function decider({ type, fin = null, avant = null, origine = "marc", mode = REPONSE, maintenant = Date.now() }) {
   // Une vieille reprise d'un échec passager ne compte plus.
-  if (avant?.type === "essai" && maintenant - avant.quand > 2 * PAUSE_CONNEXION) avant = null;
+  if (avant?.type === "essai" && maintenant - avant.quand > ESSAI_PERIME) avant = null;
   let garder = true;
   let prochaine = null;
   if (type === "limite") {
@@ -152,7 +155,9 @@ export function decider({ type, fin = null, avant = null, origine = "marc", mode
     else garder = false;
   }
   // Une réponse remise à plus tard qui échoue encore pour la même raison : Marc le sait déjà.
-  const silencieux = mode === REPONSE && origine !== "marc" && !!prochaine && avant?.type === prochaine.type;
+  // Déconnecté de Claude : dit une seule fois, quel que soit le passage (31 décembre 2026 : les nouvelles
+  // de l'app le répétaient toutes les 15 secondes). Marc qui écrit a toujours sa réponse.
+  const silencieux = (mode === REPONSE || type === "connexion") && origine !== "marc" && !!prochaine && avant?.type === prochaine.type;
   return { garder, prochaine, silencieux };
 }
 
@@ -202,6 +207,13 @@ export function messageAttente({ reprise, mode = REPONSE, origine = "marc", main
   }
   if (mode === "la préparation des rendez-vous" || mode === VEILLE || mode === VIGIE || mode === BILAN_SOIR || mode === NOUVELLES || mode === EXAMEN || mode === CORRECTION) return "";
   return `Pas de ${mode.replace(/^(le |la )/, "")} pour l'instant : limite de ton abonnement Claude${fin ? `, jusqu'à ${fin}` : ""}. ${relance(mode, fin)}`;
+}
+
+/** Claude est déconnecté ou à sa limite, et l'heure du prochain essai n'est pas arrivée : inutile de le lancer. */
+export function claudeEnPause(here, maintenant = Date.now()) {
+  const fichier = join(here, "etat", "reprise.json");
+  const r = existsSync(fichier) ? lireReprise(readFileSync(fichier, "utf8")) : null;
+  return !!r && r.type !== "essai" && r.quand > maintenant;
 }
 
 /** Pour l'écoute : la reprise prévue est arrivée à l'heure, et des messages de Marc attendent encore.
