@@ -262,7 +262,7 @@ export function WeeklyRoutines({ addSignal = 0 }: { addSignal?: number }) {
                             </button>
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                <span className={cn("text-[14px] font-medium [overflow-wrap:anywhere]", done ? "text-muted-foreground line-through decoration-faint" : "text-foreground")}>{r.text}</span>
+                                <span className={cn("text-[14px] font-medium [overflow-wrap:anywhere]", done ? "text-muted-foreground line-through iphone:no-underline decoration-faint" : "text-foreground")}>{r.text}</span>
                                 {r.weekday != null && (
                                   <span className={cn("rounded-full px-2 py-px text-[11px] font-medium", late ? TONE_PILL.wait : isToday ? "bg-primary/10 text-primary" : "bg-field text-muted-foreground")}>
                                     {isToday ? "Aujourd'hui" : DAYS[r.weekday - 1]}

@@ -641,7 +641,7 @@ export function Checklist() {
                         <span
                           className={cn(
                             "min-w-0 flex-1 truncate text-[13px] font-medium transition-colors",
-                            checked ? "text-faint line-through" : "text-foreground"
+                            checked ? "text-faint line-through iphone:no-underline" : "text-foreground"
                           )}
                         >
                           {step.label}

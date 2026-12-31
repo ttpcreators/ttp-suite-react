@@ -14,8 +14,8 @@ import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { AddButton, Field, InlineForm, Picker, SelectField } from "@/components/ui/form";
 import { FilterPanel } from "@/components/ui/filter-panel";
 import { useIsPhone } from "@/lib/iosUi";
-import { TuileVive } from "@/components/ui/tuile-vive";
-import { TuileDocument, teinteDocument } from "@/components/ui/tuile-document";
+import { IconeLigne } from "@/components/ui/icone-ligne";
+import { IconeDocument } from "@/components/ui/icone-document";
 import { GROUPE_LIGNES, TitreGroupe } from "@/components/ui/ligne-reglage";
 import { FilterBar, type FilterOpt } from "@/components/ui/filter-bar";
 import { PeriodFilter, periodsFrom, inPeriod } from "@/components/ui/period-filter";
@@ -453,7 +453,7 @@ export function Documents() {
           <button type="button" onClick={() => openDoc(row)} className="flex min-w-0 flex-1 items-center gap-3.5 py-1 text-left">
             {row.creator
               ? <CreatorAvatar name={row.creator} photoUrl={photoOf(row.creator)} alt="" className="h-[42px] w-[42px] shrink-0 rounded-[12px] text-[14px]" />
-              : <TuileDocument type={normType(row.type)} />}
+              : <IconeDocument type={normType(row.type)} className="w-[42px]" />}
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[15px] font-titre text-foreground">
                 {isNew(row) && <NewDot label="Envoyé par le créateur, pas encore vu" className="mr-1.5 align-middle" />}
@@ -608,7 +608,7 @@ export function Documents() {
                 const n = typeCount[t];
                 return (
                   <button key={t} type="button" onClick={() => glisser("avant", () => setOpenType(t))} data-haptic="nav" className="flex min-h-[56px] w-full items-center gap-3.5 px-4 py-2 text-left">
-                    <TuileVive icon={M.icon} teinte={teinteDocument(t)} />
+                    <IconeLigne icon={M.icon} />
                     <span className="min-w-0 flex-1 truncate text-[15px] font-titre text-foreground">
                       {newCount[t] ? <NewDot label="Du nouveau d'un créateur" className="mr-1.5 align-middle" /> : null}
                       {M.label}

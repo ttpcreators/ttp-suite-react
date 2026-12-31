@@ -2355,7 +2355,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
 
       {/* Liste */}
       {/* Tableau dans UN panneau blanc (style B) */}
-      <div className="lignes overflow-hidden rounded-[20px] bg-surface">
+      <div className={cn("lignes overflow-hidden rounded-[20px] bg-surface", rows.length === 0 && "iphone:mt-4")}>
         <div className={cn(COLS_FACTURES, "hidden gap-3 border-b border-border px-4 py-3 text-[12px] text-muted-foreground md:grid")}>
           <span>Réf.</span>
           <span>Marque × Créateur</span>

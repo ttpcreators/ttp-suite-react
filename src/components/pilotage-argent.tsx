@@ -6,7 +6,7 @@ import { CreatorAvatar } from "@/components/ui/creator-avatar";
 import { LigneReglage } from "@/components/ui/ligne-reglage";
 import { GroupeChiffres, LigneChiffre } from "@/components/ui/lignes-chiffres";
 import { LogoMarque } from "@/components/ui/logo-marque";
-import { TuileVive } from "@/components/ui/tuile-vive";
+import { IconeLigne } from "@/components/ui/icone-ligne";
 import { pourcentObjectif } from "@/lib/jauge";
 import { getCache, setCache } from "@/lib/viewCache";
 import { Picker } from "@/components/ui/form";
@@ -88,8 +88,8 @@ export function PilotageArgent({ telephone }: { telephone?: { partie: string | n
     if (telephone?.partie !== null) return null;
     return (
       <>
-        <LigneReglage icon={TrendingUp} teinte="bleu" titre="Prévision du mois" onClick={() => telephone.ouvrir("prevision")} />
-        <LigneReglage icon={Euro} teinte="vert" titre="Qui rapporte" onClick={() => telephone.ouvrir("rapporte")} />
+        <LigneReglage icon={TrendingUp} titre="Prévision du mois" onClick={() => telephone.ouvrir("prevision")} />
+        <LigneReglage icon={Euro} titre="Qui rapporte" onClick={() => telephone.ouvrir("rapporte")} />
       </>
     );
   }
@@ -130,9 +130,9 @@ export function PilotageArgent({ telephone }: { telephone?: { partie: string | n
             {!!cible && <JaugeObjectif signe={prev.total} cible={cible} className="mt-3" />}
           </CarteTotal>
           <GroupeChiffres titre="D'où ça vient" retrait="60px">
-            <LigneChiffre avant={<TuileVive icon={CheckCircle2} teinte="vert" />} titre="Encaissé" valeur={formatEuro(Math.round(prev.encaisse))} />
-            <LigneChiffre avant={<TuileVive icon={Clock} teinte="orange" />} titre="Factures en attente" detail="Comptées à 70 %" valeur={formatEuro(Math.round(prev.factures))} />
-            <LigneChiffre avant={<TuileVive icon={Handshake} teinte="bleu" />} titre="En discussion" detail="Selon l'étape de chaque marque" valeur={formatEuro(Math.round(prev.pipeline))} />
+            <LigneChiffre avant={<IconeLigne icon={CheckCircle2} />} titre="Encaissé" valeur={formatEuro(Math.round(prev.encaisse))} />
+            <LigneChiffre avant={<IconeLigne icon={Clock} />} titre="Factures en attente" detail="Comptées à 70 %" valeur={formatEuro(Math.round(prev.factures))} />
+            <LigneChiffre avant={<IconeLigne icon={Handshake} />} titre="En discussion" detail="Selon l'étape de chaque marque" valeur={formatEuro(Math.round(prev.pipeline))} />
           </GroupeChiffres>
         </>
       );
@@ -193,10 +193,10 @@ export function PilotageArgent({ telephone }: { telephone?: { partie: string | n
     if (partie) return null;
     return (
       <>
-        <LigneReglage icon={TrendingUp} teinte="bleu" titre="Prévision du mois" valeur={formatEuro(Math.round(prev.total))} onClick={() => ouvrir("prevision")} />
-        {renta.totalHt > 0 && <LigneReglage icon={Euro} teinte="vert" titre="Qui rapporte" onClick={() => ouvrir("rapporte")} />}
-        {perdus.total > 0 && <LigneReglage icon={XCircle} teinte="orange" titre="Deals perdus" valeur={perdus.sansRaison > 0 ? `${perdus.sansRaison} à expliquer` : String(perdus.total)} alerte={perdus.sansRaison > 0} onClick={() => ouvrir("perdus")} />}
-        {avis.length > 0 && <LigneReglage icon={Star} teinte="rose" titre="Avis des créateurs" valeur={`${moyenneAvis} / 5`} onClick={() => ouvrir("avis")} />}
+        <LigneReglage icon={TrendingUp} titre="Prévision du mois" valeur={formatEuro(Math.round(prev.total))} onClick={() => ouvrir("prevision")} />
+        {renta.totalHt > 0 && <LigneReglage icon={Euro} titre="Qui rapporte" onClick={() => ouvrir("rapporte")} />}
+        {perdus.total > 0 && <LigneReglage icon={XCircle} titre="Deals perdus" valeur={perdus.sansRaison > 0 ? `${perdus.sansRaison} à expliquer` : String(perdus.total)} alerte={perdus.sansRaison > 0} onClick={() => ouvrir("perdus")} />}
+        {avis.length > 0 && <LigneReglage icon={Star} titre="Avis des créateurs" valeur={`${moyenneAvis} / 5`} onClick={() => ouvrir("avis")} />}
       </>
     );
   }

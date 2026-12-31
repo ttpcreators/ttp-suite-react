@@ -285,14 +285,21 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
     (`preparerOnglets`) : une page doit donc supporter d'être ouverte sans être vue (rien à marquer « lu » à
     l'ouverture sans regarder `PageActiveContext`). Un bloc qui arrive après les autres garde sa place (sa
     hauteur est réservée) ;
-  - une ligne devient grise sous le doigt, une tuile se resserre (`index.css`) : ne rien ajouter page par page.
+  - une ligne devient grise sous le doigt, une tuile se resserre, et tout s'éteint dès que la page défile
+    (`data-appui`, `src/lib/appuiDoigt.ts` ; `active:` de Tailwind le suit sur téléphone) : ne rien ajouter page par page ;
+  - le défilement passe avant tout (Marc, 31 déc. 2026 : « c'est comme si elle buguait ») : jamais d'écoute `touchmove`
+    qui peut bloquer (`passive: false`) sur la page entière, elle retient chaque glissement ; un rechargement attend la
+    fin du geste (`src/lib/defilement.ts`) ; ce qui suit le doigt ne bouge que par `transform` et `opacity`, sans repasser
+    par React. Le conteneur qui défile porte `data-defile` : même courte, la page suit le doigt et rebondit.
 - **Une page par sujet plutôt qu'un long formulaire** (Marc, 31 déc. 2026 : « beaucoup trop de texte ») : sur téléphone,
   une fiche montre une ligne par partie (`LigneReglage` dans `GROUPE_LIGNES`, `src/components/ui/ligne-reglage.tsx`), et
   chaque partie a sa page. Des chiffres à comparer : `GroupeChiffres` et `LigneChiffre`. Un réglage à choix : `LigneChoix`,
   jamais trois boutons empilés. Ce qui est fini se range (pastille « Fait »), jamais un texte barré.
-- **Des couleurs vives, chacune à sa place** (Marc, 31 déc. 2026 : « pétant », « pas fade ») : l'icône d'une rubrique
-  est sur sa tuile (`TuileVive`), une marque a son logo ou ses initiales en couleur (`LogoMarque`), une personne aussi. La
-  teinte vient de `src/lib/teintes.ts`, jamais choisie à la main ; le reste de la page demeure blanc, gris et noir.
+- **Des icônes au trait, sans carré de couleur** (Marc, 31 déc. 2026, sur les réglages de WhatsApp : « le côté couleur, ça
+  fait IA ») : l'icône d'une ligne est un simple trait de la couleur du texte (`IconeLigne`, `IconeDocument`), dans des
+  groupes arrondis séparés par un vide, sans titre quand la liste se comprend seule. La couleur reste aux statuts, aux
+  vrais logos et aux initiales (`LogoMarque`, teinte de `src/lib/teintes.ts`, jamais choisie à la main).
+- **Deux cartes ne se touchent jamais** (Marc, 31 déc. 2026) : 12 px au moins entre deux blocs, états vides compris.
 - **Le thème Verre sur iPhone** est un verre dépoli posé sur une photo floue (`fond-soir.webp`, bloc
   `.app-iphone[data-theme="verre"]` de `index.css`) : tout texte y garde un contraste de 4,5.
 - **Le rapport du mois sur fond clair** (Marc, 30 déc. 2026 : « sur fond gris ou blanc, pas une photo ») : le

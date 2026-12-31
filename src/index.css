@@ -6,6 +6,8 @@
 @custom-variant minuit (&:is(.dark *));
 /* App iPhone seulement (classe posée par src/lib/appNative.ts) : jamais sur le site. */
 @custom-variant iphone (&:is(.app-iphone *));
+/* `active:` sur téléphone suit `data-appui` (src/lib/appuiDoigt.ts) : il s'éteint dès que le doigt fait défiler. */
+@custom-variant active (&:active:not(.ios-ui *), &[data-appui]);
 
 /* ═══════════════════════════════════════════════════════════════════════════
    JETONS TTP Suite 2.0 : SEUL endroit où vivent les couleurs, tailles, rayons et
@@ -811,6 +813,20 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
   border-radius: var(--tuile);
   box-shadow: none;
 }
+/* Une page courte suit aussi le doigt et rebondit, comme dans toutes les apps d'Apple : un pixel de plus que
+   l'écran suffit à iOS. Sans lui elle restait figée, on croyait l'app bloquée (Marc, 31 déc. 2026). */
+.app-iphone [data-defile] {
+  position: relative;
+}
+.app-iphone [data-defile]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: calc(100% + 1px);
+  pointer-events: none;
+}
 /* Aperçu d'un espace créateur par l'agence : la barre d'aperçu porte déjà la marge du haut. */
 .app-iphone [data-apercu] .barre-titre > :first-child {
   display: none;
@@ -842,9 +858,8 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
 .app-iphone .barre-groupe :is(button, a),
 .app-iphone button.barre-groupe {
   border-radius: 999px;
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  -webkit-backdrop-filter: blur(22px) saturate(170%);
-  backdrop-filter: blur(22px) saturate(170%);
+  /* Presque plein : un flou de plus par bouton se recalculait à chaque image du défilement, sans se voir. */
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
 }
 /* Onglet principal : les boutons de la page d'abord, puis la cloche et le logo, toujours au bout. */
 .app-iphone .barre-titre[data-seul] div.barre-groupe > [data-page] {
@@ -858,6 +873,37 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
 }
 .app-iphone:not([data-theme="verre"]) .ios-bar {
   background: color-mix(in srgb, var(--background) 82%, transparent);
+}
+/* La barre du titre : son verre est prêt d'avance et vient avec le défilement (--voile, de 0 à 1 sur les premiers
+   points : ios-shell.tsx), au lieu de surgir d'un coup. Le grand titre passe dessous, jamais sur l'heure. */
+.app-iphone .barre-titre::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--background) 82%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  opacity: var(--voile, 0);
+}
+.app-iphone[data-theme="verre"] .barre-titre::before {
+  background: var(--glass-float);
+}
+.app-iphone:not([data-theme="verre"]) .barre-titre > :first-child {
+  --masque: color-mix(in srgb, var(--background) calc((1 - var(--voile, 0)) * 100%), transparent);
+  background: linear-gradient(var(--masque) 72%, transparent);
+}
+.app-iphone .barre-titre.barre-titre.ios-bar {
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* Une app, pas une page : un doigt qui s'attarde sur un titre, un bouton ou une tuile ne les sélectionne pas en
+   bleu. Un texte (mail, brief, note, adresse) se copie toujours. */
+.app-iphone :is(h1, h2, h3, h4, button, label, [role="button"], [role="tab"], .tuile-verre, .titre-groupe, .ios-chrome) {
+  -webkit-user-select: none;
+  user-select: none;
 }
 .app-iphone .barre-titre:not([data-seul]) {
   margin-bottom: 0.375rem;
@@ -939,14 +985,10 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
 .app-iphone .barre-groupe .paire {
   display: flex;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  -webkit-backdrop-filter: blur(22px) saturate(170%);
-  backdrop-filter: blur(22px) saturate(170%);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
 }
 .app-iphone .barre-groupe .paire button {
   background: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 /* Réponse à un mail : l'adresse d'envoi est une ligne comme « À », pas une grosse gélule. */
 .de-tel > div {
@@ -1482,21 +1524,23 @@ html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
     -webkit-touch-callout: none;
     touch-action: manipulation;
   }
-  .ios-ui :is(button, a, [role="button"], [role="tab"], [role="radio"], summary):not(:disabled):active {
+  /* `data-appui` et pas `:active` : un doigt qui fait défiler ne grise ni ne resserre rien (src/lib/appuiDoigt.ts). */
+  .ios-ui :is(button, a, [role="button"], [role="tab"], [role="radio"], summary)[data-appui] {
     opacity: 0.55;
-    transition: opacity 0s;
+    transition-duration: 0s;
   }
   /* Une ligne de liste se grise sous le doigt au lieu de pâlir, et une tuile s'enfonce un peu : ce sont
      les deux réponses des listes et des widgets d'Apple. */
-  .app-iphone.ios-ui :is(.lignes, .divide-y) :is(button, a, [role="button"]):is(.w-full, .min-h-16, .flex-1.text-left):not(:disabled):not(.bg-primary):active,
-  .app-iphone.ios-ui :is(.lignes, .divide-y) > :is(button, a, [role="button"]):not(:disabled):active {
+  .app-iphone.ios-ui :is(.lignes, .divide-y) :is(button, a, [role="button"]):is(.w-full, .min-h-16, .flex-1.text-left):not(.bg-primary)[data-appui],
+  .app-iphone.ios-ui :is(.lignes, .divide-y) > :is(button, a, [role="button"])[data-appui] {
     opacity: 1;
     background-color: color-mix(in srgb, var(--surface) 90%, var(--foreground));
+    transition-duration: 0s;
   }
   .app-iphone.ios-ui :is(button, a, [role="button"]):is(.tuile-verre, .vitre, .bg-surface[class*="rounded-[2"]):not(:disabled) {
     transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
   }
-  .app-iphone.ios-ui :is(button, a, [role="button"]):is(.tuile-verre, .vitre, .bg-surface[class*="rounded-[2"]):not(:disabled):active {
+  .app-iphone.ios-ui :is(button, a, [role="button"]):is(.tuile-verre, .vitre, .bg-surface[class*="rounded-[2"])[data-appui] {
     opacity: 1;
     transform: scale(0.97);
     transition-duration: 0.09s;
@@ -1751,7 +1795,6 @@ textarea[rows="1"]::placeholder {
 .t-indigo { --teinte: var(--vif-indigo); }
 .t-cyan { --teinte: var(--vif-cyan); }
 .t-gris { --teinte: var(--vif-gris); }
-.tuile-vive { background: var(--teinte); color: #fff; }
 .initiales-vives.initiales-vives { background: color-mix(in srgb, var(--teinte) 16%, #fff); color: color-mix(in srgb, var(--teinte) 74%, #000); font-weight: 600; }
 .dark .initiales-vives.initiales-vives { background: color-mix(in srgb, var(--teinte) 30%, #1c1c1e); color: color-mix(in srgb, var(--teinte) 45%, #fff); }
 .rdv-vif { background: color-mix(in srgb, var(--teinte) 15%, var(--surface)) !important; border-color: transparent !important; box-shadow: none !important; }
@@ -1765,7 +1808,7 @@ textarea[rows="1"]::placeholder {
 .shell-panel > [data-copie] * { animation: none !important; transition: none !important; }
 .shell-panel > [data-voile] { position: absolute; inset: 0; z-index: 1; background: rgb(0 0 0 / 0.08); pointer-events: none; will-change: opacity; }
 /* Le flou de la barre du titre ne suit pas un mouvement : elle devient pleine le temps de passer. */
-.app-iphone:not([data-theme="verre"]) .shell-panel > :is([data-glisse], [data-copie]) .ios-bar.ios-bar { background: var(--background); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.app-iphone:not([data-theme="verre"]) .shell-panel > :is([data-glisse], [data-copie]) :is(.ios-bar.ios-bar:not(.barre-titre), .barre-titre::before) { background: var(--background); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .shell-panel:has(> [data-copie][style*="z-index: 3"]) > [data-voile] { z-index: 2; }
 @keyframes ios-sheet-up {
   from {
@@ -2214,6 +2257,17 @@ html.app-iphone[data-theme="verre"] {
 .app-iphone[data-theme="verre"] .shell-panel :is(.divide-y, .lignes):is(.bg-surface, .bg-card):is([class*="rounded-"]):has(> [data-titre]):not(.fixed, .sticky) {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+  box-shadow: none;
+}
+/* Pareil pour une carte faite d'un titre et d'une liste : elle s'efface, son verre aussi (un carré restait derrière). */
+.app-iphone.app-iphone[data-theme="verre"] .shell-panel :is(.bg-surface, .bg-card)[class*="rounded-"]:has(> :is(.divide-y, .lignes):not(dl, tbody, .bg-panel, .bg-field)):not(.p-3, .p-3\.5, .p-4, .p-5, .p-6, [role="dialog"], [role="dialog"] *, [data-plat] *) {
+  background-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+/* Des cartes empilées en une seule liste : sans liseré, sinon un trait blanc vif séparait deux lignes. */
+.app-iphone.app-iphone[data-theme="verre"] .shell-panel :is(.lignes, .pile-groupee):not(.bg-surface, .bg-card) :is(.bg-surface, .bg-card)[class*="rounded-"]:is(:first-child, * + *) {
   box-shadow: none;
 }
 /* Dans une feuille, déjà sombre : les cartes s'éclaircissent, sinon on ne les voit plus. */

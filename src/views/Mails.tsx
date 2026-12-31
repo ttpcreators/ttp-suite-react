@@ -2286,7 +2286,7 @@ export function Mails() {
   // Refonte : la liste et la lecture sont deux cartes blanches côte à côte (ordinateur) ;
   // sur téléphone, la liste des fils est la carte, l'en-tête (recherche, filtres) reste sur le fond.
   const cardCls = "lg:overflow-hidden lg:rounded-[20px] lg:border lg:border-border lg:bg-surface lg:shadow-card";
-  const phoneListCardCls = "iphone:overflow-visible! iphone:rounded-none! iphone:border-0! iphone:bg-transparent! max-lg:overflow-hidden max-lg:rounded-[20px] max-lg:border max-lg:border-border max-lg:bg-surface max-lg:shadow-card";
+  const phoneListCardCls = "iphone:overflow-visible! iphone:rounded-none! iphone:border-0! iphone:bg-transparent! iphone:shadow-none! iphone:backdrop-filter-none! max-lg:overflow-hidden max-lg:rounded-[20px] max-lg:border max-lg:border-border max-lg:bg-surface max-lg:shadow-card";
   const listCls = cn("flex min-h-0 min-w-0 flex-col", cardCls);
   const centerNote = (icon: ReactNode, text: string) => (
     <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">

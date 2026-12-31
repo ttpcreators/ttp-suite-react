@@ -8,7 +8,7 @@ import { dbTrash } from "@/lib/trash";
 import { notifyCreator } from "@/lib/push";
 import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
 import { SwipeRow } from "@/components/mobile/swipe-row";
-import { TuileVive } from "@/components/ui/tuile-vive";
+import { IconeLigne } from "@/components/ui/icone-ligne";
 import { useIsPhone } from "@/lib/iosUi";
 import { useCreators } from "@/lib/useCreators";
 import { useAppState, updateAppStateKey, type AppState } from "@/lib/appState";
@@ -456,7 +456,7 @@ function MediakitFiles() {
               ]}
             >
               <button type="button" onClick={() => open(row)} className="flex min-h-[60px] w-full items-center gap-3.5 bg-surface px-4 text-left">
-                <TuileVive icon={isLink(row.path) ? Link2 : FileText} teinte={isLink(row.path) ? "bleu" : "violet"} />
+                <IconeLigne icon={isLink(row.path) ? Link2 : FileText} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] text-foreground">{titleCase(row.creator ?? "—")}</span>
                   <span className="block truncate text-[13px] text-muted-foreground">{[fmtDay(row.created_at), row.size].filter(Boolean).join(" · ") || EMPTY}</span>

@@ -364,9 +364,9 @@ export function OngletAlfred({
         <section>
           <TitreGroupe>Régler</TitreGroupe>
           <div className={GROUPE_LIGNES}>
-            <LigneReglage icon={Clock} teinte="orange" titre="Ce qu'il fait tout seul" valeur={`${actifs} actif${actifs > 1 ? "s" : ""}`} onClick={() => ouvrir("passages")} />
-            <LigneReglage icon={Settings2} teinte="gris" titre="Heures et sonnerie" onClick={() => ouvrir("reglages")} />
-            {ecartees.length > 0 && <LigneReglage icon={XCircle} teinte="rose" titre="Écarté cette semaine" valeur={String(ecartees.length)} onClick={() => ouvrir("ecarte")} />}
+            <LigneReglage icon={Clock} titre="Ce qu'il fait tout seul" valeur={`${actifs} actif${actifs > 1 ? "s" : ""}`} onClick={() => ouvrir("passages")} />
+            <LigneReglage icon={Settings2} titre="Heures et sonnerie" onClick={() => ouvrir("reglages")} />
+            {ecartees.length > 0 && <LigneReglage icon={XCircle} titre="Écarté cette semaine" valeur={String(ecartees.length)} onClick={() => ouvrir("ecarte")} />}
           </div>
         </section>
       </div>

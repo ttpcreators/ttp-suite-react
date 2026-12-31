@@ -1182,7 +1182,7 @@ export function Todo() {
               <div
                 className={cn(
                   "text-[15px] font-medium leading-snug text-foreground [overflow-wrap:anywhere] max-md:line-clamp-2 md:truncate",
-                  row.done && "text-muted-foreground line-through decoration-faint",
+                  row.done && "text-muted-foreground line-through iphone:no-underline decoration-faint",
                 )}
                 title={row.text.length > 45 ? row.text : undefined}
               >
@@ -1360,7 +1360,7 @@ export function Todo() {
             <h2
               className={cn(
                 "min-w-0 flex-1 pt-px text-[22px] font-medium leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]",
-                row.done && "text-muted-foreground line-through decoration-faint",
+                row.done && "text-muted-foreground line-through iphone:no-underline decoration-faint",
               )}
             >
               {row.text}
@@ -1516,7 +1516,7 @@ export function Todo() {
                     >
                       {s.done && <Check className="h-3 w-3" strokeWidth={3} />}
                     </button>
-                    <span className={cn("min-w-0 flex-1 break-words text-[13px]", s.done ? "text-faint line-through" : "text-foreground")}>{s.text}</span>
+                    <span className={cn("min-w-0 flex-1 break-words text-[13px]", s.done ? "text-faint line-through iphone:no-underline" : "text-foreground")}>{s.text}</span>
                     <button
                       type="button"
                       onClick={() => delSubtask(row, s.id)}
@@ -1763,7 +1763,7 @@ export function Todo() {
                   >
                     <div className="flex items-start gap-2">
                       <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", row.priority === "haute" ? "bg-priority" : "bg-faint")} title={`Priorité ${prioLabel(row.priority).toLowerCase()}`} />
-                      <span className={cn("min-w-0 flex-1 text-[13px] font-medium leading-snug text-foreground [overflow-wrap:anywhere]", row.done && "text-muted-foreground line-through")}>
+                      <span className={cn("min-w-0 flex-1 text-[13px] font-medium leading-snug text-foreground [overflow-wrap:anywhere]", row.done && "text-muted-foreground line-through iphone:no-underline")}>
                         {row.text}
                       </span>
                     </div>

@@ -3,7 +3,6 @@ import { ActionsFiche } from "@/components/ui/actions-fiche";
 import { GROUPE_LIGNES, LigneReglage } from "@/components/ui/ligne-reglage";
 import { glisser } from "@/lib/glisser";
 import { useIsPhone } from "@/lib/iosUi";
-import type { Teinte } from "@/lib/teintes";
 import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
 import { askConfirm } from "@/components/ui/action-menu";
 import { useEffect, useRef, useState } from "react";
@@ -145,14 +144,14 @@ const PUBLIC_URL = "https://ttpcreators.pro/mediakit/agence/";
 
 /** Éditeur du deck agence (onglet « Agence » de la page Media kit unifiée). */
 type PartieAgence = "intro" | "chiffres" | "piliers" | "concepts" | "anglais" | "contact" | "couleurs";
-const PARTIES: Record<PartieAgence, { titre: string; icon: LucideIcon; teinte: Teinte }> = {
-  intro: { titre: "Présentation", icon: FileText, teinte: "bleu" },
-  chiffres: { titre: "Chiffres clés", icon: BarChart3, teinte: "indigo" },
-  piliers: { titre: "Piliers", icon: Columns3, teinte: "violet" },
-  concepts: { titre: "Événements", icon: CalendarHeart, teinte: "rose" },
-  anglais: { titre: "Version anglaise", icon: Languages, teinte: "cyan" },
-  contact: { titre: "Contact et photo", icon: Building2, teinte: "vert" },
-  couleurs: { titre: "Couleurs", icon: Palette, teinte: "orange" },
+const PARTIES: Record<PartieAgence, { titre: string; icon: LucideIcon }> = {
+  intro: { titre: "Présentation", icon: FileText },
+  chiffres: { titre: "Chiffres clés", icon: BarChart3 },
+  piliers: { titre: "Piliers", icon: Columns3 },
+  concepts: { titre: "Événements", icon: CalendarHeart },
+  anglais: { titre: "Version anglaise", icon: Languages },
+  contact: { titre: "Contact et photo", icon: Building2 },
+  couleurs: { titre: "Couleurs", icon: Palette },
 };
 
 export function AgencyTab() {

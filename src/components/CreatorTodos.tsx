@@ -171,6 +171,9 @@ export function CreatorTodos(p: Props) {
   const filtered = mine.filter((r) => (view === "colonnes" || ctMatchFilter(filter, r, today)) && (!prio || r.priority === prio));
   const groups = ctGroups(filtered);
   const agencyRows = rows.filter((r) => !pourToi(r) && (view === "colonnes" ? !r.done : ctMatchFilter(filter, r, today)) && (!prio || r.priority === prio));
+  /** Téléphone, sans filtre, et plus rien à faire : la carte du haut le dit déjà. */
+  const toutFait = iosPhone && filter === "encours" && !prio && groups.length === 0;
+  const dernieres = toutFait ? mine.filter((r) => r.done).sort((a, b) => (b.done_at ?? "").localeCompare(a.done_at ?? "")).slice(0, 8) : [];
   const ordered = [...groups.flatMap((g) => g.rows), ...agencyRows];
   const showInspector = isLg && view === "liste" && rows.length > 0;
   const inspected = ordered.find((r) => r.id === selId) ?? ordered[0] ?? null;
@@ -320,7 +323,7 @@ export function CreatorTodos(p: Props) {
             {can.terminer && <DoneCircle done={td.done} high={td.priority === "haute"} onToggle={() => p.onToggleDone(td)} labels={doneLabels} />}
             <div className="min-w-0 flex-1">
               <div
-                className={cn("truncate text-[15px] font-medium leading-snug text-foreground iphone:line-clamp-2 iphone:whitespace-normal", td.done && "text-muted-foreground line-through decoration-faint")}
+                className={cn("truncate text-[15px] font-medium leading-snug text-foreground iphone:line-clamp-2 iphone:whitespace-normal", td.done && "text-muted-foreground line-through iphone:no-underline decoration-faint")}
                 title={td.text.length > 45 ? td.text : undefined}
               >
                 {activity.keys.has(`todo:${td.id}`) && <NewDot label={t("Du nouveau de ton agence")} className="mr-1.5 align-middle" />}
@@ -388,7 +391,7 @@ export function CreatorTodos(p: Props) {
             <h2
               className={cn(
                 "min-w-0 flex-1 pt-px text-[22px] font-medium leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]",
-                td.done && "text-muted-foreground line-through decoration-faint",
+                td.done && "text-muted-foreground line-through iphone:no-underline decoration-faint",
               )}
             >
               {td.text}
@@ -523,7 +526,7 @@ export function CreatorTodos(p: Props) {
                           {s.done && <Check className="h-3 w-3" strokeWidth={3} />}
                         </span>
                       )}
-                      <span className={cn("min-w-0 flex-1 break-words text-[13px]", s.done ? "text-faint line-through" : "text-foreground")}>{s.text}</span>
+                      <span className={cn("min-w-0 flex-1 break-words text-[13px]", s.done ? "text-faint line-through iphone:no-underline" : "text-foreground")}>{s.text}</span>
                       {can.sousTaches && (
                         <button
                           type="button"
@@ -727,7 +730,7 @@ export function CreatorTodos(p: Props) {
                   >
                     <span className="flex items-start gap-2">
                       {td.priority === "haute" && <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-priority" />}
-                      <span className={cn("line-clamp-2 text-[13px] font-medium leading-snug text-foreground [overflow-wrap:anywhere]", td.done && "text-muted-foreground line-through")}>{td.text}</span>
+                      <span className={cn("line-clamp-2 text-[13px] font-medium leading-snug text-foreground [overflow-wrap:anywhere]", td.done && "text-muted-foreground line-through iphone:no-underline")}>{td.text}</span>
                     </span>
                     {(due || late > 0) && (
                       <span className={cn("text-[12px]", late > 0 ? TONE_TEXT.late : "text-muted-foreground")}>
@@ -750,9 +753,17 @@ export function CreatorTodos(p: Props) {
     content = <EmptyState icon={Check} title={t("Aucune tâche.")} />;
   } else if (view === "colonnes") {
     content = renderColumns();
+  } else if (toutFait) {
+    // « Tout est fait » est déjà écrit juste au-dessus : pas une seconde carte qui dit « rien », mais ce qu'il a fini.
+    content = dernieres.length > 0 ? (
+      <section className="mt-6">
+        <h2 className="titre-groupe px-1 pb-2.5 text-[20px] font-semibold tracking-[-0.02em] text-foreground">{t("Faites récemment")}</h2>
+        <ul className="lignes flex flex-col gap-0.5 iphone:[--retrait:54px] rounded-[20px] border border-border bg-surface shadow-card p-1.5">{dernieres.map(renderRow)}</ul>
+      </section>
+    ) : null;
   } else if (groups.length === 0) {
     content = (
-      <EmptyState icon={Check} title={mine.length === 0 ? t("Aucune tâche.") : filter === "terminees" ? t("Aucune tâche faite.") : t("Aucune tâche pour ces filtres.")} />
+      <EmptyState className="iphone:mt-4" icon={Check} title={mine.length === 0 ? t("Aucune tâche.") : filter === "terminees" ? t("Aucune tâche faite.") : t("Aucune tâche pour ces filtres.")} />
     );
   } else {
     content = (
@@ -882,7 +893,7 @@ export function CreatorTodos(p: Props) {
             </CardB>
           )}
           {p.form}
-          {agencySection && <h2 className="px-1 pb-2 text-[15px] font-medium text-foreground">{t("Pour toi")}</h2>}
+          {agencySection && !toutFait && <h2 className="px-1 pb-2 text-[15px] font-medium text-foreground">{t("Pour toi")}</h2>}
           {content}
           {agencySection}
         </div>

@@ -6,6 +6,7 @@ import { haptic } from "@/lib/haptics";
 import { useT } from "@/lib/i18n";
 import type { ReglageCreateur } from "@/lib/rappelsMatin";
 import { ecrireRappelsMatin, lireRappelsMatin } from "@/lib/rappelsMatinDb";
+import { IconeLigne } from "@/components/ui/icone-ligne";
 import { cn } from "@/lib/utils";
 
 type Props = { creator: string; preview?: boolean };
@@ -87,8 +88,9 @@ function Interrupteur({ creator, preview = false, reglage, icon: Icon, label, ai
 
   return (
     <div className="flex items-center justify-between gap-3 rounded-[20px] border border-border bg-surface py-1 pl-3.5 pr-1.5 shadow-card iphone:min-h-[52px] iphone:pl-4">
-      <div className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-foreground iphone:text-[15px]!">
+      <div className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-foreground iphone:text-[length:var(--t-ligne)]! iphone:font-normal!">
         <Icon className="h-4 w-4 shrink-0 text-primary iphone:hidden" />
+        <IconeLigne icon={Icon} className="hidden iphone:mr-1 iphone:grid" />
         <span className="truncate">{label}</span>
         <HelpTip title={label}>{aide}</HelpTip>
       </div>

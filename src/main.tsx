@@ -7,6 +7,7 @@ import './index.css'
 import App from './App.tsx'
 import { ErrorBoundary, recoverStaleApp } from './components/ErrorBoundary.tsx'
 import { initAccent } from './lib/accent'
+import { installerAppui } from './lib/appuiDoigt'
 import { initIosUi } from './lib/iosUi'
 import { installGlobalErrorReporting } from './lib/errorReport'
 import { initDeepLinks } from './lib/deepLink'
@@ -33,6 +34,7 @@ initAccent()
 initIosUi()
 // iOS n'applique l'état :active (retour visuel au toucher) que si la page écoute les touchers.
 document.addEventListener('touchstart', () => {}, { passive: true })
+installerAppui()
 
 // Tout bug non rattrapé (JS, action qui échoue) est remonté : journal + alerte agence.
 installGlobalErrorReporting()

@@ -1,6 +1,8 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { glisser, pageDessous } from "./glisser";
 import { haptic } from "./haptics";
+import { estAppNative } from "./appNative";
+import { natif } from "./natif";
 import { commitBack, dragDirection, dragOffset, edgeBackBlocked, innermost, startsAtEdge, type PathBox } from "./edgeSwipe";
 
 /**
@@ -15,6 +17,11 @@ import { commitBack, dragDirection, dragOffset, edgeBackBlocked, innermost, star
  * Une seule écoute pour toute l'app, posée sur le document : une zone qui n'apparaît
  * qu'après coup (lecture d'un mail) est retrouvée au moment du geste. Règles :
  * src/lib/edgeSwipe.ts.
+ *
+ * Dans l'app iPhone, c'est le geste d'iOS lui-même (`TTPViewController`) qui raconte le doigt. Sur le site,
+ * l'écoute est passive. Jamais de `touchmove` qui peut bloquer (`passive: false`) sur la page entière : l'iPhone
+ * attendrait alors la réponse de l'app avant CHAQUE défilement, et la page restait figée dès que l'app
+ * travaillait (Marc, 31 déc. 2026 : « c'est comme si elle buguait »).
  */
 
 type Zone = { ref: RefObject<HTMLElement | null>; cb: { current: (() => void) | null } };
@@ -25,7 +32,7 @@ type Drag = {
   target: Node;
   zone: Zone;
   el: HTMLElement;
-  mode: "pending" | "horizontal" | "vertical";
+  mode: "pending" | "horizontal";
   dx: number;
   lastX: number;
   lastT: number;
@@ -80,40 +87,67 @@ function liveZones(target: Node): Zone[] {
   return savent.filter((z) => touchees.includes(z) || touchees.some((t) => t.ref.current!.contains(z.ref.current) && affichee(z.ref.current!)));
 }
 
+/** Le doigt se pose contre le bord : quelle zone va revenir ? Aucune : le geste ne fait rien. */
+function debut(target: Node | null, x: number, y: number, t: number): Drag | null {
+  if (!target) return null;
+  const live = liveZones(target);
+  if (!live.length || edgeBackBlocked(pathOf(target))) return null;
+  const zone = innermost(live, (a, b) => !!a.ref.current?.contains(b.ref.current ?? null));
+  const el = zone?.ref.current;
+  if (!zone || !el) return null;
+  return { x, y, target, zone, el, mode: "pending", dx: 0, lastX: x, lastT: t, velocity: 0 };
+}
+
+/** Le geste est bien un retour : la page se détache, celle d'en dessous apparaît. */
+function decolle(d: Drag) {
+  d.mode = "horizontal";
+  d.dessous = pageDessous();
+  if (!d.dessous) d.el.style.willChange = "transform";
+}
+
+function suit(d: Drag, x: number) {
+  d.dx = dragOffset(x - d.x, d.el.clientWidth || window.innerWidth);
+  if (d.dessous) d.dessous.suivre(d.dx);
+  else setOffset(d.el, d.dx, false);
+}
+
 function onStart(e: TouchEvent) {
   drag = null;
   if (e.touches.length !== 1) return;
   const p = e.touches[0];
-  const target = e.target instanceof Node ? e.target : null;
-  if (!p || !target || !startsAtEdge(p.clientX)) return;
-  const live = liveZones(target);
-  if (!live.length || edgeBackBlocked(pathOf(target))) return;
-  const zone = innermost(live, (a, b) => !!a.ref.current?.contains(b.ref.current ?? null));
-  const el = zone?.ref.current;
-  if (!zone || !el) return;
-  drag = { x: p.clientX, y: p.clientY, target, zone, el, mode: "pending", dx: 0, lastX: p.clientX, lastT: e.timeStamp, velocity: 0 };
+  if (!p || !startsAtEdge(p.clientX)) return;
+  drag = debut(e.target instanceof Node ? e.target : null, p.clientX, p.clientY, e.timeStamp);
 }
 
 function onMove(e: TouchEvent) {
   const d = drag;
   const p = e.touches[0];
-  if (!d || !p || d.mode === "vertical") return;
+  if (!d || !p) return;
   if (d.mode === "pending") {
-    d.mode = dragDirection(d, { x: p.clientX, y: p.clientY });
-    if (d.mode === "vertical") { drag = null; return; }
-    if (d.mode === "pending") return;
-    d.dessous = pageDessous();
-    if (!d.dessous) d.el.style.willChange = "transform";
+    const sens = dragDirection(d, { x: p.clientX, y: p.clientY });
+    if (sens === "vertical") { drag = null; return; }
+    if (sens === "pending") return;
+    decolle(d);
   }
-  // Geste horizontal : la page suit le doigt, sans défilement vertical en même temps.
-  if (e.cancelable) e.preventDefault();
   const dt = e.timeStamp - d.lastT;
   if (dt > 0) d.velocity = (p.clientX - d.lastX) / dt;
   d.lastX = p.clientX;
   d.lastT = e.timeStamp;
-  d.dx = dragOffset(p.clientX - d.x, d.el.clientWidth || window.innerWidth);
-  if (d.dessous) d.dessous.suivre(d.dx);
-  else setOffset(d.el, d.dx, false);
+  suit(d, p.clientX);
+}
+
+/** App iPhone : le geste d'iOS, raconté par `TTPViewController` (il a déjà vérifié le bord et le sens). */
+export type GesteBord = { phase: "debut" | "bouge" | "fin" | "annule"; x: number; y: number; vitesse: number };
+function onBord(g: GesteBord) {
+  if (g.phase === "debut") {
+    drag = debut(document.elementFromPoint(1, g.y), 0, g.y, 0);
+    if (drag) decolle(drag);
+  }
+  if (!drag) return;
+  if (g.phase === "annule") { onCancel(); return; }
+  drag.velocity = g.vitesse;
+  suit(drag, g.x);
+  if (g.phase === "fin") onEnd();
 }
 
 function onEnd() {
@@ -162,9 +196,12 @@ function onCancel() {
 function install() {
   if (installed || typeof document === "undefined") return;
   installed = true;
+  if (estAppNative()) {
+    void natif((p) => p.addListener("bord", onBord));
+    return;
+  }
   document.addEventListener("touchstart", onStart, { passive: true, capture: true });
-  // Non passif : un geste horizontal bloque le défilement vertical pendant qu'il suit le doigt.
-  document.addEventListener("touchmove", onMove, { passive: false, capture: true });
+  document.addEventListener("touchmove", onMove, { passive: true, capture: true });
   document.addEventListener("touchend", onEnd, { passive: true, capture: true });
   document.addEventListener("touchcancel", onCancel, { passive: true, capture: true });
 }

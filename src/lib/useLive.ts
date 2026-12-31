@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { signalBell } from "./bellRefresh";
+import { apresDefilement, suivreDefilement } from "./defilement";
 
 /**
  * Synchronisation temps quasi-réel, sans backend supplémentaire.
@@ -79,7 +80,8 @@ export async function fireSiNouveau(): Promise<void> {
 }
 
 function pollTick() {
-  if (appInUse()) void fireSiNouveau();
+  // Jamais sous un défilement : la page se redessinerait pendant qu'elle glisse.
+  if (appInUse()) apresDefilement(() => void fireSiNouveau());
 }
 
 /** Une notification vient d'arriver, app ouverte : ce qu'elle annonce s'affiche sans attendre. */
@@ -122,6 +124,7 @@ export function refreshNow() {
 function ensureStarted() {
   if (started || typeof window === "undefined") return;
   started = true;
+  suivreDefilement();
   const back = () => {
     lastActivity = Date.now();
     void fireSiNouveau();

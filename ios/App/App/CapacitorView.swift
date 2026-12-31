@@ -60,6 +60,12 @@ final class TTPViewController: CAPBridgeViewController {
             vue.scrollView.backgroundColor = couleur
             self?.voile.backgroundColor = couleur
         }
+        // Revenir en tirant depuis le bord gauche : le geste d'iOS lui-même. La page n'a plus besoin de
+        // surveiller le doigt pour ça, donc iOS ne l'attend plus avant de faire défiler (useEdgeSwipeBack.ts).
+        let bord = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(tirerDuBord))
+        bord.edges = .left
+        bord.delegate = self
+        webView?.addGestureRecognizer(bord)
         voile.isHidden = true
         voile.isUserInteractionEnabled = false
         voile.backgroundColor = webView?.backgroundColor
@@ -68,6 +74,19 @@ final class TTPViewController: CAPBridgeViewController {
             let pousse = defilement.contentOffset.y > 0.5
             if self.voile.isHidden == pousse { self.voile.isHidden = !pousse }
         }
+    }
+
+    @objc private func tirerDuBord(_ geste: UIScreenEdgePanGestureRecognizer) {
+        let phase: String
+        switch geste.state {
+        case .began: phase = "debut"
+        case .changed: phase = "bouge"
+        case .ended: phase = "fin"
+        case .cancelled, .failed: phase = "annule"
+        default: return
+        }
+        let doigt = geste.location(in: webView)
+        TTPNatif.bord(phase: phase, x: doigt.x, y: doigt.y, vitesse: geste.velocity(in: webView).x / 1000)
     }
 
     /// Sur iPad, l'app s'ouvre dans une fenêtre dont les trois boutons (fermer, réduire, agrandir) se
@@ -86,5 +105,13 @@ final class TTPViewController: CAPBridgeViewController {
         // La page est la vue du contrôleur : le voile se pose sur la fenêtre de la page, sous la barre.
         if voile.superview == nil { view.addSubview(voile) }
         voile.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: view.safeAreaInsets.top)
+    }
+}
+
+extension TTPViewController: UIGestureRecognizerDelegate {
+    /// Un doigt posé contre le bord : la page ne défile que si ce n'est pas un retour. Ailleurs, iOS écarte
+    /// ce geste tout de suite et le défilement n'attend rien.
+    func gestureRecognizer(_ geste: UIGestureRecognizer, shouldBeRequiredToFailBy autre: UIGestureRecognizer) -> Bool {
+        geste is UIScreenEdgePanGestureRecognizer && autre is UIPanGestureRecognizer
     }
 }

@@ -1493,7 +1493,7 @@ export function Aujourdhui() {
                         <IconTile tone="ok" size="sm">
                           <Check />
                         </IconTile>
-                        <span className="min-w-0 flex-1 truncate text-[14px] text-muted-foreground line-through decoration-faint">{d.label}</span>
+                        <span className="min-w-0 flex-1 truncate text-[14px] text-muted-foreground line-through iphone:no-underline decoration-faint">{d.label}</span>
                         {d.kind === "fait" && (
                           <button type="button" onClick={() => undoHandled(d.id)} className="shrink-0 rounded-full px-2.5 py-1 text-[12.5px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground">
                             Annuler

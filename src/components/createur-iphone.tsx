@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { BarChart3, ChevronRight, PenLine, Send, Upload, type LucideIcon } from "@/components/icons";
 import { TtpGains, TtpPlanning, TtpTodo } from "@/components/icons/ttp-icons";
-import { TuileVive } from "@/components/ui/tuile-vive";
+import { IconeLigne } from "@/components/ui/icone-ligne";
 import { CochonTirelire } from "@/components/cochon-tirelire";
 import { MissionStages } from "@/components/creator-missions";
 import { NewDot } from "@/components/ui/new-dot";
@@ -11,7 +11,6 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { useT } from "@/lib/i18n";
 import { hauteursBarres, type MoisTotal } from "@/lib/serieMois";
 import type { StatusTone } from "@/lib/statusTone";
-import type { Teinte } from "@/lib/teintes";
 import { cn } from "@/lib/utils";
 
 /*
@@ -163,23 +162,23 @@ export function ListeIphone({ titre, droite, children }: { titre: string; droite
   );
 }
 
-/** Ce qu'est une ligne de l'accueil : son icône et sa couleur se retrouvent dans le Menu et le Planning. */
+/** Ce qu'est une ligne de l'accueil : son icône se retrouve dans le Menu et le Planning. */
 export type SorteLigne = "tache" | "rdv" | "publication" | "contenu" | "script" | "facture" | "stats";
-const SORTES: Record<SorteLigne, { icon: LucideIcon; teinte: Teinte }> = {
-  tache: { icon: TtpTodo, teinte: "bleu" },
-  rdv: { icon: TtpPlanning, teinte: "rouge" },
-  publication: { icon: Send, teinte: "rose" },
-  contenu: { icon: Upload, teinte: "indigo" },
-  script: { icon: PenLine, teinte: "orange" },
-  facture: { icon: TtpGains, teinte: "vert" },
-  stats: { icon: BarChart3, teinte: "cyan" },
+const SORTES: Record<SorteLigne, { icon: LucideIcon }> = {
+  tache: { icon: TtpTodo },
+  rdv: { icon: TtpPlanning },
+  publication: { icon: Send },
+  contenu: { icon: Upload },
+  script: { icon: PenLine },
+  facture: { icon: TtpGains },
+  stats: { icon: BarChart3 },
 };
 
 /** Une ligne de l'accueil : ce qu'il faut faire, et à droite l'heure, la date ou une flèche. */
 export function LigneJour({ sorte, titre, detail, quand, onOpen }: { sorte: SorteLigne; titre: string; detail?: string; quand?: string; onOpen: () => void }) {
   return (
     <button type="button" data-haptic="nav" onClick={onOpen} className="flex min-h-[52px] w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-muted iphone:[--retrait:58px]">
-      <TuileVive icon={SORTES[sorte].icon} teinte={SORTES[sorte].teinte} />
+      <IconeLigne icon={SORTES[sorte].icon} />
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[15px] leading-snug text-foreground [overflow-wrap:anywhere]">{titre}</span>
         {detail && <span className={cn("block truncate text-muted-foreground", PETIT)}>{detail}</span>}

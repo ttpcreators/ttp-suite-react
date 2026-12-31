@@ -1,5 +1,4 @@
-import { TuileVive } from "@/components/ui/tuile-vive";
-import { teinteDePage } from "@/lib/teintes";
+import { IconeLigne } from "@/components/ui/icone-ligne";
 import { glisser } from "@/lib/glisser";
 import { telechargerFichier } from "@/lib/fichierNavigateur";
 import { AlfredMark } from "@/components/ui/alfred-mark";
@@ -1826,15 +1825,15 @@ export function Parametres() {
             <div className="@container mt-5 flex flex-col gap-4">{paneFor(entreeOuverte.id)}</div>
           </section>
         ) : !query.trim() && (
-          <div className="flex flex-col gap-6">
+          /* Des groupes séparés par du vide, sans titre : on lit les lignes, comme dans WhatsApp (Marc, 31 déc. 2026). */
+          <div className="flex flex-col gap-7">
             {groupHits(searchSettings(entries, "")).map((g) => (
               <section key={g.group} aria-label={g.group}>
-                <h2>{g.group}</h2>
                 <div className="lignes iphone:[--retrait:60px]">
                   {g.hits.map(({ entry }) => (
                     <div key={entry.id}>
                     <button type="button" data-haptic="nav" onClick={() => openEntry(entry.id)} className="flex min-h-[52px]! w-full items-center gap-3.5 pl-4 pr-3.5 text-left transition-colors active:bg-muted">
-                      <TuileVive icon={entry.icon} teinte={teinteDePage(entry.id)} />
+                      <IconeLigne icon={entry.icon} />
                       <span className="min-w-0 flex-1 truncate text-[16px] text-foreground">{entry.label}</span>
                       <ChevronRight aria-hidden className="h-[18px] w-[18px] shrink-0 text-faint" strokeWidth={2} />
                     </button>

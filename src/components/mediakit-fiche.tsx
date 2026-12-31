@@ -7,24 +7,24 @@ import { GROUPE_LIGNES, LigneReglage, TitreGroupe } from "@/components/ui/ligne-
 import { toast } from "@/components/ui/toast";
 import { CREATOR_THEMES, mkCreatorTheme } from "@/lib/mediakitThemes";
 import { envNavigateur, partagerLien } from "@/lib/partage";
-import { teinteDuNom, type Teinte } from "@/lib/teintes";
+import { teinteDuNom } from "@/lib/teintes";
 import { cn, initials, titleCase } from "@/lib/utils";
 import { lienInterne } from "@/lib/mediakitSlug";
 
 /** Les parties d'un media kit : une ligne chacune, qui ouvre sa page. */
 export type PartieKit = "chiffres" | "profil" | "photos" | "plateformes" | "audience" | "captures" | "marques" | "couleurs" | "tarifs" | "casting";
 
-const PARTIES: Record<PartieKit, { titre: string; icon: LucideIcon; teinte: Teinte }> = {
-  chiffres: { titre: "À corriger", icon: TriangleAlert, teinte: "orange" },
-  profil: { titre: "Bio et adresse", icon: UserRound, teinte: "bleu" },
-  photos: { titre: "Photos", icon: ImageIcon, teinte: "violet" },
-  plateformes: { titre: "Réseaux", icon: Share2, teinte: "rose" },
-  audience: { titre: "Audience", icon: Users, teinte: "cyan" },
-  captures: { titre: "Captures de stats", icon: BarChart3, teinte: "indigo" },
-  marques: { titre: "Marques", icon: Store, teinte: "vert" },
-  couleurs: { titre: "Couleurs", icon: Palette, teinte: "orange" },
-  tarifs: { titre: "Tarifs", icon: Euro, teinte: "vert" },
-  casting: { titre: "Profil casting", icon: ListChecks, teinte: "gris" },
+const PARTIES: Record<PartieKit, { titre: string; icon: LucideIcon }> = {
+  chiffres: { titre: "À corriger", icon: TriangleAlert },
+  profil: { titre: "Bio et adresse", icon: UserRound },
+  photos: { titre: "Photos", icon: ImageIcon },
+  plateformes: { titre: "Réseaux", icon: Share2 },
+  audience: { titre: "Audience", icon: Users },
+  captures: { titre: "Captures de stats", icon: BarChart3 },
+  marques: { titre: "Marques", icon: Store },
+  couleurs: { titre: "Couleurs", icon: Palette },
+  tarifs: { titre: "Tarifs", icon: Euro },
+  casting: { titre: "Profil casting", icon: ListChecks },
 };
 /** Ce qu'il faut savoir d'une partie, derrière le « ? » de son titre. */
 const AIDES: Partial<Record<PartieKit, string[]>> = {

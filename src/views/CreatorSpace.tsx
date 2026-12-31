@@ -1,5 +1,5 @@
 import { LogoMarque } from "@/components/ui/logo-marque";
-import { teinteDePage, teinteDuNom } from "@/lib/teintes";
+import { teinteDuNom } from "@/lib/teintes";
 import { viserObjet } from "@/lib/viser";
 import { SwipeRow, type SwipeAction } from "@/components/mobile/swipe-row";
 import { EMOJI_BONJOUR } from "@/lib/salut";
@@ -14,7 +14,8 @@ import { motion, AnimatePresence } from "motion/react";
 import NumberFlow from "@number-flow/react";
 import { fmtCompact, nombresEnAnglais } from "@/lib/timeSeries";
 import { cumulativeFollowers, type LiveOther } from "@/lib/rosterAudience";
-import { LayoutDashboard, FileSignature, MessageCircle, ListChecks, SquareCheckBig, ChevronLeft, ChevronRight, FileText, Sparkles, CalendarDays, Files, Image as ImageIcon, Upload, Mail, ShieldCheck, Package, LogOut, Moon, Sun, Pencil, Check, Trash2, TrendingUp, ExternalLink, FileDown, BarChart3, Contact, X, Copy, List, Columns3, PanelLeftOpen, Share, Share2, Plus, Eye, ArrowLeft, WifiOff, Lightbulb, Clapperboard, PenLine, Phone } from "@/components/icons";
+import { LayoutDashboard, FileSignature, MessageCircle, ListChecks, SquareCheckBig, ChevronLeft, ChevronRight, FileText, Sparkles, CalendarDays, Files, Image as ImageIcon, Upload, Mail, ShieldCheck, Package, LogOut, Moon, Sun, Pencil, Check, Trash2, TrendingUp, ExternalLink, FileDown, BarChart3, Contact, X, Copy, List, Columns3, PanelLeftOpen, Share, Share2, Plus, Eye, ArrowLeft, WifiOff, Lightbulb, Clapperboard, PenLine, Phone, Languages, Palette } from "@/components/icons";
+import { IconeLigne } from "@/components/ui/icone-ligne";
 import { supabase, SUPABASE_URL } from "@/lib/supabase";
 import { endpointResumable, envoyerParMorceaux, estDoublon, estDoublonErreur, metadonneesTus, peutRelancerSeul, RELANCE_PAUSE_MS, typeFichier, utiliserResumable } from "@/lib/envoiResumable";
 import { envoyerSigneXhr, transportXhr } from "@/lib/envoiResumableXhr";
@@ -84,7 +85,7 @@ import { insecable } from "@/lib/typo";
 import { GIFT_COLS, GIFT_STATUS, DEFAULT_MENTIONS, type Gift as GiftRow } from "@/lib/gifting";
 import { PageFrame, PageHeaderRow } from "@/components/ui/page-header";
 import { useIsPhone } from "@/lib/iosUi";
-import { TuileDocument } from "@/components/ui/tuile-document";
+import { IconeDocument } from "@/components/ui/icone-document";
 import { NavActionSlotContext } from "@/lib/navAction";
 import { useActionPage } from "@/lib/actionPage";
 import { CarteNouvelles, FenetreNouvelles } from "@/components/nouvelles";
@@ -372,6 +373,8 @@ function Card({ children, className = "", onClick }: { children: ReactNode; clas
 const CARTE_VIDE = "border border-border shadow-card";
 // Carte d'un réglage (onglet Paramètres) : la carte du Menu, avec le bord et le relief des pages.
 const CARTE_REGLAGE = "border-border shadow-card";
+/** Dans l'app, la carte est celle du groupe : la ligne n'ajoute ni fond ni coins. */
+const DANS_LISTE = "iphone:rounded-none! iphone:border-0! iphone:bg-transparent! iphone:shadow-none! iphone:backdrop-filter-none!";
 
 /** Parse un champ texte ("10 600", "0,89 %", "10,6K", "1,2M") en nombre, ou null. */
 function toNum(s?: string | null): number | null {
@@ -3381,8 +3384,9 @@ export function CreatorSpace({
 
   return (
     <LangProvider lang={lang}>
-    {/* Retour au toucher (espace créateur) : chaque bouton s'enfonce un instant, 200 ms, ease-out. */}
-    <style>{`@media (prefers-reduced-motion: no-preference){.cs-press button{transition:transform .2s ease-out,background-color .2s ease-out,color .2s ease-out,opacity .2s ease-out}.cs-press button:not(:disabled):active{transform:scale(.97)}}`}</style>
+    {/* Ordinateur : chaque bouton s'enfonce un instant. Sur téléphone, `index.css` s'en charge pour les deux espaces, et rien
+        ne bouge sous le doigt pendant qu'on fait défiler. */}
+    {!iosPhone && <style>{`@media (prefers-reduced-motion: no-preference){.cs-press button{transition:transform .2s ease-out,background-color .2s ease-out,color .2s ease-out,opacity .2s ease-out}.cs-press button:not(:disabled):active{transform:scale(.97)}}`}</style>}
     <div data-apercu={preview ? true : undefined} className={iosPhone ? "cs-press app-frame flex h-[100dvh] flex-col bg-background" : "cs-press app-frame flex h-[100dvh] flex-col bg-background p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] md:p-0"}>
       {/* Aperçu par l'agence : barre sobre en haut (ordinateur), pastille flottante au-dessus
           de la barre d'onglets (téléphone) ; choix de la créatrice avec photos, retour à l'agence. */}
@@ -3412,7 +3416,7 @@ export function CreatorSpace({
       {/* Téléphone : la barre d'aperçu est EN HAUT, dans le flux (avant : pastille flottante en bas,
           qui recouvrait le champ « Écris à ton agence… » d'un échange ouvert). */}
       {preview && iosPhone && (
-        <div className="z-[60] flex shrink-0 items-center gap-2 border-b border-border bg-surface px-3 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] iphone:gap-1 iphone:border-transparent iphone:pl-1.5 iphone:pr-4 iphone:pt-[env(safe-area-inset-top)]">
+        <div className="z-[60] flex shrink-0 items-center gap-2 border-b border-border bg-surface px-3 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] iphone:gap-1 iphone:border-transparent iphone:bg-transparent iphone:pb-4 iphone:pl-1.5 iphone:pr-4 iphone:pt-[env(safe-area-inset-top)]">
           <button
             type="button"
             onClick={preview.onExit}
@@ -3528,6 +3532,7 @@ export function CreatorSpace({
         <div className={cn("shell-panel flex min-w-0 flex-1 flex-col overflow-hidden bg-panel", !iosPhone && "rounded-[20px] md:rounded-none")}>
         <main
           ref={mainRef}
+          data-defile
           onScroll={iosPhone ? (e) => { lastScroll.current = e.currentTarget.scrollTop; } : undefined}
           className={cn("flex min-w-0 flex-1 flex-col overflow-y-auto overflow-x-clip px-4 pb-4 [&>*]:shrink-0 md:px-6 md:pb-8 md:pt-6", iosPhone ? "pt-0" : "pt-4")}
         >
@@ -4653,11 +4658,11 @@ export function CreatorSpace({
                       ouvrir={briefScriptId === b.id ? "script" : null}
                       lignes={[
                         ...(resume ? lignesConsignes(resume, t) : []),
-                        ...(concepts !== null ? [{ cle: "concept", icone: Lightbulb, teinte: "orange" as const, titre: t("Mon concept"), droite: etatConcept || (cs === "aucun" ? t("À proposer") : undefined), contenu: monConcept }] : []),
-                        { cle: "script", icone: PenLine, teinte: "bleu" as const, titre: t("Mon script"), droite: b.consignes ? t("Écrit") : t("À écrire"), contenu: monScript },
-                        ...(resume || b.consignes ? [{ cle: "pdf", icone: FileDown, teinte: "rouge" as const, titre: t("Voir en PDF"), action: () => ouvrirBriefPdf(b) }] : []),
+                        ...(concepts !== null ? [{ cle: "concept", icone: Lightbulb, titre: t("Mon concept"), droite: etatConcept || (cs === "aucun" ? t("À proposer") : undefined), contenu: monConcept }] : []),
+                        { cle: "script", icone: PenLine, titre: t("Mon script"), droite: b.consignes ? t("Écrit") : t("À écrire"), contenu: monScript },
+                        ...(resume || b.consignes ? [{ cle: "pdf", icone: FileDown, titre: t("Voir en PDF"), action: () => ouvrirBriefPdf(b) }] : []),
                         // Le PDF déposé par la marque ; dans l'app, un carré en haut.
-                        ...(!natif && pdfBrief ? [{ cle: "marque", icone: FileText, teinte: "gris" as const, titre: t("Brief complet"), action: () => openDocFile(pdfBrief) }] : []),
+                        ...(!natif && pdfBrief ? [{ cle: "marque", icone: FileText, titre: t("Brief complet"), action: () => openDocFile(pdfBrief) }] : []),
                       ]}
                     />
                     {!statutEnHaut && (
@@ -5218,7 +5223,7 @@ export function CreatorSpace({
                     .filter((d) => d.type === "mediakit")
                     .map((doc, i) => natif ? (
                       <button key={doc.id} type="button" disabled={!doc.path} onClick={() => openDocFile(doc)} className="flex min-h-[64px] w-full items-center gap-3.5 px-4 py-2 text-left">
-                        <TuileDocument type={doc.type} />
+                        <IconeDocument type={doc.type} />
                         <span className="min-w-0 flex-1">
                           <span className="line-clamp-2 text-[15px] leading-snug text-foreground">{doc.name}</span>
                           {doc.size && <span className="block text-[13px] text-muted-foreground">{tailleEn(lang, doc.size)}</span>}
@@ -5255,10 +5260,10 @@ export function CreatorSpace({
             docs.length === 0 ? (
               <EmptyState className={CARTE_VIDE} icon={Files} title={t("Aucun document pour l'instant")} text={t("Ton agence déposera ici tes documents (contrats, media kit…).")} />
             ) : (
-              <div className="lignes flex flex-col gap-2.5 iphone:[--retrait:72px]">
+              <div className="lignes flex flex-col gap-2.5 iphone:[--retrait:60px]">
                 {docs.map((doc) => (
                   <div key={doc.id} data-objet={doc.id} className="flex items-center gap-4 rounded-[20px] border border-border bg-surface shadow-card px-4 py-3 transition-colors hover:bg-rowhover max-md:gap-3.5 max-md:py-2.5">
-                    {iosPhone ? <TuileDocument type={doc.type} /> : <div className="shrink-0 self-center pr-1"><FileCard formatFile={fileFormatOf(doc.path && !/\.[a-z0-9]{2,5}$/i.test(doc.name) ? doc.path : doc.name, doc.type)} /></div>}
+                    {iosPhone ? <IconeDocument type={doc.type} /> : <div className="shrink-0 self-center pr-1"><FileCard formatFile={fileFormatOf(doc.path && !/\.[a-z0-9]{2,5}$/i.test(doc.name) ? doc.path : doc.name, doc.type)} /></div>}
                     <button type="button" onClick={() => openDocFile(doc)} className="min-w-0 flex-1 text-left" title={t("Ouvrir / télécharger")}>
                       <div className="truncate text-sm font-medium text-foreground hover:underline max-md:line-clamp-2 max-md:whitespace-normal max-md:text-[15px] max-md:leading-snug">{doc.name}</div>
                       <div className="truncate text-xs text-faint max-md:mt-0.5">{[doc.type === "mediakit" ? t("Media kit") : doc.type === "contract" ? t("Contrat") : doc.type === "autre" ? "" : doc.type && t(doc.type.charAt(0).toUpperCase() + doc.type.slice(1)), doc.size && tailleEn(lang, doc.size)].filter(Boolean).join(" · ")}</div>
@@ -5310,7 +5315,7 @@ export function CreatorSpace({
                   </button>
                 </div>
                 {/* Gains sous le profil : ce que la créatrice regarde le plus, sans section d'une seule ligne. */}
-                <MenuLine icon={TtpGains} teinte="vert" label={t("Gains")} onClick={() => allerA("gains")} chevron />
+                <MenuLine icon={TtpGains} label={t("Gains")} onClick={() => allerA("gains")} chevron />
               </div>
 
               {/* Le reste de l'espace, rangé par usage. Les onglets de la barre du bas (Accueil, Collabs,
@@ -5333,9 +5338,9 @@ export function CreatorSpace({
                           <TtpStar className="h-5 w-5" fill={fav ? "currentColor" : "none"} />
                         </button>
                       ) : null;
-                      return <MenuLine key={it.id} icon={it.icon} teinte={teinteDePage(it.id)} label={it.label} onClick={() => allerA(it.id)} count={star ? undefined : "badge" in it ? it.badge : undefined} trailing={star} />;
+                      return <MenuLine key={it.id} icon={it.icon} label={it.label} onClick={() => allerA(it.id)} count={star ? undefined : "badge" in it ? it.badge : undefined} trailing={star} />;
                     })}
-                    {g.id === "chiffres" && <MenuLine icon={BarChart3} teinte="cyan" label={t("Envoyer mes stats")} onClick={() => setStatsModalOpen(true)} />}
+                    {g.id === "chiffres" && <MenuLine icon={BarChart3} label={t("Envoyer mes stats")} onClick={() => setStatsModalOpen(true)} />}
                   </div>
                 </MenuSection>
               ))}
@@ -5351,7 +5356,7 @@ export function CreatorSpace({
               {!preview && (
                 <div className={MENU_LISTE}>
                   {!recoOpen ? (
-                    <MenuLine icon={TtpContacts} teinte="rose" label={t("Recommander un créateur")} onClick={() => setRecoOpen(true)} chevron />
+                    <MenuLine icon={TtpContacts} label={t("Recommander un créateur")} onClick={() => setRecoOpen(true)} chevron />
                   ) : (
                     <div className="flex flex-col gap-2 p-4">
                       <div className="text-[16px] font-medium text-foreground">{t("Tu connais un créateur qui devrait nous rejoindre ?")}</div>
@@ -5396,15 +5401,26 @@ export function CreatorSpace({
             <>
               {/* Les cartes, les titres de section et les lignes du Menu : comme l'agence. */}
               <div className="mx-auto flex w-full max-w-[720px] flex-col gap-7">
-                <MenuSection title={t("Langue")}>
-                  <div className={cn(MENU_CARD, CARTE_REGLAGE, "flex flex-wrap items-center justify-between gap-2 px-4 py-3")}>
-                    <span className="text-[16px] text-foreground">{t("Langue de l'espace")}</span>
+                {/* Dans l'app : des groupes sans titre et une icône au trait par ligne, comme les réglages de WhatsApp (Marc, 31/12). */}
+                <div className={natif ? "lignes flex flex-col [--retrait:58px]" : "contents"}>
+                <MenuSection title={natif ? undefined : t("Langue")}>
+                  <div className={cn(MENU_CARD, CARTE_REGLAGE, "flex flex-wrap items-center justify-between gap-2 px-4 py-3 iphone:py-2", DANS_LISTE)}>
+                    <span className="flex items-center gap-3 text-[16px] text-foreground">
+                      {natif && <IconeLigne icon={Languages} />}
+                      {natif ? t("Langue") : t("Langue de l'espace")}
+                    </span>
                     <LangSwitch lang={lang} disabled={!creator} onChange={(l) => void setSpaceLang(l)} />
                   </div>
                 </MenuSection>
-                <MenuSection title={t("Apparence")}>
+                <MenuSection title={natif ? undefined : t("Apparence")}>
                   {/* Propre à cet appareil. Clair par défaut ; Verre garde la photo d'origine (celle de l'équipe est dans le blob agence) ; Auto suit l'appareil. */}
-                  <div className={cn(MENU_CARD, CARTE_REGLAGE, "px-4 py-3")}>
+                  <div className={cn(MENU_CARD, CARTE_REGLAGE, "px-4 py-3", DANS_LISTE)}>
+                    {natif && (
+                      <span className="mb-3 flex items-center gap-3 text-[16px] text-foreground">
+                        <IconeLigne icon={Palette} />
+                        {t("Apparence")}
+                      </span>
+                    )}
                     <Tabs
                       size="sm"
                       fullWidth
@@ -5420,8 +5436,9 @@ export function CreatorSpace({
                     />
                   </div>
                 </MenuSection>
-                <MenuSection title={t("Notifications")}>
-                  <div className={cn("flex flex-col", natif ? "lignes iphone:[--retrait:16px]" : "gap-2")}>
+                </div>
+                <MenuSection title={natif ? undefined : t("Notifications")}>
+                  <div className={cn("flex flex-col", natif ? "lignes [--retrait:58px]" : "gap-2")}>
                     <PushCard mails={mailsOn} />
                     <RappelsMatin creator={name} preview={!!preview} />
                     <MailDuSoir creator={name} preview={!!preview} />
@@ -5429,8 +5446,8 @@ export function CreatorSpace({
                 </MenuSection>
                 {/* Mot de passe : jamais dans l'aperçu agence, il changerait celui du compte agence. */}
                 {!preview && (
-                  <MenuSection title={t("Sécurité")}>
-                    <div className="lignes flex flex-col gap-2 iphone:[--retrait:52px]">
+                  <MenuSection title={natif ? undefined : t("Sécurité")}>
+                    <div className="lignes flex flex-col gap-2 iphone:[--retrait:60px]">
                       <PasswordSettings variant="menu" className={CARTE_REGLAGE} />
                       <DoubleAuthSettings variant="menu" className={CARTE_REGLAGE} />
                     </div>
@@ -6138,7 +6155,7 @@ export function CreatorSpace({
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className={"whitespace-pre-wrap break-words text-base font-medium leading-relaxed " + (taskView.done ? "text-muted-foreground line-through" : "text-foreground")}>
+            <div className={"whitespace-pre-wrap break-words text-base font-medium leading-relaxed " + (taskView.done ? "text-muted-foreground line-through iphone:no-underline" : "text-foreground")}>
               {taskView.text}
             </div>
             {taskView.descr && (
@@ -6173,7 +6190,7 @@ export function CreatorSpace({
                         <button type="button" disabled={!canSubs} onClick={() => toggleSubtask(taskView, s.id)} className={cn("grid h-4 w-4 shrink-0 place-items-center rounded border transition-colors", s.done ? "border-primary bg-primary text-primary-foreground" : "border-faint")}>
                           {s.done && <Check className="h-3 w-3" />}
                         </button>
-                        <span className={cn("min-w-0 flex-1 break-words text-[13px]", s.done ? "text-faint line-through" : "text-foreground")}>{s.text}</span>
+                        <span className={cn("min-w-0 flex-1 break-words text-[13px]", s.done ? "text-faint line-through iphone:no-underline" : "text-foreground")}>{s.text}</span>
                         {canSubs && <button type="button" onClick={() => delSubtask(taskView, s.id)} className="shrink-0 text-faint opacity-100 transition-opacity hover:text-destructive pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 focus-visible:opacity-100" aria-label={t("Supprimer la sous-tâche")}><Trash2 className="h-3.5 w-3.5" /></button>}
                       </div>
                     ))}

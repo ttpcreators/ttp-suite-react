@@ -13,6 +13,7 @@ import { Bot, FileSignature, Moon, Sun, X, Columns2, SquareArrowRight, Plus, Log
 import { cn, titleCase } from "@/lib/utils";
 import { restoreTabs, navigateTab, addTab, closeTab as closeTabState } from "@/lib/tabs";
 import { preparerOnglets, prechargerPages } from "@/lib/prechargePages";
+import { enDefilement, suivreDefilement } from "@/lib/defilement";
 import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { TtpBrief, TtpCollabs, TtpContacts, TtpHome, TtpMail, TtpMore, TtpPerson, TtpPlanning, TtpSearch, TtpTodo } from "@/components/icons/ttp-icons";
@@ -1175,19 +1176,12 @@ export default function App() {
   // App iPhone : les pages des onglets du bas s'ouvrent d'avance, cachées (`KeptPage`).
   useEffect(() => {
     if (!agenceOuverte || !iosPhone || !estAppNative()) return;
-    let doigt = false;
-    const pose = (e: TouchEvent) => { doigt = e.touches.length > 0; };
-    const sorte = ["touchstart", "touchend", "touchcancel"] as const;
-    for (const s of sorte) document.addEventListener(s, pose, { passive: true, capture: true });
-    const arreter = preparerOnglets(
+    suivreDefilement();
+    return preparerOnglets(
       PHONE_TABS.map((t) => t.id),
       (id) => startTransition(() => setPhoneRecent((prev) => (prev.includes(id) ? prev : [...prev, id]))),
-      () => doigt || document.hidden || !!document.querySelector("[data-copie]"),
+      () => enDefilement() || document.hidden || !!document.querySelector("[data-copie]"),
     );
-    return () => {
-      arreter();
-      for (const s of sorte) document.removeEventListener(s, pose, { capture: true });
-    };
   }, [agenceOuverte, iosPhone]);
   const assistant = useAssistant();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -1579,6 +1573,7 @@ export default function App() {
               /* Une seule page : mise en page d'origine (l'en-tête défile avec le contenu). */
               <div
                 ref={scrollRef}
+                data-defile
                 onScroll={iosPhone ? (e) => { lastScroll.current = e.currentTarget.scrollTop; } : undefined}
                 className={cn("flex-1 overflow-y-auto md:pb-7", iosPhone ? "pb-[calc(env(safe-area-inset-bottom)+6.5rem)]" : "pb-28")}
               >

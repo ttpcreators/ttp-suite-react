@@ -1126,7 +1126,7 @@ export function CreatorDetail({
                 >
                   {t.done && <Check className="h-3 w-3" />}
                 </span>
-                <span className={cn("text-[14px] leading-snug", t.done && "text-muted-foreground line-through")}>
+                <span className={cn("text-[14px] leading-snug", t.done && "text-muted-foreground line-through iphone:no-underline")}>
                   {t.done && <span className="sr-only">Fait : </span>}
                   {t.text}
                 </span>

@@ -1017,10 +1017,10 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
   const chip = "inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-[12px] font-medium text-foreground";
   const propre = (p: string) => p.replace(/\(\s+/g, "(").replace(/\s+\)/g, ")");
   const strategie = [
-    ...(rm.positionnement ? [{ cle: "niche", icone: Compass, teinte: "indigo" as const, titre: t("Niche & positionnement"), contenu: rm.positionnement }] : []),
-    ...(rm.tonalite ? [{ cle: "ton", icone: Mic, teinte: "orange" as const, titre: t("Ton de voix"), contenu: rm.tonalite }] : []),
-    ...(rm.piliers.length ? [{ cle: "piliers", icone: Target, teinte: "rouge" as const, titre: t("Piliers de contenu"), droite: String(rm.piliers.length), contenu: <ul className="flex list-disc flex-col gap-1.5 pl-4">{rm.piliers.map((p, i) => <li key={i}>{propre(p)}</li>)}</ul> }] : []),
-    ...(rm.plateformes.length ? [{ cle: "plateformes", icone: MonitorPlay, teinte: "violet" as const, titre: t("Plateformes prioritaires"), droite: <span className="flex gap-1.5">{rm.plateformes.map((pl) => <PlatformIcon key={pl} platform={pl} className="h-[18px] w-[18px]" />)}</span>, contenu: rm.plateformes.map((pl) => platPrioLabel[pl]).join(", ") }] : []),
+    ...(rm.positionnement ? [{ cle: "niche", icone: Compass, titre: t("Niche & positionnement"), contenu: rm.positionnement }] : []),
+    ...(rm.tonalite ? [{ cle: "ton", icone: Mic, titre: t("Ton de voix"), contenu: rm.tonalite }] : []),
+    ...(rm.piliers.length ? [{ cle: "piliers", icone: Target, titre: t("Piliers de contenu"), droite: String(rm.piliers.length), contenu: <ul className="flex list-disc flex-col gap-1.5 pl-4">{rm.piliers.map((p, i) => <li key={i}>{propre(p)}</li>)}</ul> }] : []),
+    ...(rm.plateformes.length ? [{ cle: "plateformes", icone: MonitorPlay, titre: t("Plateformes prioritaires"), droite: <span className="flex gap-1.5">{rm.plateformes.map((pl) => <PlatformIcon key={pl} platform={pl} className="h-[18px] w-[18px]" />)}</span>, contenu: rm.plateformes.map((pl) => platPrioLabel[pl]).join(", ") }] : []),
   ];
 
   return (

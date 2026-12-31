@@ -46,6 +46,8 @@ type Pont = {
   addListener(e: "ouvrir", f: (o: OuvertureNative) => void): Promise<PluginListenerHandle>;
   /** Une notification arrivée pendant que l'app est ouverte (depuis la 1.1). */
   addListener(e: "recue", f: () => void): Promise<PluginListenerHandle>;
+  /** Le doigt tire depuis le bord gauche de l'écran : le retour, suivi par iOS (`useEdgeSwipeBack.ts`). */
+  addListener(e: "bord", f: (o: { phase: "debut" | "bouge" | "fin" | "annule"; x: number; y: number; vitesse: number }) => void): Promise<PluginListenerHandle>;
   addListener(e: "onglet" | "action", f: (o: { id: string }) => void): Promise<PluginListenerHandle>;
 };
 

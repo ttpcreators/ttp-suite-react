@@ -424,9 +424,9 @@ export function Objectifs() {
           <TitreGroupe>À suivre</TitreGroupe>
           <div className={GROUPE_LIGNES}>
             {isFounder && <PilotageArgent telephone={{ partie: null, ouvrir }} />}
-            <LigneReglage icon={CalendarDays} teinte="rouge" titre="Point du lundi" onClick={() => ouvrir("lundi")} />
-            <LigneReglage icon={BarChart3} teinte="indigo" titre="Semaine de l'équipe" onClick={() => ouvrir("semaine")} />
-            <LigneReglage icon={UserRound} teinte="cyan" titre="Mois de Gianni" onClick={() => ouvrir("gianni")} />
+            <LigneReglage icon={CalendarDays} titre="Point du lundi" onClick={() => ouvrir("lundi")} />
+            <LigneReglage icon={BarChart3} titre="Semaine de l'équipe" onClick={() => ouvrir("semaine")} />
+            <LigneReglage icon={UserRound} titre="Mois de Gianni" onClick={() => ouvrir("gianni")} />
           </div>
         </section>
       )}
@@ -483,7 +483,7 @@ export function Objectifs() {
         <section>
           <TitreGroupe>Fixer un objectif</TitreGroupe>
           <div className={GROUPE_LIGNES}>
-            {TEMPLATES.map((t) => <LigneReglage key={t.key} icon={t.icon} teinte={t.key === "ca" ? "vert" : t.key === "deals" ? "bleu" : t.key === "marge" ? "violet" : "orange"} titre={t.title} onClick={() => applyTemplate(t)} />)}
+            {TEMPLATES.map((t) => <LigneReglage key={t.key} icon={t.icon} titre={t.title} onClick={() => applyTemplate(t)} />)}
           </div>
         </section>
       ) : list.length === 0 ? (

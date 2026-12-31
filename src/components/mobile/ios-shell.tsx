@@ -154,6 +154,21 @@ export function IosNavBar({ scrollRef, title, left, right, className, actionSlot
   actionSlotRef?: (el: HTMLElement | null) => void;
 }) {
   const collapsed = useScrolledPast(scrollRef, 40);
+  const barre = useRef<HTMLDivElement | null>(null);
+  // Le verre de la barre suit le doigt, sans repasser par React. Les dix premiers points ne changent rien : un
+  // petit glissement laisse le titre net.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || !barre.current) return;
+    let avant = "";
+    const suivre = () => {
+      const v = Math.max(0, Math.min(1, (el.scrollTop - 10) / 26)).toFixed(2);
+      if (v !== avant) barre.current?.style.setProperty("--voile", (avant = v));
+    };
+    suivre();
+    el.addEventListener("scroll", suivre, { passive: true });
+    return () => el.removeEventListener("scroll", suivre);
+  }, [scrollRef]);
   // App iPhone : le grand titre partage la ligne des boutons, il s'arrête à leur gauche.
   const droite = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -166,6 +181,7 @@ export function IosNavBar({ scrollRef, title, left, right, className, actionSlot
   }, [scrollRef]);
   return (
     <div
+      ref={barre}
       data-seul={titreEnLigne || undefined}
       data-fleche={(titreEnLigne && !!left) || undefined}
       className={cn(

@@ -128,7 +128,7 @@ export function PasswordSettings({ variant = "card", className }: { variant?: "c
   if (variant === "menu") {
     return (
       <div className={cn(MENU_CARD, className)}>
-        <MenuLine icon={Lock} teinte="gris" label={t("Mot de passe")} detail={open ? undefined : t("Changer")} chevron onClick={() => setOpen((v) => !v)} />
+        <MenuLine icon={Lock} label={t("Mot de passe")} detail={open ? undefined : t("Changer")} chevron onClick={() => setOpen((v) => !v)} />
         {open && (
           <div className="px-4 pb-4 pt-1">
             <PasswordForm autoFocus onSaved={saved} onCancel={() => setOpen(false)} />
