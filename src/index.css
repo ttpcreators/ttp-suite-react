@@ -1416,19 +1416,32 @@ body {
   /* La lumière que l'anneau jette autour de lui, un peu vers la droite et le bas. */
   content: "";
   position: absolute;
-  inset: -4px -14px -10px -2px;
-  border-radius: 999px;
-  background: var(--lueur);
+  /* Un dégradé, jamais un `filter: blur` : iOS 26 coupait ce flou au carré derrière l'anneau (Marc, 31/12/2026).
+     La boîte déborde de 28 px pour que la lumière s'éteigne avant son bord. */
+  inset: -32px -42px -38px -30px;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--lueur) 82%, transparent),
+    color-mix(in srgb, var(--lueur) 72%, transparent) 24%,
+    color-mix(in srgb, var(--lueur) 42%, transparent) 48%,
+    color-mix(in srgb, var(--lueur) 14%, transparent) 72%,
+    color-mix(in srgb, var(--lueur) 4%, transparent) 86%,
+    transparent
+  );
   opacity: 0.3;
-  filter: blur(14px);
+  pointer-events: none;
 }
 html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
   opacity: 0.2;
 }
-.bg-tuile-noire .anneau-trait,
-[data-theme="noir"] .anneau-trait,
-[data-theme="verre"] .anneau-trait {
-  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--lueur) 70%, transparent));
+/* L'éclat du trait sur du sombre : deux traits plus larges, à peine visibles, sans filtre. */
+.anneau-eclat {
+  display: none;
+}
+.bg-tuile-noire .anneau-eclat,
+[data-theme="noir"] .anneau-eclat,
+[data-theme="verre"] .anneau-eclat {
+  display: inline;
 }
 .anneau-ferme {
   animation: anneau-ferme 0.55s cubic-bezier(0.22, 0.8, 0.3, 1);

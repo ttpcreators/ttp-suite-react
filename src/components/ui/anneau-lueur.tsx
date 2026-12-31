@@ -22,6 +22,10 @@ const COULEUR: Record<TonAnneau, string> = {
   calme: "var(--lueur-calme)",
 };
 
+/** Le trait, et l'éclat autour de lui sur du sombre : des traits de plus en plus larges (en points d'écran) et presque
+    transparents. Pas de `filter` : iOS 26 le coupe au carré. */
+const TRAITS = [7, 5.5, 4, 2.5, 1.2, 0].map((large) => ({ large, opacite: large ? 0.07 : 1 }));
+
 export function AnneauLueur({ ton = "encours", etat, duree = 0, taille = 36, trait = 4, className, children }: {
   ton?: TonAnneau;
   etat: "ferme" | "compte" | "tourne" | number;
@@ -39,17 +43,20 @@ export function AnneauLueur({ ton = "encours", etat, duree = 0, taille = 36, tra
     <span aria-hidden className={cn("anneau-lueur relative grid shrink-0 place-items-center", className)} style={{ width: taille, height: taille, "--lueur": COULEUR[ton], "--duree": `${duree}ms` } as CSSProperties}>
       <svg viewBox="0 0 36 36" className={cn("absolute inset-0 h-full w-full overflow-visible", etat === "tourne" ? "anneau-tourne" : "-rotate-90")} fill="none" strokeWidth={trait} strokeLinecap="round">
         <circle cx={18} cy={18} r={15} stroke="var(--lueur)" opacity={0.28} />
-        {arc > 0 && (
+        {arc > 0 && TRAITS.map(({ large, opacite }) => (
           <circle
+            key={large}
             cx={18}
             cy={18}
             r={15}
             stroke="var(--lueur)"
+            strokeWidth={trait + (large * 36) / taille}
+            opacity={opacite}
             pathLength={100}
             strokeDasharray={part === null && etat !== "tourne" ? "100 100" : `${arc} 100`}
-            className={cn("anneau-trait", etat === "ferme" && "anneau-ferme", etat === "compte" && "anneau-compte", part !== null && "anneau-part")}
+            className={cn("anneau-trait", large > 0 && "anneau-eclat", etat === "ferme" && "anneau-ferme", etat === "compte" && "anneau-compte", part !== null && "anneau-part")}
           />
-        )}
+        ))}
       </svg>
       {children}
     </span>

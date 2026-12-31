@@ -14,8 +14,8 @@ import { estAppNative } from "@/lib/appNative";
  * page elle-même, au point près ; sur le site, le doigt.
  */
 const SEUIL = 76;
-/** Où se pose la pastille pendant qu'elle tourne, sous la barre d'état. */
-const POSEE = 50;
+/** Où se pose la pastille pendant qu'elle tourne : dans la rangée des boutons, jamais sur le grand titre. */
+const POSEE = 0;
 
 export function PullToRefresh({ scrollRef }: { scrollRef: RefObject<HTMLElement | null> }) {
   const t = useT();
@@ -38,8 +38,7 @@ export function PullToRefresh({ scrollRef }: { scrollRef: RefObject<HTMLElement 
       rond.style.opacity = String(Math.max(0, Math.min(1, (d - 12) / 28)));
       // Au milieu du vide que la page laisse au-dessus d'elle.
       rond.style.transform = `translate3d(0, ${Math.round(Math.max(d / 2 - 20, -8))}px, 0) scale(${0.6 + p * 0.4})`;
-      const trait = rond.querySelector<SVGElement>(".anneau-part");
-      if (trait) trait.style.strokeDasharray = `${p * 100} 100`;
+      rond.querySelectorAll<SVGElement>(".anneau-part").forEach((trait) => (trait.style.strokeDasharray = `${p * 100} 100`));
       rond.querySelector<HTMLElement>(".anneau-lueur")?.style.setProperty("--lueur", p >= 1 ? "var(--lueur-ok)" : "var(--lueur-info)");
     };
     const ranger = () => {
@@ -63,8 +62,7 @@ export function PullToRefresh({ scrollRef }: { scrollRef: RefObject<HTMLElement 
         return;
       }
       busyRef.current = true;
-      const trait = rond.querySelector<SVGElement>(".anneau-part");
-      if (trait) trait.style.strokeDasharray = "";
+      rond.querySelectorAll<SVGElement>(".anneau-part").forEach((trait) => (trait.style.strokeDasharray = ""));
       rond.style.transition = "transform 0.35s cubic-bezier(0.32, 0.72, 0, 1)";
       rond.style.transform = `translate3d(0, ${POSEE}px, 0) scale(1)`;
       setBusy(true);

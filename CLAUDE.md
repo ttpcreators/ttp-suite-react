@@ -252,7 +252,7 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   se passer » ou « voilà où tu en es » (message, annuler, envoi, hors connexion, tirer pour actualiser).
   Blanche dans le thème clair, sombre dans Noir et Verre : son texte suit le thème, jamais `text-white`.
   Toujours `AnneauLueur` (`src/components/ui/anneau-lueur.tsx`) et `PASTILLE_MESSAGE` (`toast.tsx`),
-  jamais une lueur ailleurs.
+  jamais une lueur ailleurs. Son halo est un dégradé, sans `filter` : iOS 26 coupe un flou au carré.
 - **Verre liquide, jamais de noir sur du blanc** (Marc, 30 déc. 2026) : une carte mise en avant sur une
   page blanche est en verre liquide (`.verre-liquide`, posé sur la photo floue ; ses boutons et tuiles :
   `.vitre`), pas une carte noire. Sur téléphone, le verre clair et transparent (`.tuile-verre`,
