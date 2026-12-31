@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { Check, ChevronRight } from "@/components/icons";
+import { Ban, Check, ChevronRight, CircleCheck, Megaphone, Play } from "@/components/icons";
+import type { LigneAccordeon } from "@/components/ui/accordeon";
+import { PlatformIcon, platformKey } from "@/components/ui/platform-icon";
+import { TexteRepliable } from "@/components/ui/texte-repliable";
 import { IconTile } from "@/components/ui/icon-tile";
 import { NewDot } from "@/components/ui/new-dot";
-import { estMiseEnPageIphone } from "@/lib/appNative";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import { TONE_TEXT } from "@/lib/statusTone";
@@ -10,6 +11,7 @@ import { brandInitials } from "@/lib/mailAvatar";
 import { CREATOR_STAGES, creatorStage, missionAction, type Mission } from "@/lib/creatorMissions";
 import { clip45 } from "@/lib/creatorTodos";
 import type { BriefResume } from "@/lib/briefResume";
+import { contenusDe, type Contenu } from "@/lib/briefCreateurPdf";
 
 /*
  * Missions de l'espace créateur : une carte par collab (ou brief), dans l'esprit de la page
@@ -109,78 +111,75 @@ export function MissionCard({ m, dateText, whenText, late, briefRead = false, in
   );
 }
 
-/**
- * Le brief en 4 blocs courts (à faire, à dire, à éviter, date), 3 points au plus chacun, puis « Voir plus ».
- * Le résumé vient de `briefs.resume` (src/lib/briefResume.ts) ; le PDF complet est dessous.
- */
-export function BriefBlocks({ resume, dateText }: { resume: BriefResume; dateText: string }) {
-  const t = useT();
-  const grille = useRef<HTMLDivElement>(null);
-  const [ouvert, setOuvert] = useState(false);
-  const [coupe, setCoupe] = useState(false);
-  const blocks: { key: string; title: string; items: string[] }[] = [
-    { key: "faire", title: t("À faire"), items: resume.faire },
-    { key: "dire", title: t("À dire"), items: resume.mentions },
-    { key: "eviter", title: t("À éviter"), items: resume.eviter },
-    { key: "date", title: t("Date"), items: [dateText, ...resume.livrables].filter(Boolean) },
-  ];
-  const trop = blocks.some((b) => b.items.length > 3);
-  // Une consigne coupée doit pouvoir se lire : mesuré à l'écran, tant que les blocs sont repliés.
-  useLayoutEffect(() => {
-    const el = grille.current;
-    if (!el || ouvert) return;
-    const mesurer = () => setCoupe([...el.querySelectorAll("li")].some((li) => li.scrollHeight > li.clientHeight + 2));
-    mesurer();
-    const taille = new ResizeObserver(mesurer);
-    taille.observe(el);
-    return () => taille.disconnect();
-  }, [resume, ouvert]);
+/** « 3 stories avec le lien » : ce qu'il publie en noir, la précision en dessous. */
+const couperPhrase = (x: string): [string, string] => {
+  const m = /^(\d+\s*(?:x\s*)?(?:sets? de )?[\p{L}-]+)\s*(.*)$/iu.exec(x);
+  return m ? [m[1], m[2].replace(/^[,:·]\s*/, "").replace(/^\((.*)\)$/, "$1")] : [x, ""];
+};
+const RESEAU: Record<string, string> = { Reel: "instagram", Story: "instagram", Stories: "instagram", Carrousel: "instagram", TikTok: "tiktok", Short: "youtube" };
+
+/** Un contenu à publier, dessiné à sa vraie forme avec sa photo ; plusieurs se superposent, comme un paquet de cartes. */
+function ContenuDessine({ contenu, photo }: { contenu: Contenu; photo?: string | null }) {
+  const [quoi, precision] = couperPhrase(contenu.phrase);
+  const reseau = platformKey(contenu.phrase) ?? RESEAU[contenu.nom];
+  const film = !/^(?:Stor|Post|Photo|Carrousel)/.test(contenu.nom);
+  const cartes = Math.min(contenu.n, 3);
+  const largeur = Math.round(76 * contenu.rapport);
   return (
-    <div>
-    {estMiseEnPageIphone() ? (
-      // App iPhone : le nom à gauche, les consignes à droite, comme une fiche d'iOS. Pas de boîtes, presque rien de coupé.
-      <div ref={grille} className="divide-y divide-[color:var(--filet)]">
-        {blocks.filter((b) => b.items.length > 0).map((b) => (
-          <div key={b.key} className="flex gap-3 py-3 first:pt-0">
-            <p className="w-[60px] shrink-0 text-[13px] leading-[1.45] text-muted-foreground">{b.key === "date" ? t("À rendre") : b.title}</p>
-            <ul className="flex min-w-0 flex-1 flex-col gap-1.5">
-              {b.items.slice(0, ouvert ? undefined : 3).map((x, i) => (
-                <li key={i} className={cn("text-[15px] leading-snug text-foreground [overflow-wrap:anywhere]", !ouvert && "line-clamp-3")}>{x}</li>
-              ))}
-              {!ouvert && b.items.length > 3 && <li className="text-[13px] text-muted-foreground">+{b.items.length - 3}</li>}
-            </ul>
-          </div>
+    <li className="flex min-w-0 flex-1 basis-[136px] items-center gap-3">
+      <span aria-hidden className="relative h-[76px] shrink-0" style={{ width: largeur + (cartes - 1) * 9 }}>
+        {Array.from({ length: cartes }, (_, k) => cartes - 1 - k).map((k) => (
+          <span key={k} className="absolute top-0 h-full overflow-hidden rounded-[9px] bg-surface ring-2 ring-[color:var(--surface)]" style={{ width: largeur, left: k * 9, transform: k ? `scale(${1 - k * 0.07})` : undefined }}>
+            <span className={cn("absolute inset-0 bg-field", k > 0 && "opacity-60")}>
+              {photo && <img src={photo} alt="" loading="lazy" className="h-full w-full object-cover" />}
+            </span>
+            {k === 0 && film && <Play className={cn("absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 fill-current", photo ? "text-white drop-shadow" : "text-muted-foreground")} />}
+            {k === 0 && /^Stor/.test(contenu.nom) && (
+              <span className="absolute inset-x-1.5 top-1.5 flex gap-0.5">
+                {Array.from({ length: Math.max(2, cartes) }, (_, i) => <span key={i} className={cn("h-0.5 flex-1 rounded-full", photo ? (i ? "bg-white/50" : "bg-white") : i ? "bg-foreground/20" : "bg-foreground/60")} />)}
+              </span>
+            )}
+          </span>
         ))}
-      </div>
-    ) : (
-    <div ref={grille} className="grid grid-cols-2 gap-2">
-      {blocks.map((b) => (
-        <section key={b.key} className="min-w-0 rounded-[20px] bg-field p-3">
-          <h3 className="text-[13px] font-medium text-muted-foreground">{b.title}</h3>
-          {b.items.length ? (
-            <ul className="mt-1 flex flex-col gap-1">
-              {b.items.slice(0, ouvert ? undefined : 3).map((x, i) => (
-                <li key={i} className={cn("text-[14px] leading-snug text-foreground [overflow-wrap:anywhere]", !ouvert && "line-clamp-2")}>{x}</li>
-              ))}
-              {!ouvert && b.items.length > 3 && <li className="text-[12px] text-muted-foreground">+{b.items.length - 3}</li>}
-            </ul>
-          ) : (
-            <p className="mt-1 text-[14px] text-muted-foreground">{t("Aucun")}</p>
-          )}
-        </section>
-      ))}
-    </div>
-    )}
-    {(trop || coupe) && (
-      <button
-        type="button"
-        aria-expanded={ouvert}
-        onClick={() => setOuvert(!ouvert)}
-        className="relative mt-1.5 inline-flex h-7 items-center text-[13px] text-primary after:absolute after:-inset-x-3 after:-inset-y-2"
-      >
-        {ouvert ? t("Voir moins") : t("Voir plus")}
-      </button>
-    )}
+        {reseau && <span className="absolute -bottom-1 -left-1 grid h-[22px] w-[22px] place-items-center rounded-[8px] bg-surface"><PlatformIcon platform={reseau} className="h-4 w-4" /></span>}
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[15px] leading-snug text-foreground [overflow-wrap:anywhere]">{quoi}</span>
+        {precision && <span className="line-clamp-3 block text-[13px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">{precision}</span>}
+      </span>
+    </li>
+  );
+}
+
+/** Ce qu'il doit publier, vu d'un coup d'œil ; ce que l'app ne sait pas dessiner reste écrit. */
+export function BriefContenus({ livrables, photo, className }: { livrables: string[]; photo?: string | null; className?: string }) {
+  const { contenus, reste } = contenusDe(livrables);
+  if (!contenus.length && !reste.length) return null;
+  return (
+    <div className={className}>
+      {contenus.length > 0 && <ul className="flex flex-wrap gap-x-4 gap-y-4">{contenus.map((c, i) => <ContenuDessine key={i} contenu={c} photo={photo} />)}</ul>}
+      {reste.length > 0 && <TexteRepliable lignes={3} className={cn("text-[15px] leading-snug text-foreground", contenus.length > 0 && "mt-3")}>{reste.join("\n")}</TexteRepliable>}
     </div>
   );
+}
+
+/**
+ * Les consignes du brief en lignes à ouvrir (Marc, 31 déc. 2026 : les quatre pavés gris faisaient « beaucoup de
+ * texte »). Le résumé vient de `briefs.resume` (src/lib/briefResume.ts) ; le PDF complet est dessous.
+ */
+export function lignesConsignes(resume: BriefResume, t: ReturnType<typeof useT>): LigneAccordeon[] {
+  const groupes: [string, string, LigneAccordeon["icone"], string[]][] = [
+    ["faire", t("À faire"), CircleCheck, resume.faire],
+    ["dire", t("À dire"), Megaphone, resume.mentions],
+    ["eviter", t("À éviter"), Ban, resume.eviter],
+  ];
+  return groupes.filter(([, , , points]) => points.length > 0).map(([cle, titre, icone, points]) => ({
+    cle, titre, icone,
+    droite: points.length > 1 ? t("{n} points", { n: points.length }) : t("1 point"),
+    contenu: (
+      <ul className="flex flex-col gap-2.5 pl-9 md:pl-8">
+        {points.map((x, i) => <li key={i} className="text-[15px] leading-snug text-foreground [overflow-wrap:anywhere]">{x}</li>)}
+      </ul>
+    ),
+  }));
 }

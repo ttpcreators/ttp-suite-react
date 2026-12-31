@@ -105,7 +105,7 @@ import { briefCreateurPdf, PHOTO_BRIEF } from "@/lib/briefCreateurPdf";
 import { photoDocument } from "@/lib/photoDocument";
 import { printHtml } from "@/lib/printPdf";
 import { brandInitial, briefKey, buildMissions, CREATOR_STAGES, creatorStage, missionAction, missionState, type Mission, type MissionCollab } from "@/lib/creatorMissions";
-import { BriefBlocks, MissionCard, MissionStages } from "@/components/creator-missions";
+import { BriefContenus, lignesConsignes, MissionCard, MissionStages } from "@/components/creator-missions";
 import { SkeletonCard, SkeletonFigure, SkeletonList } from "@/components/creator-skeleton";
 import { creatorSteps, invoiceDepositDue, monthlyStatsSent, whenLabel, type NextStep } from "@/lib/creatorNextStep";
 import { insertCreatorDoc } from "@/lib/creatorDocsDb";
@@ -4601,10 +4601,9 @@ export function CreatorSpace({
               ...(contact?.email ? [{ mot: t("Écrire"), nom: t("Écrire à {name}", { name: contact.person && contact.person !== "—" ? contact.person : m.brand }), icone: Mail, onClick: () => { window.location.href = `mailto:${contact.email}`; } }] : []),
               ...(contact?.phone ? [{ mot: t("Appeler"), nom: t("Appeler {name}", { name: contact.person && contact.person !== "—" ? contact.person : m.brand }), icone: Phone, onClick: () => { window.location.href = `tel:${contact.phone!.replace(/\s/g, "")}`; } }] : []),
             ];
-            // Téléphone : le statut est la pastille du haut, elle se touche ; les livrables sont dans la carte du haut.
+            // Téléphone : le statut est la pastille du haut, elle se touche.
             const statutEnHaut = natif && !!b && !m.done && st.tone !== "late";
             const livrablesEnHaut = natif && !!m.due && !!m.deliverables;
-            const livrablesDits = livrablesEnHaut || (natif && hasResume(b?.resume)); // ou dans « À rendre », avec le brief
             const blocNouvelles = !preview && !m.done && (
                   <CarteNouvelles
                     titre={t("Où en es-tu ?")}
@@ -4622,94 +4621,43 @@ export function CreatorSpace({
                     blocs={pay.lines.length > 1 ? pay.lines.slice(0, 3).map((l) => ({ label: t(OWED_LABEL[l.status].pill), valeur: formatEuro(l.amount) })) : []}
                   />
                 );
+            const resume = hasResume(b?.resume) ? b!.resume! : null;
+            const livrablesBrief = resume?.livrables.length ? resume.livrables : b?.deliverables ? [b.deliverables] : [];
+            const jourBrief = b?.due && !livrablesEnHaut ? (toISODate(b.due) ? shortDay(toISODate(b.due)) : frDate(b.due)) : "";
             const blocBrief = b ? (
                   <div className="rounded-[20px] border border-border bg-surface shadow-card p-5">
-                    <div className={cn("flex items-center justify-between gap-3", natif && "min-h-9")}>
-                      <h2 className="text-[17px] font-medium leading-tight text-foreground">{t("Le brief")}</h2>
-                      {natif && concepts !== null && lecture}
-                    </div>
-                    {hasResume(b.resume) && (
-                      <div className="mt-3">
-                        <BriefBlocks resume={natif && !b.resume!.livrables.length && b.deliverables ? { ...b.resume!, livrables: [b.deliverables] } : b.resume!} dateText={b.due && !livrablesEnHaut ? shortDay(toISODate(b.due) || b.due) : ""} />
+                    <div className="flex min-h-9 items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <h2 className="text-[17px] font-medium leading-tight text-foreground">{t("Le brief")}</h2>
+                        {jourBrief && <p className="mt-0.5 text-[13px] text-muted-foreground">{t("À rendre le {date}", { date: jourBrief })}</p>}
                       </div>
-                    )}
-                    {/* Le brief complet de la marque (PDF déposé par l'agence) ; sur téléphone, un carré en haut. */}
-                    {!natif && pdfBrief && (
-                      <button
-                        type="button"
-                        onClick={() => openDocFile(pdfBrief)}
-                        className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-field px-4 text-[15px] font-medium text-foreground transition-transform duration-200 ease-out active:scale-[0.98]"
-                      >
-                        <FileText className="h-4 w-4" /> {t("Brief complet")}
-                      </button>
-                    )}
-                    {/* Le brief mis en page par TTP : ce qu'il publie, oui et non, son script, la suite. */}
-                    {!natif && (hasResume(b.resume) || !!b.consignes) && (
-                      <button
-                        type="button"
-                        aria-label={t("Télécharger le brief en PDF")}
-                        onClick={() => ouvrirBriefPdf(b)}
-                        className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-field px-4 text-[15px] font-medium text-foreground transition-transform duration-200 ease-out active:scale-[0.98]"
-                      >
-                        <FileDown className="h-4 w-4" /> {t("Télécharger")}
-                      </button>
-                    )}
-                    {!(livrablesDits && statutEnHaut) && <dl className="mt-3 flex flex-col gap-2.5 text-[14px]">
-                      {!livrablesDits && <div className="flex items-start justify-between gap-3">
-                        <dt className="shrink-0 text-muted-foreground"><TitreChamp lecture>{t("Livrables")}</TitreChamp></dt>
-                        <dd className="min-w-0 text-right font-medium text-foreground [overflow-wrap:anywhere]">{b.deliverables || t("Livrables à préciser")}</dd>
-                      </div>}
-                      {/* Téléphone : déjà en grand dans la carte du haut. */}
-                      {!(natif && (m.due || livrablesDits)) && (
-                        <div className="flex items-center justify-between gap-3">
-                          <dt className="text-muted-foreground"><TitreChamp lecture>{t("Échéance")}</TitreChamp></dt>
-                          <dd className="font-medium tabular-nums text-foreground">{toISODate(b.due) ? shortDay(toISODate(b.due)) : frDate(b.due)}</dd>
-                        </div>
-                      )}
-                      {!statutEnHaut && <div className="flex items-center justify-between gap-3">
-                        <dt className="text-muted-foreground"><TitreChamp lecture>{t("Statut")}</TitreChamp></dt>
-                        <dd className={natif ? undefined : "w-[150px] max-w-[60%]"}>
+                      {concepts !== null && lecture}
+                    </div>
+                    {livrablesBrief.length > 0
+                      ? <BriefContenus className="mt-4" livrables={livrablesBrief} photo={creator?.photo_url} />
+                      : <p className="mt-2 text-[14px] text-muted-foreground">{t("Livrables à préciser")}</p>}
+                    {/* Le reste en lignes : on lit les titres, un toucher ouvre le texte. */}
+                    <Accordeon
+                      key={b.id}
+                      nu
+                      className="-mb-3 mt-4 border-t border-border"
+                      ouvrir={briefScriptId === b.id ? "script" : null}
+                      lignes={[
+                        ...(resume ? lignesConsignes(resume, t) : []),
+                        ...(concepts !== null ? [{ cle: "concept", icone: Lightbulb, titre: t("Mon concept"), droite: etatConcept || (cs === "aucun" ? t("À proposer") : undefined), contenu: monConcept }] : []),
+                        { cle: "script", icone: PenLine, titre: t("Mon script"), droite: b.consignes ? t("Écrit") : t("À écrire"), contenu: monScript },
+                        ...(resume || b.consignes ? [{ cle: "pdf", icone: FileDown, titre: t("Voir en PDF"), action: () => ouvrirBriefPdf(b) }] : []),
+                        // Le PDF déposé par la marque ; dans l'app, un carré en haut.
+                        ...(!natif && pdfBrief ? [{ cle: "marque", icone: FileText, titre: t("Brief complet"), action: () => openDocFile(pdfBrief) }] : []),
+                      ]}
+                    />
+                    {!statutEnHaut && (
+                      <div className="-mb-2 mt-3 flex min-h-[52px] items-center justify-between gap-3 border-t border-border pt-1">
+                        <span className="text-[15px] text-foreground">{t("Statut")}</span>
+                        <div className={natif ? undefined : "w-[150px] max-w-[60%]"}>
                           <StatusSelect pastille={natif} value={briefKey(b.status ?? "attente")} options={opts.brief} onChange={(v) => setBriefStatus(b.id, v)} />
-                        </dd>
-                      </div>}
-                    </dl>}
-
-                    {natif ? (
-                      <Accordeon
-                        key={b.id}
-                        nu
-                        className="-mb-3 mt-3 border-t border-border"
-                        ouvrir={briefScriptId === b.id ? "script" : null}
-                        lignes={[
-                          ...(concepts !== null ? [{ cle: "concept", icone: Lightbulb, titre: t("Mon concept"), droite: etatConcept || (cs === "aucun" ? t("À proposer") : undefined), contenu: monConcept }] : []),
-                          { cle: "script", icone: PenLine, titre: t("Mon script"), droite: b.consignes ? t("Écrit") : t("À écrire"), contenu: monScript },
-                          ...(hasResume(b.resume) || b.consignes ? [{ cle: "pdf", icone: FileDown, titre: t("Voir en PDF"), action: () => ouvrirBriefPdf(b) }] : []),
-                        ]}
-                      />
-                    ) : (
-                      <>
-                        {/* « J'ai lu » puis le concept proposé (SQL 2026-11-23 ; caché avant) */}
-                        {concepts !== null && (
-                          <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4">
-                            <div className="flex items-center justify-between gap-3">
-                              <span className="text-[14px] text-muted-foreground">{t("Lecture")}</span>
-                              {lecture}
-                            </div>
-                            <div>
-                              <div className="mb-2 flex items-center justify-between gap-3">
-                                <span className="text-[12px] font-medium text-muted-foreground">{t("Mon concept")}</span>
-                                {etatConcept}
-                              </div>
-                              {monConcept}
-                            </div>
-                          </div>
-                        )}
-                        {/* Script écrit par le créateur : visible et exportable par l'agence */}
-                        <div className="mt-4 border-t border-border pt-4">
-                          <div className="mb-2 text-[12px] font-medium text-muted-foreground">{briefScriptId === b.id ? <TitreChamp>{t("Mon script")}</TitreChamp> : t("Mon script")}</div>
-                          {monScript}
                         </div>
-                      </>
+                      </div>
                     )}
                   </div>
                 ) : (
