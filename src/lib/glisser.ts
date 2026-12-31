@@ -98,7 +98,9 @@ export function glisser(sens: Sens | null, changer: () => void, depart = 0): voi
     pageAffichee()?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
     return;
   }
+  // Lus avant de changer la page : après, chaque lecture obligerait le téléphone à tout recalculer.
   const largeur = cadre.clientWidth;
+  const fond = fondDe(cadre);
   const ancienne = copier(page);
   const suivi = new MutationObserver(() => {});
   suivi.observe(cadre, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
@@ -112,7 +114,6 @@ export function glisser(sens: Sens | null, changer: () => void, depart = 0): voi
   if (avant) pile = [...pile.slice(-3), ancienne];
   else pile = pile.slice(0, -1);
   poser(cadre, ancienne, avant ? 0 : 3);
-  const fond = fondDe(cadre);
   const dessus = avant ? nouvelle : ancienne.el;
   const dessous = avant ? ancienne.el : nouvelle;
   const voile = document.createElement("div");

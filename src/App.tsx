@@ -1,6 +1,6 @@
 import { emojiDuJour } from "@/lib/salut";
 import { useAssistant } from "@/lib/useAssistant";
-import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback, type ComponentType, type MouseEvent as ReactMouseEvent } from "react";
+import { lazy, memo, startTransition, Suspense, useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback, type ComponentType, type MouseEvent as ReactMouseEvent } from "react";
 import { oublierEnvoi } from "@/lib/envoiInterrompu";
 import { estAppNative, estMiseEnPageIphone } from "@/lib/appNative";
 import { ParlerAlfredHost, parlerAlfred } from "@/components/parler-alfred";
@@ -12,7 +12,7 @@ import { Loader } from "@/components/ui/loader";
 import { Bot, FileSignature, Moon, Sun, X, Columns2, SquareArrowRight, Plus, LogOut, Star, StarOff, Trash2, Eye } from "@/components/icons";
 import { cn, titleCase } from "@/lib/utils";
 import { restoreTabs, navigateTab, addTab, closeTab as closeTabState } from "@/lib/tabs";
-import { prechargerPages } from "@/lib/prechargePages";
+import { preparerOnglets, prechargerPages } from "@/lib/prechargePages";
 import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { TtpBrief, TtpCollabs, TtpContacts, TtpHome, TtpMail, TtpMore, TtpPerson, TtpPlanning, TtpSearch, TtpTodo } from "@/components/icons/ttp-icons";
@@ -1172,6 +1172,23 @@ export default function App() {
 
   // ── Affichage iPhone (téléphone) ──
   const iosPhone = useIsPhone();
+  // App iPhone : les pages des onglets du bas s'ouvrent d'avance, cachées (`KeptPage`).
+  useEffect(() => {
+    if (!agenceOuverte || !iosPhone || !estAppNative()) return;
+    let doigt = false;
+    const pose = (e: TouchEvent) => { doigt = e.touches.length > 0; };
+    const sorte = ["touchstart", "touchend", "touchcancel"] as const;
+    for (const s of sorte) document.addEventListener(s, pose, { passive: true, capture: true });
+    const arreter = preparerOnglets(
+      PHONE_TABS.map((t) => t.id),
+      (id) => startTransition(() => setPhoneRecent((prev) => (prev.includes(id) ? prev : [...prev, id]))),
+      () => doigt || document.hidden || !!document.querySelector("[data-copie]"),
+    );
+    return () => {
+      arreter();
+      for (const s of sorte) document.removeEventListener(s, pose, { capture: true });
+    };
+  }, [agenceOuverte, iosPhone]);
   const assistant = useAssistant();
   const scrollRef = useRef<HTMLDivElement>(null);
   // Onglets du bas (refonte du 21 déc. 2026) : Accueil, Collabs, Alfred, Messages, Créateurs.

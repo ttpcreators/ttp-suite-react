@@ -51,3 +51,20 @@ export function prechargerPages(delai = 2500, pages = estAppNative() ? [...PAGES
     clearTimeout(t);
   };
 }
+
+/**
+ * App iPhone : les pages des onglets du bas se préparent, cachées, l'une après l'autre, pendant qu'on lit l'accueil.
+ * Au premier toucher elles sont déjà là, avec leurs données (Marc, 31 déc. 2026 : « la rapidité, la fluidité »).
+ * Jamais sous un doigt ni pendant qu'une page glisse (`occupe`) : on attend. Renvoie la fonction qui l'arrête.
+ */
+export function preparerOnglets<T>(ids: readonly T[], ajouter: (id: T) => void, occupe: () => boolean, delai = 3500, ecart = 900): () => void {
+  let i = 0;
+  const suivant = () => {
+    if (i >= ids.length) return;
+    const attend = occupe();
+    if (!attend) ajouter(ids[i++]);
+    t = setTimeout(suivant, attend ? 300 : ecart);
+  };
+  let t = setTimeout(suivant, delai);
+  return () => clearTimeout(t);
+}

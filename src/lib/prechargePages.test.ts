@@ -1,6 +1,6 @@
 // @isole
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { prechargerPages, reseauPermet } from "./prechargePages";
+import { preparerOnglets, prechargerPages, reseauPermet } from "./prechargePages";
 
 describe("préchargement des pages", () => {
   afterEach(() => {
@@ -41,5 +41,22 @@ describe("préchargement des pages", () => {
     const page = vi.fn(async () => {});
     await lancer([page], true);
     expect(page).not.toHaveBeenCalled();
+  });
+
+  it("ouvre les onglets l'un après l'autre, et attend que le doigt soit levé", async () => {
+    vi.useFakeTimers();
+    const vu: string[] = [];
+    let doigt = true;
+    const stop = preparerOnglets(["a", "b", "c"], (id) => vu.push(id), () => doigt, 1000, 500);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(vu).toEqual([]);
+    doigt = false;
+    await vi.advanceTimersByTimeAsync(300);
+    expect(vu).toEqual(["a"]);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(vu).toEqual(["a", "b"]);
+    stop();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(vu).toEqual(["a", "b"]);
   });
 });
