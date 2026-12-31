@@ -49,4 +49,24 @@ describe("defilement", () => {
     vi.advanceTimersByTime(1300);
     expect(f).toHaveBeenCalledTimes(2);
   });
+
+  it("garde pour la fin du geste ce que la mise à jour automatique relit, rien d'autre", async () => {
+    const { m, ecoutes } = await pose();
+    const avant = performance.now();
+    vi.advanceTimersByTime(10);
+    m.marquerRappel();
+    expect(m.finDuGeste(performance.now())).toBeNull(); // au repos : tout de suite
+    ecoutes.touchstart.f({ touches: [1] });
+    expect(m.finDuGeste(avant)).toBeNull(); // partie avant : une page qu'on ouvre
+    const fini = vi.fn();
+    void m.finDuGeste(performance.now())?.then(fini);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(fini).not.toHaveBeenCalled();
+    ecoutes.touchend.f({ touches: [] });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(fini).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(5000);
+    ecoutes.touchstart.f({ touches: [1] });
+    expect(m.finDuGeste(performance.now())).toBeNull(); // partie bien après : une page qu'on ouvre
+  });
 });

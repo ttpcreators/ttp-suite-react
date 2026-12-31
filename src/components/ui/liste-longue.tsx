@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { memo, startTransition, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { nbPaquets, paquetsADessiner, paquetsEntre, PAQUET, place, SEUIL, type Etendue } from "@/lib/fenetreListe";
 
@@ -55,6 +55,9 @@ export function ListeLongue<T>({ id, lignes, rendre, ligne = 64, balise: Balise 
   const m = memoire.current;
   const [etendue, setEtendue] = useState<Etendue>(m.etendue);
   const bas = useRef<HTMLElement | null>(null);
+  /** Ce qui est vraiment à l'écran : une réserve demandée (`m.etendue`) peut être encore en train de se dessiner. */
+  const dessine = useRef<Etendue>(m.etendue);
+  const attend = useRef(false);
   // La liste a pu raccourcir (recherche, filtre) : on reste dans ses bornes.
   const total = nbPaquets(n);
   const debut = Math.min(etendue[0], Math.max(0, total - 2));
@@ -62,6 +65,8 @@ export function ListeLongue<T>({ id, lignes, rendre, ligne = 64, balise: Balise 
 
   // Hauteur réelle de chaque paquet dessiné, lue une fois la page posée.
   useLayoutEffect(() => {
+    dessine.current = [debut, fin];
+    attend.current = etendue !== m.etendue;
     const boite = longue ? bas.current?.parentElement : null;
     if (!boite || !boite.clientWidth) return;
     souvenirs.set(id, m);
@@ -93,20 +98,30 @@ export function ListeLongue<T>({ id, lignes, rendre, ligne = 64, balise: Balise 
       const cadre = zone ? zone.getBoundingClientRect() : { top: 0, height: window.innerHeight };
       const y = cadre.top - boite.getBoundingClientRect().top;
       const vus = paquetsEntre(y, y + cadre.height, n, m.mesures, m.ligne);
-      const trou = vus[0] < m.etendue[0] || vus[1] > m.etendue[1];
-      if (pose && !trou) return;
-      const voulu = paquetsADessiner(y, y + cadre.height, m.etendue, n, m.mesures, m.ligne);
-      if (voulu[0] === m.etendue[0] && voulu[1] === m.etendue[1]) return;
-      m.etendue = voulu;
-      // Un trou se comble dans l'image même : jamais de blanc, même après un saut.
-      if (trou && direct) flushSync(() => setEtendue(voulu));
-      else setEtendue(voulu);
-      // La réserve se remplit un paquet par image, jusqu'à être pleine.
+      const trou = vus[0] < dessine.current[0] || vus[1] > dessine.current[1];
+      if (trou) {
+        m.etendue = vus;
+        // Un trou se comble dans l'image même : jamais de blanc, même après un saut.
+        if (direct) flushSync(() => setEtendue(vus));
+        else setEtendue(vus);
+      } else {
+        if (pose) return;
+        if (!attend.current) { // un seul paquet en route à la fois
+          const voulu = paquetsADessiner(y, y + cadre.height, m.etendue, n, m.mesures, m.ligne);
+          if (voulu[0] === m.etendue[0] && voulu[1] === m.etendue[1]) return;
+          m.etendue = voulu;
+          attend.current = true;
+          // Par petites tranches, entre deux images : le doigt passe toujours avant la réserve.
+          startTransition(() => setEtendue(voulu));
+        }
+      }
+      // La réserve se remplit un paquet après l'autre, jusqu'à être pleine.
       if (!pose) suite = requestAnimationFrame(() => suivre(false));
     };
     suivre(true, false);
     const cible: HTMLElement | Window = zone ?? window;
-    const defile = () => suivre(false);
+    // Une lecture par image, après que la barre du titre a fini de changer : sinon tout se recalcule deux fois.
+    const defile = () => { cancelAnimationFrame(suite); suite = requestAnimationFrame(() => suivre(false)); };
     cible.addEventListener("scroll", defile, { passive: true });
     const taille = new ResizeObserver(() => suivre(true));
     taille.observe(boite);

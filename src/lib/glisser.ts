@@ -63,8 +63,8 @@ function separer(cadre: Element, etage: number): { voile: HTMLElement; ombre: HT
   return { voile, ombre };
 }
 
-/** Recopie ce qu'on voit d'une page, avec ce qu'une copie simple oublie : défilements, champs, dessins. */
-function copier(page: HTMLElement): Copie {
+/** Recopie ce qu'on voit d'une page ou d'une feuille, avec ce qu'une copie simple oublie : défilements, champs, dessins. */
+export function copier(page: HTMLElement): Copie {
   const bas = window.innerHeight + 40;
   const defile: Copie["defile"] = [];
   const copie = (n: Node, fond: number): Node | null => {

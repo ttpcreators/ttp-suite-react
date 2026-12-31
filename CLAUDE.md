@@ -292,6 +292,10 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
     qui peut bloquer (`passive: false`) sur la page entière, elle retient chaque glissement ; un rechargement attend la
     fin du geste (`src/lib/defilement.ts`) ; ce qui suit le doigt ne bouge que par `transform` et `opacity`, sans repasser
     par React. Le conteneur qui défile porte `data-defile` : même courte, la page suit le doigt et rebondit ;
+  - une fenêtre du bas se tire du doigt depuis n'importe où (`useFeuille`, `src/lib/feuille.ts`). Un geste se mesure depuis
+    l'endroit où le doigt s'est posé, jamais depuis le premier mouvement reçu : quand le téléphone est occupé, iOS regroupe les
+    mouvements et le geste serait perdu. Rien de lourd ne part sous le doigt : une actualisation automatique (`finDuGeste`) ou
+    une page préparée d'avance attend la fin du geste. Jamais de style écrit sur `data-defile` : 9 ms à chaque fois ;
   - rien de lourd dans ce qui défile (Marc, 31 déc. 2026 : « que ce soit vraiment fluide »). Une liste qui peut dépasser
     40 lignes passe par `ListeLongue` (`src/components/ui/liste-longue.tsx`) : seules les lignes proches de l'écran sont
     dessinées. Pas de flou, de masque ni d'animation sans fin dans une liste. Pas de `:has()` posé sur la page entière

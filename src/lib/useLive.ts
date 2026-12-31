@@ -1,6 +1,6 @@
 import { createContext, createElement, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { signalBell } from "./bellRefresh";
-import { apresDefilement, suivreDefilement } from "./defilement";
+import { apresDefilement, marquerRappel, suivreDefilement } from "./defilement";
 
 /**
  * Synchronisation temps quasi-réel, sans backend supplémentaire.
@@ -63,6 +63,8 @@ let base: { duNouveau: () => Promise<boolean | null>; oublier: () => void } | nu
 export function brancherNouveau(b: typeof base): void {
   base = b;
 }
+/** On peut faire défiler longtemps, d'un geste à l'autre : la mise à jour attend une pause, pas plus que cela. */
+const GESTE_MAX_MS = 15_000;
 let regarde = false;
 /** Du nouveau vu pendant que l'écran était caché : à montrer au retour, jamais perdu. */
 let enRetard = false;
@@ -75,7 +77,7 @@ export async function fireSiNouveau(): Promise<void> {
   try {
     const n = await base.duNouveau();
     if (n) enRetard = true;
-    if (enRetard || (n === null && Date.now() - lastFire >= SANS_COMPTEURS_MS)) fireAll();
+    if (enRetard || (n === null && Date.now() - lastFire >= SANS_COMPTEURS_MS)) apresDefilement(fireAll, GESTE_MAX_MS);
   } finally {
     regarde = false;
   }
@@ -83,7 +85,7 @@ export async function fireSiNouveau(): Promise<void> {
 
 function pollTick() {
   // Jamais sous un défilement : la page se redessinerait pendant qu'elle glisse.
-  if (appInUse()) apresDefilement(() => void fireSiNouveau());
+  if (appInUse()) apresDefilement(() => void fireSiNouveau(), GESTE_MAX_MS);
 }
 
 /** Une notification vient d'arriver, app ouverte : ce qu'elle annonce s'affiche sans attendre. */
@@ -106,6 +108,7 @@ function fireAll() {
   if (now - lastFire < MIN_GAP_MS) return;
   lastFire = now;
   enRetard = false;
+  marquerRappel();
   listeners.forEach((l) => {
     try {
       l();

@@ -13,7 +13,7 @@ import { Bot, FileSignature, Moon, Sun, X, Columns2, SquareArrowRight, Plus, Log
 import { cn, titleCase } from "@/lib/utils";
 import { restoreTabs, navigateTab, addTab, closeTab as closeTabState } from "@/lib/tabs";
 import { preparerOnglets, prechargerPages } from "@/lib/prechargePages";
-import { enDefilement, suivreDefilement } from "@/lib/defilement";
+import { enDefilement, marquerRappel, suivreDefilement } from "@/lib/defilement";
 import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { TtpBrief, TtpCollabs, TtpContacts, TtpHome, TtpMail, TtpMore, TtpPerson, TtpPlanning, TtpSearch, TtpTodo } from "@/components/icons/ttp-icons";
@@ -1179,8 +1179,12 @@ export default function App() {
     suivreDefilement();
     return preparerOnglets(
       PHONE_TABS.map((t) => t.id),
-      (id) => startTransition(() => setPhoneRecent((prev) => (prev.includes(id) ? prev : [...prev, id]))),
-      () => enDefilement() || document.hidden || !!document.querySelector("[data-copie]"),
+      (id) => {
+        marquerRappel(); // ce que la page cachée lit arrive entre deux gestes
+        startTransition(() => setPhoneRecent((prev) => (prev.includes(id) ? prev : [...prev, id])));
+      },
+      // Une page entière, c'est lourd : seulement après un vrai calme, pas entre deux glissements.
+      () => enDefilement(undefined, 1800) || document.hidden || !!document.querySelector("[data-copie]"),
     );
   }, [agenceOuverte, iosPhone]);
   const assistant = useAssistant();
