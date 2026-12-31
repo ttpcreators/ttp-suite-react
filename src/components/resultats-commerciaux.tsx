@@ -10,7 +10,10 @@ import { JaugeObjectif } from "@/components/jauge-objectif";
 import { GroupeChiffres, LigneChiffre } from "@/components/ui/lignes-chiffres";
 import { useIsPhone } from "@/lib/iosUi";
 import { pourcentObjectif } from "@/lib/jauge";
+import { getCache, setCache } from "@/lib/viewCache";
 import { cn } from "@/lib/utils";
+
+const moisCourant = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()).slice(0, 7);
 
 /**
  * Résultats commerciaux du mois (lot 4, 2026-12-01), en tête de la page Objectifs : signé
@@ -21,9 +24,9 @@ import { cn } from "@/lib/utils";
 export function ResultatsCommerciaux() {
   const telephone = useIsPhone();
   const live = useLiveKey();
-  const [collabs, setCollabs] = useState<CollabSigne[] | null>(null);
+  const [collabs, setCollabs] = useState<CollabSigne[] | null>(() => getCache<CollabSigne[]>(`stats:signes:${moisCourant()}`));
   const { data: app } = useAppState<AppState>();
-  const mois = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()).slice(0, 7);
+  const mois = moisCourant();
 
   useEffect(() => {
     let alive = true;
@@ -33,15 +36,15 @@ export function ResultatsCommerciaux() {
       .gte("created_at", `${mois}-01`)
       .then(({ data }) => {
         if (!alive || !data) return;
-        setCollabs(
-          (data as { id: string; brand: string | null; cachet: string | null; created_at: string | null; status: string | null }[]).map((c) => ({
-            id: c.id,
-            brand: c.brand,
-            ht: cachetAmount(c.cachet),
-            created_at: c.created_at,
-            status: c.status,
-          })),
-        );
+        const signes = (data as { id: string; brand: string | null; cachet: string | null; created_at: string | null; status: string | null }[]).map((c) => ({
+          id: c.id,
+          brand: c.brand,
+          ht: cachetAmount(c.cachet),
+          created_at: c.created_at,
+          status: c.status,
+        }));
+        setCache(`stats:signes:${mois}`, signes);
+        setCollabs(signes);
       });
     return () => {
       alive = false;

@@ -8,6 +8,8 @@ import { collabRateFor, commissionMap, contractKey, contractRatesFrom, dealOrigi
 import { billingFor, cashModeFor, collabTake, invoiceLine, mandatesFrom, readSettings, socialRate, type Billing, type CashMode, type ComptaDetail, type ComptaInvoice } from "@/lib/compta";
 import { collabIdMissing } from "@/lib/collabLinks";
 import { HelpTip } from "@/components/ui/help-tip";
+import { LigneChoix } from "@/components/ui/ligne-choix";
+import { useIsPhone } from "@/lib/iosUi";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +22,7 @@ import { cn } from "@/lib/utils";
 export function CollabTakeCard({ collab }: { collab: { id: string; brand: string; creator: string | null; cachet: string | null } }) {
   const founder = useIsFounder() === true;
   const live = useLiveKey();
+  const telephone = useIsPhone();
   const creators = useCreators();
   const { data: app } = useAppState<AppState>();
   const [invoices, setInvoices] = useState<ComptaInvoice[]>([]);
@@ -112,6 +115,14 @@ export function CollabTakeCard({ collab }: { collab: { id: string; brand: string
         </h3>
         <span className={cn("text-[12px] font-medium", take.received ? "text-ok" : take.commissionToBill ? "text-wait" : "text-muted-foreground")}>{status}</span>
       </div>
+      {telephone ? (
+        <div className="mb-3 divide-y divide-border">
+          <LigneChoix titre="Origine du deal" valeur={origin} choix={DEAL_ORIGINS} onChange={(v) => void saveOrigin(v)} occupe={saving} />
+          <LigneChoix titre="Qui encaisse" valeur={mode} choix={[{ value: "agence", label: "L'agence" }, { value: "createur", label: "Le créateur" }]} onChange={setMode} occupe={saving} />
+          {mode === "agence" && <LigneChoix titre="Facture au nom" valeur={billing} choix={[{ value: "agence", label: "De l'agence" }, { value: "mandat", label: "Du créateur" }]} onChange={setBilling} occupe={saving} />}
+        </div>
+      ) : (
+      <>
       <div className="mb-3 flex flex-col gap-1.5">
         <span className="px-1 text-[12px] text-muted-foreground">Origine du deal{hasContract ? " (taux du contrat)" : " (pas de contrat : taux de la fiche)"}</span>
         <div role="group" aria-label="Origine du deal" className="flex flex-col gap-0.5 rounded-[24px] bg-field p-0.5 sm:flex-row">
@@ -133,9 +144,11 @@ export function CollabTakeCard({ collab }: { collab: { id: string; brand: string
           </div>
         </div>
       )}
+      </>
+      )}
       <div className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-border bg-border">
         {[
-          { l: "Commission HT", v: formatEuro(take.commission), sub: take.estimated ? "estimée" : `${pct(rate)} du HT` },
+          { l: telephone ? "Commission" : "Commission HT", v: formatEuro(take.commission), sub: take.estimated ? "estimée" : `${pct(rate)} du HT` },
           { l: "URSSAF", v: formatEuro(take.social), sub: pct(socialRate(settings)) },
           { l: "Net", v: formatEuro(take.net), sub: "pour l'agence", strong: true },
         ].map((x) => (

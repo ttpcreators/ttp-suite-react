@@ -14,6 +14,8 @@ import { PageHeaderRow } from "@/components/ui/page-header";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { GroupeChiffres, LigneChiffre } from "@/components/ui/lignes-chiffres";
 import { LogoMarque } from "@/components/ui/logo-marque";
+import { Accordeon } from "@/components/ui/accordeon";
+import { StatusPill } from "@/components/ui/status-pill";
 import { useIsPhone } from "@/lib/iosUi";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { supabase } from "@/lib/supabase";
@@ -475,6 +477,52 @@ export function Checklist() {
   /* ─────────────────────────── VUE DÉTAIL ─────────────────────────── */
   const doneCount = doneCountOf(selected);
   const pct = TOTAL_STEPS ? Math.round((doneCount / TOTAL_STEPS) * 100) : 0;
+
+  // Téléphone : ce qui reste à faire est ouvert, le reste tient sur une ligne par étape.
+  if (telephone && editingId !== selected.id) {
+    const auto = !!selected.collab;
+    const faites = (p: Phase) => p.steps.filter((st) => isChecked(selected, st.id)).length;
+    return (
+      <div className="flex flex-col gap-5">
+        <RetourFiche label="Toutes les checklists" onClick={() => setSelectedId(null)}><button type="button" onClick={() => setSelectedId(null)} className="-ml-1 flex min-h-11 items-center gap-0.5 self-start pr-3 text-[15px] font-medium text-primary"><ChevronLeft className="h-5 w-5" /> Checklist</button></RetourFiche>
+        <div className="flex items-center gap-3.5">
+          <LogoMarque marque={selected.collab?.brand ?? selected.name} className="h-14 w-14 shrink-0 rounded-[16px] text-[19px]" />
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]">{selected.name}</h2>
+            <p className="mt-0.5 text-[15px] tabular-nums text-muted-foreground">{doneCount === TOTAL_STEPS ? "Tout est fait" : `${doneCount} étapes faites sur ${TOTAL_STEPS}`}</p>
+          </div>
+          {!selected.virtual && <button type="button" onClick={() => startEdit(selected)} aria-label="Modifier le titre" className="grid h-11 w-11 shrink-0 place-items-center text-muted-foreground"><Pencil className="h-5 w-5" /></button>}
+        </div>
+        <Accordeon
+          ouvrir={PHASES.find((p) => faites(p) < p.steps.length)?.title ?? null}
+          lignes={PHASES.map((p) => ({
+            cle: p.title,
+            titre: p.title,
+            droite: faites(p) === p.steps.length ? <StatusPill tone="ok" size="xs">Fait</StatusPill> : `${faites(p)} sur ${p.steps.length}`,
+            contenu: (
+              <ul className="-mt-1 flex flex-col">
+                {p.steps.map((st) => {
+                  const fait = isChecked(selected, st.id);
+                  return (
+                    <li key={st.id}>
+                      <button type="button" disabled={auto} aria-pressed={fait} onClick={() => toggleStep(st.id)} className="flex min-h-[44px] w-full items-center gap-3 text-left">
+                        <span aria-hidden className={cn("grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border-[1.5px] transition-colors", fait ? "border-primary bg-primary text-primary-foreground" : "border-faint text-transparent")}><Check className="h-3.5 w-3.5" strokeWidth={3} /></span>
+                        <span className={cn("min-w-0 flex-1 text-[15px]", fait ? "text-muted-foreground" : "text-foreground")}>{st.label}</span>
+                        {st.who === "Créateur" && <span className="shrink-0 text-[13px] text-muted-foreground">Créateur</span>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ),
+          }))}
+        />
+        {auto && <p className="px-1 text-[13px] text-muted-foreground">Les cases suivent l'étape de la collab.</p>}
+        {!auto && doneCount > 0 && <button type="button" onClick={resetSelected} className="h-11 self-center rounded-full bg-field px-5 text-[15px] font-medium text-foreground">Tout décocher</button>}
+        {confirmDialog}
+      </div>
+    );
+  }
 
   return (
     <div>

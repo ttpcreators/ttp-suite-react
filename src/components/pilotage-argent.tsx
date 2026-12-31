@@ -8,6 +8,7 @@ import { GroupeChiffres, LigneChiffre } from "@/components/ui/lignes-chiffres";
 import { LogoMarque } from "@/components/ui/logo-marque";
 import { TuileVive } from "@/components/ui/tuile-vive";
 import { pourcentObjectif } from "@/lib/jauge";
+import { getCache, setCache } from "@/lib/viewCache";
 import { Picker } from "@/components/ui/form";
 import { HelpTip } from "@/components/ui/help-tip";
 import { toast } from "@/components/ui/toast";
@@ -36,8 +37,8 @@ export function PilotageArgent({ telephone }: { telephone?: { partie: string | n
   const live = useLiveKey();
   const creators = useCreators();
   const { data: app } = useAppState<AppState>();
-  const [invoices, setInvoices] = useState<InvoiceRow[] | null>(null);
-  const [prospects, setProspects] = useState<(ProspectPerdu & { stage: string | null })[]>([]);
+  const [invoices, setInvoices] = useState<InvoiceRow[] | null>(() => getCache<InvoiceRow[]>("stats:factures"));
+  const [prospects, setProspects] = useState<(ProspectPerdu & { stage: string | null })[]>(() => getCache<(ProspectPerdu & { stage: string | null })[]>("stats:prospects") ?? []);
   const [localRaisons, setLocalRaisons] = useState<Record<string, RaisonPerte>>({});
   // Avis du trimestre des créateurs (colonne `objectifs`, SQL du 2026-12-01 ; rien avant).
   const [avis, setAvis] = useState<{ name: string; note: number; commentaire?: string }[]>([]);
@@ -52,8 +53,15 @@ export function PilotageArgent({ telephone }: { telephone?: { partie: string | n
       supabase.from("prospects").select("id,brand,value,stage,updated_at"),
     ]).then(([iv, pr]) => {
       if (!alive) return;
-      if (iv.data) setInvoices(iv.data as InvoiceRow[]);
-      if (pr.data) setProspects(pr.data as (ProspectPerdu & { stage: string | null })[]);
+      // Gardés en mémoire (jamais sur l'appareil) : revenir d'une sous-page ne recharge pas l'écran.
+      if (iv.data) {
+        setCache("stats:factures", iv.data as InvoiceRow[]);
+        setInvoices(iv.data as InvoiceRow[]);
+      }
+      if (pr.data) {
+        setCache("stats:prospects", pr.data);
+        setProspects(pr.data as (ProspectPerdu & { stage: string | null })[]);
+      }
     });
     void supabase
       .from("creators")

@@ -65,9 +65,19 @@ function pathOf(target: Node): PathBox[] {
   return out;
 }
 
-/** Les zones qui savent revenir et contiennent l'élément touché. */
+/**
+ * Les zones qui savent revenir et contiennent l'élément touché. Au bord, le doigt se pose presque toujours
+ * dans la marge de la page, à côté de la fiche ouverte : une zone affichée à l'intérieur compte donc
+ * aussi, sinon on sautait la liste pour revenir à la page d'avant.
+ */
 function liveZones(target: Node): Zone[] {
-  return [...zones].filter((z) => !!z.cb.current && !!z.ref.current?.contains(target));
+  const savent = [...zones].filter((z) => !!z.cb.current && !!z.ref.current);
+  const touchees = [...zones].filter((z) => z.ref.current?.contains(target));
+  const affichee = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.right > 0 && r.left < window.innerWidth;
+  };
+  return savent.filter((z) => touchees.includes(z) || touchees.some((t) => t.ref.current!.contains(z.ref.current) && affichee(z.ref.current!)));
 }
 
 function onStart(e: TouchEvent) {

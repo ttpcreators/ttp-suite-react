@@ -276,6 +276,20 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   (`pile-groupee`). Un écart se dit en mots (« 3 fois plus que d'habitude »), jamais « ×3,4 ». Les boutons
   secondaires d'une ligne passent sous le doigt (glisser, appui long). `.lignes` n'est dessiné que dans l'app :
   sur le site ouvert au téléphone, donner aussi les classes de la carte.
+- **Une vraie app, pas un site** (Marc, 31 déc. 2026 : « on est à pas 40 % ») :
+  - les pages glissent : ouvrir une page passe par `glisser("avant", …)`, revenir par `glisser("arriere", …)`
+    (`src/lib/glisser.ts`). Toute fiche ouverte dans une page pose `RetourFiche` : il donne le « ‹ », le retour au doigt
+    depuis le bord, et rend à la liste sa place exacte ;
+  - rien ne s'attend : chaque page de `App.tsx` a sa clé `lazyImport`, préparée d'avance par
+    `src/lib/prechargePages.ts`. Un bloc qui arrive après les autres garde sa place (sa hauteur est réservée) ;
+  - une ligne devient grise sous le doigt, une tuile se resserre (`index.css`) : ne rien ajouter page par page.
+- **Une page par sujet plutôt qu'un long formulaire** (Marc, 31 déc. 2026 : « beaucoup trop de texte ») : sur téléphone,
+  une fiche montre une ligne par partie (`LigneReglage` dans `GROUPE_LIGNES`, `src/components/ui/ligne-reglage.tsx`), et
+  chaque partie a sa page. Des chiffres à comparer : `GroupeChiffres` et `LigneChiffre`. Un réglage à choix : `LigneChoix`,
+  jamais trois boutons empilés. Ce qui est fini se range (pastille « Fait »), jamais un texte barré.
+- **Des couleurs vives, chacune à sa place** (Marc, 31 déc. 2026 : « pétant », « pas fade ») : l'icône d'une rubrique
+  est sur sa tuile (`TuileVive`), une marque a son logo ou ses initiales en couleur (`LogoMarque`), une personne aussi. La
+  teinte vient de `src/lib/teintes.ts`, jamais choisie à la main ; le reste de la page demeure blanc, gris et noir.
 - **Le thème Verre sur iPhone** est un verre dépoli posé sur une photo floue (`fond-soir.webp`, bloc
   `.app-iphone[data-theme="verre"]` de `index.css`) : tout texte y garde un contraste de 4,5.
 - **Le rapport du mois sur fond clair** (Marc, 30 déc. 2026 : « sur fond gris ou blanc, pas une photo ») : le
@@ -288,7 +302,7 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
     action porte le même nom partout ; seul le style (plein ou gris) dit si c'est urgent ;
   - un titre de ligne : 45 caractères maximum, ce qui dépasse va dans le détail ;
   - les métadonnées sous un titre : trois éléments maximum, séparés par « · » ;
-  - les dates : « 21 oct. » pour une date (`fmtDay`), « 23 j » ou « 4 mois » pour une durée
+  - les dates : « 21 oct. » pour une date (`fmtDay`, qui dit l'année seulement si elle lève un doute), « 23 j » ou « 4 mois » pour une durée
     (`fmtAgoDays`, `fmtAgoSince`), tous dans `src/lib/dates.ts` ; l'heure seulement là où elle
     est l'information (`fmtDayTime`) ; jamais de format maison dans une page (les documents
     PDF et factures gardent leur date longue ou `frDate`) ;

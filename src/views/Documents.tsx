@@ -15,6 +15,7 @@ import { AddButton, Field, InlineForm, Picker, SelectField } from "@/components/
 import { FilterPanel } from "@/components/ui/filter-panel";
 import { useIsPhone } from "@/lib/iosUi";
 import { TuileVive } from "@/components/ui/tuile-vive";
+import { GROUPE_LIGNES, TitreGroupe } from "@/components/ui/ligne-reglage";
 import type { Teinte } from "@/lib/teintes";
 import { FilterBar, type FilterOpt } from "@/components/ui/filter-bar";
 import { PeriodFilter, periodsFrom, inPeriod } from "@/components/ui/period-filter";
@@ -431,6 +432,41 @@ export function Documents() {
   // Carte document réutilisable (liste plate en recherche + dans un dossier).
   const docCard = (row: Row) => {
     const meta = metaFor(row.type);
+    const menu = (
+      <ActionMenu
+        items={[
+          ...(row.path
+            ? [
+                { key: "preview", label: "Prévisualiser", icon: Eye, onClick: () => preview(row) },
+                ...(!row.emis && signable(row.path) && !isExternalUrl(row.path) ? [{ key: "sign", label: "Signer", icon: FileSignature, onClick: () => signer(row) }] : []),
+                { key: "share", label: "Partager le lien", icon: Share2, onClick: () => share(row) },
+                { key: "download", label: "Télécharger", icon: Download, onClick: () => openDoc(row) },
+                ...actionDrive(drive.lien(row.path)),
+              ]
+            : []),
+          ...(row.emis ? [] : [{ key: "delete", label: "Supprimer", icon: Trash2, danger: true, onClick: () => void del(row) }]),
+        ]}
+      />
+    );
+    if (phone) {
+      return (
+        <li key={row.id} data-objet={row.id} className="flex min-h-[64px] items-center gap-3.5 py-2 pl-4 pr-2">
+          <button type="button" onClick={() => openDoc(row)} className="flex min-w-0 flex-1 items-center gap-3.5 py-1 text-left">
+            {row.creator
+              ? <CreatorAvatar name={row.creator} photoUrl={photoOf(row.creator)} alt="" className="h-[42px] w-[42px] shrink-0 rounded-[12px] text-[14px]" />
+              : <TuileVive icon={meta.icon} teinte={TEINTE_TYPE[normType(row.type)] ?? "gris"} className="h-[42px] w-[42px] rounded-[12px]" />}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] font-titre text-foreground">
+                {isNew(row) && <NewDot label="Envoyé par le créateur, pas encore vu" className="mr-1.5 align-middle" />}
+                {row.name}
+              </span>
+              <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">{[!openType && meta.label, row.creator && titleCase(row.creator), formatDate(row.created_at)].filter(Boolean).join(" · ")}</span>
+            </span>
+          </button>
+          {menu}
+        </li>
+      );
+    }
     const details = [row.size, formatDate(row.created_at)].filter(Boolean).join(" · ");
     return (
       <li key={row.id} data-objet={row.id} className="flex items-center gap-4 rounded-[24px] bg-surface px-4 py-3 transition-colors hover:bg-rowhover">
@@ -456,20 +492,7 @@ export function Documents() {
         ) : null}
         {/* Dans un dossier, son titre dit déjà le type. */}
         {!openType && <span className={cn("shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-medium", meta.tagClassName)}>{meta.label}</span>}
-        <ActionMenu
-          items={[
-            ...(row.path
-              ? [
-                  { key: "preview", label: "Prévisualiser", icon: Eye, onClick: () => preview(row) },
-                  ...(!row.emis && signable(row.path) && !isExternalUrl(row.path) ? [{ key: "sign", label: "Signer", icon: FileSignature, onClick: () => signer(row) }] : []),
-                  { key: "share", label: "Partager le lien", icon: Share2, onClick: () => share(row) },
-                  { key: "download", label: "Télécharger", icon: Download, onClick: () => openDoc(row) },
-                  ...actionDrive(drive.lien(row.path)),
-                ]
-              : []),
-            ...(row.emis ? [] : [{ key: "delete", label: "Supprimer", icon: Trash2, danger: true, onClick: () => void del(row) }]),
-          ]}
-        />
+        {menu}
       </li>
     );
   };
@@ -559,7 +582,7 @@ export function Documents() {
           <EmptyState icon={Search} title="Aucun document pour ces filtres" />
         ) : query.trim() ? (
           /* Recherche : liste plate transversale */
-          <ul className="flex flex-col gap-2.5">{filtered.map(docCard)}</ul>
+          <ul className={phone ? cn(GROUPE_LIGNES, "iphone:[--retrait:72px]") : "flex flex-col gap-2.5"}>{filtered.map(docCard)}</ul>
         ) : openType ? (
           /* Dossier ouvert */
           <div>
@@ -570,11 +593,12 @@ export function Documents() {
             >
               <ChevronLeft className="h-3.5 w-3.5" /> Tous les dossiers
             </button></RetourFiche>
-            <div className="mb-3 flex items-center gap-3 text-sm font-titre text-foreground">
+            {phone && <TitreGroupe>{metaFor(openType).label}</TitreGroupe>}
+            <div className="mb-3 flex items-center gap-3 text-sm font-titre text-foreground max-md:hidden">
               <FileCard formatFile={TYPE_FMT[openType] ?? "doc"} />
               <span>{metaFor(openType).label} <span className="font-normal text-faint">· {typeCount[openType] ?? 0}</span></span>
             </div>
-            <ul className="flex flex-col gap-2.5">{filtered.filter((r) => normType(r.type) === openType).map(docCard)}</ul>
+            <ul className={phone ? cn(GROUPE_LIGNES, "mt-2.5 iphone:[--retrait:72px]") : "flex flex-col gap-2.5"}>{filtered.filter((r) => normType(r.type) === openType).map(docCard)}</ul>
           </div>
         ) : phone ? (
           /* Téléphone : une seule liste, comme dans Fichiers. */
