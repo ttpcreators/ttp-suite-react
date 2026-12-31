@@ -413,7 +413,7 @@ export function Exclusivites() {
             </HelpTip>
           </h3>
           {toConfirm.map((e) => (
-            <div key={e.id} className="flex flex-col gap-3 rounded-[20px] border border-dashed border-border bg-surface p-4 sm:p-5">
+            <div key={e.id} className="flex flex-col gap-3 rounded-[20px] border border-border bg-surface p-4 sm:p-5">
               <div className="min-w-0">
                 <div className="truncate text-[16px] font-medium text-foreground">
                   {e.creator ? titleCase(e.creator) : "Créateur à préciser"} × {e.brand || "marque à préciser"}
@@ -455,7 +455,7 @@ export function Exclusivites() {
         <section className="flex flex-col gap-2.5">
           <h3 className="px-1 text-[13px] font-medium text-muted-foreground">Dans tes contrats · {fromContracts.length}</h3>
           {fromContracts.map(({ c, d }) => (
-            <div key={c.id} className="flex flex-wrap items-center gap-3 rounded-[20px] border border-dashed border-border bg-surface px-4 py-3">
+            <div key={c.id} className="flex flex-wrap items-center gap-3 rounded-[20px] border border-border bg-surface px-4 py-3">
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[14px] font-medium text-foreground">{titleCase(c.ctName)} × {c.brand}</div>
                 <div className="text-[12px] text-muted-foreground">{d.scope} · {fmtDay(d.start)} → {d.end ? fmtDay(d.end) : "durée du contrat"}</div>

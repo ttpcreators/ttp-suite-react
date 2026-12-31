@@ -1847,12 +1847,14 @@ textarea[rows="1"]::placeholder {
 .shell-panel > [data-glisse] { position: relative; z-index: 2; will-change: transform; }
 .shell-panel > [data-plateau] { display: contents; }
 .shell-panel > [data-glisse], [data-plateau] > [data-copie] { overflow-anchor: none; }
-[data-plateau] > * { position: absolute; inset: 0; will-change: transform; pointer-events: none; }
+/* `.shell-panel` en tête : la copie d'une page garde `data-defile`, dont le `position: relative` gagnait sinon, et les
+   deux pages se partageaient la hauteur pendant le mouvement. */
+.shell-panel > [data-plateau] > * { position: absolute; inset: 0; will-change: transform; pointer-events: none; }
 [data-plateau] > [data-copie] { scrollbar-width: none; }
 [data-copie] * { animation: none !important; transition: none !important; }
 [data-plateau] > [data-voile] { background: rgb(0 0 0 / 0.08); will-change: opacity; }
 /* L'ombre de la page du dessus : une bande étroite devant elle, plus légère à dessiner que l'ombre d'un écran entier. */
-[data-plateau] > [data-ombre] { inset: 0 auto 0 -22px; width: 22px; background: linear-gradient(to left, rgb(0 0 0 / 0.09), rgb(0 0 0 / 0.03) 45%, transparent); }
+.shell-panel > [data-plateau] > [data-ombre] { inset: 0 auto 0 -22px; width: 22px; background: linear-gradient(to left, rgb(0 0 0 / 0.09), rgb(0 0 0 / 0.03) 45%, transparent); }
 [data-theme="verre"] [data-ombre] { display: none; }
 /* Le flou de la barre du titre ne suit pas un mouvement : elle devient pleine le temps de passer. */
 .app-iphone:not([data-theme="verre"]) .shell-panel :is([data-glisse].overflow-y-auto, [data-copie]) :is(.ios-bar.ios-bar:not(.barre-titre), .barre-titre::before) { background: var(--background); -webkit-backdrop-filter: none; backdrop-filter: none; }

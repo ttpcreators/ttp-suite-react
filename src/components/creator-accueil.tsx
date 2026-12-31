@@ -55,7 +55,7 @@ export function ProchaineEtape({ quand, titre, detail, bouton, boutonInactif, bu
         {bouton}
       </button>}
       {!bouton && boutonInactif && (
-        <span aria-disabled className="mt-5 flex h-11 w-full cursor-default items-center justify-center truncate rounded-full border border-dashed border-border px-6 text-[14px] text-muted-foreground md:inline-flex md:w-auto">
+        <span aria-disabled className="mt-5 flex h-11 w-full cursor-default items-center justify-center truncate rounded-full bg-panel px-6 text-[14px] text-muted-foreground md:inline-flex md:w-auto">
           {boutonInactif}
         </span>
       )}
