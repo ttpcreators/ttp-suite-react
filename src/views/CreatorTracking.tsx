@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Picker } from "@/components/ui/form";
-import { Plus, Trash2, Save, Target, CalendarRange, AlertTriangle, Pencil, X, Phone, MessageCircle, Users, Compass, Mic, Flag, Film, GalleryHorizontalEnd, CircleDashed, Music2, MonitorPlay, Check, ChevronLeft, ChevronRight, type LucideIcon } from "@/components/icons";
+import { Minus, Plus, Trash2, Save, Target, CalendarRange, AlertTriangle, Pencil, X, Phone, MessageCircle, Users, Compass, Mic, Flag, Film, GalleryHorizontalEnd, CircleDashed, Music2, MonitorPlay, Check, ChevronLeft, ChevronRight, type LucideIcon } from "@/components/icons";
 import { useAppState, mergeAppStateKey, type AppState } from "@/lib/appState";
 import { supabase } from "@/lib/supabase";
 import { toast } from "@/components/ui/toast";
@@ -1026,27 +1026,11 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
       {/* Téléphone : le cap et le rythme dans une carte de verre, la stratégie en lignes à ouvrir. */}
-      {telephone && hasRoadmap && (rm.objectifs90 || recoTot > 0) && (
+      {telephone && hasRoadmap && rm.objectifs90 && (
         <section data-cote="long" className="tuile-verre rounded-[24px] p-4">
-          {rm.objectifs90 && (
-            <div className="px-1">
-              <p className="text-[13px] leading-[1.35] text-muted-foreground">{t("Objectifs 90 jours")}</p>
-              <TexteRepliable className="mt-1 text-[17px] font-medium leading-snug text-foreground">{rm.objectifs90}</TexteRepliable>
-            </div>
-          )}
-          {recoTot > 0 && (
-            <>
-              <p className={cn("px-1 text-[13px] leading-[1.35] text-muted-foreground", rm.objectifs90 && "mt-4")}>{t("À publier chaque mois")}</p>
-              <div className="mt-2 grid grid-cols-3 gap-2">
-                {CADENCE_FIELDS.filter((f) => rm.cadenceReco[f.key] > 0).map((f) => (
-                  <div key={f.key} className="vitre flex min-w-0 flex-col items-center gap-0.5 rounded-[16px] px-2 py-2.5 text-center">
-                    <span className="text-[12px] leading-tight text-muted-foreground">{FMT_LABEL[f.key]}</span>
-                    <span className="text-[17px] font-medium leading-snug tabular-nums text-foreground">{rm.cadenceReco[f.key]}</span>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
+          {/* Le nombre à publier est déjà sur chaque ligne de « Mes publications ». */}
+          <p className="text-[13px] leading-[1.35] text-muted-foreground">{t("Objectifs 90 jours")}</p>
+          <TexteRepliable className="mt-1 text-[17px] font-medium leading-snug text-foreground">{rm.objectifs90}</TexteRepliable>
         </section>
       )}
       {telephone && hasRoadmap && strategie.length > 0 && (
@@ -1134,7 +1118,38 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
       </DashPanel>}
 
       {/* ── Reporter ma cadence du mois ── */}
-      <DashPanel className="flex flex-col rounded-[20px] border border-border p-5 shadow-card xl:col-span-5 xl:self-start">
+      {telephone && (
+        <section>
+          <div className="flex items-center justify-between gap-3 max-md:mb-2 iphone:mb-0">
+            <h2 className="flex items-center gap-1 text-[17px] font-medium text-foreground">{t("Mes publications")}<HelpTip title={t("Reporter ma cadence")}>{t("Ce que tu as réellement publié ce mois-ci, pour suivre ta régularité.")}</HelpTip></h2>
+            <MonthPicker value={month} onChange={setMonth} max={currentMonth()} />
+          </div>
+          <div className="lignes divide-y divide-border overflow-hidden rounded-[20px] border border-border bg-surface iphone:[--retrait:16px]">
+            {CADENCE_FIELDS.map((f) => {
+              const reco = rm.cadenceReco[f.key];
+              const n = draft[f.key];
+              const mettre = (v: number) => setDraft({ ...draft, [f.key]: Math.max(0, Math.min(999, v)) });
+              return (
+                <div key={f.key} className="flex min-h-[60px] items-center gap-3 px-4 py-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[15px] leading-snug text-foreground">{FMT_LABEL[f.key]}</div>
+                    {reco > 0 && <div className={cn("text-[13px]", n >= reco ? "text-ok" : "text-muted-foreground")}>{n >= reco ? t("Objectif atteint") : t("objectif {n}", { n: reco })}</div>}
+                  </div>
+                  <div className="flex h-9 items-center rounded-full bg-field">
+                    <button type="button" aria-label={t("Un de moins : {quoi}", { quoi: FMT_LABEL[f.key] })} disabled={n === 0} onClick={() => mettre(n - 1)} className="grid h-9 w-11 place-items-center py-0! text-foreground disabled:opacity-25"><Minus className="h-4 w-4" /></button>
+                    <input type="text" inputMode="numeric" aria-label={FMT_LABEL[f.key]} value={n} onFocus={(e) => e.target.select()} onChange={(e) => mettre(parseInt(e.target.value, 10) || 0)} className="h-9! min-h-0! w-8 border-0! bg-transparent! p-0! text-center text-[15px]! shadow-none! font-medium tabular-nums text-foreground outline-none" />
+                    <button type="button" aria-label={t("Un de plus : {quoi}", { quoi: FMT_LABEL[f.key] })} onClick={() => mettre(n + 1)} className="grid h-9 w-11 place-items-center py-0! text-foreground"><Plus className="h-4 w-4" /></button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <button type="button" onClick={saveCadence} disabled={saving} className="mt-4 h-[50px] w-full rounded-full bg-primary px-6 text-[15px] text-primary-foreground transition-opacity active:opacity-80 disabled:opacity-60">
+            {saving ? t("Envoi…") : t("Envoyer ma cadence")}
+          </button>
+        </section>
+      )}
+      {!telephone && <DashPanel className="flex flex-col rounded-[20px] border border-border p-5 shadow-card xl:col-span-5 xl:self-start">
         <DashSectionTitle
           icon={CalendarRange}
           right={
@@ -1197,7 +1212,7 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
             {!telephone && <Save className="h-3.5 w-3.5" />} {saving ? t("Envoi…") : t("Envoyer ma cadence")}
           </button>
         </div>
-      </DashPanel>
+      </DashPanel>}
     </div>
   );
 }

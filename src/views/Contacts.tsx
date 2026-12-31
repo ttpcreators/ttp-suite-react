@@ -1,3 +1,4 @@
+import { estMiseEnPageIphone } from "@/lib/appNative";
 import { TtpPlanning } from "@/components/icons/ttp-icons";
 import { carreAction } from "@/components/ui/carre-action";
 import { telechargerFichier } from "@/lib/fichierNavigateur";
@@ -1337,6 +1338,7 @@ export function Contacts() {
     setFavoris((prev) => (prev ?? []).map((x) => (x.contact_id === row.id && x.user_id === moi ? f : x)));
   };
   const favCount = favParContact.size;
+  const natif = estMiseEnPageIphone();
   const etoile = (row: Row, fav: FavoriDuContact | undefined, size: "sm" | "md") => {
     if (favoris === null) return null;
     const mine = !!fav?.moi;
@@ -1378,12 +1380,17 @@ export function Contacts() {
         inDeal(row.brand) ? <span className="text-muted-foreground">En cours</span> : <span className="text-faint">{EMPTY}</span>
       ) : (
         <span className={cn("font-semibold tabular-nums", info.due ? TONE_TEXT.wait : "text-foreground")} title={info.due ? "À relancer" : undefined}>
-          {fmtAgoDays(info.days)}
+          {info.days < 1 ? "aujourd'hui" : fmtAgoDays(info.days)}
         </span>
       );
     return (
       <li key={row.id}>
-        <SwipeRow actions={[{ key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void trashRow(row) }]}>
+        <SwipeRow
+          actions={[
+            ...(natif && favoris !== null ? [{ key: "fav", label: fav?.moi ? "Retirer" : "Favori", icon: Star, tone: "gray" as const, onClick: () => void basculerFavori(row) }] : []),
+            { key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void trashRow(row) },
+          ]}
+        >
           <div
             role="button"
             tabIndex={0}
@@ -1465,7 +1472,7 @@ export function Contacts() {
             )}
 
             {/* Dernier échange */}
-            <div className="hidden w-14 shrink-0 whitespace-nowrap text-right text-[12px] iphone:block iphone:w-auto iphone:text-[13px] @lg:block">{last}</div>
+            <div className="hidden w-[68px] shrink-0 whitespace-nowrap text-right text-[12px] iphone:block iphone:w-auto iphone:text-[13px] iphone:[&_span]:font-normal @lg:block">{last}</div>
 
             {/* Catégorie */}
             {row.tag && (
@@ -1503,12 +1510,14 @@ export function Contacts() {
             )}
 
             {/* Favori : étoile pleine bordeaux = le mien, grise = celui d'un autre */}
-            {etoile(row, fav, "sm")}
+            {natif ? fav && <Star aria-label="Favori" className={cn("h-4 w-4 shrink-0", fav.moi ? "text-brand dark:text-foreground" : "text-muted-foreground")} fill="currentColor" /> : etoile(row, fav, "sm")}
 
             {/* Toutes les actions (le clic ne sélectionne pas la ligne) */}
-            <span className="-mr-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+            {/* App iPhone : le menu s'ouvre d'un appui long (SwipeRow), la flèche dit que la fiche s'ouvre. */}
+            <span className={cn("-mr-1 shrink-0", natif && "sr-only")} onClick={(e) => e.stopPropagation()}>
               <ActionMenu items={rowActions(row)} />
             </span>
+            {natif && <ChevronRight aria-hidden className="h-[18px] w-[18px] shrink-0 text-faint" strokeWidth={2} />}
           </div>
         </SwipeRow>
       </li>
@@ -1738,7 +1747,7 @@ export function Contacts() {
             <div className={infoRow}>
               <span className="shrink-0 text-muted-foreground"><TitreChamp lecture>Dernier échange</TitreChamp></span>
               <span className={cn("truncate font-medium tabular-nums", info.days == null ? "text-faint" : info.due ? TONE_TEXT.wait : "text-foreground")}>
-                {info.days == null ? EMPTY : fmtAgoDays(info.days)}
+                {info.days == null ? EMPTY : info.days < 1 ? "aujourd'hui" : fmtAgoDays(info.days)}
               </span>
             </div>
             {row.creator && (
@@ -1835,7 +1844,7 @@ export function Contacts() {
               ) : !history ? null : mails.length === 0 ? (
                 <p className="text-[12px] text-muted-foreground">Aucun échange trouvé.</p>
               ) : (
-                <div className={cn("flex flex-col gap-1.5", !fiche && "max-h-52 overflow-y-auto pr-1")}>
+                <div className={cn("pile-groupee flex flex-col gap-1.5", !fiche && "max-h-52 overflow-y-auto pr-1")}>
                   {mailsVus.map((m) => (
                     <div key={m.id} className="rounded-[16px] bg-panel px-3 py-2">
                       <div className="flex items-center justify-between gap-2">
@@ -1872,7 +1881,7 @@ export function Contacts() {
           {/* Coordonnées (copiables) */}
           <section>
             <h3 className="mb-2 text-[13px] font-semibold text-foreground">Coordonnées</h3>
-            <div className="flex flex-col gap-1.5">
+            <div className="pile-groupee flex flex-col gap-1.5">
               <CopyField label="Marque / Entreprise" value={row.brand} />
               {row.first_name || row.last_name ? (
                 <>
@@ -2352,7 +2361,7 @@ export function Contacts() {
           <div
             role="dialog"
             aria-label={`Fiche ${sheetRow.brand}`}
-            className="flex max-h-[88vh] w-full max-w-md flex-col rounded-[24px] bg-surface p-5 shadow-xl"
+            className="feuille-groupee flex max-h-[88vh] w-full max-w-md flex-col rounded-[24px] bg-surface p-5 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             {renderInspector(sheetRow, true)}

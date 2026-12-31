@@ -953,6 +953,32 @@ html.app-iphone:not([data-theme="verre"]) .boot-card {
 .app-iphone:not([data-theme="verre"]) .ios-sheet .bg-panel > .ios-bar {
   background: color-mix(in srgb, var(--panel) 92%, transparent);
 }
+/* Un réglage trouvé par la recherche s'arrête sous la barre du haut, pas derrière. */
+.app-iphone [id^="reglage-"] {
+  scroll-margin-top: calc(env(safe-area-inset-top) + 4rem);
+}
+/* Une pile de petites cartes devient une seule carte, un filet entre deux lignes. */
+.app-iphone .pile-groupee {
+  gap: 0;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--surface);
+}
+.app-iphone:not([data-theme="verre"]) .pile-groupee.pile-groupee > *,
+.app-iphone .pile-groupee > * {
+  border-radius: 0;
+  background: transparent;
+}
+.app-iphone .pile-groupee > * + * {
+  border-top: 0.5px solid var(--filet);
+}
+/* Une fiche en feuille : des cartes blanches sur le fond gris, comme dans Rappels. */
+.app-iphone:not([data-theme="verre"]) .ios-sheet-panel > .feuille-groupee {
+  background: var(--background);
+}
+.app-iphone:not([data-theme="verre"]) .feuille-groupee .bg-panel {
+  background: var(--surface);
+}
 /* Une carte de la fiche créateur ouverte dans sa feuille (FeuilleFiche) : le titre est déjà dans la
    barre, et ses chiffres se posent sur la carte sans boîte grise. */
 .app-iphone .fiche-feuille > div > section:first-child > div:first-child > h2 {

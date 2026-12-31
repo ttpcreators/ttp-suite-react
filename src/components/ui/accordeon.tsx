@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { ChevronDown, type LucideIcon } from "@/components/icons";
+import { ChevronDown, ChevronRight, type LucideIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 export type LigneAccordeon = {
@@ -8,7 +8,9 @@ export type LigneAccordeon = {
   icone?: LucideIcon;
   /** À droite, avant la flèche : un état court (« Envoyé », « 3 »). */
   droite?: ReactNode;
-  contenu: ReactNode;
+  contenu?: ReactNode;
+  /** La ligne fait quelque chose au lieu de s'ouvrir (« Voir en PDF »). */
+  action?: () => void;
 };
 
 /**
@@ -39,22 +41,22 @@ export function Accordeon({ lignes, nu, ouvrir = null, className }: {
           <div key={l.cle} className={cn(i > 0 && "border-t border-border")}>
             <button
               type="button"
-              onClick={() => setOuverte(on ? null : l.cle)}
-              aria-expanded={on}
-              aria-controls={`${id}-${l.cle}`}
+              onClick={l.action ?? (() => setOuverte(on ? null : l.cle))}
+              aria-expanded={l.action ? undefined : on}
+              aria-controls={l.action ? undefined : `${id}-${l.cle}`}
               className={cn("flex min-h-[52px] w-full items-center gap-3 text-left", nu ? "py-2" : "px-4 py-2")}
             >
               {Icone && <Icone className="h-6 w-6 shrink-0 text-foreground md:h-5 md:w-5" />}
               <span className="min-w-0 flex-1 text-[15px] leading-snug text-foreground">{l.titre}</span>
               {l.droite && <span className="shrink-0 text-[13px] text-muted-foreground">{l.droite}</span>}
-              <ChevronDown aria-hidden className={cn("h-[18px] w-[18px] shrink-0 text-faint transition-transform duration-200 motion-reduce:transition-none", on && "rotate-180")} />
+              {l.action ? <ChevronRight aria-hidden className="h-[18px] w-[18px] shrink-0 text-faint" /> : <ChevronDown aria-hidden className={cn("h-[18px] w-[18px] shrink-0 text-faint transition-transform duration-200 motion-reduce:transition-none", on && "rotate-180")} />}
             </button>
             {/* Fermé : rien à lire ni à toucher dedans, clavier et VoiceOver compris. */}
-            <div id={`${id}-${l.cle}`} inert={!on} className={cn("grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none", on ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+            {!l.action && <div id={`${id}-${l.cle}`} inert={!on} className={cn("grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none", on ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
               <div className="min-h-0 overflow-hidden">
                 <div className={cn("pb-4 text-[14px] leading-relaxed text-muted-foreground", !nu && (Icone ? "pl-[52px] pr-4 md:pl-12" : "px-4"))}>{l.contenu}</div>
               </div>
-            </div>
+            </div>}
           </div>
         );
       })}

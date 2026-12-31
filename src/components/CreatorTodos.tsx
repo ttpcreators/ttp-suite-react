@@ -410,7 +410,7 @@ export function CreatorTodos(p: Props) {
 
           {/* Où j'en suis : le dernier point ; un message de l'agence ressort en bleu. Tâche suivie
               par l'agence : « Où ça en est » (on ne lui demande pas où il en est d'un travail de l'agence). */}
-          {p.progressOn && (
+          {p.progressOn && (last || !estMiseEnPageIphone()) && (
             <button
               type="button"
               onClick={() => {
@@ -885,7 +885,7 @@ export function CreatorTodos(p: Props) {
 
       {sheetRow && (
         <Overlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" label={sheetRow.text} onClose={closeSheet}>
-          <div className="flex max-h-[88dvh] w-full max-w-md flex-col rounded-[20px] border border-border bg-surface p-5 shadow-card" onClick={(e) => e.stopPropagation()}>
+          <div className="feuille-groupee flex max-h-[88dvh] w-full max-w-md flex-col rounded-[20px] border border-border bg-surface p-5 shadow-card" onClick={(e) => e.stopPropagation()}>
             {renderInspector(sheetRow, true)}
           </div>
         </Overlay>

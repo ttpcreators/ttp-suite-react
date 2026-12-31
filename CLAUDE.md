@@ -271,7 +271,11 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   bord des cartes, demi-gras. Une recherche est une pastille blanche sans contour. Le verre n'a ni relief ni
   ombre intérieure. La jauge d'objectif est d'une seule couleur. Le contenu s'efface sous la barre du bas
   (`.bas-doux`). Le « ? » du titre s'en va après trois visites : toucher le titre ouvre l'aide
-  (`src/lib/aideVue.ts`). Dans une fiche, « … » et les actions vont dans la barre du titre (`RetourFiche`).
+  (`src/lib/aideVue.ts`). Dans une fiche, « … » et les actions vont dans la barre du titre (`RetourFiche`). Paramètres est une liste, chaque réglage a sa page. Une fiche
+  en feuille : cartes blanches sur fond gris (`feuille-groupee`), les petites cartes empilées n'en font qu'une
+  (`pile-groupee`). Un écart se dit en mots (« 3 fois plus que d'habitude »), jamais « ×3,4 ». Les boutons
+  secondaires d'une ligne passent sous le doigt (glisser, appui long). `.lignes` n'est dessiné que dans l'app :
+  sur le site ouvert au téléphone, donner aussi les classes de la carte.
 - **Le thème Verre sur iPhone** est un verre dépoli posé sur une photo floue (`fond-soir.webp`, bloc
   `.app-iphone[data-theme="verre"]` de `index.css`) : tout texte y garde un contraste de 4,5.
 - **Le rapport du mois sur fond clair** (Marc, 30 déc. 2026 : « sur fond gris ou blanc, pas une photo ») : le

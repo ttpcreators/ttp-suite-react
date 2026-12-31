@@ -102,7 +102,7 @@ export function IgFeedStats({
   const metricLabel = ranked.byViews ? t("vues") : t("likes");
 
   return (
-    <div className={cn("@container flex flex-col gap-6", className)}>
+    <div className={cn("@container flex flex-col gap-6 iphone:gap-2.5", className)}>
       {withKpis && (
         <section className="flex flex-col gap-3">
           {telephone && !!ig?.followers && (
@@ -142,9 +142,9 @@ export function IgFeedStats({
       )}
 
       {ranked.top.length > 0 && (
-        <section className="flex flex-col gap-3">
+        <section className="flex flex-col gap-3 iphone:gap-0">
           <SectionTitle>{t("Ce qui marche")}</SectionTitle>
-          <div className="grid grid-cols-2 gap-2 @4xl:grid-cols-4">
+          <div className={telephone ? "lignes divide-y divide-border overflow-hidden rounded-[20px] border border-border bg-surface iphone:[--retrait:74px]" : "grid grid-cols-2 gap-2 @4xl:grid-cols-4"}>
             {ranked.top.map((r) => (
               <RankCard key={r.post.id} r={r} byViews={ranked.byViews} label={metricLabel} />
             ))}
@@ -154,7 +154,7 @@ export function IgFeedStats({
       )}
 
       {feed.length > 0 && (
-        <section className="flex flex-col gap-3">
+        <section className="flex flex-col gap-3 iphone:gap-0">
           <SectionTitle>{t("Derniers posts")}</SectionTitle>
           <div className="grid grid-cols-3 gap-1 overflow-hidden rounded-2xl @md:grid-cols-4 @md:gap-1.5 @4xl:grid-cols-6">
             {feed.map((p) => {
@@ -186,7 +186,7 @@ export function IgFeedStats({
       )}
 
       {ins && (ins.age?.length || ins.gender?.length || ins.country?.length) ? (
-        <section className="flex flex-col gap-3">
+        <section className="flex flex-col gap-3 iphone:gap-0">
           <SectionTitle>{t("Audience")}</SectionTitle>
           <div className="grid grid-cols-1 gap-2 @2xl:grid-cols-3">
             {!!ins.age?.length && <Bars title={t("Âge")} rows={ins.age.slice(0, 5).map((a) => ({ label: t("{age} ans", { age: a.label }), pct: a.pct }))} />}
@@ -207,7 +207,23 @@ function RankCard({ r, byViews, label, weak }: { r: RankedPost; byViews: boolean
   const t = useT();
   const locale = useLocale();
   const m = mainMetric(r.post, byViews);
+  const telephone = useIsPhone();
   const ratio = ratioLabel(r.ratio);
+  // Téléphone : une ligne par post, et la comparaison en mots (jamais « ×3,4 » : on ne sait pas à quoi ça se compare).
+  if (telephone)
+    return (
+      <a href={r.post.url} target="_blank" rel="noreferrer" className="flex items-center gap-3 px-4 py-3">
+        <span className="h-14 w-11 shrink-0 overflow-hidden rounded-[10px]"><Thumb post={r.post} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[15px] leading-snug text-foreground">{r.post.caption || t("Post du {date}", { date: fmtDay(r.post.at, locale) })}</span>
+          <span className="block truncate text-[13px] text-muted-foreground">{weak ? t("Le moins vu") : ratio ? tHabitude(t, r.ratio!) : t("Comme d'habitude")}</span>
+        </span>
+        <span className="shrink-0 text-right">
+          <span className="block text-[15px] font-medium tabular-nums text-foreground">{fmtCompact(m.value)}</span>
+          <span className="block text-[13px] text-muted-foreground">{label}</span>
+        </span>
+      </a>
+    );
   return (
     <a
       href={r.post.url}
@@ -231,12 +247,18 @@ function RankCard({ r, byViews, label, weak }: { r: RankedPost; byViews: boolean
   );
 }
 
+/** « 3 fois plus que d'habitude » : la même phrase que l'accueil de l'agence. */
+function tHabitude(t: (fr: string, vars?: Record<string, string | number>) => string, ratio: number): string {
+  return ratio < 2 ? t("Mieux que d'habitude") : t("{n} fois plus que d'habitude", { n: Math.floor(ratio) });
+}
+
 function genderRows(g: IgSplit, t: (fr: string) => string): { label: string; pct: number }[] {
   const name: Record<string, string> = { F: t("Femmes"), M: t("Hommes"), U: t("Non précisé") };
   return g.filter((x) => x.pct > 0).map((x) => ({ label: name[x.label] ?? x.label, pct: x.pct }));
 }
 
 function SectionTitle({ children }: { children: ReactNode }) {
+  if (useIsPhone()) return <h2 className="px-1 text-[17px] font-medium text-foreground">{children}</h2>;
   return <h3 className="px-1 text-[15px] font-semibold text-foreground">{children}</h3>;
 }
 

@@ -1423,7 +1423,7 @@ export function Aujourdhui() {
           {mesCartes && <MesTaches {...mesCartes} onOpen={ouvrirTache} onPrendre={(id) => void prendreTache(id)} onCocher={cocherTache} />}
           {natif && (
             <BlocAccueil titre="Rendez-vous" compte={rdvDuJour.length}>
-              <div className="flex flex-col gap-2.5">
+              <div className="lignes iphone:[--retrait:30px]">
                 {rdvDuJour.length === 0 && <CarteRdv titre="Rien de prévu aujourd'hui" quand="" fait onClick={() => go("planning")} />}
                 {rdvDuJour.map((r) => {
                   const m = parseTime(r.heure);

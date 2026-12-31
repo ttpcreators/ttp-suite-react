@@ -108,7 +108,7 @@ export function CarteRdv({ titre, detail, quand, trait, fait, onClick }: {
   onClick: () => void;
 }) {
   return (
-    <button type="button" data-haptic="nav" onClick={onClick} className="flex w-full items-center gap-3 rounded-[24px] bg-surface px-[18px] py-3.5 text-left transition-colors active:bg-muted">
+    <button type="button" data-haptic="nav" onClick={onClick} className="flex w-full items-center gap-3 bg-surface px-3.5 py-3 text-left transition-colors active:bg-muted">
       <span className={cn("h-9 w-1 shrink-0 rounded-full", trait ?? "bg-foreground/20")} aria-hidden />
       <span className="min-w-0 flex-1">
         <span className={cn("block truncate text-[15px] leading-snug", fait ? "text-muted-foreground" : "text-foreground")}>{titre}</span>

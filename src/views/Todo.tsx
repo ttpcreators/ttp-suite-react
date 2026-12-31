@@ -1,3 +1,4 @@
+import { estMiseEnPageIphone } from "@/lib/appNative";
 import { EmptyState } from "@/components/ui/empty-state";
 import { buildDeepLink } from "@/lib/deepLink";
 import { agendaPossible, ajouterAgenda } from "@/lib/agendaDb";
@@ -1383,8 +1384,9 @@ export function Todo() {
 
           {row.descr && <DescriptionTache key={row.id} texte={row.descr} />}
 
-          {/* Où j'en suis : le dernier point d'avancement, visible sans faire défiler. */}
-          <button
+          {/* Où j'en suis : le dernier point d'avancement, visible sans faire défiler. App iPhone : rien
+              tant qu'il n'y en a pas, le champ est plus bas. */}
+          {(last || !estMiseEnPageIphone()) && <button
             type="button"
             onClick={() => focusPoint(row.id)}
             className={cn("flex w-full flex-col gap-1 rounded-[20px] bg-panel px-3.5 text-left transition-colors hover:bg-rowhover", last ? "py-3" : "min-h-12 justify-center")}
@@ -1395,7 +1397,7 @@ export function Todo() {
               {last?.date && <span className="text-[11px] tabular-nums text-faint">{last.who === "Créateur" ? "Le créateur, " : ""}le {last.date}</span>}
             </span>
             {last && <span className="line-clamp-3 whitespace-pre-wrap text-[13px] leading-snug text-foreground [overflow-wrap:anywhere]">{last.text}</span>}
-          </button>
+          </button>}
 
           {/* Infos groupées */}
           <dl className="divide-y divide-border overflow-hidden rounded-[20px] bg-panel">
@@ -2227,7 +2229,7 @@ export function Todo() {
       {sheetRow && (
         <Overlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" label={sheetRow.text} onClose={closeSheet}>
           <div
-            className="flex max-h-[88vh] max-h-[88dvh] w-full max-w-md flex-col rounded-[20px] bg-surface p-5 shadow-sm"
+            className="feuille-groupee flex max-h-[88vh] max-h-[88dvh] w-full max-w-md flex-col rounded-[20px] bg-surface p-5 shadow-sm"
             onClick={(e) => e.stopPropagation()}
           >
             {renderInspector(sheetRow, true)}

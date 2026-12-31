@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronRight } from "@/components/icons";
 import { IconTile } from "@/components/ui/icon-tile";
 import { NewDot } from "@/components/ui/new-dot";
+import { estMiseEnPageIphone } from "@/lib/appNative";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import { TONE_TEXT } from "@/lib/statusTone";
@@ -136,6 +137,22 @@ export function BriefBlocks({ resume, dateText }: { resume: BriefResume; dateTex
   }, [resume, ouvert]);
   return (
     <div>
+    {estMiseEnPageIphone() ? (
+      // App iPhone : le nom à gauche, les consignes à droite, comme une fiche d'iOS. Pas de boîtes, presque rien de coupé.
+      <div ref={grille} className="divide-y divide-[color:var(--filet)]">
+        {blocks.filter((b) => b.items.length > 0).map((b) => (
+          <div key={b.key} className="flex gap-3 py-3 first:pt-0">
+            <p className="w-[60px] shrink-0 text-[13px] leading-[1.45] text-muted-foreground">{b.key === "date" ? t("À rendre") : b.title}</p>
+            <ul className="flex min-w-0 flex-1 flex-col gap-1.5">
+              {b.items.slice(0, ouvert ? undefined : 3).map((x, i) => (
+                <li key={i} className={cn("text-[15px] leading-snug text-foreground [overflow-wrap:anywhere]", !ouvert && "line-clamp-3")}>{x}</li>
+              ))}
+              {!ouvert && b.items.length > 3 && <li className="text-[13px] text-muted-foreground">+{b.items.length - 3}</li>}
+            </ul>
+          </div>
+        ))}
+      </div>
+    ) : (
     <div ref={grille} className="grid grid-cols-2 gap-2">
       {blocks.map((b) => (
         <section key={b.key} className="min-w-0 rounded-[20px] bg-field p-3">
@@ -153,6 +170,7 @@ export function BriefBlocks({ resume, dateText }: { resume: BriefResume; dateTex
         </section>
       ))}
     </div>
+    )}
     {(trop || coupe) && (
       <button
         type="button"
