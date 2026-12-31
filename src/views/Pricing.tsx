@@ -451,7 +451,7 @@ export function Pricing() {
       {vue === "grille" ? <PricingGrille /> : <>
       {/* Téléphone : le prix reste visible en haut pendant la saisie. */}
       {/* Téléphone : collée SOUS la barre de titre iOS (collante elle aussi : 44 px + encoche). */}
-      <div className="sticky top-0 z-20 -mx-4 mb-4 border-b border-border bg-background/95 px-4 py-3 backdrop-blur max-md:top-[calc(env(safe-area-inset-top)+2.75rem)] lg:hidden">{priceCard}</div>
+      <div className="sous-barre sticky top-0 z-20 -mx-4 mb-4 border-b border-border bg-background/95 px-4 py-3 backdrop-blur max-md:top-[calc(env(safe-area-inset-top)+2.75rem)] lg:hidden">{priceCard}</div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* ============ ENTRÉES ============ */}

@@ -610,7 +610,7 @@ export function EventCalendar({
                 const count = events.filter((e) => evKind(e) === k.id).length;
                 return (
                   <button key={k.id} type="button" aria-pressed={on} onClick={() => setKinds((st) => ({ ...st, [k.id]: !st[k.id] }))} className="flex w-full items-center gap-2.5 rounded-[12px] px-1.5 py-1.5 text-left text-[13px] transition-colors hover:bg-rowhover">
-                    <span className={cn("grid h-4 w-4 shrink-0 place-items-center rounded-[4px] border", on ? "border-primary bg-primary text-primary-foreground" : "border-input")}>
+                    <span className={cn("grid h-4 w-4 shrink-0 place-items-center rounded-[4px] border", on ? "coche border-primary bg-primary text-primary-foreground" : "border-input")}>
                       {on && <span className="text-[10px] leading-none">✓</span>}
                     </span>
                     <span aria-hidden className={cn("h-3 w-[3px] shrink-0 rounded-full", k.dot)} />

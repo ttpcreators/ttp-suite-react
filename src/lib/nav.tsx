@@ -290,6 +290,13 @@ export function orderByIds<T extends { id: string }>(items: T[], order: readonly
     .map((x) => x.it);
 }
 
+/** L'ordre complet après un rangement fait là où tout n'est pas affiché : ce qui est caché garde sa place. */
+export function mergeOrder(all: readonly string[], shown: readonly string[]): string[] {
+  const vus = new Set(shown);
+  const suite = [...shown];
+  return all.map((id) => (vus.has(id) ? suite.shift()! : id));
+}
+
 export function findItem(id: ViewId): NavItem | undefined {
   return ALL_ITEMS.find((i) => i.id === id);
 }

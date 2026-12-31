@@ -148,7 +148,7 @@ export function WeeklyRoutines({ addSignal = 0 }: { addSignal?: number }) {
           <button type="button" onClick={() => setOpenState(open ? "replie" : "ouvert")} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left" aria-expanded={open}>
             {/* Petit rond : vide tant qu'il reste des routines, coché quand tout est fait */}
             {allDone ? (
-              <span aria-hidden className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
+              <span aria-hidden className="coche grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
                 <Check className="h-3 w-3" strokeWidth={3} />
               </span>
             ) : (
@@ -255,7 +255,7 @@ export function WeeklyRoutines({ addSignal = 0 }: { addSignal?: number }) {
                               aria-label={done ? "Annuler le « Fait » de cette semaine" : "Marquer fait cette semaine"}
                               className={cn(
                                 "mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-[6px] transition-[transform,background-color,border-color] active:scale-90 disabled:opacity-50",
-                                done ? "bg-primary text-primary-foreground" : "border-2 border-faint hover:border-foreground/60",
+                                done ? "coche bg-primary text-primary-foreground" : "border-2 border-faint hover:border-foreground/60",
                               )}
                             >
                               {done && <Check className="h-3.5 w-3.5" strokeWidth={3} />}

@@ -3276,7 +3276,7 @@ export function CreatorSpace({
   const giftingBlock = (
             <div className="space-y-4 iphone:flex iphone:flex-col iphone:gap-3 iphone:space-y-0">
               {/* Rappel mentions : le point clé pour le créateur, en haut ; dans l'app iPhone, en note sous la liste. */}
-              <div className="flex items-center gap-2.5 rounded-[20px] border border-border bg-surface px-4 py-3 text-[15px] text-foreground shadow-card iphone:order-last iphone:rounded-none! iphone:bg-transparent! iphone:px-4 iphone:py-0 iphone:text-[13px] iphone:text-muted-foreground">
+              <div className="flex items-center gap-2.5 rounded-[20px] border border-border bg-surface px-4 py-3 text-[15px] text-foreground shadow-card iphone:order-last iphone:rounded-none! iphone:bg-transparent! iphone:[--trait-carte:0px] iphone:px-4 iphone:py-0 iphone:text-[13px] iphone:text-muted-foreground">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-muted-foreground iphone:hidden" />
                 <span className="min-w-0 flex-1">{rich(t("Tu le montres ? Écris {a}."), { a: <b>{t("« Produit offert »")}</b> })}</span>
                 <HelpTip title={t("Pourquoi le dire")} align="end">
@@ -3389,7 +3389,7 @@ export function CreatorSpace({
     {/* Ordinateur : chaque bouton s'enfonce un instant. Sur téléphone, `index.css` s'en charge pour les deux espaces, et rien
         ne bouge sous le doigt pendant qu'on fait défiler. */}
     {!iosPhone && <style>{`@media (prefers-reduced-motion: no-preference){.cs-press button{transition:transform .2s ease-out,background-color .2s ease-out,color .2s ease-out,opacity .2s ease-out}.cs-press button:not(:disabled):active{transform:scale(.97)}}`}</style>}
-    <div data-apercu={preview ? true : undefined} className={iosPhone ? "cs-press app-frame flex h-[100dvh] flex-col bg-background" : "cs-press app-frame flex h-[100dvh] flex-col bg-background p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] md:p-0"}>
+    <div data-apercu={preview ? true : undefined} className={iosPhone ? "cs-press app-frame relative flex h-[100dvh] flex-col bg-background" : "cs-press app-frame flex h-[100dvh] flex-col bg-background p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] md:p-0"}>
       {/* Aperçu par l'agence : barre sobre en haut (ordinateur), pastille flottante au-dessus
           de la barre d'onglets (téléphone) ; choix de la créatrice avec photos, retour à l'agence. */}
       {preview && !iosPhone && (
@@ -3415,10 +3415,10 @@ export function CreatorSpace({
           </button>
         </div>
       )}
-      {/* Téléphone : la barre d'aperçu est EN HAUT, dans le flux (avant : pastille flottante en bas,
-          qui recouvrait le champ « Écris à ton agence… » d'un échange ouvert). */}
+      {/* Téléphone : la barre d'aperçu est EN HAUT, posée sur la page. L'en-tête lui garde sa place et la range avec lui
+          quand on descend (`data-barre-apercu`, IosNavBar). */}
       {preview && iosPhone && (
-        <div className="z-[60] flex shrink-0 items-center gap-2 border-b border-border bg-surface px-3 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] iphone:gap-1 iphone:border-transparent iphone:bg-transparent iphone:pb-4 iphone:pl-1.5 iphone:pr-4 iphone:pt-[env(safe-area-inset-top)]">
+        <div data-barre-apercu className="absolute inset-x-0 top-0 z-[60] flex items-center gap-2 px-3 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] iphone:gap-1 iphone:pb-4 iphone:pl-1.5 iphone:pr-4 iphone:pt-[env(safe-area-inset-top)]">
           <button
             type="button"
             onClick={preview.onExit}
@@ -5346,8 +5346,8 @@ export function CreatorSpace({
                   </div>
                 </MenuSection>
               ))}
-              {/* Favoris (menu de l'ordinateur) : les étoiles n'apparaissent qu'en modification */}
-              <div className="-mt-4 flex flex-col px-1 iphone:mt-0">
+              {/* Favoris (menu de l'ordinateur, donc pas dans l'app) : les étoiles n'apparaissent qu'en modification */}
+              <div className="-mt-4 flex flex-col px-1 iphone:hidden">
                 <button type="button" onClick={() => setFavEdit((v) => !v)} className="flex min-h-11 items-center self-start text-[15px] font-medium text-primary">
                   {favEdit ? t("Terminé") : t("Modifier les favoris")}
                 </button>
@@ -5948,6 +5948,7 @@ export function CreatorSpace({
             icon: Plus,
             badge: Object.entries(activity.counts).reduce((s, [k, n]) => (isMainTab(k as CsTab) ? s : s + n), 0) || null,
             actions: [
+              ...(tab === "profil" ? [] : [{ id: "menu", label: t("Menu"), icon: TtpMore, onClick: () => allerA("profil") }]),
               ...(preview ? [] : [{ id: "nouvelles", label: t("Donner des nouvelles"), icon: MessageCircle, onClick: () => setNouvelle(openMission ? { sujet: openMission.brand } : {}) }]),
               ...(actionPage && tab !== "todo" && tab !== "ideas" ? [{ id: "page", label: actionPage.label, icon: Plus, onClick: actionPage.onClick }] : []),
               { id: "tache", label: t("Nouvelle tâche"), icon: TtpTodo, onClick: () => { setTab("todo"); setTdOpen(true); } },
@@ -5955,7 +5956,6 @@ export function CreatorSpace({
               ...(preview ? [] : [{ id: "signer", label: t("Signer un document"), icon: FileSignature, onClick: choisirASigner }]),
               { id: "gains", label: t("Mes gains"), icon: TtpGains, onClick: () => allerA("gains") },
               { id: "mediakit", label: t("Mon media kit"), icon: TtpMediakit, onClick: () => allerA("mediakit") },
-              { id: "menu", label: t("Tout le menu"), icon: TtpMore, onClick: () => allerA("profil") },
             ],
           }}
           onSelect={(id) => { oublierPages(); setTab(id as Tab); }}
@@ -6189,7 +6189,7 @@ export function CreatorSpace({
                   <div className="flex flex-col gap-1.5">
                     {subs.map((s) => (
                       <div key={s.id} className="group flex items-center gap-2 rounded-lg border border-border bg-panel/40 px-2.5 py-1.5">
-                        <button type="button" disabled={!canSubs} onClick={() => toggleSubtask(taskView, s.id)} className={cn("grid h-4 w-4 shrink-0 place-items-center rounded border transition-colors", s.done ? "border-primary bg-primary text-primary-foreground" : "border-faint")}>
+                        <button type="button" disabled={!canSubs} onClick={() => toggleSubtask(taskView, s.id)} className={cn("grid h-4 w-4 shrink-0 place-items-center rounded border transition-colors", s.done ? "coche border-primary bg-primary text-primary-foreground" : "border-faint")}>
                           {s.done && <Check className="h-3 w-3" />}
                         </button>
                         <span className={cn("min-w-0 flex-1 break-words text-[13px]", s.done ? "text-faint line-through iphone:no-underline" : "text-foreground")}>{s.text}</span>

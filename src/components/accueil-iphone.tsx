@@ -81,7 +81,7 @@ export function LigneACocher({ titre, detail, late, cocher, onCocher, onOpen }: 
         onClick={finir}
         className="grid w-[52px] shrink-0 place-items-center"
       >
-        <span className={cn("grid h-[23px] w-[23px] place-items-center rounded-full border-[1.5px] transition-colors", faite ? "border-primary bg-primary text-primary-foreground" : "border-foreground/25")}>
+        <span className={cn("grid h-[23px] w-[23px] place-items-center rounded-full border-[1.5px] transition-colors", faite ? "coche border-primary bg-primary text-primary-foreground" : "border-foreground/25")}>
           {faite && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />}
         </span>
       </button>
@@ -123,7 +123,7 @@ export function CarteRdv({ titre, detail, quand, trait, fait, onClick }: {
 /** Le nombre d'un titre, dans un rond bleu (« Collabs 9 »). Rien à zéro. */
 function Rond({ n }: { n: number }) {
   if (!n) return null;
-  return <span className="grid h-[22px] min-w-[22px] shrink-0 place-items-center rounded-full bg-primary px-1.5 text-[12px] font-medium leading-none tabular-nums text-primary-foreground">{n > 99 ? "99+" : n}</span>;
+  return <span className="coche grid h-[22px] min-w-[22px] shrink-0 place-items-center rounded-full bg-primary px-1.5 text-[12px] font-medium leading-none tabular-nums text-primary-foreground">{n > 99 ? "99+" : n}</span>;
 }
 
 /**
@@ -162,7 +162,7 @@ export function CarteCollabs({ etapes, onOpen }: { etapes: { label: string; n: n
             const bleu = i === pic;
             return (
               <span key={e.label} className="flex min-w-0 flex-1 flex-col items-center">
-                <span className={cn("mb-1.5 grid h-[22px] min-w-[26px] place-items-center rounded-full px-1.5 text-[12px] tabular-nums", bleu ? "bg-primary text-primary-foreground" : e.n ? "bg-field text-foreground" : "text-muted-foreground")}>{e.n}</span>
+                <span className={cn("mb-1.5 grid h-[22px] min-w-[26px] place-items-center rounded-full px-1.5 text-[12px] tabular-nums", bleu ? "coche bg-primary text-primary-foreground" : e.n ? "bg-field text-foreground" : "text-muted-foreground")}>{e.n}</span>
                 {/* Un trait net en haut, le corps plus pâle dessous. */}
                 <span className={cn("mb-[3px] block h-[2px] w-[calc(100%-10px)] rounded-full", bleu ? "bg-primary" : "bg-foreground/20")} />
                 <span className={cn("block w-full rounded-[10px]", bleu ? "bg-primary/30" : "bg-field")} style={{ height: 8 + Math.round((e.n / max) * 54) }} />

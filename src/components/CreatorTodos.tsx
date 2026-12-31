@@ -513,7 +513,7 @@ export function CreatorTodos(p: Props) {
                           aria-label={s.done ? t("Décocher") : t("Cocher")}
                           className={cn(
                             "grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] transition-colors",
-                            s.done ? "bg-primary text-primary-foreground" : "border-2 border-faint hover:border-foreground/60",
+                            s.done ? "coche bg-primary text-primary-foreground" : "border-2 border-faint hover:border-foreground/60",
                           )}
                         >
                           {s.done && <Check className="h-3 w-3" strokeWidth={3} />}
@@ -521,7 +521,7 @@ export function CreatorTodos(p: Props) {
                       ) : (
                         <span
                           aria-hidden
-                          className={cn("grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px]", s.done ? "bg-primary text-primary-foreground" : "border-2 border-faint")}
+                          className={cn("grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px]", s.done ? "coche bg-primary text-primary-foreground" : "border-2 border-faint")}
                         >
                           {s.done && <Check className="h-3 w-3" strokeWidth={3} />}
                         </span>

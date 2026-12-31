@@ -49,7 +49,7 @@ import { retourDuLien } from "@/lib/passwordRecovery";
 import { couperMesConnexionsClaude } from "@/lib/mesConnexionsClaudeDb";
 import { DoubleAuthCodeScreen } from "@/components/double-auth";
 import { codeAttendu } from "@/lib/doubleAuth";
-import { FAVORIS_BASE, FAVORIS_ID, MAX_PINS, NAV, findItem, findPinnable, viewTitle, withFavorites, type NavFamily, type NavItem, type ViewId } from "@/lib/nav";
+import { FAVORIS_BASE, FAVORIS_ID, MAX_PINS, NAV, findItem, findPinnable, mergeOrder, orderByIds, viewTitle, withFavorites, type NavFamily, type NavItem, type ViewId } from "@/lib/nav";
 import { NavSubContext, NavSubSetContext } from "@/lib/navSub";
 import { choisirASigner } from "@/lib/docASigner";
 import { setTeamSession } from "@/lib/team";
@@ -67,7 +67,8 @@ import { NavActionSlotContext } from "@/lib/navAction";
 import { useActionPage } from "@/lib/actionPage";
 import { poserRaccourcis } from "@/lib/raccourcis";
 import { IosBackButton, IosBarIcon, IosNavBar, IosTabBar, type IosTab } from "@/components/mobile/ios-shell";
-import { MoreScreen } from "@/components/mobile/more-screen";
+import { FavorisFeuille } from "@/components/mobile/favoris-feuille";
+import { MoreScreen, type MoreItem } from "@/components/mobile/more-screen";
 import { PullToRefresh } from "@/components/mobile/pull-to-refresh";
 import { OfflineBanner } from "@/components/mobile/offline-banner";
 import { langueAppareil, translate } from "@/lib/i18n";
@@ -1194,6 +1195,20 @@ export default function App() {
   // « Menu » (bouton en haut à gauche), qui porte un point quand une autre page a du nouveau.
   const phoneTabs = PHONE_TABS.filter((t) => inNav(t.id));
   const tabIds = phoneTabs.map((t) => t.id);
+  // Page Menu du téléphone : les favoris dans l'ordre choisi (le même que sur l'ordinateur) et les familles, sans les
+  // pages de la barre du bas, déjà sous le doigt.
+  const [favorisOuverts, setFavorisOuverts] = useState(false);
+  const horsBarre = (i: { id: string }) => !tabIds.includes(i.id as ViewId);
+  const favorisTous = orderByIds(navFiltered.find((f) => f.id === FAVORIS_ID)?.items ?? [], favOrder);
+  const favorisTel = favorisTous.filter(horsBarre);
+  const corbeille = { id: "corbeille", label: "Corbeille", icon: Trash2 };
+  const famillesTel = navFiltered.filter((f) => f.id !== FAVORIS_ID).map((f) => ({ id: f.id, label: f.label, items: f.items.filter(horsBarre) as MoreItem[] })).filter((f) => f.items.length > 0);
+  const menuTel = famillesTel.some((f) => f.id === "reglages")
+    ? famillesTel.map((f) => (f.id === "reglages" ? { ...f, items: [...f.items, corbeille] } : f))
+    : [...famillesTel, { id: "reglages", label: "Réglages", items: [corbeille] }];
+  /** Pages qu'on peut encore mettre en favoris, sous-pages comprises (Relances, DM Instagram…). */
+  const favorisPossibles = NAV.flatMap((f) => f.items.flatMap((i) => [i, ...(i.children ?? []).filter((c) => c.pinnable).flatMap((c) => findPinnable(c.id as ViewId) ?? [])]))
+    .filter((i) => inNav(i.id) && horsBarre(i) && !favorisTous.some((x) => x.id === i.id));
   const iosTabs: IosTab[] = phoneTabs.map((t) => ({ id: t.id, label: t.label, icon: t.icon, badge: tabBadge(t.id) }));
   const menuDot = Object.entries(navBadges).some(([id, c]) => c > 0 && !tabIds.includes(pageMerge(id)?.view ?? (id as ViewId)) && inNav(id as ViewId));
   const iosActive = phoneScreen ? "" : tabIds.includes(active) ? active : "";
@@ -1661,11 +1676,9 @@ export default function App() {
                               sub: isFounder ? "Direction · TTP" : "Équipe · TTP",
                               onClick: () => glisser("avant", () => select("parametres")),
                             }}
-                            favorites={navFiltered.find((f) => f.id === FAVORIS_ID)?.items ?? []}
-                            sections={[
-                              ...navFiltered.filter((f) => f.id !== FAVORIS_ID).map((f) => ({ id: f.id, label: f.label, items: f.items })),
-                              { id: "autres", label: "Autres", items: [{ id: "corbeille", label: "Corbeille", icon: Trash2 }] },
-                            ]}
+                            favorites={favorisTel}
+                            onEditFavorites={() => setFavorisOuverts(true)}
+                            sections={menuTel}
                             onSelect={(id, subId) => glisser(tabIds.includes(id as ViewId) ? null : "avant", () => phoneSelect(id as ViewId, subId))}
                             dark={dark}
                             onToggleTheme={toggleTheme}
@@ -1768,6 +1781,17 @@ export default function App() {
         </div>
 
         {iosPhone && <PullToRefresh scrollRef={scrollRef} />}
+        {iosPhone && favorisOuverts && (
+          <FavorisFeuille
+            favoris={favorisTel}
+            fixes={FAVORIS_BASE}
+            autres={favorisPossibles}
+            reste={MAX_PINS - pinned.length}
+            onOrdre={(ids) => void saveFavOrder(mergeOrder(favorisTous.map((f) => f.id), ids))}
+            onBascule={(id) => void togglePin(id as ViewId)}
+            onClose={() => setFavorisOuverts(false)}
+          />
+        )}
         <OfflineBanner copyAt={copyAt} forced={!session && !!offlineUid} />
         {/* Mode iPhone : barre d'onglets en bas */}
         {iosPhone && (
@@ -1778,6 +1802,7 @@ export default function App() {
               label: "Créer",
               icon: Plus,
               actions: [
+                ...(phoneScreen === "more" ? [] : [{ id: "menu", label: "Menu", icon: TtpMore, onClick: () => glisser("avant", () => setPhoneScreen("more")) }]),
                 ...(actionPage && !phoneScreen ? [{ id: "page", label: actionPage.label, icon: Plus, onClick: actionPage.onClick }] : []),
                 // Sur sa propre page, l'action de la page remplace le raccourci (pas deux fois « Tâche »).
                 ...PHONE_CREER.filter((c) => inNav(c.view) && !(actionPage && !phoneScreen && c.view === active)).map((c) => ({ id: c.id as string, label: c.label, icon: c.icon, onClick: () => { requestIntent(c.id); phoneSelect(c.view); } })),

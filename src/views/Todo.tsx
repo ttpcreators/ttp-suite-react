@@ -1512,7 +1512,7 @@ export function Todo() {
                       aria-label={s.done ? "Décocher" : "Cocher"}
                       className={cn(
                         "grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] transition-colors",
-                        s.done ? "bg-primary text-primary-foreground" : "border-2 border-faint hover:border-foreground/60",
+                        s.done ? "coche bg-primary text-primary-foreground" : "border-2 border-faint hover:border-foreground/60",
                       )}
                     >
                       {s.done && <Check className="h-3 w-3" strokeWidth={3} />}

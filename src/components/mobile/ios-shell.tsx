@@ -1,3 +1,4 @@
+import { enTeteApres, type EnTete } from "@/lib/enTete";
 import { glisser } from "@/lib/glisser";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ChevronLeft, ChevronRight, type LucideIcon } from "@/components/icons";
@@ -25,6 +26,7 @@ export type IosRond = {
   icon: LucideIcon;
   badge?: number | null;
   actif?: boolean;
+  /** La première est la plus proche du pouce. « menu » est mis à part, sous un trait. */
   actions?: { id: string; label: string; icon: LucideIcon; onClick: () => void }[];
   onTouche?: () => void;
 };
@@ -119,7 +121,8 @@ export function IosTabBar({ items, active, onSelect, onReselect, rond }: {
       {menu && rond?.actions && (
         <IosActionSheet
           title={rond.label}
-          actions={rond.actions.map((a) => ({ key: a.id, label: a.label, icon: a.icon, onClick: () => { setMenu(false); a.onClick(); } }))}
+          // Le Menu en bas, près du pouce, comme dans le menu d'iOS (dont la première ligne est la plus basse).
+          actions={[...rond.actions.filter((a) => a.id !== "menu"), ...rond.actions.filter((a) => a.id === "menu")].map((a) => ({ key: a.id, label: a.label, icon: a.icon, onClick: () => { setMenu(false); a.onClick(); } }))}
           onCancel={() => setMenu(false)}
         />
       )}
@@ -144,7 +147,8 @@ function useScrolledPast(scrollRef: RefObject<HTMLElement | null>, threshold = 4
 /**
  * Barre de titre du haut, collée en haut de la zone qui défile. En haut de page,
  * elle est transparente (le grand titre de la page est visible dessous) ; dès que
- * le grand titre a défilé, elle devient floutée et affiche le titre au centre.
+ * le grand titre a défilé, elle prend un fond et affiche le titre au centre. Elle s'efface
+ * quand on descend et revient dès qu'on remonte (`src/lib/enTete.ts`).
  */
 export function IosNavBar({ scrollRef, title, left, right, className, actionSlotRef, titreEnLigne }: {
   scrollRef: RefObject<HTMLElement | null>; title: string; left?: ReactNode; right?: ReactNode; className?: string;
@@ -155,20 +159,41 @@ export function IosNavBar({ scrollRef, title, left, right, className, actionSlot
 }) {
   const collapsed = useScrolledPast(scrollRef, 52);
   const barre = useRef<HTMLDivElement | null>(null);
-  // Le verre de la barre suit le doigt, sans repasser par React. Les dix premiers points ne changent rien : un
-  // petit glissement laisse le titre net.
+  // Le fond de la barre suit le doigt, sans repasser par React. Les dix premiers points ne changent rien : un
+  // petit glissement laisse le titre net. Descendre dans la page range la barre, remonter la ramène (Marc,
+  // 31/12/2026) ; une autre page (`title`) ou une fiche (`data-fiche`) s'ouvre toujours avec elle.
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el || !barre.current) return;
-    let avant = "";
-    const suivre = () => {
-      const v = Math.max(0, Math.min(1, (el.scrollTop - 10) / 26)).toFixed(2);
-      if (v !== avant) barre.current?.style.setProperty("--voile", (avant = v));
+    const b = barre.current;
+    if (!el || !b) return;
+    const apercu = b.closest("[data-apercu]")?.querySelector("[data-barre-apercu]");
+    let voile = "";
+    let place: EnTete = { y: el.scrollTop, course: 0, rangee: false };
+    const poser = (rangee: boolean) => {
+      for (const e of [b, apercu]) e?.toggleAttribute("data-rangee", rangee);
     };
+    const suivre = () => {
+      const y = el.scrollTop;
+      const v = Math.max(0, Math.min(1, (y - 10) / 26)).toFixed(2);
+      if (v !== voile) b.style.setProperty("--voile", (voile = v));
+      const suite = enTeteApres(place, y, () => el.scrollHeight - el.clientHeight);
+      if (suite.rangee !== place.rangee) poser(suite.rangee);
+      place = suite;
+    };
+    const montrer = () => {
+      place = { y: el.scrollTop, course: 0, rangee: false };
+      poser(false);
+    };
+    montrer();
     suivre();
+    const fiche = new MutationObserver(montrer);
+    fiche.observe(b, { attributes: true, attributeFilter: ["data-fiche"] });
     el.addEventListener("scroll", suivre, { passive: true });
-    return () => el.removeEventListener("scroll", suivre);
-  }, [scrollRef]);
+    return () => {
+      el.removeEventListener("scroll", suivre);
+      fiche.disconnect();
+    };
+  }, [scrollRef, title]);
   return (
     <div
       ref={barre}

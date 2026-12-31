@@ -430,7 +430,6 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Idée": "Idea",
   "Nouvelle idée": "New idea",
   "Créer et menu": "Create and menu",
-  "Tout le menu": "Full menu",
   "Mes gains": "My earnings",
   "Idée de contenu": "Content idea",
   "Aucune idée. Ajoute la première": "No ideas yet. Add the first one",

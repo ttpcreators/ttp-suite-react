@@ -223,7 +223,7 @@ pour toute l'équipe dans Paramètres → Apparence → « Couleurs des classeur
 |---|---|
 | `icons/` | `index.ts` : seule source d'icônes, app et site (réexporte `lucide-react` et remplace tout ce qui a un corps par la version pleine) ; `ttp-icons.tsx` : les icônes pleines (dessins Phosphor, MIT) ; `icons.test.ts` : liste des signes qui restent au trait. |
 | `contracts/` | `contracts-home.tsx` (page d'arrivée Contrats), `contract-ui.tsx` (réglages, document), `contract-circuit.tsx` (signer, envoyer, relancer, ajouter le signé : partagé par la liste et les générateurs). |
-| `mobile/` | Affichage iPhone : `ios-shell` (barre d'onglets, barre de titre, groupes), `ios-sheet` (feuilles, cachées avec leur page quand elle passe en arrière-plan), `more-screen` (écran « Plus »), `swipe-row`, `pull-to-refresh`, `offline-banner` (« Hors connexion » et mention « À jour à … » de la copie de l'appareil), `kept-page` (page d'un onglet du bas gardée ouverte et cachée : rafraîchissements, vidéos, animations et « + » de la barre de titre en pause tant qu'elle est cachée). |
+| `mobile/` | Affichage iPhone : `ios-shell` (barre d'onglets, barre de titre, groupes), `ios-sheet` (feuilles, cachées avec leur page quand elle passe en arrière-plan), `more-screen` (page Menu), `favoris-feuille` (choisir et ranger les favoris), `swipe-row`, `pull-to-refresh`, `offline-banner` (« Hors connexion » et mention « À jour à … » de la copie de l'appareil), `kept-page` (page d'un onglet du bas gardée ouverte et cachée : rafraîchissements, vidéos, animations et « + » de la barre de titre en pause tant qu'elle est cachée). |
 | `ui/` | Briques d'interface (voir ci-dessous). |
 
 ### `src/components/ui/` par famille

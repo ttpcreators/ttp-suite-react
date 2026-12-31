@@ -281,6 +281,8 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   - les pages glissent : ouvrir une page passe par `glisser("avant", …)`, revenir par `glisser("arriere", …)`
     (`src/lib/glisser.ts`). Toute fiche ouverte dans une page pose `RetourFiche` : il donne le « ‹ », le retour au doigt
     depuis le bord, et rend à la liste sa place exacte ;
+  - l'en-tête s'efface quand on descend et revient dès qu'on remonte, partout (Marc, 31 déc. 2026) : `IosNavBar` s'en charge
+    (`src/lib/enTete.ts`). Ce qui se colle juste dessous porte `sous-barre` pour le suivre ; le fond derrière l'heure reste ;
   - rien ne s'attend : chaque page de `App.tsx` a sa clé `lazyImport`, préparée d'avance par
     `src/lib/prechargePages.ts`. Côté agence, les pages des onglets du bas s'ouvrent même d'avance, cachées
     (`preparerOnglets`) : une page doit donc supporter d'être ouverte sans être vue (rien à marquer « lu » à
@@ -310,8 +312,10 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   dessinées d'un trait fin (`--bord`), titres et sous-titres en noir. Le bordeaux `#53161D` (`--bleu`) est la matière mate et grainée
   des bentos de l'accueil et du total en haut d'une page (`.tuile-mate`, texte clair, « je veux garder comme ça ») ; ailleurs il
   teinte à peine le verre transparent (`--verre`, et `--verre-plein` pour le bouton principal et le jour choisi, texte noir). Là où il
-  est plein (filtre choisi, case cochée, nombre à lire), le texte est blanc. Refusés sur les autres pages : titres et textes bordeaux,
+  est plein (filtre choisi, case cochée, nombre à lire), le texte est blanc : une coche ou un nombre porte la classe `coche`. Refusés sur les autres pages : titres et textes bordeaux,
   cartes beiges, ronds et bouton « + » bordeaux. Noir, Verre et la webapp gardent leur bleu.
+- **La page Menu et les favoris** (Marc, 31 déc. 2026) : « Menu » est la ligne la plus basse du « + », dans les deux espaces. La page ne
+  répète pas les onglets du bas ; ses favoris sont ceux de l'ordinateur, dans le même ordre (« Modifier » : `favoris-feuille.tsx`).
 - **Ce qui avance est en vert vif dans l'app iPhone** (Marc, 31 déc. 2026) : objectif du mois, étapes d'une collab, mails partis, part
   faite d'un anneau. Toujours `--progres` (et `--progres-vide`, `--progres-avant`), jamais `bg-primary`.
 - **Le dessin d'une tuile est en relief dans sa matière** (`DessinRelief`, images de `src/assets/relief`) : jamais un filtre SVG calculé en direct.

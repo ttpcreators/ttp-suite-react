@@ -766,7 +766,7 @@ function LabelPicker({ labels, mine, onChange, onAdd, onRemove }: {
           return (
             <div key={l} className="group/l flex items-center rounded-lg hover:bg-rowhover">
               <button type="button" onClick={() => onChange(on ? mine.filter((x) => x !== l) : [...mine, l])} className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-[13px] text-foreground max-md:min-h-12 max-md:gap-3 max-md:text-[16px]">
-                <span className={cn("grid h-4 w-4 shrink-0 place-items-center rounded border max-md:h-5 max-md:w-5 max-md:rounded-md", on ? "border-primary bg-primary text-primary-foreground" : "border-border")}>{on && <Check className="h-3 w-3" />}</span>
+                <span className={cn("grid h-4 w-4 shrink-0 place-items-center rounded border max-md:h-5 max-md:w-5 max-md:rounded-md", on ? "coche border-primary bg-primary text-primary-foreground" : "border-border")}>{on && <Check className="h-3 w-3" />}</span>
                 <span className="truncate">{l}</span>
               </button>
               {ask === l ? (

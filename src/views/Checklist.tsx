@@ -100,7 +100,7 @@ const DEFAULT_CHECKLISTS: Checklist[] = [
 ];
 
 /** Barre d'avancement : grise pendant le travail, verte seulement une fois finie (vert = validé). */
-const barTone = (pct: number) => (pct >= 100 ? "bg-pill-ok" : "bg-primary");
+const barTone = (pct: number) => (pct >= 100 ? "bg-pill-ok" : "bg-[var(--progres)]");
 
 type ChecklistView = "cards" | "list" | "table";
 
@@ -506,7 +506,7 @@ export function Checklist() {
                   return (
                     <li key={st.id}>
                       <button type="button" disabled={auto} aria-pressed={fait} onClick={() => toggleStep(st.id)} className="flex min-h-[44px] w-full items-center gap-3 text-left">
-                        <span aria-hidden className={cn("grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border-[1.5px] transition-colors", fait ? "border-primary bg-primary text-primary-foreground" : "border-faint text-transparent")}><Check className="h-3.5 w-3.5" strokeWidth={3} /></span>
+                        <span aria-hidden className={cn("grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border-[1.5px] transition-colors", fait ? "coche border-primary bg-primary text-primary-foreground" : "border-faint text-transparent")}><Check className="h-3.5 w-3.5" strokeWidth={3} /></span>
                         <span className={cn("min-w-0 flex-1 text-[15px]", fait ? "text-muted-foreground" : "text-foreground")}>{st.label}</span>
                         {st.who === "Créateur" && <span className="shrink-0 text-[13px] text-muted-foreground">Créateur</span>}
                       </button>
@@ -624,7 +624,7 @@ export function Checklist() {
                           className={cn(
                             "flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-md border-[1.5px] transition-all duration-200",
                             checked
-                              ? "scale-100 border-primary bg-primary text-primary-foreground"
+                              ? "coche scale-100 border-primary bg-primary text-primary-foreground"
                               : "border-faint text-transparent group-hover:border-primary"
                           )}
                         >

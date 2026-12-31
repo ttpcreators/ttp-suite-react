@@ -45,7 +45,7 @@ export function CreatorMultiPicker({
   const box = (on: boolean) =>
     cn(
       "grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] transition-colors",
-      on ? "bg-primary text-primary-foreground" : "border-2 border-faint",
+      on ? "coche bg-primary text-primary-foreground" : "border-2 border-faint",
     );
   return (
     <Popover open={open} onOpenChange={setOpen}>

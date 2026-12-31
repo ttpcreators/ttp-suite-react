@@ -587,7 +587,7 @@ export function MonthlyTracking({ name }: { name: string }) {
               {/* Dérive éditoriale */}
               <div className="mt-3 flex flex-col gap-2 @md:flex-row @md:items-center">
                 <button type="button" aria-pressed={m.derive} onClick={() => editMonth(m.month, { derive: !m.derive })} className={cn(BTN_CLAIR, "justify-start", m.derive && "border-primary text-primary")}>
-                  <span className={cn("grid h-4 w-4 place-items-center rounded-[5px] border", m.derive ? "border-primary bg-primary text-primary-foreground" : "border-input")}>{m.derive && <Check className="h-3 w-3" />}</span>
+                  <span className={cn("grid h-4 w-4 place-items-center rounded-[5px] border", m.derive ? "coche border-primary bg-primary text-primary-foreground" : "border-input")}>{m.derive && <Check className="h-3 w-3" />}</span>
                   Dérive éditoriale
                 </button>
                 {m.derive && (
