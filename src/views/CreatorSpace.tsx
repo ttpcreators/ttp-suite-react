@@ -8,7 +8,7 @@ import { estAppNative, estMiseEnPageIphone } from "@/lib/appNative";
 import { lazyImport, preparerPage } from "@/lib/appUpdate";
 import { prechargerPages } from "@/lib/prechargePages";
 import { TtpMail, TtpMore, TtpStar, TtpContacts, TtpEvolution, TtpFiles, TtpGains, TtpGuide, TtpHome, TtpIdea, TtpMediakit, TtpCollabs, TtpPlanning, TtpRoad, TtpTodo, TtpLinked, TtpSettings } from "@/components/icons/ttp-icons";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, lazy, Suspense, type ComponentProps, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, lazy, Suspense, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 
 import { motion, AnimatePresence } from "motion/react";
 import NumberFlow from "@number-flow/react";
@@ -3588,7 +3588,7 @@ export function CreatorSpace({
               ) : natif && !etapes ? (
                 <div className="min-w-0">
                   <p className="surtitre">{fmtDayTitle(locale)}</p>
-                  <h1 className="page-title min-w-0 text-foreground">{t("Bonjour {name}", { name: firstName })}<span className="emoji-titre" aria-hidden>{EMOJI_BONJOUR}</span></h1>
+                  <h1 className="page-title min-w-0 text-foreground" style={{ "--lettres": t("Bonjour {name}", { name: firstName }).length + 3 } as CSSProperties}>{t("Bonjour {name}", { name: firstName })}<span className="emoji-titre" aria-hidden>{EMOJI_BONJOUR}</span></h1>
                 </div>
               ) : (
               <PhraseAccueil>

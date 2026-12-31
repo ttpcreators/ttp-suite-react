@@ -1645,6 +1645,16 @@ textarea[rows="1"]::placeholder {
   .app-iphone.ios-ui .barre-titre[data-fleche] ~ main .page-title:not(.text-\[28px\]) {
     font-size: clamp(20px, calc((100vw - 8rem - var(--barre-droite, 0px)) / (var(--lettres, 10) * 0.56)), var(--t-page));
   }
+  /* « Bonjour Maximilienne 👋 » : un prénom long se resserre au lieu de passer sous la cloche. */
+  .app-iphone.ios-ui .barre-titre[data-seul] ~ * .tete-accueil .page-title,
+  .app-iphone.ios-ui .barre-titre[data-seul] ~ .tete-accueil .page-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    /* La place du « j », sinon coupé par le bas. */
+    padding-block: 0.12em;
+    margin-block: -0.12em;
+    font-size: clamp(20px, calc((100vw - 2.5rem - var(--barre-droite, 0px)) / (var(--lettres, 10) * 0.48)), var(--t-page));
+  }
   /* La phrase du haut (accueil, collabs, fiche marque) : une taille sous le grand titre. */
   .ios-ui .page-phrase {
     font-size: 22px;
