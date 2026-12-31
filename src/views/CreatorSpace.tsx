@@ -84,6 +84,7 @@ import { insecable } from "@/lib/typo";
 import { GIFT_COLS, GIFT_STATUS, DEFAULT_MENTIONS, type Gift as GiftRow } from "@/lib/gifting";
 import { PageFrame, PageHeaderRow } from "@/components/ui/page-header";
 import { useIsPhone } from "@/lib/iosUi";
+import { TuileDocument } from "@/components/ui/tuile-document";
 import { NavActionSlotContext } from "@/lib/navAction";
 import { useActionPage } from "@/lib/actionPage";
 import { CarteNouvelles, FenetreNouvelles } from "@/components/nouvelles";
@@ -5216,8 +5217,8 @@ export function CreatorSpace({
                   {docs
                     .filter((d) => d.type === "mediakit")
                     .map((doc, i) => natif ? (
-                      <button key={doc.id} type="button" disabled={!doc.path} onClick={() => openDocFile(doc)} className="flex w-full items-center gap-4 px-4 py-3 text-left">
-                        <span className="shrink-0 pr-1"><FileCard formatFile={fileFormatOf(doc.path && !/\.[a-z0-9]{2,5}$/i.test(doc.name) ? doc.path : doc.name, doc.type)} /></span>
+                      <button key={doc.id} type="button" disabled={!doc.path} onClick={() => openDocFile(doc)} className="flex min-h-[64px] w-full items-center gap-3.5 px-4 py-2 text-left">
+                        <TuileDocument type={doc.type} />
                         <span className="min-w-0 flex-1">
                           <span className="line-clamp-2 text-[15px] leading-snug text-foreground">{doc.name}</span>
                           {doc.size && <span className="block text-[13px] text-muted-foreground">{tailleEn(lang, doc.size)}</span>}
@@ -5254,10 +5255,10 @@ export function CreatorSpace({
             docs.length === 0 ? (
               <EmptyState className={CARTE_VIDE} icon={Files} title={t("Aucun document pour l'instant")} text={t("Ton agence déposera ici tes documents (contrats, media kit…).")} />
             ) : (
-              <div className="lignes flex flex-col gap-2.5 iphone:[--retrait:96px]">
+              <div className="lignes flex flex-col gap-2.5 iphone:[--retrait:72px]">
                 {docs.map((doc) => (
-                  <div key={doc.id} data-objet={doc.id} className="flex items-center gap-4 rounded-[20px] border border-border bg-surface shadow-card px-4 py-3 transition-colors hover:bg-rowhover">
-                    <div className="shrink-0 self-center pr-1"><FileCard formatFile={fileFormatOf(doc.path && !/\.[a-z0-9]{2,5}$/i.test(doc.name) ? doc.path : doc.name, doc.type)} /></div>
+                  <div key={doc.id} data-objet={doc.id} className="flex items-center gap-4 rounded-[20px] border border-border bg-surface shadow-card px-4 py-3 transition-colors hover:bg-rowhover max-md:gap-3.5 max-md:py-2.5">
+                    {iosPhone ? <TuileDocument type={doc.type} /> : <div className="shrink-0 self-center pr-1"><FileCard formatFile={fileFormatOf(doc.path && !/\.[a-z0-9]{2,5}$/i.test(doc.name) ? doc.path : doc.name, doc.type)} /></div>}
                     <button type="button" onClick={() => openDocFile(doc)} className="min-w-0 flex-1 text-left" title={t("Ouvrir / télécharger")}>
                       <div className="truncate text-sm font-medium text-foreground hover:underline max-md:line-clamp-2 max-md:whitespace-normal max-md:text-[15px] max-md:leading-snug">{doc.name}</div>
                       <div className="truncate text-xs text-faint max-md:mt-0.5">{[doc.type === "mediakit" ? t("Media kit") : doc.type === "contract" ? t("Contrat") : doc.type === "autre" ? "" : doc.type && t(doc.type.charAt(0).toUpperCase() + doc.type.slice(1)), doc.size && tailleEn(lang, doc.size)].filter(Boolean).join(" · ")}</div>
