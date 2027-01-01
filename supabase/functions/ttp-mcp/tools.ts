@@ -111,6 +111,7 @@ import { dejaSuivie, texteDejaSuivie } from "../_shared/suiviMarque.ts";
 import { bilanSemaine, texteBilan, type AppelOk, type FacturePayee } from "../_shared/bilanAlfred.ts";
 import { FORMATS, dealsDepuis, prixConseille, textePrix } from "../_shared/prixConseil.ts";
 import { permisParFamille, textePermis, trierEcarts, type Proposition } from "../_shared/permis.ts";
+import { bilanParCreateur, texteParCreateur, type Brut } from "../_shared/mailsParCreateur.ts";
 import { ANGLES, tauxParAngle, texteTaux, type Brouillon, type Echange } from "../_shared/tauxReponse.ts";
 import { casClient, marquesAutour, previsionMois, textePrevision, type PostCite } from "../_shared/croissance.ts";
 import { erreurCreateur, exclusivitesNotees } from "../_shared/controleCreateurDb.ts";
@@ -1813,10 +1814,14 @@ const previsionTool: Tool = {
 const tauxReponseTool: Tool = {
   name: "taux_reponse",
   title: "Ce qui fait répondre les marques",
-  description: "Le taux de réponse des premiers mails de prospection, par angle d'accroche (une idée de vidéo, un chiffre fort, un concurrent, un temps fort, un résultat passé, une recommandation), sur les N derniers jours (défaut 90). Compte les mails vraiment partis et ceux qui ont eu une réponse dans les 21 jours. À lire avant d'écrire une prospection : prendre l'angle qui marche.",
-  inputSchema: { type: "object", properties: { jours: { type: "number", description: "Les N derniers jours (défaut 90)" } }, additionalProperties: false },
+  description: "Le taux de réponse des premiers mails de prospection, par angle d'accroche (une idée de vidéo, un chiffre fort, un concurrent, un temps fort, un résultat passé, une recommandation), sur les N derniers jours (défaut 90). Compte les mails vraiment partis et ceux qui ont eu une réponse dans les 21 jours. À lire avant d'écrire une prospection : prendre l'angle qui marche. Avec par: \"createur\" : quel créateur intéresse les marques (marques contactées, vraies réponses, négociations et collabs pour chacun, mails déjà partis compris), pour savoir qui proposer et qui manque de mails.",
+  inputSchema: { type: "object", properties: { jours: { type: "number", description: "Les N derniers jours (défaut 90)" }, par: { type: "string", enum: ["angle", "createur"], description: "angle (défaut) ou createur" } }, additionalProperties: false },
   run: async (sb, _c, a) => {
     const jours = int(a.jours, 90, 7, 365);
+    if (a.par === "createur") {
+      const { data, error } = await sb.rpc("mails_par_createur", { p_jours: jours });
+      return error || !data ? fail(`Tableau par créateur illisible : ${error?.message ?? "réponse vide"}`) : ok(texteParCreateur(bilanParCreateur(data as Brut), jours));
+    }
     const depuis = new Date(Date.now() - jours * 86400000).toISOString();
     const { data: logs, error } = await parPages((de, a) => sb.from("mcp_log").select("summary, at").eq("tool", "creer_brouillon_mail").eq("ok", true).gte("at", depuis).ilike("summary", '%"angle":%').order("id").range(de, a));
     if (error) return fail(`Journal illisible : ${error.message}`);
