@@ -527,6 +527,10 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
     déjà presque plein. Il lit une section à la fois (`node fiche.mjs "<titre>"`), et `alfred.sh`
     lui colle d'office les règles de son passage (`PASSAGES` dans `agents/alfred/fiche.mjs`) :
     une règle qui doit servir à chaque passage s'ajoute là, jamais en double dans le tronc.
+- **Les appels de Marc** (1er janv. 2027) : Duo Calls App, sur son Mac, enregistre ses appels ; Alfred les lit par
+  `agents/alfred/duo.mjs` et dépose un résumé (`appels_resumes`, page « Appels »). Lus par deux comptes
+  seulement, Marc et Gianni (`appels_lecteurs`, `lit_appels()`) : `is_founder()` ne suffit pas. Leur contenu ne
+  va jamais dans un journal, une tâche, un rendez-vous, une fiche, une sauvegarde ou la recherche.
 - **« Rédiger avec Claude » / « Résumer avec Claude »** : aucune clé API, on passe par
   l'abonnement Claude et le connecteur.
   1. L'app ouvre claude.ai avec la demande écrite.

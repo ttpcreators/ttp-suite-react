@@ -132,6 +132,7 @@ import { CAPTURES_TOOLS } from "./captures.ts";
 import { FICHIERS_TOOLS } from "./fichiers.ts";
 import { PAGES_VENTE_TOOLS } from "./pagesVente.ts";
 import { DOSSIER_PRIVE_TOOLS } from "./dossierPrive.ts";
+import { APPELS_TOOLS } from "./appels.ts";
 import { QUI_ECRIT_TOOLS, enteteQuiEcrit } from "./quiEcrit.ts";
 import { completerContact, lienLinkedin, type ContactLu } from "../_shared/quiEcrit.ts";
 import { annonceTache, detailsTache } from "../_shared/annonceTache.ts";
@@ -6302,6 +6303,7 @@ export const TOOLS: Tool[] = [
   ...FICHIERS_TOOLS,
   ...PAGES_VENTE_TOOLS,
   ...DOSSIER_PRIVE_TOOLS,
+  ...APPELS_TOOLS,
   ...QUI_ECRIT_TOOLS,
   ...SIGNATURE_TOOLS,
   ...outilsVisio(creerTache, noterEchange),

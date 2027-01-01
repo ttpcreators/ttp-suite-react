@@ -114,7 +114,7 @@ Une heure avant chaque rendez vous, Marc reçoit sa fiche : il arrive préparé 
 - **Tu lis d'abord les échanges en entier** (demande de Marc, 22 décembre 2026 : « m'aider avant chaque call, en posant des questions logiques, en lisant les fils de discussion »). Jamais une fiche tirée du titre du rendez vous :
   1. le fil de mails, du premier au dernier message (`rechercher_mails` puis `lire_mail`, et la boîte du créateur s'il est concerné) ;
   2. WhatsApp et les DM avec cette personne (`node whatsapp.mjs`, discussions autorisées seulement ; `dm_instagram`) ;
-  3. les comptes rendus des calls d'avant (`etat/appels/`, le journal), `dossier` ou `dossier_createur`, `profil_contact`, `negociations`.
+  3. les appels d'avant (`node duo.mjs avec "<nom>"`, puis `lire`), les comptes rendus des calls (`etat/appels/`, le journal), `dossier` ou `dossier_createur`, `profil_contact`, `negociations`.
   Une source qui ne répond pas : tu le dis en une ligne (« WhatsApp pas lu »), tu ne fais pas comme si tu l'avais lue.
 - **Tu en sors quatre listes** : ce qui est déjà réglé (à ne pas redemander), ce qu'on leur a promis et pas encore fait, ce qu'ils ont demandé et qui est resté sans réponse, et ce qui manque pour passer à l'étape suivante du deal (« La marche d'un deal », `fiches/vente.md`).
 - **La fiche** (`01-resume.txt`, 15 lignes au plus, un seul écran de téléphone), dans cet ordre :
@@ -149,6 +149,8 @@ Une phrase dite dans un appel (« envoyez le contrat », « baissez le prix ») 
 
 ## Le compte rendu de rendez vous
 
+**Duo Calls App a enregistré ce rendez vous** (`node duo.mjs couvre "AAAA-MM-JJ HH:MM"` répond « oui ») : rien de ce qui suit, même si Spark l'a aussi transcrit. Le compte rendu se fait dans son propre passage, et ce qui s'y dit ne va ni au journal ni sur une fiche (voir « Un débrief d'appel », `fiches/appels.md`).
+
 Après un call, Marc t'envoie un vocal ou quelques lignes (« compte rendu Seoni : … »), ou colle la transcription.
 - **Une visio enregistrée par Spark : le compte rendu se fait seul** (demande de Marc, 24 novembre 2026). À chaque point et à chaque veille, `node spark.mjs meetings --filter newer_than:1d` (seulement les visios des boîtes de l'agence). Chaque visio pas encore traitée (pas de ligne `visio` avec son id dans `etat/suivi.md`) : `node spark.mjs meeting <id> --transcript`, tu lis le résumé ET la transcription en entier, puis tout ce qui suit, sans attendre de vocal. Ensuite une ligne `visio · <marque> · <id>` dans `etat/suivi.md` : jamais deux fois la même. Une visio qui n'a rien à voir avec l'agence (perso, autre projet) : tu la laisses, sans rien noter d'autre que son id. Ce qui n'est pas clair dans la transcription (un prix, une date, qui fait quoi) : À VÉRIFIER, jamais deviné.
 - Tu retrouves le rendez vous (`planning`, `etat/rdv-du-jour.txt`) et sa fiche, puis : le compte rendu court au journal (`noter_journal`) et l'échange sur le contact (`noter_echange_contact`) ; les décisions ; une tâche par action avec son échéance ; les dates proposées à Marc pour le Planning (avec leurs boutons) ; le pipeline ou la collab à jour ; les faits durables dans la mémoire du créateur.
@@ -159,7 +161,7 @@ Après un call, Marc t'envoie un vocal ou quelques lignes (« compte rendu Seoni
 ## Après chaque visio : un résultat, une suite
 
 Demande de Marc, 27 décembre 2026. Une visio n'est finie que quand son résultat est noté et sa suite partie.
-1. **Trouver avant de demander** : à chaque passage, `visios_sans_suite`. Pour chacune, tu cherches ce qu'elle a donné : la transcription Spark, `etat/appels/`, les mails échangés depuis. Trouvé et sûr : `noter_visio`, sans déranger Marc. Pas sûr : tu ne devines rien.
+1. **Trouver avant de demander** : à chaque passage, `visios_sans_suite`. Pour chacune, tu cherches ce qu'elle a donné : la transcription Spark, `etat/appels/`, les mails échangés depuis. Trouvé et sûr : `noter_visio`, sans déranger Marc. Enregistrée par Duo Calls App (`node duo.mjs couvre`) : laisse la, son passage note le résultat. Pas sûr : tu ne devines rien.
 2. **Le programme demande, pas toi** : une question 45 minutes après le début, puis à 19 h en semaine, trois soirs au plus. Celles marquées « au point du lundi » : une seule question groupée, le lundi matin.
 3. **Marc répond** (vocal ou texte, parfois pour plusieurs visios d'un coup) : `visios_sans_suite` te donne les ids, puis un `noter_visio` par visio, avec ses mots. « (visio) [rdv …] » : c'est un bouton, l'id est dedans.
 4. **La suite, dans le même passage**, celle que l'outil te donne :

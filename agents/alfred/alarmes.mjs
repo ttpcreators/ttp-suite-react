@@ -228,10 +228,11 @@ export function noterFait(here, cle, etape, valeur = Date.now()) {
 
 /**
  * Un tour d'alarme (chaque minute). `lireApp` : les rendez-vous de l'app ({ jour, rdv }) ou null ;
- * `absent(jour)` : Marc est en vacances, la question du soir attend. `envoyer` : envoie un message qui sonne. L'étape est notée AVANT l'envoi, et reprise s'il rate :
+ * `absent(jour)` : Marc est en vacances, la question du soir attend. `couvert(visio)` : Duo Calls App l'a
+ * enregistrée, son compte rendu se fait seul (duo.mjs). `envoyer` : envoie un message qui sonne. L'étape est notée AVANT l'envoi, et reprise s'il rate :
  * jamais deux fois la même alarme. Renvoie les alarmes parties.
  */
-export function creerAlarmes({ here, lireApp, envoyer, absent = () => false, toutesLesMs = 5 * 60_000 }) {
+export function creerAlarmes({ here, lireApp, envoyer, absent = () => false, couvert = () => false, toutesLesMs = 5 * 60_000 }) {
   let app = null;
   let luLe = 0;
   let enCours = false;
@@ -262,7 +263,7 @@ export function creerAlarmes({ here, lireApp, envoyer, absent = () => false, tou
           console.error(`${new Date().toISOString()} alarme ${a.cle} : ${e.message}`);
         }
       }
-      const soir = absent(ici.jour) ? [] : visiosDuSoir(app?.aDebriefer, lireFaits(here), ici);
+      const soir = absent(ici.jour) ? [] : visiosDuSoir(app?.aDebriefer, lireFaits(here), ici).filter((v) => !couvert(v));
       if (soir.length) {
         noterFait(here, cleSoir(ici.jour), "demande");
         try {
