@@ -43,6 +43,7 @@ import { readAppState } from "../_shared/appState.ts";
 import { readExclusivites } from "../_shared/exclusivites.ts";
 import { couper, texteSur } from "../_shared/texteSur.ts";
 import { incidentsConformite, journalEntry, journalStale, readJournal, tacheBloc, tacheTitre, JOURNAL_KEY, type Incident, type JournalEntry, type MarqueConnue } from "../_shared/conformite.ts";
+import { vuesDuJour } from "../_shared/vuesReels.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { toutLire } from "../_shared/toutLire.ts";
 
@@ -220,6 +221,9 @@ async function syncCreator(ctx: Ctx, c: CreatorRow): Promise<Json> {
         // Les 25 derniers posts lus (chiffres seulement, sans légende ni image) : engagement
         // lissé de la grille de prix (page Tarifs, src/lib/prixGrille.ts). Le feed ne garde que 12 posts.
         recents: p.media.map((m) => ({ at: m.at, likes: m.likes, comments: m.comments })),
+        // Ses vues habituelles (médiane, _shared/vuesReels.ts) : la seule base du coût pour 1 000 vues
+        // montré à une marque. Meta n'a rien donné ce jour : le dernier relevé garde SA date.
+        ...vuesDuJour(p.media, prev.vues, now),
       };
       if (mainIsInstagram(c) && p.followers > 0) patch.followers = fmtInt(p.followers);
     }
