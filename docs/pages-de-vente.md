@@ -19,6 +19,10 @@ Page plus complète, 1er janvier 2027 au soir (Gianni : « une seule ligne, c'es
   - `atouts` et `choisir` se voient, `limites` est pour Marc seulement ;
   - sous le total : les vues attendues, et le prix pour 1 000 vues s'il est à notre avantage ;
   - une idée se comprend en une lecture : qui fait quoi, puis comment ça finit.
+- **Retour de Gianni, 21 h 24** :
+  - « Chaque créateur séparément » : deux Reels avec l'un, un seul avec l'autre. Chacun a la remise de son volume, plus 5 points par autre créateur, à proportion de ce que l'autre publie. 25 % au plus. Au même contenu pour tous : les prix validés ne bougent pas. Ajouter un créateur ne fait jamais baisser le total ;
+  - `collabs` (trois au plus par créateur) : ce qu'il a déjà fait pour d'autres marques, avec la vidéo, le résultat et l'avis. Marc les remplit, dans la page ou dans le dossier du créateur. Un résultat sans source ni date, ou un avis sans nom, bloque la mise en ligne. Vide : la section n'existe pas ;
+  - jamais de dates libres ni de calendrier de tournage d'un créateur : la plupart sont vides, on ne le dit pas à une marque.
 - **Des questions** repliées en bas, avec des réponses vraies pour toute campagne (`QUESTIONS`).
 
 ## Le parcours

@@ -8,7 +8,7 @@ import { HelpTip } from "@/components/ui/help-tip";
 import { toast } from "@/components/ui/toast";
 import { DetailRows } from "@/components/brand-tile";
 import { NewMailDialog } from "@/components/mail-tools";
-import { Apercu, Bloc, ChiffresChamps, DeuxTitres, IdeeChamps, IdeesChamps, LanguePicker, Liste, Media, PETIT, Rang } from "@/components/page-vente-champs";
+import { Apercu, Bloc, ChiffresChamps, DeuxTitres, IdeeChamps, CollabsChamps, IdeesChamps, LanguePicker, Liste, Media, PETIT, Rang } from "@/components/page-vente-champs";
 import { fmtDay, fmtDayTime } from "@/lib/dates";
 import { DEAL_MINIMUM_HT } from "@/lib/devisPlus";
 import { createurPourPage, ecrireFicheVente, ecrirePage, lireFicheVente, prixFormules, publier, relirePage, type Proposition, type SuiviLigne } from "@/lib/pagesVenteDb";
@@ -378,6 +378,7 @@ function CreateurChamps({ c, set, formules, plusieurs, onGarder }: { plusieurs: 
       <TextAreaField label="Ses limites, pour toi seulement" rows={2} value={c.limites} onChange={(limites) => set({ ...c, limites })} />
       <IdeesChamps v={c.idees} onChange={(idees) => set({ ...c, idees })} />
       <Media label="Photo" genre="image" url={c.photo} onChange={(photo) => set({ ...c, photo })} />
+      <CollabsChamps v={c.collabs} onChange={(collabs) => set({ ...c, collabs })} />
       <ChiffresChamps v={c.chiffres} onChange={(chiffres) => set({ ...c, chiffres })} />
       <div className="flex items-center gap-1.5 text-[14px] font-semibold text-foreground">Ses prix à l'unité, HT <HelpTip title="Un prix change, tout suit"><p>Change un prix ici : ses formules et la campagne sur mesure se recalculent, avec les remises de toujours.</p></HelpTip></div>
       <Rang>{UNITES.map(([k, l]) => <TextField key={k} label={l} keyboard="numeric" value={c.unites?.[k] ? String(c.unites[k]) : ""} onChange={(v) => set(depuisUnites({ ...c, unites: { ...(c.unites ?? { reel: 0, carrousel: 0, post: 0, lots: 0 }), [k]: Number(v.replace(/\D/g, "")) || 0 } }))} />)}</Rang>

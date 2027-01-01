@@ -94,6 +94,26 @@ describe("après une négociation", () => {
   });
 });
 
+describe("les collabs passées", () => {
+  const faite = { marque: "Salle Exemple", quoi: "Une séance filmée du vestiaire au ring.", resultat: "85 000 vues", source: "statistiques de son compte", date: "2026-12-10", avis: "On recommence quand il veut.", auteur: "Léo, gérant", image: IMG, video: MP4, lien: "https://www.instagram.com/reel/abc/" };
+  const avec = (x: object): PageVente => { const r = modifier(prete(), [{ chemin: "createurs.1.collabs.+", valeur: { ...faite, ...x } }], lirePage); if ("erreur" in r) throw new Error(r.erreur); return r.contenu; };
+  it("sortent sur la page et se gardent pour les prochaines", () => {
+    const p = avec({});
+    expect(problemes(p, J0)).toEqual([]);
+    expect(pagePublique(p).createurs[0].collabs).toEqual([faite]);
+    expect(pagePublique(p).createurs[1].collabs).toEqual([]);
+    expect(ficheDepuisPage(p, 0, {}).collabs).toEqual([faite]);
+  });
+  it("un résultat sans preuve ou un avis sans nom bloque la mise en ligne", () => {
+    expect(problemes(avec({ source: "" }), J0).join(" | ")).toContain("n'a pas sa source ou sa date");
+    expect(problemes(avec({ date: "" }), J0).join(" | ")).toContain("n'a pas sa source ou sa date");
+    expect(problemes(avec({ auteur: "" }), J0).join(" | ")).toContain("n'a pas de nom");
+  });
+  it("un lien, une image ou une date qui ne va pas est refusé", () => {
+    for (const x of [{ lien: "https://ailleurs.exemple/x" }, { image: "https://ailleurs.exemple/a.jpg" }, { date: "hier" }]) expect(() => avec(x)).toThrow("refusé");
+  });
+});
+
 describe("nouvelle page", () => {
   it("est prête à relire : chiffres prouvés, quatre formules, mois à venir, 21 jours", () => {
     const p = page();

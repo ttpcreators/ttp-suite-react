@@ -30,11 +30,13 @@ export function prixEnsemble(formule: string, pleins: readonly number[]): Ensemb
   const u = CONTENUS[formule];
   return u ? prixCampagne(u, pleins) : null;
 }
-/** Pareil pour n'importe quel nombre de contenus par créateur. */
+/** Pareil pour n'importe quel nombre de contenus, le même pour chaque créateur. Ajouter un créateur ne fait jamais baisser le total.
+ *  Un contenu différent par créateur se calcule seulement sur la page (public/proposition/calcul.js), au même prix quand ils sont égaux. */
 export function prixCampagne(contenus: number, pleins: readonly number[]): Ensemble | null {
   if (!contenus || !pleins.length || pleins.length > 3 || pleins.some((p) => !Number.isFinite(p) || p <= 0)) return null;
   const plein = pleins.reduce((s, p) => s + p, 0), { pct: remisePct, bonus } = remiseCampagne(contenus, pleins.length);
+  const sans = pleins.length > 1 ? pleins.map((_, i) => prixCampagne(contenus, pleins.filter((_, j) => j !== i))?.total ?? 0) : [];
   // Jamais sous le plancher : l'arrondi ne peut pas dépasser 25 % de remise.
-  const total = Math.max(arrondi(plein * (1 - remisePct / 100)), Math.ceil((plein * (1 - REMISE_MAX / 100)) / 10) * 10);
+  const total = Math.max(arrondi((plein * (100 - remisePct)) / 100), Math.ceil((plein * (100 - REMISE_MAX)) / 1000) * 10, ...sans);
   return { plein, remisePct, total: Math.min(total, plein), bonus };
 }
