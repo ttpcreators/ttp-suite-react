@@ -30,11 +30,11 @@
     "Avec qui": "With whom", "Votre formule": "Your package", "En option, si vous en avez besoin": "Optional, if you need it",
     "Ça vous parle ?": "Does it speak to you?", "Répondez au mail de Marc, une phrase suffit.": "Reply to Marc’s email, one sentence is enough.",
     "La première seconde": "The first second", "Le déroulé": "How it unfolds", "Votre produit": "Your product", "Dans les stories": "In the stories", "Pourquoi ça marche avec {c}": "Why it works with {c}",
-    "Idée {n}": "Idea {n}", "Dans quel ordre": "In what order", "Votre campagne sur mesure": "Your own campaign", "Ajustez comme vous voulez": "Adjust it your way", "Le nombre de contenus par créateur. Le prix suit.": "How many posts per creator. The price follows.", "Chaque créateur séparément": "Each creator separately", "{c} : {x}": "{c}: {x}", "Voir la publication": "See the post", "Le bon choix si": "The right choice if", "Environ {v} vues, d’après leurs vues habituelles. Une estimation, pas une promesse.": "About {v} views, based on their usual views. An estimate, not a promise.", "Environ {v} vues, d’après ses vues habituelles. Une estimation, pas une promesse.": "About {v} views, based on the usual views. An estimate, not a promise.", "Soit {p} pour 1 000 vues.": "That is {p} per 1,000 views.",
+    "Idée {n}": "Idea {n}", "Dans quel ordre": "In what order", "Votre campagne sur mesure": "Your own campaign", "Ajustez comme vous voulez": "Adjust it your way", "Le nombre de contenus par créateur. Le prix suit.": "How many posts per creator. The price follows.", "Chaque créateur séparément": "Each creator separately", "{c} : {x}": "{c}: {x}", "Voir la publication": "See the post", "Vidéos UGC": "UGC videos", "{p} l’unité, sans publication": "{p} each, not posted", "{n} vidéo UGC": "{n} UGC video", "{n} vidéos UGC": "{n} UGC videos", "Ajoutez au moins un contenu.": "Add at least one piece of content.", "Le bon choix si": "The right choice if", "Environ {v} vues, d’après leurs vues habituelles. Une estimation, pas une promesse.": "About {v} views, based on their usual views. An estimate, not a promise.", "Environ {v} vues, d’après ses vues habituelles. Une estimation, pas une promesse.": "About {v} views, based on the usual views. An estimate, not a promise.", "Soit {p} pour 1 000 vues.": "That is {p} per 1,000 views.",
     "Reels": "Reels", "Carrousels": "Carousels", "Photos": "Photos", "Stories": "Stories", "Enlever : {x}": "Remove: {x}", "Ajouter : {x}": "Add: {x}", "{p} l’unité": "{p} each", "{p} les 3": "{p} for 3",
     "{n} Reel": "{n} Reel", "{n} Reels": "{n} Reels", "{n} carrousel": "{n} carousel", "{n} carrousels": "{n} carousels", "{n} photo": "{n} photo", "{n} photos": "{n} photos", "{n} stories": "{n} stories",
-    "Ajoutez au moins une vidéo, un carrousel ou une photo.": "Add at least one video, carousel or photo.", "Sans": "None", "{n} mois": "{n} mo.", "compris": "included", "Le détail": "The details", "À l’unité": "Priced one by one", "Remise de {x} %": "{x}% off", "Votre prix": "Your price",
-    "{o}, {n} mois": "{o}, {n} months", "Une story en plus par créateur": "One extra story per creator", "offerte": "free", "Votre calendrier": "Your schedule", "Vidéo {n}": "Video {n}", "{c} : « {i} »": "{c}: “{i}”", "{c} : une suite de « {i} »": "{c}: a follow-up to “{i}”", "{c} : idée à choisir ensemble": "{c}: an idea to choose together", "Et aussi": "And also", "par créateur": "per creator",
+    "Sans": "None", "{n} mois": "{n} mo.", "compris": "included", "Le détail": "The details", "À l’unité": "Priced one by one", "Remise de {x} %": "{x}% off", "Votre prix": "Your price",
+    "{o}, {n} mois": "{o}, {n} months", "{o}, 1 mois": "{o}, 1 month", "Une story en plus par créateur": "One extra story per creator", "offerte": "free", "Votre calendrier": "Your schedule", "Vidéo {n}": "Video {n}", "{c} : « {i} »": "{c}: “{i}”", "{c} : une suite de « {i} »": "{c}: a follow-up to “{i}”", "{c} : idée à choisir ensemble": "{c}: an idea to choose together", "Et aussi": "And also", "par créateur": "per creator",
     "Copier mon choix": "Copy my choice", "Copié, collez-le dans votre réponse": "Copied, paste it in your reply", "Ce qui nous intéresse : {x}": "What we are interested in: {x}", "Total : {p} HT": "Total: {p} excl. VAT",
     "Sur devis": "On request", 
     "{f}, avec {c}": "{f}, with {c}", "Au lieu de {p} : vous économisez {x}.": "Instead of {p}: you save {x}.", "Et une story offerte par chaque créateur.": "Plus one free story from each creator.",
@@ -99,7 +99,7 @@
   let P = null, avec = new Set(), f = "", opt = {};
   // Ce que chaque créateur publie. `separe` : un réglage par créateur ; sinon, le même pour tous ceux choisis.
   let qs = {}, separe = false;
-  const K = window.TTP_CALCUL, MAXI = { reel: 6, carrousel: 4, post: 4, lots: 6 };
+  const K = window.TTP_CALCUL, MAXI = { reel: 6, carrousel: 4, post: 4, lots: 6, ugc: 10 };
   const formule = (k) => P.formules.find((x) => x.id === k);
   const pris = () => P.createurs.filter((c) => avec.has(c.cle));
   const tarif = (k) => (P.tarifs[pris().map((c) => c.cle).join("+")] || {})[k];
@@ -109,20 +109,28 @@
   const jumelle = () => P.formules.find((y) => y.q && tarif(y.id) && pris().every((c) => K.FORMATS.every((k) => y.q[k] === qs[c.cle][k])));
   const publie = (x) => x.reel + x.carrousel + x.post > 0;
   /** « 2 Reels, 1 carrousel et 6 stories ». */
-  const contenu = (x) => liste([["reel", "Reel"], ["carrousel", "carrousel"], ["post", "photo"]].filter(([k]) => x[k]).map(([k, m]) => tr(`{n} ${m}${x[k] > 1 ? "s" : ""}`, { n: x[k] })).concat(x.lots ? [tr("{n} stories", { n: x.lots * 3 })] : []));
+  const contenu = (x) => liste([["reel", "Reel"], ["carrousel", "carrousel"], ["post", "photo"], ["ugc", "vidéo UGC"]].filter(([k]) => x[k]).map(([k, m]) => tr(`{n} ${k === "ugc" ? (x[k] > 1 ? "vidéos UGC" : m) : `${m}${x[k] > 1 ? "s" : ""}`}`, { n: x[k] })).concat(x.lots ? [tr("{n} stories", { n: x.lots * 3 })] : []));
+  /** Les vidéos UGC : en plus d'une formule ou du sur mesure. Réglées pour tous, elles ne se montrent que si chacun en fait. */
+  const faitUgc = (c) => !!(c.unites && c.unites.ugc);
+  const montreUgc = (c) => (c ? faitUgc(c) : pris().every(faitUgc));
+  const ugcDe = (c) => (surMesure() && montreUgc(separe && avec.size > 1 ? c : null) ? qs[c.cle].ugc || 0 : 0);
   /** Le choix en cours : son prix, ce qu'il contient, ses options. Sur mesure et formule au même contenu : le même prix. */
   function calcul() {
     const x = formule(f), mesure = f === "mesure";
     // Qui publie quoi. Un créateur sans contenu ne compte pas.
-    const par = pris().map((c) => ({ c, quoi: mesure ? qs[c.cle] : x && x.q })).filter((y) => !mesure || K.contenus(y.quoi));
-    if (mesure && !par.some((y) => publie(y.quoi))) return null;
-    const t = mesure ? K.campagne(par.map((y) => y.c.unites), par.map((y) => y.quoi), P.geste) : tarif(f);
+    const par = pris().map((c) => ({ c, quoi: mesure ? qs[c.cle] : x && x.q, ugc: ugcDe(c) })).filter((y) => !mesure || K.contenus(y.quoi) || y.ugc);
+    const ugc = par.reduce((s, y) => s + (y.ugc ? y.ugc * y.c.unites.ugc : 0), 0);
+    if (mesure && !ugc && !par.some((y) => publie(y.quoi))) return null;
+    // L'UGC ne compte ni dans la remise ni dans le geste : `t` est le prix des contenus publiés.
+    const t = mesure ? K.campagne(par.map((y) => y.c.unites), par.map((y) => y.quoi), P.geste) || { plein: 0, total: 0, pct: 0, bonus: false } : tarif(f);
     if (!t) return null;
-    const options = P.options.map((o) => { const deja = o.incluse.includes(f) ? 1 : 0, n = Math.max(deja, opt[o.id] || 0); return { o, n, deja, prix: K.option(t.total, o.pct, n, deja) }; });
-    return { t, par, options, total: t.total + options.reduce((s, y) => s + y.prix, 0) };
+    // La publicité se paie aussi sur l'UGC ; l'exclusivité et la republication, seulement sur ce qui est publié.
+    const options = P.options.map((o) => { const pub = o.id === "pub", ferme = !pub && !t.total, deja = o.incluse.includes(f) ? 1 : 0, n = ferme ? 0 : Math.max(deja, opt[o.id] || 0); return { o, n, deja, ferme, prix: K.option(t.total, o.pct, n, deja) + (pub ? K.option(ugc, o.pct, n, 0) : 0) }; });
+    return { t, par, ugc, options, total: t.total + ugc + options.reduce((s, y) => s + y.prix, 0) };
   }
   const nomFormule = () => (f === "mesure" ? tr("Votre campagne sur mesure") : (formule(f) || {}).nom || "");
   function choixEnCours() {
+    if (!separe) for (const c of P.createurs) qs[c.cle].ugc = qs[pris()[0].cle].ugc || 0; // le même nombre pour tous
     for (const c of P.createurs) $(`r-${c.cle}`).checked = avec.has(c.cle);
     for (const x of P.formules) $(`f-${x.id}`).checked = x.id === f;
     for (const e of document.querySelectorAll("[data-prix]")) { const t = tarif(e.dataset.prix); e.textContent = t ? eur(t.total) : tr("Sur devis"); }
@@ -135,17 +143,18 @@
     $("blocSepare").hidden = pris().length < 2;
     dessinePas();
     for (const e of document.querySelectorAll("[data-pas]")) {
-      const k = e.dataset.pas, qui = pris().filter((c) => !e.dataset.c || c.cle === e.dataset.c), v = qs[qui[0].cle][k], l = qui.map((c) => c.unites && c.unites[k]);
+      const k = e.dataset.pas, qui = pris().filter((c) => !e.dataset.c || c.cle === e.dataset.c), v = qs[qui[0].cle][k] || 0, l = qui.map((c) => c.unites && c.unites[k]);
       e.querySelector("output").textContent = k === "lots" ? v * 3 : v;
-      e.querySelector("small").textContent = l.every(Boolean) ? tr(k === "lots" ? "{p} les 3" : "{p} l’unité", { p: eur(l.reduce((a, b) => a + b, 0)) }) : "";
+      e.querySelector("small").textContent = l.every(Boolean) ? tr(k === "lots" ? "{p} les 3" : k === "ugc" ? "{p} l’unité, sans publication" : "{p} l’unité", { p: eur(l.reduce((a, b) => a + b, 0)) }) : "";
       e.querySelector("[data-moins]").disabled = v <= 0;
       e.querySelector("[data-plus]").disabled = v >= MAXI[k];
     }
     const r = calcul();
     $("total").textContent = r ? eur(r.total) : f === "mesure" ? "" : tr("Sur devis");
-    $("totalNom").textContent = !r && f === "mesure" ? tr("Ajoutez au moins une vidéo, un carrousel ou une photo.") : fr(tr("{f}, avec {c}", { f: nomFormule(), c: liste((r ? r.par.map((y) => y.c) : pris()).map(court)) }));
-    for (const { o, n, deja, prix } of r ? r.options : P.options.map((o) => ({ o, n: 0, deja: 0, prix: 0 }))) {
+    $("totalNom").textContent = !r && f === "mesure" ? tr("Ajoutez au moins un contenu.") : fr(tr("{f}, avec {c}", { f: nomFormule(), c: liste((r ? r.par.map((y) => y.c) : pris()).map(court)) }));
+    for (const { o, n, deja, ferme, prix } of r ? r.options : P.options.map((o) => ({ o, n: 0, deja: 0, prix: 0 }))) {
       const e = $(`o-${o.id}`);
+      e.hidden = !!ferme; // rien de publié : seule la publicité a un sens
       e.querySelector(".prix").textContent = n > deja ? `+ ${eur(prix)}` : deja ? tr("compris") : "";
       for (const i of e.querySelectorAll("input")) { i.checked = +i.value === n; i.disabled = +i.value < deja; }
     }
@@ -153,10 +162,11 @@
     const ligne = (a, b, c) => h("div", { class: c }, h("dt", {}, fr(a)), h("dd", {}, b));
     const pct = r && r.t.plein > r.t.total ? Math.round((1 - r.t.total / r.t.plein) * 100) : 0;
     pose("detail", r ? [
-      ...r.par.map(({ c, quoi }) => ligne(quoi ? tr("{c} : {x}", { c: court(c), x: contenu(quoi) }) : court(c), c.unites && quoi ? eur(K.FORMATS.reduce((s, k) => s + c.unites[k] * quoi[k], 0)) : "")),
+      ...r.par.filter(({ quoi }) => !quoi || K.contenus(quoi)).map(({ c, quoi }) => ligne(quoi ? tr("{c} : {x}", { c: court(c), x: contenu(quoi) }) : court(c), c.unites && quoi ? eur(K.FORMATS.reduce((s, k) => s + c.unites[k] * quoi[k], 0)) : "")),
       pct ? ligne(tr("Remise de {x} %", { x: pct }), `− ${eur(r.t.plein - r.t.total)}`, "moins") : "",
       r.t.bonus ? ligne(tr("Une story en plus par créateur"), tr("offerte"), "moins") : "",
-      ...r.options.filter((x) => x.n).map((x) => ligne(tr("{o}, {n} mois", { o: x.o.nom, n: x.n * x.o.pas }), x.prix ? `+ ${eur(x.prix)}` : tr("compris"))),
+      ...r.par.filter((y) => y.ugc).map(({ c, ugc }) => ligne(tr("{c} : {x}", { c: court(c), x: contenu({ ugc }) }), eur(ugc * c.unites.ugc))),
+      ...r.options.filter((x) => x.n).map((x) => ligne(tr(x.n * x.o.pas === 1 ? "{o}, 1 mois" : "{o}, {n} mois", { o: x.o.nom, n: x.n * x.o.pas }), x.prix ? `+ ${eur(x.prix)}` : tr("compris"))),
     ] : []);
     pose("gagne", r && r.t.plein > r.t.total ? fr(tr("Au lieu de {p} : vous économisez {x}.", { p: eur(r.total + r.t.plein - r.t.total), x: eur(r.t.plein - r.t.total) })) : "");
     // Les vues attendues : seulement si chaque créateur choisi a des vues prouvées et montrées sur la page.
@@ -171,25 +181,25 @@
   let vusPas = "";
   function dessinePas() {
     if (!surMesure()) return;
-    const l = separe && avec.size > 1 ? pris() : [null], vue = l.map((c) => (c ? c.cle : "tous")).join();
+    const l = separe && avec.size > 1 ? pris() : [null], vue = l.map((c) => `${c ? c.cle : "tous"}${montreUgc(c) ? "+" : ""}`).join();
     if (vue === vusPas) return;
     vusPas = vue;
-    pose("pas", l.map((c) => [c ? h("h4", {}, fr(court(c))) : "", [["reel", "Reels"], ["carrousel", "Carrousels"], ["post", "Photos"], ["lots", "Stories"]].map(([k, m]) => h("div", { "data-pas": k, "data-c": c ? c.cle : "" }, h("span", {}, tr(m), h("small", {})),
+    pose("pas", l.map((c) => [c ? h("h4", {}, fr(court(c))) : "", [["reel", "Reels"], ["carrousel", "Carrousels"], ["post", "Photos"], ["lots", "Stories"], ...(montreUgc(c) ? [["ugc", "Vidéos UGC"]] : [])].map(([k, m]) => h("div", { "data-pas": k, "data-c": c ? c.cle : "" }, h("span", {}, tr(m), h("small", {})),
       h("button", { type: "button", "data-moins": k, "aria-label": `${tr("Enlever : {x}", { x: tr(m) })}${c ? `, ${court(c)}` : ""}` }, "−"), h("output", { "aria-live": "polite" }), h("button", { type: "button", "data-plus": k, "aria-label": `${tr("Ajouter : {x}", { x: tr(m) })}${c ? `, ${court(c)}` : ""}` }, "+")))]).flat(3));
   }
   /** Tout le monde publie la même chose : celle d'une formule, ou celle du premier créateur choisi. */
-  const egaliser = (v) => { const x = { ...(v || qs[pris()[0].cle]) }; for (const c of P.createurs) qs[c.cle] = { ...x }; };
+  const egaliser = (v) => { const x = { ...(v || qs[pris()[0].cle]) }; for (const c of P.createurs) qs[c.cle] = { ...x, ugc: (v ? qs[c.cle].ugc : x.ugc) || 0 }; };
   const NOMS = { fr: ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"], en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] };
   /** Une vidéo par mois, chacune avec l'idée de chaque créateur : les idées de la page deviennent un programme. */
   function calendrier(r) {
-    const x = formule(f), par = r ? r.par.filter((y) => y.quoi) : [], n = Math.max(0, ...par.map((y) => y.quoi.reel)), mois = (x && x.mois.length ? x : P.formules.reduce((a, y) => (y.mois.length > a.mois.length ? y : a), { mois: [] })).mois;
+    const x = formule(f), par = r ? r.par.filter((y) => y.quoi || y.ugc) : [], n = Math.max(0, ...par.map((y) => (y.quoi ? y.quoi.reel : 0))), mois = (x && x.mois.length ? x : P.formules.reduce((a, y) => (y.mois.length > a.mois.length ? y : a), { mois: [] })).mois;
     const noms = NOMS[en ? "en" : "fr"], d = noms.indexOf(mois[0]);
     const quand = (i) => mois[i] || (d >= 0 ? noms[(d + i) % 12] : "");
     // Les autres contenus : une ligne pour tous s'ils sont identiques, sinon une par créateur.
-    const autres = par.map((y) => ({ c: y.c, t: contenu({ ...y.quoi, reel: 0 }) })).filter((y) => y.t), pareil = autres.length === par.length && autres.every((y) => y.t === autres[0].t);
+    const autres = par.map((y) => ({ c: y.c, t: contenu({ ...y.quoi, reel: 0, ugc: y.ugc }) })).filter((y) => y.t), pareil = autres.length === par.length && autres.every((y) => y.t === autres[0].t);
     $("plan").hidden = !n && !autres.length;
     const video = (c, i) => { const l = c.idees, id = l[i % Math.max(1, l.length)]; return h("li", {}, c.photo ? image(c.photo, "") : "", h("span", {}, fr(!id ? tr("{c} : idée à choisir ensemble", { c: court(c) }) : tr(i < l.length ? "{c} : « {i} »" : "{c} : une suite de « {i} »", { c: court(c), i: id.titre })))); };
-    pose("mois", Array.from({ length: n }, (_, i) => h("li", {}, h("b", {}, fr(quand(i) || tr("Vidéo {n}", { n: i + 1 }))), h("ul", {}, par.filter((y) => y.quoi.reel > i).map((y) => video(y.c, i))))),
+    pose("mois", Array.from({ length: n }, (_, i) => h("li", {}, h("b", {}, fr(quand(i) || tr("Vidéo {n}", { n: i + 1 }))), h("ul", {}, par.filter((y) => y.quoi && y.quoi.reel > i).map((y) => video(y.c, i))))),
       autres.length ? h("li", { class: "aussi" }, h("b", {}, tr("Et aussi")), pareil ? h("p", {}, `${fr(autres[0].t)}${autres.length > 1 ? ` ${tr("par créateur")}` : ""}`) : autres.map((y) => h("p", {}, fr(tr("{c} : {x}", { c: court(y.c), x: y.t }))))) : "");
   }
 
@@ -400,8 +410,9 @@
     const b = e.target.closest("[data-moins],[data-plus]");
     if (!b) return;
     const k = b.dataset.moins || b.dataset.plus, seul = b.closest("[data-pas]").dataset.c;
-    for (const c of pris()) if (!seul || c.cle === seul) qs[c.cle] = { ...qs[c.cle], [k]: Math.max(0, Math.min(MAXI[k], qs[c.cle][k] + (b.dataset.plus ? 1 : -1))) };
-    f = (jumelle() || { id: "mesure" }).id;
+    for (const c of pris()) if (!seul || c.cle === seul) qs[c.cle] = { ...qs[c.cle], [k]: Math.max(0, Math.min(MAXI[k], (qs[c.cle][k] || 0) + (b.dataset.plus ? 1 : -1))) };
+    // Une vidéo UGC s'ajoute à la formule choisie, sans la changer.
+    if (k !== "ugc") f = (jumelle() || { id: "mesure" }).id;
     choixEnCours();
   };
   $("opts").onchange = (e) => { opt[e.target.name.slice(2)] = +e.target.value; choixEnCours(); };

@@ -23,6 +23,7 @@ Page plus complète, 1er janvier 2027 au soir (Gianni : « une seule ligne, c'es
   - « Chaque créateur séparément » : deux Reels avec l'un, un seul avec l'autre. Chacun a la remise de son volume, plus 5 points par autre créateur, à proportion de ce que l'autre publie. 25 % au plus. Au même contenu pour tous : les prix validés ne bougent pas. Ajouter un créateur ne fait jamais baisser le total ;
   - `collabs` (trois au plus par créateur) : ce qu'il a déjà fait pour d'autres marques, avec la vidéo, le résultat et l'avis. Marc les remplit, dans la page ou dans le dossier du créateur. Un résultat sans source ni date, ou un avis sans nom, bloque la mise en ligne. Vide : la section n'existe pas ;
   - jamais de dates libres ni de calendrier de tournage d'un créateur : la plupart sont vides, on ne le dit pas à une marque.
+- **L'UGC** (Gianni, 21 h 55) : une ligne « Vidéos UGC » avec + et −, en plus de n'importe quelle formule, ou seule. Prix de la grille (`unites.ugc`, 150 à 400 €), jamais remisé, hors `geste`, hors vues attendues. La publicité se paie aussi dessus (30 % par mois, comme un Reel, et pareil dans Tarifs › Grille : `composer`) ; l'exclusivité et la republication, seulement sur ce qui est publié. `unites.ugc` à 0 : ce créateur n'en fait pas, la ligne n'existe pas. Une page d'avant se remplit en ouvrant le brouillon.
 - **Des questions** repliées en bas, avec des réponses vraies pour toute campagne (`QUESTIONS`).
 
 ## Le parcours

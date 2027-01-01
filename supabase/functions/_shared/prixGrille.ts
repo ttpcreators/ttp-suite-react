@@ -340,8 +340,8 @@ export function composer(g: Grille, c: Partial<Composition>, opts: Options = SAN
   const remisePct = sousTotal > 0 ? remiseVolume(u) : 0;
   const remise = remisePct ? sousTotal - Math.min(arrondi(sousTotal * (1 - remisePct / 100)), sousTotal - 10) : 0;
   const remise0 = sousTotal - remise;
-  const maj: { libelle: string; pct: number }[] = [];
-  if (taux && sousTotal > 0) {
+  const maj: { libelle: string; pct: number; base?: number }[] = [];
+  if (taux && (sousTotal > 0 || ugc > 0)) {
     const n = (x: unknown) => (fini(x) && x > 0 ? x : 0);
     const dt = entier(opts.droitsTranches);
     if (dt) maj.push({ libelle: `Droits organiques ${dt * 3} mois`, pct: n(taux.rightsPct) * dt });
@@ -350,9 +350,10 @@ export function composer(g: Grille, c: Partial<Composition>, opts: Options = SAN
     if (opts.urgence) maj.push({ libelle: "Urgence", pct: n(taux.rushPct) });
     if (opts.lienCode) maj.push({ libelle: "Lien en bio ou code promo", pct: n(taux.linkPct) });
     const pm = entier(opts.paidMois);
-    if (pm) maj.push({ libelle: `Paid media ${pm} mois`, pct: n(taux.paidPct) * pm });
+    // La publicité se paie aussi sur l'UGC (Gianni, 1er janvier 2027, 21 h 55). Les autres options : sur les contenus publiés.
+    if (pm) maj.push({ libelle: `Paid media ${pm} mois`, pct: n(taux.paidPct) * pm, base: remise0 + ugc });
   }
-  const majorations = maj.filter((m) => m.pct > 0).map((m) => ({ ...m, montant: Math.round((remise0 * m.pct) / 100) }));
+  const majorations = maj.filter((m) => m.pct > 0 && (m.base ?? remise0) > 0).map((m) => ({ libelle: m.libelle, pct: m.pct, montant: Math.round(((m.base ?? remise0) * m.pct) / 100) }));
   const totalMaj = majorations.reduce((s, m) => s + m.montant, 0);
   const total = remise0 + totalMaj + ugc;
   const plancher = Math.min(remise0, arrondi(sousTotal * PARTS.plancher)) + totalMaj + ugc;

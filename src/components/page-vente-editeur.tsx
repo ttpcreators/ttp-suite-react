@@ -28,7 +28,7 @@ export const ETATS: Record<EtatPage, { label: string; tone: StatusTone }> = {
   expiree: { label: "Expirée", tone: "wait" },
   coupee: { label: "Coupée", tone: "closed" },
 };
-const UNITES = [["reel", "Reel"], ["carrousel", "Carrousel"], ["post", "Photo"], ["lots", "3 stories"]] as const;
+const UNITES = [["reel", "Reel"], ["carrousel", "Carrousel"], ["post", "Photo"], ["lots", "3 stories"], ["ugc", "Vidéo UGC (0 : il n'en fait pas)"]] as const;
 const nouvelId = (l: string) => `${l}${Date.now().toString(36)}`;
 
 /** L'aperçu en grand, en téléphone ou en ordinateur. */
@@ -197,7 +197,7 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
   // Un brouillon rouvert plus tard : ses chiffres se remettent au jour tout seuls, sans rien demander.
   const auJour = useRef(false);
   useEffect(() => {
-    const vieux = file.current.p.createurs.some((c) => c.id && (!c.unites || !c.chiffres.length || c.chiffres.some((x) => x.source.startsWith("relevé") && x.date < jour)));
+    const vieux = file.current.p.createurs.some((c) => c.id && (!c.unites || c.unites.ugc === null || !c.chiffres.length || c.chiffres.some((x) => x.source.startsWith("relevé") && x.date < jour)));
     if (auJour.current || !vieux || e === "en_ligne") return;
     auJour.current = true;
     void relireChiffres();
@@ -381,7 +381,7 @@ function CreateurChamps({ c, set, formules, plusieurs, onGarder }: { plusieurs: 
       <CollabsChamps v={c.collabs} onChange={(collabs) => set({ ...c, collabs })} />
       <ChiffresChamps v={c.chiffres} onChange={(chiffres) => set({ ...c, chiffres })} />
       <div className="flex items-center gap-1.5 text-[14px] font-semibold text-foreground">Ses prix à l'unité, HT <HelpTip title="Un prix change, tout suit"><p>Change un prix ici : ses formules et la campagne sur mesure se recalculent, avec les remises de toujours.</p></HelpTip></div>
-      <Rang>{UNITES.map(([k, l]) => <TextField key={k} label={l} keyboard="numeric" value={c.unites?.[k] ? String(c.unites[k]) : ""} onChange={(v) => set(depuisUnites({ ...c, unites: { ...(c.unites ?? { reel: 0, carrousel: 0, post: 0, lots: 0 }), [k]: Number(v.replace(/\D/g, "")) || 0 } }))} />)}</Rang>
+      <Rang>{UNITES.map(([k, l]) => <TextField key={k} label={l} keyboard="numeric" value={c.unites?.[k] || (k === "ugc" && c.unites?.ugc === 0) ? String(c.unites?.[k]) : ""} onChange={(v) => { const x = { ...c, unites: { ...(c.unites ?? { reel: 0, carrousel: 0, post: 0, lots: 0, ugc: 0 }), [k]: Number(v.replace(/\D/g, "")) || 0 } }; set(k === "ugc" ? x : depuisUnites(x)); }} />)}</Rang>
       <Rang>{formules.map((f) => <TextField key={f.id} label={`${f.nom || "Formule"}, prix HT`} keyboard="numeric" value={c.prix[f.id] ? String(c.prix[f.id]) : ""} onChange={(v) => set({ ...c, prix: { ...c.prix, [f.id]: Number(v.replace(/\D/g, "")) || 0 } })} />)}</Rang>
       <div className="flex items-center gap-1.5">
         <button type="button" onClick={onGarder} className={PETIT}><Plus className="h-4 w-4" /> Garder</button>

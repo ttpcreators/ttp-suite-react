@@ -40,8 +40,9 @@ export type IdeeCreateur = {
 };
 /** Une collaboration déjà faite, montrée comme preuve. Remplie par Marc : vraie, avec sa source et sa date pour un résultat, et le nom de qui parle pour un avis. */
 export type CollabPassee = { marque: string; quoi: string; resultat: string; source: string; date: string; avis: string; auteur: string; image: string; video: string; /** La publication, sur son réseau. */ lien: string };
-/** Le prix d'un contenu seul, avant remise : un Reel, un carrousel, une photo, un lot de 3 stories. */
-export type Unites = { reel: number; carrousel: number; post: number; lots: number };
+/** Le prix d'un contenu seul, avant remise : un Reel, un carrousel, une photo, un lot de 3 stories. `ugc` : une vidéo tournée pour la
+ *  marque et pas publiée, jamais remisée ; 0 : il n'en fait pas ; null : pas encore rempli. */
+export type Unites = { reel: number; carrousel: number; post: number; lots: number; ugc: number | null };
 export type CreateurPage = {
   /** creators.id : interne, ne sort jamais. */
   id: string;
@@ -167,7 +168,7 @@ const collabs = (v: unknown): CollabPassee[] => liste(v, MAX.collabs).map((y) =>
   return { marque: txt(x.marque, 60), quoi: txt(x.quoi, 220), resultat: txt(x.resultat, 60), source: txt(x.source, 60), date: /^\d{4}-\d{2}-\d{2}$/.test(String(x.date ?? "")) ? String(x.date) : "", avis: txt(x.avis, 300), auteur: txt(x.auteur, 90), image: estVideo(m("image")) ? "" : m("image"), video: estVideo(m("video")) ? m("video") : "", lien: LIEN_POST.test(String(x.lien ?? "").trim()) ? String(x.lien).trim() : "" };
 });
 const unitesDe = (v: unknown): Unites | null => {
-  const o = obj(v), u = { reel: entier(o.reel, PRIX_MAX), carrousel: entier(o.carrousel, PRIX_MAX), post: entier(o.post, PRIX_MAX), lots: entier(o.lots, PRIX_MAX) };
+  const o = obj(v), u = { reel: entier(o.reel, PRIX_MAX), carrousel: entier(o.carrousel, PRIX_MAX), post: entier(o.post, PRIX_MAX), lots: entier(o.lots, PRIX_MAX), ugc: o.ugc === null || o.ugc === undefined ? null : entier(o.ugc, PRIX_MAX) };
   return u.reel || u.carrousel || u.post || u.lots ? u : null;
 };
 const chiffres = (v: unknown): ChiffrePage[] => liste(v, MAX.chiffres).map((x) => ({ nom: txt(obj(x).nom, 90), valeur: txt(obj(x).valeur, 40), source: txt(obj(x).source, 60), date: /^\d{4}-\d{2}-\d{2}$/.test(String(obj(x).date ?? "")) ? String(obj(x).date) : "" }));
@@ -275,7 +276,7 @@ export type Tarif = { total: number; /** À l'unité, sans remise ; égal au tot
 export type PagePublique = Omit<PageVente, "createurs" | "note" | "formules"> & {
   createurs: (Omit<CreateurPage, "id" | "pleins" | "prix" | "limites"> & { cle: string; /** Ses vues habituelles par Reel, si la page les montre. */ vues: number | null })[];
   /** `q` : ce que la formule contient, pour le calendrier et le détail. null : formule écrite à la main. */
-  formules: (Formule & { q: Unites | null })[];
+  formules: (Formule & { q: Omit<Unites, "ugc"> | null })[];
   /** Un par choix possible de créateurs : « c1 », « c2 », « c1+c2 »… puis par formule. Pas de prix : la formule n'y est pas. */
   tarifs: Record<string, Record<string, Tarif>>;
 };
@@ -304,6 +305,8 @@ function vuesDe(c: CreateurPage): number | null {
   const x = c.chiffres.find((y) => y.source && y.date && /^(?:par|per) Reel/.test(y.nom) && /^[\d\s.,]+ ?(?:vues|views)$/.test(y.valeur));
   return x ? Number(x.valeur.replace(/\D/g, "")) || null : null;
 }
+/** Un prix qui compte dans les formules a changé (l'UGC n'y est pas). */
+export const unitesChangees = (a: Unites | null, b: Unites | null) => (["reel", "carrousel", "post", "lots"] as const).some((k) => (a?.[k] ?? 0) !== (b?.[k] ?? 0));
 /** Un prix à l'unité change : les formules de départ suivent, avec les remises de toujours. */
 export function depuisUnites(c: CreateurPage): CreateurPage {
   if (!unitesPretes(c.unites)) return c;
@@ -333,7 +336,7 @@ export function pagePublique(p: PageVente): PagePublique {
     idee: { fin: p.idee.fin, gras: p.idee.gras, temps: p.idee.temps.filter((t) => t.titre || t.texte).map((t) => ({ titre: t.titre, texte: t.texte, secondes: t.secondes, image: t.image, video: t.video })) },
     titres: p.titres,
     createurs: presents.map(({ c, cle }) => ({
-      cle, nom: c.nom, compte: c.compte, role: c.role, accroche: c.accroche, atouts: c.atouts.filter(Boolean), choisir: c.choisir, collabs: c.collabs.filter((x) => x.marque).map((x) => ({ marque: x.marque, quoi: x.quoi, resultat: x.resultat, source: x.source, date: x.date, avis: x.avis, auteur: x.auteur, image: x.image, video: x.video, lien: x.lien })), vues: vuesDe(c), photo: c.photo, unites: presents.every((x) => unitesPretes(x.c.unites)) ? c.unites : null,
+      cle, nom: c.nom, compte: c.compte, role: c.role, accroche: c.accroche, atouts: c.atouts.filter(Boolean), choisir: c.choisir, collabs: c.collabs.filter((x) => x.marque).map((x) => ({ marque: x.marque, quoi: x.quoi, resultat: x.resultat, source: x.source, date: x.date, avis: x.avis, auteur: x.auteur, image: x.image, video: x.video, lien: x.lien })), vues: vuesDe(c), photo: c.photo, unites: c.unites && presents.every((x) => unitesPretes(x.c.unites)) ? { reel: c.unites.reel, carrousel: c.unites.carrousel, post: c.unites.post, lots: c.unites.lots, ugc: c.unites.ugc ?? 0 } : null,
       idees: c.idees.filter((i) => i.titre || i.resume).map((i) => ({ titre: i.titre, resume: i.resume, format: i.format, debut: i.debut, deroule: i.deroule.filter((d) => d.texte).map((d) => ({ moment: d.moment, texte: d.texte })), produit: i.produit, stories: i.stories, pourquoi: i.pourquoi })),
       chiffres: c.chiffres.filter((x) => x.nom && x.valeur && x.source && x.date).map((x) => ({ nom: x.nom, valeur: x.valeur, source: x.source, date: x.date })),
     })),
@@ -580,10 +583,10 @@ export function blocCreateur(c: LigneCreateur, ficheBrute: unknown, grille: Prix
 /** Les formules de départ, et leurs contenus pour la grille de prix (_shared/prixGrille.ts). */
 export const COMPOS: Record<string, { reel: number; carrousel?: number; stories: number }> = { trois: { reel: 3, stories: 9 }, deux: { reel: 2, stories: 6 }, lancement: { reel: 1, carrousel: 1, stories: 3 }, un: { reel: 1, stories: 3 } };
 /** Le prix d'un contenu seul, tel que la grille le donne. */
-export const unitesGrille = (g: { prix: { reel: number; carrousel: number; post: number; stories: number } }): Unites => ({ reel: g.prix.reel, carrousel: g.prix.carrousel, post: g.prix.post, lots: g.prix.stories });
+export const unitesGrille = (g: { prix: { reel: number; carrousel: number; post: number; stories: number; ugc: number } }): Unites => ({ reel: g.prix.reel, carrousel: g.prix.carrousel, post: g.prix.post, lots: g.prix.stories, ugc: g.prix.ugc });
 /** Quatre formules, plus la campagne sur mesure (Gianni, 1er janvier 2027 au soir : « plusieurs possibilités »). */
 /** Ce qu'une formule contient, seulement si son texte dit encore la même chose (Marc peut l'avoir changé à la main). */
-const contenuDe = (f: Formule): Unites | null => {
+const contenuDe = (f: Formule): Omit<Unites, "ugc"> | null => {
   const c = COMPOS[f.id];
   if (!c) return null;
   const dits = (f.contenu.match(/\d+/g) ?? []).map(Number), attendus = [c.reel, ...(c.carrousel ? [c.carrousel] : []), c.stories];
@@ -602,7 +605,7 @@ export const rafraichir = (p: PageVente, lus: readonly ({ ligne: LigneCreateur; 
   ...p,
   createurs: p.createurs.map((c) => {
     const l = lus.find((x) => x.ligne.id === c.id);
-    return l ? { ...c, prix: completer(c.prix, l.prix), pleins: completer(c.pleins, l.pleins), unites: c.unites ?? l.unites ?? null, chiffres: chiffresDuJour(l.ligne, lireFiche(l.fiche).sansAbonnes, l.reel ?? null, { jour, releves: l.releves, langue: p.langue }) } : c;
+    return l ? { ...c, prix: completer(c.prix, l.prix), pleins: completer(c.pleins, l.pleins), unites: c.unites ? { ...c.unites, ugc: c.unites.ugc ?? l.unites?.ugc ?? null } : l.unites ?? null, chiffres: chiffresDuJour(l.ligne, lireFiche(l.fiche).sansAbonnes, l.reel ?? null, { jour, releves: l.releves, langue: p.langue }) } : c;
   }),
 });
 

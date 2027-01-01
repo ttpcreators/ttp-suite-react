@@ -2805,6 +2805,7 @@ const grillePrixTool: Tool = {
       l.push("", "## Devis demandé", texteDevis(nom, dv, euro));
       if (dv.remisePct) l.push(`Remise de volume : ${dv.unites.toLocaleString("fr-FR")} contenus publiés → −${dv.remisePct} % (2 contenus −15 %, 3 à 5 −20 %, 6 et plus −25 % ; un lot de 3 stories compte pour un ; l'UGC n'est jamais remisé).`);
       if (opts.exclusivite !== "aucune" && !opts.exclusiviteMois) l.push("⚠ Exclusivité sans durée : préciser exclusivite_mois, sinon elle n'est pas comptée.");
+      if (dv.ugc && (opts.exclusivite !== "aucune" || opts.droitsTranches)) l.push("⚠ UGC : seule la publicité est comptée dessus. L'exclusivité et les droits de republication sur l'UGC se demandent à Marc.");
     }
     l.push("", "Montants HT, À VÉRIFIER : aucun prix ne part vers une marque sans le « oui » de Marc.");
     return ok(l.join("\n"));

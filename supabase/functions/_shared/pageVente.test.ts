@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ADRESSE_PAGE, aRepublier, alerteOuverture, avertissements, blocCreateur, cleOuverture, depuisUnites, etatPage, ficheDepuisPage, lienPage, lireEnvoi, lireFiche, lireLien, lirePage, media, modifier, nouvellePage, pagePublique, problemes, rafraichir, resumeSuivi, tarif, type IdeeCreateur, type PageVente } from "./pageVente.ts";
+import { ADRESSE_PAGE, aRepublier, alerteOuverture, avertissements, blocCreateur, cleOuverture, depuisUnites, etatPage, ficheDepuisPage, lienPage, lireEnvoi, lireFiche, lireLien, lirePage, media, modifier, nouvellePage, pagePublique, problemes, rafraichir, resumeSuivi, tarif, unitesChangees, type IdeeCreateur, type PageVente } from "./pageVente.ts";
 
 // Marque, créateurs, chiffres et prix inventés.
 const IMG = "https://exemple.supabase.co/storage/v1/object/public/pages-vente/a/b.jpg";
@@ -22,7 +22,7 @@ const page = (): PageVente => nouvellePage({
 
 const idee = (titre: string): IdeeCreateur => ({ titre, resume: "Il s'assoit entre deux rounds et raconte sa journée.", format: "Reel", debut: "La cloche sonne.", deroule: [1, 2, 3].map((i) => ({ moment: `Moment ${i}`, texte: "Il parle." })), produit: "La gourde est dans sa main.", stories: "", pourquoi: "Son public aime ses fins de séance." });
 /** La même page, une fois les idées écrites : elle peut partir. */
-const prete = (): PageVente => { const p = page(); for (const c of p.createurs) { c.idees = [idee("La minute"), idee("Le vestiaire")]; Object.assign(c.prix, { deux: c.prix.un * 2, lancement: c.prix.un }); c.unites = { reel: 4000, carrousel: 3000, post: 2400, lots: 1400 }; } p.ensemble.points = [{ titre: "Deux publics", texte: "Il entraîne, elle raconte." }, { titre: "Deux tons", texte: "Lui calme, elle drôle." }]; return p; };
+const prete = (): PageVente => { const p = page(); for (const c of p.createurs) { c.idees = [idee("La minute"), idee("Le vestiaire")]; Object.assign(c.prix, { deux: c.prix.un * 2, lancement: c.prix.un }); c.unites = { reel: 4000, carrousel: 3000, post: 2400, lots: 1400, ugc: 400 }; } p.ensemble.points = [{ titre: "Deux publics", texte: "Il entraîne, elle raconte." }, { titre: "Deux tons", texte: "Lui calme, elle drôle." }]; return p; };
 
 describe("les idées", () => {
   it("deux idées complètes par créateur, et pourquoi ensemble, sinon rien ne part", () => {
@@ -48,7 +48,7 @@ describe("les idées", () => {
 });
 
 describe("la campagne sur mesure", () => {
-  const u = { reel: 5400, carrousel: 4050, post: 3250, lots: 1900 };
+  const u = { reel: 5400, carrousel: 4050, post: 3250, lots: 1900, ugc: 400 };
   it("n'est proposée que si tous les créateurs ont leurs prix à l'unité", () => {
     const p = prete();
     p.createurs[0].unites = u;
@@ -71,7 +71,7 @@ describe("la campagne sur mesure", () => {
 });
 
 describe("après une négociation", () => {
-  const u = { reel: 3100, carrousel: 2350, post: 1850, lots: 1100 };
+  const u = { reel: 3100, carrousel: 2350, post: 1850, lots: 1100, ugc: 400 };
   it("un prix à l'unité entraîne toutes ses formules, aux remises de toujours", () => {
     const c = depuisUnites({ ...page().createurs[0], unites: u });
     expect(c.prix).toMatchObject({ un: 3550, deux: 6700, lancement: 5250, trois: 9450 });
@@ -91,6 +91,28 @@ describe("après une négociation", () => {
     expect(brut).toContain("Il tourne vite");
     expect(brut).not.toContain("peu de public");
     expect(ficheDepuisPage(p, 0, {})).toMatchObject({ atouts: ["Il tourne vite"], limites: "peu de public féminin" });
+  });
+});
+
+describe("l'UGC", () => {
+  const u = { reel: 540, carrousel: 410, post: 320, lots: 190 };
+  const met = (ugc: unknown) => { const p = prete(); p.createurs[0].unites = { ...u, ugc } as never; return lirePage(JSON.parse(JSON.stringify(p))); };
+  it("sort avec son prix ; 0 : il n'en fait pas ; jamais rempli : pas montré", () => {
+    for (const [ugc, lu, sorti] of [[400, 400, 400], [0, 0, 0], [undefined, null, 0]] as const) {
+      const p = met(ugc);
+      expect(p.createurs[0].unites?.ugc).toBe(lu);
+      expect(pagePublique(p).createurs[0].unites?.ugc).toBe(sorti);
+      expect(problemes(p, J0)).toEqual([]);
+    }
+  });
+  it("se remplit depuis la grille, sans toucher à un refus ni aux autres prix", () => {
+    const l = { ligne: ligne(ID1, "THÉO VARENNE"), unites: { reel: 1, carrousel: 1, post: 1, lots: 1, ugc: 400 } };
+    expect(rafraichir(met(undefined), [l], J0).createurs[0].unites).toEqual({ ...u, ugc: 400 });
+    expect(rafraichir(met(0), [l], J0).createurs[0].unites?.ugc).toBe(0);
+  });
+  it("son prix ne change pas les formules", () => {
+    expect(unitesChangees({ ...u, ugc: 400 }, { ...u, ugc: null })).toBe(false);
+    expect(unitesChangees({ ...u, ugc: 400 }, { ...u, reel: 1, ugc: 400 })).toBe(true);
   });
 });
 
