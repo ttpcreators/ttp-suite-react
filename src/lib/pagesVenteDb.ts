@@ -13,7 +13,7 @@ import { readTarifGrid } from "@/lib/pricingTTP";
 import { composer } from "../../supabase/functions/_shared/prixGrille.ts";
 import type { ReleveLu } from "../../supabase/functions/_shared/pointsCreateur.ts";
 import {
-  BUCKET_PAGES, COMPOS, lireFiche, nouvellePage,
+  BUCKET_PAGES, COMPOS, lireFiche, nouvellePage, unitesGrille, type Unites,
   type FicheVente, type LigneCreateur, type LigneSuivi, type PageVente,
 } from "../../supabase/functions/_shared/pageVente.ts";
 import type { LanguePage } from "../../supabase/functions/_shared/pageVenteLangue.ts";
@@ -68,13 +68,14 @@ async function lireCreateurs(ids: string[]): Promise<{ ligne: LigneCreateur; fic
   });
 }
 
-export type PrixFormules = { prix: Record<string, number>; pleins: Record<string, number>; planchers: Record<string, number>; reel: number | null };
-/** Les prix et planchers de la grille (Tarifs › Grille) pour les trois formules de départ. */
+export type PrixFormules = { prix: Record<string, number>; pleins: Record<string, number>; planchers: Record<string, number>; reel: number | null; unites: Unites | null };
+/** Les prix et planchers de la grille (Tarifs › Grille) pour les formules de départ. */
 export async function prixFormules(creatorId: string): Promise<PrixFormules> {
   const g = await grilleDuCreateur(creatorId, Date.now()).catch(() => null);
-  const sortie: PrixFormules = { prix: {}, pleins: {}, planchers: {}, reel: null };
+  const sortie: PrixFormules = { prix: {}, pleins: {}, planchers: {}, reel: null, unites: null };
   if (!g || g.surDevis) return sortie;
   sortie.reel = g.prix.reel;
+  sortie.unites = unitesGrille(g);
   for (const [k, compo] of Object.entries(COMPOS)) {
     const d = composer(g, compo);
     sortie.prix[k] = d.total;

@@ -8,7 +8,7 @@ import { HelpTip } from "@/components/ui/help-tip";
 import { toast } from "@/components/ui/toast";
 import { DetailRows } from "@/components/brand-tile";
 import { NewMailDialog } from "@/components/mail-tools";
-import { Apercu, Bloc, ChiffresChamps, DeuxTitres, IdeeChamps, LanguePicker, Liste, Media, PETIT, Rang } from "@/components/page-vente-champs";
+import { Apercu, Bloc, ChiffresChamps, DeuxTitres, IdeeChamps, IdeesChamps, LanguePicker, Liste, Media, PETIT, Rang } from "@/components/page-vente-champs";
 import { fmtDay, fmtDayTime } from "@/lib/dates";
 import { DEAL_MINIMUM_HT } from "@/lib/devisPlus";
 import { createurPourPage, ecrireFicheVente, ecrirePage, lireFicheVente, prixFormules, publier, relirePage, type Proposition, type SuiviLigne } from "@/lib/pagesVenteDb";
@@ -286,6 +286,10 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
             <Liste items={p.ensemble.points} max={MAX.points} onChange={(points) => maj({ ensemble: { ...p.ensemble, points } })} ajouter="Une raison" nom={(x, i) => x.titre || `Raison ${i + 1}`} neuf={() => ({ titre: "", texte: "" })}>
               {(x, set) => <><TextField label="En deux mots" value={x.titre} onChange={(titre) => set({ ...x, titre })} /><TextAreaField label="En une phrase" rows={2} value={x.texte} onChange={(texte) => set({ ...x, texte })} /></>}
             </Liste>
+            <span className="text-[14px] font-semibold text-foreground">Dans quel ordre</span>
+            <Liste items={p.ensemble.ordre} max={MAX.points} onChange={(ordre) => maj({ ensemble: { ...p.ensemble, ordre } })} ajouter="Une étape" nom={(x, i) => x.titre || `Étape ${i + 1}`} neuf={() => ({ titre: "", texte: "" })}>
+              {(x, set) => <><TextField label="Quand" value={x.titre} onChange={(titre) => set({ ...x, titre })} placeholder="Semaine 1" /><TextAreaField label="Qui publie, et pourquoi à ce moment" rows={2} value={x.texte} onChange={(texte) => set({ ...x, texte })} /></>}
+            </Liste>
             <TextAreaField label="Notre conseil" rows={2} value={p.ensemble.conseil} onChange={(conseil) => maj({ ensemble: { ...p.ensemble, conseil } })} />
           </Bloc>
         )}
@@ -312,7 +316,7 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
         </Bloc>
 
         <Bloc titre="Les options" resume={p.options.map((o) => o.nom).join(", ") || "Aucune"}>
-          <Liste items={p.options} max={MAX.options} onChange={(options) => maj({ options })} ajouter="Une option" nom={(o, i) => o.nom || `Option ${i + 1}`} neuf={() => ({ id: nouvelId("o"), nom: "", detail: "", pct: 0, incluse: [] })}>
+          <Liste items={p.options} max={MAX.options} onChange={(options) => maj({ options })} ajouter="Une option" nom={(o, i) => o.nom || `Option ${i + 1}`} neuf={() => ({ id: nouvelId("o"), nom: "", detail: "", pct: 0, pas: 1, max: 3, incluse: [] })}>
             {(o, set) => (
               <>
                 <Rang>
@@ -320,11 +324,22 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
                   <TextField label="En % de la formule" keyboard="numeric" value={o.pct ? String(o.pct) : ""} onChange={(v) => set({ ...o, pct: Number(v.replace(/\D/g, "")) || 0 })} className="sm:max-w-[170px]" />
                 </Rang>
                 <TextField label="Détail" value={o.detail} onChange={(detail) => set({ ...o, detail })} />
+                <Rang>
+                  <TextField label="Mois par palier" keyboard="numeric" value={o.pas ? String(o.pas) : ""} onChange={(v) => set({ ...o, pas: Number(v.replace(/\D/g, "")) || 0 })} />
+                  <TextField label="Nombre de paliers" keyboard="numeric" value={o.max ? String(o.max) : ""} onChange={(v) => set({ ...o, max: Number(v.replace(/\D/g, "")) || 0 })} />
+                </Rang>
                 <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">Déjà comprise dans
                   {p.formules.filter((f) => f.nom).map((f) => { const on = o.incluse.includes(f.id); return <button key={f.id} type="button" aria-pressed={on} onClick={() => set({ ...o, incluse: on ? o.incluse.filter((x) => x !== f.id) : [...o.incluse, f.id] })} className={cn("min-h-11 rounded-full px-3 text-[13px] font-semibold sm:min-h-8", on ? "bg-primary text-primary-foreground" : "bg-field text-foreground hover:bg-rowhover")}>{f.nom}</button>; })}
                 </div>
               </>
             )}
+          </Liste>
+        </Bloc>
+
+        <Bloc titre="Les questions" resume={p.questions.length ? `${p.questions.length} réponses prêtes` : "Aucune"}>
+          <DeuxTitres label="Titre" v={p.titres.questions} onChange={(questions) => maj({ titres: { ...p.titres, questions } })} />
+          <Liste items={p.questions} max={MAX.questions} onChange={(questions) => maj({ questions })} ajouter="Une question" nom={(x, i) => x.titre || `Question ${i + 1}`} neuf={() => ({ titre: "", texte: "" })}>
+            {(x, set) => <><TextField label="Question" value={x.titre} onChange={(titre) => set({ ...x, titre })} /><TextAreaField label="Réponse" rows={3} value={x.texte} onChange={(texte) => set({ ...x, texte })} /></>}
           </Liste>
         </Bloc>
 
@@ -356,10 +371,7 @@ function CreateurChamps({ c, set, formules, onGarder }: { c: CreateurPage; set: 
       </Rang>
       <TextField label="Ce qu'il apporte" value={c.role} onChange={(role) => set({ ...c, role })} placeholder="Installer la confiance" />
       <TextAreaField label="Son univers" rows={2} value={c.accroche} onChange={(accroche) => set({ ...c, accroche })} />
-      <TextField label="Le titre de son idée" value={c.idee.titre} onChange={(titre) => set({ ...c, idee: { ...c.idee, titre } })} />
-      <TextAreaField label="La première seconde" rows={2} value={c.idee.debut} onChange={(debut) => set({ ...c, idee: { ...c.idee, debut } })} />
-      <TextAreaField label="Ce qui se passe" rows={3} value={c.idee.scene} onChange={(scene) => set({ ...c, idee: { ...c.idee, scene } })} />
-      <TextAreaField label="Pourquoi ça marche avec lui" rows={2} value={c.idee.pourquoi} onChange={(pourquoi) => set({ ...c, idee: { ...c.idee, pourquoi } })} />
+      <IdeesChamps v={c.idees} onChange={(idees) => set({ ...c, idees })} />
       <Media label="Photo" genre="image" url={c.photo} onChange={(photo) => set({ ...c, photo })} />
       <ChiffresChamps v={c.chiffres} onChange={(chiffres) => set({ ...c, chiffres })} />
       <Rang>{formules.map((f) => <TextField key={f.id} label={`${f.nom || "Formule"}, prix HT`} keyboard="numeric" value={c.prix[f.id] ? String(c.prix[f.id]) : ""} onChange={(v) => set({ ...c, prix: { ...c.prix, [f.id]: Number(v.replace(/\D/g, "")) || 0 } })} />)}</Rang>

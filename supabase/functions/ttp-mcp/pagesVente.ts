@@ -22,7 +22,7 @@ import { alertesExclu, foldName, readExclusivites, texteAlerte } from "../_share
 import { lignePage } from "../_shared/lienApp.ts";
 import { nomDuRoster } from "../_shared/nomRoster.ts";
 import {
-  aRepublier, avertissements, changerLanguePage, COMPOS, etatPage, euros, ficheDepuisPage, jourFr, lienPage, lireFiche, lirePage, modifier, nouvellePage, problemes, rafraichir, resumeSuivi,
+  aRepublier, avertissements, changerLanguePage, COMPOS, etatPage, euros, ficheDepuisPage, jourFr, lienPage, lireFiche, lirePage, modifier, nouvellePage, problemes, rafraichir, resumeSuivi, unitesGrille,
   type LigneCreateur, type LigneSuivi, type Modification, type PageVente,
 } from "../_shared/pageVente.ts";
 import type { ReleveLu } from "../_shared/pointsCreateur.ts";
@@ -64,13 +64,13 @@ function duRoster(liste: LigneCreateur[], saisi: string): LigneCreateur | Return
   return !r || "erreur" in r ? fail(`Créateur refusé : ${r && "erreur" in r ? r.erreur : "nom vide."}`) : liste.find((c) => c.name === r.nom)!;
 }
 
-/** Prix et planchers de la grille pour les trois formules de départ. */
+/** Prix et planchers de la grille pour les formules de départ. */
 async function prixDe(sb: SupabaseClient, nom: string) {
   const prix: Record<string, number> = {}, pleins: Record<string, number> = {}, planchers: Record<string, number> = {};
   const l = await grilleDuRoster(sb, nom, Date.now());
   const g = "erreur" in l ? null : grillePrix(l.entree);
   if (g && !g.surDevis) for (const [k, c] of Object.entries(COMPOS)) { const d = composer(g, c); prix[k] = d.total; pleins[k] = d.sousTotal; planchers[k] = d.plancher; }
-  return { prix, pleins, planchers, reel: g && !g.surDevis ? g.prix.reel : null };
+  return { prix, pleins, planchers, reel: g && !g.surDevis ? g.prix.reel : null, unites: g && !g.surDevis ? unitesGrille(g) : null };
 }
 /** Les chiffres lus sur ses captures. Table pas encore créée : la relève quotidienne seule. */
 async function relevesDe(sb: SupabaseClient, id: string): Promise<ReleveLu[]> {
@@ -92,7 +92,7 @@ const resume = (p: PageVente) => [
   ...(p.langue === "en" ? ["- Langue : anglais"] : []),
   `- Titre : ${p.ouverture.fin} ${p.ouverture.gras}`,
   `- Ce qu'on a compris d'elle : ${p.compris ? "écrit" : "à écrire"}`,
-  ...p.createurs.map((c) => `- Idée pour ${c.nom} : ${c.idee.titre || "à écrire"} · chiffres prouvés : ${c.chiffres.map((x) => `${x.valeur} (${x.source}, ${x.date})`).join(" ; ") || "aucun"}`),
+  ...p.createurs.map((c) => `- Idées pour ${c.nom} : ${c.idees.map((i) => i.titre).filter(Boolean).join(" ; ") || "à écrire (deux ou trois)"} · chiffres prouvés : ${c.chiffres.map((x) => `${x.valeur} (${x.source}, ${x.date})`).join(" ; ") || "aucun"}`),
   ...p.createurs.map((c) => `- ${c.nom} : ${p.formules.map((f) => `${f.nom} ${c.prix[f.id] ? euros(c.prix[f.id]) : "prix à fixer"}`).join(", ")} (HT)`),
   `- Valable jusqu'au ${jourFr(p.validite) || "?"}`,
 ].join("\n");
@@ -146,7 +146,7 @@ const preparer: AdminTool = {
   name: "preparer_page_vente",
   title: "Préparer une page de vente",
   description:
-    "Prépare le BROUILLON de la page de vente d'une marque, avec un à trois créateurs : ses points forts PROUVÉS du jour (trois au plus, avec source et date ; jamais un chiffre du media kit), son dossier de vente, deux formules (une vidéo, trois mois) au prix de la grille, et le prix à plusieurs déjà remisé. À appeler dès qu'une marque est intéressée, après ouvrir_deal. La marque n'en voit rien. Vérifie l'exclusivité. Une page existe déjà pour cette négociation ou cette marque : elle est rendue telle quelle, sauf `nouvelle: true`. Ensuite, lis le site de la marque (lire_site_marque) et le dossier de chaque créateur (dossier_prive), puis écris avec modifier_page_vente : compris, createurs.1.role, createurs.1.idee (titre, debut, scene, pourquoi) pour CHAQUE créateur, et ensemble.points à partir de deux. Une idée doit ne marcher qu'avec ce créateur et cette marque.",
+    "Prépare le BROUILLON de la page de vente d'une marque, avec un à trois créateurs : ses points forts PROUVÉS du jour (trois au plus, avec source et date ; jamais un chiffre du media kit), son dossier de vente, quatre formules au prix de la grille, une campagne sur mesure que la marque compose elle-même, et le prix à plusieurs déjà remisé. À appeler dès qu'une marque est intéressée, après ouvrir_deal. La marque n'en voit rien. Vérifie l'exclusivité. Une page existe déjà pour cette négociation ou cette marque : elle est rendue telle quelle, sauf `nouvelle: true`. Ensuite, lis le site de la marque (lire_site_marque) et le dossier de chaque créateur (dossier_prive), puis écris avec modifier_page_vente : compris, createurs.1.role, createurs.1.idees (DEUX ou TROIS idées complètes par créateur, jamais une seule) et, à partir de deux créateurs, ensemble.points, ensemble.ordre et ensemble.conseil. Une idée doit ne marcher qu'avec ce créateur et cette marque.",
   inputSchema: {
     type: "object",
     properties: {
@@ -199,19 +199,19 @@ const preparer: AdminTool = {
     const { data, error: e } = await sb.from("propositions").insert({ jeton: "", marque, contact_id: contact, prospect_id: nego || null, brouillon: p, maj_par: PAR }).select("id, version").single();
     if (e || !data) return muette(e);
     return ok([`✓ Brouillon prêt pour ${marque} (version ${data.version}, id ${data.id}). La marque n'en voit rien.`, resume(p), ...aDire, ...(await controle(sb, p)), lignePage("pagesvente", data.id as string),
-      "Suite : ce qu'on a compris d'elle, une idée par créateur, pourquoi ensemble (modifier_page_vente), puis la carte de Marc pour mettre_en_ligne_page_vente."].join("\n"));
+      "Suite : ce qu'on a compris d'elle, deux ou trois idées détaillées par créateur, pourquoi ensemble et dans quel ordre (modifier_page_vente), puis la carte de Marc pour mettre_en_ligne_page_vente."].join("\n"));
   },
 };
 
 const MODIFS = {
   type: "array", minItems: 1, maxItems: 60,
-  items: { type: "object", properties: { chemin: { type: "string", description: "Le champ, avec des points : ouverture.gras, idee.temps.2.texte, createurs.1.prix.trois, formules.+ (ajouter), conditions.3" }, valeur: { description: "La nouvelle valeur (texte, nombre, liste ou objet) ; null retire" } }, required: ["chemin", "valeur"], additionalProperties: false },
+  items: { type: "object", properties: { chemin: { type: "string", description: "Le champ, avec des points : ouverture.gras, createurs.1.idees.2.produit, createurs.1.prix.trois, formules.+ (ajouter), conditions.3" }, valeur: { description: "La nouvelle valeur (texte, nombre, liste ou objet) ; null retire" } }, required: ["chemin", "valeur"], additionalProperties: false },
 };
 const modifierPage: AdminTool = {
   name: "modifier_page_vente",
   title: "Modifier une page de vente ou le dossier d'un créateur",
   description:
-    "Change ce que tu veux dans une page de vente : langue (fr ou en), textes, images, vidéos, idée, chiffres, prix, formules, options, conditions, date. `page` seule : toute la page. `page` et `createur` : son bloc dans cette page (role, accroche, photo, idee.scene, prix.un…). `createur` seul : son dossier de vente, repris dans ses prochaines pages (role, accroche, photo, sansAbonnes, ouverture.image, ouverture.video, idee, prix). Écrit le BROUILLON : la marque garde la version en ligne jusqu'à la prochaine mise en ligne. Tout est fait ou rien. Les éléments d'une liste se comptent à partir de 1 (ou par leur nom). Images et vidéos : seulement celles déposées dans l'app. N'écris JAMAIS un chiffre de créateur dans un texte : la mise en ligne le refuse. Ses chiffres viennent seuls, avec leur preuve (`relire_chiffres: true` les remet au jour). Écris pour convaincre une marque pressée, sur son téléphone : une idée par texte, une phrase courte (ouverture 110 signes, le reste 90 au plus), ce qu'elle y gagne d'abord, le chiffre le plus fort bien en vue, des verbes et des scènes qu'on voit. Zéro remplissage, zéro superlatif, et rien qu'on ne puisse prouver : jamais de résultat promis.",
+    "Change ce que tu veux dans une page de vente : langue (fr ou en), textes, images, vidéos, idée, chiffres, prix, formules, options, conditions, date. `page` seule : toute la page. `page` et `createur` : son bloc dans cette page (role, accroche, photo, idees.1.resume, idees.+, prix.un…). `createur` seul : son dossier de vente, repris dans ses prochaines pages (role, accroche, photo, sansAbonnes, ouverture.image, ouverture.video, idee, prix). Écrit le BROUILLON : la marque garde la version en ligne jusqu'à la prochaine mise en ligne. Tout est fait ou rien. Les éléments d'une liste se comptent à partir de 1 (ou par leur nom). Images et vidéos : seulement celles déposées dans l'app. N'écris JAMAIS un chiffre de créateur dans un texte : la mise en ligne le refuse. Ses chiffres viennent seuls, avec leur preuve (`relire_chiffres: true` les remet au jour). Écris pour convaincre une marque pressée, sur son téléphone : des titres courts, des verbes, des scènes qu'on voit. Mais une idée n'est JAMAIS une ligne : elle est repliée sur la page, donc détaille la. Chaque idée de `createurs.N.idees` (deux au moins, trois au plus, vraiment différentes entre elles) : `titre` ; `resume` (l'histoire en deux ou trois phrases) ; `format` (« Reel de 30 à 45 secondes ») ; `debut` (ce qu'on voit ou entend à la première seconde) ; `deroule` (trois à cinq moments, { moment: « 0 à 5 s », texte }) ; `produit` (comment il entre dans la scène, à quel geste) ; `stories` (ce que racontent les trois stories autour) ; `pourquoi` (ce que son public aime chez lui, et ce que la marque y gagne). À plusieurs créateurs : `ensemble.points` (deux à quatre : le public, l'émotion, le rôle de chacun), `ensemble.ordre` ({ titre: « Semaine 1 », texte : qui publie et comment la vidéo suivante y répond }) et `ensemble.conseil` (qui prendre si elle n'en veut qu'un). Zéro remplissage, zéro superlatif, et rien qu'on ne puisse prouver : jamais de résultat promis.",
   inputSchema: {
     type: "object",
     properties: {
@@ -260,7 +260,7 @@ const modifierPage: AdminTool = {
         const ligne = tous.find((y) => y.id === x.id);
         if (!ligne) continue;
         const { data: fiche } = await sb.from("fiches_vente").select("contenu").eq("creator_id", ligne.id).maybeSingle();
-        lus.push({ ligne, fiche: (fiche as { contenu?: unknown } | null)?.contenu, releves: await relevesDe(sb, ligne.id), reel: (await prixDe(sb, ligne.name)).reel });
+        lus.push({ ligne, fiche: (fiche as { contenu?: unknown } | null)?.contenu, releves: await relevesDe(sb, ligne.id), ...(await prixDe(sb, ligne.name)) });
       }
       r.contenu = rafraichir(r.contenu, lus, jourParis());
     }
