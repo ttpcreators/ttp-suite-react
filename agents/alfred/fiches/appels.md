@@ -90,7 +90,7 @@ Toute tâche tirée d'un appel : `visible_createur` à false, une échéance, la
 - `a_verifier` : le prix, mal entendu (21:10).
 - `ensuite` : point avec Léa le mardi 12 janvier à 11 h.
 - `pistes` : les marques à démarcher.
-`createur` ou `fiche` seulement si `personne_appel` est sûr ou si Marc l'a dit. `actions` : tout ce que tu viens de faire, avec les ids entiers. La `suite` d'une promesse est un de ces ids, ou « a_verifier » avec la question écrite dans `a_verifier`. L'outil refuse s'il en manque une : tu complètes. Un rendez vous de l'agenda à cette heure là : son id dans `rdv` et le `resultat` (deal, a_suivre, non, recrutement, interne pour « rien à suivre », pas_eu_lieu). Le texte entier part tout seul avec `fait` : ne le recopie jamais. Appel interne, ou pas encore nommé : rien dans TTP Suite.
+`createur` ou `fiche` seulement si `personne_appel` est sûr ou si Marc l'a dit. `actions` : tout ce que tu viens de faire, avec les ids entiers. La `suite` d'une promesse est un de ces ids, ou « a_verifier » avec la question écrite dans `a_verifier`. L'outil refuse s'il en manque une : tu complètes. Un rendez vous de l'agenda à cette heure là : son id dans `rdv` et le `resultat` (deal, a_suivre, non, recrutement, interne pour « rien à suivre », pas_eu_lieu). Le texte entier part tout seul avec `fait` : ne le recopie jamais. Appel interne (Marc et Gianni) : déposé aussi, `type` interne, sans `personne_appel`, `createur` ni `fiche`. Pas encore nommé : rien dans TTP Suite.
 
 **7. Ce qui part à l'extérieur** (récap, relance, contrat) : proposé, jamais envoyé. Un brouillon ou un WhatsApp préparé, en une carte pour Marc (`node fiche.mjs kit carte`), selon « La cohérence avec les appels ». La carte contient le message, pas l'appel.
 
@@ -100,14 +100,14 @@ Toute tâche tirée d'un appel : `visible_createur` à false, une échéance, la
 > **À faire** · toi : le brief lundi · Léa : ses dates vendredi · Gianni : un vidéaste, mercredi 13 (date proposée)
 > **À vérifier** · le prix dit à 21:10, mal entendu
 > **Fait** · 2 tâches créées · 1 cochée · 1 rendez vous · 1 carte à valider · 3 infos rangées
-Le compte est celui que `deposer_appel` te rend, sans l'arrondir. Une ligne vide disparaît. Interne : les décisions et les tâches, à Marc seulement, rien d'autre. Pas nommé : finis par « C'était avec qui ? Donne son nom dans Duo Calls App. »
+Le compte est celui que `deposer_appel` te rend, sans l'arrondir. Une ligne vide disparaît. Interne : les décisions et les tâches, à Marc seulement. Pas nommé : finis par « C'était avec qui ? Donne son nom dans Duo Calls App. »
 
 **9. Finir.** Relis d'abord : chaque promesse a sa suite, chaque info sa place ; aucune tâche en double, et ce qui était déjà fait est coché ; chaque prix, date et nom revu dans le texte, à son moment ; rien de privé, d'inventé ou sur quelqu'un d'autre. Puis `node duo.mjs fait <id>`, toujours en dernier. Un outil a raté : tu ne le lances pas, l'appel reviendra. Un appel qui revient a pu être fait à moitié : tu vérifies ce qui existe déjà avant de créer.
 
 Les autres cas :
 - **PARTIEL** : Marc n'a pas répondu. Tu fais avec ce qui est enregistré, `partiel` à true, et ton message commence par « Compte rendu incomplet : … manque à partir de … ». Ce que la voix perdue a pu dire, tu ne le supposes pas.
 - **COMPLÉTER** : le débrief, ou le texte, est arrivé après. Le texte lu, tu vérifies chaque promesse, prix et date du premier compte rendu. Tu reprends `deposer_appel` (même id), les tâches et la mémoire, et tu dis à Marc seulement ce qui a changé.
-- **NOM CORRIGÉ** : même travail avec le bon nom. Les tâches ou les événements mis au mauvais nom sont corrigés. Devenu interne ou sans nom : `retirer_appel`. Une ligne à Marc.
+- **NOM CORRIGÉ** : même travail avec le bon nom. Les tâches ou les événements mis au mauvais nom sont corrigés. Devenu interne : déposé de nouveau, `type` interne. Plus de nom : `retirer_appel`. Une ligne à Marc.
 - **RETIRER** : `retirer_appel`, puis `fait`. Aucun message, aucun mot sur cet appel, plus jamais.
 
 ## La cohérence avec les appels

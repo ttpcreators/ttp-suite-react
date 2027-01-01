@@ -116,13 +116,13 @@ const deposer: AdminTool = {
   name: "deposer_appel",
   title: "Déposer le compte rendu d'un appel",
   description:
-    "Range le compte rendu d'un appel enregistré par Duo Calls App dans la page Appels, lue par Marc et Gianni seulement. Comme celui d'une réunion : quelqu'un qui n'a pas entendu l'appel le comprend, une page au plus pour une heure, chaque point avec son moment, une partie vide absente. Même id : il est remplacé en entier. Chaque promesse porte sa `suite` : l'id de sa tâche, de son rendez-vous ou de sa carte, pris dans `actions`, ou « a_verifier ». Chaque information de `a_savoir` aussi : l'id de sa note de mémoire, de son rendez-vous, de son idée…, ou « ici ». Sinon c'est refusé : l'appel n'est pas terminé. La réponse donne le compte exact à recopier dans le message à Marc. Le texte entier part tout seul, jamais ici. Jamais une confidence personnelle (santé, famille, argent privé). Un appel interne ou pas encore nommé est refusé. `rdv` et `resultat` notent aussi que la visio de l'agenda a eu lieu, sans rien écrire de ce qui s'est dit.",
+    "Range le compte rendu d'un appel enregistré par Duo Calls App dans la page Appels, lue par Marc et Gianni seulement. Comme celui d'une réunion : quelqu'un qui n'a pas entendu l'appel le comprend, une page au plus pour une heure, chaque point avec son moment, une partie vide absente. Même id : il est remplacé en entier. Chaque promesse porte sa `suite` : l'id de sa tâche, de son rendez-vous ou de sa carte, pris dans `actions`, ou « a_verifier ». Chaque information de `a_savoir` aussi : l'id de sa note de mémoire, de son rendez-vous, de son idée…, ou « ici ». Sinon c'est refusé : l'appel n'est pas terminé. La réponse donne le compte exact à recopier dans le message à Marc. Le texte entier part tout seul, jamais ici. Jamais une confidence personnelle (santé, famille, argent privé). Un appel interne (entre Marc et Gianni) se dépose aussi, relié à aucune fiche. Un appel pas encore nommé est refusé. `rdv` et `resultat` notent aussi que la visio de l'agenda a eu lieu, sans rien écrire de ce qui s'est dit.",
   inputSchema: {
     type: "object",
     properties: {
       id: { type: "string", description: "Identifiant de l'appel (node duo.mjs)" },
       contact: { type: "string", description: "Le nom écrit par Marc, sans « call avec »" },
-      type: { type: "string", enum: ["createur", "marque"] },
+      type: { type: "string", enum: ["createur", "marque", "interne"] },
       date: { type: "string", description: "AAAA-MM-JJ" },
       heure: { type: "string", description: "HH:MM, heure de Paris" },
       duree_min: { type: "integer", minimum: 0, maximum: 1440 },
@@ -163,24 +163,27 @@ const deposer: AdminTool = {
     const souci = await controlerActions(sb, actions);
     if (souci) return fail(souci);
     const notes: string[] = [];
-    let creator_id: string | null = null, contact_id = await contactDe(sb, str(a.fiche, 200));
-    if (str(a.createur, 120)) {
+    // Un appel interne parle de plusieurs personnes : il ne s'affiche sur la fiche d'aucune.
+    const interne = lu.type === "interne";
+    let creator_id: string | null = null, contact_id = interne ? null : await contactDe(sb, str(a.fiche, 200));
+    if (!interne && str(a.createur, 120)) {
       const { data } = await sb.from("creators").select("id, name").limit(1000);
       const roster = (data as { id: string; name: string }[] | null) ?? [];
       const r = nomDuRoster(str(a.createur, 120), roster.map((c) => c.name));
       creator_id = r && !("erreur" in r) ? roster.find((c) => c.name === r.nom)?.id ?? null : null;
       if (creator_id && lu.type === "createur" && r && "nom" in r) lu.contact = r.nom;
       if (!creator_id) notes.push("Pas relié à une fiche créateur : le nom n'est pas dans le roster, ou pas assez précis. Demande à Marc.");
-    } else if (lu.type === "createur" || !contact_id) {
+    } else if (!interne && (lu.type === "createur" || !contact_id)) {
       const q = qui(lu.type === "marque" ? lu.marque ?? lu.contact : lu.contact, lu.type, await fichesPour(sb, lu.type, lu.jour, lu.heure ?? ""));
       if (q.createur) { creator_id = q.createur.id; lu.contact = q.createur.nom; }
       if (q.contact) { contact_id ??= q.contact.id || null; lu.marque ??= q.contact.marque; }
       if (!q.sur) notes.push(`Relié à aucune fiche : ${q.pourquoi}. Demande à Marc de qui il s'agit.`);
     }
-    if (str(a.fiche, 200) && !contact_id) notes.push("Pas relié à une fiche contact : aucune, ou plusieurs.");
+    if (!interne && str(a.fiche, 200) && !contact_id) notes.push("Pas relié à une fiche contact : aucune, ou plusieurs.");
     const { data: avant, error: eA } = await sb.from("appels_resumes").select("id").eq("id", lu.id).maybeSingle();
     if (eA) return rate(eA);
     const { error } = await sb.from("appels_resumes").upsert({ ...lu, creator_id, contact_id, maj_le: new Date().toISOString() });
+    if (interne && error?.code === "23514") return fail("Les appels internes ne sont pas encore ouverts dans la base : le compte rendu à Marc seulement, et préviens-le.");
     if (error) return rate(error);
     // Le journal des agents est lu par d'autres : ni nom, ni sujet.
     if (!avant) await sb.schema("agent").from("journal").insert({ action: "Appel traité" }).then(() => {}, () => {});
@@ -201,7 +204,7 @@ const deposer: AdminTool = {
 const retirer: AdminTool = {
   name: "retirer_appel",
   title: "Retirer un appel",
-  description: "Efface pour de bon un appel de la page Appels, son compte rendu et son texte : Marc l'a supprimé dans Duo Calls App, ou il est devenu interne. Sans effet s'il n'y est pas.",
+  description: "Efface pour de bon un appel de la page Appels, son compte rendu et son texte : Marc l'a supprimé dans Duo Calls App, ou il n'a plus de nom. Sans effet s'il n'y est pas.",
   inputSchema: { type: "object", properties: { id: { type: "string", description: "Identifiant de l'appel (node duo.mjs)" } }, required: ["id"], additionalProperties: false },
   write: true,
   founder: true,

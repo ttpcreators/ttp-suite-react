@@ -17,7 +17,7 @@ export type Promesse = { a: string; qui: string; quoi: string; pour: string; sui
 /** Une marque à démarcher, et qui en a parlé : ce que le créateur veut n'est pas ce que Marc suggère. */
 export type Piste = { marque: string; de: "createur" | "marc" | "autre" };
 export type Appel = {
-  id: string; contact: string; type: "createur" | "marque"; creator_id: string | null; contact_id: string | null; marque: string | null;
+  id: string; contact: string; type: "createur" | "marque" | "interne"; creator_id: string | null; contact_id: string | null; marque: string | null;
   jour: string; heure: string | null; duree_min: number | null; presents: string | null;
   /** L'essentiel. Les autres parties du compte rendu suivent ; une partie vide ne s'affiche pas. */
   resume: string; decide: Point[]; promesses: Promesse[]; a_savoir: Point[]; pas_tranche: Point[]; a_verifier: Point[]; ensuite: string | null;
@@ -50,9 +50,8 @@ const ESSENTIEL = 1000;
 export function lireDepot(a: Record<string, unknown>, aujourdhui: string): Omit<Appel, "creator_id" | "contact_id"> | { erreur: string } {
   const id = str(a.id, 40).toLowerCase(), type = str(a.type, 20).toLowerCase();
   if (!ID_APPEL.test(id)) return { erreur: "Donne l'identifiant de l'appel (node duo.mjs)." };
-  if (type === "interne") return { erreur: "Un appel interne ne va pas dans TTP Suite : le résumé à Marc seulement." };
   const contact = str(a.contact, 120);
-  if (!contact || (type !== "createur" && type !== "marque")) return { erreur: "Appel pas encore nommé : rien dans TTP Suite avant que Marc lui donne un nom et un type." };
+  if (!contact || (type !== "createur" && type !== "marque" && type !== "interne")) return { erreur: "Appel pas encore nommé : rien dans TTP Suite avant que Marc lui donne un nom et un type." };
   const jour = str(a.date, 10), heure = str(a.heure, 5), resume = str(a.resume, 4000);
   if (!jourValide(jour) || jour > aujourdhui) return { erreur: "La date de l'appel est illisible ou dans le futur (AAAA-MM-JJ)." };
   if (heure && !/^([01]\d|2[0-3]):[0-5]\d$/.test(heure)) return { erreur: "L'heure de l'appel s'écrit HH:MM." };
@@ -74,7 +73,7 @@ export function lireDepot(a: Record<string, unknown>, aujourdhui: string): Omit<
 /** Une ligne de la base, relue sans lui faire confiance (l'app l'affiche). */
 export function lireAppel(l: Record<string, unknown>): Appel {
   return {
-    id: String(l.id ?? ""), contact: str(l.contact, 120), type: l.type === "marque" ? "marque" : "createur",
+    id: String(l.id ?? ""), contact: str(l.contact, 120), type: l.type === "marque" || l.type === "interne" ? l.type : "createur",
     creator_id: l.creator_id ? String(l.creator_id) : null, contact_id: l.contact_id ? String(l.contact_id) : null, marque: str(l.marque, 120) || null,
     jour: str(l.jour, 10), heure: str(l.heure, 5) || null, duree_min: typeof l.duree_min === "number" ? l.duree_min : null, resume: str(l.resume, 4000),
     presents: str(l.presents, 300) || null, ensuite: str(l.ensuite, 400) || null,
@@ -192,15 +191,16 @@ const partiesDe = (a: Appel): [string, string[]][] => ([
 ] as [string, string[]][]).filter(([, l]) => l.length > 0);
 /** L'appel en texte, pour un assistant. */
 export const texteAppel = (a: Appel): string => [
-  `## ${a.contact}, ${a.jour}${a.heure ? ` à ${a.heure}` : ""}${a.duree_min ? `, ${a.duree_min} min` : ""}${a.partiel ? " (INCOMPLET)" : ""} [appel ${a.id}]`,
+  `## ${a.contact}${a.type === "interne" ? " (interne)" : ""}, ${a.jour}${a.heure ? ` à ${a.heure}` : ""}${a.duree_min ? `, ${a.duree_min} min` : ""}${a.partiel ? " (INCOMPLET)" : ""} [appel ${a.id}]`,
   ...(a.presents ? [`Présents : ${a.presents}`] : []),
   ...partiesDe(a).flatMap(([titre, l]) => [`${titre} :`, ...l]),
 ].join("\n");
+const NOM_TYPE: Record<Appel["type"], string> = { createur: "créateur", marque: "marque", interne: "interne" };
 /** Le bouton « Copier » : le même, à coller n'importe où. `manque` : la voix ou le texte perdu, dit en premier. */
 export function compteRendu(a: Appel, manque: string | null = null): string {
   const jour = jourValide(a.jour) ? new Date(`${a.jour}T12:00:00Z`).toLocaleDateString("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }) : a.jour;
   const heure = a.heure ? `, ${Number(a.heure.slice(0, 2))} h${a.heure.endsWith(":00") ? "" : ` ${a.heure.slice(3)}`}` : "";
-  const tete = [`COMPTE RENDU · ${a.contact} (${a.type === "marque" ? "marque" : "créateur"}) · ${jour}${heure}`, a.duree_min ? `${a.duree_min} min` : ""].filter(Boolean).join(" · ");
+  const tete = [`COMPTE RENDU · ${a.contact} (${NOM_TYPE[a.type]}) · ${jour}${heure}`, a.duree_min ? `${a.duree_min} min` : ""].filter(Boolean).join(" · ");
   return [
     [tete, ...(a.presents ? [`Présents : ${a.presents}`] : []), ...(manque || a.partiel ? [`INCOMPLET : ${manque ?? "une partie de cet appel manque"}.`] : [])].join("\n"),
     ...partiesDe(a).map(([titre, l]) => [titre.toUpperCase(), ...l].join("\n")),

@@ -8179,7 +8179,7 @@ create table if not exists public.appels_resumes (
   -- L'identifiant de l'appel dans Duo Calls App : un appel repris remplace son résumé.
   id         uuid primary key,
   contact    text not null check (char_length(contact) between 1 and 120),
-  type       text not null check (type in ('createur', 'marque')),
+  type       text not null constraint appels_resumes_type_check check (type in ('createur', 'marque', 'interne')),
   creator_id uuid references public.creators(id) on delete set null,
   contact_id uuid references public.contacts(id) on delete set null,
   marque     text check (marque is null or char_length(marque) <= 120),
