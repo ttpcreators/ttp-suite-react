@@ -15,6 +15,7 @@ const PAIRES: readonly (readonly [fr: string, en: string])[] = [
   ["L'idée", "The idea"], ["pour chacun", "for each of them"],
   ["Pourquoi", "Why"], ["ensemble", "together"],
   ["Nos idées", "Our ideas"], ["pour vous", "for you"], ["Des idées", "Ideas"],
+  ["Déjà fait", "Already done"], ["pour d'autres marques", "for other brands"],
   ["Vous vous demandez", "You may be"], ["peut-être", "wondering"],
   ["Est-ce que je valide la vidéo avant qu'elle sorte ?", "Do I approve the video before it goes out?"],
   ["Oui. Vous la recevez avant tout le monde, et une série de retouches est comprise. Rien n'est publié sans votre accord.", "Yes. You see it before anyone else, and one round of edits is included. Nothing is posted without your approval."],

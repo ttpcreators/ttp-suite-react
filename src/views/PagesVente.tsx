@@ -13,7 +13,7 @@ import { PageHeaderRow } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { toast } from "@/components/ui/toast";
 import { toastTrashed } from "@/lib/trashUndo";
-import { IdeeChamps, LanguePicker, Media, PETIT, Rang } from "@/components/page-vente-champs";
+import { CollabsChamps, IdeeChamps, LanguePicker, Media, PETIT, Rang } from "@/components/page-vente-champs";
 import type { LanguePage } from "../../supabase/functions/_shared/pageVenteLangue.ts";
 import { EditeurPage, ETATS, mailDuContact } from "@/components/page-vente-editeur";
 import { TitreChamp } from "@/components/ui/titre-champ";
@@ -27,7 +27,7 @@ import { useCreators, type CreatorLite } from "@/lib/useCreators";
 import { useLiveKey } from "@/lib/useLive";
 import { useStickyState } from "@/lib/useStickyState";
 import { cn, titleCase } from "@/lib/utils";
-import { etatPage, lireFiche, lirePage, resumeSuivi, type EtatPage, type FicheVente } from "../../supabase/functions/_shared/pageVente.ts";
+import { etatPage, lireFiche, lirePage, MAX, resumeSuivi, type EtatPage, type FicheVente } from "../../supabase/functions/_shared/pageVente.ts";
 
 /**
  * Pages de vente (demande de Marc, 28 décembre 2026) : une page privée par marque, avec l'idée, les
@@ -226,6 +226,8 @@ function Dossier({ c }: { c: CreatorLite }) {
       </div>
       <TextField label="Ce qu'il apporte" value={f.role} onChange={(role) => maj({ role })} placeholder="Installer la confiance" />
       <TextAreaField label="Son univers" rows={2} value={f.accroche} onChange={(accroche) => maj({ accroche })} />
+      <TextAreaField label="Ses atouts, un par ligne" rows={3} value={f.atouts.join("\n")} onChange={(t) => maj({ atouts: t.split("\n").slice(0, MAX.atouts) })} />
+      <TextAreaField label="Ses limites, pour toi seulement" rows={2} value={f.limites} onChange={(limites) => maj({ limites })} />
       <TextField label="Compte et univers (vide : son media kit)" value={f.compte} onChange={(compte) => maj({ compte })} />
       <Rang>
         <Media label="Photo (vide : son media kit)" genre="image" url={f.photo} onChange={(photo) => maj({ photo })} />
@@ -237,6 +239,7 @@ function Dossier({ c }: { c: CreatorLite }) {
         Ne jamais citer son nombre d'abonnés
       </label>
       <Rang>{FORMULES.map(([k, nom]) => <TextField key={k} label={`${nom}, prix HT (vide : la grille)`} keyboard="numeric" value={f.prix[k] ? String(f.prix[k]) : ""} onChange={(v) => maj({ prix: { ...f.prix, [k]: Number(v.replace(/\D/g, "")) || 0 } })} />)}</Rang>
+      <CollabsChamps v={f.collabs} onChange={(collabs) => maj({ collabs })} />
       <h3 className="mt-2 text-[16px] font-semibold text-foreground">Son idée de vidéo</h3>
       <IdeeChamps v={f.idee} onChange={(idee) => maj({ idee })} />
     </section>

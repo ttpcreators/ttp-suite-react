@@ -38,6 +38,8 @@ export type IdeeCreateur = {
   /** Ce que racontent les stories autour. */ stories: string;
   /** Pourquoi ça marche avec lui, et pour elle. */ pourquoi: string;
 };
+/** Une collaboration déjà faite, montrée comme preuve. Remplie par Marc : vraie, avec sa source et sa date pour un résultat, et le nom de qui parle pour un avis. */
+export type CollabPassee = { marque: string; quoi: string; resultat: string; source: string; date: string; avis: string; auteur: string; image: string; video: string; /** La publication, sur son réseau. */ lien: string };
 /** Le prix d'un contenu seul, avant remise : un Reel, un carrousel, une photo, un lot de 3 stories. */
 export type Unites = { reel: number; carrousel: number; post: number; lots: number };
 export type CreateurPage = {
@@ -53,6 +55,8 @@ export type CreateurPage = {
   choisir: string;
   /** INTERNE : ce qui pourrait gêner la marque, pour que Marc soit prêt. Ne sort jamais. */
   limites: string;
+  /** Ce qu'il a déjà fait pour d'autres marques. */
+  collabs: CollabPassee[];
   /** Deux ou trois idées, toujours (Gianni, 1er janvier 2027). */
   idees: IdeeCreateur[];
   chiffres: ChiffrePage[];
@@ -74,7 +78,7 @@ export type PageVente = {
   /** « Ce qu'on a compris de vous » : des faits lus chez la marque. */
   compris: string;
   idee: Idee;
-  titres: { compris: Titre; idees: Titre; createurs: Titre; ensemble: Titre; formules: Titre; suite: Titre; questions: Titre };
+  titres: { compris: Titre; idees: Titre; createurs: Titre; ensemble: Titre; formules: Titre; suite: Titre; questions: Titre; preuves: Titre };
   createurs: CreateurPage[];
   /** « Pourquoi ensemble » : montré seulement à partir de deux créateurs. */
   ensemble: { points: Etape[]; /** Dans quel ordre ils publient, et comment les vidéos se répondent. */ ordre: Etape[]; conseil: string };
@@ -95,7 +99,7 @@ export type PageVente = {
 
 /** Le dossier de vente d'un créateur, repris dans chaque nouvelle page (table fiches_vente). */
 export type FicheVente = {
-  compte: string; role: string; accroche: string; photo: string; atouts: string[]; limites: string;
+  compte: string; role: string; accroche: string; photo: string; atouts: string[]; limites: string; collabs: CollabPassee[];
   /** Son nombre d'abonnés ne se cite jamais. */
   sansAbonnes: boolean;
   ouverture: { image: string; video: string; phrase: string };
@@ -103,7 +107,7 @@ export type FicheVente = {
   prix: Record<string, number>;
 };
 
-export const MAX = { createurs: 3, formules: 5, options: 5, temps: 5, mois: 12, chiffres: 6, atouts: 3, conditions: 10, suite: 6, points: 4, idees: 3, deroule: 6, questions: 8 } as const;
+export const MAX = { createurs: 3, formules: 5, options: 5, temps: 5, mois: 12, chiffres: 6, atouts: 3, collabs: 3, conditions: 10, suite: 6, points: 4, idees: 3, deroule: 6, questions: 8 } as const;
 export const BUCKET_PAGES = "pages-vente";
 /** L'adresse de la page, sans le jeton. */
 export const ADRESSE_PAGE = "https://app.ttpcreators.pro/proposition/";
@@ -157,6 +161,11 @@ const ideeCreateur = (v: unknown): IdeeCreateur => {
     produit: txt(o.produit, 360), stories: txt(o.stories, 360), pourquoi: txt(o.pourquoi, 400),
   };
 };
+const LIEN_POST = /^https:\/\/(?:www\.)?(?:instagram\.com|tiktok\.com|youtube\.com|youtu\.be)\/[^\s"'<>]{1,200}$/;
+const collabs = (v: unknown): CollabPassee[] => liste(v, MAX.collabs).map((y) => {
+  const x = obj(y), m = (k: string) => media(x[k]);
+  return { marque: txt(x.marque, 60), quoi: txt(x.quoi, 220), resultat: txt(x.resultat, 60), source: txt(x.source, 60), date: /^\d{4}-\d{2}-\d{2}$/.test(String(x.date ?? "")) ? String(x.date) : "", avis: txt(x.avis, 300), auteur: txt(x.auteur, 90), image: estVideo(m("image")) ? "" : m("image"), video: estVideo(m("video")) ? m("video") : "", lien: LIEN_POST.test(String(x.lien ?? "").trim()) ? String(x.lien).trim() : "" };
+});
 const unitesDe = (v: unknown): Unites | null => {
   const o = obj(v), u = { reel: entier(o.reel, PRIX_MAX), carrousel: entier(o.carrousel, PRIX_MAX), post: entier(o.post, PRIX_MAX), lots: entier(o.lots, PRIX_MAX) };
   return u.reel || u.carrousel || u.post || u.lots ? u : null;
@@ -186,6 +195,7 @@ export const TITRES: PageVente["titres"] = {
   createurs: { fin: "Devant", gras: "la caméra" },
   formules: { fin: "Composez", gras: "votre campagne" },
   suite: { fin: "Tout est", gras: "compris" },
+  preuves: { fin: "Déjà fait", gras: "pour d'autres marques" },
   questions: { fin: "Vous vous demandez", gras: "peut-être" },
 };
 /** Des réponses vraies pour toute campagne : elles disent la même chose que les étapes et les conditions. */
@@ -228,10 +238,10 @@ export function lirePage(v: unknown): PageVente {
     ouverture: { ...titre(ou), phrase: txt(ou.phrase, 280), legende: txt(ou.legende, 80), image: estVideo(media(ou.image)) ? "" : media(ou.image), video: estVideo(media(ou.video)) ? media(ou.video) : "" },
     idee: idee(o.idee),
     compris: txt(o.compris, 600),
-    titres: { compris: titre(ti.compris, T.compris), idees: titre(ti.idees, T.idees), createurs: titre(ti.createurs, T.createurs), ensemble: titre(ti.ensemble, T.ensemble), formules: titre(ti.formules, T.formules), suite: titre(ti.suite, T.suite), questions: titre(ti.questions, T.questions) },
+    titres: { compris: titre(ti.compris, T.compris), idees: titre(ti.idees, T.idees), createurs: titre(ti.createurs, T.createurs), ensemble: titre(ti.ensemble, T.ensemble), formules: titre(ti.formules, T.formules), suite: titre(ti.suite, T.suite), preuves: titre(ti.preuves, T.preuves), questions: titre(ti.questions, T.questions) },
     createurs: liste(o.createurs, MAX.createurs).map((x): CreateurPage => {
       const c = obj(x);
-      return { id: /^[0-9a-f-]{36}$/i.test(String(c.id ?? "")) ? String(c.id) : "", nom: txt(c.nom, 60), compte: txt(c.compte, 100), role: txt(c.role, 60), accroche: txt(c.accroche, 400), atouts: liste(c.atouts, MAX.atouts).map((x) => txt(x, 140)), choisir: txt(c.choisir, 200), limites: txt(c.limites, 600), photo: media(c.photo), idees: (Array.isArray(c.idees) ? liste(c.idees, MAX.idees) : Object.values(obj(c.idee)).some(Boolean) ? [c.idee] : []).map(ideeCreateur), chiffres: chiffres(c.chiffres), prix: prix(c.prix), pleins: prix(c.pleins), unites: unitesDe(c.unites) };
+      return { id: /^[0-9a-f-]{36}$/i.test(String(c.id ?? "")) ? String(c.id) : "", nom: txt(c.nom, 60), compte: txt(c.compte, 100), role: txt(c.role, 60), accroche: txt(c.accroche, 400), atouts: liste(c.atouts, MAX.atouts).map((x) => txt(x, 140)), choisir: txt(c.choisir, 200), limites: txt(c.limites, 600), collabs: collabs(c.collabs), photo: media(c.photo), idees: (Array.isArray(c.idees) ? liste(c.idees, MAX.idees) : Object.values(obj(c.idee)).some(Boolean) ? [c.idee] : []).map(ideeCreateur), chiffres: chiffres(c.chiffres), prix: prix(c.prix), pleins: prix(c.pleins), unites: unitesDe(c.unites) };
     }),
     ensemble: { points: liste(obj(o.ensemble).points, MAX.points).map((x) => ({ titre: txt(obj(x).titre, 50), texte: txt(obj(x).texte, 320) })), ordre: liste(obj(o.ensemble).ordre, MAX.points).map((x) => ({ titre: txt(obj(x).titre, 50), texte: txt(obj(x).texte, 260) })), conseil: txt(obj(o.ensemble).conseil, 360) },
     questions: ("questions" in o ? liste(o.questions, MAX.questions) : enLangue(QUESTIONS, langue)).map((x) => ({ titre: txt(obj(x).titre, 110), texte: txt(obj(x).texte, 400) })),
@@ -252,7 +262,7 @@ export function lirePage(v: unknown): PageVente {
 export function lireFiche(v: unknown): FicheVente {
   const o = obj(v), ou = obj(o.ouverture);
   return {
-    compte: txt(o.compte, 100), role: txt(o.role, 60), accroche: txt(o.accroche, 400), atouts: liste(o.atouts, MAX.atouts).map((x) => txt(x, 140)), limites: txt(o.limites, 600), photo: media(o.photo), sansAbonnes: o.sansAbonnes === true,
+    compte: txt(o.compte, 100), role: txt(o.role, 60), accroche: txt(o.accroche, 400), atouts: liste(o.atouts, MAX.atouts).map((x) => txt(x, 140)), limites: txt(o.limites, 600), collabs: collabs(o.collabs), photo: media(o.photo), sansAbonnes: o.sansAbonnes === true,
     ouverture: { image: estVideo(media(ou.image)) ? "" : media(ou.image), video: estVideo(media(ou.video)) ? media(ou.video) : "", phrase: txt(ou.phrase, 280) },
     idee: idee(o.idee), prix: prix(o.prix),
   };
@@ -323,7 +333,7 @@ export function pagePublique(p: PageVente): PagePublique {
     idee: { fin: p.idee.fin, gras: p.idee.gras, temps: p.idee.temps.filter((t) => t.titre || t.texte).map((t) => ({ titre: t.titre, texte: t.texte, secondes: t.secondes, image: t.image, video: t.video })) },
     titres: p.titres,
     createurs: presents.map(({ c, cle }) => ({
-      cle, nom: c.nom, compte: c.compte, role: c.role, accroche: c.accroche, atouts: c.atouts.filter(Boolean), choisir: c.choisir, vues: vuesDe(c), photo: c.photo, unites: presents.every((x) => unitesPretes(x.c.unites)) ? c.unites : null,
+      cle, nom: c.nom, compte: c.compte, role: c.role, accroche: c.accroche, atouts: c.atouts.filter(Boolean), choisir: c.choisir, collabs: c.collabs.filter((x) => x.marque).map((x) => ({ marque: x.marque, quoi: x.quoi, resultat: x.resultat, source: x.source, date: x.date, avis: x.avis, auteur: x.auteur, image: x.image, video: x.video, lien: x.lien })), vues: vuesDe(c), photo: c.photo, unites: presents.every((x) => unitesPretes(x.c.unites)) ? c.unites : null,
       idees: c.idees.filter((i) => i.titre || i.resume).map((i) => ({ titre: i.titre, resume: i.resume, format: i.format, debut: i.debut, deroule: i.deroule.filter((d) => d.texte).map((d) => ({ moment: d.moment, texte: d.texte })), produit: i.produit, stories: i.stories, pourquoi: i.pourquoi })),
       chiffres: c.chiffres.filter((x) => x.nom && x.valeur && x.source && x.date).map((x) => ({ nom: x.nom, valeur: x.valeur, source: x.source, date: x.date })),
     })),
@@ -367,7 +377,7 @@ const INTERNE = /(^|[^\p{L}])(commissions?|plancher|reversements?|revers[ée]e?s
 
 /** « 245 000 abonnés », « 1,2 M de vues », « 68 % » : un chiffre de créateur écrit en toutes lettres échappe au contrôle. */
 const CHIFFRE_LIBRE = /\d[\d\s.,]*(?:k|m|mille|millions?|thousand)?\s?(?:de\s|d['’])?(?:vues|abonn\p{L}*|followers|views|comptes touch\p{L}*|%|pour cent|percent)/iu;
-const textesLibres = (p: PagePublique) => textes({ ouverture: { ...p.ouverture, image: "", video: "" }, compris: p.compris, idee: p.idee.temps.map((t) => ({ titre: t.titre, texte: t.texte })), createurs: p.createurs.map((c) => ({ role: c.role, accroche: c.accroche, atouts: c.atouts, choisir: c.choisir, idees: c.idees })), ensemble: p.ensemble, questions: p.questions });
+const textesLibres = (p: PagePublique) => textes({ ouverture: { ...p.ouverture, image: "", video: "" }, compris: p.compris, idee: p.idee.temps.map((t) => ({ titre: t.titre, texte: t.texte })), createurs: p.createurs.map((c) => ({ role: c.role, accroche: c.accroche, atouts: c.atouts, choisir: c.choisir, faits: c.collabs.map((x) => x.quoi), idees: c.idees })), ensemble: p.ensemble, questions: p.questions });
 
 function textes(v: unknown, chemin = ""): [string, string][] {
   if (typeof v === "string") return [[chemin, v]];
@@ -407,6 +417,10 @@ export function problemes(p: PageVente, jour: string): string[] {
   if (pub.createurs.length > 1 && pub.ensemble.points.length < 2) out.push("« Pourquoi ensemble » est trop court : dis au moins deux façons dont ils se complètent");
   // La campagne sur mesure est sur toutes les pages, toujours (Gianni, 1er janvier 2027, 20 h 14).
   for (const c of p.createurs) if (c.nom && !unitesPretes(c.unites)) out.push(`Les prix à l'unité de ${c.nom} manquent : sans eux, la marque ne peut pas composer sa campagne`);
+  for (const c of pub.createurs) for (const x of c.collabs) {
+    if (x.resultat && (!x.source || !x.date)) out.push(`Le résultat de ${c.nom} pour ${x.marque} n'a pas sa source ou sa date`);
+    if (x.avis && !x.auteur) out.push(`L'avis de ${x.marque} n'a pas de nom : dis qui l'a écrit`);
+  }
   if (!p.validite) out.push("La date de fin manque");
   else if (p.validite < jour) out.push("La date de fin est passée");
   for (const [ou, t] of textes(pub)) {
@@ -553,7 +567,7 @@ export function blocCreateur(c: LigneCreateur, ficheBrute: unknown, grille: Prix
     compte: f.compte || [propre(c.handle) && `@${propre(c.handle).replace(/^@/, "")}`, propre(c.niche).toLowerCase()].filter(Boolean).join(", "),
     role: f.role,
     accroche: f.accroche,
-    atouts: [...f.atouts], choisir: "", limites: f.limites,
+    atouts: [...f.atouts], choisir: "", limites: f.limites, collabs: f.collabs.map((x) => ({ ...x })),
     photo: f.photo || media(photos.hero) || media(photos.contact) || media(c.photo_url),
     idees: [],
     chiffres: chiffresDuJour(c, f.sansAbonnes, grille.reel ?? null, preuves),
@@ -656,7 +670,7 @@ export function ficheDepuisPage(p: PageVente, i: number, ancienne: unknown): Fic
   const c = p.createurs[i], a = lireFiche(ancienne);
   if (!c) return a;
   return {
-    ...a, compte: c.compte, role: c.role, accroche: c.accroche, atouts: c.atouts.filter(Boolean), limites: c.limites, photo: c.photo, prix: c.prix,
+    ...a, compte: c.compte, role: c.role, accroche: c.accroche, atouts: c.atouts.filter(Boolean), limites: c.limites, collabs: c.collabs, photo: c.photo, prix: c.prix,
     ...(i === 0 ? { idee: p.idee, ouverture: { image: p.ouverture.image, video: p.ouverture.video, phrase: "" } } : {}),
   };
 }

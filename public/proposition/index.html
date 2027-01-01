@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon-32.png">
-<link rel="stylesheet" href="/proposition/style.css?v=7">
+<link rel="stylesheet" href="/proposition/style.css?v=8">
 </head>
 <body>
 <p class="attente" id="attente" role="status">Un instant…</p>
@@ -51,6 +51,8 @@
   <p class="source" id="source"></p>
 </div>
 
+<section class="preuves" id="preuves" hidden><h2 id="tPreuves"></h2><ul id="faits"></ul></section>
+
 <section class="ensemble" id="ensemble"><h2 id="tEnsemble"></h2><div class="raisons" id="raisons"></div><div id="blocOrdre"><h3 id="tOrdre">Dans quel ordre</h3><ol class="ordre" id="ordre"></ol></div><p class="conseil" id="conseil"></p></section>
 
 <section class="for" id="formules">
@@ -61,7 +63,7 @@
       <div id="blocAvec"><h3 id="avecQui">Avec qui</h3><div class="avec" id="avec" role="group" aria-labelledby="avecQui"></div></div>
       <h3 id="laFormule">Votre formule</h3>
       <div id="liste" role="radiogroup" aria-labelledby="laFormule"></div>
-      <div id="blocPas"><h3>Ajustez comme vous voulez</h3><p>Le nombre de contenus par créateur. Le prix suit.</p><div class="pas" id="pas"></div></div>
+      <div id="blocPas"><h3>Ajustez comme vous voulez</h3><p>Le nombre de contenus par créateur. Le prix suit.</p><label class="separe" id="blocSepare"><input type="checkbox" id="separe"><span>Chaque créateur séparément</span></label><div class="pas" id="pas"></div></div>
       <div id="blocOpt"><h3>En option, si vous en avez besoin</h3><div id="opts"></div></div>
       <div class="compte"><h3>Le détail</h3><dl id="detail"></dl></div>
       <p class="total" aria-live="polite"><span id="totalNom"></span><span id="total"></span></p>
@@ -86,7 +88,7 @@
 
 <main id="coupe" class="coupe" hidden><img src="/proposition/logo-bordeaux.png" alt="TTP Creators"><h2 id="coupeTitre"></h2><p id="coupeTexte"></p></main>
 
-<script src="/proposition/calcul.js?v=2"></script>
-<script src="/proposition/page.js?v=10"></script>
+<script src="/proposition/calcul.js?v=3"></script>
+<script src="/proposition/page.js?v=11"></script>
 </body>
 </html>

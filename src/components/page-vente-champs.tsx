@@ -5,7 +5,7 @@ import { Spin } from "@/components/ui/loader";
 import { toast } from "@/components/ui/toast";
 import { deposerMedia } from "@/lib/pagesVenteDb";
 import { cn } from "@/lib/utils";
-import { MAX, type ChiffrePage, type Idee, type IdeeCreateur, type PagePublique, type Temps } from "../../supabase/functions/_shared/pageVente.ts";
+import { MAX, type ChiffrePage, type CollabPassee, type Idee, type IdeeCreateur, type PagePublique, type Temps } from "../../supabase/functions/_shared/pageVente.ts";
 import { languePage, type LanguePage } from "../../supabase/functions/_shared/pageVenteLangue.ts";
 import { TitreChamp } from "@/components/ui/titre-champ";
 
@@ -207,6 +207,36 @@ export function IdeesChamps({ v, onChange }: { v: IdeeCreateur[]; onChange: (v: 
         );
       })}
       {v.length < MAX.idees && <button type="button" onClick={() => onChange([...v, { ...IDEE_VIDE }])} className={cn(PETIT, "self-start")}><Plus className="h-4 w-4" /> Une idée</button>}
+    </div>
+  );
+}
+
+const COLLAB_VIDE: CollabPassee = { marque: "", quoi: "", resultat: "", source: "", date: "", avis: "", auteur: "", image: "", video: "", lien: "" };
+/** Ce qu'il a déjà fait pour d'autres marques, avec la vidéo, le résultat prouvé et l'avis de la marque. */
+export function CollabsChamps({ v, onChange }: { v: CollabPassee[]; onChange: (v: CollabPassee[]) => void }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <span className="text-[14px] font-semibold text-foreground">Ses collabs passées</span>
+      <Liste items={v} max={MAX.collabs} onChange={onChange} ajouter="Une collab" nom={(x, i) => x.marque || `Collab ${i + 1}`} neuf={() => ({ ...COLLAB_VIDE })}>
+        {(x, set) => (
+          <>
+            <TextField label="Marque" value={x.marque} onChange={(marque) => set({ ...x, marque })} />
+            <TextAreaField label="Ce qu'il a fait, en une phrase" rows={2} value={x.quoi} onChange={(quoi) => set({ ...x, quoi })} />
+            <Rang>
+              <Media label="Vidéo" genre="video" url={x.video} onChange={(video) => set({ ...x, video })} />
+              <Media label="Image" genre="image" url={x.image} onChange={(image) => set({ ...x, image })} />
+            </Rang>
+            <TextField label="Lien de la publication" value={x.lien} onChange={(lien) => set({ ...x, lien })} placeholder="https://www.instagram.com/reel/…" />
+            <Rang>
+              <TextField label="Résultat" value={x.resultat} onChange={(resultat) => set({ ...x, resultat })} placeholder="85 000 vues" />
+              <TextField label="D'où il vient" value={x.source} onChange={(source) => set({ ...x, source })} placeholder="statistiques de son compte" />
+              <TextField label="Relevé le" type="date" value={x.date} onChange={(date) => set({ ...x, date })} />
+            </Rang>
+            <TextAreaField label="L'avis de la marque, mot pour mot" rows={2} value={x.avis} onChange={(avis) => set({ ...x, avis })} />
+            <TextField label="Qui l'a écrit" value={x.auteur} onChange={(auteur) => set({ ...x, auteur })} placeholder="Prénom, poste, marque" />
+          </>
+        )}
+      </Liste>
     </div>
   );
 }

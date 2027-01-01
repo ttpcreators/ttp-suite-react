@@ -19,6 +19,24 @@ describe("la campagne sur mesure", () => {
     }
     expect(vus).toBe(2400);
   });
+  it("un créateur sans contenu ne compte pas, et la remise ne dépasse jamais 25 %", () => {
+    const a = { reel: 5400, carrousel: 4050, post: 3250, lots: 1900 }, b = { reel: 540, carrousel: 410, post: 320, lots: 190 }, v = (reel: number, lots: number, post = 0) => ({ reel, carrousel: 0, post, lots });
+    expect(K.campagne([a, b], [v(2, 2), v(0, 0)])).toEqual(K.campagne([a], v(2, 2)));
+    for (let i = 0; i < 300; i++) {
+      const t = K.campagne([a, b], [v((i % 6) + 1, i % 4), v(i % 5, i % 7, i % 3 + 1)])!;
+      expect(t.total).toBeGreaterThanOrEqual(t.plein * 0.75);
+    }
+  });
+  it("ajouter un contenu ne fait jamais baisser le prix de plus qu'un arrondi (50 €)", () => {
+    const a = { reel: 5400, carrousel: 4050, post: 3250, lots: 1900 }, b = { reel: 540, carrousel: 410, post: 320, lots: 190 }, F = ["reel", "carrousel", "post", "lots"] as const;
+    const choix = [0, 1, 2, 3].flatMap((reel) => [0, 1, 2].flatMap((carrousel) => [0, 1].flatMap((post) => [0, 1, 2, 3].map((lots) => ({ reel, carrousel, post, lots })))));
+    let pire = 0;
+    for (const x of choix) for (const y of choix) {
+      const t = K.campagne([a, b], [x, y])?.total ?? 0;
+      for (const f of F) pire = Math.max(pire, t - K.campagne([a, b], [{ ...x, [f]: x[f] + 1 }, y])!.total, t - K.campagne([a, b], [x, { ...y, [f]: y[f] + 1 }])!.total);
+    }
+    expect(pire).toBeLessThanOrEqual(50);
+  });
   it("le geste commercial s'ajoute après la remise", () => {
     expect(K.campagne([{ reel: 4000, carrousel: 3000, post: 2400, lots: 1400 }], { reel: 3, lots: 3 }, 10)!.total).toBe(10_950);
   });
