@@ -1,28 +1,41 @@
 // ============================================================================
-// _shared/appels.ts : le résumé d'un appel de Marc (Duo Calls App, 1er janvier 2027).
+// _shared/appels.ts : les appels de Marc, résumé et texte (Duo Calls App, 1er janvier 2027).
 // ----------------------------------------------------------------------------
 // Règles PURES, lues par le connecteur (ttp-mcp/appels.ts) et par l'app (src/views/Appels.tsx).
-// Testées par appels.test.ts. Le résumé n'est lu que par deux comptes (sql/2027-01-01-appels.sql).
+// Testées par ttp-mcp/appels.test.ts. Rien de tout cela n'est lu par plus de deux comptes (sql/2027-01-01-appels.sql).
 // ============================================================================
 
 import { str } from "./texteSur.ts";
 
 export type Moment = { a: string; texte: string };
-export type Promesse = { qui: string; quoi: string; pour: string };
+/** `suite` : l'id de la tâche, du rendez-vous ou de la carte qui la porte, ou « a_verifier ». */
+export type Promesse = { qui: string; quoi: string; pour: string; suite?: string };
+/** Une marque à démarcher, et qui en a parlé : ce que le créateur veut n'est pas ce que Marc suggère. */
+export type Piste = { marque: string; de: "createur" | "marc" | "autre" };
 export type Appel = {
   id: string; contact: string; type: "createur" | "marque"; creator_id: string | null; contact_id: string | null; marque: string | null;
   jour: string; heure: string | null; duree_min: number | null; resume: string;
-  moments: Moment[]; promesses: Promesse[]; a_verifier: string[]; partiel: boolean;
+  moments: Moment[]; promesses: Promesse[]; a_verifier: string[]; pistes: Piste[]; partiel: boolean;
 };
-export const COLONNES_APPEL = "id, contact, type, creator_id, contact_id, marque, jour, heure, duree_min, resume, moments, promesses, a_verifier, partiel";
+export const COLONNES_APPEL = "id, contact, type, creator_id, contact_id, marque, jour, heure, duree_min, resume, moments, promesses, a_verifier, pistes, partiel";
 
 export const ID_APPEL = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Ces outils ne laissent dans le journal du connecteur que l'identifiant de l'appel : trois fondateurs le lisent. */
-export const OUTILS_APPELS = ["deposer_appel", "retirer_appel", "lire_appels"] as const;
+export const OUTILS_APPELS = ["deposer_appel", "retirer_appel", "lire_appels", "lire_texte_appel", "personne_appel"] as const;
+/**
+ * Une entrée de journal qui raconte un appel ou son débrief (« Appel · Nova », « Visio avec Léa », « Compte rendu
+ * de l'appel ») : trois comptes lisent le journal, le contenu n'y va pas. Ni un appel d'offres, ni un bilan de campagne.
+ */
+export const raconteUnAppel = (titre: unknown): boolean => {
+  const t = plat(titre);
+  return /^(appel|call|visio|debrief)\b/.test(t) && t !== "appel traite" && !/^appel (d offres?|a )|campagne|collab|bilan/.test(t) || /^(compte rendu|resume|retour)\b.*\b(appel|call|visio|rendez vous|rdv)\b/.test(t);
+};
 export const REFUS_JOURNAL = "Refusé (détail gardé hors du journal : appels).";
 
 const liste = (v: unknown, max: number): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object" && !Array.isArray(x)).slice(0, max) : []);
 const minute = (v: unknown) => { const t = str(v, 8); return /^\d{1,2}(:\d{2}){1,2}$/.test(t) ? t : ""; };
+const pistesDe = (v: unknown): Piste[] => liste(v, 40).map((p): Piste => ({ marque: str(p.marque, 120), de: p.de === "createur" || p.de === "marc" ? p.de : "autre" })).filter((p) => p.marque);
+const promesseDe = (p: Record<string, unknown>): Promesse => ({ qui: str(p.qui, 80), quoi: str(p.quoi, 300), pour: str(p.pour, 60), ...(str(p.suite, 40) ? { suite: str(p.suite, 40).toLowerCase() } : {}) });
 const jourValide = (j: string) => /^\d{4}-\d{2}-\d{2}$/.test(j) && !Number.isNaN(Date.parse(j));
 
 /** Ce qu'Alfred dépose, vérifié. Une phrase dit ce qui manque ; rien n'est complété à sa place. */
@@ -42,7 +55,8 @@ export function lireDepot(a: Record<string, unknown>, aujourdhui: string): Omit<
     marque: str(a.marque, 120) || null,
     duree_min: Number.isFinite(duree) && duree >= 0 && duree <= 1440 ? Math.round(duree) : null,
     moments: liste(a.moments, 20).map((m) => ({ a: minute(m.a), texte: str(m.texte, 300) })).filter((m) => m.texte),
-    promesses: liste(a.promesses, 20).map((p) => ({ qui: str(p.qui, 80), quoi: str(p.quoi, 300), pour: str(p.pour, 60) })).filter((p) => p.quoi),
+    promesses: liste(a.promesses, 20).map(promesseDe).filter((p) => p.quoi),
+    pistes: pistesDe(a.pistes),
     a_verifier: (Array.isArray(a.a_verifier) ? a.a_verifier : []).map((x) => str(x, 300)).filter(Boolean).slice(0, 15),
     partiel: a.partiel === true,
   };
@@ -55,11 +69,88 @@ export function lireAppel(l: Record<string, unknown>): Appel {
     creator_id: l.creator_id ? String(l.creator_id) : null, contact_id: l.contact_id ? String(l.contact_id) : null, marque: str(l.marque, 120) || null,
     jour: str(l.jour, 10), heure: str(l.heure, 5) || null, duree_min: typeof l.duree_min === "number" ? l.duree_min : null, resume: str(l.resume, 4000),
     moments: liste(l.moments, 20).map((m) => ({ a: str(m.a, 8), texte: str(m.texte, 300) })),
-    promesses: liste(l.promesses, 20).map((p) => ({ qui: str(p.qui, 80), quoi: str(p.quoi, 300), pour: str(p.pour, 60) })),
+    promesses: liste(l.promesses, 20).map(promesseDe), pistes: pistesDe(l.pistes),
     a_verifier: Array.isArray(l.a_verifier) ? l.a_verifier.map((x) => str(x, 300)).filter(Boolean) : [], partiel: l.partiel === true,
   };
 }
 
+// ── Rien de promis ne reste en l'air ────────────────────────────────────────
+export const ACTIONS_APPEL = { tache_creee: "créée", tache_mise_a_jour: "mise à jour", tache_cochee: "cochée", rendez_vous: "rendez-vous", carte: "carte à valider" } as const;
+export type ActionAppel = { quoi: keyof typeof ACTIONS_APPEL; id: string };
+/** Les actions qu'Alfred dit avoir faites. Une ligne illisible arrête tout : un compte faux tromperait Marc. */
+export function lireActions(v: unknown): ActionAppel[] | { erreur: string } {
+  const l = liste(v, 40).map((x) => ({ quoi: str(x.quoi, 30), id: str(x.id, 40).toLowerCase() }));
+  const faux = l.find((x) => !Object.hasOwn(ACTIONS_APPEL, x.quoi) || !ID_APPEL.test(x.id));
+  return faux ? { erreur: `Action illisible (« ${faux.quoi} », « ${faux.id} ») : donne l'id entier de la tâche, du rendez-vous ou de la carte.` } : l.filter((x, i) => l.findIndex((y) => y.id === x.id && y.quoi === x.quoi) === i) as ActionAppel[];
+}
+/** Les promesses sans tâche, rendez-vous, carte ni « À vérifier » : tant qu'il en reste, l'appel n'est pas terminé. */
+export const promessesSansSuite = (d: Pick<Appel, "promesses" | "a_verifier">, actions: readonly ActionAppel[]): Promesse[] =>
+  d.promesses.filter((p) => !(p.suite === "a_verifier" ? d.a_verifier.length > 0 : !!p.suite && actions.some((x) => x.id === p.suite)));
+/** « 2 tâches créées · 1 cochée · 1 rendez-vous · 1 carte à valider », à recopier dans le message à Marc. */
+export function compteActions(l: readonly ActionAppel[]): string {
+  const n = (q: ActionAppel["quoi"]) => l.filter((x) => x.quoi === q).length;
+  const s = (k: number, un: string, des: string) => (k ? [`${k} ${k > 1 ? des : un}`] : []);
+  return [
+    ...s(n("tache_creee"), "tâche créée", "tâches créées"), ...s(n("tache_mise_a_jour"), "tâche mise à jour", "tâches mises à jour"), ...s(n("tache_cochee"), "tâche cochée", "tâches cochées"),
+    ...s(n("rendez_vous"), "rendez-vous posé", "rendez-vous posés"), ...s(n("carte"), "carte à valider", "cartes à valider"),
+  ].join(" · ") || "aucune action";
+}
+
+// ── Avec qui était l'appel ? ────────────────────────────────────────────────
+const plat = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const dansLesMots = (petit: string, grand: string) => { const g = plat(grand).split(" "), p = plat(petit).split(" ").filter(Boolean); return p.length > 0 && p.every((m) => g.includes(m)); };
+export type Fiches = {
+  createurs: readonly { id: string; nom: string }[]; scouting: readonly { nom: string }[];
+  contacts: readonly { id: string; marque: string; personne: string }[];
+  /** Les rendez-vous autour de l'heure de l'appel : leur titre et les noms écrits dessus. */
+  rdvs: readonly { id: string; titre: string }[];
+};
+export type QuiAppel = { sur: boolean; createur: { id: string; nom: string } | null; contact: { id: string; marque: string; personne: string } | null; rdv: { id: string; titre: string } | null; pourquoi: string; possibles: string[] };
+/**
+ * La fiche derrière « Yoan », d'après le planning de cette heure là, les créateurs, le scouting et les contacts.
+ * Sûr seulement s'il n'y a qu'une personne possible et que le planning ne dit pas le contraire. Sinon : demander.
+ */
+export function quiEstCe(nom: string, type: string, f: Fiches): QuiAppel {
+  const rien = { sur: false, createur: null, contact: null, rdv: null, possibles: [] as string[] };
+  if (!plat(nom)) return { ...rien, pourquoi: "pas de nom" };
+  const exact = (x: string) => plat(x) === plat(nom);
+  const choisir = <T>(l: readonly T[], noms: (x: T) => string[]): T[] => { const e = l.filter((x) => noms(x).some(exact)); return e.length ? e : l.filter((x) => noms(x).some((n) => dansLesMots(nom, n) || (type === "marque" && dansLesMots(n, nom)))); };
+  const rdvDe = (noms: string[]) => f.rdvs.find((r) => [nom, ...noms].some((n) => plat(n) && dansLesMots(n, r.titre))) ?? null;
+  if (type === "createur") {
+    const l = choisir(f.createurs, (c) => [c.nom]);
+    const autres = choisir(f.scouting, (c) => [c.nom]).filter((s) => !l.some((c) => plat(c.nom) === plat(s.nom)));
+    const possibles = [...l.map((c) => c.nom), ...autres.map((s) => `${s.nom} (scouting)`)];
+    // Deux « Yoan » : le rendez-vous de cette heure là, écrit avec le nom entier, tranche.
+    const parRdv = l.length > 1 ? l.filter((c) => f.rdvs.some((r) => dansLesMots(c.nom, r.titre))) : [];
+    const c = parRdv.length === 1 ? parRdv[0] : possibles.length === 1 && l.length === 1 ? l[0] : null;
+    if (!c) return { ...rien, possibles, pourquoi: possibles.length ? "plusieurs personnes possibles" : "personne à ce nom dans le roster ni le scouting" };
+    const rdv = rdvDe([c.nom]);
+    if (!rdv && f.rdvs.length && !exact(c.nom)) return { ...rien, possibles, pourquoi: "le planning annonce quelqu'un d'autre à cette heure là" };
+    return { sur: true, createur: c, contact: null, rdv, possibles, pourquoi: rdv ? "nom et planning d'accord" : "une seule personne à ce nom" };
+  }
+  const l = choisir(f.contacts, (c) => [c.marque, c.personne]);
+  const marques = [...new Set(l.map((c) => plat(c.marque)))];
+  const possibles = [...new Set(l.map((c) => [c.marque, c.personne].filter(Boolean).join(", ")))].slice(0, 8);
+  if (marques.length !== 1) return { ...rien, possibles, pourquoi: l.length ? "plusieurs marques possibles" : "aucun contact ni aucune marque à ce nom" };
+  const rdv = rdvDe(l.flatMap((c) => [c.marque, c.personne]));
+  if (!rdv && f.rdvs.length && !l.some((c) => exact(c.marque))) return { ...rien, possibles, pourquoi: "le planning annonce quelqu'un d'autre à cette heure là" };
+  return { sur: true, createur: null, contact: l.length === 1 ? l[0] : { ...l[0], id: "", personne: "" }, rdv, possibles, pourquoi: rdv ? "nom et planning d'accord" : "une seule marque à ce nom" };
+}
+
+// ── Lire et chercher ────────────────────────────────────────────────────────
+export type TexteAppel = { id: string; texte: string | null; debrief: string | null; manque: string | null };
+/** Le texte envoyé par l'iMac, vérifié (alfred-pont). null : rien d'utilisable. */
+export function lireTexteRecu(b: Record<string, unknown>): TexteAppel | null {
+  const id = str(b.id, 40).toLowerCase();
+  const long = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? str(v, max) : null);
+  const t = { id, texte: long(b.texte, 1_000_000), debrief: long(b.debrief, 20_000), manque: long(b.manque, 300) };
+  return ID_APPEL.test(id) && (t.texte || t.debrief) ? t : null;
+}
+export type Parole = { a: string; qui: string; dit: string };
+/** Les paroles du texte, une par ligne « [12:40] Nova : … » ; les lignes d'en-tête n'en sont pas. */
+export const parolesDe = (texte: string | null): Parole[] => String(texte ?? "").split("\n").flatMap((l) => { const m = /^\s*\[(\d{1,2}(?::\d{2}){1,2})\]\s*([^:]{1,60}?)\s*:\s*(.*)$/.exec(l); return m ? [{ a: m[1].replace(/^0(\d)/, "$1"), qui: m[2], dit: m[3] }] : []; });
+
+export const DE_PISTE: Record<Piste["de"], string> = { createur: "Voulue par le créateur", marc: "Suggérée par Marc", autre: "Citée dans l'appel" };
 /** L'appel en texte, pour un assistant. */
 export const texteAppel = (a: Appel): string => [
   `## ${a.contact}, ${a.jour}${a.heure ? ` à ${a.heure}` : ""}${a.duree_min ? `, ${a.duree_min} min` : ""}${a.partiel ? " (INCOMPLET)" : ""} [appel ${a.id}]`,
@@ -67,9 +158,9 @@ export const texteAppel = (a: Appel): string => [
   ...(a.moments.length ? ["Moments clés :", ...a.moments.map((m) => `- ${m.a ? `${m.a} : ` : ""}${m.texte}`)] : []),
   ...(a.promesses.length ? ["Promis :", ...a.promesses.map((p) => `- ${p.qui ? `${p.qui} : ` : ""}${p.quoi}${p.pour ? ` (${p.pour})` : ""}`)] : []),
   ...(a.a_verifier.length ? ["À vérifier :", ...a.a_verifier.map((x) => `- ${x}`)] : []),
+  ...(a.pistes.length ? ["Marques citées :", ...a.pistes.map((p) => `- ${p.marque} (${DE_PISTE[p.de].replace(/^./, (c) => c.toLowerCase())})`)] : []),
 ].join("\n");
 
-const plat = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 /** Les appels d'une marque ou d'un contact : reliés à une de ces fiches, ou à la marque écrite pareil. */
 export const appelsDeLaMarque = (l: readonly Appel[], marque: string | null | undefined, contacts: readonly string[]): Appel[] =>
   l.filter((a) => (!!a.contact_id && contacts.includes(a.contact_id)) || (!!plat(marque) && a.type === "marque" && (plat(a.marque) === plat(marque) || plat(a.contact) === plat(marque))));
@@ -78,3 +169,10 @@ export function chercherAppels(l: readonly Appel[], mots: string): Appel[] {
   const m = plat(mots).split(" ").filter(Boolean);
   return m.length ? l.filter((a) => { const t = plat(texteAppel(a) + " " + (a.marque ?? "")); return m.every((x) => t.includes(x)); }) : [...l];
 }
+/** Les personnes des appels, pour le filtre de la page : la plus récente d'abord, chacune une fois. */
+export const personnesDesAppels = (l: readonly Appel[]): { cle: string; nom: string; nb: number }[] => {
+  const m = new Map<string, { cle: string; nom: string; nb: number }>();
+  for (const a of l) { const cle = plat(a.contact); const x = m.get(cle); if (x) x.nb++; else m.set(cle, { cle, nom: a.contact, nb: 1 }); }
+  return [...m.values()];
+};
+export const appelsAvec = (l: readonly Appel[], cle: string): Appel[] => (cle ? l.filter((a) => plat(a.contact) === cle) : [...l]);

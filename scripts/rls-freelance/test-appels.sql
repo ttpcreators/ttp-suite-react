@@ -34,20 +34,30 @@ insert into r (ok, test) select array_agg(user_id::text order by user_id) = arra
 set local role service_role;
 insert into r (ok, test) select pg_temp.passe($q$insert into public.appels_resumes (id, contact, type, creator_id, jour, resume) values ('00000000-0000-4000-8000-0000000005e1', 'Zélie Zzztest', 'createur', '00000000-0000-4000-8000-0000000005c9', '2026-12-30', 'Résumé ZZZ')$q$), 'le connecteur dépose un résumé';
 insert into r (ok, test) select not pg_temp.passe($q$insert into public.appels_resumes (id, contact, type, jour, resume) values (gen_random_uuid(), 'ZZZ', 'interne', '2026-12-30', 'x')$q$), 'un appel interne est refusé par la base';
+-- Puis l'iMac y ajoute le texte entier et le débrief.
+insert into r (ok, test) select pg_temp.passe($q$insert into public.appels_textes (id, texte, debrief, manque) values ('00000000-0000-4000-8000-0000000005e1', E'Appel : ZZZ\n[02:10] Zélie : le tournage est validé\n[12:40] Marc : je t''envoie le brief', 'Débrief ZZZ', 'la voix de ZZZ manque')$q$), 'le texte d''un appel déposé est gardé';
+insert into r (ok, test) select not pg_temp.passe($q$insert into public.appels_textes (id, texte) values (gen_random_uuid(), 'x')$q$), 'pas de texte sans résumé';
+insert into r (ok, test) select (select extraits from public.chercher_appels('VALIDE tournage')) = array['[02:10] Zélie : le tournage est validé'], 'la recherche ignore accents et majuscules, et rend la phrase avec son moment';
+insert into r (ok, test) select not exists (select 1 from public.chercher_appels('tournage introuvable')) and not exists (select 1 from public.chercher_appels('')) and not exists (select 1 from public.chercher_appels('%')), 'un mot absent, rien ou un joker : aucun appel';
 reset role;
 
 create function pg_temp.essai(compte text, nom text, attendu int) returns void language plpgsql as $$
-declare n int; lit boolean;
+declare n int; t int; c int; lit boolean;
 begin
   perform set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-0000000005' || compte, 'role', 'authenticated')::text, true);
   set local role authenticated;
   select count(*) into n from public.appels_resumes;
+  select count(*) into t from public.appels_textes;
+  select count(*) into c from public.chercher_appels('tournage');
   select public.lit_appels() into lit;
+  insert into r (ok, test) values (t = attendu and c = attendu, nom || (case when attendu > 0 then ' : lit et cherche dans les textes' else ' : ni texte, ni recherche' end));
   insert into r (ok, test) values (n = attendu and lit = (attendu > 0), nom || (case when attendu > 0 then ' : lit les appels' else ' : ne lit rien' end));
   insert into r (ok, test) values (not pg_temp.passe('select 1 from public.appels_lecteurs'), nom || ' : ne lit pas la liste');
   insert into r (ok, test) values (not pg_temp.passe('insert into public.appels_lecteurs (user_id) values (''00000000-0000-4000-8000-0000000005' || compte || ''') on conflict do nothing'), nom || ' : ne s''ajoute pas à la liste');
   insert into r (ok, test) values (not pg_temp.passe('update public.appels_resumes set resume = ''x''') and not pg_temp.passe('delete from public.appels_resumes')
-    and not pg_temp.passe('insert into public.appels_resumes (id, contact, type, jour, resume) values (gen_random_uuid(), ''ZZZ'', ''marque'', ''2026-12-30'', ''x'')'), nom || ' : n''écrit rien');
+    and not pg_temp.passe('insert into public.appels_resumes (id, contact, type, jour, resume) values (gen_random_uuid(), ''ZZZ'', ''marque'', ''2026-12-30'', ''x'')')
+    and not pg_temp.passe('update public.appels_textes set texte = ''x''') and not pg_temp.passe('delete from public.appels_textes')
+    and not pg_temp.passe('insert into public.appels_textes (id, texte) values (''00000000-0000-4000-8000-0000000005e1'', ''x'') on conflict (id) do update set texte = ''x'''), nom || ' : n''écrit rien');
   reset role;
 end $$;
 select pg_temp.essai('a1', 'Marc', 1);
@@ -59,7 +69,8 @@ select pg_temp.essai('c1', 'créateur', 0);
 
 set local request.jwt.claims = '{"role":"anon"}';
 set local role anon;
-insert into r (ok, test) select not pg_temp.passe('select 1 from public.appels_resumes') and not pg_temp.passe('select 1 from public.appels_lecteurs') and not pg_temp.passe('select public.lit_appels()'), 'visiteur : tout lui est fermé';
+insert into r (ok, test) select not pg_temp.passe('select 1 from public.appels_resumes') and not pg_temp.passe('select 1 from public.appels_lecteurs') and not pg_temp.passe('select public.lit_appels()')
+  and not pg_temp.passe('select 1 from public.appels_textes') and not pg_temp.passe('select * from public.chercher_appels(''tournage'')'), 'visiteur : tout lui est fermé';
 reset role;
 
 -- Un accès retiré ferme les appels, même si le compte est resté dans la liste.
@@ -73,6 +84,12 @@ update public.profiles set display_name = 'Marc Zzz' where user_id = '00000000-0
 delete from public.appels_lecteurs;
 -- MIGRATION : lancer.sh colle ici sql/2027-01-01-appels.sql.
 insert into r (ok, test) select count(*) = 0, 'deux fondateurs du même prénom : liste vide, rien n''est ouvert' from public.appels_lecteurs;
+
+-- L'appel supprimé par Marc : son texte part avec le résumé.
+set local role service_role;
+delete from public.appels_resumes where id = '00000000-0000-4000-8000-0000000005e1';
+insert into r (ok, test) select count(*) = 0, 'appel supprimé : le texte et le débrief partent avec lui' from public.appels_textes;
+reset role;
 
 select case when ok then 'OK ' else 'ÉCHEC ' end || test from r order by n;
 select count(*) || ' tests appels, ' || count(*) filter (where ok is not true) || ' échec(s)' from r;

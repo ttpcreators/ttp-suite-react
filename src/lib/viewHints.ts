@@ -19,7 +19,7 @@ export const VIEW_HINTS: Partial<Record<ViewId, string>> = {
   briefs: "Les briefs et les scripts : à valider, puis à envoyer.",
   debrief: "Le bilan à envoyer à la marque.",
   envois: "Les documents et les media kits partis par mail, et qui les a ouverts.",
-  appels: "Le résumé de chaque appel. Seuls Marc et Gianni le voient.",
+  appels: "Le résumé et le texte de chaque appel. Seuls Marc et Gianni les voient.",
   gifting: "Les produits offerts, et ce qu'il faut publier en retour.",
   ideas: "Les idées à trier et à lancer.",
   todo: "Les tâches de l'équipe.",

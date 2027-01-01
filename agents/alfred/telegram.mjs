@@ -3712,6 +3712,7 @@ async function main() {
       here,
       enPause: () => claudeEnPause(here),
       lancer: () => lancer(["--appels"]),
+      app: (corps) => pont(env, corps, { attente: 60_000 }),
       envoyer: async (msg) => {
         await send(token, chatId, msg);
         appendFileSync(fil, `\n### ${stamp()} · Alfred (appel)\n${msg.plain}\n`);

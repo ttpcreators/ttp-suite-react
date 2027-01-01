@@ -32,6 +32,25 @@ describe("duo.mjs : la fiche et le texte", () => {
     expect(lue({ contact: undefined, type: undefined })).toMatchObject({ contact: null, type: null });
     expect(lue({ contact: "ZZZ\n**Nova** <b>" }).contact).toBe("ZZZ Nova b");
   });
+  it("garde le nom de la personne, pas « call avec »", () => {
+    const noms = { "call avec zzz yoan": "Zzz Yoan", "Appel téléphonique avec ZZZ Léa": "ZZZ Léa", "2e call avec ZZZ Zoé": "ZZZ Zoé", "zoom avec zzz": "Zzz", "ZZZ Nova (visio)": "ZZZ Nova", "appel de ZZZ Nova": "ZZZ Nova", "Callie Zzz": "Callie Zzz", "Point S": "Point S", Zoom: "Zoom", "De Zzz": "De Zzz", telma: "Telma" };
+    for (const [ecrit, attendu] of Object.entries(noms)) expect(duo.nettoyerNom(ecrit), ecrit).toBe(attendu);
+    for (const vide of ["call", "Visio 2", "appel 12/01", "", null]) expect(duo.nettoyerNom(vide), String(vide)).toBeNull();
+    expect(duo.estAvec(lue({ contact: "call avec zzz orion" }), "ZZZ Orion Exemple")).toBe(true);
+  });
+  it("la voix de l'autre manque : rien de ce que Marc propose ne passe pour son avis", () => {
+    for (const x of [PERDUE, { qualite: "aucuneVoix" }, { manque: { voix: "lesDeux", depuis: 0, duree: 600 } }]) expect(duo.rendreAppel(lue(x), {}, TEXTE)).toContain("LA VOIX DE ZZZ NOVA MANQUE");
+    for (const x of [{}, { qualite: "voixMarcManquante" }]) expect(duo.rendreAppel(lue(x), {}, TEXTE)).not.toContain("n'est jamais son avis");
+  });
+  it("ce qui part dans l'app : le texte sans la ligne de l'audio, le débrief, et ce qui manque dit pour Gianni", () => {
+    expect(duo.corpsEnvoi(lue(), {}, TEXTE)).toMatchObject({ action: "appel", id: A, debrief: null, manque: null });
+    expect(duo.corpsEnvoi(lue(), {}, TEXTE).texte).not.toContain("ZZZ.m4a");
+    expect(duo.corpsEnvoi(lue({ manque: { voix: "marc", depuis: 60, duree: 30 } }), { debrief: { le: 1, texte: "ZZZ dit oui" } }, TEXTE)).toMatchObject({ debrief: "ZZZ dit oui", manque: "la voix de Marc manque de 1:00 à 1:30" });
+    expect(duo.corpsEnvoi(lue(), {}, null)).toBeNull();
+    const traite = { traite: { le: 1 } };
+    for (const x of [{ type: "Interne" }, { contact: undefined }, { type: undefined }, { ancien: true }]) expect(duo.aEnvoyer(lue(x), traite)).toBe(false);
+    expect([duo.aEnvoyer(lue(), {}), duo.aEnvoyer(lue(), traite)]).toEqual([false, true]);
+  });
   it("n'accepte qu'un texte de Textes/", () => {
     for (const mauvais of ["/etc/passwd.txt", "Textes/../secret.txt", "Textes/a/../../b.txt", "Textes/.cache/x.txt", "Audio/x.m4a", "Textes/x.m4a", "textes/x.txt", "Textes//x.txt", "Textes/a\\b.txt", ""]) expect(duo.cheminTexte(mauvais), mauvais).toBeNull();
     expect(duo.cheminTexte("Textes/2027-02 Février/ZZZ 3.txt")).toBe("Textes/2027-02 Février/ZZZ 3.txt");
@@ -342,6 +361,57 @@ describe("duo.mjs : l'écoute, minute par minute", () => {
     commande("fait", A);
     expect(etat()).toHaveProperty("retireLe");
     expect(commande("prendre").code).toBe(3);
+  });
+  it("supprimé : l'app efface l'appel tout de suite, sans passage ; en panne, le passage s'en charge", async () => {
+    const recus: unknown[] = [];
+    poser({ etat: "supprime" });
+    duo.noter(here, A, { traite: { le: 5 } });
+    await creer({ app: async () => null })(fin);
+    expect(passages).toBe(1);
+    await creer({ app: async (c: unknown) => (recus.push(c), { ok: true }) })(fin + MIN);
+    expect(recus).toEqual([{ action: "appel", id: A, retirer: true }]);
+    expect(etat()).toEqual({ retireLe: fin + MIN });
+    await creer()(fin + 2 * MIN);
+    expect(passages).toBe(1);
+  });
+  it("le texte d'un appel traité part une fois ; raté, il repart dix minutes après ; un débrief le renvoie", async () => {
+    const recus: { texte: string; debrief: string | null }[] = [];
+    let ok = false;
+    poser();
+    poserTexte();
+    duo.noter(here, A, { traite: { le: fin, contact: "ZZZ Nova", type: "Marque" } });
+    const tic = creer({ app: async (c: never) => (recus.push(c), ok ? { ok: true } : null) });
+    await tic(fin + MIN);
+    await tic(fin + 2 * MIN);
+    expect(recus).toHaveLength(1);
+    ok = true;
+    for (const m of [12, 13, 30]) await tic(fin + m * MIN);
+    expect(recus).toHaveLength(2);
+    duo.noter(here, A, { debrief: { le: fin - MIN, texte: "ZZZ accepte" } });
+    await tic(fin + 40 * MIN);
+    expect(recus[2].debrief).toBe("ZZZ accepte");
+    expect([recus.length, passages, envoyes.length]).toEqual([3, 0, 0]);
+  });
+  it("« fait » : refusé tant que le résumé n'est pas dans l'app, accepté si l'app ne répond pas", () => {
+    const faux = (reponse: string) => writeFileSync(join(here, "telegram.mjs"), `import { appendFileSync } from "node:fs";\nexport const readEnv = () => ({});\nexport const pont = async (_, c) => { appendFileSync(${JSON.stringify(join(base, "pont.txt"))}, JSON.stringify(c) + "\\n"); return ${reponse}; };`);
+    poser();
+    poserTexte();
+    commande("prendre");
+    faux("{ ok: false, absent: true }");
+    const refus = commande("fait", A);
+    expect([refus.code, refus.texte]).toEqual([1, expect.stringContaining("deposer_appel d'abord")]);
+    expect(etat()).not.toHaveProperty("traite");
+    faux("null");
+    expect(commande("fait", A).texte).toMatch(/réessaie tout seul[\s\S]*traité/);
+    expect(etat()).toHaveProperty("envoiRate");
+    expect(readFileSync(join(base, "pont.txt"), "utf8")).toContain("on garde la date");
+  });
+  it("« fait » d'un appel interne ou sans nom : rien ne part dans l'app", () => {
+    writeFileSync(join(here, "telegram.mjs"), "export const readEnv = () => ({});\nexport const pont = async () => { throw new Error('jamais'); };");
+    poser({ type: "Interne" });
+    poserTexte();
+    commande("prendre");
+    expect(commande("fait", A).texte).toBe("Noté : cet appel est traité.\n");
   });
   it("supprimé pendant son compte rendu : « fait » ne le croit pas retiré", () => {
     poser();

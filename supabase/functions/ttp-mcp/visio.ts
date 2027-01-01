@@ -13,9 +13,11 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import type { AdminTool } from "./admin.ts";
 import { ACTION_VISIO, aRedemander, dealsPasOuverts, detailVisio, estResultat, RESULTATS, visiosNotees, visiosSansSuite, type LigneJournal, type VisioPassee } from "../_shared/apresVisio.ts";
+import { refusAppels } from "./appels.ts";
 import { titleCase } from "../_shared/controle.ts";
 import { etapeDe, marqueProche } from "../_shared/dealOuvert.ts";
 import { ilikeExact } from "../_shared/ilikeExact.ts";
+import { nomDuRoster } from "../_shared/nomRoster.ts";
 import { paris } from "../_shared/rdv.ts";
 import { str } from "../_shared/texteSur.ts";
 
@@ -105,6 +107,30 @@ function suiteDirecte(resultat: keyof typeof RESULTATS, visio: string, marque: s
   }
 }
 
+/**
+ * Ce qui s'est dit va dans la page Appels (Marc et Gianni), plus dans le journal ni sur la fiche contact, que d'autres
+ * lisent (Marc, 1er janvier 2027). Un appel de Duo Calls App à la même heure : il y est déjà. false : pas rangé là.
+ */
+async function rangerDansAppels(sb: SupabaseClient, ctx: Parameters<AdminTool["run"]>[1], v: { id: string; jour: string; heure: string; marque: string; createur: string; resume: string }): Promise<boolean> {
+  if (!v.resume || (!v.marque && !v.createur) || (await refusAppels(sb, ctx))) return false;
+  const min = (h: unknown) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(h ?? "")); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  const { data: duJour, error } = await sb.from("appels_resumes").select("id, heure").eq("jour", v.jour);
+  if (error) return false;
+  const ici = min(v.heure);
+  if (lignesDe(duJour).some((x) => { const m = min(x.heure); return String(x.id) !== v.id && ici !== null && m !== null && m >= ici - 20 && m <= ici + 60; })) return true;
+  let creator_id: string | null = null, nom = v.createur;
+  if (v.createur) {
+    const roster = lignesDe((await sb.from("creators").select("id, name").limit(1000)).data);
+    const r = nomDuRoster(v.createur, roster.map((c) => String(c.name)));
+    if (r && "nom" in r) { nom = r.nom; creator_id = String(roster.find((c) => c.name === r.nom)?.id ?? "") || null; }
+  }
+  const { error: e } = await sb.from("appels_resumes").upsert({
+    id: v.id, contact: v.marque || nom, type: v.marque ? "marque" : "createur", marque: v.marque || null, creator_id, jour: v.jour,
+    heure: /^\d{2}:\d{2}/.test(v.heure) ? v.heure.slice(0, 5) : null, resume: v.resume, maj_le: new Date().toISOString(),
+  });
+  return !e;
+}
+
 const noterVisio = (creerTache: AdminTool, noterEchange: AdminTool): AdminTool => ({
   name: "noter_visio",
   title: "Noter le résultat d'une visio",
@@ -150,21 +176,23 @@ const noterVisio = (creerTache: AdminTool, noterEchange: AdminTool): AdminTool =
     if (resultat === "a_suivre" && (!suite || !date)) return fail("Une visio à suivre a une suite ET une date (`suite`, `date`) : sans date, elle sera oubliée. Marc ne l'a pas dite : propose lui une date.");
 
     const visio = `visio du ${frJour(jour)}`;
+    const range = await rangerDansAppels(sb, ctx, { id, jour, heure: String(e.time ?? ""), marque, createur, resume });
     const out = [`✓ ${String(e.title ?? "").trim()} (${frJour(jour)}) : ${RESULTATS[resultat]}.`];
     // Une tâche seulement pour plus tard : ce qui se fait aujourd'hui se fait dans ce passage.
     if (suite && date > ici.jour) {
-      const t = await creerTache.run(sb, ctx, { titre: suite, details: `Après la ${visio}${marque ? ` avec ${marque}` : ""} : ${resume}`, echeance: date, visible_createur: false, ...(createur ? { createur } : {}) });
+      const t = await creerTache.run(sb, ctx, { titre: suite, details: `Après la ${visio}${marque ? ` avec ${marque}` : ""}${range ? "" : ` : ${resume}`}`, echeance: date, visible_createur: false, ...(createur ? { createur } : {}) });
       out.push(t.isError ? `- ✗ Tâche PAS créée : ${t.text.split("\n")[0]}` : `- Tâche pour le ${frJour(date)} : ${suite}`);
     }
     const contact = str(a.contact, 120);
     if (contact && resultat !== "pas_eu_lieu") {
-      const t = await noterEchange.run(sb, ctx, { contact, canal: "tel", type: "reponse", date: jour, note: `Visio : ${resume || RESULTATS[resultat]}`.slice(0, 480) });
+      const t = await noterEchange.run(sb, ctx, { contact, canal: "tel", type: "reponse", date: jour, note: `Visio : ${(!range && resume) || RESULTATS[resultat]}`.slice(0, 480) });
       out.push(t.isError ? `- ✗ Échange PAS noté : ${t.text.split("\n")[0]}` : "- Échange noté sur la fiche contact");
     }
     const { data: avant } = await lireJournal(sb, new Date(Date.now() - 45 * JOUR_MS).toISOString());
     const deja = visiosNotees(lignesDe(avant) as LigneJournal[]).get(id);
-    const { error: eJ } = await sb.schema("agent").from("journal").insert({ action: ACTION_VISIO, detail: detailVisio({ rdv: id, resultat, marque, createur, resume, suite, date }) });
+    const { error: eJ } = await sb.schema("agent").from("journal").insert({ action: ACTION_VISIO, detail: detailVisio({ rdv: id, resultat, marque, createur, resume: range ? "compte rendu dans la page Appels" : resume, suite, date }) });
     if (eJ) return fail(`Résultat NON noté (${eJ.message}) : réessaie, sinon Marc sera redemandé ce soir.\n${out.slice(1).join("\n")}`);
+    if (range) out.push("- Compte rendu rangé dans la page Appels, pour Marc et Gianni seulement : il ne va pas au journal.");
     if (deja) out.push(`- Elle était déjà notée le ${frJour(deja.le)} : la nouvelle version compte.`);
     let ligne: Json | undefined;
     if (resultat === "non" && marque) {

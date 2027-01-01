@@ -75,7 +75,7 @@ export const RAISONS_EXCLUSION = {
   copies: "copies de secours (app_state_backups contient le coffre des mots de passe)",
   base: "la base de créateurs (profils Instagram lus chez Meta, agence détectée dans la bio) : après une restauration, il faut relire ces profils un par un chez Meta, sur le quota ; d'ici là, les listes de créateurs partagées aux marques s'affichent vides",
   caches: "caches que les radars relisent chez Meta, TikTok ou YouTube",
-  prives: "résumés des appels de Marc : lus par deux comptes seulement, une archive le serait par d'autres (les appels restent dans Duo Calls App)",
+  prives: "appels de Marc, résumés et textes : lus par deux comptes seulement, une archive le serait par d'autres (les appels restent dans Duo Calls App)",
   vues: "vues (elles lisent des tables déjà sauvegardées)",
 } as const;
 export type RaisonExclusion = keyof typeof RAISONS_EXCLUSION;
@@ -93,7 +93,7 @@ export const TABLES_EXCLUES: Readonly<Record<string, RaisonExclusion>> = {
   nouvelles_createurs: "journaux", mails_du_soir: "journaux",
   mediakit_ouvertures: "technique",
   signatures: "jetons", envois: "jetons",
-  appels_resumes: "prives", appels_lecteurs: "prives",
+  appels_resumes: "prives", appels_textes: "prives", appels_lecteurs: "prives",
   module_rows: "reglages",
   app_state_backups: "copies", ig_radar_sauvegarde_20261125: "copies",
   // Choix soumis à Marc (27/11) : pas un simple cache, c'est aussi la base de créateurs.

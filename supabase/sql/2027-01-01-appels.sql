@@ -1,11 +1,13 @@
 -- ============================================================================
--- 2027-01-01 : les résumés des appels de Marc (Duo Calls App), lus par deux comptes seulement.
+-- 2027-01-01 : les appels de Marc (Duo Calls App), résumé et texte entier, lus par deux comptes seulement.
 -- ----------------------------------------------------------------------------
--- `appels_resumes` : le résumé et les moments clés d'un appel, déposés par Alfred. Jamais le texte entier.
+-- `appels_resumes` : le résumé, les moments clés, les promesses et les marques citées, déposés par Alfred.
+-- `appels_textes` : le texte entier et le débrief de Marc, envoyés par le programme de l'iMac. Il part avec son résumé.
+-- `chercher_appels` : les appels dont le texte contient ces mots, et les passages. Mêmes droits que la table.
 -- `appels_lecteurs` : les comptes qui ont le droit de les lire, Marc et Gianni. Trois comptes ont le niveau
 --   fondateur : ce niveau ne suffit donc pas. La liste ne se lit et ne se change que dans le SQL Editor.
 -- L'app lit seulement. Rien pour un membre, un créateur, un freelance, un visiteur ou l'autre fondateur.
--- Ajoute deux tables et deux fonctions. Aucune donnée existante ne change. Relançable sans risque.
+-- Ajoute trois tables et deux fonctions. Aucune donnée existante ne change. Relançable sans risque.
 -- ============================================================================
 create table if not exists public.appels_lecteurs (
   user_id uuid primary key references public.profiles(user_id) on delete cascade
@@ -26,9 +28,23 @@ create table if not exists public.appels_resumes (
   moments    jsonb not null default '[]'::jsonb check (jsonb_typeof(moments) = 'array' and pg_column_size(moments) < 20000),
   promesses  jsonb not null default '[]'::jsonb check (jsonb_typeof(promesses) = 'array' and pg_column_size(promesses) < 20000),
   a_verifier jsonb not null default '[]'::jsonb check (jsonb_typeof(a_verifier) = 'array' and pg_column_size(a_verifier) < 8000),
+  -- Les marques à démarcher : [{ marque, de }], « de » disant qui en a parlé (createur, marc ou autre).
+  pistes     jsonb not null default '[]'::jsonb check (jsonb_typeof(pistes) = 'array' and pg_column_size(pistes) < 8000),
   partiel    boolean not null default false,
   cree_le    timestamptz not null default now(),
   maj_le     timestamptz not null default now()
+);
+-- Le texte, dans une table à part : une liste d'appels ne le lit jamais par mégarde.
+create table if not exists public.appels_textes (
+  id        uuid primary key references public.appels_resumes(id) on delete cascade,
+  texte     text check (texte is null or char_length(texte) <= 1000000),
+  debrief   text check (debrief is null or char_length(debrief) <= 20000),
+  -- Ce qui manque, en une phrase (« la voix de Nova manque à partir de 2:34 ») ; null : appel complet.
+  manque    text check (manque is null or char_length(manque) <= 300),
+  maj_le    timestamptz not null default now(),
+  -- Sans accents ni majuscules, pour la recherche.
+  recherche text generated always as (lower(regexp_replace(normalize(coalesce(debrief, '') || E'\n' || coalesce(texte, ''), NFD), '[\u0300-\u036f]', '', 'g'))) stored,
+  check (texte is not null or debrief is not null)
 );
 create index if not exists appels_resumes_jour_idx on public.appels_resumes (jour desc, heure desc);
 create index if not exists appels_resumes_createur_idx on public.appels_resumes (creator_id) where creator_id is not null;
@@ -45,17 +61,50 @@ $$;
 revoke all on function public.lit_appels() from public, anon;
 grant execute on function public.lit_appels() to authenticated, service_role;
 
+-- Les appels dont le texte ou le débrief contient tous ces mots, avec quatre passages au plus (« [12:40] … »).
+-- Droits de celui qui cherche (security invoker) : un autre compte ne trouve rien.
+create or replace function public.chercher_appels(p_mots text) returns table (id uuid, extraits text[])
+  language sql stable security invoker set search_path = '' as $$
+  with cherche as (
+    select array_agg(distinct m) as mots
+    from regexp_split_to_table(lower(regexp_replace(normalize(left(coalesce(p_mots, ''), 120), NFD), '[\u0300-\u036f]', '', 'g')), '[^a-z0-9]+') m
+    where char_length(m) >= 2
+  )
+  select t.id, coalesce((
+    select array_agg(x.ligne order by x.n) from (
+      select left(l.ligne, 300) as ligne, l.n
+      from regexp_split_to_table(t.texte, E'\n') with ordinality l(ligne, n)
+      cross join lateral (
+        select count(*) as trouves from unnest(c.mots) m
+        where strpos(lower(regexp_replace(normalize(l.ligne, NFD), '[\u0300-\u036f]', '', 'g')), m) > 0
+      ) k
+      where l.ligne like '[%' and k.trouves > 0
+      order by k.trouves desc, l.n limit 4
+    ) x), '{}')
+  from public.appels_textes t, cherche c
+  where cardinality(c.mots) > 0 and not exists (select 1 from unnest(c.mots) m where strpos(t.recherche, m) = 0);
+$$;
+revoke all on function public.chercher_appels(text) from public, anon;
+grant execute on function public.chercher_appels(text) to authenticated, service_role;
+
 alter table public.appels_lecteurs enable row level security;
 alter table public.appels_resumes enable row level security;
-revoke all on public.appels_lecteurs, public.appels_resumes from anon, authenticated;
-grant select on public.appels_resumes to authenticated;
-grant all on public.appels_lecteurs, public.appels_resumes to service_role;
+alter table public.appels_textes enable row level security;
+revoke all on public.appels_lecteurs, public.appels_resumes, public.appels_textes from anon, authenticated;
+grant select on public.appels_resumes, public.appels_textes to authenticated;
+grant all on public.appels_lecteurs, public.appels_resumes, public.appels_textes to service_role;
 drop policy if exists appels_resumes_lecteurs on public.appels_resumes;
 create policy appels_resumes_lecteurs on public.appels_resumes for select to authenticated
+  using ((select public.lit_appels()));
+drop policy if exists appels_textes_lecteurs on public.appels_textes;
+create policy appels_textes_lecteurs on public.appels_textes for select to authenticated
   using ((select public.lit_appels()));
 -- Règle de toute nouvelle table (sql/2026-12-20-acces-freelance.sql) : jamais pour un freelance.
 drop policy if exists sans_freelance on public.appels_resumes;
 create policy sans_freelance on public.appels_resumes as restrictive for all to authenticated
+  using (not (select public.is_freelance())) with check (not (select public.is_freelance()));
+drop policy if exists sans_freelance on public.appels_textes;
+create policy sans_freelance on public.appels_textes as restrictive for all to authenticated
   using (not (select public.is_freelance())) with check (not (select public.is_freelance()));
 drop policy if exists sans_freelance on public.appels_lecteurs;
 create policy sans_freelance on public.appels_lecteurs as restrictive for all to authenticated
@@ -67,6 +116,9 @@ begin
   if to_regprocedure('public.compter_tout_de_suite()') is not null then
     drop trigger if exists zz_compter_tout_de_suite on public.appels_resumes;
     create trigger zz_compter_tout_de_suite after insert or update or delete on public.appels_resumes
+      for each statement execute function public.compter_tout_de_suite();
+    drop trigger if exists zz_compter_tout_de_suite on public.appels_textes;
+    create trigger zz_compter_tout_de_suite after insert or update or delete on public.appels_textes
       for each statement execute function public.compter_tout_de_suite();
     drop trigger if exists zz_compter_tout_de_suite on public.appels_lecteurs;
     create trigger zz_compter_tout_de_suite after insert or update or delete on public.appels_lecteurs
@@ -91,14 +143,15 @@ begin
   end if;
 end $$;
 
--- Contrôle : attendu « Gianni, Marc » (les prénoms affichés), 2, 1, 3, 0, 0.
+-- Contrôle : attendu « Gianni, Marc » (les prénoms affichés), 3, 2, 5, 0, 0.
 select
   (select string_agg(split_part(p.display_name, '.', 1), ', ' order by p.display_name)
      from public.appels_lecteurs l join public.profiles p on p.user_id = l.user_id) as lecteurs,
-  (select count(*) from pg_class where oid in ('public.appels_lecteurs'::regclass, 'public.appels_resumes'::regclass) and relrowsecurity) as protegees,
+  (select count(*) from pg_class where oid in ('public.appels_lecteurs'::regclass, 'public.appels_resumes'::regclass, 'public.appels_textes'::regclass) and relrowsecurity) as protegees,
   (select count(*) from information_schema.role_table_grants
-     where table_schema = 'public' and table_name in ('appels_lecteurs', 'appels_resumes') and grantee = 'authenticated') as droits_compte_connecte,
-  (select count(*) from pg_policies where schemaname = 'public' and tablename in ('appels_lecteurs', 'appels_resumes')) as regles,
+     where table_schema = 'public' and table_name in ('appels_lecteurs', 'appels_resumes', 'appels_textes') and grantee = 'authenticated') as droits_compte_connecte,
+  (select count(*) from pg_policies where schemaname = 'public' and tablename in ('appels_lecteurs', 'appels_resumes', 'appels_textes')) as regles,
   (select count(*) from information_schema.role_table_grants
-     where table_schema = 'public' and table_name in ('appels_lecteurs', 'appels_resumes') and grantee = 'anon') as acces_public_attendu_0,
+     where table_schema = 'public' and table_name in ('appels_lecteurs', 'appels_resumes', 'appels_textes') and grantee = 'anon')
+    + has_function_privilege('anon', 'public.chercher_appels(text)', 'execute')::int + has_function_privilege('anon', 'public.lit_appels()', 'execute')::int as acces_public_attendu_0,
   (select count(*) from public.appels_resumes) as resumes_attendu_0;

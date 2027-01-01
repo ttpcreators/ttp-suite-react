@@ -219,6 +219,7 @@ const OUVRIR_OBJET: Partial<Record<string, OpenIntent>> = {
   agent: "proposition:open",
   pagesvente: "page-vente:open",
   envois: "envois:open",
+  appels: "appels:open",
   ideas: "idea:voir",
   briefs: "brief:voir",
   documents: "document:voir",

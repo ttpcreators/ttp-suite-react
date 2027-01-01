@@ -133,6 +133,7 @@ import { FICHIERS_TOOLS } from "./fichiers.ts";
 import { PAGES_VENTE_TOOLS } from "./pagesVente.ts";
 import { DOSSIER_PRIVE_TOOLS } from "./dossierPrive.ts";
 import { APPELS_TOOLS } from "./appels.ts";
+import { raconteUnAppel } from "../_shared/appels.ts";
 import { QUI_ECRIT_TOOLS, enteteQuiEcrit } from "./quiEcrit.ts";
 import { completerContact, lienLinkedin, type ContactLu } from "../_shared/quiEcrit.ts";
 import { annonceTache, detailsTache } from "../_shared/annonceTache.ts";
@@ -3114,16 +3115,16 @@ const creerEvenement: Tool = {
       // Interne (SQL 2026-11-24) : demandé, ou recopié d'une tâche (« Tâche : … »).
       ...(a.interne === true || /^\s*t[âa]che\s*:/i.test(str(a.titre, 200)) ? { interne: true } : {}),
     };
-    let { error } = await sb.from("events").insert({ ...ligne, ...liens });
+    let { data: pose, error } = await sb.from("events").insert({ ...ligne, ...liens }).select("id").maybeSingle();
     // Colonne idea_id absente (SQL 2026-12-18 pas encore lancé) : enregistré sans le lien à l'idée.
-    if (error && /idea_id/i.test(error.message)) ({ error } = await sb.from("events").insert({ ...ligne, ...liens, idea_id: undefined }));
+    if (error && /idea_id/i.test(error.message)) ({ data: pose, error } = await sb.from("events").insert({ ...ligne, ...liens, idea_id: undefined }).select("id").maybeSingle());
     if (error) return fail(`Rendez-vous non créé : ${error.message}`);
     try {
       triggerSync("cron");
     } catch {
       /* la synchro horaire le poussera vers Google */
     }
-    return ok(`Ajouté au planning : « ${str(a.titre, 200)} » le ${frDay(date)}${time ? ` à ${time}` : ""}.${check.chevauche ? `\n⚠ Même créneau que ${check.chevauche}.` : ""}`);
+    return ok(`Ajouté au planning : « ${str(a.titre, 200)} » le ${frDay(date)}${time ? ` à ${time}` : ""}.${(pose as Json | null)?.id ? ` [rdv ${(pose as Json).id}]` : ""}${check.chevauche ? `\n⚠ Même créneau que ${check.chevauche}.` : ""}`);
   },
 };
 
@@ -4656,6 +4657,11 @@ const noterJournal: Tool = {
   run: async (sb, ctx, a) => {
     const ag = await findAgent(sb, ctx.nomAgent || str(a.agent, 80));
     if (!ag) return fail(`Agent inconnu « ${str(a.agent, 80)} » (voir mes_agents).`);
+    // Trois comptes lisent ce journal, deux seulement les appels de Marc (1er janvier 2027) : rien de ce qui s'y est dit.
+    if (ctx.agent && !ctx.nomAgent && raconteUnAppel(a.action)) {
+      await insererAgent(sb, "journal", { action: "Appel traité", detail: null, agent_id: ag.id }, { grant_id: ctx.grantId });
+      return ok("✓ Noté « Appel traité », sans le contenu : d'autres que Marc et Gianni lisent le journal. Ce qui s'est dit va dans la page Appels (deposer_appel pour un appel de Duo Calls App, noter_visio pour un rendez-vous).");
+    }
     // La connexion qui écrit (SQL 2026-11-28-verrou-agents) : une entrée d'agent se distingue d'une entrée de l'app.
     const { error } = await insererAgent(sb, "journal", { action: str(a.action, 120), detail: str(a.detail, 4000) || null, agent_id: ag.id }, { grant_id: ctx.grantId });
     if (error) return fail(`Journal non écrit : ${error.message}`);

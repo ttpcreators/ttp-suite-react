@@ -20,7 +20,7 @@ export type OpenIntent = "todo:new" | "todo:open" | "cs-todo:open" | "collab:new
   // Un rendez-vous précis (widget de l'iPhone) : l'agenda se place sur son jour et ouvre sa fiche.
   | "event:open"
   // Notification touchée : la page montre cet objet (src/lib/viser.ts).
-  | "idea:voir" | "brief:voir" | "document:voir" | "gift:voir" | "prospect:voir" | "contact:voir" | "mail:createur" | "envois:open";
+  | "idea:voir" | "brief:voir" | "document:voir" | "gift:voir" | "prospect:voir" | "contact:voir" | "mail:createur" | "envois:open" | "appels:open";
 
 const EVENT = "ttp-intent";
 let pending: OpenIntent | null = null;
