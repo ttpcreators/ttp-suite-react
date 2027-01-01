@@ -7,17 +7,20 @@
 
 import { str } from "./texteSur.ts";
 
-export type Moment = { a: string; texte: string };
-/** `suite` : l'id de la tâche, du rendez-vous ou de la carte qui la porte, ou « a_verifier ». */
-export type Promesse = { qui: string; quoi: string; pour: string; suite?: string };
+/** Un point du compte rendu et son moment dans l'appel (« 12:40 »), vide s'il vient du débrief de Marc. */
+export type Point = { a: string; texte: string };
+/** Une ligne de « À faire ». `suite` : l'id de la tâche, du rendez-vous ou de la carte qui la porte, ou « a_verifier ». */
+export type Promesse = { a: string; qui: string; quoi: string; pour: string; suite?: string };
 /** Une marque à démarcher, et qui en a parlé : ce que le créateur veut n'est pas ce que Marc suggère. */
 export type Piste = { marque: string; de: "createur" | "marc" | "autre" };
 export type Appel = {
   id: string; contact: string; type: "createur" | "marque"; creator_id: string | null; contact_id: string | null; marque: string | null;
-  jour: string; heure: string | null; duree_min: number | null; resume: string;
-  moments: Moment[]; promesses: Promesse[]; a_verifier: string[]; pistes: Piste[]; partiel: boolean;
+  jour: string; heure: string | null; duree_min: number | null; presents: string | null;
+  /** L'essentiel. Les autres parties du compte rendu suivent ; une partie vide ne s'affiche pas. */
+  resume: string; decide: Point[]; promesses: Promesse[]; a_savoir: Point[]; pas_tranche: Point[]; a_verifier: Point[]; ensuite: string | null;
+  pistes: Piste[]; partiel: boolean;
 };
-export const COLONNES_APPEL = "id, contact, type, creator_id, contact_id, marque, jour, heure, duree_min, resume, moments, promesses, a_verifier, pistes, partiel";
+export const COLONNES_APPEL = "id, contact, type, creator_id, contact_id, marque, jour, heure, duree_min, presents, resume, decide, promesses, a_savoir, pas_tranche, a_verifier, ensuite, pistes, partiel";
 
 export const ID_APPEL = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Ces outils ne laissent dans le journal du connecteur que l'identifiant de l'appel : trois fondateurs le lisent. */
@@ -33,11 +36,13 @@ export const raconteUnAppel = (titre: unknown): boolean => {
 export const REFUS_JOURNAL = "Refusé (détail gardé hors du journal : appels).";
 
 const liste = (v: unknown, max: number): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object" && !Array.isArray(x)).slice(0, max) : []);
-const minute = (v: unknown) => { const t = str(v, 8); return /^\d{1,2}(:\d{2}){1,2}$/.test(t) ? t : ""; };
+const minute = (v: unknown) => { const t = str(v, 8); return /^\d{1,2}(:\d{2}){1,2}$/.test(t) ? t.replace(/^0(\d)/, "$1") : ""; };
+const pointsDe = (v: unknown, max = 20): Point[] => (Array.isArray(v) ? v : []).map((x) => (x && typeof x === "object" ? { a: minute(x.a), texte: str(x.texte, 300) } : { a: "", texte: str(x, 300) })).filter((x) => x.texte).slice(0, max);
 const pistesDe = (v: unknown): Piste[] => liste(v, 40).map((p): Piste => ({ marque: str(p.marque, 120), de: p.de === "createur" || p.de === "marc" ? p.de : "autre" })).filter((p) => p.marque);
-const promesseDe = (p: Record<string, unknown>): Promesse => ({ qui: str(p.qui, 80), quoi: str(p.quoi, 300), pour: str(p.pour, 60), ...(str(p.suite, 40) ? { suite: str(p.suite, 40).toLowerCase() } : {}) });
+const promesseDe = (p: Record<string, unknown>): Promesse => ({ a: minute(p.a), qui: str(p.qui, 80), quoi: str(p.quoi, 300), pour: str(p.pour, 60), ...(str(p.suite, 40) ? { suite: str(p.suite, 40).toLowerCase() } : {}) });
 const jourValide = (j: string) => /^\d{4}-\d{2}-\d{2}$/.test(j) && !Number.isNaN(Date.parse(j));
 
+const ESSENTIEL = 1000;
 /** Ce qu'Alfred dépose, vérifié. Une phrase dit ce qui manque ; rien n'est complété à sa place. */
 export function lireDepot(a: Record<string, unknown>, aujourdhui: string): Omit<Appel, "creator_id" | "contact_id"> | { erreur: string } {
   const id = str(a.id, 40).toLowerCase(), type = str(a.type, 20).toLowerCase();
@@ -48,16 +53,17 @@ export function lireDepot(a: Record<string, unknown>, aujourdhui: string): Omit<
   const jour = str(a.date, 10), heure = str(a.heure, 5), resume = str(a.resume, 4000);
   if (!jourValide(jour) || jour > aujourdhui) return { erreur: "La date de l'appel est illisible ou dans le futur (AAAA-MM-JJ)." };
   if (heure && !/^([01]\d|2[0-3]):[0-5]\d$/.test(heure)) return { erreur: "L'heure de l'appel s'écrit HH:MM." };
-  if (!resume) return { erreur: "Il manque le résumé." };
+  if (!resume) return { erreur: "Il manque l'essentiel (`resume`)." };
+  if (resume.length > ESSENTIEL) return { erreur: "L'essentiel est trop long : 5 phrases au plus. Le reste va dans `decide`, `promesses`, `a_savoir`, `pas_tranche`, `a_verifier` et `ensuite`." };
   const duree = Number(a.duree_min);
   return {
     id, contact, type, jour, heure: heure || null, resume,
     marque: str(a.marque, 120) || null,
     duree_min: Number.isFinite(duree) && duree >= 0 && duree <= 1440 ? Math.round(duree) : null,
-    moments: liste(a.moments, 20).map((m) => ({ a: minute(m.a), texte: str(m.texte, 300) })).filter((m) => m.texte),
+    presents: str(a.presents, 300) || null, ensuite: str(a.ensuite, 400) || null,
+    decide: pointsDe(a.decide), a_savoir: pointsDe(a.a_savoir), pas_tranche: pointsDe(a.pas_tranche), a_verifier: pointsDe(a.a_verifier),
     promesses: liste(a.promesses, 20).map(promesseDe).filter((p) => p.quoi),
     pistes: pistesDe(a.pistes),
-    a_verifier: (Array.isArray(a.a_verifier) ? a.a_verifier : []).map((x) => str(x, 300)).filter(Boolean).slice(0, 15),
     partiel: a.partiel === true,
   };
 }
@@ -68,9 +74,10 @@ export function lireAppel(l: Record<string, unknown>): Appel {
     id: String(l.id ?? ""), contact: str(l.contact, 120), type: l.type === "marque" ? "marque" : "createur",
     creator_id: l.creator_id ? String(l.creator_id) : null, contact_id: l.contact_id ? String(l.contact_id) : null, marque: str(l.marque, 120) || null,
     jour: str(l.jour, 10), heure: str(l.heure, 5) || null, duree_min: typeof l.duree_min === "number" ? l.duree_min : null, resume: str(l.resume, 4000),
-    moments: liste(l.moments, 20).map((m) => ({ a: str(m.a, 8), texte: str(m.texte, 300) })),
+    presents: str(l.presents, 300) || null, ensuite: str(l.ensuite, 400) || null,
+    decide: pointsDe(l.decide), a_savoir: pointsDe(l.a_savoir), pas_tranche: pointsDe(l.pas_tranche), a_verifier: pointsDe(l.a_verifier),
     promesses: liste(l.promesses, 20).map(promesseDe), pistes: pistesDe(l.pistes),
-    a_verifier: Array.isArray(l.a_verifier) ? l.a_verifier.map((x) => str(x, 300)).filter(Boolean) : [], partiel: l.partiel === true,
+    partiel: l.partiel === true,
   };
 }
 
@@ -151,15 +158,34 @@ export type Parole = { a: string; qui: string; dit: string };
 export const parolesDe = (texte: string | null): Parole[] => String(texte ?? "").split("\n").flatMap((l) => { const m = /^\s*\[(\d{1,2}(?::\d{2}){1,2})\]\s*([^:]{1,60}?)\s*:\s*(.*)$/.exec(l); return m ? [{ a: m[1].replace(/^0(\d)/, "$1"), qui: m[2], dit: m[3] }] : []; });
 
 export const DE_PISTE: Record<Piste["de"], string> = { createur: "Voulue par le créateur", marc: "Suggérée par Marc", autre: "Citée dans l'appel" };
+const puce = (p: Point) => `- ${p.texte}${p.a ? ` (${p.a})` : ""}`;
+/** Le compte rendu, comme celui d'une réunion : une partie vide disparaît. */
+const partiesDe = (a: Appel): [string, string[]][] => ([
+  ["L'essentiel", [a.resume]],
+  ["Décidé", a.decide.map(puce)],
+  ["À faire", a.promesses.map((p) => puce({ a: p.a, texte: `${p.qui ? `${p.qui} : ` : ""}${p.quoi}${p.pour ? ` · ${p.pour}` : ""}` }))],
+  ["Ce qu'il faut savoir", a.a_savoir.map(puce)],
+  ["Pas encore tranché", a.pas_tranche.map(puce)],
+  ["À vérifier", a.a_verifier.map(puce)],
+  ["Marques citées", a.pistes.map((p) => `- ${p.marque} (${DE_PISTE[p.de].replace(/^./, (c) => c.toLowerCase())})`)],
+  ["La suite", a.ensuite ? [a.ensuite] : []],
+] as [string, string[]][]).filter(([, l]) => l.length > 0);
 /** L'appel en texte, pour un assistant. */
 export const texteAppel = (a: Appel): string => [
   `## ${a.contact}, ${a.jour}${a.heure ? ` à ${a.heure}` : ""}${a.duree_min ? `, ${a.duree_min} min` : ""}${a.partiel ? " (INCOMPLET)" : ""} [appel ${a.id}]`,
-  a.resume,
-  ...(a.moments.length ? ["Moments clés :", ...a.moments.map((m) => `- ${m.a ? `${m.a} : ` : ""}${m.texte}`)] : []),
-  ...(a.promesses.length ? ["Promis :", ...a.promesses.map((p) => `- ${p.qui ? `${p.qui} : ` : ""}${p.quoi}${p.pour ? ` (${p.pour})` : ""}`)] : []),
-  ...(a.a_verifier.length ? ["À vérifier :", ...a.a_verifier.map((x) => `- ${x}`)] : []),
-  ...(a.pistes.length ? ["Marques citées :", ...a.pistes.map((p) => `- ${p.marque} (${DE_PISTE[p.de].replace(/^./, (c) => c.toLowerCase())})`)] : []),
+  ...(a.presents ? [`Présents : ${a.presents}`] : []),
+  ...partiesDe(a).flatMap(([titre, l]) => [`${titre} :`, ...l]),
 ].join("\n");
+/** Le bouton « Copier » : le même, à coller n'importe où. `manque` : la voix ou le texte perdu, dit en premier. */
+export function compteRendu(a: Appel, manque: string | null = null): string {
+  const jour = jourValide(a.jour) ? new Date(`${a.jour}T12:00:00Z`).toLocaleDateString("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }) : a.jour;
+  const heure = a.heure ? `, ${Number(a.heure.slice(0, 2))} h${a.heure.endsWith(":00") ? "" : ` ${a.heure.slice(3)}`}` : "";
+  const tete = [`COMPTE RENDU · ${a.contact} (${a.type === "marque" ? "marque" : "créateur"}) · ${jour}${heure}`, a.duree_min ? `${a.duree_min} min` : ""].filter(Boolean).join(" · ");
+  return [
+    [tete, ...(a.presents ? [`Présents : ${a.presents}`] : []), ...(manque || a.partiel ? [`INCOMPLET : ${manque ?? "une partie de cet appel manque"}.`] : [])].join("\n"),
+    ...partiesDe(a).map(([titre, l]) => [titre.toUpperCase(), ...l].join("\n")),
+  ].join("\n\n");
+}
 
 /** Les appels d'une marque ou d'un contact : reliés à une de ces fiches, ou à la marque écrite pareil. */
 export const appelsDeLaMarque = (l: readonly Appel[], marque: string | null | undefined, contacts: readonly string[]): Appel[] =>

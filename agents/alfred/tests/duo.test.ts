@@ -198,7 +198,9 @@ describe("duo.mjs : l'écoute, minute par minute", () => {
     for (const f of ["duo.mjs", "alarmes.mjs"]) copyFileSync(join(source, f), join(here, f));
     envoyes = [];
     passages = 0;
+    connexion({ vu: 1, etat: "ok" }); // déjà dit : les autres essais comptent leurs propres messages
   });
+  const connexion = (c: unknown) => (mkdirSync(join(here, "etat/duo"), { recursive: true }), writeFileSync(join(here, "etat/duo/connexion.json"), JSON.stringify(c)));
   afterEach(() => rmSync(base, { recursive: true, force: true }));
 
   it("un appel prêt lance un passage, et un seul", async () => {
@@ -283,15 +285,80 @@ describe("duo.mjs : l'écoute, minute par minute", () => {
     expect(envoyes).toHaveLength(1);
     expect(envoyes[0]).toContain("Je n'arrive pas");
   });
-  it("Documents refusé : Marc le sait, une fois par jour", async () => {
-    if (process.getuid?.() === 0) return; // root lit tout
-    execFileSync("chmod", ["000", join(racine, "Pour Alfred")]);
+  it("première mise en service : « Je vois tes appels », une seule fois, jamais la nuit", async () => {
+    connexion({});
+    poser();
+    poserTexte();
+    poser({ id: B, ancien: true });
+    for (const h of ["04:10", "08:59", "09:00", "09:01"]) await creer({ lancer: async () => 0 })(a(h, "2027-01-08"));
+    expect(envoyes).toEqual([expect.stringContaining("Je vois tes appels : 2, dont 1 d'avant le branchement")]);
+    expect(envoyes[0]).not.toContain("ZZZ");
+  });
+  it("Telegram en panne au premier message : il repart, et le reste du tour se fait quand même", async () => {
+    connexion({});
+    poser();
+    poserTexte();
+    await creer({ envoyer: async () => { throw new Error("coupé"); } })(a("10:00", "2027-01-08"));
+    expect(passages).toBe(1);
+    await creer()(a("10:01", "2027-01-08"));
+    expect(envoyes[0]).toContain("Je vois tes appels : 1.");
+  });
+  it("fiches encore dans iCloud : une heure pour arriver avant de donner un compte", async () => {
+    connexion({});
+    writeFileSync(join(racine, "Pour Alfred", `.${A}.json.icloud`), "");
     const tic = creer();
-    await tic(a("14:00"));
-    await tic(a("14:01"));
-    execFileSync("chmod", ["700", join(racine, "Pour Alfred")]);
+    await tic(a("10:00"));
+    await tic(a("10:30"));
+    expect(envoyes).toEqual([]);
+    await tic(a("11:01"));
     expect(envoyes).toHaveLength(1);
-    expect(envoyes[0]).toContain("Documents");
+  });
+  it("dossier absent ou refusé : le geste exact après une heure, puis une fois par semaine au plus, puis le retour", async () => {
+    connexion({});
+    const ailleurs = join(base, "Cloud/Duo Calls App");
+    const tic = creer({ racine: () => duo.dossierDuo([join(base, "rien"), ailleurs]) });
+    for (const [h, j] of [["10:00"], ["10:59"], ["11:00"], ["15:00"], ["10:00", "2027-01-13"], ["11:01", "2027-01-14"]]) await tic(a(h, j));
+    expect(envoyes).toHaveLength(2);
+    expect(envoyes[0]).toContain("Synchroniser ce Mac");
+    mkdirSync(join(ailleurs, "Pour Alfred"), { recursive: true });
+    await tic(a("12:00", "2027-01-14"));
+    await tic(a("12:01", "2027-01-14"));
+    expect(envoyes).toHaveLength(3);
+    expect(envoyes[2]).toContain("de nouveau branché");
+    if (process.getuid?.() === 0) return; // root lit tout
+    execFileSync("chmod", ["000", join(ailleurs, "Pour Alfred")]);
+    await tic(a("13:00", "2027-01-14"));
+    await tic(a("14:00", "2027-01-14"));
+    execFileSync("chmod", ["700", join(ailleurs, "Pour Alfred")]);
+    expect(envoyes[3]).toContain("me refuse le dossier");
+  });
+  it("deux emplacements : Documents d'abord, iCloud Drive si Documents est absent, sans fiches ou refusé", () => {
+    const un = join(base, "un"), deux = join(base, "deux"), choix = () => duo.dossierDuo([un, deux]);
+    const fiches = (d: string, n: number) => (mkdirSync(join(d, "Pour Alfred"), { recursive: true }), n && writeFileSync(join(d, "Pour Alfred", `${A}.json`), "{}"));
+    expect(choix()).toBe(un);
+    mkdirSync(un);
+    fiches(deux, 0);
+    expect(choix()).toBe(deux); // « Duo Calls App » est là, mais pas « Pour Alfred »
+    fiches(un, 0);
+    expect(choix()).toBe(un);
+    fiches(deux, 1);
+    expect(choix()).toBe(deux);
+    fiches(un, 1);
+    expect(choix()).toBe(un);
+    if (process.getuid?.() === 0) return;
+    execFileSync("chmod", ["000", join(un, "Pour Alfred")]);
+    expect(choix()).toBe(deux);
+    rmSync(deux, { recursive: true });
+    expect(duo.lireFiches(choix(), options).erreur).toBe("droits");
+    execFileSync("chmod", ["700", join(un, "Pour Alfred")]);
+  });
+  it("les chemins : Documents puis iCloud Drive, ou le seul choisi dans config.env", () => {
+    const code = `import("${join(here, "duo.mjs")}").then((d) => console.log(JSON.stringify(d.dossiersDuo("/m"))))`;
+    const lire = (env = {}) => JSON.parse(execFileSync("node", ["-e", code], { env: { ...process.env, ALFRED_DUO_DOSSIER: "", ...env }, encoding: "utf8" }));
+    expect(lire()).toEqual(["/m/Documents/Duo Calls App", "/m/Library/Mobile Documents/com~apple~CloudDocs/Documents/Duo Calls App"]);
+    expect(lire({ ALFRED_DUO_DOSSIER: "/x" })).toEqual(["/x"]);
+    writeFileSync(join(here, "config.env"), 'ALFRED_BOT_TOKEN=zzz\nALFRED_DUO_DOSSIER="/y z"\n');
+    expect(lire()).toEqual(["/y z"]);
   });
   it("pas installé, fiche cassée ou lien : rien ne casse, rien n'est suivi", async () => {
     await duo.creerDuo({ here, racine: join(base, "absent"), envoyer: async () => { throw new Error("jamais"); }, lancer: async () => 0 })();

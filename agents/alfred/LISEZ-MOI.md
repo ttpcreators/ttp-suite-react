@@ -92,13 +92,19 @@ Alfred ne peut pas modifier `config.env` ni sa liste WhatsApp. Côté connecteur
 
 ### Les appels de Duo Calls App
 
-Alfred lit les appels dans `~/Documents/Duo Calls App`, que iCloud copie du Mac de Marc vers l'iMac. À régler une fois sur l'iMac :
+Rien à envoyer à la main : iCloud copie le dossier du Mac de Marc vers l'iMac. Alfred le cherche à deux endroits :
 
-1. Le même compte iCloud que le Mac de Marc, avec « Bureau et documents » allumé (Réglages › iCloud › Drive).
-2. Le droit de lire Documents. macOS le demande au premier passage ; sinon : Réglages › Confidentialité et sécurité › Fichiers et dossiers.
-3. Vérifier : dans `~/Code/TTPAlfred`, `node duo.mjs etat`. Si l'iMac refuse le dossier, Alfred le dit sur Telegram, une fois par jour. Si le dossier n'est pas là, il se tait : c'est cette commande qui le dit.
+1. `~/Documents/Duo Calls App` ;
+2. `~/Library/Mobile Documents/com~apple~CloudDocs/Documents/Duo Calls App` (iCloud Drive), où il arrive même si « Bureau et documents » est éteint sur l'iMac.
 
-Autre emplacement : `ALFRED_DUO_DOSSIER` dans `config.env`. Ce qui se dit dans un appel ne va ni dans le journal, ni dans la mémoire, ni dans une fiche : seulement à Marc et dans la page Appels.
+Après sa mise à jour, il écrit une fois à Marc « Je vois tes appels : N ». Si rien n'arrive, ou si l'iMac refuse le dossier, il dit quoi faire au bout d'une heure, puis le redit une fois par semaine au plus. Toujours entre 9 h et 21 h. Ce qu'il faut sur l'iMac :
+
+- le même compte iCloud que le Mac de Marc, avec iCloud Drive allumé ;
+- si macOS refuse : Réglages › Confidentialité et sécurité › Fichiers et dossiers (ou Accès complet au disque), autoriser « node ».
+
+Pour vérifier soi même : `node duo.mjs etat` dans `~/Code/TTPAlfred`.
+
+Autre emplacement : `ALFRED_DUO_DOSSIER` dans `config.env`, qui devient alors le seul regardé. Ce qui se dit dans un appel ne va ni dans le journal, ni dans la mémoire, ni dans une fiche : seulement à Marc et dans la page Appels.
 
 ## Les fichiers
 

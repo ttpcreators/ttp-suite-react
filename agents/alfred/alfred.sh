@@ -19,7 +19,7 @@
 #                         de la semaine (lire et proposer seulement, en silence : le reste va au point de 9 h).
 #                         En mode vacances (etat/vacances.txt) : le point du matin seulement.
 #   alfred.sh --appels  : lancé par l'écoute quand un appel de Duo Calls App est prêt (duo.mjs) : résumé à Marc,
-#                         tâches, dates, mémoire de l'appel, résumé pour Gianni dans TTP Suite. À part, sans les
+#                         tâches, dates, mémoire de l'appel, compte rendu pour Gianni dans TTP Suite. À part, sans les
 #                         messages de Marc. L'écoute est tombée : le passage de l'heure le lance.
 #   alfred.sh --point | --prospection | --tarifs | --recrutement | --creative | --veille | --vigie | --contenu | --bilan-soir | --prospection-jour | --controle : ce passage tout de suite (test).
 # Alfred lit TTP Suite par le connecteur « TTP Suite » du compte Claude de Marc, prépare des

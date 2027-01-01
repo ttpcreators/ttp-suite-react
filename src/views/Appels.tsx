@@ -13,7 +13,7 @@ import { useSearch } from "@/lib/search";
 import { appelsAvec, chercherAppels, personnesDesAppels } from "../../supabase/functions/_shared/appels.ts";
 
 /*
- * « Appels » (Marc, 1er janv. 2027) : le résumé et le texte de ses appels, pour Gianni et lui seulement. App.tsx ne
+ * « Appels » (Marc, 1er janv. 2027) : le compte rendu et le texte de ses appels, pour Gianni et lui seulement. App.tsx ne
  * montre la page qu'à ces deux comptes, et la base refuse les autres (sql/2027-01-01-appels.sql).
  */
 export function Appels() {
@@ -34,7 +34,7 @@ export function Appels() {
   if (!lit) return null;
   if (etat === "lecture") return <LoadingRows label="Chargement" />;
   if (etat === "erreur") return <EmptyState icon={Phone} title="Lecture impossible" text="Vérifie ta connexion : la page se relit toute seule." />;
-  if (!appels.length) return <EmptyState icon={Phone} title="Aucun appel" text="Le résumé de chaque appel arrivera ici, quelques minutes après." />;
+  if (!appels.length) return <EmptyState icon={Phone} title="Aucun appel" text="Le compte rendu de chaque appel arrivera ici, quelques minutes après." />;
   const personnes = personnesDesAppels(appels);
   const dansLeResume = new Set(chercherAppels(appels, mots).map((a) => a.id));
   const visibles = appelsAvec(appels, personne).filter((a) => dansLeResume.has(a.id) || passages.has(a.id));

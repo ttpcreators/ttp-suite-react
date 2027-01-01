@@ -45,7 +45,7 @@ export const PASSAGES = {
   "le tour de minuit": ["Un sujet, un fil", "Le tour de minuit"],
   "le bilan du soir": ["Le bilan du soir", "Le message épinglé du jour", "Les cartes, deuxième série"],
   "les nouvelles de l'app": ["Un sujet, un fil", "reactivite:7", "Les nouvelles de l'app", "La liste à valider de 17 h"],
-  "les appels": ["Les appels de Marc", "La cohérence avec les appels", "La bonne tâche à la bonne personne"],
+  "les appels": ["Comment fonctionne Duo Calls", "Les appels de Marc", "La cohérence avec les appels", "La bonne tâche à la bonne personne"],
   "le ménage des tâches": ["Le ménage des tâches de 19 h", "La to-do en symbiose"],
   "la préparation de nuit": ["Le commercial de nuit", "Le carnet, court et rangé"],
   "la préparation des rendez-vous": ["La fiche avant chaque rendez vous"],

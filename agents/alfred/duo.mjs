@@ -2,7 +2,8 @@
 // duo.mjs : la seule porte d'Alfred vers les appels de Marc (Duo Calls App, 1er janvier 2027).
 //
 // Duo Calls App, sur le Mac de Marc, enregistre ses appels avec l'accord de chacun, écrit leur texte,
-// et dépose une fiche par appel dans ~/Documents/Duo Calls App/Pour Alfred/. iCloud l'apporte à l'iMac.
+// et dépose une fiche par appel dans ~/Documents/Duo Calls App/Pour Alfred/. iCloud l'apporte à l'iMac, dans
+// Documents ou dans iCloud Drive (dossiersDuo). Alfred dit une fois à Marc qu'il voit ses appels, ou ce qui bloque.
 // Ce programme lit ces fiches et les textes de Textes/, rien d'autre : jamais l'audio, jamais un
 // chemin hors de ce dossier, jamais un lien. Il n'écrit que dans etat/duo/ (un fichier par appel).
 //
@@ -257,7 +258,15 @@ export function messageRappel(fiches, now = Date.now()) {
 }
 
 export const messageRate = (f) => message(`Je n'arrive pas à faire le compte rendu de ton appel${avecQui(f)} (${quandAppel(f)}).`, "Je réessaie tout seul. Si c'est urgent, envoie-moi un vocal de 30 secondes.");
-export const MESSAGE_DROITS = message("VIGILANCE : je ne peux pas lire tes appels.", "L'iMac me refuse le dossier Documents. Devant l'iMac : Réglages Système, Confidentialité et sécurité, Fichiers et dossiers (ou Accès complet au disque), puis autorise « node ».");
+/** Ce qui empêche les appels d'arriver, et le geste exact. */
+export const MESSAGE_ABSENT = message("VIGILANCE : je ne vois pas tes appels.", "Le dossier de Duo Calls App n'arrive pas sur l'iMac. Devant l'iMac : Réglages Système, ton nom, iCloud, Drive, puis allume « Synchroniser ce Mac ». C'est déjà allumé : vérifie que c'est le même compte iCloud que sur ton MacBook, et ouvre Duo Calls App une fois sur ton MacBook.");
+/** La preuve que la connexion marche, sans aucun nom. `retour` : elle avait été signalée en panne. */
+export function messageConnexion(fiches, { retour = false } = {}) {
+  const l = fiches.filter((f) => f.etat !== "supprime"), anciens = l.filter((f) => f.ancien).length;
+  const compte = l.length ? `Je vois tes appels : ${l.length}${anciens ? `, dont ${anciens} d'avant le branchement, gardé${anciens > 1 ? "s" : ""} comme contexte` : ""}.` : "Je vois le dossier, sans aucun appel pour l'instant.";
+  return message(retour ? "Duo Calls est de nouveau branché." : "Duo Calls est branché.", `${compte} Les prochains m'arrivent tout seuls, tu n'as rien à envoyer.`);
+}
+export const MESSAGE_DROITS = message("VIGILANCE : je ne peux pas lire tes appels.", "L'iMac me refuse le dossier de Duo Calls App. Devant l'iMac : Réglages Système, Confidentialité et sécurité, Fichiers et dossiers (ou Accès complet au disque), puis autorise « node ».");
 
 /** Le bouton « Rien à ajouter » touché : l'identifiant de l'appel, sinon null. */
 export const boutonDuo = (data) => idAppel(/^duo-rien:(.+)$/.exec(String(data ?? ""))?.[1]);
@@ -299,8 +308,8 @@ export function rendreAppel(f, e, texte) {
     titreAppel(f),
     `Date et heure pour l'app : ${parisMaintenant(new Date(f.debut)).jour} ${parisMaintenant(new Date(f.debut)).heure}`,
     f.ancien ? "Ancien appel : du contexte seulement. Ni message, ni tâche, ni résumé." : null,
-    f.type === "Interne" ? "Appel interne : le résumé à Marc seulement, rien dans TTP Suite." : null,
-    !f.type && !f.ancien ? "Pas encore nommé : le résumé à Marc seulement, en lui demandant avec qui c'était. Rien dans TTP Suite avant." : null,
+    f.type === "Interne" ? "Appel interne : le compte rendu à Marc seulement, rien dans TTP Suite." : null,
+    !f.type && !f.ancien ? "Pas encore nommé : le compte rendu à Marc seulement, en lui demandant avec qui c'était. Rien dans TTP Suite avant." : null,
     f.qualite === "aVerifier" ? "Qualité à vérifier : un nom, un chiffre ou une date peut être faux." : null,
     autreMuet(f) ? `LA VOIX DE ${(f.contact ?? "L'AUTRE PERSONNE").toUpperCase()} MANQUE : ce que Marc dit, propose ou suppose n'est jamais son avis. N'écris jamais « ${f.contact ?? "l'autre"} veut, accepte ou refuse » sur la seule parole de Marc : son débrief le dit, ou c'est « À vérifier ».` : null,
     "Pour Marc et Gianni seulement : rien de ce qui est dit ici au journal, sur une fiche, dans une tâche ou dans etat/memoire.md.",
@@ -320,7 +329,35 @@ export function ligneTravail(f, d) {
 
 // ── Le dossier, sur le disque ───────────────────────────────────────────────
 const ici = dirname(fileURLToPath(import.meta.url));
-export const dossierDuo = () => process.env.ALFRED_DUO_DOSSIER || join(homedir(), "Documents", "Duo Calls App");
+/** L'emplacement choisi par Marc (ALFRED_DUO_DOSSIER de config.env), sinon null. */
+function dossierChoisi() {
+  if (process.env.ALFRED_DUO_DOSSIER) return process.env.ALFRED_DUO_DOSSIER;
+  try {
+    return /^\s*ALFRED_DUO_DOSSIER\s*=\s*["']?(.*?)["']?\s*$/m.exec(readFileSync(join(ici, "config.env"), "utf8"))?.[1].replace(/^~(?=\/)/, homedir()) || null;
+  } catch {
+    return null;
+  }
+}
+/**
+ * Où chercher : Documents, puis le même dossier dans iCloud Drive, où il arrive même si « Bureau et documents »
+ * est éteint sur l'iMac. Un emplacement choisi par Marc est le seul regardé.
+ */
+export function dossiersDuo(maison = homedir()) {
+  const choisi = dossierChoisi();
+  return choisi ? [choisi] : [join(maison, "Documents", "Duo Calls App"), join(maison, "Library/Mobile Documents/com~apple~CloudDocs/Documents/Duo Calls App")];
+}
+const erreurDossier = (e) => (e.code === "EPERM" || e.code === "EACCES" ? "droits" : "absent");
+/** Le premier qui a des fiches, sinon le premier lisible. Aucun : celui qui est refusé, pour dire le bon problème. */
+export function dossierDuo(dossiers = dossiersDuo()) {
+  const vus = dossiers.map((d) => {
+    try {
+      return { d, n: readdirSync(join(d, "Pour Alfred")).filter((x) => /\.json(\.icloud)?$/i.test(x)).length };
+    } catch (e) {
+      return { d, n: -1, erreur: erreurDossier(e) };
+    }
+  });
+  return (vus.find((v) => v.n > 0) ?? vus.find((v) => v.n === 0) ?? vus.find((v) => v.erreur === "droits") ?? vus[0]).d;
+}
 const telecharger = (chemin) => execFile("/usr/bin/brctl", ["download", chemin], () => {});
 
 /** Le fichier d'un dossier autorisé, sans suivre aucun lien ; null s'il n'est pas (encore) là. */
@@ -352,13 +389,13 @@ function lireDansDuo(racine, relatif, { max, demander = telecharger }) {
   return readFileSync(chemin, "utf8");
 }
 
-/** Toutes les fiches lisibles. `erreur` : « absent » (pas installé), « droits » (Documents refusé). */
+/** Toutes les fiches lisibles. `erreur` : « absent » (rien trouvé), « droits » (refusé par macOS). */
 export function lireFiches(racine = dossierDuo(), options = {}) {
   let noms;
   try {
     noms = readdirSync(join(racine, "Pour Alfred"));
   } catch (e) {
-    return { fiches: [], erreur: e.code === "EPERM" || e.code === "EACCES" ? "droits" : "absent" };
+    return { fiches: [], erreur: erreurDossier(e) };
   }
   const ids = new Set(noms.flatMap((n) => idAppel(/^\.?([0-9A-Fa-f-]{36})\.json(\.icloud)?$/.exec(n)?.[1]) ?? []));
   const fiches = [];
@@ -487,12 +524,43 @@ function debriefDejaDemande(here, f, now) {
   });
 }
 
+// ── La connexion ────────────────────────────────────────────────────────────
+const SEMAINE = 7 * 24 * HEURE;
+/**
+ * Une fois : « Je vois tes appels : 12 ». Un dossier absent ou refusé depuis une heure : un message avec le geste
+ * exact, puis un par semaine au plus. Jamais avant 9 h ni après 21 h. Mémoire : etat/duo/connexion.json.
+ */
+export async function direConnexion({ here, envoyer, erreur, fiches, illisibles, now }) {
+  const fichier = join(here, "etat/duo/connexion.json");
+  let c = {};
+  try {
+    c = JSON.parse(readFileSync(fichier, "utf8")) ?? {};
+  } catch { /* premier passage */ }
+  const garder = (x) => {
+    c = { ...c, ...x };
+    mkdirSync(dirname(fichier), { recursive: true, mode: 0o700 });
+    writeFileSync(fichier, JSON.stringify(c), { mode: 0o600 });
+  };
+  const enPanne = (c.ditLe ?? 0) > (c.vu ?? 0);
+  if (!erreur && c.vu && !enPanne) return c.etat === "ok" ? false : (garder({ etat: "ok", depuis: now }), false);
+  // Des fiches encore toutes dans iCloud : une heure pour arriver, sinon le compte serait faux.
+  const etat = erreur ?? (!fiches.length && illisibles ? "arrive" : "ok");
+  if (c.etat !== etat) garder({ etat, depuis: now });
+  const { heure } = parisMaintenant(new Date(now));
+  if (heure < "09:00" || heure >= "21:00") return false;
+  if (etat !== "ok" && now - c.depuis < HEURE) return false;
+  if (erreur && c.dit === erreur && now - (c.ditLe ?? 0) < SEMAINE) return false;
+  await envoyer(erreur === "droits" ? MESSAGE_DROITS : erreur ? MESSAGE_ABSENT : messageConnexion(fiches, { retour: enPanne }));
+  garder(erreur ? { dit: erreur, ditLe: now } : { vu: now });
+  return true;
+}
+
 /**
  * Un tour par minute, dans l'écoute. `envoyer(message)` envoie à Marc ; `lancer()` démarre un passage
  * « les appels » et rend la promesse de sa fin ; `app(corps)` parle au pont (texte entier, suppression). Chaque étape est notée AVANT l'envoi, et reprise s'il
  * rate : jamais deux fois le même message. L'iMac éteint ne perd rien : le tour suivant voit tout.
  */
-export function creerDuo({ here, envoyer, lancer, app = async () => null, enPause = () => false, racine = dossierDuo(), options = {} }) {
+export function creerDuo({ here, envoyer, lancer, app = async () => null, enPause = () => false, racine: ou = () => dossierDuo(), options = {} }) {
   let enCours = false;
   let passage = null;
   const partir = async (id, change, msg) => {
@@ -511,19 +579,17 @@ export function creerDuo({ here, envoyer, lancer, app = async () => null, enPaus
     if (enCours) return [];
     enCours = true;
     try {
-      const { aFaire: vus, erreur, fiches } = tour({ here, racine, now, options });
+      // Cherché à chaque tour : le dossier peut arriver, ou changer de place, pendant que l'écoute tourne.
+      const racine = typeof ou === "function" ? ou() : ou;
+      const { aFaire: vus, erreur, fiches, illisibles } = tour({ here, racine, now, options });
       let aFaire = vus;
       const partis = [];
-      if (erreur === "droits") {
-        // Une fois par jour : sans ce droit, aucun appel n'arrive, et le silence tromperait Marc.
-        const marque = join(here, "etat/duo-droits.txt");
-        const { jour, heure } = parisMaintenant(new Date(now));
-        if (heure >= "09:00" && (!existsSync(marque) || readFileSync(marque, "utf8") !== jour)) {
-          await envoyer(MESSAGE_DROITS);
-          writeFileSync(marque, jour);
-        }
-        return partis;
+      try {
+        if (await direConnexion({ here, envoyer, erreur, fiches, illisibles, now })) partis.push({ quoi: "connexion" });
+      } catch (err) {
+        console.error(`${new Date().toISOString()} connexion aux appels : ${err.message}`);
       }
+      if (erreur) return partis;
       for (const { fiche, d } of aFaire) {
         if (d.quoi === "alerte") {
           const msg = messageAlerte(fiche, d.genre, now, { dejaDemande: debriefDejaDemande(here, fiche, now) });
@@ -686,8 +752,8 @@ async function main(args) {
       return console.log("non");
     case "etat": {
       const { fiches, erreur, illisibles } = lireFiches(racine);
-      if (erreur === "droits") return console.log("Dossier Documents refusé : autorise node dans Réglages Système, Confidentialité et sécurité.");
-      if (erreur) return console.log("Pas de dossier « Duo Calls App/Pour Alfred » dans Documents : le même compte iCloud est-il ouvert sur ce Mac, avec « Bureau et documents » ?");
+      if (erreur === "droits") return console.log("Dossier de Duo Calls App refusé : autorise node dans Réglages Système, Confidentialité et sécurité.");
+      if (erreur) return console.log("Pas de dossier « Duo Calls App/Pour Alfred », ni dans Documents ni dans iCloud Drive : le même compte iCloud est-il ouvert sur ce Mac, avec iCloud Drive allumé ?");
       const faits = fiches.filter((f) => lireEtat(ici, f.id).traite).length;
       return console.log(`Dossier lisible : ${fiches.length} appel(s), dont ${fiches.filter((f) => f.ancien).length} d'avant le branchement, ${faits} traité(s), ${illisibles} fiche(s) pas encore lisible(s).`);
     }

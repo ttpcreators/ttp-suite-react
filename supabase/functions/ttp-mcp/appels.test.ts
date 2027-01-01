@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ligneJournal } from "../_shared/mcpJournal.ts";
-import { appelsAvec, appelsDeLaMarque, chercherAppels, compteActions, lireAppel, lireTexteRecu, OUTILS_APPELS, parolesDe, personnesDesAppels, quiEstCe, raconteUnAppel } from "../_shared/appels.ts";
+import { appelsAvec, appelsDeLaMarque, chercherAppels, compteActions, compteRendu, lireAppel, lireTexteRecu, OUTILS_APPELS, parolesDe, personnesDesAppels, quiEstCe, raconteUnAppel } from "../_shared/appels.ts";
 import { TABLES } from "../_shared/mcpAdmin.ts";
 import { APPELS_TOOLS } from "./appels.ts";
 
@@ -9,7 +9,7 @@ const ID = "aaaaaaaa-0000-4000-8000-000000000001";
 const RDV = "eeeeeeee-0000-4000-8000-000000000001";
 const MARC = { userId: "u-marc", founder: true, agent: true, nomAgent: null };
 const T1 = "11111111-0000-4000-8000-000000000001", T2 = "22222222-0000-4000-8000-000000000002", C1 = "33333333-0000-4000-8000-000000000003";
-const appel = { id: ID.toUpperCase(), contact: "ZZZ Nova", type: "marque", date: "2026-12-30", heure: "14:00", duree_min: 10, resume: "ZZZ garde la date de mars.", moments: [{ a: "02:10", texte: "La date" }], promesses: [{ qui: "Marc", quoi: "Le brief", pour: "lundi", suite: T1 }], actions: [{ quoi: "tache_creee", id: T1 }], marque: "ZZZ Nova" };
+const appel = { id: ID.toUpperCase(), contact: "ZZZ Nova", type: "marque", date: "2026-12-30", heure: "14:00", duree_min: 10, resume: "ZZZ garde la date de mars.", decide: [{ a: "02:10", texte: "La date" }], promesses: [{ a: "12:40", qui: "Marc", quoi: "Le brief", pour: "lundi", suite: T1 }], actions: [{ quoi: "tache_creee", id: T1 }], marque: "ZZZ Nova" };
 
 function base(panne?: string) {
   const t: Record<string, L[]> = {
@@ -52,7 +52,7 @@ describe("les appels de Marc (connecteur)", () => {
       }
     }
     expect(b.t.appels_resumes).toHaveLength(1);
-    expect((await b.lance("lire_appels", { nom: "nova" }, { userId: "u-gianni", founder: true, agent: false })).text).toContain("02:10 : La date");
+    expect((await b.lance("lire_appels", { nom: "nova" }, { userId: "u-gianni", founder: true, agent: false })).text).toContain("Décidé :\n- La date (2:10)");
   });
   it("dépose, remplace sans doublon, relie la fiche, et n'écrit rien de l'appel au journal", async () => {
     const b = base();
@@ -93,7 +93,7 @@ describe("les appels de Marc (connecteur)", () => {
     await refuse({}, "visible par le créateur");
     expect(b.t.appels_resumes).toHaveLength(0);
     b.t.todos[0].visible_createur = false;
-    const r = await b.lance("deposer_appel", { ...appel, promesses: [...appel.promesses, ...p("a_verifier")], a_verifier: ["Quel jour ?"], actions: [...appel.actions, { quoi: "rendez_vous", id: RDV }, { quoi: "carte", id: C1 }], pistes: [{ marque: "ZZZ Vega", de: "createur" }, { marque: "ZZZ Lyra", de: "marc" }] });
+    const r = await b.lance("deposer_appel", { ...appel, promesses: [...appel.promesses, ...p("a_verifier")], a_verifier: [{ a: "18:05", texte: "Quel jour ?" }], actions: [...appel.actions, { quoi: "rendez_vous", id: RDV }, { quoi: "carte", id: C1 }], pistes: [{ marque: "ZZZ Vega", de: "createur" }, { marque: "ZZZ Lyra", de: "marc" }] });
     expect(r.text).toContain("Compte pour Marc : 1 tâche créée · 1 rendez-vous posé · 1 carte à valider.");
     expect(r.text).toContain(`view=appels&item=${ID}`);
     expect((await b.lance("lire_appels")).text).toMatch(/ZZZ Vega \(voulue par le créateur\)\n- ZZZ Lyra \(suggérée par Marc\)/);
@@ -133,6 +133,19 @@ describe("les appels de Marc (connecteur)", () => {
   });
   it("lire_donnees et les écritures libres ne connaissent pas ces tables", () => {
     expect(Object.keys(TABLES).filter((t) => t.startsWith("appels"))).toEqual([]);
+  });
+  it("le compte rendu se copie comme celui d'une réunion, sans partie vide", async () => {
+    const b = base();
+    const points = { presents: "Marc, Léa (ZZZ Nova)", a_savoir: [{ a: "21:00", texte: "Léa préfère les mails courts" }], pas_tranche: [{ texte: "Les droits" }], ensuite: "Point avec Léa le mardi 12 janvier." };
+    expect((await b.lance("deposer_appel", { ...appel, ...points })).text).toContain("1 point(s) sans moment");
+    expect(compteRendu(lireAppel(b.t.appels_resumes[0]))).toBe([
+      "COMPTE RENDU · ZZZ Nova (marque) · mercredi 30 décembre 2026, 14 h · 10 min\nPrésents : Marc, Léa (ZZZ Nova)",
+      "L'ESSENTIEL\nZZZ garde la date de mars.", "DÉCIDÉ\n- La date (2:10)", "À FAIRE\n- Marc : Le brief · lundi (12:40)",
+      "CE QU'IL FAUT SAVOIR\n- Léa préfère les mails courts (21:00)", "PAS ENCORE TRANCHÉ\n- Les droits", "LA SUITE\nPoint avec Léa le mardi 12 janvier.",
+    ].join("\n\n"));
+    expect(compteRendu(lireAppel({ ...appel, partiel: true }), "la voix de ZZZ manque")).toContain("INCOMPLET : la voix de ZZZ manque.");
+    const long = await b.lance("deposer_appel", { ...appel, resume: "ZZZ parle. ".repeat(120) });
+    expect([long.isError, long.text]).toEqual([true, expect.stringContaining("5 phrases au plus")]);
   });
   it("retire, et le redit sans erreur", async () => {
     const b = base();

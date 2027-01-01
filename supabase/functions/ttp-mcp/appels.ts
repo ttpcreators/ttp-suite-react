@@ -108,11 +108,12 @@ const personne: AdminTool = {
   },
 };
 
+const POINT = { type: "object", properties: { a: { type: "string", description: "Moment dans l'appel, 12:40. Rien si ça vient du débrief" }, texte: { type: "string" } }, required: ["texte"], additionalProperties: false };
 const deposer: AdminTool = {
   name: "deposer_appel",
-  title: "Déposer le résumé d'un appel",
+  title: "Déposer le compte rendu d'un appel",
   description:
-    "Range le résumé d'un appel enregistré par Duo Calls App dans la page Appels, lue par Marc et Gianni seulement. Même id : le résumé est remplacé. Chaque promesse porte sa `suite` : l'id de sa tâche, de son rendez-vous ou de sa carte, pris dans `actions`, ou « a_verifier ». Sinon c'est refusé : l'appel n'est pas terminé. La réponse donne le compte exact à recopier dans le message à Marc. Le texte entier part tout seul, jamais ici. Jamais une confidence personnelle (santé, famille, argent privé). Un appel interne ou pas encore nommé est refusé. `rdv` et `resultat` notent aussi que la visio de l'agenda a eu lieu, sans rien écrire de ce qui s'est dit.",
+    "Range le compte rendu d'un appel enregistré par Duo Calls App dans la page Appels, lue par Marc et Gianni seulement. Comme celui d'une réunion : quelqu'un qui n'a pas entendu l'appel le comprend, une page au plus pour une heure, chaque point avec son moment, une partie vide absente. Même id : il est remplacé en entier. Chaque promesse porte sa `suite` : l'id de sa tâche, de son rendez-vous ou de sa carte, pris dans `actions`, ou « a_verifier ». Sinon c'est refusé : l'appel n'est pas terminé. La réponse donne le compte exact à recopier dans le message à Marc. Le texte entier part tout seul, jamais ici. Jamais une confidence personnelle (santé, famille, argent privé). Un appel interne ou pas encore nommé est refusé. `rdv` et `resultat` notent aussi que la visio de l'agenda a eu lieu, sans rien écrire de ce qui s'est dit.",
   inputSchema: {
     type: "object",
     properties: {
@@ -122,10 +123,14 @@ const deposer: AdminTool = {
       date: { type: "string", description: "AAAA-MM-JJ" },
       heure: { type: "string", description: "HH:MM, heure de Paris" },
       duree_min: { type: "integer", minimum: 0, maximum: 1440 },
-      resume: { type: "string", description: "Cinq phrases au plus" },
-      moments: { type: "array", maxItems: 20, items: { type: "object", properties: { a: { type: "string", description: "Moment dans l'appel, 12:40" }, texte: { type: "string" } }, required: ["texte"], additionalProperties: false } },
-      promesses: { type: "array", maxItems: 20, items: { type: "object", properties: { qui: { type: "string" }, quoi: { type: "string" }, pour: { type: "string", description: "L'échéance dite, sinon rien" }, suite: { type: "string", description: "Id de la tâche, du rendez-vous ou de la carte, ou « a_verifier »" } }, required: ["quoi", "suite"], additionalProperties: false } },
-      a_verifier: { type: "array", maxItems: 15, items: { type: "string" } },
+      presents: { type: "string", description: "Marc, Léa (Nova)" },
+      resume: { type: "string", description: "L'essentiel, cinq phrases au plus" },
+      decide: { type: "array", maxItems: 20, description: "Ce qui est décidé", items: POINT },
+      promesses: { type: "array", maxItems: 20, description: "À faire : qui, quoi, pour quand", items: { type: "object", properties: { a: { type: "string", description: "Moment dans l'appel, 12:40" }, qui: { type: "string" }, quoi: { type: "string" }, pour: { type: "string", description: "L'échéance dite, ou « date proposée : mercredi 13 janvier »" }, suite: { type: "string", description: "Id de la tâche, du rendez-vous ou de la carte, ou « a_verifier »" } }, required: ["quoi", "suite"], additionalProperties: false } },
+      a_savoir: { type: "array", maxItems: 20, description: "Ce qu'il faut savoir pour la suite : goûts, refus, façon de travailler, disponibilités", items: POINT },
+      pas_tranche: { type: "array", maxItems: 20, description: "Ce qui reste ouvert", items: POINT },
+      a_verifier: { type: "array", maxItems: 20, description: "Mal entendu, flou ou contradictoire, et les questions à Marc", items: POINT },
+      ensuite: { type: "string", description: "La suite : le prochain rendez-vous ou la prochaine étape" },
       actions: { type: "array", maxItems: 40, description: "Tout ce que tu as fait dans l'app après cet appel", items: { type: "object", properties: { quoi: { type: "string", enum: ["tache_creee", "tache_mise_a_jour", "tache_cochee", "rendez_vous", "carte"] }, id: { type: "string", description: "Id entier" } }, required: ["quoi", "id"], additionalProperties: false } },
       pistes: { type: "array", maxItems: 40, description: "Les marques à démarcher dont il a été question", items: { type: "object", properties: { marque: { type: "string" }, de: { type: "string", enum: ["createur", "marc", "autre"], description: "Qui en a parlé : le créateur la veut, ou Marc la suggère. Pas clair : autre" } }, required: ["marque", "de"], additionalProperties: false } },
       partiel: { type: "boolean", description: "Une voix ou un bout de texte manque" },
@@ -178,18 +183,19 @@ const deposer: AdminTool = {
       const { data: ev } = ID_APPEL.test(rdv) ? await sb.from("events").select("id, date").eq("id", rdv).maybeSingle() : { data: null };
       if (!ev || String((ev as Json).date ?? "").slice(0, 10) !== lu.jour) notes.push("Résultat du rendez-vous pas noté : cet id n'est pas un rendez-vous de ce jour là.");
       else {
-        const { error: eJ } = await sb.schema("agent").from("journal").insert({ action: ACTION_VISIO, detail: detailVisio({ rdv, resultat, marque: lu.marque ?? "", createur: "", resume: "Appel enregistré, résumé dans la page Appels", suite: "", date: "" }) });
+        const { error: eJ } = await sb.schema("agent").from("journal").insert({ action: ACTION_VISIO, detail: detailVisio({ rdv, resultat, marque: lu.marque ?? "", createur: "", resume: "Appel enregistré, compte rendu dans la page Appels", suite: "", date: "" }) });
         notes.push(eJ ? "Résultat du rendez-vous PAS noté : réessaie." : `Rendez-vous noté : ${RESULTATS[resultat]}.`);
       }
     }
-    return ok([`✓ Résumé ${avant ? "mis à jour" : "déposé"} dans la page Appels, visible par Marc et Gianni seulement.`, `Compte pour Marc : ${compteActions(actions)}.`, ...(lu.pistes.length ? [`Lien de l'appel, pour la tâche de Gianni : ${lignePage("appels", lu.id)}`] : []), ...notes].join("\n"));
+    const sansMoment = [...lu.decide, ...lu.promesses, ...lu.a_savoir, ...lu.pas_tranche].filter((p) => !p.a).length;
+    return ok([`✓ Compte rendu ${avant ? "mis à jour" : "déposé"} dans la page Appels, visible par Marc et Gianni seulement.`, `Compte pour Marc : ${compteActions(actions)}.`, ...(sansMoment ? [`${sansMoment} point(s) sans moment : retrouve-les dans le texte et dépose de nouveau, sauf s'ils viennent du débrief de Marc.`] : []), ...(lu.pistes.length ? [`Lien de l'appel, pour la tâche de Gianni : ${lignePage("appels", lu.id)}`] : []), ...notes].join("\n"));
   },
 };
 
 const retirer: AdminTool = {
   name: "retirer_appel",
   title: "Retirer un appel",
-  description: "Efface pour de bon un appel de la page Appels, son résumé et son texte : Marc l'a supprimé dans Duo Calls App, ou il est devenu interne. Sans effet s'il n'y est pas.",
+  description: "Efface pour de bon un appel de la page Appels, son compte rendu et son texte : Marc l'a supprimé dans Duo Calls App, ou il est devenu interne. Sans effet s'il n'y est pas.",
   inputSchema: { type: "object", properties: { id: { type: "string", description: "Identifiant de l'appel (node duo.mjs)" } }, required: ["id"], additionalProperties: false },
   write: true,
   founder: true,
@@ -199,7 +205,7 @@ const retirer: AdminTool = {
     const id = str(a.id, 40).toLowerCase();
     if (!ID_APPEL.test(id)) return fail("Donne l'identifiant de l'appel (node duo.mjs).");
     const { data, error } = await sb.from("appels_resumes").delete().eq("id", id).select("id");
-    return error ? rate(error) : ok(data?.length ? "✓ Appel retiré de la page Appels, résumé et texte." : "Rien à retirer : cet appel n'est pas dans la page Appels.");
+    return error ? rate(error) : ok(data?.length ? "✓ Appel retiré de la page Appels, compte rendu et texte." : "Rien à retirer : cet appel n'est pas dans la page Appels.");
   },
 };
 
@@ -211,7 +217,7 @@ const lire: AdminTool = {
   name: "lire_appels",
   title: "Les appels de Marc",
   description:
-    `Les appels de Marc, les plus récents d'abord : le résumé, les promesses, les moments clés. « Comment s'est passé l'appel avec X ? » : \`nom\`, puis réponds avec la date et le moment de l'appel (12:40). Une question précise : \`mots\` cherche dans les textes entiers et rend les passages ; lire_texte_appel donne la suite. L'information n'y est pas : dis-le. ${RESERVE} Avant un message, une relance ou de la prospection, cherche la personne ou la marque : une promesse faite de vive voix passe avant un rappel automatique.`,
+    `Les appels de Marc, les plus récents d'abord, avec leur compte rendu : l'essentiel, décidé, à faire, à savoir, pas tranché, à vérifier, la suite. « Comment s'est passé l'appel avec X ? » : \`nom\`, puis réponds avec la date et le moment de l'appel (12:40). Une question précise : \`mots\` cherche dans les textes entiers et rend les passages ; lire_texte_appel donne la suite. L'information n'y est pas : dis-le. ${RESERVE} Avant un message, une relance ou de la prospection, cherche la personne ou la marque : une promesse faite de vive voix passe avant un rappel automatique.`,
   inputSchema: { type: "object", properties: { nom: { type: "string", description: "Une personne ou une marque" }, mots: { type: "string", description: "Un à quatre mots, cherchés dans les textes entiers" }, max: { type: "integer", minimum: 1, maximum: 20, description: "Défaut 5" } }, additionalProperties: false },
   founder: true,
   run: async (sb, ctx, a) => {
@@ -259,7 +265,7 @@ const lireTexte: AdminTool = {
       `## ${x.contact}, ${x.jour}${x.heure ? ` à ${x.heure}` : ""}${parties > 1 ? ` · partie ${n} sur ${parties}` : ""}`,
       ...(l.manque ? [`INCOMPLET : ${l.manque}. Ce qui manque ne se devine pas.`] : []),
       ...(n === 1 && l.debrief ? ["Le débrief de Marc, après l'appel :", l.debrief] : []),
-      texte ? texte.slice((n - 1) * PARTIE, n * PARTIE) : "Pas de texte pour cet appel : seulement le résumé (lire_appels).",
+      texte ? texte.slice((n - 1) * PARTIE, n * PARTIE) : "Pas de texte pour cet appel : seulement le compte rendu (lire_appels).",
     ].join("\n\n"));
   },
 };

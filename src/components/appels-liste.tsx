@@ -1,5 +1,5 @@
 /**
- * Les appels de Marc, résumé et texte, pour Marc et Gianni seulement : la liste de la page « Appels », et le bloc
+ * Les appels de Marc, compte rendu et texte, pour Marc et Gianni seulement : la liste de la page « Appels », et le bloc
  * des fiches créateur et contact. La base ne les donne qu'à ces deux comptes (src/lib/appelsDb.ts).
  */
 import { useEffect, useRef, useState } from "react";
@@ -11,35 +11,43 @@ import { LoadingRows } from "@/components/ui/loading";
 import { PillSearch } from "@/components/ui/pill-search";
 import { StatusPill } from "@/components/ui/status-pill";
 import { TexteRepliable } from "@/components/ui/texte-repliable";
+import { toast } from "@/components/ui/toast";
 import { TitreFeuille } from "@/components/ui/titre-feuille";
 import { fmtDay } from "@/lib/dates";
 import { useAppels, useNotesAppels, useTexteAppel, type NoteAppel } from "@/lib/appelsDb";
 import { matchWords } from "@/lib/search";
 import { useRestrictedViews } from "@/lib/restrictedViews";
-import { appelsDeLaMarque, parolesDe, type Appel } from "../../supabase/functions/_shared/appels.ts";
+import { appelsDeLaMarque, compteRendu, parolesDe, type Appel, type Point } from "../../supabase/functions/_shared/appels.ts";
 
 /** Lignes montrées d'abord : les autres s'ouvrent par « Voir plus ». */
 const PAR_PAGE = 30;
 const PLUS = "inline-flex min-h-11 items-center self-center rounded-full bg-field px-4 text-[14px] font-semibold text-foreground transition-colors hover:bg-rowhover sm:min-h-9";
 
-function Partie({ titre, lignes }: { titre: string; lignes: { cle: string; avant?: string; texte: string }[] }) {
+type Ligne = { cle: string; texte: string; a?: string; sous?: string };
+/** Une partie du compte rendu : chaque point, son moment dans l'appel, et sous une chose à faire, qui et pour quand. */
+function Partie({ titre, lignes }: { titre: string; lignes: Ligne[] }) {
   if (!lignes.length) return null;
   return (
     <div>
-      <h4 className="mb-1 text-[13px] font-semibold text-foreground">{titre}</h4>
-      <ul className="flex flex-col gap-1.5">
+      <h4 className="mb-1.5 text-[13px] font-semibold text-foreground">{titre}</h4>
+      <ul className="flex flex-col gap-2">
         {lignes.map((l) => (
-          <li key={l.cle} className="flex gap-2 [overflow-wrap:anywhere]">
-            {l.avant && <span className="shrink-0 tabular-nums text-foreground">{l.avant}</span>}
-            <span className="min-w-0">{l.texte}</span>
+          <li key={l.cle} className="flex items-baseline gap-3 [overflow-wrap:anywhere]">
+            <span className="min-w-0 flex-1 text-foreground">
+              {l.texte}
+              {l.sous && <span className="block text-[13px] text-muted-foreground">{l.sous}</span>}
+            </span>
+            {l.a && <span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">{l.a}</span>}
           </li>
         ))}
       </ul>
     </div>
   );
 }
+const points = (l: readonly Point[]): Ligne[] => l.map((p, i) => ({ cle: `${i}`, ...p }));
 
-const BOUTON = "inline-flex min-h-11 items-center self-start rounded-full bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 sm:min-h-9";
+const BOUTON = "inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 sm:min-h-9";
+const SECOND = "inline-flex min-h-11 items-center rounded-full bg-field px-4 text-[14px] font-medium text-foreground transition-colors hover:bg-rowhover sm:min-h-9";
 const DETAIL = (a: Appel) => [fmtDay(a.jour), a.heure, a.duree_min ? `${a.duree_min} min` : ""].filter(Boolean).join(" · ");
 const majuscule = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 
@@ -96,23 +104,30 @@ type Ajouts = { note?: NoteAppel; passages?: string[] };
 function Contenu({ a, note, passages, onTexte }: { a: Appel; onTexte: () => void } & Ajouts) {
   const manque = note?.manque ?? (a.partiel ? "Une partie de cet appel manque" : null);
   const pistes = (["createur", "marc", "autre"] as const).map((de) => ({ de, noms: a.pistes.filter((p) => p.de === de).map((p) => p.marque) })).filter((x) => x.noms.length);
+  const copier = () => navigator.clipboard.writeText(compteRendu(a, note?.manque ?? null)).then(() => toast("Compte rendu copié ✓"), () => toast("Copie impossible"));
   return (
     <div className="flex flex-col gap-4">
       {manque && <Manque texte={manque} />}
-      <p className="text-[13px]">{[a.heure, a.duree_min ? `${a.duree_min} min` : "", a.marque && a.marque !== a.contact ? a.marque : ""].filter(Boolean).join(" · ")}</p>
-      {!!passages?.length && <Partie titre="Dans le texte" lignes={parolesDe(passages.join("\n")).map((p, i) => ({ cle: `${i}`, avant: p.a, texte: `${p.qui} : ${p.dit}` }))} />}
+      <p className="text-[13px]">{[a.heure, a.duree_min ? `${a.duree_min} min` : "", a.marque && a.marque !== a.contact ? a.marque : "", a.presents ?? ""].filter(Boolean).join(" · ")}</p>
+      {!!passages?.length && <Partie titre="Dans le texte" lignes={parolesDe(passages.join("\n")).map((p, i) => ({ cle: `${i}`, a: p.a, texte: p.dit, sous: p.qui }))} />}
       <TexteRepliable lignes={12} className="whitespace-pre-line text-foreground [overflow-wrap:anywhere]">{a.resume}</TexteRepliable>
-      {note && <button type="button" className={BOUTON} onClick={onTexte}>Lire le texte</button>}
+      <Partie titre="Décidé" lignes={points(a.decide)} />
+      <Partie titre="À faire" lignes={a.promesses.map((p, i) => ({ cle: `${i}`, a: p.a, texte: majuscule(p.quoi), sous: [p.qui, p.pour].filter(Boolean).join(" · ") }))} />
+      <Partie titre="À savoir" lignes={points(a.a_savoir)} />
+      <Partie titre="Pas tranché" lignes={points(a.pas_tranche)} />
+      <Partie titre="À vérifier" lignes={points(a.a_verifier)} />
+      {pistes.map((x) => <Partie key={x.de} titre={MARQUES[x.de]} lignes={[{ cle: x.de, texte: x.noms.join(", ") }]} />)}
+      {a.ensuite && <Partie titre="La suite" lignes={[{ cle: "s", texte: a.ensuite }]} />}
+      <div className="flex flex-wrap gap-2">
+        {note && <button type="button" className={BOUTON} onClick={onTexte}>Lire le texte</button>}
+        <button type="button" className={SECOND} onClick={copier}>Copier</button>
+      </div>
       {note?.debrief && (
         <div>
           <h4 className="mb-1 text-[13px] font-semibold text-foreground">Le débrief de Marc</h4>
           <TexteRepliable className="whitespace-pre-line [overflow-wrap:anywhere]">{note.debrief}</TexteRepliable>
         </div>
       )}
-      <Partie titre="Promis" lignes={a.promesses.map((p, i) => ({ cle: `${i}`, avant: p.qui, texte: `${p.quoi}${p.pour ? ` (${p.pour})` : ""}` }))} />
-      <Partie titre="Moments clés" lignes={a.moments.map((m, i) => ({ cle: `${i}`, avant: m.a, texte: m.texte }))} />
-      <Partie titre="À vérifier" lignes={a.a_verifier.map((x, i) => ({ cle: `${i}`, texte: x }))} />
-      {pistes.map((x) => <Partie key={x.de} titre={MARQUES[x.de]} lignes={[{ cle: x.de, texte: x.noms.join(", ") }]} />)}
     </div>
   );
 }

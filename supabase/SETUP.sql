@@ -8164,7 +8164,7 @@ create policy sans_freelance on public.releves_createurs as restrictive for all 
 -- ============================================================================
 -- 2027-01-01 : les appels de Marc (Duo Calls App), résumé et texte entier, lus par deux comptes seulement.
 -- ----------------------------------------------------------------------------
--- `appels_resumes` : le résumé, les moments clés, les promesses et les marques citées, déposés par Alfred.
+-- `appels_resumes` : le compte rendu (l'essentiel, décidé, à faire, à savoir, pas tranché, à vérifier, la suite), déposé par Alfred.
 -- `appels_textes` : le texte entier et le débrief de Marc, envoyés par le programme de l'iMac. Il part avec son résumé.
 -- `chercher_appels` : les appels dont le texte contient ces mots, et les passages. Mêmes droits que la table.
 -- `appels_lecteurs` : les comptes qui ont le droit de les lire, Marc et Gianni. Trois comptes ont le niveau
@@ -8186,11 +8186,16 @@ create table if not exists public.appels_resumes (
   jour       date not null,
   heure      text check (heure is null or heure ~ '^\d{2}:\d{2}$'),
   duree_min  int check (duree_min is null or duree_min between 0 and 1440),
+  presents   text check (presents is null or char_length(presents) <= 300),
+  -- L'essentiel, en quelques phrases.
   resume     text not null check (char_length(resume) between 1 and 4000),
-  -- [{ a: "12:40", texte }], et [{ qui, quoi, pour }] pour les promesses.
-  moments    jsonb not null default '[]'::jsonb check (jsonb_typeof(moments) = 'array' and pg_column_size(moments) < 20000),
-  promesses  jsonb not null default '[]'::jsonb check (jsonb_typeof(promesses) = 'array' and pg_column_size(promesses) < 20000),
-  a_verifier jsonb not null default '[]'::jsonb check (jsonb_typeof(a_verifier) = 'array' and pg_column_size(a_verifier) < 8000),
+  -- Le reste du compte rendu : [{ a: "12:40", texte }], et [{ a, qui, quoi, pour }] pour ce qui est à faire.
+  decide      jsonb not null default '[]'::jsonb check (jsonb_typeof(decide) = 'array' and pg_column_size(decide) < 20000),
+  promesses   jsonb not null default '[]'::jsonb check (jsonb_typeof(promesses) = 'array' and pg_column_size(promesses) < 20000),
+  a_savoir    jsonb not null default '[]'::jsonb check (jsonb_typeof(a_savoir) = 'array' and pg_column_size(a_savoir) < 20000),
+  pas_tranche jsonb not null default '[]'::jsonb check (jsonb_typeof(pas_tranche) = 'array' and pg_column_size(pas_tranche) < 20000),
+  a_verifier  jsonb not null default '[]'::jsonb check (jsonb_typeof(a_verifier) = 'array' and pg_column_size(a_verifier) < 20000),
+  ensuite     text check (ensuite is null or char_length(ensuite) <= 400),
   -- Les marques à démarcher : [{ marque, de }], « de » disant qui en a parlé (createur, marc ou autre).
   pistes     jsonb not null default '[]'::jsonb check (jsonb_typeof(pistes) = 'array' and pg_column_size(pistes) < 8000),
   partiel    boolean not null default false,
