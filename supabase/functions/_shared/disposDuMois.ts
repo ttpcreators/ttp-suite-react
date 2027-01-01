@@ -28,7 +28,7 @@
 //    reconnu), que la fonction du 1er du mois range aussi dans une tâche (`tacheDispos`).
 // ============================================================================
 
-import { creatorFloor, readTarifGrid, type TarifGrid } from "./tarif.ts";
+import { creatorFloor, readTarifGrid, textePub, type TarifGrid } from "./tarif.ts";
 import { foldName, memeCreateur, readExclusivites, type Exclusivite } from "./exclusivites.ts";
 
 export type DisposFormat = "reel" | "story" | "tiktok" | "pack";
@@ -312,7 +312,7 @@ export type DisposInput = {
 };
 
 export function conditionsDispos(g: TarifGrid): string {
-  return `Prix agence indicatifs HT par contenu, production simple, sans droits d'usage, exclusivité, urgence ni paid media (droits organiques +${g.rightsPct} % par tranche de 3 mois, paid media +${g.paidPct} % par mois). Prix sur demande quand les vues ne sont pas mesurées.`;
+  return `Prix agence indicatifs HT par contenu, production simple, sans droits d'usage, exclusivité, urgence ni paid media (droits organiques +${g.rightsPct} % par tranche de 3 mois, paid media : ${textePub(g)}). Prix sur demande quand les vues ne sont pas mesurées.`;
 }
 
 export function disposDuMois(input: DisposInput): DisposResultat {

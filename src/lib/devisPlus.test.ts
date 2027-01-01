@@ -14,6 +14,7 @@ describe("devisPlus", () => {
     const opts = devisOptions(DEFAULT_TARIF_GRID, base);
     expect(opts.find((o) => o.id === "droits3")?.amount).toBe(Math.round((1000 * DEFAULT_TARIF_GRID.rightsPct) / 100));
     expect(opts.find((o) => o.id === "rush")?.label).toContain(`${DEFAULT_TARIF_GRID.rushDays} jours`);
+    expect(opts.find((o) => o.id === "pub1")).toMatchObject({ amount: 400, hint: "+40 %", label: expect.stringContaining("3 mois, dont 1 offert") });
     expect(devisOptions(DEFAULT_TARIF_GRID, 0)).toEqual([]);
   });
 

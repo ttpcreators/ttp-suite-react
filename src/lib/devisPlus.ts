@@ -7,7 +7,7 @@
  *   - acompte (marque nouvelle = jamais de facture payée), retiré ensuite de la facture finale ;
  *   - relances des devis envoyés qui n'ont pas encore été faites.
  */
-import type { TarifGrid } from "../../supabase/functions/_shared/tarif.ts";
+import { libellePub, pubPct, type TarifGrid } from "../../supabase/functions/_shared/tarif.ts";
 import { devisARelancer, type DevisARelancer, type DevisIn } from "../../supabase/functions/_shared/devisRelances.ts";
 import { numeroDe } from "../../supabase/functions/_shared/factureNumero.ts";
 import { totalsOf, type LineItem } from "./invoice";
@@ -33,7 +33,7 @@ export function devisOptions(grid: TarifGrid, base: number): DevisOption[] {
   const pct = (p: number) => r((base * p) / 100);
   return [
     { id: "droits3", label: `${OPTION_PREFIX}droits d'utilisation organiques 3 mois`, amount: pct(grid.rightsPct), hint: `+${grid.rightsPct} %` },
-    { id: "pub1", label: `${OPTION_PREFIX}droits publicitaires (paid media) 1 mois`, amount: pct(grid.paidPct), hint: `+${grid.paidPct} %` },
+    { id: "pub1", label: `${OPTION_PREFIX}droits publicitaires, ${libellePub(3, grid.paidFree).toLowerCase()}`, amount: pct(pubPct(grid, 3)), hint: `+${pubPct(grid, 3)} %` },
     { id: "exclu1", label: `${OPTION_PREFIX}exclusivité concurrents directs 1 mois`, amount: pct(grid.exclRestrictedPct), hint: `+${grid.exclRestrictedPct} %` },
     { id: "lien", label: `${OPTION_PREFIX}lien en bio ou code promo`, amount: pct(grid.linkPct), hint: `+${grid.linkPct} %` },
     { id: "rush", label: `${OPTION_PREFIX}urgence (publication sous ${grid.rushDays} jours)`, amount: pct(grid.rushPct), hint: `+${grid.rushPct} %` },

@@ -121,7 +121,7 @@ export function justifEnsemble(g: Grille, o: { plein: number; total: number; rem
   return {
     pourquoi: [
       ...(o.remisePct && eco > 0 ? [`À l'unité, ça ferait ${eur(o.plein)}. La marque prend l'ensemble, donc elle a ${eur(eco)} de moins.`, `La remise dépend du nombre de contenus : 15 % pour deux, 20 % à partir de trois, 25 % à partir de six, jamais plus. Ici il y en a ${nbContenus}, trois stories comptant pour un.`] : [`C'est la somme des contenus, à leur prix à l'unité.`]),
-      ...maj.map((m) => `${m.libelle} : ${eur(m.montant)} de plus.`),
+      ...maj.map((m) => (m.montant ? `${m.libelle} : ${eur(m.montant)} de plus.` : `${m.libelle}.`)),
     ],
     bas: [
       ...(o.remisePct ? [`Tu signes ${eur(o.total)} d'un coup avec une seule marque, au lieu de chercher plusieurs petits contrats.`, "La remise ne dépasse jamais 25 %. Au-delà on préfère dire non."] : []),

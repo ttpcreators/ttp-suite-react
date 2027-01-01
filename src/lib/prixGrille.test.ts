@@ -265,6 +265,26 @@ describe("composer (devis sur mesure)", () => {
     expect(d).toMatchObject({ remisePct: 0, ugc: 800, total: 1530 });
     expect(composer(g, { ugc: 3 }).total).toBe(1200);
   });
+  it("la publicité se paie aussi sur l'UGC, les autres options non", () => {
+    const pub = { ...SANS_OPTIONS, paidMois: 3 };
+    const d = composer(g, { ugc: 3 }, pub, TAUX);
+    expect(d.majorations).toEqual([{ libelle: "Paid media 3 mois", pct: 90, montant: 1080 }]);
+    expect(d).toMatchObject({ total: 2280, plancher: 2280 });
+    expect(lignesFacture(d).reduce((s, l) => s + l.unit, 0)).toBe(2280);
+    const m = composer(g, { reel: 1, ugc: 1 }, { ...pub, paidMois: 1, droitsTranches: 1 }, TAUX);
+    expect(m.majorations.map((x) => x.montant)).toEqual([Math.round(730 * 0.25), Math.round(1130 * 0.3)]);
+    expect(composer(g, { ugc: 2 }, { ...SANS_OPTIONS, droitsTranches: 1, exclusivite: "large", exclusiviteMois: 2, lienCode: true }, TAUX).majorations).toEqual([]);
+  });
+  it("publicité : le premier mois offert, puis le pourcentage par mois ; tout se change pour un seul devis", () => {
+    const B = { ...TAUX, paidPct: 20, paidFree: 1 }, ugc = (paidMois: number, plus = {}) => composer(g, { ugc: 3 }, { ...SANS_OPTIONS, paidMois, ...plus }, B);
+    expect([0, 1, 2, 3].map((n) => ugc(n).total)).toEqual([1200, 1200, 1440, 1680]);
+    expect(lignesFacture(ugc(1))[1]).toEqual({ label: "Paid media 1 mois, offert", unit: 0 });
+    expect(lignesFacture(ugc(3))[1]).toEqual({ label: "Paid media 3 mois, dont 1 offert +40 %", unit: 480 });
+    expect(ugc(3, { propre: { paidPct: 30, paidFree: 0 } }).total).toBe(2280);
+    const d = composer(g, { reel: 2 }, { ...SANS_OPTIONS, remisePct: 30 }, B);
+    expect([d.remisePct, d.total, d.plancher]).toEqual([30, 1000, 1000]);
+    expect(composer(g, { reel: 2 }, { ...SANS_OPTIONS, remisePct: 0 }, B).total).toBe(1460);
+  });
   it("options du barème sur le prix remisé", () => {
     const d = composer(g, { reel: 1, stories: 3 }, { ...SANS_OPTIONS, paidMois: 1, exclusivite: "restreinte", exclusiviteMois: 2, urgence: true, lienCode: true, droitsTranches: 1 }, TAUX);
     const base = d.sousTotal - d.remise;
