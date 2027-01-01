@@ -13,7 +13,7 @@ import type { AdminTool } from "./admin.ts";
 import { readAppState } from "../_shared/appState.ts";
 import { isMain, markStatsMonth, parisMonth, recordAutoMeasure, type AutoPlatform } from "../_shared/autoStats.ts";
 import {
-  ACTION_KIT, ACTIONS_LUES, CAPTURE_MAX_JOURS, CASES, CHIFFRES_LUS, RESEAUX, capturesALire, cleCreateur, detailKit, remplirKit, type DocStats, type Reseau, type Trace,
+  ACTION_KIT, ACTIONS_LUES, CAPTURE_MAX_JOURS, CASES, CHIFFRES_LUS, RESEAUX, capturesALire, cleCreateur, detailKit, publicDeCapture, remplirKit, type DocStats, type Reseau, type Trace,
 } from "../_shared/capturesStats.ts";
 import { titleCase } from "../_shared/controle.ts";
 import { ligneFicheCreateur } from "../_shared/lienApp.ts";
@@ -157,6 +157,9 @@ const remplirMediakit: AdminTool = {
       const { data, error } = await sb.from("creators").update({ mediakit: k.mediakit }).eq("id", f.id).select("id");
       if (error || !(data as Json[] | null)?.length) return fail(`Media kit de ${nom} non mis à jour : ${error?.message ?? "fiche introuvable"}`);
     }
+    // Le même public sert aux pages de vente, avec sa date. Table pas encore créée : le kit est rempli quand même.
+    const pub = publicDeCapture(a.audience);
+    const range = pub ? await sb.from("releves_createurs").insert({ creator_id: f.id, reseau: "instagram", chiffre: "public", detail: pub, releve_le: date, capture: String(source ?? "").slice(0, 300) || null, saisi_par: "Claude" }) : null;
     // Le kit et le contrôle des mails comparent à la dernière mesure : celle de la capture en est une.
     for (const m of k.mesures) {
       if (!(RESEAUX_SUIVIS as string[]).includes(m.reseau)) continue;
@@ -169,6 +172,7 @@ const remplirMediakit: AdminTool = {
     return ok([
       liste.length ? `✓ Media kit de ${nom} rempli :` : `Media kit de ${nom} : déjà à jour, rien ne change.`, ...liste,
       liste.length ? "La page publique est à jour tout de suite, le PDF dans l'heure." : "",
+      range && !range.error ? "Son public est aussi rangé pour ses pages de vente, pour 90 jours." : "",
       ej ? "⚠ Trace au journal non écrite : ses captures resteront « à lire »." : "",
       complet ? "" : "Stats du mois pas cochées : il manque les vues sur 30 jours de son réseau principal.",
       ligneFicheCreateur(f.id),

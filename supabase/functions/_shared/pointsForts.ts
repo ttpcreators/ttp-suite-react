@@ -21,8 +21,8 @@ export const SEUIL = {
   /** Vidéos de marque par rapport aux autres. */ marque: 0.9,
   /** Abonnés à partir desquels leur nombre est un argument. */ abonnes: 50_000,
 } as const;
-/** Au-delà, le chiffre ne se montre plus (jours). Une capture sert 30 jours pour les vues, 60 pour le public. */
-export const VALABLE = { abonnes: 2, vuesReleve: 7, vuesCapture: 30, public: 60 } as const;
+/** Au-delà, le chiffre ne se montre plus (jours). Une capture sert 30 jours pour les vues, 90 pour le public (Gianni, 1er janvier 2027). */
+export const VALABLE = { abonnes: 2, vuesReleve: 7, vuesCapture: 30, public: 90 } as const;
 export const POINTS_MONTRES = 3;
 
 export type Preuve = { source: "releve" | "capture"; /** AAAA-MM-JJ */ date: string };
@@ -89,7 +89,7 @@ export function pointsForts(e: EntreePoints): { montres: PointFort[]; reserve: P
   else {
     const v = e.vues!, c = cpm(e.prixReel, v.mediane);
     if (c === null) masques.push({ cle: "cpm", raison: "Pas de prix de Reel" });
-    else point("cpm", v, c <= SEUIL.cpm, SEUIL.cpm / c, en ? `€${c.toFixed(2)} per 1,000 views` : `${dec(c)}\u00a0€ pour 1\u00a0000 vues`, en ? "an estimate, from the usual views" : "une estimation, à partir de ses vues habituelles", `${dec(c)} € pour 1 000 vues, au-dessus de ${SEUIL.cpm} €`);
+    else point("cpm", v, c <= SEUIL.cpm, SEUIL.cpm / c, en ? `€${c.toFixed(2)} per 1,000 views` : `${dec(c)}\u00a0€ pour 1\u00a0000 vues`, v.reels && v.semaines ? (en ? `an estimate, smoothed over ${v.reels} Reels in ${v.semaines} weeks` : `une estimation, lissée sur ${v.reels} Reels en ${v.semaines} semaines`) : en ? "an estimate, from the usual views" : "une estimation, à partir de ses vues habituelles", `${dec(c)} € pour 1 000 vues, au-dessus de ${SEUIL.cpm} €`);
     if (abonnesOk) {
       const r = v.mediane / e.abonnes!.n;
       point("portee", v, r > 1, r, `${nb(v.mediane)} ${en ? "views" : "vues"}`, en ? `per video as a rule, more than ${e.abonnesCitables ? `the ${nb(e.abonnes!.n)} followers` : "the number of followers"}` : `par vidéo d'habitude, plus que ${e.abonnesCitables ? `ses ${nb(e.abonnes!.n)} abonnés` : "son nombre d'abonnés"}`, `Vues habituelles : ${Math.round(r * 100)} % de ses abonnés`);

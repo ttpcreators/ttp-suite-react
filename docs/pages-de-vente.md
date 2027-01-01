@@ -4,7 +4,7 @@ Demande de Marc (28 décembre 2026) : au lieu d'un mail avec des prix, la marque
 
 Refonte du 1er janvier 2027 (Gianni) :
 - **Rien à remplir sur la page** : ni choix à envoyer, ni question, ni accord à cliquer (« ça fait trop formulaire »). Cocher un créateur ou une formule ne fait que montrer le prix.
-- **Aucun chiffre sans preuve.** Chaque chiffre porte sa source et sa date. Ils viennent de la relève quotidienne (`creators.ig`) ou d'une capture (`releves_createurs`), jamais du media kit. Trois au plus, seulement ceux à l'avantage du créateur (`pointsForts.ts`). La mise en ligne refuse un chiffre sans preuve, trop vieux (7 jours pour la relève, 60 pour une capture) ou écrit dans une phrase. « Relire les chiffres » les remet au jour.
+- **Aucun chiffre sans preuve.** Chaque chiffre porte sa source et sa date. Ils viennent de la relève quotidienne (`creators.ig`) ou d'une capture (`releves_createurs`), jamais du media kit. Trois au plus, seulement ceux à l'avantage du créateur (`pointsForts.ts`). La mise en ligne refuse un chiffre sans preuve, trop vieux (7 jours pour la relève, 90 pour une capture) ou écrit dans une phrase. « Relire les chiffres » les remet au jour.
 - **Un à trois créateurs, un seul prix.** Le serveur calcule chaque choix possible (`tarifs`) avec les remises validées (`prixEnsemble.ts`) ; la page ne calcule rien.
 - **Deux formules** : trois mois et une vidéo. D'autres s'ajoutent dans l'éditeur.
 

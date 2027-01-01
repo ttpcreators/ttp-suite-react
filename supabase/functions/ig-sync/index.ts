@@ -34,7 +34,7 @@ import { igSansDonneesPrivees } from "../_shared/igSuppression.ts";
 import { ratioPct } from "../_shared/engagementRate.ts";
 import { ajouterMarques, ETAPE_PUBLIEE } from "../_shared/mediakitMarques.ts";
 import { CRON_SECRET, corsHeaders, getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
-import { discover, discoverImages, engagementRate, igUser, metaReady, postsPerWeek, saveUsage, type IgPost, type IgResult } from "../_shared/instagram.ts";
+import { discover, postsAvant, discoverImages, engagementRate, igUser, metaReady, postsPerWeek, saveUsage, type IgPost, type IgProfile, type IgResult } from "../_shared/instagram.ts";
 import { accountTotals, audience, freshToken, loginReady, ownMediaImages, postInsights, recentReels, refreshIfDue, type IgAccount, type Split } from "../_shared/instagram-login.ts";
 import { buildFeed, feedDir, feedThumbPath, missingThumbs, staleThumbs, type FeedPost, type PostStats } from "../_shared/igFeed.ts";
 import { brandMatcher } from "../_shared/collabPosts.ts";
@@ -43,7 +43,8 @@ import { readAppState } from "../_shared/appState.ts";
 import { readExclusivites } from "../_shared/exclusivites.ts";
 import { couper, texteSur } from "../_shared/texteSur.ts";
 import { incidentsConformite, journalEntry, journalStale, readJournal, tacheBloc, tacheTitre, JOURNAL_KEY, type Incident, type JournalEntry, type MarqueConnue } from "../_shared/conformite.ts";
-import { vuesDuJour } from "../_shared/vuesReels.ts";
+import { aRemonter, remonteAssez, vuesDuJour } from "../_shared/vuesReels.ts";
+import { planDemandes, TITRE_DEMANDE, type CreateurPublic } from "../_shared/demandesPublic.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { toutLire } from "../_shared/toutLire.ts";
 
@@ -92,6 +93,8 @@ type Ctx = {
   profiles: Map<string, Promise<IgResult>>;
   accounts: Map<string, IgAccount>;
   brandHandles: Map<string, string[]>;
+  /** Pages de posts anciens lues dans ce passage (vues lissées sur trois mois). */
+  pages: number;
   /** Posts lus à l'instant, par créatrice (id) : pour la conformité. */
   media: Map<string, IgPost[]>;
   /** Marques des collabs publiées, par créateur (nom en minuscules) : lues une fois par passage. */
@@ -196,6 +199,28 @@ function updateKit(mk: Json, ig: Json): Json | null {
   return JSON.stringify(next) === JSON.stringify(mk) ? null : next;
 }
 
+// ── Ses posts plus anciens, pour lisser ses vues ─────────────────────────────
+const PAGES_PAR_PASSAGE = 24;
+/** Remonte jusqu'à trois mois, une seule fois par créateur ; les jours suivants, ses 25 derniers posts suffisent. */
+async function postsAnciens(ctx: Ctx, handle: string, p: IgProfile, prev: Json): Promise<{ posts: IgPost[]; complet: boolean }> {
+  if (!aRemonter(prev, Date.now())) return { posts: [], complet: true };
+  const posts: IgPost[] = [];
+  let lus = p.media, suite = p.suite ?? null;
+  while (suite && !remonteAssez(lus, Date.now())) {
+    if (!inBudget(ctx) || ctx.pages >= PAGES_PAR_PASSAGE) return { posts, complet: false };
+    ctx.pages++;
+    const r = await postsAvant(handle, suite);
+    if ("why" in r) {
+      if (r.stop) ctx.stop = r.why;
+      return { posts, complet: false }; // repris au prochain passage
+    }
+    posts.push(...r.posts);
+    lus = r.posts;
+    suite = r.suite;
+  }
+  return { posts, complet: true };
+}
+
 // ── 1. Roster ────────────────────────────────────────────────────────────────
 async function syncCreator(ctx: Ctx, c: CreatorRow): Promise<Json> {
   const prev = (c.ig ?? {}) as Json;
@@ -212,6 +237,7 @@ async function syncCreator(ctx: Ctx, c: CreatorRow): Promise<Json> {
       const p = r.profile;
       media = p.media;
       ctx.media.set(c.id, p.media);
+      const anciens = await postsAnciens(ctx, h, r.profile, prev);
       const last12 = p.media.slice(0, 12);
       next = {
         ...prev, at: now, ok: now, why: null,
@@ -221,9 +247,10 @@ async function syncCreator(ctx: Ctx, c: CreatorRow): Promise<Json> {
         // Les 25 derniers posts lus (chiffres seulement, sans légende ni image) : engagement
         // lissé de la grille de prix (page Tarifs, src/lib/prixGrille.ts). Le feed ne garde que 12 posts.
         recents: p.media.map((m) => ({ at: m.at, likes: m.likes, comments: m.comments })),
-        // Ses vues habituelles (médiane, _shared/vuesReels.ts) : la seule base du coût pour 1 000 vues
-        // montré à une marque. Meta n'a rien donné ce jour : le dernier relevé garde SA date.
-        ...vuesDuJour(p.media, prev.vues, now),
+        // Ses vues habituelles, lissées sur trois mois (_shared/vuesReels.ts) : la seule base du coût pour
+        // 1 000 vues montré à une marque. Meta n'a rien donné ce jour : le dernier relevé garde SA date.
+        ...vuesDuJour([...p.media, ...anciens.posts], prev, now),
+        reelsComplet: anciens.complet,
       };
       if (mainIsInstagram(c) && p.followers > 0) patch.followers = fmtInt(p.followers);
     }
@@ -499,6 +526,36 @@ async function syncConformite(ctx: Ctx, creators: CreatorRow[]): Promise<{ incid
   return { incidents: Object.keys(set).length };
 }
 
+// ── 5. Âge et villes du public : demander une capture quand la dernière a trop vieilli ──
+// Meta ne donne le public qu'au compte connecté. Règle dans _shared/demandesPublic.ts : UNE tâche pour
+// Marc, qui se met à jour et se coche toute seule. Avant le SQL 2027-01-01-dossiers-createurs : rien.
+async function syncDemandesPublic(sb: SupabaseClient, creators: CreatorRow[]): Promise<string> {
+  const [rel, ta, pr] = await Promise.all([
+    sb.from("releves_createurs").select("creator_id, releve_le").eq("reseau", "instagram").eq("chiffre", "public").order("releve_le", { ascending: false }).limit(2000),
+    sb.from("todos").select("id, descr, done, done_at").eq("text", TITRE_DEMANDE).order("created_at", { ascending: false }).limit(20),
+    sb.from("profiles").select("user_id, display_name").eq("role", "agency"),
+  ]);
+  if (rel.error || ta.error) return "attente"; // jamais de tâche sur une lecture ratée
+  const dernier = new Map<string, string>();
+  for (const r of (rel.data ?? []) as { creator_id: string; releve_le: string }[]) if (!dernier.has(r.creator_id)) dernier.set(r.creator_id, r.releve_le);
+  const liste: CreateurPublic[] = creators.filter((c) => creatorHandle(c) && !/^zzz/i.test(c.name)).map((c) => {
+    const ins = c.ig?.insights as Json | undefined;
+    return { nom: c.name, public: [dernier.get(c.id) ?? "", Array.isArray(ins?.age) && typeof ins.at === "string" ? ins.at.slice(0, 10) : ""].sort().pop() || null };
+  });
+  const plan = planDemandes(liste, (ta.data ?? []) as { id: string; descr: string | null; done: boolean | null; done_at: string | null }[], today());
+  if (plan.action === "rien") return "rien";
+  const t = sb.from("todos");
+  let r: { error: { message: string } | null };
+  if (plan.action === "creer") {
+    const marc = ((pr.data ?? []) as { user_id: string; display_name: string | null }[]).filter((x) => /^marc\b/i.test(x.display_name ?? ""));
+    const ligne = { text: TITRE_DEMANDE, descr: plan.descr, due: plan.due, priority: "moyenne", tag: "AGENCE", creator: null, creators: [], source: "agency", status: "À faire", done: false };
+    r = await t.insert(marc.length === 1 ? { ...ligne, assignee: marc[0].user_id } : ligne);
+  } else if (plan.action === "modifier") r = await t.update({ descr: plan.descr }).eq("id", plan.id);
+  else r = await t.update({ done: true, status: "Fait", done_at: new Date().toISOString() }).eq("id", plan.id);
+  if (r.error) console.error("ig-sync demandes de captures", r.error.message);
+  return r.error ? "erreur" : plan.action;
+}
+
 // ── 0. Jetons des comptes connectés ──────────────────────────────────────────
 /**
  * Prolonge, à CHAQUE passage du cron, le jeton de TOUS les comptes connectés (même
@@ -572,7 +629,7 @@ Deno.serve(async (req: Request) => {
   }
   if (!metaReady()) return res({ error: "meta_non_configure" });
 
-  const ctx: Ctx = { sb, stop: "", t0: Date.now(), profiles: new Map(), accounts: new Map(), brandHandles: new Map(), media: new Map() };
+  const ctx: Ctx = { sb, stop: "", t0: Date.now(), profiles: new Map(), accounts: new Map(), brandHandles: new Map(), media: new Map(), pages: 0 };
   await loadShared(ctx);
   const id = typeof body.id === "string" ? body.id : "";
 
@@ -622,12 +679,14 @@ Deno.serve(async (req: Request) => {
   }
   if (conformite.error) console.error("ig-sync conformité", conformite.error);
 
+  const captures = await syncDemandesPublic(sb, creators).catch((e) => (console.error("ig-sync demandes de captures", e), "erreur"));
+
   const { data: cts } = await sb.from("contacts").select("id, brand, instagram, ig").not("instagram", "is", null);
   const brands = ((cts as ContactRow[] | null) ?? []).filter((c) => igUser(c.instagram) && brandStale(c.ig));
   brands.sort((a, b) => age(b.ig?.at) - age(a.ig?.at));
   const nContacts = await each(ctx, brands.slice(0, BRANDS_PER_RUN), (ct) => syncContact(ctx, ct));
 
-  const out = { jetons, creators: nCreators, collabs: nCollabs, contacts: nContacts, conformite, stopped: ctx.stop || undefined, ms: Date.now() - ctx.t0 };
+  const out = { jetons, creators: nCreators, collabs: nCollabs, contacts: nContacts, conformite, captures, pages: ctx.pages, stopped: ctx.stop || undefined, ms: Date.now() - ctx.t0 };
   console.log("ig-sync", JSON.stringify(out));
   return res({ ...out, quota: await saveUsage(sb) });
 });
