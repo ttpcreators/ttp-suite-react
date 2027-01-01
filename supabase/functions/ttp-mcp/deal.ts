@@ -21,7 +21,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { enregistrerDevis, type AdminTool } from "./admin.ts";
 import { parseMailBox, readThreadMessages } from "./gmail.ts";
-import { compositionDe, grilleDuRoster, optionsDe } from "./grille.ts";
+import { compositionDe, grilleDuRoster, optionsDe, PROPRES } from "./grille.ts";
 import { readAppState } from "../_shared/appState.ts";
 import { titleCase } from "../_shared/controle.ts";
 import {
@@ -152,7 +152,7 @@ const ouvrirDeal: AdminTool = {
           reel: ENTIER, post: ENTIER, carrousel: ENTIER, stories: ENTIER, ugc: ENTIER,
           droits_mois: { type: "integer", minimum: 0, maximum: 36 }, paid_mois: { type: "integer", minimum: 0, maximum: 24 },
           exclusivite: { type: "string", enum: ["aucune", "restreinte", "large"] }, exclusivite_mois: { type: "integer", minimum: 0, maximum: 24 },
-          urgence: { type: "boolean" }, lien_code: { type: "boolean" },
+          urgence: { type: "boolean" }, lien_code: { type: "boolean" }, ...PROPRES,
         },
         additionalProperties: false,
       },

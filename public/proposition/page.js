@@ -34,7 +34,7 @@
     "Reels": "Reels", "Carrousels": "Carousels", "Photos": "Photos", "Stories": "Stories", "Enlever : {x}": "Remove: {x}", "Ajouter : {x}": "Add: {x}", "{p} l’unité": "{p} each", "{p} les 3": "{p} for 3",
     "{n} Reel": "{n} Reel", "{n} Reels": "{n} Reels", "{n} carrousel": "{n} carousel", "{n} carrousels": "{n} carousels", "{n} photo": "{n} photo", "{n} photos": "{n} photos", "{n} stories": "{n} stories",
     "Sans": "None", "{n} mois": "{n} mo.", "compris": "included", "Le détail": "The details", "À l’unité": "Priced one by one", "Remise de {x} %": "{x}% off", "Votre prix": "Your price",
-    "{o}, {n} mois": "{o}, {n} months", "{o}, 1 mois": "{o}, 1 month", "Une story en plus par créateur": "One extra story per creator", "offerte": "free", "Votre calendrier": "Your schedule", "Vidéo {n}": "Video {n}", "{c} : « {i} »": "{c}: “{i}”", "{c} : une suite de « {i} »": "{c}: a follow-up to “{i}”", "{c} : idée à choisir ensemble": "{c}: an idea to choose together", "Et aussi": "And also", "par créateur": "per creator",
+    "{o}, {n} mois": "{o}, {n} months", "{o}, 1 mois": "{o}, 1 month", "Une story en plus par créateur": "One extra story per creator", "offerte": "free", "offert": "free", "Le premier mois est offert": "The first month is free", "Les {n} premiers mois sont offerts": "The first {n} months are free", "Votre calendrier": "Your schedule", "Vidéo {n}": "Video {n}", "{c} : « {i} »": "{c}: “{i}”", "{c} : une suite de « {i} »": "{c}: a follow-up to “{i}”", "{c} : idée à choisir ensemble": "{c}: an idea to choose together", "Et aussi": "And also", "par créateur": "per creator",
     "Copier mon choix": "Copy my choice", "Copié, collez-le dans votre réponse": "Copied, paste it in your reply", "Ce qui nous intéresse : {x}": "What we are interested in: {x}", "Total : {p} HT": "Total: {p} excl. VAT",
     "Sur devis": "On request", 
     "{f}, avec {c}": "{f}, with {c}", "Au lieu de {p} : vous économisez {x}.": "Instead of {p}: you save {x}.", "Et une story offerte par chaque créateur.": "Plus one free story from each creator.",
@@ -125,9 +125,11 @@
     const t = mesure ? K.campagne(par.map((y) => y.c.unites), par.map((y) => y.quoi), P.geste) || { plein: 0, total: 0, pct: 0, bonus: false } : tarif(f);
     if (!t) return null;
     // La publicité se paie aussi sur l'UGC ; l'exclusivité et la republication, seulement sur ce qui est publié.
-    const options = P.options.map((o) => { const pub = o.id === "pub", ferme = !pub && !t.total, deja = o.incluse.includes(f) ? 1 : 0, n = ferme ? 0 : Math.max(deja, opt[o.id] || 0); return { o, n, deja, ferme, prix: K.option(t.total, o.pct, n, deja) + (pub ? K.option(ugc, o.pct, n, 0) : 0) }; });
+    const options = P.options.map((o) => { const pub = o.id === "pub", ferme = !pub && !t.total, deja = o.incluse.includes(f) ? 1 : 0, n = ferme ? 0 : Math.max(deja, opt[o.id] || 0); return { o, n, deja, ferme, prix: K.option(t.total, o.pct, n, Math.max(deja, o.offerts || 0)) + (pub ? K.option(ugc, o.pct, n, o.offerts) : 0) }; });
     return { t, par, ugc, options, total: t.total + ugc + options.reduce((s, y) => s + y.prix, 0) };
   }
+  /** « + 1 080 € », « offert » (les premiers mois) ou « compris » (dans la formule). */
+  const prixOption = (n, deja, prix) => (prix ? `+ ${eur(prix)}` : n > deja ? tr("offert") : deja ? tr("compris") : "");
   const nomFormule = () => (f === "mesure" ? tr("Votre campagne sur mesure") : (formule(f) || {}).nom || "");
   function choixEnCours() {
     if (!separe) for (const c of P.createurs) qs[c.cle].ugc = qs[pris()[0].cle].ugc || 0; // le même nombre pour tous
@@ -155,7 +157,7 @@
     for (const { o, n, deja, ferme, prix } of r ? r.options : P.options.map((o) => ({ o, n: 0, deja: 0, prix: 0 }))) {
       const e = $(`o-${o.id}`);
       e.hidden = !!ferme; // rien de publié : seule la publicité a un sens
-      e.querySelector(".prix").textContent = n > deja ? `+ ${eur(prix)}` : deja ? tr("compris") : "";
+      e.querySelector(".prix").textContent = prixOption(n, deja, prix);
       for (const i of e.querySelectorAll("input")) { i.checked = +i.value === n; i.disabled = +i.value < deja; }
     }
     // Le détail : rien que des lignes vraies, dans l'ordre où le prix se calcule.
@@ -166,7 +168,7 @@
       pct ? ligne(tr("Remise de {x} %", { x: pct }), `− ${eur(r.t.plein - r.t.total)}`, "moins") : "",
       r.t.bonus ? ligne(tr("Une story en plus par créateur"), tr("offerte"), "moins") : "",
       ...r.par.filter((y) => y.ugc).map(({ c, ugc }) => ligne(tr("{c} : {x}", { c: court(c), x: contenu({ ugc }) }), eur(ugc * c.unites.ugc))),
-      ...r.options.filter((x) => x.n).map((x) => ligne(tr(x.n * x.o.pas === 1 ? "{o}, 1 mois" : "{o}, {n} mois", { o: x.o.nom, n: x.n * x.o.pas }), x.prix ? `+ ${eur(x.prix)}` : tr("compris"))),
+      ...r.options.filter((x) => x.n).map((x) => ligne(tr(x.n * x.o.pas === 1 ? "{o}, 1 mois" : "{o}, {n} mois", { o: x.o.nom, n: x.n * x.o.pas }), prixOption(x.n, x.deja, x.prix))),
     ] : []);
     pose("gagne", r && r.t.plein > r.t.total ? fr(tr("Au lieu de {p} : vous économisez {x}.", { p: eur(r.total + r.t.plein - r.t.total), x: eur(r.t.plein - r.t.total) })) : "");
     // Les vues attendues : seulement si chaque créateur choisi a des vues prouvées et montrées sur la page.
@@ -312,7 +314,7 @@
     vusPas = "";
     $("blocOpt").hidden = !P.options.length;
     opt = Object.fromEntries(Object.entries(opt).filter(([k]) => P.options.some((o) => o.id === k)));
-    pose("opts", P.options.map((o) => h("fieldset", { class: "opt", id: `o-${o.id}` }, h("legend", {}, fr(o.nom)), h("span", { class: "prix" }), o.detail ? h("p", {}, fr(o.detail)) : "",
+    pose("opts", P.options.map((o) => h("fieldset", { class: "opt", id: `o-${o.id}` }, h("legend", {}, fr(o.nom)), h("span", { class: "prix" }), o.detail ? h("p", {}, fr(o.detail)) : "", o.offerts ? h("p", { class: "cadeau" }, fr(o.offerts * o.pas === 1 ? tr("Le premier mois est offert") : tr("Les {n} premiers mois sont offerts", { n: o.offerts * o.pas }))) : "",
       h("div", { class: "durees" }, Array.from({ length: o.max + 1 }, (_, n) => h("label", {}, h("input", { type: "radio", name: `o-${o.id}`, value: n }), h("span", {}, n ? tr("{n} mois", { n: n * o.pas }) : tr("Sans"))))))));
 
     // La suite

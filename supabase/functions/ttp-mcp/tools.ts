@@ -126,7 +126,7 @@ import { ligneContrat, texteContrat, trouverContrats } from "../_shared/contract
 import { CONTRACT_SETTINGS_KEY, agenceDe, lireReglages } from "../_shared/contractSettings.ts";
 import { MODELES_CONTRATS_TOOLS } from "./modelesContrats.ts";
 import { ESPACE_TOOLS } from "./espace.ts";
-import { compositionDe, grilleDuRoster, optionsDe } from "./grille.ts";
+import { compositionDe, grilleDuRoster, optionsDe, PROPRES } from "./grille.ts";
 import { DEAL_TOOLS } from "./deal.ts";
 import { CAPTURES_TOOLS } from "./captures.ts";
 import { FICHIERS_TOOLS } from "./fichiers.ts";
@@ -2724,6 +2724,7 @@ const grillePrixTool: Tool = {
       exclusivite_mois: { type: "integer", minimum: 0, maximum: 24 },
       urgence: { type: "boolean", description: "Délai brief → publication trop court" },
       lien_code: { type: "boolean", description: "Lien en bio ou code promo" },
+      ...PROPRES,
       pourquoi: { type: "boolean", description: "true : pour chaque prix, quoi répondre au créateur s'il le trouve trop bas ou haut. « À ne pas dire » reste pour Marc." },
     },
     additionalProperties: false,
@@ -2803,7 +2804,8 @@ const grillePrixTool: Tool = {
       const opts = optionsDe(a);
       const dv = composer(g, compo, opts, taux);
       l.push("", "## Devis demandé", texteDevis(nom, dv, euro));
-      if (dv.remisePct) l.push(`Remise de volume : ${dv.unites.toLocaleString("fr-FR")} contenus publiés → −${dv.remisePct} % (2 contenus −15 %, 3 à 5 −20 %, 6 et plus −25 % ; un lot de 3 stories compte pour un ; l'UGC n'est jamais remisé).`);
+      if (opts.remisePct !== undefined || Object.keys(opts.propre ?? {}).length) l.push("⚠ Pourcentages propres à ce devis, à la place du barème : seulement s'ils viennent de Marc ou de Gianni.");
+      if (dv.remisePct && opts.remisePct === undefined) l.push(`Remise de volume : ${dv.unites.toLocaleString("fr-FR")} contenus publiés → −${dv.remisePct} % (2 contenus −15 %, 3 à 5 −20 %, 6 et plus −25 % ; un lot de 3 stories compte pour un ; l'UGC n'est jamais remisé).`);
       if (opts.exclusivite !== "aucune" && !opts.exclusiviteMois) l.push("⚠ Exclusivité sans durée : préciser exclusivite_mois, sinon elle n'est pas comptée.");
       if (dv.ugc && (opts.exclusivite !== "aucune" || opts.droitsTranches)) l.push("⚠ UGC : seule la publicité est comptée dessus. L'exclusivité et les droits de republication sur l'UGC se demandent à Marc.");
     }

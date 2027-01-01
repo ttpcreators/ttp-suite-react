@@ -25,7 +25,7 @@ import {
 } from "@/lib/pricing";
 import { deliverablesText, priceRange, quoteInvoiceLines, ugcDeliverablesText } from "@/lib/pricingForm";
 import {
-  CREDIBILITY, PROD_LEVELS, TARIF_FORMATS, creatorFloor, francePctOf, gridDiff, mainAgeOf, pastRates, preChecks, priceTarif, readTarifGrid,
+  CREDIBILITY, PROD_LEVELS, TARIF_FORMATS, creatorFloor, francePctOf, gridDiff, mainAgeOf, pastRates, preChecks, priceTarif, readTarifGrid, textePub,
   splitHT, suggestedCoef, tarifAlerts, tarifCopyText, tarifGaps, tarifQuoteLines, tarifViews, troisOptions,
   type Credibility, type Exclusivity, type ProdLevel,
 } from "@/lib/pricingTTP";
@@ -82,6 +82,9 @@ type Deal = {
   delay: string;
   rightsBlocks: number;
   paidMonths: number;
+  /** Pour ce devis seulement ; absent : le barème. */
+  paidPct?: number;
+  paidFree?: number;
   exclusivity: Exclusivity;
   exclusivityMonths: number;
   linkOrCode: boolean;
@@ -675,12 +678,20 @@ export function Pricing() {
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <span className={cn(LBL, "flex items-center gap-1.5")}>
-                      Paid media (+{grid.paidPct} % par mois)
+                      Paid media ({textePub({ paidPct: deal.paidPct ?? grid.paidPct, paidFree: deal.paidFree ?? grid.paidFree })})
                       <HelpTip title="Paid media">
                         <p>La marque paie pour diffuser depuis le compte du créateur. À part dans le devis.</p>
                       </HelpTip>
                     </span>
                     <Stepper label="Paid media" value={deal.paidMonths} onChange={(n) => setD({ paidMonths: n })} max={12} unit={monthsLabel} />
+                    <span className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
+                      {([["% par mois", "paidPct", deal.paidPct ?? grid.paidPct], ["mois offerts", "paidFree", deal.paidFree ?? grid.paidFree]] as const).map(([l, k, v]) => (
+                        <label key={k} className="flex items-center gap-1">
+                          <input key={v} defaultValue={v} inputMode="decimal" aria-label={`Paid media, ${l}, pour ce devis`} onBlur={(e) => { const x = parseFloat(e.target.value.replace(",", ".")); if (Number.isFinite(x) && x >= 0 && x <= 100) setD({ [k]: x }); else e.target.value = String(v); }}
+                            className="h-8 w-14 rounded-md border border-border bg-surface px-1 text-center tabular-nums outline-none focus:border-primary max-md:h-11 max-md:text-[16px]" /> {l}
+                        </label>
+                      ))}
+                    </span>
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <span className={cn(LBL, "flex items-center gap-1.5")}>

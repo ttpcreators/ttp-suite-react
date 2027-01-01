@@ -59,7 +59,7 @@ Forfaits de production par contenu : simple 150 €, moyen 400 €, élaboré 90
 Plancher par contenu : 200 € par défaut, réglable par créateur
 Commission de l'agence : celle de la fiche du créateur (20 % par défaut), sur le HT, aucune sous 100 € HT
 Droits organiques : +20 % par tranche de 3 mois
-Paid media, whitelisting, Spark Ads : +25 % par mois, en ligne séparée
+Paid media, whitelisting, Spark Ads : 1 mois offert, puis +20 % par mois, en ligne séparée
 Exclusivité restreinte (concurrents directs) : +10 % par mois ; large (toute la catégorie) : +20 % par mois
 Urgence (moins de 7 jours entre le brief et la publication) : +20 %
 Lien en bio ou code promo : +10 %
@@ -83,7 +83,7 @@ Coefficient qualité : entre 0,8 et 1,5, 1 = neutre, +0,15 par justification
 - Exclusivité : restreinte +10 % par mois, large +20 % par mois.
 - Urgence (moins de 7 jours) : +20 %.
 - Lien en bio ou code promo : +10 %.
-- Paid media, whitelisting, Spark Ads : +25 % du prix de base par mois, ligne séparée.
+- Paid media, whitelisting, Spark Ads : 1 mois offert, puis +20 % par mois (en % du prix de base), ligne séparée.
 - Package de 3 contenus ou plus : −10 %.
 - Partenariat de 3 mois ou plus : −15 %, seulement avec le volume garanti par écrit.
 

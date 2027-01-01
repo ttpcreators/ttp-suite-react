@@ -26,7 +26,7 @@
     const t = prix(l);
     return geste ? { ...t, total: arrondi(t.total * (1 - geste / 100)) } : t;
   }
-  /** Une option : un pourcentage du prix, par tranche de durée. Les tranches déjà comprises ne se paient pas. */
+  /** Une option : un pourcentage du prix, par tranche de durée. Les tranches déjà comprises ou offertes ne se paient pas. */
   const option = (total, pct, tranches, comprises) => Math.round((total * pct * Math.max(0, tranches - (comprises || 0))) / 100);
   g.TTP_CALCUL = { FORMATS, contenus, campagne, option };
 })(typeof window === "undefined" ? globalThis : window);

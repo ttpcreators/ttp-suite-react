@@ -69,7 +69,7 @@ export type CreateurPage = {
   unites: Unites | null;
 };
 export type Formule = { id: string; nom: string; phrase: string; contenu: string; mois: string[]; parMois: string; comparer: { avec: string; fois: number } | null };
-export type OptionPage = { id: string; nom: string; detail: string; pct: number; /** Mois par tranche, et tranches au plus : « 1 mois, jusqu'à 3 ». */ pas: number; max: number; incluse: string[] };
+export type OptionPage = { id: string; nom: string; detail: string; pct: number; /** Mois par tranche, et tranches au plus : « 1 mois, jusqu'à 3 ». */ pas: number; max: number; incluse: string[]; /** Paliers offerts : la publicité se paie à partir du mois suivant. */ offerts: number };
 export type Etape = { titre: string; texte: string };
 export type PageVente = {
   /** La langue de la page : les textes de départ et tout ce que la page ajoute (boutons, dates, montants). */
@@ -250,7 +250,7 @@ export function lirePage(v: unknown): PageVente {
     formules,
     options: avecIds(liste(o.options, MAX.options).map((x): OptionPage => {
       const p = obj(x);
-      return { id: txt(p.id, 24), nom: txt(p.nom, 60), detail: txt(p.detail, 160), pct: entier(p.pct, 300), pas: entier(p.pas, 12) || (p.id === "dro" ? 3 : 1), max: entier(p.max, 6) || 3, incluse: liste(p.incluse, MAX.formules).map(String).filter((k) => ID.test(k)) };
+      return { id: txt(p.id, 24), nom: txt(p.nom, 60), detail: txt(p.detail, 160), pct: entier(p.pct, 300), pas: entier(p.pas, 12) || (p.id === "dro" ? 3 : 1), max: entier(p.max, 6) || 3, offerts: entier(p.offerts, 6), incluse: liste(p.incluse, MAX.formules).map(String).filter((k) => ID.test(k)) };
     }), "o"),
     suite: ("suite" in o ? liste(o.suite, MAX.suite) : enLangue(SUITE, langue)).map((x) => ({ titre: txt(obj(x).titre, 50), texte: txt(obj(x).texte, 220) })),
     conditions: ("conditions" in o ? liste(o.conditions, MAX.conditions) : enLangue(CONDITIONS, langue)).map((x) => txt(x, 220)),
@@ -346,7 +346,7 @@ export function pagePublique(p: PageVente): PagePublique {
     source: p.source,
     geste: p.geste,
     formules: formules.map((f) => ({ id: f.id, nom: f.nom, phrase: f.phrase, contenu: f.contenu, mois: f.mois.filter(Boolean), parMois: f.parMois, comparer: f.comparer && ids.has(f.comparer.avec) ? f.comparer : null, q: contenuDe(f) })),
-    options: p.options.filter((o) => o.nom && o.pct > 0).map((o) => ({ id: o.id, nom: o.nom, detail: o.detail, pct: o.pct, pas: o.pas, max: o.max, incluse: o.incluse.filter((k) => ids.has(k)) })),
+    options: p.options.filter((o) => o.nom && o.pct > 0).map((o) => ({ id: o.id, nom: o.nom, detail: o.detail, pct: o.pct, pas: o.pas, max: o.max, offerts: o.offerts, incluse: o.incluse.filter((k) => ids.has(k)) })),
     suite: p.suite.filter((e) => e.titre).map((e) => ({ titre: e.titre, texte: e.texte })),
     conditions: p.conditions.filter(Boolean),
     validite: p.validite,
@@ -618,7 +618,7 @@ const nomMois = (jour: string, n: number) => {
 };
 export const jourFr = (iso: string) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "");
 
-export type Barreme = { rightsPct?: number; paidPct?: number; exclRestrictedPct?: number };
+export type Barreme = { rightsPct?: number; paidPct?: number; paidFree?: number; exclRestrictedPct?: number };
 
 /** Une page neuve, prête à relire : les dossiers des créateurs, les formules et le barème de l'agence. */
 export function nouvellePage(o: {
@@ -645,9 +645,9 @@ export function nouvellePage(o: {
     source: blocs.length ? "Chaque chiffre porte sa date et vient du compte du créateur. Aucune vue n'est garantie." : "",
     formules: FORMULES([1, 2, 3].map((n) => nomMois(o.jour, n))),
     options: [
-      { id: "pub", nom: "Diffusion en publicité", detail: "Sur Instagram et Facebook", pct: b.paidPct ?? 0, pas: 1, max: 3, incluse: [] },
-      { id: "exc", nom: "Exclusivité dans votre secteur", detail: "Aucun concurrent direct pendant ce temps", pct: b.exclRestrictedPct ?? 0, pas: 1, max: 3, incluse: [] },
-      { id: "dro", nom: "Republication sur vos comptes", detail: "Vous publiez aussi les vidéos chez vous", pct: b.rightsPct ?? 0, pas: 3, max: 4, incluse: ["trois"] },
+      { id: "pub", nom: "Diffusion en publicité", detail: "Sur Instagram et Facebook", pct: b.paidPct ?? 0, pas: 1, max: 3, offerts: b.paidFree ?? 0, incluse: [] },
+      { id: "exc", nom: "Exclusivité dans votre secteur", detail: "Aucun concurrent direct pendant ce temps", pct: b.exclRestrictedPct ?? 0, pas: 1, max: 3, offerts: 0, incluse: [] },
+      { id: "dro", nom: "Republication sur vos comptes", detail: "Vous publiez aussi les vidéos chez vous", pct: b.rightsPct ?? 0, pas: 3, max: 4, offerts: 0, incluse: ["trois"] },
     ],
     suite: SUITE,
     conditions: CONDITIONS,

@@ -318,17 +318,18 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
         </Bloc>
 
         <Bloc titre="Les options" resume={p.options.map((o) => o.nom).join(", ") || "Aucune"}>
-          <Liste items={p.options} max={MAX.options} onChange={(options) => maj({ options })} ajouter="Une option" nom={(o, i) => o.nom || `Option ${i + 1}`} neuf={() => ({ id: nouvelId("o"), nom: "", detail: "", pct: 0, pas: 1, max: 3, incluse: [] })}>
+          <Liste items={p.options} max={MAX.options} onChange={(options) => maj({ options })} ajouter="Une option" nom={(o, i) => o.nom || `Option ${i + 1}`} neuf={() => ({ id: nouvelId("o"), nom: "", detail: "", pct: 0, pas: 1, max: 3, offerts: 0, incluse: [] })}>
             {(o, set) => (
               <>
                 <Rang>
                   <TextField label="Nom" value={o.nom} onChange={(nom) => set({ ...o, nom })} />
-                  <TextField label="En % de la formule" keyboard="numeric" value={o.pct ? String(o.pct) : ""} onChange={(v) => set({ ...o, pct: Number(v.replace(/\D/g, "")) || 0 })} className="sm:max-w-[170px]" />
+                  <TextField label="En % du prix, par palier" keyboard="numeric" value={o.pct ? String(o.pct) : ""} onChange={(v) => set({ ...o, pct: Number(v.replace(/\D/g, "")) || 0 })} className="sm:max-w-[170px]" />
                 </Rang>
                 <TextField label="Détail" value={o.detail} onChange={(detail) => set({ ...o, detail })} />
                 <Rang>
                   <TextField label="Mois par palier" keyboard="numeric" value={o.pas ? String(o.pas) : ""} onChange={(v) => set({ ...o, pas: Number(v.replace(/\D/g, "")) || 0 })} />
                   <TextField label="Nombre de paliers" keyboard="numeric" value={o.max ? String(o.max) : ""} onChange={(v) => set({ ...o, max: Number(v.replace(/\D/g, "")) || 0 })} />
+                  <TextField label="Paliers offerts" keyboard="numeric" value={String(o.offerts)} onChange={(v) => set({ ...o, offerts: Number(v.replace(/\D/g, "")) || 0 })} />
                 </Rang>
                 <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">Déjà comprise dans
                   {p.formules.filter((f) => f.nom).map((f) => { const on = o.incluse.includes(f.id); return <button key={f.id} type="button" aria-pressed={on} onClick={() => set({ ...o, incluse: on ? o.incluse.filter((x) => x !== f.id) : [...o.incluse, f.id] })} className={cn("min-h-11 rounded-full px-3 text-[13px] font-semibold sm:min-h-8", on ? "bg-primary text-primary-foreground" : "bg-field text-foreground hover:bg-rowhover")}>{f.nom}</button>; })}

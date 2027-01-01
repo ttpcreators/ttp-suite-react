@@ -238,9 +238,9 @@ export function TarifDetail({ r, split, commissionPct }: { r: TarifResult; split
           <span className="shrink-0 font-medium tabular-nums text-foreground">{formatEuro(r.retouches.amount)}</span>
         </div>
       )}
-      {r.paid.amount > 0 && (
+      {r.paid.months > 0 && (
         <div className={cn(row, "py-2")}>
-          <span className="min-w-0 truncate text-muted-foreground">Paid media {r.paid.months} mois (+{r.paid.pct} %)</span>
+          <span className="min-w-0 truncate text-muted-foreground">{r.paid.label} (+{r.paid.pct} %)</span>
           <span className="shrink-0 font-medium tabular-nums text-foreground">{formatEuro(r.paid.amount)}</span>
         </div>
       )}
@@ -337,6 +337,7 @@ export function TarifGridEditor({ grid, onClose }: { grid: TarifGrid; onClose: (
         <div className="mb-1 mt-3 text-[11px] font-medium text-muted-foreground">Majorations</div>
         {field("Droits organiques, par 3 mois", draft.rightsPct, pct("rightsPct"), "%")}
         {field("Paid media, par mois", draft.paidPct, pct("paidPct"), "%")}
+        {field("Paid media, mois offerts", draft.paidFree, pct("paidFree"), "mois")}
         {field("Exclusivité restreinte, par mois", draft.exclRestrictedPct, pct("exclRestrictedPct"), "%")}
         {field("Exclusivité large, par mois", draft.exclWidePct, pct("exclWidePct"), "%")}
         {field("Urgence", draft.rushPct, pct("rushPct"), "%")}

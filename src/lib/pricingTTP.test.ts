@@ -39,9 +39,10 @@ describe("méthode TARIF : calcul", () => {
   it("paid media sur sa ligne, urgence sous 7 jours, exclusivité par mois", () => {
     const r = priceTarif(deal({ lines: [reel(1, 10000)], paidMonths: 2, delayDays: 5, exclusivity: "large", exclusivityMonths: 2 }), g, 200);
     expect(r.base).toBe(400); // 250 + 150
-    expect(r.paid.amount).toBe(200); // 25 % × 2 mois
+    expect(r.paid.amount).toBe(80); // 1er mois offert, puis 20 %
+    expect(priceTarif(deal({ lines: [reel(1, 10000)], paidMonths: 2, paidPct: 25, paidFree: 0 }), g, 200).paid.amount).toBe(200);
     expect(r.majorations.map((m) => [m.id, m.pct])).toEqual([["exclusivity", 40], ["rush", 20]]);
-    expect(r.target).toBe(400 + 240 + 200);
+    expect(r.target).toBe(400 + 240 + 80);
     expect(r.effectiveCpm).toBe(64); // hors paid media
   });
   it("remise partenariat seulement avec le volume garanti par écrit", () => {
@@ -127,7 +128,7 @@ describe("méthode TARIF : devis et texte copié", () => {
     expect(lines.reduce((s, l) => s + l.unit, 0)).toBe(r.target);
     expect(lines.map((l) => l.label)).toEqual([
       "Reel Instagram × 2", "Story Instagram × 1", "Majorations +30 % (droits organiques 3 mois, lien en bio ou code promo)",
-      "Remises −10 % (package 3 contenus)", "Retouches en plus × 1", "Paid media 1 mois",
+      "Remises −10 % (package 3 contenus)", "Retouches en plus × 1", "Paid media 1 mois, offert",
     ]);
     const floored = priceTarif(deal({ lines: [story(1000)], partnership: true, volumeWritten: true }), g, 200);
     expect(tarifQuoteLines(floored).reduce((s, l) => s + l.unit, 0)).toBe(200);
@@ -137,7 +138,7 @@ describe("méthode TARIF : devis et texte copié", () => {
     expect(t).toContain("à valider par Marc avant tout envoi");
     expect(t).toContain("• Crédibilité");
     expect(t).toMatch(/Cible : [\d\s  ]+ € HT \(À VÉRIFIER\)/);
-    expect(t).toContain("Paid media 1 mois (+25 %)");
+    expect(t).toContain("Paid media 1 mois, offert (+0 %)");
   });
   it("vues du format, jamais celles d'un autre", () => {
     const a = { views: "20000", storyViews: "3000", shortViews: "", postViews: "" };
