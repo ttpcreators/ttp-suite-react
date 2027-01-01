@@ -13,7 +13,7 @@ import { PageHeaderRow } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { toast } from "@/components/ui/toast";
 import { toastTrashed } from "@/lib/trashUndo";
-import { ChiffresChamps, IdeeChamps, LanguePicker, Media, PETIT, Rang } from "@/components/page-vente-champs";
+import { IdeeChamps, LanguePicker, Media, PETIT, Rang } from "@/components/page-vente-champs";
 import type { LanguePage } from "../../supabase/functions/_shared/pageVenteLangue.ts";
 import { EditeurPage, ETATS, mailDuContact } from "@/components/page-vente-editeur";
 import { TitreChamp } from "@/components/ui/titre-champ";
@@ -146,7 +146,7 @@ export function PagesVente() {
                     return {
                       tile: <CreatorAvatar name={c.createurs[0]?.nom ?? p.marque} photoUrl={c.createurs[0]?.photo || null} alt="" className="h-9 w-9 shrink-0 rounded-[11px] text-[12px] iphone:h-[42px] iphone:w-[42px] iphone:rounded-[13px] iphone:text-[13px]" />,
                       title: p.marque,
-                      sub: [s.choix ? `A choisi « ${s.choix.formule} »` : s.questions.length ? "Question reçue" : s.ouvertures ? `Ouverte ${s.ouvertures} fois` : "", c.createurs.map((x) => x.nom).join(", "), etatPage(p, jour) === "en_ligne" ? `jusqu'au ${fmtDay(lirePage(p.publie).validite)}` : ""].filter(Boolean).join(" · "),
+                      sub: [s.ouvertures ? `Ouverte ${s.ouvertures} fois` : "", c.createurs.map((x) => x.nom).join(", "), etatPage(p, jour) === "en_ligne" ? `jusqu'au ${fmtDay(lirePage(p.publie).validite)}` : ""].filter(Boolean).join(" · "),
                     };
                   }}
                 />
@@ -200,7 +200,7 @@ function Dossier({ c }: { c: CreatorLite }) {
       if (!vivant || !r || "absente" in r) return;
       setF(r.contenu);
       setVersion(r.version);
-      setPar(r.maj_le ? `Modifié le ${fmtDay(r.maj_le)}${r.maj_par ? ` par ${r.maj_par}` : ""}` : "Rien de rempli : la page prend son media kit");
+      setPar(r.maj_le ? `Modifié le ${fmtDay(r.maj_le)}${r.maj_par ? ` par ${r.maj_par}` : ""}` : "Rien de rempli");
     });
     return () => { vivant = false; };
   }, [c.id, live, sale]);
@@ -224,18 +224,18 @@ function Dossier({ c }: { c: CreatorLite }) {
         </div>
         <button type="button" disabled={!sale || occupe} onClick={() => void enregistrer()} className={cn(PETIT, sale && "bg-primary text-primary-foreground hover:bg-primary hover:opacity-90")}>Enregistrer</button>
       </div>
-      <TextAreaField label="Pourquoi lui ou elle" rows={2} value={f.accroche} onChange={(accroche) => maj({ accroche })} />
+      <TextField label="Ce qu'il apporte" value={f.role} onChange={(role) => maj({ role })} placeholder="Installer la confiance" />
+      <TextAreaField label="Son univers" rows={2} value={f.accroche} onChange={(accroche) => maj({ accroche })} />
       <TextField label="Compte et univers (vide : son media kit)" value={f.compte} onChange={(compte) => maj({ compte })} />
       <Rang>
         <Media label="Photo (vide : son media kit)" genre="image" url={f.photo} onChange={(photo) => maj({ photo })} />
         <Media label="Image d'ouverture" genre="image" url={f.ouverture.image} onChange={(image) => maj({ ouverture: { ...f.ouverture, image } })} />
         <Media label="Vidéo d'ouverture" genre="video" url={f.ouverture.video} onChange={(video) => maj({ ouverture: { ...f.ouverture, video } })} />
       </Rang>
-      <Rang>
-        <TextField label="Le grand chiffre (vide : son media kit)" value={f.vues} onChange={(vues) => maj({ vues })} />
-        <TextField label="Ce qu'il mesure" value={f.vuesNom} onChange={(vuesNom) => maj({ vuesNom })} />
-      </Rang>
-      <ChiffresChamps v={f.chiffres} onChange={(chiffres) => maj({ chiffres })} />
+      <label className="flex min-h-11 items-center gap-3 text-[14px] text-foreground">
+        <input type="checkbox" checked={f.sansAbonnes} onChange={(e) => maj({ sansAbonnes: e.target.checked })} className="h-5 w-5 accent-primary" />
+        Ne jamais citer son nombre d'abonnés
+      </label>
       <Rang>{FORMULES.map(([k, nom]) => <TextField key={k} label={`${nom}, prix HT (vide : la grille)`} keyboard="numeric" value={f.prix[k] ? String(f.prix[k]) : ""} onChange={(v) => maj({ prix: { ...f.prix, [k]: Number(v.replace(/\D/g, "")) || 0 } })} />)}</Rang>
       <h3 className="mt-2 text-[16px] font-semibold text-foreground">Son idée de vidéo</h3>
       <IdeeChamps v={f.idee} onChange={(idee) => maj({ idee })} />

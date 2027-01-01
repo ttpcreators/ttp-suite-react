@@ -10,6 +10,7 @@
 // ============================================================================
 
 import { cpm, type VuesHabituelles } from "./vuesReels.ts";
+import type { LanguePage } from "./pageVenteLangue.ts";
 
 export const SEUIL = {
   /** € pour 1 000 vues. */ cpm: 25,
@@ -18,6 +19,7 @@ export const SEUIL = {
   /** Part des vidéos proches de la médiane. */ regularite: 0.75,
   /** % d'abonnés gagnés en 90 jours. */ croissance: 5,
   /** Vidéos de marque par rapport aux autres. */ marque: 0.9,
+  /** Abonnés à partir desquels leur nombre est un argument. */ abonnes: 50_000,
 } as const;
 /** Au-delà, le chiffre ne se montre plus (jours). Une capture sert 30 jours pour les vues, 60 pour le public. */
 export const VALABLE = { abonnes: 2, vuesReleve: 7, vuesCapture: 30, public: 60 } as const;
@@ -28,6 +30,7 @@ export type Part = { nom: string; pct: number };
 export type EntreePoints = {
   /** Jour de Paris, AAAA-MM-JJ. */
   jour: string;
+  langue?: LanguePage;
   prixReel: number | null;
   /** false : ses abonnés ne se citent jamais (règle de l'agence). */
   abonnesCitables: boolean;
@@ -50,9 +53,9 @@ export const fraiche = (p: Preuve | null | undefined, jour: string, max: number)
   const a = age(jour, p.date);
   return a >= 0 && a <= max;
 };
-const nb = (n: number) => Math.round(n).toLocaleString("fr-FR").replace(/\s/g, "\u00a0");
 const dec = (n: number) => n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const SOURCE = { releve: "relevé Instagram", capture: "statistiques de son compte" } as const;
+const SOURCES = { fr: { releve: "relevé Instagram", capture: "statistiques de son compte" }, en: { releve: "read on Instagram", capture: "the account's own statistics" } } as const;
+const jourLong = (iso: string, en: boolean) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(en ? "en-GB" : "fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).replace(/^1 /, en ? "1 " : "1er ");
 /** « 25-34 ans », « 25 - 34 » → « 25-34 ». */
 const tranche = (s: string) => /(\d{2})\s*(?:-|à)\s*(\d{2})/.exec(s)?.slice(1).join("-") ?? "";
 
@@ -73,46 +76,53 @@ function paireDAges(ages: Part[], visees: string[] | undefined): { de: string; a
 }
 
 export function pointsForts(e: EntreePoints): { montres: PointFort[]; reserve: PointFort[]; masques: Masque[] } {
-  const bons: PointFort[] = [], masques: Masque[] = [];
+  const bons: PointFort[] = [], masques: Masque[] = [], en = e.langue === "en";
+  const nb = (n: number) => Math.round(n).toLocaleString(en ? "en-GB" : "fr-FR").replace(/\s/g, "\u00a0");
+  const pc = (n: number) => `${Math.floor(n)}${en ? "%" : "\u00a0%"}`;
   const vuesOk = !!e.vues && fraiche(e.vues, e.jour, e.vues.source === "capture" ? VALABLE.vuesCapture : VALABLE.vuesReleve);
   const abonnesOk = fraiche(e.abonnes, e.jour, VALABLE.abonnes);
   const publicOk = fraiche(e.public, e.jour, VALABLE.public);
   const point = (cle: string, p: Preuve, bon: boolean, force: number, chiffre: string, texte: string, raison: string) =>
-    bon ? void bons.push({ cle, chiffre, texte, source: SOURCE[p.source], date: p.date, force }) : void masques.push({ cle, raison });
+    bon ? void bons.push({ cle, chiffre, texte, source: SOURCES[en ? "en" : "fr"][p.source], date: p.date, force }) : void masques.push({ cle, raison });
 
   if (!vuesOk) masques.push({ cle: "cpm", raison: e.vues ? `Vues relevées le ${e.vues.date} : trop anciennes` : "Pas de vues prouvées" });
   else {
     const v = e.vues!, c = cpm(e.prixReel, v.mediane);
     if (c === null) masques.push({ cle: "cpm", raison: "Pas de prix de Reel" });
-    else point("cpm", v, c <= SEUIL.cpm, SEUIL.cpm / c, `${dec(c)}\u00a0€ pour 1\u00a0000 vues`, "une estimation, à partir de ses vues habituelles", `${dec(c)} € pour 1 000 vues, au-dessus de ${SEUIL.cpm} €`);
+    else point("cpm", v, c <= SEUIL.cpm, SEUIL.cpm / c, en ? `€${c.toFixed(2)} per 1,000 views` : `${dec(c)}\u00a0€ pour 1\u00a0000 vues`, en ? "an estimate, from the usual views" : "une estimation, à partir de ses vues habituelles", `${dec(c)} € pour 1 000 vues, au-dessus de ${SEUIL.cpm} €`);
     if (abonnesOk) {
       const r = v.mediane / e.abonnes!.n;
-      point("portee", v, r > 1, r, `${nb(v.mediane)} vues`, e.abonnesCitables ? `par vidéo d'habitude, plus que ses ${nb(e.abonnes!.n)} abonnés` : "par vidéo d'habitude, plus que son nombre d'abonnés", `Vues habituelles : ${Math.round(r * 100)} % de ses abonnés`);
+      point("portee", v, r > 1, r, `${nb(v.mediane)} ${en ? "views" : "vues"}`, en ? `per video as a rule, more than ${e.abonnesCitables ? `the ${nb(e.abonnes!.n)} followers` : "the number of followers"}` : `par vidéo d'habitude, plus que ${e.abonnesCitables ? `ses ${nb(e.abonnes!.n)} abonnés` : "son nombre d'abonnés"}`, `Vues habituelles : ${Math.round(r * 100)} % de ses abonnés`);
     }
     if (v.reels && v.proches !== undefined) {
       const r = v.proches / v.reels;
-      point("regularite", v, r >= SEUIL.regularite, r / SEUIL.regularite, `${v.proches} vidéos sur ${v.reels}`, "tournent autour de ses vues habituelles", `${v.proches} vidéos sur ${v.reels} seulement autour de ses vues habituelles`);
+      point("regularite", v, r >= SEUIL.regularite, r / SEUIL.regularite, en ? `${v.proches} videos out of ${v.reels}` : `${v.proches} vidéos sur ${v.reels}`, en ? "stay close to the usual views" : "tournent autour de ses vues habituelles", `${v.proches} vidéos sur ${v.reels} seulement autour de ses vues habituelles`);
     }
     if (e.vuesMarque) {
       const r = e.vuesMarque.mediane / v.mediane;
-      point("marque", v, r >= SEUIL.marque, r, "Une publicité bien reçue", "ses vidéos pour des marques sont vues autant que les autres", `Ses vidéos de marque font ${Math.round(r * 100)} % de ses vues habituelles`);
+      point("marque", v, r >= (r >= 1 ? 1 : SEUIL.marque), r, en ? "Brand videos that work" : "Une publicité bien reçue", r >= 1 ? (en ? "videos for brands get at least as many views as the others" : "ses vidéos pour des marques sont vues autant que les autres, ou plus") : (en ? "videos for brands get nearly as many views as the others" : "ses vidéos pour des marques sont vues presque autant que les autres"), `Ses vidéos de marque font ${Math.round(r * 100)} % de ses vues habituelles`);
     }
   }
 
+  if (abonnesOk) {
+    const n = e.abonnes!.n;
+    if (!e.abonnesCitables) masques.push({ cle: "abonnes", raison: "Son nombre d'abonnés ne se cite jamais" });
+    else point("abonnes", e.abonnes!, n >= SEUIL.abonnes, Math.min(1.5, n / SEUIL.abonnes), `${nb(n)} ${en ? "followers" : "abonnés"}`, en ? "on Instagram" : "sur Instagram", `${nb(n)} abonnés`);
+  }
   if (abonnesOk && e.abonnesAvant && e.abonnesAvant.n > 0) {
     const jours = age(e.abonnes!.date, e.abonnesAvant.date), g = ((e.abonnes!.n - e.abonnesAvant.n) / e.abonnesAvant.n) * 100;
     if (jours < 60 || jours > 120) masques.push({ cle: "croissance", raison: "Pas de relevé à 90 jours" });
-    else point("croissance", e.abonnes!, g >= SEUIL.croissance, g / SEUIL.croissance, `+\u00a0${Math.floor(g)}\u00a0% d'abonnés`, "en trois mois", `${g >= 0 ? "+" : ""}${g.toFixed(1).replace(".", ",")} % d'abonnés en trois mois`);
+    else point("croissance", e.abonnes!, g >= SEUIL.croissance, g / SEUIL.croissance, en ? `+${pc(g)} followers` : `+\u00a0${pc(g)} d'abonnés`, `${en ? "since" : "depuis le"} ${jourLong(e.abonnesAvant.date, en)}`, `${g >= 0 ? "+" : ""}${g.toFixed(1).replace(".", ",")} % d'abonnés en ${jours} jours`);
   }
 
-  if (!publicOk) masques.push({ cle: "public", raison: e.public ? `Statistiques du ${e.public.date} : trop anciennes, demander une capture` : "Pas de statistiques de public" });
+  if (!publicOk) masques.push({ cle: "public", raison: e.public ? `Statistiques du ${e.public.date} : trop anciennes, demander une capture` : "Pas de capture récente de son public : en demander une" });
   else {
     const p = e.public!, a = paireDAges(p.ages, e.cible?.ages);
-    if (a) point("ages", p, a.pct >= SEUIL.cible, a.pct / SEUIL.cible, `${Math.floor(a.pct)}\u00a0% ont entre ${a.de} et ${a.a} ans`, "parmi les gens qui le suivent", `${Math.floor(a.pct)} % entre ${a.de} et ${a.a} ans`);
+    if (a) point("ages", p, a.pct >= SEUIL.cible, a.pct / SEUIL.cible, en ? `${pc(a.pct)} are aged ${a.de} to ${a.a}` : `${pc(a.pct)} ont entre ${a.de} et ${a.a} ans`, en ? "among the audience" : "dans son public", `${Math.floor(a.pct)} % entre ${a.de} et ${a.a} ans`);
     const g = e.cible?.genre ?? ((p.femmes ?? 0) >= (p.hommes ?? 0) ? "femmes" : "hommes"), part = p[g] ?? 0;
-    if (part) point("genre", p, part >= 70, part / 70, `${Math.floor(part)}\u00a0% ${g === "femmes" ? "de femmes" : "d'hommes"}`, "dans son public", `${Math.floor(part)} % ${g === "femmes" ? "de femmes" : "d'hommes"}`);
+    if (part) point("genre", p, part >= 70, part / 70, en ? `${pc(part)} ${g === "femmes" ? "women" : "men"}` : `${pc(part)} ${g === "femmes" ? "de femmes" : "d'hommes"}`, en ? "among the audience" : "dans son public", `${Math.floor(part)} % ${g === "femmes" ? "de femmes" : "d'hommes"}`);
     const v = e.cible?.ville ? p.villes.find((x) => x.nom.toLowerCase() === e.cible!.ville!.toLowerCase()) : [...p.villes].sort((x, y) => y.pct - x.pct)[0];
-    if (v) point("ville", p, v.pct >= SEUIL.ville, (v.pct / SEUIL.ville) * (e.cible?.ville ? 1.5 : 0.8), `${Math.floor(v.pct)}\u00a0% à ${v.nom}`, "utile pour une boutique ou un événement sur place", `${Math.floor(v.pct)} % à ${v.nom}`);
+    if (v) point("ville", p, v.pct >= SEUIL.ville, (v.pct / SEUIL.ville) * (e.cible?.ville ? 1.5 : 0.8), `${pc(v.pct)} ${en ? "in" : "à"} ${v.nom}`, en ? "useful for a shop or an event there" : "utile pour une boutique ou un événement sur place", `${Math.floor(v.pct)} % à ${v.nom}`);
   }
 
   // Le plus fort d'abord, et jamais deux fois la même idée (l'âge et le genre parlent du même public).

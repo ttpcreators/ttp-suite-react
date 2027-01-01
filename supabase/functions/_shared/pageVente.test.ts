@@ -1,30 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { ADRESSE_PAGE, aRepublier, alerte, avertissements, blocCreateur, cleOuverture, etatPage, ficheDepuisPage, lienPage, lireEnvoi, lireFiche, lireLien, lirePage, media, modifier, montant, nouvellePage, pagePublique, problemes, resumeSuivi, type PageVente } from "./pageVente.ts";
+import { ADRESSE_PAGE, aRepublier, alerteOuverture, avertissements, blocCreateur, cleOuverture, etatPage, ficheDepuisPage, lienPage, lireEnvoi, lireFiche, lireLien, lirePage, media, modifier, nouvellePage, pagePublique, problemes, rafraichir, resumeSuivi, tarif, type PageVente } from "./pageVente.ts";
 
 // Marque, créateurs, chiffres et prix inventés.
 const IMG = "https://exemple.supabase.co/storage/v1/object/public/pages-vente/a/b.jpg";
 const MP4 = "https://exemple.supabase.co/storage/v1/object/public/pages-vente/a/b.mp4";
 const ID1 = "00000000-0000-4000-8000-000000000001";
 const ID2 = "00000000-0000-4000-8000-000000000002";
+const J0 = "2026-12-28";
+const IG = { ok: `${J0}T06:00:00Z`, followers: 98_000, vues: { mediane: 150_000, reels: 12, proches: 11, le: J0 }, history: [{ d: "2026-10-01", f: 80_000 }] };
 const ligne = (id: string, name: string) => ({
-  id, name, handle: "exemple", niche: "Boxe", photo_url: IMG, commission: "20 %",
+  id, name, handle: "exemple", niche: "Boxe", photo_url: IMG, ig: IG, commission: "20 %",
   mediakit: { platforms: [{ key: "tiktok", followers: "12 000" }, { key: "instagram", followers: "48,3K", er: "5,8", avgViews: "31000" }], audience: { age: [{ label: "18-24", pct: "20" }, { label: "25-34", pct: "46" }], pays: [{ name: "France", pct: "84" }] } },
 });
 const page = (): PageVente => nouvellePage({
   marque: "Halto", jour: "2026-12-28", bareme: { paidPct: 25, exclRestrictedPct: 10, rightsPct: 20 },
   createurs: [
-    { ligne: ligne(ID1, "THÉO VARENNE"), prix: { trois: 4200, deux: 3000, un: 1650 } },
-    { ligne: ligne(ID2, "nour valette"), prix: { trois: 3600, deux: 2550, un: 1400 } },
+    { ligne: ligne(ID1, "THÉO VARENNE"), prix: { trois: 12_150, un: 4600 }, pleins: { trois: 16_200, un: 5400 }, reel: 4000 },
+    { ligne: ligne(ID2, "nour valette"), prix: { trois: 2100, un: 790 }, pleins: { trois: 2790, un: 930 }, reel: 690 },
   ],
 });
 
 describe("nouvelle page", () => {
-  it("est prête à relire : créateurs du media kit, trois formules, mois à venir, 21 jours", () => {
+  it("est prête à relire : chiffres prouvés, deux formules, mois à venir, 21 jours", () => {
     const p = page();
     expect(p.createurs.map((c) => c.nom)).toEqual(["Théo Varenne", "Nour Valette"]);
-    expect(p.createurs[0].vues.replace(/\s/g, " ")).toBe("31 000");
-    expect(p.createurs[0].chiffres.map((c) => c.nom)).toEqual(["Abonnés Instagram", "Engagement", "Abonnés TikTok", "25-34 ans", "Public en France"]);
-    expect(p.formules.map((f) => f.mois)).toEqual([["Janvier", "Février", "Mars"], ["Début janvier", "Fin janvier"], ["Janvier"]]);
+    expect(p.createurs[0].chiffres).toHaveLength(3);
+    expect(p.createurs[0].chiffres.every((c) => c.source === "relevé Instagram" && c.date === J0)).toBe(true);
+    // Le media kit dit 48,3K abonnés et 31 000 vues, sans date : rien n'en sort.
+    expect(JSON.stringify(p.createurs)).not.toMatch(/48|31.000|5,8/);
+    expect(p.formules.map((f) => f.mois)).toEqual([["Janvier", "Février", "Mars"], ["Janvier"]]);
     expect(p.validite).toBe("2027-01-18");
     expect(problemes(p, "2026-12-28")).toEqual([]);
   });
@@ -34,6 +38,12 @@ describe("nouvelle page", () => {
     expect(p.ouverture).toMatchObject({ fin: "La minute", gras: "entre deux rounds" });
     expect(p.createurs[0]).toMatchObject({ accroche: "Il filme ses fins de séance.", prix: { trois: 5000, un: 1650 } });
     expect(p.titres.createurs).toEqual({ fin: "Devant", gras: "la caméra" });
+  });
+  it("ne cite jamais les abonnés d'un créateur dont c'est la règle, et relit ses chiffres sur demande", () => {
+    const l = { ligne: ligne(ID1, "Théo"), fiche: { sansAbonnes: true }, reel: 4000 };
+    const p = nouvellePage({ marque: "Halto", jour: J0, createurs: [{ ...l, prix: { un: 1650 } }] });
+    expect(JSON.stringify(p.createurs[0].chiffres)).not.toMatch(/98.000/);
+    expect(rafraichir(p, [{ ...l, ligne: { ...l.ligne, ig: {} } }], J0).createurs[0].chiffres).toEqual([]);
   });
   it("« Garder pour ses prochaines pages » : l'idée ne va qu'au créateur en tête", () => {
     const p = page();
@@ -47,12 +57,12 @@ describe("ce qui sort vers la marque", () => {
   it("rien d'interne : ni id de créateur, ni note, ni champ inconnu", () => {
     const p = { ...page(), note: "plancher 1200", commission: 20, planchers: { a: 1 } } as unknown;
     const brut = JSON.stringify(pagePublique(lirePage(p)));
-    for (const x of [ID1, ID2, "plancher", "commission", "1200", "note"]) expect(brut).not.toContain(x);
+    for (const x of [ID1, ID2, "plancher", "commission", "1200", "note", "pleins"]) expect(brut).not.toContain(x);
   });
   it("le prix d'une formule supprimée ne sort pas", () => {
     const p = page();
-    p.formules = p.formules.filter((f) => f.id !== "deux");
-    expect(Object.keys(pagePublique(p).createurs[0].prix)).toEqual(["trois", "un"]);
+    p.formules = p.formules.filter((f) => f.id !== "trois");
+    expect(Object.keys(pagePublique(p).tarifs.c1)).toEqual(["un"]);
   });
   it("les images viennent du stockage de l'agence, jamais d'ailleurs", () => {
     expect(media(IMG)).toBe(IMG);
@@ -66,13 +76,22 @@ describe("ce qui sort vers la marque", () => {
 describe("mise en ligne", () => {
   it("bloque un prix manquant, une date passée et un mot interne", () => {
     const p = page();
-    p.createurs[1].prix.deux = 0;
+    p.createurs[1].prix.trois = 0;
     p.validite = "2026-12-01";
     p.createurs[0].accroche = "Notre commission est comprise.";
     const t = problemes(p, "2026-12-28").join(" | ");
-    expect(t).toContain("Prix manquant pour Nour Valette : Deux vidéos");
+    expect(t).toContain("Prix manquant pour Nour Valette : Trois mois");
     expect(t).toContain("date de fin est passée");
     expect(t).toContain("« commission » est un mot interne");
+  });
+  it("bloque un chiffre sans source, sans date, trop vieux, ou caché dans une phrase", () => {
+    const essai = (f: (p: PageVente) => void) => { const p = page(); f(p); return problemes(p, J0).join(" | "); };
+    expect(essai((p) => { p.createurs[0].chiffres[0].source = ""; })).toContain("il manque sa source");
+    expect(essai((p) => { p.createurs[0].chiffres[0].date = ""; })).toContain("il manque sa date");
+    expect(essai((p) => { p.createurs[0].chiffres[0].date = "2026-12-10"; })).toContain("trop ancien");
+    expect(essai((p) => { p.createurs[0].chiffres[0].date = "2027-03-01"; })).toContain("dans le futur");
+    for (const t of ["Plus de 245 000 abonnés", "1,2 M de vues", "68 % de femmes", "200k followers", "3 millions de vues"]) expect(essai((p) => { p.createurs[0].accroche = t; })).toContain("écrit dans un texte");
+    for (const t of ["Il filme 3 matins par semaine.", "À 21 h, on sonne.", "Une recette en 30 secondes."]) expect(essai((p) => { p.createurs[0].idee.scene = t; })).toBe("");
   });
   it("une page neuve est courte ; un texte trop long est signalé, sans bloquer", () => {
     const p = page(), long = () => avertissements(p, { minimum: 0 }).filter((x) => x.startsWith("Trop long"));
@@ -81,8 +100,8 @@ describe("mise en ligne", () => {
     expect(long()).toEqual([`Trop long pour convaincre : la phrase de « ${p.formules[0].nom} » (81 signes, vise 80)`]);
   });
   it("signale un prix sous le plancher sans bloquer", () => {
-    const a = avertissements(page(), { minimum: 500, planchers: { [ID1]: { un: 1700 } } }).join(" ").replace(/\s/g, " ");
-    expect(a).toContain("Théo Varenne, Une vidéo : 1 650 € est sous le plancher (1 700 €)");
+    const a = avertissements(page(), { minimum: 500, planchers: { [ID1]: { un: 4700 } } }).join(" ").replace(/\s/g, " ");
+    expect(a).toContain("Théo Varenne, Une vidéo : 4 600 € est sous le plancher (4 700 €)");
   });
   it("le lien : brouillon, en ligne jusqu'au dernier jour compris, expiré, coupé", () => {
     const publie = page();
@@ -105,16 +124,30 @@ describe("mise en ligne", () => {
   });
 });
 
-describe("montants", () => {
-  const p = pagePublique(page());
-  it("options en pourcentage de la formule, sauf celles déjà comprises", () => {
-    expect(montant(p, "c1", "un", ["pub"])).toEqual({ base: 1650, options: [{ nom: "Diffusion en publicité", montant: 413 }], total: 2063 });
-    expect(montant(p, "c1", "trois", ["dro"])?.total).toBe(4200);
-    expect(montant(p, "c2", "deux", ["exc", "inconnue"])?.total).toBe(2805);
+describe("prix à plusieurs", () => {
+  it("les montants validés le 1er janvier, pour chaque choix de créateurs", () => {
+    expect(pagePublique(page()).tarifs).toEqual({
+      c1: { trois: { total: 12_150, plein: 16_200, bonus: false }, un: { total: 4600, plein: 5400, bonus: false } },
+      c2: { trois: { total: 2100, plein: 2790, bonus: false }, un: { total: 790, plein: 930, bonus: false } },
+      "c1+c2": { trois: { total: 14_250, plein: 18_990, bonus: true }, un: { total: 5050, plein: 6330, bonus: false } },
+    });
   });
-  it("rien pour un créateur ou une formule qui n'existe pas", () => {
-    expect(montant(p, "c9", "un")).toBeNull();
-    expect(montant(p, "c1", "cinq")).toBeNull();
+  it("un prix changé à la main compte aussi à deux, et ne coûte jamais plus cher ensemble que séparément", () => {
+    const p = page();
+    p.createurs[0].prix.un = 6000;
+    const t = pagePublique(p).tarifs;
+    expect(t.c1.un).toEqual({ total: 6000, plein: 6000, bonus: false }); // plus cher que la grille : aucune fausse économie
+    expect(t["c1+c2"].un.total).toBeGreaterThan(6000);
+    for (let n = 200; n < 9000; n += 137) { p.createurs[0].prix.un = n; const x = pagePublique(p).tarifs["c1+c2"].un; expect(x.total).toBeLessThanOrEqual(n + 790); expect(x.plein).toBeGreaterThanOrEqual(x.total); }
+  });
+  it("une formule ajoutée à la main s'additionne, sans remise inventée ; un prix absent ne donne rien", () => {
+    const p = page();
+    p.formules.push({ ...p.formules[0], id: "f9", nom: "Un an" });
+    p.createurs[0].prix.f9 = 1000;
+    expect(pagePublique(p).tarifs["c1+c2"].f9).toBeUndefined();
+    p.createurs[1].prix.f9 = 500;
+    expect(pagePublique(p).tarifs["c1+c2"].f9).toEqual({ total: 1500, plein: 1500, bonus: false });
+    expect(tarif([], "un")).toBeNull();
   });
 });
 
@@ -124,7 +157,7 @@ describe("modifier champ par champ", () => {
     const r = modifier(page(), [
       { chemin: "createurs.nour.accroche", valeur: "Elle explique ce qu'elle boit." },
       { chemin: "createurs.1.prix.un", valeur: 1800 },
-      { chemin: "formules.deux vid.phrase", valeur: "Deux d'un coup." },
+      { chemin: "formules.trois m.phrase", valeur: "Trois d'un coup." },
       { chemin: "conditions.+", valeur: "Produits offerts." },
       { chemin: "idee.temps.+", valeur: { titre: "La cloche sonne", secondes: 15, image: IMG } },
       { chemin: "options.exc", valeur: null },
@@ -132,7 +165,7 @@ describe("modifier champ par champ", () => {
     if ("erreur" in r) throw new Error(r.erreur);
     expect(r.contenu.createurs[1].accroche).toBe("Elle explique ce qu'elle boit.");
     expect(r.contenu.createurs[0].prix.un).toBe(1800);
-    expect(r.contenu.formules[1].phrase).toBe("Deux d'un coup.");
+    expect(r.contenu.formules[0].phrase).toBe("Trois d'un coup.");
     expect(r.contenu.conditions).toHaveLength(5);
     expect(r.contenu.idee.temps[0].image).toBe(IMG);
     expect(r.contenu.options.map((o) => o.id)).toEqual(["pub", "dro"]);
@@ -150,36 +183,20 @@ describe("modifier champ par champ", () => {
 });
 
 describe("ce que la page envoie", () => {
-  const p = "a".repeat(64), envoi = "11111111-1111-4111-8111-111111111111";
-  it("le piège à robots, un lien illisible, un nom vide", () => {
-    expect(lireEnvoi({ p, type: "ouverture", site: "http://spam" })).toEqual({ robot: true });
-    expect(lireEnvoi({ p: "abc", type: "ouverture" })).toEqual({ erreur: "lien" });
-    expect(lireEnvoi({ p, type: "choix", envoi, nom: "  " })).toEqual({ erreur: "nom" });
-    expect(lireEnvoi(null)).toEqual({ erreur: "lien" });
-    // Lien venu d'un mail : le code du contact suit, jamais autre chose qu'un code.
-    expect(lireEnvoi({ p, type: "ouverture", c: "3fa9c1d27b60" })).toMatchObject({ e: { type: "ouverture", suivi: "3fa9c1d27b60" } });
-    expect(lireEnvoi({ p, type: "retrait", c: "<script>" })).toMatchObject({ e: { type: "retrait" } });
-    expect(lireEnvoi({ p, type: "ouverture", c: "x" })).not.toHaveProperty("e.suivi");
-  });
-  it("un choix et une question", () => {
-    expect(lireEnvoi({ p, type: "choix", envoi, createur: "c1", formule: "un", options: ["pub"], total: 2063, nom: "Camille" })).toMatchObject({ e: { type: "choix", total: 2063, nom: "Camille" } });
-    expect(lireEnvoi({ p, type: "question", envoi, message: "C'est possible\nen mars ?" })).toMatchObject({ e: { message: "C'est possible\nen mars ?" } });
+  const p = "a".repeat(64), c = "3fa9c1d27b60";
+  it("seulement la visite d'un lien venu d'un mail, et son refus", () => {
+    expect(lireEnvoi({ p, type: "ouverture", c })).toEqual({ e: { type: "ouverture", suivi: c }, jeton: p });
+    expect(lireEnvoi({ p, type: "retrait", c })).toMatchObject({ e: { type: "retrait" } });
+    for (const non of [null, { p: "abc", type: "ouverture", c }, { p, type: "ouverture" }, { p, type: "retrait", c: "<script>" }, { p, type: "choix", c }, { p, type: "question", c, message: "x" }]) expect(lireEnvoi(non)).toHaveProperty("erreur");
   });
   it("deux ouvertures dans la même demi-heure ont la même clé", () => {
     const t = Date.UTC(2026, 11, 28, 10, 0);
     expect(cleOuverture(t)).toBe(cleOuverture(t + 29 * 60_000));
     expect(cleOuverture(t)).not.toBe(cleOuverture(t + 30 * 60_000));
-  });
-  it("l'alerte ne répète jamais le texte du visiteur", () => {
-    expect(alerte("choix", "Halto", { createur: "Théo Varenne", formule: "Une vidéo", total: 2063 }).replace(/\s/g, " ")).toBe("Halto a choisi « Une vidéo » avec Théo Varenne : 2 063 € HT. Le devis est à préparer, rien n'est signé.");
-    expect(alerte("ouverture", "Halto", { fois: 3 })).toContain("3 fois en tout");
+    expect(alerteOuverture("Halto", 3)).toContain("3 fois en tout");
   });
 });
 
-it("résumé du suivi : le dernier choix gagne", () => {
-  const r = resumeSuivi([
-    { type: "choix", created_at: "2026-12-28T10:00:00Z", formule: "Une vidéo" }, { type: "ouverture", created_at: "2026-12-28T09:00:00Z" },
-    { type: "choix", created_at: "2026-12-28T11:00:00Z", formule: "Trois mois" }, { type: "ouverture", created_at: "2026-12-29T09:00:00Z" },
-  ]);
-  expect(r).toMatchObject({ ouvertures: 2, derniere: "2026-12-29T09:00:00Z", choix: { formule: "Trois mois" } });
+it("résumé du suivi", () => {
+  expect(resumeSuivi([{ type: "ouverture", created_at: "2026-12-28T09:00:00Z" }, { type: "ouverture", created_at: "2026-12-29T09:00:00Z" }])).toEqual({ ouvertures: 2, derniere: "2026-12-29T09:00:00Z" });
 });

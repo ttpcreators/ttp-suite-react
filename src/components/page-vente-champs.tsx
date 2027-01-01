@@ -135,13 +135,19 @@ export function ChiffresChamps({ v, onChange }: { v: ChiffrePage[]; onChange: (v
     <div className="flex flex-col gap-2">
       <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Ses chiffres</TitreChamp></span>
       {v.map((c, i) => (
-        <div key={i} className="flex items-end gap-2">
-          <TextField label={`Chiffre ${i + 1}`} value={c.nom} onChange={(nom) => onChange(v.map((x, k) => (k === i ? { ...x, nom } : x)))} />
-          <TextField label="Valeur" value={c.valeur} onChange={(valeur) => onChange(v.map((x, k) => (k === i ? { ...x, valeur } : x)))} className="max-w-[130px] sm:min-w-[110px]" />
-          <button type="button" aria-label={`Retirer ${c.nom || `le chiffre ${i + 1}`}`} onClick={() => onChange(v.filter((_, k) => k !== i))} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-rowhover"><Trash2 className="h-4 w-4" /></button>
+        <div key={i} className="flex flex-col gap-2 rounded-[16px] bg-field/50 p-3">
+          <div className="flex items-end gap-2">
+            <TextField label="Le chiffre" value={c.valeur} onChange={(valeur) => onChange(v.map((x, k) => (k === i ? { ...x, valeur } : x)))} />
+            <button type="button" aria-label={`Retirer ${c.valeur || `le chiffre ${i + 1}`}`} onClick={() => onChange(v.filter((_, k) => k !== i))} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-rowhover"><Trash2 className="h-4 w-4" /></button>
+          </div>
+          <TextField label="Ce qu'il mesure" value={c.nom} onChange={(nom) => onChange(v.map((x, k) => (k === i ? { ...x, nom } : x)))} />
+          <Rang>
+            <TextField label="D'où il vient" value={c.source} onChange={(source) => onChange(v.map((x, k) => (k === i ? { ...x, source } : x)))} placeholder="statistiques de son compte" />
+            <TextField label="Relevé le" type="date" value={c.date} onChange={(date) => onChange(v.map((x, k) => (k === i ? { ...x, date } : x)))} />
+          </Rang>
         </div>
       ))}
-      {v.length < 6 && <button type="button" onClick={() => onChange([...v, { nom: "", valeur: "" }])} className={cn(PETIT, "self-start")}><Plus className="h-4 w-4" /> Un chiffre</button>}
+      {v.length < 6 && <button type="button" onClick={() => onChange([...v, { nom: "", valeur: "", source: "", date: "" }])} className={cn(PETIT, "self-start")}><Plus className="h-4 w-4" /> Un chiffre</button>}
     </div>
   );
 }
