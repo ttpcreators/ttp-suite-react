@@ -26,6 +26,7 @@ import { readTarifGrid } from "@/lib/pricingTTP";
 import { putInvoicePrefill } from "@/lib/invoicePrefill";
 import { mergeRates, type RatesMerge } from "@/lib/mediakitRates";
 import { readKit, writeKitRates } from "@/lib/mediakitRatesDb";
+import { JustifPrix } from "@/components/justif-prix";
 import { KitRatesDialog } from "@/components/kit-rates-dialog";
 import { FicheTarifsDialog } from "@/components/fiche-tarifs-dialog";
 import { NewMailDialog, type MailPrefill } from "@/components/mail-tools";
@@ -404,6 +405,8 @@ function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, onFiche, kitB
           </ul>
         </div>
 
+        <JustifPrix g={g} packs={packs} devis={vide ? null : devis} compo={compo} titre={titre} />
+
         <div ref={zoneDevis} role="group" aria-label="Devis sur mesure" className="scroll-mt-16">
           <h3 className={titre}>
             Devis sur mesure
@@ -549,6 +552,8 @@ function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, onFiche, kitB
               ))}
             </ul>
           </div>
+
+          <JustifPrix g={g} packs={packs} devis={vide ? null : devis} compo={compo} titre="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-foreground" />
 
           <div>
             <div className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-foreground">

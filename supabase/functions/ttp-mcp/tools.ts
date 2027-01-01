@@ -16,6 +16,7 @@
 // avant de partir (verrou.ts, appelé par callTool).
 // ============================================================================
 
+import { justifFormat, justifPack, texteJustif } from "../_shared/justifPrix.ts";
 import { ligneConnexionIg, type EssaiIg } from "../_shared/igConnexion.ts";
 import { deepLinkUrl, makePayload, sendTo } from "../_shared/push.ts";
 import { auraUnMail, prochainMail } from "../_shared/mailDuSoirDb.ts";
@@ -2721,6 +2722,7 @@ const grillePrixTool: Tool = {
       exclusivite_mois: { type: "integer", minimum: 0, maximum: 24 },
       urgence: { type: "boolean", description: "Délai brief → publication trop court" },
       lien_code: { type: "boolean", description: "Lien en bio ou code promo" },
+      pourquoi: { type: "boolean", description: "true : pour chaque prix, quoi répondre au créateur s'il le trouve trop bas ou haut. « À ne pas dire » reste pour Marc." },
     },
     additionalProperties: false,
   },
@@ -2775,6 +2777,10 @@ const grillePrixTool: Tool = {
       texteGrille(nom, g, prixPacks(g), euro),
     ];
 
+    if (a.pourquoi === true) {
+      const f = (["reel", "post", "carrousel", "stories", "ugc"] as const).map((x) => texteJustif(x === "stories" ? "3 stories" : x === "ugc" ? "UGC" : x[0].toUpperCase() + x.slice(1), justifFormat(g, x)));
+      l.push("", "## Quoi répondre au créateur", ...f, ...prixPacks(g).map((x) => texteJustif(`Pack ${x.nom}`, justifPack(g, x))));
+    }
     if (kit.length) {
       const k = (label: string) => {
         const r = kit.find((x) => String(x.label ?? "").trim().toLowerCase() === label.toLowerCase());
