@@ -873,6 +873,26 @@ export function discussionsEnAttente({ jours = 7, maintenant = new Date() } = {}
   );
 }
 
+/**
+ * La copie de WhatsApp Desktop se lit-elle encore, et vit-elle ? WhatsApp Desktop délié du téléphone garde
+ * ses vieux messages : la lecture marche, mais plus rien n'arrive (1er janvier 2027, vu deux jours trop
+ * tard). { etat: "ok" | "muette" (depuis) | "refusee" | "absente" | "inconnue" }. Ni nom ni texte.
+ */
+export const MUETTE_H = 24;
+export function etatLecture(dernier, maintenant = new Date()) {
+  if (!(dernier instanceof Date) || Number.isNaN(dernier.getTime())) return { etat: "inconnue" };
+  return maintenant - dernier > MUETTE_H * 3_600_000 ? { etat: "muette", depuis: dernier.toISOString() } : { etat: "ok" };
+}
+export function lectureWhatsApp({ maintenant = new Date(), base = BASE } = {}) {
+  if (!listeAutorisee().length || !existsSync(base)) return { etat: "absente" };
+  try {
+    const [r] = avecBase((q) => q("select max(ZMESSAGEDATE) as d from ZWAMESSAGE"), base);
+    return etatLecture(r?.d == null ? null : appleVersDate(r.d), maintenant);
+  } catch (e) {
+    return { etat: /Accès complet au disque/.test(e.message) ? "refusee" : "inconnue" };
+  }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [mode, ...args] = process.argv.slice(2);
   try {

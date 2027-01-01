@@ -54,6 +54,8 @@
 //       résultat n'est pas noté, à redemander à Marc (27 décembre 2026, _shared/apresVisio.ts)
 //       En journée, en plus : aCaler, les dates proposées par mail ou repérées par Alfred
 //       ({ reperees: [lignes de etat/dates-a-caler.txt] }) absentes de l'agenda (_shared/dateProposee.ts)
+//   { action: "pannes" }                  → les outils du connecteur d'Alfred tombés en panne et pas revenus
+//       ({ pannes: [{ cle, nom, depuis, fois }] }, _shared/pannesOutils.ts), rappelés chaque jour à Marc
 //   { action: "noter_envoi", canal, … }   → un envoi fait hors du connecteur (WhatsApp parti par le
 //       pont de l'iMac, brouillon fait par spark.mjs dans une boîte) noté dans mcp_log au nom de la
 //       connexion d'Alfred, même format que le connecteur : l'anti-doublon d'équipe le voit
@@ -70,6 +72,7 @@ import { capturesDuKit, createurNomme, nouvellesCaptures, CLE_WHATSAPP_ATTENTE, 
 import { ACTION_VISIO, aRedemander, visiosSansSuite } from "../_shared/apresVisio.ts";
 import { ACTION_DATE, datesACaler, datesDuJournal, datesReperees } from "../_shared/dateProposee.ts";
 import { capturable } from "../_shared/capturesStats.ts";
+import { PANNES_JOURS, TECHNIQUE_OR, pannesOutils, type AppelJournal } from "../_shared/pannesOutils.ts";
 import { DriveFail } from "../_shared/drive.ts";
 import { fichierAgence } from "./fichier.ts";
 import { creerLien } from "../_shared/lienCourtDb.ts";
@@ -366,6 +369,23 @@ Deno.serve(async (req: Request) => {
       else aCaler = datesACaler([...datesDuJournal((proposees.data as Record<string, unknown>[] | null) ?? []), ...datesReperees(body.reperees)], (agenda.data as Record<string, unknown>[] | null) ?? [], { jour, heure });
     }
     return json({ ok: true, jour, rdv, ...(aDebriefer?.length ? { aDebriefer } : {}), ...(aCaler.length ? { aCaler } : {}) });
+  }
+
+  // Les outils en panne (1er janvier 2027) : lus une fois par heure. D'abord les échecs de la base, presque
+  // toujours aucun ; puis tous les appels de ces outils là, pour savoir s'ils sont revenus.
+  if (body.action === "pannes") {
+    const sb = getServiceClient();
+    const { data: gr } = await sb.from("mcp_grants").select("id").eq("agent", true).is("revoked_at", null).or(SANS_CLE).limit(20);
+    const ids = ((gr as { id: string }[] | null) ?? []).map((g) => g.id);
+    if (!ids.length) return json({ error: "connexion d'Alfred introuvable" }, 500);
+    const depuis = new Date(Date.now() - PANNES_JOURS * 86_400_000).toISOString();
+    const { data: rates, error } = await sb.from("mcp_log").select("tool").in("grant_id", ids).eq("ok", false).gte("at", depuis).or(TECHNIQUE_OR).limit(200);
+    if (error) return json({ error: error.message }, 500);
+    const outils = [...new Set(((rates as { tool: string }[] | null) ?? []).map((r) => r.tool))];
+    if (!outils.length) return json({ pannes: [] });
+    const { data: appels, error: eAppels } = await sb.from("mcp_log").select("tool, summary, ok, error, at").in("grant_id", ids).in("tool", outils).gte("at", depuis).order("at", { ascending: false }).limit(1000);
+    if (eAppels) return json({ error: eAppels.message }, 500);
+    return json({ pannes: pannesOutils((appels as AppelJournal[] | null) ?? []) });
   }
 
   // Un envoi hors connecteur, noté dans mcp_log comme une ligne du connecteur d'Alfred (lot 4).
