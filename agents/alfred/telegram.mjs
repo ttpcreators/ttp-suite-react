@@ -46,7 +46,8 @@ import { appelEnCours, boutonAppel, demandeAppel, demandeFiche, demandeRanger, f
 import { boutonAlarme, boutonDate, boutonVisio, creerAlarmes, demandeRetard, lireFaits, lireReperees, noterFait } from "./alarmes.mjs";
 import { pieceAutorisee } from "./spark.mjs";
 import { noterEnvoi, noterGeste } from "./tri.mjs";
-import { discussionsEnAttente, lirePontLog } from "./whatsapp.mjs";
+import { discussionsEnAttente, lectureWhatsApp, lirePontLog } from "./whatsapp.mjs";
+import { ecrirePannes, lirePannes, tourDesPannes } from "./pannes.mjs";
 import { claudeEnPause, oublierRepriseSi, repriseDue } from "./passage.mjs";
 import { avisPhoto, ciblePhoto, lireCoupe, preparerPhoto, rangerCaptures, RESEAUX_CAPTURE, reseauDe } from "./photo.mjs";
 import { sansCuisine, sansRemplissage, separerNotes, tonAReprendre } from "./texte.mjs";
@@ -1438,6 +1439,20 @@ export function alertePont(etat, avant) {
   return null;
 }
 
+/**
+ * WhatsApp, côté pannes : l'envoi (le pont, délié par WhatsApp) et la lecture (la copie de WhatsApp
+ * Desktop) sont deux branchements à part, et chacun peut tomber seul. Un état pas clair ne dit rien.
+ */
+export function etatsWhatsApp({ pont: etat, lecture } = {}) {
+  const out = {};
+  if (etat === "deconnecte") out["whatsapp-envoi"] = { nom: "L'envoi WhatsApp", geste: "Devant l'iMac, refais le QR code : zsh installer-whatsapp.sh --qr" };
+  else if (etat === "connecte") out["whatsapp-envoi"] = null;
+  if (lecture?.etat === "muette") out["whatsapp-lecture"] = { nom: "La lecture de WhatsApp", depuis: lecture.depuis, geste: "Sur l'iMac, ouvre l'application WhatsApp : si elle demande un QR code, scanne-le avec ton téléphone." };
+  else if (lecture?.etat === "refusee") out["whatsapp-lecture"] = { nom: "La lecture de WhatsApp", geste: "Sur l'iMac : Réglages Système, Confidentialité et sécurité, Accès complet au disque, coche node." };
+  else if (lecture?.etat === "ok") out["whatsapp-lecture"] = null;
+  return out;
+}
+
 export function dueReminders(text, now = new Date()) {
   const paris = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
     .format(now).replace(" ", "T");
@@ -2536,22 +2551,38 @@ export function trierEvenements(evenements) {
 }
 
 /**
+ * Les nouvelles lues ensemble (1er janvier 2027 : une centaine de passages par jour, un par mail reçu ou
+ * par fiche ajoutée par Gianni). Celles là attendent 20 minutes au plus ; tout le reste (une validation à
+ * envoyer, un paiement, un DM, une demande du site, une pièce déposée…) part tout de suite et emmène ce qui attend.
+ */
+export const GROUPER_MS = 20 * 60_000;
+const PATIENTES = /^\[[^\]]*\] (?:nouveau mail|action dans l'app|proposition écartée|texte modifié avant validation)(?= par | · |$)/;
+export const presse = (texte) => String(texte ?? "").split("\n").some((l) => l.trim() && !PATIENTES.test(l));
+
+/**
  * Le passage des nouvelles de l'app, SANS bloquer l'écoute (30 décembre 2026). Avant, l'écoute attendait
  * sa fin : un message de Marc arrivé pendant ce temps restait sans 👀, jusqu'à plusieurs minutes (46 s
  * d'attente en moyenne avant qu'Alfred commence). Il a déjà son verrou et ses dossiers (alfred.sh). Un
  * seul à la fois ; raté, les nouvelles reviennent dans la file. Renvoie la promesse du passage, ou null.
  */
-export function passageDesNouvelles({ fichierEv, lu, lancer, enPause = () => false, maintenant = Date.now }) {
+export function passageDesNouvelles({ fichierEv, lu, lancer, enPause = () => false, maintenant = Date.now, grouper = 0 }) {
   let enCours = null;
   let pasAvant = 0;
+  let premiere = 0;
   return () => {
     // Un raté : 5 minutes avant de réessayer. Claude déconnecté ou à sa limite : à l'heure prévue.
     if (enCours || maintenant() < pasAvant || enPause() || !existsSync(fichierEv) || !readFileSync(fichierEv, "utf8").trim()) return null;
+    // L'âge de la plus vieille nouvelle : celui du fichier, pour qu'une écoute relancée ne reparte pas de zéro.
+    premiere ||= Math.min(maintenant(), statSync(fichierEv).birthtimeMs || Infinity);
+    // Après un raté, elles ont déjà assez attendu.
+    if (!pasAvant && maintenant() - premiere < grouper && !presse(readFileSync(fichierEv, "utf8"))) return null;
+    premiere = 0;
     writeFileSync(lu, readFileSync(fichierEv, "utf8"));
     rmSync(fichierEv, { force: true });
     enCours = Promise.resolve(lancer())
       .catch(() => 1)
       .then((c) => {
+        pasAvant = 0;
         if (c === 0) return;
         appendFileSync(fichierEv, readFileSync(lu, "utf8"));
         pasAvant = maintenant() + 5 * 60_000;
@@ -3209,19 +3240,42 @@ async function main() {
     return console.log("Clavier envoyé.");
   }
 
+  // Le tour de chaque heure (1er janvier 2027) : ce qui est en panne, redit chaque jour tant que ça dure.
   if (mode === "pont-veille") {
+    const etats = etatsWhatsApp({ lecture: lectureWhatsApp() });
+    const dejaDites = [];
+    const outils = await pont(env, { action: "pannes" });
+    const avantPannes = lirePannes(here);
+    if (Array.isArray(outils?.pannes)) {
+      for (const cle of Object.keys(avantPannes)) if (cle.startsWith("outil:")) etats[cle] = null;
+      for (const p of outils.pannes) etats[`outil:${p.cle}`] = { nom: p.nom, depuis: p.depuis, geste: "Dis-le à Claude, dans la session Alfred." };
+    }
+    const finir = async () => {
+      const { pannes, message } = tourDesPannes(avantPannes, etats, { dejaDites });
+      if (message) {
+        for (const m of messagesFor("technique.txt", message)) await send(token, chatId, m, null, { silence: true });
+        appendFileSync(fil, `\n### ${stamp()} · Alfred\n${message}\n`);
+      }
+      if (message || JSON.stringify(pannes) !== JSON.stringify(avantPannes)) ecrirePannes(here, pannes);
+    };
     const log = join(homedir(), "Code/TTPAlfred-whatsapp/pont.log");
-    if (!existsSync(log)) return console.log("pas de pont");
+    if (!existsSync(log)) {
+      await finir();
+      return console.log("pas de pont");
+    }
     const fin = readFileSync(log, "utf8").split("\n").slice(-300).join("\n");
     const etat = lirePontLog(fin);
+    Object.assign(etats, etatsWhatsApp({ pont: etat }));
     const fichier = join(here, "etat/pont-etat");
     const avant = existsSync(fichier) ? readFileSync(fichier, "utf8").trim() : "inconnu";
     const a = alertePont(etat, avant);
     if (a) {
       await send(token, chatId, { text: a.texte, md: false }, null, { silence: !a.sonner });
       appendFileSync(fil, `\n### ${stamp()} · Alfred\n${a.texte}\n`);
+      dejaDites.push("whatsapp-envoi");
     }
     if (etat !== "inconnu") writeFileSync(fichier, etat);
+    await finir();
     return console.log(etat);
   }
 
@@ -3591,7 +3645,7 @@ async function main() {
     // Pendant un passage, l'écoute attend : un signe de vie par minute, pour que l'app ne le croie pas tombé.
     const vivant = () => pont(env, { action: "vivant" });
     const fichierEv = join(here, "etat/evenements.txt");
-    const nouvelles = passageDesNouvelles({ fichierEv, lu: join(here, "etat/evenements-lus.txt"), lancer: () => lancer(["--evenements"]), enPause: () => claudeEnPause(here) });
+    const nouvelles = passageDesNouvelles({ fichierEv, lu: join(here, "etat/evenements-lus.txt"), lancer: () => lancer(["--evenements"]), enPause: () => claudeEnPause(here), grouper: GROUPER_MS });
     // Stabilité (coupure du 20 novembre 2026, 4 h à 10 h, après la mise à jour de nuit) :
     // 1. une seule écoute à la fois : deux écoutes qui lisent Telegram en même temps se font
     //    refuser toutes les deux (erreur 409), et plus rien ne passe ;

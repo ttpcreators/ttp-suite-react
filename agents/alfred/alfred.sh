@@ -146,8 +146,9 @@ fi
 
 # Rappels arrivés à l'heure : envoyés tels quels, sans réveiller Claude.
 [[ "$1" != "--reponse" ]] && node telegram.mjs rappels >> "$LOG" 2>&1
-# Le pont WhatsApp : une alerte dès qu'il se délie, une seule fois (telegram.mjs pont-veille).
-[[ "$1" != "--reponse" ]] && node telegram.mjs pont-veille >> "$LOG" 2>&1
+# Les pannes (WhatsApp, un outil de l'app) : dites quand elles arrivent, puis chaque jour à partir de 9 h
+# tant qu'elles durent (telegram.mjs pont-veille, pannes.mjs).
+[[ "$1" != "--reponse" && "$1" != "--evenements" ]] && node telegram.mjs pont-veille >> "$LOG" 2>&1
 
 # Messages de Marc en attente : la file passe dans $RECU pour ce passage (et leurs numéros dans
 # $RECU_IDS, pour que la réponse cite son dernier message). Une réponse rapide et un point ont
@@ -613,7 +614,9 @@ fi
 if [[ "$mode" == "le point du matin" && -f "$HOME/Library/LaunchAgents/com.ttp.alfred.whatsapp.plist" ]]; then
   sante=$(node whatsapp.mjs pont 2>&1 | tail -n 8 | tr '\n' ' ')
   code=${pipestatus[1]}
-  if (( code != 0 )); then
+  if (( code != 0 )) && [[ "$sante" == *"a délié l'iMac"* ]]; then
+    messages="$messages WhatsApp est délié de l'iMac : le programme le dit déjà à Marc chaque jour tant que ça dure (message TECHNIQUE), ne le répète pas. Seule exception : ça bloque un envoi attendu aujourd'hui, et tu le dis en VIGILANCE, avec ce qui attend."
+  elif (( code != 0 )); then
     messages="$messages Santé de tes outils ce matin (node whatsapp.mjs pont) : $sante Dis-le dans un message à part, un fichier NN-technique.txt numéroté après ton point, qui commence par TECHNIQUE, ou par VIGILANCE si ça bloque un envoi attendu aujourd'hui, avec le geste que Marc doit faire (fiches/telegram.md, « Le téléphone de Marc ne sonne que pour l'urgent »)."
   else
     messages="$messages Santé de tes outils ce matin : $sante Tout va bien : une ligne courte en fin de point suffit."

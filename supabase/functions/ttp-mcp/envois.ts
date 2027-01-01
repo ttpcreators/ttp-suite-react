@@ -423,7 +423,8 @@ const fileEnvoi: AdminTool = {
       `Coupe-circuit : ${palier.envoyes} mail(s) parti(s) aujourd'hui, ${palier.rebonds} rebond(s). Contrôle au ${palier.prochain}e mail du jour (pause au-delà de 5 % de rebonds).`,
       [...partisAuj].length ? `Partis aujourd'hui : ${[...partisAuj].map(([b, n]) => `${b.includes("@") ? b : `${b}@`} ${n}/${parJourLe(jourParis(new Date()))}`).join(" · ")}.` : "Aucun mail parti aujourd'hui.",
       dansLaFenetre(new Date()) ? "" : "Hors des heures d'envoi (semaine, 8 h 30 à 20 h 30, jamais un jour férié) : la file reprendra au prochain créneau.",
-      ...lignesCoupees(prevus, nPrevus),
+      // Tout ce qui est prévu (1er janvier 2027 : 60 mails montrés sur 158, Alfred n'en voyait pas la suite).
+      ...lignesCoupees(prevus, nPrevus, 300),
       autres.length ? `\nDerniers jours (${nAutres}), le plus récent d'abord :` : "",
       ...lignesCoupees(autres, nAutres),
     ].filter(Boolean).join("\n"));

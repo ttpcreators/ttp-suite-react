@@ -582,12 +582,16 @@ drop policy if exists ig_radar_agency_update on public.ig_radar;
 create policy ig_radar_agency_update on public.ig_radar for update to authenticated
   using ((select public.is_agency())) with check ((select public.is_agency()));
 -- Marques chaudes du radar (sql/2026-11-25-radar-marques-chaudes.sql, rendue rapide par sql/2026-11-27-marques-chaudes-rapide.sql puis sql/2026-12-25-radar-rapide.sql) : lues par le connecteur.
+-- 30 s au lieu des 8 s de l'API, et un ménage plus fréquent (sql/2027-01-01-marques-chaudes-delai.sql).
+alter table public.ig_profiles set (autovacuum_vacuum_scale_factor = 0.02);
+alter table public.ig_radar set (autovacuum_vacuum_scale_factor = 0.02);
 create or replace function public.radar_marques_chaudes(p_jours int default 30, p_limite int default 50)
 returns table (marque text, payes int, createurs text[], roster text[], dernier timestamptz)
 language sql
 stable
 security invoker
 set search_path = public
+set statement_timeout = '30s'
 as $$
   -- Rapide (2026-11-27, 2026-12-25, 2026-12-30) : chaque liste de noms est lue une seule fois
   -- (materialized), croisée en mémoire, et les posts ne sont ouverts que pour les marques gardées.
