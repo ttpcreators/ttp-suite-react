@@ -1,7 +1,6 @@
 import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2, Copy, Users, SlidersHorizontal, RotateCcw, Minus, Search, Check, FileText, Handshake, ChevronDown, PenLine, Send, X, Image as ImageIcon, LayoutGrid } from "@/components/icons";
-import { Clapperboard } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { useCreators, type CreatorLite } from "@/lib/useCreators";
 import { formatEuro, getAppState, invalidateAppState, mergeAppStateDiff, parseAmount, useAppState } from "@/lib/appState";
