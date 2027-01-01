@@ -41,12 +41,12 @@ function Pages({ lignes, noms }: { lignes: LigneSuivi[]; noms?: Record<string, s
 
 /** Sur la fiche d'un contact. Rien ne s'affiche tant qu'aucun lien suivi ne lui a été envoyé. */
 export function LiensDuContact({ email }: { email: string | null | undefined }) {
-  const lignes = useSuiviContact(email);
-  if (!lignes?.length) return null;
+  const lu = useSuiviContact(email);
+  if (!lu?.lignes.length) return null;
   return (
     <section>
       <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-foreground">Liens envoyés <HelpTip title="Ouvert ou pas">{AIDE}</HelpTip></h3>
-      <Pages lignes={trierPages(lignes)} />
+      <Pages lignes={trierPages(lu.lignes)} noms={lu.noms} />
     </section>
   );
 }
