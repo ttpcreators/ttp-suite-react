@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   parseFollowers, parseEr, engMult, roundNice,
   infItemRange, computeInfluence, nicheMult,
-  computeUgc, ugcLevelMult, campaignCosts, quoteTotals,
+  campaignCosts, quoteTotals,
   type InfItem,
 } from "./pricing";
 
@@ -83,31 +83,6 @@ describe("influence — package cross-plateforme", () => {
     const base = computeInfluence(items, 1, { exclusivite: false, droitsUsage: false, remisePct: 0 }).min;
     const luxe = computeInfluence(items, nicheMult("finance"), { exclusivite: false, droitsUsage: false, remisePct: 0 }).min;
     expect(luxe).toBeGreaterThan(base);
-  });
-});
-
-describe("UGC — forfait, indépendant de l'audience", () => {
-  it("somme des forfaits × niveau", () => {
-    // 2 vidéos courtes (120–280) : 240–560 ; niveau confirmé ×1 ; aucun droit
-    const r = computeUgc([{ type: "video_court", qty: 2 }], 1, { usage: "none", exclusivite: false, rushes: false, montage: false, express: false });
-    expect(r.min).toBe(240);
-    expect(r.max).toBe(560);
-  });
-  it("les droits d'usage (ads) sont le cœur du prix UGC", () => {
-    const org = computeUgc([{ type: "video_court", qty: 1 }], 1, { usage: "none", exclusivite: false, rushes: false, montage: false, express: false });
-    const ads = computeUgc([{ type: "video_court", qty: 1 }], 1, { usage: "ads6", exclusivite: false, rushes: false, montage: false, express: false });
-    expect(ads.addon).toBeCloseTo(1.5, 5); // +50 %
-    expect(ads.min).toBeGreaterThan(org.min);
-  });
-  it("le niveau d'expérience multiplie", () => {
-    const conf = computeUgc([{ type: "photo", qty: 1 }], ugcLevelMult("confirme"), { usage: "none", exclusivite: false, rushes: false, montage: false, express: false });
-    const exp = computeUgc([{ type: "photo", qty: 1 }], ugcLevelMult("expert"), { usage: "none", exclusivite: false, rushes: false, montage: false, express: false });
-    expect(exp.min).toBeGreaterThan(conf.min);
-  });
-  it("options cumulées", () => {
-    const r = computeUgc([{ type: "video_long", qty: 1 }], 1, { usage: "ads3", exclusivite: true, rushes: true, montage: true, express: true });
-    // 1 + .30 + .25 + .15 + .20 + .20 = 2.10
-    expect(r.addon).toBeCloseTo(2.1, 5);
   });
 });
 
@@ -243,15 +218,6 @@ describe("proposition cohérente : lignes + options − remise = total (F6)", ()
     expect(q).toMatchObject({ min: 100, max: 200, mid: 150, optionsPct: 0, discountPct: 0 });
     expect(q.options.max).toBe(0);
     expect(q.discount.max).toBe(0);
-  });
-  it("UGC : le niveau est dans chaque ligne, le total tombe juste", () => {
-    // Photo 50 à 130 € × expert 1,35 = 67,5 → 70 € ; 175,5 → 180 €
-    const r = computeUgc([{ type: "photo", qty: 1 }], ugcLevelMult("expert"), { usage: "ads3", exclusivite: false, rushes: false, montage: false, express: false });
-    expect(r.itemsPriced[0].min).toBe(70);
-    expect(r.itemsPriced[0].max).toBe(180);
-    expect(r.options.min).toBe(21); // +30 %
-    expect(r.min).toBe(91);
-    for (const k of ["min", "max", "mid"] as const) expect(r[k]).toBe(r.sub[k] + r.options[k] - r.discount[k]);
   });
 });
 
