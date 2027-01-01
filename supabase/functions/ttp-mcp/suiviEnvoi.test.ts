@@ -122,7 +122,7 @@ describe("outil ouvertures_liens", () => {
   let demandes: Record<string, unknown>[] = [];
   const base = (data: unknown = bilan, error: unknown = null) => ({
     rpc: async (_n: string, a: Record<string, unknown>) => { demandes.push(a); return { data: error ? null : data, error }; },
-    from: () => ({ select: () => ({ or: () => ({ limit: async () => ({ data: [{ id: "1", email: "A@Halto.example", brand: "Halto", person: "Léa", tag: "Marque" }] }) }) }) }),
+    from: (t: string) => t === "public_mediakit" ? { select: () => ({ order: () => ({ limit: async () => ({ data: [{ name: "LINA TEST", mediakit: { slug: "linatest" } }, { name: "Léna Essai", mediakit: {} }, { name: "Zoé Un", mediakit: { slug: "zoe1" } }, { name: "Zoé Deux", mediakit: { slug: "zoe2" } }] }) }) }) } : ({ select: () => ({ or: () => ({ limit: async () => ({ data: [{ id: "1", email: "A@Halto.example", brand: "Halto", person: "Léa", tag: "Marque" }] }) }) }) }),
   }) as never;
   const lance = async (a: Record<string, unknown>, sb = base()) => { demandes = []; return (await SUIVI_TOOLS[0].run(sb, {} as never, a)).text; };
   it("rend les chiffres de la base tels quels, par semaine, par page et par personne", async () => {
@@ -137,6 +137,9 @@ describe("outil ouvertures_liens", () => {
   it("filtres : page, personne (tout l'historique), ouvert ; rien d'étrange ne passe", async () => {
     await lance({ page: "Léna", ouvert: false });
     expect(demandes[0]).toMatchObject({ p_page: "mediakit/lena", p_ouvert: false });
+    await lance({ page: "Lina" });
+    expect(demandes[0].p_page).toBe("mediakit/linatest");
+    expect(await lance({ page: "zoé" })).toContain("zoe1, zoe2");
     await lance({ page: "page de vente" });
     expect(demandes[0].p_page).toBe("proposition");
     await lance({ page: "a%_' or 1=1" });

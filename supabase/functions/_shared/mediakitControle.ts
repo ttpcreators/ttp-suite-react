@@ -322,6 +322,38 @@ export function slugsCites(texte: string): string[] {
   return [...out];
 }
 
+/** Les media kits en ligne : adresse → créateur, comptés comme le site (src/lib/mediakitSlug.ts). `rows` : public_mediakit, par sort_order. */
+export function kitsEnLigne(rows: readonly { name: string | null; mediakit?: unknown }[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const c of rows) {
+    const nom = (c.name ?? "").trim();
+    const base = slugSite(String(obj(c.mediakit)?.slug ?? "")) || slugSite(nom.split(/\s+/)[0]) || "createur";
+    let s = base;
+    for (let i = 2; out.has(s); i++) s = `${base}-${i}`;
+    out.set(s, nom);
+  }
+  return out;
+}
+
+/** Les adresses de media kit dont le nom ou le prénom du créateur est donné (« ana », « Léna Test »), ou l'adresse elle-même. */
+export function adressesDuKit(mot: string, kits: ReadonlyMap<string, string>): string[] {
+  const m = slugSite(mot);
+  if (!m) return [];
+  if (kits.has(m)) return [m];
+  return [...kits].filter(([, nom]) => slugSite(nom) === m || slugSite(nom).startsWith(`${m}-`)).map(([s]) => s);
+}
+
+/** Un lien de media kit qui n'existe pas (404 chez la marque) : quoi corriger, sinon null. */
+export function lienKitMort(texte: string, kits: ReadonlyMap<string, string>): string | null {
+  if (!kits.size) return null;
+  const morts = slugsCites(texte).filter((s) => s !== "agence" && !kits.has(s));
+  if (!morts.length) return null;
+  return morts.map((s) => {
+    const bons = adressesDuKit(s, kits);
+    return `le lien ttpcreators.pro/mediakit/${s}/ n'existe pas${bons.length ? `, le bon est ${bons.map((b) => `https://ttpcreators.pro/mediakit/${b}/`).join(" ou ")}` : ""}`;
+  }).join(" ; ");
+}
+
 export type PieceKit = { nom: string; site: boolean; slug: string | null };
 /**
  * Les pièces jointes qui sont des media kits. `site` : le PDF en ligne du site
