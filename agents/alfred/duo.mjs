@@ -43,7 +43,7 @@ const APRES_ENVOI_RATE = 10 * MINUTE;
 const ATTENTE_NOM = 20 * MINUTE;
 /** Sans réponse au rappel du soir : le compte rendu se fait avec ce qu'il y a. */
 const APRES_RAPPEL = 2 * HEURE;
-/** Le texte d'un appel fini depuis ce temps n'est toujours pas là : Marc le sait. */
+/** Un texte écrit depuis ce temps n'est toujours pas arrivé par iCloud : Marc le sait. Pas encore écrit : l'app réessaie seule. */
 const TEXTE_EN_RETARD = 3 * HEURE;
 /** L'attente avant de relancer un passage raté (le premier part tout de suite). */
 const ESSAIS = [0, 10 * MINUTE, HEURE, 3 * HEURE, 24 * HEURE, 24 * HEURE];
@@ -156,7 +156,8 @@ const peutSonner = (fiche, now) => {
  * qu'Alfred en a déjà fait. null : rien.
  *   alerte (genre)   Marc : ce qui manque, et un vocal de 30 secondes
  *   rappel           une seule fois, au point du soir
- *   traiter          (partiel, complement) le compte rendu et la suite
+ *   ecrit            le texte est écrit, mais pas encore arrivé ici : l'heure est notée
+ *   traiter          (partiel, complement, texte arrivé après) le compte rendu et la suite
  *   corriger         traité, puis nommé ou renommé par Marc
  *   retirer          supprimé par Marc après avoir été traité
  *   oublier          supprimé sans avoir été traité : rien à retirer ailleurs
@@ -167,6 +168,8 @@ export function decider(fiche, e = {}, { texte = null, now = Date.now(), hSoir =
   if (fiche.ancien) return null;
   if (e.traite) {
     if (e.debrief && e.debrief.le > e.traite.le) return { quoi: "traiter", complement: true };
+    // Fait sans le texte, que l'app a fini par écrire : il complète le compte rendu.
+    if (e.traite.sansTexte && texte !== null && !presqueVide(texte, fiche.duree)) return { quoi: "traiter", complement: true, texte: true };
     return (fiche.contact ?? null) !== (e.traite.contact ?? null) || (fiche.type ?? null) !== (e.traite.type ?? null) ? { quoi: "corriger" } : null;
   }
   const genre = genreManque(fiche, texte);
@@ -182,7 +185,12 @@ export function decider(fiche, e = {}, { texte = null, now = Date.now(), hSoir =
     if (!e.rappelLe) return rappelDu(e.alerte.le, now, hSoir) ? { quoi: "rappel" } : null;
     return genre === "voix" && texte !== null && !presqueVide(texte, fiche.duree) && now - e.rappelLe >= APRES_RAPPEL ? { quoi: "traiter", partiel: true } : null;
   }
-  if (texte === null) return enRetard && !e.alerte ? alerter("retard") : null;
+  if (texte === null) {
+    // « texteEnAttente » : l'app réessaie toute seule, puis dit « texteRate ». Rien à demander à Marc d'ici là.
+    if (fiche.etat !== "pret" || e.alerte) return null;
+    if (!e.ecritLe) return { quoi: "ecrit" };
+    return now - e.ecritLe >= TEXTE_EN_RETARD ? alerter("retard") : null;
+  }
   return fiche.contact && fiche.type ? { quoi: "traiter" } : now - finDe(fiche) >= ATTENTE_NOM ? { quoi: "traiter" } : null;
 }
 
@@ -310,8 +318,9 @@ export function rendreAppel(f, e, texte) {
     f.ancien ? "Ancien appel : du contexte seulement. Ni message, ni tâche, ni résumé." : null,
     f.type === "Interne" ? "Appel interne : le compte rendu à Marc seulement, rien dans TTP Suite." : null,
     !f.type && !f.ancien ? "Pas encore nommé : le compte rendu à Marc seulement, en lui demandant avec qui c'était. Rien dans TTP Suite avant." : null,
-    f.qualite === "aVerifier" ? "Qualité à vérifier : un nom, un chiffre ou une date peut être faux." : null,
+    f.qualite === "aVerifier" ? "Qualité à vérifier : l'enregistrement a pu s'arrêter puis reprendre. Il peut manquer quelques secondes, le reste est bon. Pas de débrief à demander pour ça." : null,
     autreMuet(f) ? `LA VOIX DE ${(f.contact ?? "L'AUTRE PERSONNE").toUpperCase()} MANQUE : ce que Marc dit, propose ou suppose n'est jamais son avis. N'écris jamais « ${f.contact ?? "l'autre"} veut, accepte ou refuse » sur la seule parole de Marc : son débrief le dit, ou c'est « À vérifier ».` : null,
+    f.manque?.voix === "autre" || f.qualite === "voixAutreManquante" ? "En haut-parleur, ses paroles ont pu être écrites sous le nom de Marc à ce moment-là : une phrase qui ressemble à une réponse n'est à personne, c'est « À vérifier »." : null,
     "Pour Marc et Gianni seulement : rien au journal ni dans etat/memoire.md. Ce qui servira va à sa place dans l'app, en une phrase neutre (« Les appels de Marc », étape 5).",
     genre ? `INCOMPLET : ${ceQuiManque(f, genre)}.` : null,
     e.debrief ? `\n=== Le débrief de Marc (ses mots) : à fondre avec le texte en UN SEUL compte rendu ===\n${e.debrief.texte}` : null,
@@ -323,7 +332,7 @@ export function rendreAppel(f, e, texte) {
 /** Une ligne par travail, pour le message de lancement du passage (alfred.sh). */
 export function ligneTravail(f, d) {
   if (d.quoi === "retirer") return `RETIRER ${f.id} : Marc a supprimé cet appel. retirer_appel, puis node duo.mjs fait ${f.id}. Aucun message à Marc.`;
-  const quoi = d.quoi === "corriger" ? "NOM CORRIGÉ" : d.complement ? "COMPLÉTER (débrief reçu après le compte rendu)" : d.partiel ? "TRAITER, PARTIEL (Marc n'a pas répondu)" : "TRAITER";
+  const quoi = d.quoi === "corriger" ? "NOM CORRIGÉ" : d.complement ? `COMPLÉTER (${d.texte ? "texte arrivé" : "débrief reçu"} après le compte rendu)` : d.partiel ? "TRAITER, PARTIEL (Marc n'a pas répondu)" : "TRAITER";
   return `${quoi} ${f.id} : ${titreAppel(f)}`;
 }
 
@@ -472,7 +481,7 @@ export function tour({ here, racine = dossierDuo(), now = Date.now(), options = 
   for (const fiche of fiches) {
     if (fiche.ancien) continue;
     const e = lireEtat(here, fiche.id);
-    const d = decider(fiche, e, { texte: e.traite || e.retireLe ? null : lireTexte(fiche, racine, options), now, hSoir });
+    const d = decider(fiche, e, { texte: e.retireLe || (e.traite && !e.traite.sansTexte) ? null : lireTexte(fiche, racine, options), now, hSoir });
     if (d) aFaire.push({ fiche, e, d });
   }
   return { aFaire, erreur, illisibles, fiches };
@@ -594,7 +603,8 @@ export function creerDuo({ here, envoyer, lancer, app = async () => null, enPaus
         if (d.quoi === "alerte") {
           const msg = messageAlerte(fiche, d.genre, now, { dejaDemande: debriefDejaDemande(here, fiche, now) });
           if (await partir(fiche.id, { alerte: { le: now, genre: d.genre } }, msg)) partis.push({ id: fiche.id, quoi: "alerte" });
-        } else if (d.quoi === "oublier") oublierIci(here, fiche.id, { retirer: false });
+        } else if (d.quoi === "ecrit") noter(here, fiche.id, { ecritLe: now });
+        else if (d.quoi === "oublier") oublierIci(here, fiche.id, { retirer: false });
         else if (d.quoi === "retirer") {
           oublierIci(here, fiche.id, { retirer: true });
           // L'app l'efface tout de suite ; si elle ne répond pas, un passage s'en charge (retirer_appel).
@@ -695,7 +705,7 @@ async function main(args) {
     }
     case "prendre": {
       const l = pourUnPassage(tour({ here: ici, racine, now }).aFaire, now);
-      for (const t of l) noter(ici, t.fiche.id, { lances: { cle: cleTravail(t.d, t.fiche, t.e), liste: [...essaisDe(t.d, t.fiche, t.e), now], partiel: !!t.d.partiel } });
+      for (const t of l) noter(ici, t.fiche.id, { lances: { cle: cleTravail(t.d, t.fiche, t.e), liste: [...essaisDe(t.d, t.fiche, t.e), now], partiel: !!t.d.partiel, sansTexte: lireTexte(t.fiche, racine) === null } });
       if (!l.length) process.exitCode = 3;
       return l.length ? console.log(l.map((t) => ligneTravail(t.fiche, t.d)).join("\n")) : undefined;
     }
@@ -732,7 +742,7 @@ async function main(args) {
       }
       else {
         // L'heure du lancement, pas celle de la fin : un débrief arrivé pendant le passage sera repris.
-        const traite = { le: e.lances.liste.at(-1) ?? now, contact: f.contact, type: f.type, partiel: !!e.lances.partiel };
+        const traite = { le: e.lances.liste.at(-1) ?? now, contact: f.contact, type: f.type, partiel: !!e.lances.partiel, ...(e.lances.sansTexte ? { sansTexte: true } : {}) };
         if (aEnvoyer(f, { ...e, traite })) {
           const r = await envoyerTexte({ here: ici, f, racine, options: {}, app: parLePont, now });
           // Le résumé n'est accepté qu'avec une suite pour chaque promesse : sans lui, l'appel n'est pas terminé.

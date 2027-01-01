@@ -41,6 +41,8 @@ describe("duo.mjs : la fiche et le texte", () => {
   it("la voix de l'autre manque : rien de ce que Marc propose ne passe pour son avis", () => {
     for (const x of [PERDUE, { qualite: "aucuneVoix" }, { manque: { voix: "lesDeux", depuis: 0, duree: 600 } }]) expect(duo.rendreAppel(lue(x), {}, TEXTE)).toContain("LA VOIX DE ZZZ NOVA MANQUE");
     for (const x of [{}, { qualite: "voixMarcManquante" }]) expect(duo.rendreAppel(lue(x), {}, TEXTE)).not.toContain("n'est jamais son avis");
+    expect(duo.rendreAppel(lue(PERDUE), {}, TEXTE)).toContain("En haut-parleur");
+    expect(duo.rendreAppel(lue({ qualite: "aucuneVoix" }), {}, TEXTE)).not.toContain("En haut-parleur");
   });
   it("ce qui part dans l'app : le texte sans la ligne de l'audio, le débrief, et ce qui manque dit pour Gianni", () => {
     expect(duo.corpsEnvoi(lue(), {}, TEXTE)).toMatchObject({ action: "appel", id: A, debrief: null, manque: null });
@@ -68,12 +70,15 @@ describe("duo.mjs : ce qu'il faut faire, et quand", () => {
     expect(d(lue())).toEqual({ quoi: "traiter" });
     expect(d(lue(), { traite: { le: fin, contact: "ZZZ Nova", type: "Marque" } })).toBeNull();
   });
-  it("la fiche arrive avant le texte : il attend, puis le dit après trois heures", () => {
-    for (const f of [lue(), lue({ etat: "texteEnAttente" })]) {
-      expect(d(f, {}, { texte: null })).toBeNull();
-      expect(d(f, {}, { texte: null, now: fin + 181 * MIN })).toEqual({ quoi: "alerte", genre: "retard" });
-      expect(d(f, { alerte: { le: 1, genre: "retard" } }, { texte: null, now: fin + 400 * MIN })).toBeNull();
-    }
+  it("le texte s'écrit encore : l'app réessaie seule, rien à Marc, même le lendemain", () => {
+    for (const now of [fin + MIN, fin + 181 * MIN, a("10:00", "2027-01-08")]) expect(d(lue({ etat: "texteEnAttente" }), {}, { texte: null, now })).toBeNull();
+  });
+  it("le texte est écrit mais n'arrive pas par iCloud : il le dit trois heures après, pas trois heures après l'appel", () => {
+    const matin = a("09:00", "2027-01-08"), e = { ecritLe: matin };
+    expect(d(lue(), {}, { texte: null, now: matin })).toEqual({ quoi: "ecrit" });
+    expect(d(lue(), e, { texte: null, now: matin + 179 * MIN })).toBeNull();
+    expect(d(lue(), e, { texte: null, now: matin + 181 * MIN })).toEqual({ quoi: "alerte", genre: "retard" });
+    expect(d(lue(), { ...e, alerte: { le: 1, genre: "retard" } }, { texte: null, now: matin + 400 * MIN })).toBeNull();
     expect(d(lue(), { alerte: { le: 1, genre: "retard" } })).toEqual({ quoi: "traiter" });
   });
   it("une voix perdue, un texte raté, absent ou vide : Marc le sait avant le texte", () => {
@@ -106,6 +111,18 @@ describe("duo.mjs : ce qu'il faut faire, et quand", () => {
     expect(d(lue({ etat: "texteRate" }), e, { texte: null })).toEqual({ quoi: "traiter" });
     // Arrivé après un compte rendu partiel : il le complète.
     expect(d(lue(PERDUE), { ...e, traite: { le: fin, contact: "ZZZ Nova", type: "Marque", partiel: true } })).toEqual({ quoi: "traiter", complement: true });
+  });
+  it("raté trois fois puis écrit quand même : traité, ou complété si le compte rendu est déjà fait", () => {
+    const alerte = { le: fin, genre: "texteRate" }, traite = { le: fin + 9 * MIN, contact: "ZZZ Nova", type: "Marque", sansTexte: true };
+    expect(d(lue(), { alerte, rappelLe: fin + MIN })).toEqual({ quoi: "traiter" });
+    expect(d(lue({ etat: "texteRate" }), { alerte, traite }, { texte: null })).toBeNull();
+    expect(d(lue(), { alerte, traite })).toEqual({ quoi: "traiter", complement: true, texte: true });
+    expect(d(lue(), { alerte, traite }, { texte: "Aucune parole reconnue." })).toBeNull();
+    expect(duo.ligneTravail(lue(), { quoi: "traiter", complement: true, texte: true })).toContain("COMPLÉTER (texte arrivé");
+  });
+  it("« à vérifier » sans voix perdue : un appel normal, sans débrief", () => {
+    expect(d(lue({ qualite: "aVerifier" }))).toEqual({ quoi: "traiter" });
+    expect(duo.rendreAppel(lue({ qualite: "aVerifier" }), {}, TEXTE)).toContain("quelques secondes");
   });
   it("un ancien appel ne déclenche jamais rien", () => {
     for (const x of [{}, PERDUE, { etat: "texteRate" }]) expect(d(lue({ ...x, ancien: true }), {}, { now: a("18:00") })).toBeNull();
@@ -406,6 +423,23 @@ describe("duo.mjs : l'écoute, minute par minute", () => {
     expect(commande("attendent").texte).toBe("");
     expect(commande("prendre").texte).toContain("TRAITER");
     expect(commande("lire", A).texte).toContain("ZZZ valide la date de mars");
+  });
+  it("texte raté, compte rendu d'après le débrief, puis le texte arrive : il revient une seule fois", async () => {
+    poser({ etat: "texteRate", contact: undefined });
+    const tic = creer();
+    await tic(fin + MIN);
+    expect(envoyes[0]).toContain("le texte n'a pas pu être écrit");
+    expect(commande("debrief", A, "ZZZ valide la date de mars").code).toBe(0);
+    expect(commande("prendre").texte).toContain("TRAITER");
+    expect(commande("fait", A).code).toBe(0);
+    expect(commande("prendre").code).toBe(3);
+    poser({ contact: undefined });
+    await tic(fin + 300 * MIN);
+    expect([envoyes.length, passages]).toEqual([1, 0]); // écrit, pas encore arrivé par iCloud
+    poserTexte();
+    expect(commande("prendre").texte).toContain("COMPLÉTER (texte arrivé après le compte rendu)");
+    expect(commande("fait", A).code).toBe(0);
+    expect(commande("prendre").code).toBe(3);
   });
   it("« Rien à ajouter » : le compte rendu part avec ce qui est enregistré", async () => {
     poser(PERDUE);
