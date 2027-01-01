@@ -84,11 +84,20 @@ Deno.serve(async (req: Request) => {
   // Le contact, pas seulement la page : sans réponse de la base, la page continue comme avant.
   const page12 = `proposition/${lu.jeton.length === 64 ? lu.jeton.slice(0, 12) : lu.jeton.slice(-12)}`;
   if (e.type === "retrait") {
+    const { data: connu } = await sb.from("suivi_contacts").select("code").eq("code", e.suivi).maybeSingle();
+    if (!connu) return json({ ok: true }); // un code inventé n'efface rien
     const { error: eR } = await sb.rpc("lien_refus", { p_code: e.suivi });
     if (eR) return json({ error: "indisponible" }, 503);
     const { error } = await suivi().delete().eq("proposition_id", l.id).eq("type", "ouverture");
     return error ? json({ error: "indisponible" }, 503) : json({ ok: true });
   }
+  // Un code inconnu, une personne qui a refusé, ou un lien jamais envoyé : rien n'est compté, et Marc n'est pas
+  // dérangé. La réponse est la même pour tous : la page n'apprend pas si un code existe.
+  const [contact, envoi] = await Promise.all([
+    sb.from("suivi_contacts").select("code").eq("code", e.suivi).is("refus_le", null).maybeSingle(),
+    sb.from("suivi_envois").select("code").eq("code", e.suivi).eq("page", page12).limit(1),
+  ]);
+  if (!contact.data || !envoi.data?.length) return json({ ok: true });
   await sb.rpc("lien_ouvert", { p_code: e.suivi, p_page: page12 });
 
   const { count, error: eC } = await suivi().select("id", { count: "exact", head: true }).eq("proposition_id", l.id).eq("type", "ouverture").gte("created_at", new Date(Date.now() - 86_400_000).toISOString());
