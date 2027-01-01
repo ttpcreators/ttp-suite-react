@@ -48,6 +48,7 @@ import { pieceAutorisee } from "./spark.mjs";
 import { noterEnvoi, noterGeste } from "./tri.mjs";
 import { discussionsEnAttente, lectureWhatsApp, lirePontLog, nouveauDepuisLecture } from "./whatsapp.mjs";
 import { ecrirePannes, etatEcoute, lireDeparts, lirePannes, noterArret, noterDepart, tourDesPannes } from "./pannes.mjs";
+import { boutonDuo, creerDuo, rdvCouvert, rienAAjouter } from "./duo.mjs";
 import { claudeEnPause, oublierRepriseSi, repriseDue } from "./passage.mjs";
 import { avisPhoto, ciblePhoto, lireCoupe, preparerPhoto, rangerCaptures, RESEAUX_CAPTURE, reseauDe } from "./photo.mjs";
 import { sansCuisine, sansRemplissage, separerNotes, tonAReprendre } from "./texte.mjs";
@@ -2331,7 +2332,8 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
             textesLot.push({ id: waEnvoi, message_id: id, clavier: m.boutons ?? null });
             ecrireLot();
           }
-          appendFileSync(fil, `\n### ${stamp()} · Alfred\n${m.plain ?? m.text}\n`);
+          // Le compte rendu d'un appel n'entre pas dans le fil (relu à chaque réponse, demandes de l'app comprises).
+          appendFileSync(fil, mode === "les appels" ? `\n### ${stamp()} · Alfred (appel)\n(compte rendu d'appel envoyé à Marc : node duo.mjs avec "<nom>" pour le relire)\n` : `\n### ${stamp()} · Alfred\n${m.plain ?? m.text}\n`);
         }
         // Le marqueur dit aussi à alfred.sh que Marc a déjà reçu quelque chose (même sans message à citer).
         if (!existsSync(marque)) writeFileSync(marque, "");
@@ -2757,7 +2759,8 @@ export function reponseDepuis(fil, debut) {
   const neuf = String(fil ?? "").slice(debut);
   return neuf
     .split(/\n(?=### )/)
-    .filter((b) => /^### [^\n]*· Alfred/.test(b.trim()))
+    // Un message sur un appel de Marc, parti au même moment, n'est pas la réponse : il ne va pas dans l'app.
+    .filter((b) => /^### [^\n]*· Alfred(?! \(appel\))/.test(b.trim()))
     .map((b) => b.trim().replace(/^### [^\n]*\n/, "").trim())
     .filter(Boolean)
     .join("\n\n")
@@ -3399,6 +3402,14 @@ async function main() {
         kept.push({ ...m, text: visio });
         continue;
       }
+      // « Rien à ajouter » sous un appel incomplet (duo.mjs) : le compte rendu part avec ce qui est enregistré.
+      const incomplet = boutonDuo(t.data);
+      if (incomplet) {
+        rienAAjouter(here, incomplet);
+        await clavierDe(t, t.clavier.map((l) => (l.some((b) => b.callback_data === t.data) ? [{ text: "✅ Noté", callback_data: "deja-envoye" }] : l)));
+        await repondre(t);
+        continue;
+      }
       // Une date absente de l'agenda (alarmes.mjs) : « C'est réglé » ne réveille pas Alfred ; un créneau
       // touché est le « oui » de Marc pour l'ajouter. Pas ajouté : le rappel revient le lendemain.
       const date = boutonDate(t.data, lireFaits(here));
@@ -3688,13 +3699,27 @@ async function main() {
     const alarmes = creerAlarmes({
       here,
       lireApp: () => pont(env, { action: "rdv", reperees: lireReperees(here) }),
+      couvert: (v) => !!v.heure && rdvCouvert(`${v.jour} ${v.heure}`),
       absent: (jour) => existsSync(join(here, "etat/vacances.txt")) && enVacances(readFileSync(join(here, "etat/vacances.txt"), "utf8"), jour),
       envoyer: async (msg) => {
         await send(token, chatId, msg);
         appendFileSync(fil, `\n### ${stamp()} · Alfred\n${msg.plain ?? msg.text}\n`);
       },
     });
+    // 6. les appels de Marc (Duo Calls App, 1er janvier 2027) : une voix perdue se dit tout de suite, sans
+    //    lancer Claude ; un appel prêt lance son passage, à côté de l'écoute.
+    const appels = creerDuo({
+      here,
+      enPause: () => claudeEnPause(here),
+      lancer: () => lancer(["--appels"]),
+      app: (corps) => pont(env, corps, { attente: 60_000 }),
+      envoyer: async (msg) => {
+        await send(token, chatId, msg);
+        appendFileSync(fil, `\n### ${stamp()} · Alfred (appel)\n${msg.plain}\n`);
+      },
+    });
     const sonner = async () => {
+      await appels().catch((e) => console.error(`${new Date().toISOString()} appels : ${e.message}`));
       await alarmes().catch((e) => console.error(`${new Date().toISOString()} alarmes : ${e.message}`));
       await envoyerRappels({ env, token, chatId, here, fil }).catch((e) => console.error(`${new Date().toISOString()} rappels : ${e.message}`));
     };

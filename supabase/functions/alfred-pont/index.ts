@@ -56,6 +56,10 @@
 //       ({ reperees: [lignes de etat/dates-a-caler.txt] }) absentes de l'agenda (_shared/dateProposee.ts)
 //   { action: "verifier_texte", pour, texte } → { erreur } : ce qui est faux sur un créateur dans un texte
 //       WhatsApp (abonnés, compte, lien de connexion d'un autre, _shared/controleCreateur.ts), sinon null
+//   { action: "appel", id, texte?, debrief?, manque? } → le texte entier d'un appel de Marc (agents/alfred/duo.mjs, 1er
+//       janvier 2027), rangé dans appels_textes une fois son résumé déposé, sinon { ok: false, absent: true } ;
+//       { action: "appel", id, retirer: true } → Marc a supprimé l'appel : résumé et texte effacés.
+//       Rien n'en ressort jamais par ici, et rien n'en est noté dans un journal
 //   { action: "pannes" }                  → les outils du connecteur d'Alfred tombés en panne et pas revenus
 //       ({ pannes: [{ cle, nom, depuis, fois }] }, _shared/pannesOutils.ts), rappelés chaque jour à Marc
 //   { action: "noter_envoi", canal, … }   → un envoi fait hors du connecteur (WhatsApp parti par le
@@ -67,6 +71,7 @@
 // ============================================================================
 
 import { createurDuContact } from "../_shared/contexteAgent.ts";
+import { ID_APPEL, lireTexteRecu } from "../_shared/appels.ts";
 import { erreurCreateur } from "../_shared/controleCreateurDb.ts";
 import type { FicheRoster } from "../_shared/mediakitControle.ts";
 import { SANS_CLE } from "../_shared/cleAgent.ts";
@@ -382,6 +387,24 @@ Deno.serve(async (req: Request) => {
       else aCaler = datesACaler([...datesDuJournal((proposees.data as Record<string, unknown>[] | null) ?? []), ...datesReperees(body.reperees)], (agenda.data as Record<string, unknown>[] | null) ?? [], { jour, heure });
     }
     return json({ ok: true, jour, rdv, ...(aDebriefer?.length ? { aDebriefer } : {}), ...(aCaler.length ? { aCaler } : {}) });
+  }
+
+  // Le texte entier d'un appel, envoyé par l'iMac (agents/alfred/duo.mjs). Seul l'état de l'envoi est rendu.
+  if (body.action === "appel") {
+    const sb = getServiceClient();
+    if (body.retirer === true) {
+      const id = String(body.id ?? "").toLowerCase();
+      if (!ID_APPEL.test(id)) return json({ error: "identifiant" }, 400);
+      const { error } = await sb.from("appels_resumes").delete().eq("id", id);
+      return error ? json({ error: "base" }, 500) : json({ ok: true });
+    }
+    const t = lireTexteRecu(body);
+    if (!t) return json({ error: "texte" }, 400);
+    const { data, error } = await sb.from("appels_resumes").select("id").eq("id", t.id).maybeSingle();
+    if (error) return json({ error: "base" }, 500);
+    if (!data) return json({ ok: false, absent: true });
+    const { error: e } = await sb.from("appels_textes").upsert({ ...t, maj_le: maintenant });
+    return e ? json({ error: "base" }, 500) : json({ ok: true });
   }
 
   // Les outils en panne (1er janvier 2027) : lus une fois par heure. D'abord les échecs de la base, presque

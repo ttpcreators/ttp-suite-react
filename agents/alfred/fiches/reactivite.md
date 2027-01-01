@@ -40,8 +40,10 @@ Une proposition qui attend Marc (mail, relance, WhatsApp) depuis plus de 24 h, a
 
 ## 5. Un retour d'appel : l'app à jour, et Gianni au courant
 
-Marc te raconte un appel (vocal ou texte) : tout ce que dit « Le compte rendu de rendez vous » (`fiches/organisation.md`), sans attendre de question. Puis, pour l'assistant de Gianni sur Telegram, qui lit le journal de l'app :
-- `noter_journal` avec un titre qui commence par « Appel · » et le nom (« Appel · Nova × Léa »), écrit pour quelqu'un qui n'était pas là : qui, ce qui est décidé, les chiffres, la suite et qui la fait ;
+L'appel est dans `node duo.mjs attendent` (enregistré par Duo Calls App) : pas ce qui suit, mais « Un débrief d'appel » (`fiches/appels.md`).
+
+Marc te raconte un appel (vocal ou texte) : tout ce que dit « Le compte rendu de rendez vous » (`fiches/organisation.md`), sans attendre de question. Puis, pour Gianni :
+- `noter_visio` avec un `resume` écrit pour quelqu'un qui n'était pas là : qui, ce qui est décidé, la suite et qui la fait. Il le lit dans la page Appels. Jamais au journal, que d'autres lisent ;
 - une action pour Gianni : une tâche « Gianni : … » avec l'échéance ;
 - à Marc, une ligne : « Noté, Gianni le verra. 2 tâches ajoutées. »
 

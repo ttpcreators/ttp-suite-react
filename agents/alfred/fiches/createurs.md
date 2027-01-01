@@ -179,7 +179,7 @@ Demande de Marc (15 novembre 2026) : chaque créateur voit que l'agence travaill
 
 Pour TOUT message à un créateur (WhatsApp, mail, DM), même court, juste avant d'écrire :
 1. **Son dossier** : `dossier_createur`. (ses comptes exacts, ses derniers posts), ouvert depuis moins de 3 heures.
-2. **Son dernier message** : `node whatsapp.mjs lire "<nom>" --max 15`. Ton texte lui répond d'abord.
+2. **Son dernier message** : `node whatsapp.mjs lire "<nom>" --max 15`. Ton texte lui répond d'abord. Ses appels : `node duo.mjs avec "<nom>"`.
 3. **Ses posts** : sur une vidéo déjà en ligne, ton conseil parle de la prochaine.
 4. **Ses liens et ses chiffres se recopient**, jamais de mémoire : l'adresse Instagram vient de la ligne « Ses comptes » du dossier (le @ de sa fiche peut être celui de TikTok), le nombre d'abonnés de `fiche_createur`.
 

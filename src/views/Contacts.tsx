@@ -1,3 +1,4 @@
+import { AppelsFiche } from "@/components/appels-liste";
 import { LiensDuContact } from "@/components/liens-ouverts";
 import { glisser } from "@/lib/glisser";
 import { estMiseEnPageIphone } from "@/lib/appNative";
@@ -1858,6 +1859,9 @@ export function Contacts() {
 
           {/* Media kits et pages de vente envoyés : ouverts ou non */}
           <LiensDuContact email={row.email} />
+
+          {/* Les appels de Marc avec ce contact ou sa marque : Marc et Gianni seulement */}
+          <AppelsFiche marque={{ nom: row.brand, contacts: [row.id] }} />
 
           {/* Historique Gmail */}
           {row.email && (

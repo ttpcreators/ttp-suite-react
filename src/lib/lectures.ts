@@ -51,7 +51,7 @@ const A_PART = new Set(["nav_seen", "today_marks", "error_log", "push_subscripti
 /** Écrites sans arrêt sans rien changer à l'écran (l'heure de passage d'Alfred, les pages vues) : pas « du nouveau ». */
 const BRUIT = new Set(["agent.agents", "public.nav_seen", "public.mcp_log"]);
 /** Des fonctions de la base qui ne font que lire. */
-const FONCTIONS_LECTURE = new Set(["compteurs_tables", "taches_personnes", "liens_drive", "is_founder", "creator_echeances", "creator_discussions", "creator_mails_envoyes", "connexions_claude", "agency_accounts", "freelances_liste", "suivi_bilan"]);
+const FONCTIONS_LECTURE = new Set(["compteurs_tables", "taches_personnes", "liens_drive", "is_founder", "creator_echeances", "creator_discussions", "creator_mails_envoyes", "connexions_claude", "agency_accounts", "freelances_liste", "suivi_bilan", "lit_appels", "chercher_appels"]);
 
 /** Des fonctions du serveur (Edge Functions) qui n'écrivent dans aucune liste de l'app. */
 const SERVEUR_LECTURE = new Set(["gmail-thread", "gmail-history", "mail-photos", "creator-history", "creator-report", "debrief-history", "carte-vendredi", "report-error", "google-status", "envoi"]);

@@ -30,6 +30,7 @@ function base(t: Record<string, L[]>, panne = "") {
       ilike: cmp((a, b) => { const m = b.replace(/\\/g, "").toLowerCase(); return m.startsWith("%") ? a.toLowerCase().includes(m.slice(1, -1)) : a.toLowerCase() === m; }),
       update: (p: L) => ((patch = p), q),
       insert: (l: L) => { neuve = { id: `${nom}-${++n}`, cree_le: new Date().toISOString(), ...l }; if (nom !== panne) t[nom].push(neuve); return q; },
+      upsert: (l: L) => { t[nom] = [...t[nom].filter((x) => x.id !== l.id), l]; neuve = l; return q; },
       maybeSingle: async () => { const r = faire(); return { data: r.data?.[0] ?? null, error: r.error }; },
       then: (g: (r: unknown) => unknown) => Promise.resolve(faire()).then(g),
     });
@@ -51,7 +52,7 @@ describe("noter_visio", () => {
     const b = base({ events: [{ ...rdv }], contacts: [{ id: "k1", brand: "Nova", person: "Julie", email: "julie@nova.test", tag: "Marque" }], prospects: [{ id: "p1", brand: "Nova", creator: "LÉA EXEMPLE", stage: "Contact" }], ...t });
     const [liste, noter] = outilsVisio(tache as never, echange as never);
     const ctx = { founder: true } as never;
-    return { ...b, tache, echange, lister: () => liste.run(b.sb, ctx, {}), noter: (a: L) => noter.run(b.sb, ctx, { rdv: ID, ...a }) };
+    return { ...b, tache, echange, lister: () => liste.run(b.sb, ctx, {}), noter: (a: L) => noter.run(b.sb, ctx, { rdv: ID, ...a }), noterPar: (qui: L, a: L) => noter.run(b.sb, qui as never, { rdv: ID, ...a }) };
   };
 
   it("la visio est listée avec son contexte, puis sort de la liste une fois notée", async () => {
@@ -70,6 +71,21 @@ describe("noter_visio", () => {
     expect((await m.lister()).text).toMatch(/deal pas ouvert · 1/);
     m.t["agent.journal"].push({ action: "deal_ouvert", detail: "Nova · Contact · fil f1", cree_le: new Date().toISOString() });
     expect((await m.lister()).text).toMatch(/Rien en attente/);
+  });
+  it("ce qui s'est dit va dans la page Appels, plus au journal, ni sur la fiche, ni dans la tâche", async () => {
+    const m = monter({ appels_lecteurs: [{ user_id: "u1" }], appels_resumes: [], creators: [] });
+    const dit = (userId: string) => m.noterPar({ founder: true, userId, nomAgent: null }, { resultat: "a_suivre", resume: "ZZZ secret", marque: "Nova", suite: "Rappeler Nova", date: jour(9), contact: "k1" });
+    await dit("u1");
+    expect(m.t.appels_resumes).toEqual([expect.objectContaining({ id: ID, contact: "Nova", resume: "ZZZ secret" })]);
+    expect(JSON.stringify([m.t["agent.journal"], m.tache.run.mock.calls.map((c) => (c as unknown[])[2]), m.echange.run.mock.calls.map((c) => (c as unknown[])[2])])).not.toContain("secret");
+    // Le même rendez-vous, déjà enregistré par Duo Calls App : pas de second compte rendu.
+    m.t.appels_resumes = [{ id: "duo", jour: rdv.date, heure: "15:04" }];
+    await dit("u1");
+    expect(m.t.appels_resumes).toHaveLength(1);
+    // Un compte hors de la liste garde son fonctionnement, et n'écrit pas dans les appels.
+    m.t.appels_resumes = [];
+    await dit("u3");
+    expect(m.t.appels_resumes).toEqual([]);
   });
   it("rien n'est deviné : sans résumé, sans date, sans marque ou pour une visio à venir, c'est refusé", async () => {
     const m = monter();

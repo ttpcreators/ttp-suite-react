@@ -38,6 +38,7 @@ Alfred est l'assistant de Marc, avec **son propre bot Telegram**. Il tourne sur 
 | Créateurs à risque | Revue du mois : le créateur qui a moins de deals, attend un paiement ou une réponse, et l'action pour le garder |
 | Compte rendu de rendez vous | Un vocal après le call : compte rendu, tâches, dates, et mail récapitulatif à la marque |
 | Mode vacances | « Je pars jusqu'au 20 » : seulement l'urgent, réponses d'attente aux marques (sur délégation), résumé au retour |
+| Appels de Marc | Un appel enregistré par Duo Calls App : résumé court à Marc, chaque chose dite devient une tâche avec une échéance, un rendez-vous, une carte à valider ou un « À vérifier », puis résumé et texte entier dans la page Appels de l'app, lue par Marc et Gianni seulement. Une voix ou le texte manque : il demande tout de suite un vocal de 30 secondes, et le redemande une fois le soir (`duo.mjs`, `fiches/appels.md`) |
 | Trésorerie | Chaque lundi et sur demande : sur le compte, à encaisser, à reverser, à mettre de côté, fin de mois prévue |
 | Skills | 30 savoir faire dans le dépôt, chargés au bon moment (`skills/`, liste dans `skills/LISEZ-MOI.md`) : marques et prospection, comptabilité, Instagram, juriste, mesure des vidéos ; plus ses skills privées remises par le pont (vidéo, métiers de l'agence) |
 | Boutons sur Telegram | Envoyer, Fait, Créer la facture, Rappelle-moi demain, Ajouter au calendrier (ou avec Meet, puis Envoyer l'invitation), Copier, Ouvrir dans WhatsApp (message déjà écrit) ; « Ouvrir dans l'app » ouvre TTP Suite dans Telegram (connexion une seule fois) ; chaque bouton d'action demande « Confirmer » ou « Annuler » avant d'agir |
@@ -89,6 +90,22 @@ Alfred ne peut pas modifier `config.env` ni sa liste WhatsApp. Côté connecteur
 
 **Rien ne part vers l'extérieur sans un « oui » de Marc**, sauf dans une délégation où Marc a écrit qu'Alfred pouvait envoyer, et pour un mail de prospection validé par Gianni dans la page Agents. Un lot de prospection passe par la file d'envoi (`programmer_envoi` : envois étalés, plafond par jour, règle des 30 jours par société), jamais par `envoyer_brouillons_valides`. WhatsApp : envoyé par le pont de l'iMac sur le « oui » de Marc pour ce texte (bouton « Envoyer »), ou copié par Marc.
 
+### Les appels de Duo Calls App
+
+Rien à envoyer à la main : iCloud copie le dossier du Mac de Marc vers l'iMac. Alfred le cherche à deux endroits :
+
+1. `~/Documents/Duo Calls App` ;
+2. `~/Library/Mobile Documents/com~apple~CloudDocs/Documents/Duo Calls App` (iCloud Drive), où il arrive même si « Bureau et documents » est éteint sur l'iMac.
+
+Après sa mise à jour, il écrit une fois à Marc « Je vois tes appels : N ». Si rien n'arrive, ou si l'iMac refuse le dossier, il dit quoi faire au bout d'une heure, puis le redit une fois par semaine au plus. Toujours entre 9 h et 21 h. Ce qu'il faut sur l'iMac :
+
+- le même compte iCloud que le Mac de Marc, avec iCloud Drive allumé ;
+- si macOS refuse : Réglages › Confidentialité et sécurité › Fichiers et dossiers (ou Accès complet au disque), autoriser « node ».
+
+Pour vérifier soi même : `node duo.mjs etat` dans `~/Code/TTPAlfred`.
+
+Autre emplacement : `ALFRED_DUO_DOSSIER` dans `config.env`, qui devient alors le seul regardé. Ce qui se dit dans un appel ne va ni dans le journal, ni dans la mémoire, ni dans une fiche : seulement à Marc et dans la page Appels.
+
 ## Les fichiers
 
 Dans le dépôt (`agents/alfred/`, public, aucun secret) :
@@ -108,6 +125,7 @@ Dans le dépôt (`agents/alfred/`, public, aucun secret) :
 | `ecoute.sh`, `telegram.mjs` | L'écoute et tout Telegram |
 | `whatsapp.mjs`, `installer-whatsapp.sh` | La lecture de WhatsApp Desktop et le pont d'envoi |
 | `spark.mjs` | Sa seule porte vers Spark |
+| `duo.mjs` | Sa seule porte vers les appels de Duo Calls App ; où en est chaque appel : `etat/duo/` |
 | `araignee.mjs` | Sa seule porte vers l'araignée |
 | `passage.mjs` | Le bilan de chaque passage : nouvel essai, limite de l'abonnement, raison d'un échec |
 | `alarmes.mjs` | L'alarme avant chaque rendez-vous (10 minutes avant, puis à l'heure sans « J'y suis »), lue par l'écoute chaque minute ; ce qui a sonné : `etat/alarmes.json` |

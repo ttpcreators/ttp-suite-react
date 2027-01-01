@@ -30,6 +30,7 @@ export const PAGE_ALIASES: Partial<Record<ViewId, string[]>> = {
   objectifs: ["objectif", "goal"],
   stats: ["statistiques", "analytics"],
   debrief: ["bilan", "rapport"],
+  appels: ["appel", "call", "téléphone", "visio"],
   envois: ["suivi des documents", "reçu", "ouvert", "lien envoyé", "confirmation", "media kit ouvert", "ouvertures"],
   acces: ["mot de passe", "identifiants", "login"],
   agent: ["alfred", "agents", "ia", "assistant"],
