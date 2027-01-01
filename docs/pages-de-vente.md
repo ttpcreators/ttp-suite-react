@@ -5,8 +5,14 @@ Demande de Marc (28 décembre 2026) : au lieu d'un mail avec des prix, la marque
 Refonte du 1er janvier 2027 (Gianni) :
 - **Rien à remplir sur la page** : ni choix à envoyer, ni question, ni accord à cliquer (« ça fait trop formulaire »). Cocher un créateur ou une formule ne fait que montrer le prix.
 - **Aucun chiffre sans preuve.** Chaque chiffre porte sa source et sa date. Ils viennent de la relève quotidienne (`creators.ig`) ou d'une capture (`releves_createurs`), jamais du media kit. Trois au plus, seulement ceux à l'avantage du créateur (`pointsForts.ts`). La mise en ligne refuse un chiffre sans preuve, trop vieux (7 jours pour la relève, 90 pour une capture) ou écrit dans une phrase. « Relire les chiffres » les remet au jour.
-- **Un à trois créateurs, un seul prix.** Le serveur calcule chaque choix possible (`tarifs`) avec les remises validées (`prixEnsemble.ts`) ; la page ne calcule rien.
-- **Deux formules** : trois mois et une vidéo. D'autres s'ajoutent dans l'éditeur.
+- **Un à trois créateurs, un seul prix.** Le serveur calcule le prix de chaque formule pour chaque choix de créateurs (`tarifs`) avec les remises validées (`prixEnsemble.ts`).
+
+Page plus complète, 1er janvier 2027 au soir (Gianni : « une seule ligne, c'est pas suffisant », « plus complet sans trop l'alourdir ») :
+- **Deux ou trois idées par créateur** (`createurs[].idees`), chacune racontée : résumé, première seconde, déroulé moment par moment, produit, stories, pourquoi lui. Elles sont repliées : on lit le titre et le résumé, le détail s'ouvre. Moins de deux idées complètes : la mise en ligne est refusée. Une page d'avant garde son idée, à compléter.
+- **À plusieurs** : deux à quatre raisons, l'ordre de publication (`ensemble.ordre`) et un conseil.
+- **Le simulateur** : quatre formules (trois mois, deux vidéos, lancement, une vidéo) et « Sur mesure » (Reels, carrousels, photos, stories, créateur par créateur coché). Les options se choisissent par durée, en euros. Le détail du prix et le calendrier suivent. « Copier mon choix » copie un texte : rien n'est envoyé ni gardé.
+- **Le calcul sur mesure** est dans `public/proposition/calcul.js`, avec la même règle que `prixCampagne` : `src/lib/calculProposition.test.ts` les compare. Jamais un plancher ni une commission dans la page. Une page sans prix à l'unité ne montre pas « Sur mesure » : « Relire les chiffres » les ajoute.
+- **Des questions** repliées en bas, avec des réponses vraies pour toute campagne (`QUESTIONS`).
 
 ## Le parcours
 

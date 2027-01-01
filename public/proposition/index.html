@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon-32.png">
-<link rel="stylesheet" href="/proposition/style.css?v=5">
+<link rel="stylesheet" href="/proposition/style.css?v=6">
 </head>
 <body>
 <p class="attente" id="attente" role="status">Un instant…</p>
@@ -43,7 +43,7 @@
   </div>
 </section>
 
-<section class="idees" id="idees"><h2 id="tIdees"></h2><div class="ligneIdees" id="lesIdees"></div></section>
+<section class="idees" id="idees"><h2 id="tIdees"></h2><div id="lesIdees"></div></section>
 
 <div class="crea" id="createurs">
   <h2 id="tCreateurs"></h2>
@@ -51,7 +51,7 @@
   <p class="source" id="source"></p>
 </div>
 
-<section class="ensemble" id="ensemble"><h2 id="tEnsemble"></h2><div class="raisons" id="raisons"></div><p class="conseil" id="conseil"></p></section>
+<section class="ensemble" id="ensemble"><h2 id="tEnsemble"></h2><div class="raisons" id="raisons"></div><div id="blocOrdre"><h3 id="tOrdre">Dans quel ordre</h3><ol class="ordre" id="ordre"></ol></div><p class="conseil" id="conseil"></p></section>
 
 <section class="for" id="formules">
   <div class="tete"><h2 id="tFormules"></h2></div>
@@ -61,13 +61,14 @@
       <div id="blocAvec"><h3 id="avecQui">Avec qui</h3><div class="avec" id="avec" role="group" aria-labelledby="avecQui"></div></div>
       <h3 id="laFormule">Votre formule</h3>
       <div id="liste" role="radiogroup" aria-labelledby="laFormule"></div>
+      <div id="blocOpt"><h3>En option, si vous en avez besoin</h3><div id="opts"></div></div>
+      <div class="compte"><h3>Le détail</h3><dl id="detail"></dl></div>
       <p class="total" aria-live="polite"><span id="totalNom"></span><span id="total"></span></p>
       <p class="gagne" id="gagne" aria-live="polite"></p>
-      <div class="reponse"><p><span class="n">Ça vous parle ?</span> Répondez au mail de Marc, une phrase suffit.</p><a class="t" href="mailto:partnerships@ttpcreators.pro">partnerships@ttpcreators.pro</a></div>
-      <div id="blocOpt"><h3>En option, si vous en avez besoin</h3><ul id="opts"></ul></div>
+      <div class="reponse"><p><span class="n">Ça vous parle ?</span> Répondez au mail de Marc, une phrase suffit.</p><p class="gestes"><button class="b" id="copier" type="button">Copier mon choix</button><a class="t" href="mailto:partnerships@ttpcreators.pro">partnerships@ttpcreators.pro</a></p></div>
       <p class="petit" id="cond"></p>
     </div>
-    <div class="bob" id="bob" aria-hidden="true"></div>
+    <div class="plan" id="plan"><h3>Votre calendrier</h3><ol id="mois"></ol></div>
   </div>
 </section>
 
@@ -76,11 +77,14 @@
   <ol id="suite"></ol>
 </section>
 
+<section class="faq" id="faq"><h2 id="tQuestions"></h2><div id="questions"></div></section>
+
 <footer class="pied"><img src="/proposition/logo-bordeaux.png" alt=""><div><p id="infos"></p><button class="t" id="revoir" hidden></button></div></footer>
 </main>
 
 <main id="coupe" class="coupe" hidden><img src="/proposition/logo-bordeaux.png" alt="TTP Creators"><h2 id="coupeTitre"></h2><p id="coupeTexte"></p></main>
 
-<script src="/proposition/page.js?v=8"></script>
+<script src="/proposition/calcul.js?v=1"></script>
+<script src="/proposition/page.js?v=9"></script>
 </body>
 </html>
