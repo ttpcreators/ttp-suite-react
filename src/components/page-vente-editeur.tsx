@@ -18,7 +18,7 @@ import { dbTrash } from "@/lib/trash";
 import type { CreatorLite } from "@/lib/useCreators";
 import { cn } from "@/lib/utils";
 import {
-  MAX, aRepublier, avertissements, blocCreateur, changerLanguePage, etatPage, ficheDepuisPage, lienPage, lirePage, pagePublique, problemes, rafraichir, resumeSuivi,
+  MAX, aRepublier, avertissements, blocCreateur, changerLanguePage, depuisUnites, etatPage, ficheDepuisPage, lienPage, lirePage, pagePublique, problemes, rafraichir, resumeSuivi,
   type CreateurPage, type EtatPage, type PageVente,
 } from "../../supabase/functions/_shared/pageVente.ts";
 
@@ -28,6 +28,7 @@ export const ETATS: Record<EtatPage, { label: string; tone: StatusTone }> = {
   expiree: { label: "Expirée", tone: "wait" },
   coupee: { label: "Coupée", tone: "closed" },
 };
+const UNITES = [["reel", "Reel"], ["carrousel", "Carrousel"], ["post", "Photo"], ["lots", "3 stories"]] as const;
 const nouvelId = (l: string) => `${l}${Date.now().toString(36)}`;
 
 /** L'aperçu en grand, en téléphone ou en ordinateur. */
@@ -196,7 +197,7 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
   // Un brouillon rouvert plus tard : ses chiffres se remettent au jour tout seuls, sans rien demander.
   const auJour = useRef(false);
   useEffect(() => {
-    const vieux = file.current.p.createurs.some((c) => c.id && c.chiffres.some((x) => x.date && Date.parse(jour) - Date.parse(x.date) > 2 * 864e5));
+    const vieux = file.current.p.createurs.some((c) => c.id && (!c.unites || !c.chiffres.length || c.chiffres.some((x) => x.source.startsWith("relevé") && x.date < jour)));
     if (auJour.current || !vieux || e === "en_ligne") return;
     auJour.current = true;
     void relireChiffres();
@@ -272,7 +273,7 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
         <Bloc titre="Les créateurs" resume={p.createurs.map((c) => c.nom).join(", ") || "Aucun"}>
           <DeuxTitres label="Titre" v={p.titres.createurs} onChange={(createurs) => maj({ titres: { ...p.titres, createurs } })} />
           <Liste items={p.createurs} max={0} onChange={(createurs) => maj({ createurs })} neuf={() => p.createurs[0]} ajouter="" nom={(c, i) => c.nom || `Créateur ${i + 1}`}>
-            {(c, set, i) => <CreateurChamps c={c} set={set} formules={p.formules} onGarder={() => void garder(i)} />}
+            {(c, set, i) => <CreateurChamps c={c} set={set} formules={p.formules} plusieurs={p.createurs.length > 1} onGarder={() => void garder(i)} />}
           </Liste>
           {p.createurs.length < MAX.createurs && (
             <CreatorPickerField label="Ajouter un créateur" value="" onChange={(n) => void ajouterCreateur(n)} creators={creators.filter((c) => !p.createurs.some((x) => x.id === c.id))} />
@@ -295,6 +296,7 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
         )}
 
         <Bloc titre="Les formules" resume={p.formules.map((f) => f.nom).join(", ") || "Aucune"}>
+          <TextField label="Geste commercial, en % de remise en plus" keyboard="numeric" value={p.geste ? String(p.geste) : ""} onChange={(v) => maj({ geste: Math.min(40, Number(v.replace(/\D/g, "")) || 0) })} />
           <DeuxTitres label="Titre" v={p.titres.formules} onChange={(formules) => maj({ titres: { ...p.titres, formules } })} />
           <Liste items={p.formules} max={MAX.formules} onChange={(formules) => maj({ formules })} ajouter="Une formule" nom={(f, i) => f.nom || `Formule ${i + 1}`}
             neuf={() => ({ id: nouvelId("f"), nom: "", phrase: "", contenu: "", mois: [], parMois: "", comparer: null })}>
@@ -362,7 +364,7 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
   );
 }
 
-function CreateurChamps({ c, set, formules, onGarder }: { c: CreateurPage; set: (c: CreateurPage) => void; formules: PageVente["formules"]; onGarder: () => void }) {
+function CreateurChamps({ c, set, formules, plusieurs, onGarder }: { plusieurs: boolean; c: CreateurPage; set: (c: CreateurPage) => void; formules: PageVente["formules"]; onGarder: () => void }) {
   return (
     <>
       <Rang>
@@ -371,9 +373,14 @@ function CreateurChamps({ c, set, formules, onGarder }: { c: CreateurPage; set: 
       </Rang>
       <TextField label="Ce qu'il apporte" value={c.role} onChange={(role) => set({ ...c, role })} placeholder="Installer la confiance" />
       <TextAreaField label="Son univers" rows={2} value={c.accroche} onChange={(accroche) => set({ ...c, accroche })} />
+      <TextAreaField label="Ses atouts, un par ligne" rows={3} value={c.atouts.join("\n")} onChange={(t) => set({ ...c, atouts: t.split("\n").slice(0, MAX.atouts) })} />
+      {plusieurs && <TextField label="Le bon choix si…" value={c.choisir} onChange={(choisir) => set({ ...c, choisir })} placeholder="vous voulez faire rire avant de vendre" />}
+      <TextAreaField label="Ses limites, pour toi seulement" rows={2} value={c.limites} onChange={(limites) => set({ ...c, limites })} />
       <IdeesChamps v={c.idees} onChange={(idees) => set({ ...c, idees })} />
       <Media label="Photo" genre="image" url={c.photo} onChange={(photo) => set({ ...c, photo })} />
       <ChiffresChamps v={c.chiffres} onChange={(chiffres) => set({ ...c, chiffres })} />
+      <div className="flex items-center gap-1.5 text-[14px] font-semibold text-foreground">Ses prix à l'unité, HT <HelpTip title="Un prix change, tout suit"><p>Change un prix ici : ses formules et la campagne sur mesure se recalculent, avec les remises de toujours.</p></HelpTip></div>
+      <Rang>{UNITES.map(([k, l]) => <TextField key={k} label={l} keyboard="numeric" value={c.unites?.[k] ? String(c.unites[k]) : ""} onChange={(v) => set(depuisUnites({ ...c, unites: { ...(c.unites ?? { reel: 0, carrousel: 0, post: 0, lots: 0 }), [k]: Number(v.replace(/\D/g, "")) || 0 } }))} />)}</Rang>
       <Rang>{formules.map((f) => <TextField key={f.id} label={`${f.nom || "Formule"}, prix HT`} keyboard="numeric" value={c.prix[f.id] ? String(c.prix[f.id]) : ""} onChange={(v) => set({ ...c, prix: { ...c.prix, [f.id]: Number(v.replace(/\D/g, "")) || 0 } })} />)}</Rang>
       <div className="flex items-center gap-1.5">
         <button type="button" onClick={onGarder} className={PETIT}><Plus className="h-4 w-4" /> Garder</button>

@@ -14,10 +14,11 @@ const cles = (e: EntreePoints) => pointsForts(e).montres.map((p) => p.cle);
 const tous = (e: EntreePoints) => { const r = pointsForts(e); return [...r.montres, ...r.reserve]; };
 
 describe("points forts", () => {
-  it("montre trois points au plus, du plus fort au moins fort, chacun avec source et date", () => {
+  it("montre six points au plus, dans l'ordre où une marque les cherche, chacun avec source et date", () => {
     const r = pointsForts(base);
-    expect(r.montres).toHaveLength(3);
-    expect(r.montres[0]).toMatchObject({ cle: "croissance", texte: "depuis le 3 octobre 2026", source: "relevé Instagram", date: jour });
+    expect(r.montres.map((p) => p.cle)).toEqual(["abonnes", "portee", "cpm", "ages", "genre", "ville"]);
+    expect(r.montres[1]).toMatchObject({ chiffre: "320\u00a0000 vues", texte: "par Reel d'habitude, plus que son nombre d'abonnés", source: "relevé Instagram", date: jour });
+    expect(r.reserve[0]).toMatchObject({ cle: "croissance", texte: "depuis le 3 octobre 2026" });
     expect(r.montres.every((p) => p.source && p.date)).toBe(true);
     expect(tous(base).find((p) => p.cle === "cpm")!.chiffre).toBe("12,50\u00a0€ pour 1\u00a0000 vues");
   });
@@ -47,8 +48,12 @@ describe("points forts", () => {
     const r = pointsForts({ ...base, cible: { ages: ["18-24"], genre: "hommes" } });
     expect(r.masques.map((m) => m.cle)).toEqual(expect.arrayContaining(["ages", "genre"]));
   });
-  it("ne montre pas l'âge et le genre ensemble", () => {
-    const m = cles({ ...base, vues: null, abonnesAvant: null });
-    expect(m.filter((c) => c === "ages" || c === "genre")).toHaveLength(1);
+  it("montre les vues à partir de 30 % des abonnés, l'engagement seulement s'il est bon et crédible, la France si elle domine", () => {
+    const v = (mediane: number) => cles({ ...base, vues: { mediane, reels: 12, proches: 11, ...releve } }).includes("portee");
+    expect([v(60_000), v(59_000)]).toEqual([true, false]);
+    const g = (pct: number) => cles({ ...base, public: null, engagement: { pct, ...releve } }).includes("engagement");
+    expect([g(4.05), g(1.3), g(25.5)]).toEqual([true, false, false]);
+    const f = (pct: number) => cles({ ...base, public: { ...base.public!, pays: [{ nom: "France ", pct }] } }).includes("pays");
+    expect([f(71.5), f(47)]).toEqual([true, false]);
   });
 });

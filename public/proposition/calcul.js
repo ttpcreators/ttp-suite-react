@@ -10,14 +10,14 @@
     const r = (u >= 6 ? 25 : u >= 3 ? 20 : u >= 2 ? 15 : 0) + 5 * (n - 1);
     return { pct: Math.min(25, r), bonus: r > 25 };
   }
-  /** `unites` : pour chaque créateur choisi, le prix d'un Reel, d'un carrousel, d'une photo et d'un lot de 3 stories. */
-  function campagne(unites, q) {
+  /** `geste` : la remise de plus accordée par Marc à cette marque, en %. `unites` : pour chaque créateur choisi, le prix d'un Reel, d'un carrousel, d'une photo et d'un lot de 3 stories. */
+  function campagne(unites, q, geste) {
     const u = contenus(q);
     if (!unites.length || !u) return null;
     const plein = unites.reduce((s, x) => s + FORMATS.reduce((t, f) => t + (x[f] || 0) * (q[f] || 0), 0), 0);
     const { pct, bonus } = remise(u, unites.length);
-    const total = Math.min(plein, Math.max(arrondi(plein * (1 - pct / 100)), Math.ceil(plein * 0.75)));
-    return { plein, total, pct, bonus };
+    const total = Math.min(plein, Math.max(arrondi(plein * (1 - pct / 100)), Math.ceil((plein * 0.75) / 10) * 10));
+    return { plein, total: geste ? arrondi(total * (1 - geste / 100)) : total, pct, bonus };
   }
   /** Une option : un pourcentage du prix, par tranche de durée. Les tranches déjà comprises ne se paient pas. */
   const option = (total, pct, tranches, comprises) => Math.round((total * pct * Math.max(0, tranches - (comprises || 0))) / 100);
