@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { citation, enReponse, contientMots, appleVersDate, attente, balleChezMarc, cleVocal, contenu, duree, correspond, dateVersApple, heure, ligne, lireDate, lireListe, numeroDe, trouver, lirePreparation, refusEnvoi, destinataire, ligneAutorisee, ID_ENVOI, envoyerLot, lireLot, dejaEnvoye, lirePontLog } from "../whatsapp.mjs";
+import { citation, enReponse, contientMots, appleVersDate, attente, balleChezMarc, cleVocal, contenu, duree, correspond, dateVersApple, heure, ligne, lireDate, lireListe, numeroDe, trouver, lirePreparation, refusEnvoi, destinataire, ligneAutorisee, ID_ENVOI, envoyerLot, lireLot, dejaEnvoye, lirePontLog, pasVus } from "../whatsapp.mjs";
 
 describe("Alfred : discussions WhatsApp", () => {
   it("convertit les dates WhatsApp (secondes depuis 2001) à l'heure de Paris", () => {
@@ -208,5 +208,20 @@ describe("lirePontLog : l'état du pont d'après son journal", () => {
     expect(lirePontLog("Scan this QR code with your phone\nConnected to WhatsApp")).toBe("connecte");
     expect(lirePontLog("")).toBe("inconnu");
     expect(lirePontLog(undefined)).toBe("inconnu");
+  });
+});
+
+describe("relire avant d'écrire (1er janvier 2027)", () => {
+  const a = (h: string) => new Date(`2027-01-01T${h}:00Z`);
+  const m = (h: string, texte: string, moi = 0) => ({ date: dateVersApple(a(h)), type: 0, texte, moi });
+  it("seuls les messages reçus après la lecture, et restés sans réponse de Marc, comptent", () => {
+    const rows = [m("09:00", "Bonjour"), m("10:30", "La vidéo est en ligne"), m("10:31", "Tu as vu ?")];
+    expect(pasVus(rows, a("10:00").toISOString(), a("11:00")).map((x: { texte: string }) => x.texte)).toEqual(["La vidéo est en ligne", "Tu as vu ?"]);
+    expect(pasVus(rows, a("10:45").toISOString(), a("11:00"))).toEqual([]);
+    expect(pasVus([...rows, m("10:40", "Oui, bravo", 1)], a("10:00").toISOString(), a("11:00"))).toEqual([]);
+  });
+  it("sans lecture notée : les deux heures avant le texte", () => {
+    expect(pasVus([m("08:00", "Vieux"), m("10:00", "Récent")], undefined, a("11:00"))).toHaveLength(1);
+    expect(pasVus([m("08:00", "Vieux")], "illisible", a("11:00"))).toEqual([]);
   });
 });

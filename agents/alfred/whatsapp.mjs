@@ -400,6 +400,52 @@ function avecBase(fn, base = BASE) {
 
 const listeAutorisee = () => lireListe(existsSync(LISTE) ? readFileSync(LISTE, "utf8") : "");
 
+// ── Relire avant d'écrire (1er janvier 2027) ─────────────────────────────────
+// Alfred préparait un texte sans avoir vu le dernier message reçu entre temps. Chaque lecture d'une
+// discussion est notée ({ jid: heure }) ; à l'envoi du texte à Marc, le programme regarde si la personne a
+// écrit depuis. Ni nom ni message dans le fichier.
+const LUS = "etat/whatsapp-lus.json";
+const lireLus = () => {
+  try {
+    const o = JSON.parse(readFileSync(LUS, "utf8"));
+    return o && typeof o === "object" && !Array.isArray(o) ? o : {};
+  } catch {
+    return {};
+  }
+};
+function noterLecture(jids, quand) {
+  try {
+    writeFileSync(LUS, JSON.stringify({ ...lireLus(), ...Object.fromEntries(jids.map((j) => [j, quand.toISOString()])) }));
+  } catch {
+    // jamais une raison de ne pas lire
+  }
+}
+/** Sans lecture notée : ce que la personne a écrit dans les deux heures avant le texte n'a pas été vu. */
+const SANS_LECTURE_H = 2;
+/** Les messages reçus après `lu` (ou, sans lecture, peu avant que le texte soit `prepare`). Une réponse de Marc depuis les couvre. */
+export function pasVus(rows, lu, prepare) {
+  const jour = lu ? new Date(lu) : null;
+  const depuis = jour && !Number.isNaN(jour.getTime()) ? jour : new Date(prepare.getTime() - SANS_LECTURE_H * 3_600_000);
+  const apres = rows.filter((m) => appleVersDate(m.date) > depuis && (m.moi || contenu(m.type, m.texte, m.titre)));
+  const fin = apres.map((m) => !!m.moi).lastIndexOf(true);
+  return apres.slice(fin + 1);
+}
+/** La ligne pour Marc sous un texte WhatsApp : ce que la personne a écrit et qu'Alfred n'a pas lu. null : rien de neuf, ou rien de sûr. */
+export function nouveauDepuisLecture(brut, prepare = new Date(), lire = (jid) => avecBase((q) => messages(q, jid, new Date(prepare.getTime() - 86_400_000), 30))) {
+  try {
+    const prep = lirePreparation(brut);
+    const entree = prep.erreur ? null : trouver(listeAutorisee(), prep.nom);
+    if (!entree) return null;
+    const neufs = pasVus(lire(entree.jid), lireLus()[entree.jid], prepare);
+    if (!neufs.length) return null;
+    const d = neufs.at(-1);
+    const dit = String(contenu(d.type, d.texte, d.titre) ?? "").replace(/[*_`\s]+/g, " ").trim();
+    return `${neufs.length > 1 ? `${neufs.length} nouveaux messages` : "Nouveau message"} de ${entree.nom} à ${heure(appleVersDate(d.date)).slice(-5)}, pas encore lu${neufs.length > 1 ? "s" : ""} par Alfred : « ${dit.length > 160 ? `${dit.slice(0, 159)}…` : dit} »`;
+  } catch {
+    return null;
+  }
+}
+
 // ── Les vocaux : transcrits sur le Mac (ffmpeg + whisper.cpp, gratuits, sans internet) ───────
 const MEDIA_DIR = join(BASE, "..", "Message");
 const VOCAUX = "etat/whatsapp-vocaux";
@@ -572,7 +618,9 @@ function main() {
     const depuis = lireDate(option(args, "--depuis", ""));
     const max = Math.min(Math.max(Number(option(args, "--max", 200)) || 200, 1), 2000);
     const compteur = { reste: Math.min(Math.max(Number(option(args, "--vocaux", 10)) || 0, 0), 200) };
+    const debut = new Date();
     const lignes = avecBase((q) => afficher(entree, vocaux(messages(q, entree.jid, depuis, max), compteur)));
+    noterLecture([entree.jid], debut);
     console.log([`# WhatsApp avec ${entree.nom} · ${lignes.length} message(s)`, ...lignes].join("\n"));
     return;
   }
@@ -608,12 +656,14 @@ function main() {
     const depuis = lireDate(option(args, "--depuis", ""));
     if (!depuis) throw new Error("Donne --depuis \"AAAA-MM-JJ HH:MM\" (l'heure du dernier point).");
     const compteur = { reste: 30 };
+    const debut = new Date();
     const blocs = avecBase((q) =>
       liste
         .map((x) => ({ x, lignes: afficher(x, vocaux(messages(q, x.jid, depuis, 50), compteur)) }))
         .filter((b) => b.lignes.length)
         .map((b) => [`## ${b.x.nom}`, ...b.lignes].join("\n")),
     );
+    noterLecture(liste.map((x) => x.jid), debut);
     console.log(blocs.length ? blocs.join("\n\n") : `Rien de nouveau sur WhatsApp depuis le ${heure(depuis)}.`);
     return;
   }

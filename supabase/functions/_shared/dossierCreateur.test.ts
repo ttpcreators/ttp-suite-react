@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { memoireTriee, texteDossierCreateur, type DossierCreateur } from "./dossierCreateur.ts";
+import { derniersPosts, memoireTriee, texteDossierCreateur, type DossierCreateur } from "./dossierCreateur.ts";
 
 const vide: DossierCreateur = { nom: "Zoé Test", fiche: {}, memoire: [], collabs: [], briefs: [], taches: [], rdv: [], echanges: [] };
 
@@ -55,5 +55,25 @@ describe("texteDossierCreateur", () => {
   });
   it("memoireTriee : REFUS, puis PRÉFÉRENCE, puis le reste", () => {
     expect(memoireTriee([{ info: "x" }, { info: "PRÉFÉRENCE : y" }, { info: "REFUS : z" }]).map((m) => m.info)).toEqual(["REFUS : z", "PRÉFÉRENCE : y", "x"]);
+  });
+});
+
+describe("ses vrais comptes et ses derniers posts (1er janvier 2027)", () => {
+  const fiche = {
+    handle: "@zoemrt", instagram: "@zoemrt_", tiktok: "https://www.tiktok.com/@zoemrt?lang=fr",
+    ig: { ok: "2027-01-01T05:00:00Z", feed: [1, 2, 3, 4, 5].map((j) => ({ at: `2026-12-0${j}T10:00:00Z`, type: "VIDEO", views: 1000 * j, caption: `Vidéo ${j}` })) },
+  };
+  const vide = { nom: "Zoé", memoire: [], collabs: [], briefs: [], taches: [], rdv: [], echanges: [] };
+  it("l'adresse Instagram vient du compte Instagram, pas du @ de la fiche", () => {
+    const t = texteDossierCreateur({ ...vide, fiche, posts: derniersPosts(fiche) });
+    expect(t).toContain("https://www.instagram.com/zoemrt_ · TikTok https://www.tiktok.com/@zoemrt");
+    expect(t).toContain("DÉJÀ PUBLIÉS");
+    expect(t).toContain("Vidéo 5");
+    expect(t).not.toContain("Vidéo 1");
+    expect(t.indexOf("Vidéo 5")).toBeLessThan(t.indexOf("Vidéo 4"));
+  });
+  it("aucun relevé : dit, sans rien inventer", () => {
+    expect(derniersPosts({})).toEqual([]);
+    expect(texteDossierCreateur({ ...vide, fiche: {}, posts: [] })).toContain("Aucun relevé par l'app.");
   });
 });

@@ -54,6 +54,8 @@
 //       résultat n'est pas noté, à redemander à Marc (27 décembre 2026, _shared/apresVisio.ts)
 //       En journée, en plus : aCaler, les dates proposées par mail ou repérées par Alfred
 //       ({ reperees: [lignes de etat/dates-a-caler.txt] }) absentes de l'agenda (_shared/dateProposee.ts)
+//   { action: "verifier_texte", pour, texte } → { erreur } : ce qui est faux sur un créateur dans un texte
+//       WhatsApp (abonnés, compte, lien de connexion d'un autre, _shared/controleCreateur.ts), sinon null
 //   { action: "pannes" }                  → les outils du connecteur d'Alfred tombés en panne et pas revenus
 //       ({ pannes: [{ cle, nom, depuis, fois }] }, _shared/pannesOutils.ts), rappelés chaque jour à Marc
 //   { action: "noter_envoi", canal, … }   → un envoi fait hors du connecteur (WhatsApp parti par le
@@ -64,6 +66,9 @@
 // (ALFRED_BOT_TOKEN), le même est posé côté Supabase ; le jeton lui-même ne circule jamais.
 // ============================================================================
 
+import { createurDuContact } from "../_shared/contexteAgent.ts";
+import { erreurCreateur } from "../_shared/controleCreateurDb.ts";
+import type { FicheRoster } from "../_shared/mediakitControle.ts";
 import { SANS_CLE } from "../_shared/cleAgent.ts";
 import { CALENDAR_ID, gcalFetch, getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
 import { meetLinkOf } from "../_shared/meetEvent.ts";
@@ -297,6 +302,14 @@ Deno.serve(async (req: Request) => {
     const { data, error } = await depot.createSignedUploadUrl(path);
     if (error || !data) return json({ error: error?.message ?? "adresse d'envoi refusée" }, 500);
     return json({ ok: true, envoi: data.signedUrl, type: ext === "mp4" ? "video/mp4" : "image/jpeg", url: depot.getPublicUrl(path).data.publicUrl });
+  }
+  // Un texte WhatsApp avant qu'il arrive chez Marc : abonnés, compte ou lien de connexion faux (1er janvier 2027).
+  if (body.action === "verifier_texte") {
+    const sb = getServiceClient();
+    const { data } = await sb.from("creators").select("*");
+    const roster = (data as FicheRoster[] | null) ?? [];
+    const lecteur = createurDuContact(String(body.pour ?? "").slice(0, 120), roster);
+    return json({ erreur: await erreurCreateur(sb, { texte: String(body.texte ?? "").slice(0, 6000), roster, lecteurs: lecteur ? [lecteur] : [] }) });
   }
   if (body.action === "lien_partage") {
     const path = String(body.path ?? "");

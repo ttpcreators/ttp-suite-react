@@ -131,6 +131,7 @@ if (( installe == 0 )); then
   done
   if (( ! repartie )); then
     note "écoute pas repartie après l'installation : relance"
+    print -rn -- "pas repartie après une mise à jour" > "$DEST/etat/ecoute-arret.txt"
     launchctl kickstart -k "gui/$(id -u)/com.ttp.alfred.ecoute" >> "$LOG" 2>&1
     sleep 60
     vu=$(cat "$DEST/etat/ecoute-vu" 2>/dev/null)

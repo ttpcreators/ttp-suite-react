@@ -175,6 +175,8 @@ for nom in com.ttp.alfred com.ttp.alfred.ecoute com.ttp.alfred.maj; do
   # La minuterie des passages n'est relancée que si elle a changé : l'arrêter tue le passage en cours
   # (le tour de minuit du 31 décembre 2026, perdu pendant une mise à jour).
   [[ "$nom" == com.ttp.alfred && "$avant" == "$(cat "$AGENTS/$nom.plist")" ]] && launchctl print "gui/$(id -u)/$nom" >/dev/null 2>&1 && continue
+  # Un arrêt voulu : il ne compte pas comme un redémarrage en boucle (pannes.mjs).
+  [[ "$nom" == com.ttp.alfred.ecoute && -d "$DEST/etat" ]] && print -rn -- "mise à jour" > "$DEST/etat/ecoute-arret.txt"
   launchctl bootout "gui/$(id -u)/$nom" 2>/dev/null || true
   launchctl bootstrap "gui/$(id -u)" "$AGENTS/$nom.plist"
 done
