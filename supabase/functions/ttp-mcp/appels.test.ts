@@ -9,6 +9,7 @@ const ID = "aaaaaaaa-0000-4000-8000-000000000001";
 const RDV = "eeeeeeee-0000-4000-8000-000000000001";
 const MARC = { userId: "u-marc", founder: true, agent: true, nomAgent: null };
 const T1 = "11111111-0000-4000-8000-000000000001", T2 = "22222222-0000-4000-8000-000000000002", C1 = "33333333-0000-4000-8000-000000000003";
+const M1 = "44444444-0000-4000-8000-000000000004", I1 = "55555555-0000-4000-8000-000000000005";
 const appel = { id: ID.toUpperCase(), contact: "ZZZ Nova", type: "marque", date: "2026-12-30", heure: "14:00", duree_min: 10, resume: "ZZZ garde la date de mars.", decide: [{ a: "02:10", texte: "La date" }], promesses: [{ a: "12:40", qui: "Marc", quoi: "Le brief", pour: "lundi", suite: T1 }], actions: [{ quoi: "tache_creee", id: T1 }], marque: "ZZZ Nova" };
 
 function base(panne?: string) {
@@ -16,7 +17,7 @@ function base(panne?: string) {
     appels_lecteurs: [{ user_id: "u-marc" }, { user_id: "u-gianni" }], appels_resumes: [], journal: [],
     creators: [{ id: "c1", name: "ZZZ ORION" }], contacts: [{ id: "k1", brand: "ZZZ Nova" }], events: [{ id: RDV, date: "2026-12-30", time: "14:00", title: "Visio ZZZ Nova", type: "call", deleted: false }],
     appels_textes: [], creator_pool: [], athlete_pool: [],
-    todos: [{ id: T1, due: "2027-01-04", done: false, visible_createur: false }, { id: T2, due: null, done: false, visible_createur: false }], actions: [{ id: C1 }],
+    todos: [{ id: T1, due: "2027-01-04", done: false, visible_createur: false }, { id: T2, due: null, done: false, visible_createur: false }], actions: [{ id: C1 }], memoire_createurs: [{ id: M1 }], ideas: [{ id: I1 }],
   };
   const from = (nom: string) => {
     const f: ((l: L) => boolean)[] = [];
@@ -136,7 +137,7 @@ describe("les appels de Marc (connecteur)", () => {
   });
   it("le compte rendu se copie comme celui d'une réunion, sans partie vide", async () => {
     const b = base();
-    const points = { presents: "Marc, Léa (ZZZ Nova)", a_savoir: [{ a: "21:00", texte: "Léa préfère les mails courts" }], pas_tranche: [{ texte: "Les droits" }], ensuite: "Point avec Léa le mardi 12 janvier." };
+    const points = { presents: "Marc, Léa (ZZZ Nova)", a_savoir: [{ a: "21:00", texte: "Léa préfère les mails courts", suite: "ici" }], pas_tranche: [{ texte: "Les droits" }], ensuite: "Point avec Léa le mardi 12 janvier." };
     expect((await b.lance("deposer_appel", { ...appel, ...points })).text).toContain("1 point(s) sans moment");
     expect(compteRendu(lireAppel(b.t.appels_resumes[0]))).toBe([
       "COMPTE RENDU · ZZZ Nova (marque) · mercredi 30 décembre 2026, 14 h · 10 min\nPrésents : Marc, Léa (ZZZ Nova)",
@@ -146,6 +147,20 @@ describe("les appels de Marc (connecteur)", () => {
     expect(compteRendu(lireAppel({ ...appel, partiel: true }), "la voix de ZZZ manque")).toContain("INCOMPLET : la voix de ZZZ manque.");
     const long = await b.lance("deposer_appel", { ...appel, resume: "ZZZ parle. ".repeat(120) });
     expect([long.isError, long.text]).toEqual([true, expect.stringContaining("5 phrases au plus")]);
+  });
+  it("chaque information a sa place dans l'app, ou « ici » si elle ne doit pas sortir du compte rendu", async () => {
+    const b = base();
+    const depose = (suite: string | undefined, actions: L[] = []) => b.lance("deposer_appel", { ...appel, a_savoir: [{ a: "5:10", texte: "Pas libre du 12 au 16", ...(suite ? { suite } : {}) }], actions: [...appel.actions, ...actions] });
+    for (const suite of [undefined, M1, "memoire"]) { const r = await depose(suite); expect([r.isError, r.text]).toEqual([true, expect.stringContaining("rangée(s) nulle part")]); }
+    expect((await depose(C1, [{ quoi: "memoire", id: C1 }])).text).toContain("Rien n'existe");
+    for (const [quoi, id, ou] of [["memoire", M1, "memoire"], ["idee", I1, "idees"], ["rendez_vous", RDV, "planning"], ["carte", C1, "carte"]]) {
+      const r = await depose(id, [{ quoi, id }]);
+      expect(r.isError, r.text).toBeFalsy();
+      expect(lireAppel(b.t.appels_resumes[0]).a_savoir).toEqual([{ a: "5:10", texte: "Pas libre du 12 au 16", ou }]);
+    }
+    expect((await depose(M1, [{ quoi: "memoire", id: M1 }, { quoi: "idee", id: I1 }])).text).toContain("1 tâche créée · 2 infos rangées.");
+    await depose("ici");
+    expect(lireAppel(b.t.appels_resumes[0]).a_savoir).toEqual([{ a: "5:10", texte: "Pas libre du 12 au 16" }]);
   });
   it("retire, et le redit sans erreur", async () => {
     const b = base();

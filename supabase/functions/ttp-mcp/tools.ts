@@ -5149,14 +5149,17 @@ const memoireCreateur: Tool = {
       const info = str(a.info, 1000);
       const source = couper([nomSigne(ctx), str(a.source, 80)].filter(Boolean).join(" · "), 100);
       // La même note deux fois ne sert à rien (la mémoire est relue à chaque passage).
-      const { data: notes } = await db.from("memoire_createurs").select("info").ilike("creatrice", esc(who)).limit(300);
-      if (((notes as Json[] | null) ?? []).some((n) => nk(String(n.info ?? "")) === nk(info))) return ok(`Déjà noté pour ${titleCase(who)} : rien à ajouter.`);
-      let { error } = await insererAgent(sb, "memoire_createurs", { creatrice: who, categorie: cat, info, date, source }, { grant_id: ctx.grantId });
+      const { data: notes } = await db.from("memoire_createurs").select("id, info").ilike("creatrice", esc(who)).limit(300);
+      const deja = ((notes as Json[] | null) ?? []).find((n) => nk(String(n.info ?? "")) === nk(info));
+      if (deja) return ok(`Déjà noté pour ${titleCase(who)} : rien à ajouter. [note ${deja.id}]`);
+      // Donné d'avance : l'agent cite la note qui porte une information d'un appel (deposer_appel).
+      const id = crypto.randomUUID();
+      let { error } = await insererAgent(sb, "memoire_createurs", { id, creatrice: who, categorie: cat, info, date, source }, { grant_id: ctx.grantId });
       // Repli tant que le SQL 2026-12-09-memoire-refus-envie n'est pas lancé : la base refuse
       // « refus » ou « envie », on garde la note dans l'ancienne catégorie avec le préfixe.
       const repli = categorieRefusee(error) ? repliAncien(cat, info) : null;
-      if (repli) ({ error } = await insererAgent(sb, "memoire_createurs", { creatrice: who, categorie: repli.categorie, info: repli.info, date, source }, { grant_id: ctx.grantId }));
-      return error ? fail(`Note non ajoutée : ${error.message}`) : ok(`Noté pour ${titleCase(who)} (${repli ? `${cat}, rangé en ${repli.categorie} avec le préfixe en attendant la mise à jour de la base` : cat}).`);
+      if (repli) ({ error } = await insererAgent(sb, "memoire_createurs", { id, creatrice: who, categorie: repli.categorie, info: repli.info, date, source }, { grant_id: ctx.grantId }));
+      return error ? fail(`Note non ajoutée : ${error.message}`) : ok(`Noté pour ${titleCase(who)} (${repli ? `${cat}, rangé en ${repli.categorie} avec le préfixe en attendant la mise à jour de la base` : cat}). [note ${id}]`);
     }
     const { data } = await db.from("memoire_createurs").select("categorie, info, date, cree_le").ilike("creatrice", like(who)).order("cree_le", { ascending: false }).limit(40);
     return ok([`# Mémoire · ${titleCase(who)}`, lines(((data as Json[] | null) ?? []).map((m) => `- [${m.categorie}] ${infoAffichee(m.categorie, m.info)}${m.date ? ` (${m.date})` : ""}`), "Rien en mémoire.")].join("\n"));

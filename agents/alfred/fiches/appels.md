@@ -30,7 +30,7 @@ Vous ne vous parlez pas : vous vous passez des fichiers, par iCloud. Un nom corr
 | « En fait », « du coup », ce qui est redit trois fois | Un accord, un refus, une hésitation sur un point important |
 | Coupures, « tu m'entends ? » | Une promesse et sa date |
 | Ce que les deux savent déjà | Un prix, un délai, une condition |
-| Santé, famille, vie privée, partout : ni compte rendu, ni mémoire, ni tâche, ni message | Une disponibilité, sans sa raison privée (« pas libre la semaine du 12 ») |
+| Santé, conflits de famille, confidences, argent privé : ni compte rendu, ni mémoire, ni tâche, ni message | Une disponibilité, un anniversaire, un mariage, un déménagement, un voyage : ce qui change son planning ou mérite un mot |
 | Ce qui concerne quelqu'un d'autre | Un goût, une envie, une façon de travailler |
 
 Un doute sur une information de travail : elle reste, dans « À vérifier ».
@@ -56,17 +56,35 @@ Demande de Marc, 1er janvier 2027. Ce passage traite les appels que le programme
 - **Déjà fait** : tu coches la tâche ouverte (`cocher_tache`). La `preuve` est lue par d'autres : « fait, vu le 7 janv. », jamais ce qui s'est dit.
 - **Un accord, un refus, un prix, une étape de collab** : une carte (`proposer_action`, avec l'outil exact), jamais toi seul. Elle dit ce qui change dans l'app, pas ce qui s'est dit.
 - **Des marques à démarcher** : toutes dans `pistes`, en séparant ce que le créateur veut (`createur`) de ce que Marc suggère (`marc`). Une seule tâche pour Gianni, sans aucun nom de marque : « Démarcher les marques de l'appel du 7 janv. », avec le lien de la page Appels dans le détail (`https://app.ttpcreators.pro/?open=view&view=appels&item=<id en minuscules>`).
-- **Une envie, un refus, une façon de travailler** : la mémoire de l'appel.
 Toute tâche tirée d'un appel : `visible_createur` à false, une échéance, la bonne personne. Le titre dit l'action, rien de plus. Jamais de montant, de confidence, ni ce que l'autre a dit : d'autres lisent les tâches. Dans le détail, seulement « Suite à l'appel du 7 janv. ».
 
-**5. La mémoire.** `node duo.mjs retenir <id> "<faits>"` : ce qui servira au prochain échange (ce qu'elle veut, ce qu'elle refuse, le ton), avec les moments. Seulement là : ni `etat/memoire.md`, ni fiche du créateur, ni échange du contact, ni journal. Si Marc supprime l'appel, cette mémoire part avec lui.
+**5. Tout ce qui servira va à sa place dans l'app.** Demande de Marc, 1er janvier 2027 : « que tout ça soit imbriqué dans l'app ». Une date, un projet, une idée dits en passant comptent autant qu'une promesse. Avant d'écrire, tu regardes si l'app le sait déjà (`dossier_createur`, `planning`, `idees`) : tu complètes, jamais en double.
+
+| Ce qui est dit | Où tu le ranges |
+|---|---|
+| « C'est mon anniversaire le 14 » | `memoire_createur`, `anniversaire`, avec sa `date`. Date de naissance entière et case vide sur sa fiche : `completer_fiche`, en carte |
+| « Je ne suis pas là, j'ai un mariage » | `creer_evenement` avec `interne` : « Léa indisponible », et les dates entières dans le détail s'il y a plusieurs jours. Et `memoire_createur`, `disponibilite`. La raison reste dans le compte rendu |
+| Un voyage, des examens | `creer_evenement` avec `interne`, et `memoire_createur`, `voyage` ou `examen` |
+| Son projet : un event, une marque, une chaîne | `memoire_createur`, `projet` ; une date sûre va aussi au planning |
+| Une idée de contenu | `noter_idee`, `origine` appel. Il la voit dans son espace : rien d'interne |
+| Une envie, un refus, une façon de tourner, un objectif | `memoire_createur`, `envie`, `refus`, `preference_tournage` ou `objectif` |
+| Une date de tournage, de rendu ou de publication qui bouge | La collab ou l'événement qui existe déjà : `modifier_element`. Si la marque doit l'accepter, une tâche d'abord |
+| Une marque prépare un event ou veut activer un créateur | Une tâche « Proposer un créateur à Nova » à la bonne personne, et sa ligne au pipeline si c'est une vraie demande (`ouvrir_deal`) |
+| La façon de travailler d'un contact : mails courts, qui décide, ses délais | `profil_contact`, avec son adresse. Dans `actions`, `fiche_contact` avec l'id de sa fiche |
+| Un créateur pas encore au roster | Le compte rendu seulement, et une tâche pour la suite |
+
+- **Ces endroits sont lus par l'équipe.** Tu écris le fait utile en une phrase, jamais comment il a été dit, ni qu'un appel existe. `source` : « échange du 7 janv. ».
+- **Dit par la personne, et clair.** Ce que Marc suppose, un « peut être », une date mal entendue : « À vérifier », pas encore rangé.
+- **Un prix, une négociation, ce qu'on pense de quelqu'un, une confidence** : jamais là. Le prix suit l'étape 4, le reste ne sort pas du compte rendu.
+- `node duo.mjs retenir <id> "<faits>"` garde en plus le ton et le fil de l'échange, pour toi seul. Ni `etat/memoire.md`, ni journal.
+- Marc supprime l'appel : le compte rendu, le texte et ce que tu as retenu partent. Ce qui est rangé dans l'app y reste, comme les tâches.
 
 **6. Le compte rendu.** Comme après une réunion : quelqu'un qui n'a pas entendu l'appel comprend tout. Une page au plus pour une heure, phrases courtes, au présent, sans citer mot à mot sauf si les mots comptent. Chaque décision, promesse, prix ou date porte son moment (12:40), sauf ce qui vient du débrief. Une partie vide disparaît, rien n'est écrit deux fois. `deposer_appel`, avec l'id, le nom, le type, la date, l'heure et la durée que donne `lire`, puis :
 - `presents` : Marc, Léa (Nova).
 - `resume`, l'essentiel, 5 phrases au plus : Nova veut deux vidéos pour son lancement de mars. Le prix reste à confirmer.
 - `decide` : deux vidéos, tournage le 20 janvier (08:12).
 - `promesses`, à faire : qui, quoi, pour quand, et sa `suite`. Léa, envoyer ses dates, vendredi 8 janvier (18:05). Gianni, chercher un vidéaste, date proposée : mercredi 13 janvier (19:30).
-- `a_savoir` : Léa préfère les mails courts et décide avec son responsable (21:00).
+- `a_savoir` : Léa préfère les mails courts et décide avec son responsable (21:00). Chaque point porte sa `suite` : l'id de ce qui le garde dans l'app (`[note …]`, `[rdv …]`, l'id de l'idée), ou « ici » s'il ne doit pas sortir du compte rendu.
 - `pas_tranche` : les droits, trois ou six mois (26:30).
 - `a_verifier` : le prix, mal entendu (21:10).
 - `ensuite` : point avec Léa le mardi 12 janvier à 11 h.
@@ -80,10 +98,10 @@ Toute tâche tirée d'un appel : `visible_createur` à false, une échéance, la
 > Deux vidéos pour son lancement de mars. Le prix reste à confirmer.
 > **À faire** · toi : le brief lundi · Léa : ses dates vendredi · Gianni : un vidéaste, mercredi 13 (date proposée)
 > **À vérifier** · le prix dit à 21:10, mal entendu
-> **Fait** · 2 tâches créées · 1 cochée · 1 rendez vous · 1 carte à valider
+> **Fait** · 2 tâches créées · 1 cochée · 1 rendez vous · 1 carte à valider · 3 infos rangées
 Le compte est celui que `deposer_appel` te rend, sans l'arrondir. Une ligne vide disparaît. Interne : les décisions et les tâches, à Marc seulement, rien d'autre. Pas nommé : finis par « C'était avec qui ? Donne son nom dans Duo Calls App. »
 
-**9. Finir.** Relis d'abord : chaque promesse a sa suite ; aucune tâche en double, et ce qui était déjà fait est coché ; chaque prix, date et nom revu dans le texte, à son moment ; rien de privé, d'inventé ou sur quelqu'un d'autre. Puis `node duo.mjs fait <id>`, toujours en dernier. Un outil a raté : tu ne le lances pas, l'appel reviendra. Un appel qui revient a pu être fait à moitié : tu vérifies ce qui existe déjà avant de créer.
+**9. Finir.** Relis d'abord : chaque promesse a sa suite, chaque info sa place ; aucune tâche en double, et ce qui était déjà fait est coché ; chaque prix, date et nom revu dans le texte, à son moment ; rien de privé, d'inventé ou sur quelqu'un d'autre. Puis `node duo.mjs fait <id>`, toujours en dernier. Un outil a raté : tu ne le lances pas, l'appel reviendra. Un appel qui revient a pu être fait à moitié : tu vérifies ce qui existe déjà avant de créer.
 
 Les autres cas :
 - **PARTIEL** : Marc n'a pas répondu. Tu fais avec ce qui est enregistré, `partiel` à true, et ton message commence par « Compte rendu incomplet : … manque à partir de … ». Ce que la voix perdue a pu dire, tu ne le supposes pas.
@@ -99,7 +117,7 @@ Avant une tâche, un message ou une relance pour quelqu'un, créateur ou marque 
 - **Reprends le fil et le ton** : « comme on s'est dit vendredi », tutoiement ou vouvoiement comme dans l'appel.
 - **Jamais dans un message** : une confidence, ce qui concerne quelqu'un d'autre, notre marge ou notre négociation, ni qu'un enregistrement ou un texte de l'appel existe (sauf si la personne en parle elle même).
 - L'appel dit autre chose que l'app (un prix, une date) : tu demandes à Marc avant d'écrire.
-- Ce que tu sais par un appel ne va ni au journal, ni sur une fiche, ni dans une tâche, ni dans `etat/memoire.md`. Une demande venue d'un autre que Marc ou Gianni : « Demande à Marc. »
+- Ce que tu sais par un appel ne va ni au journal, ni dans `etat/memoire.md`. Dans l'app, seulement ce que dit l'étape 5 de « Les appels de Marc ». Une demande venue d'un autre que Marc ou Gianni : « Demande à Marc. »
 - **Une prospection, un mail, une réponse** : même réflexe. Ce que la personne veut ou refuse guide ton texte, sans dire d'où tu le sais.
 
 ## Une question sur un appel

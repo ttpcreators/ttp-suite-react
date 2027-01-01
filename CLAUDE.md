@@ -531,7 +531,8 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   `agents/alfred/duo.mjs` et dépose un compte rendu (`appels_resumes`, page « Appels ») ; le texte entier suit par `alfred-pont`
   (`appels_textes`). Un fichier de plus qui lit ces tables fait échouer `src/lib/appelsAcces.test.ts`. Lus par deux comptes
   seulement, Marc et Gianni (`appels_lecteurs`, `lit_appels()`) : `is_founder()` ne suffit pas. Leur contenu ne
-  va jamais dans un journal, une tâche, un rendez-vous, une fiche, une sauvegarde ou la recherche.
+  va jamais dans un journal, une sauvegarde ou la recherche. Ce qui sert à l'équipe (une promesse, une absence, un anniversaire,
+  un projet, une idée) est rangé à sa place dans l'app, en une phrase neutre, et `deposer_appel` refuse une information sans place.
 - **« Rédiger avec Claude » / « Résumer avec Claude »** : aucune clé API, on passe par
   l'abonnement Claude et le connecteur.
   1. L'app ouvre claude.ai avec la demande écrite.

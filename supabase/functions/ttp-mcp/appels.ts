@@ -12,7 +12,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4
 import type { AdminTool } from "./admin.ts";
 import type { Ctx } from "./oauth.ts";
 import { ACTION_VISIO, detailVisio, estResultat, RESULTATS } from "../_shared/apresVisio.ts";
-import { type ActionAppel, type Appel, chercherAppels, COLONNES_APPEL, compteActions, type Fiches, ID_APPEL, lireActions, lireAppel, lireDepot, promessesSansSuite, quiEstCe, texteAppel } from "../_shared/appels.ts";
+import { type ActionAppel, type Appel, chercherAppels, COLONNES_APPEL, compteActions, type Fiches, ID_APPEL, lireActions, lireAppel, lireDepot, promessesSansSuite, rangerPoints, quiEstCe, texteAppel } from "../_shared/appels.ts";
 import { ilikeExact } from "../_shared/ilikeExact.ts";
 import { lignePage } from "../_shared/lienApp.ts";
 import { nomDuRoster } from "../_shared/nomRoster.ts";
@@ -71,17 +71,20 @@ const qui = (nom: string, type: string, f: Fiches | null) => (f ? quiEstCe(nom, 
 /** Chaque action annoncée existe vraiment, et une tâche tirée d'un appel a une échéance et reste interne. null : tout est bon. */
 async function controlerActions(sb: SupabaseClient, l: readonly ActionAppel[]): Promise<string | null> {
   const ids = (f: (x: ActionAppel) => boolean) => [...new Set(l.filter(f).map((x) => x.id))];
-  const t = ids((x) => x.quoi.startsWith("tache_")), e = ids((x) => x.quoi === "rendez_vous"), c = ids((x) => x.quoi === "carte");
-  const [taches, rdvs, cartes] = await Promise.all([
+  const t = ids((x) => x.quoi.startsWith("tache_")), e = ids((x) => x.quoi === "rendez_vous"), c = ids((x) => x.quoi === "carte"), m = ids((x) => x.quoi === "memoire"), i = ids((x) => x.quoi === "idee"), k = ids((x) => x.quoi === "fiche_contact");
+  const [taches, rdvs, cartes, notes, idees, fiches] = await Promise.all([
     t.length ? sb.from("todos").select("id, text, due, done, visible_createur").in("id", t) : { data: [], error: null },
     e.length ? sb.from("events").select("id").in("id", e).eq("deleted", false) : { data: [], error: null },
     c.length ? sb.schema("agent").from("actions").select("id").in("id", c) : { data: [], error: null },
+    m.length ? sb.schema("agent").from("memoire_createurs").select("id").in("id", m) : { data: [], error: null },
+    i.length ? sb.from("ideas").select("id").in("id", i) : { data: [], error: null },
+    k.length ? sb.from("contacts").select("id").in("id", k) : { data: [], error: null },
   ]);
-  if (taches.error || rdvs.error || cartes.error) return "Impossible de vérifier les tâches, les rendez-vous ou les cartes pour le moment : réessaie.";
+  if ([taches, rdvs, cartes, notes, idees, fiches].some((r) => r.error)) return "Impossible de vérifier ce qui a été rangé dans l'app pour le moment : réessaie.";
   const lues = new Map(((taches.data as Json[] | null) ?? []).map((x) => [String(x.id), x]));
-  const la = new Set([...lues.keys(), ...[...((rdvs.data as Json[] | null) ?? []), ...((cartes.data as Json[] | null) ?? [])].map((x) => String(x.id))]);
-  const absente = [...t, ...e, ...c].find((id) => !la.has(id));
-  if (absente) return `Rien n'existe dans l'app sous l'id ${absente} : crée la tâche, le rendez-vous ou la carte d'abord, puis redonne son id.`;
+  const la = new Set([...lues.keys(), ...[rdvs, cartes, notes, idees, fiches].flatMap((r) => (r.data as Json[] | null) ?? []).map((x) => String(x.id))]);
+  const absente = [...t, ...e, ...c, ...m, ...i, ...k].find((id) => !la.has(id));
+  if (absente) return `Rien n'existe dans l'app sous l'id ${absente} : crée la tâche, le rendez-vous, la carte, la note ou l'idée d'abord, puis redonne son id.`;
   for (const x of l.filter((y) => y.quoi.startsWith("tache_"))) {
     const v = lues.get(x.id)!;
     if (x.quoi === "tache_cochee" ? v.done !== true : v.done !== true && !v.due) return x.quoi === "tache_cochee" ? `La tâche ${x.id} n'est pas cochée : cocher_tache d'abord.` : `La tâche ${x.id} n'a pas d'échéance : donne celle dite dans l'appel, sinon propose en une (et dis « date proposée » à Marc).`;
@@ -113,7 +116,7 @@ const deposer: AdminTool = {
   name: "deposer_appel",
   title: "Déposer le compte rendu d'un appel",
   description:
-    "Range le compte rendu d'un appel enregistré par Duo Calls App dans la page Appels, lue par Marc et Gianni seulement. Comme celui d'une réunion : quelqu'un qui n'a pas entendu l'appel le comprend, une page au plus pour une heure, chaque point avec son moment, une partie vide absente. Même id : il est remplacé en entier. Chaque promesse porte sa `suite` : l'id de sa tâche, de son rendez-vous ou de sa carte, pris dans `actions`, ou « a_verifier ». Sinon c'est refusé : l'appel n'est pas terminé. La réponse donne le compte exact à recopier dans le message à Marc. Le texte entier part tout seul, jamais ici. Jamais une confidence personnelle (santé, famille, argent privé). Un appel interne ou pas encore nommé est refusé. `rdv` et `resultat` notent aussi que la visio de l'agenda a eu lieu, sans rien écrire de ce qui s'est dit.",
+    "Range le compte rendu d'un appel enregistré par Duo Calls App dans la page Appels, lue par Marc et Gianni seulement. Comme celui d'une réunion : quelqu'un qui n'a pas entendu l'appel le comprend, une page au plus pour une heure, chaque point avec son moment, une partie vide absente. Même id : il est remplacé en entier. Chaque promesse porte sa `suite` : l'id de sa tâche, de son rendez-vous ou de sa carte, pris dans `actions`, ou « a_verifier ». Chaque information de `a_savoir` aussi : l'id de sa note de mémoire, de son rendez-vous, de son idée…, ou « ici ». Sinon c'est refusé : l'appel n'est pas terminé. La réponse donne le compte exact à recopier dans le message à Marc. Le texte entier part tout seul, jamais ici. Jamais une confidence personnelle (santé, famille, argent privé). Un appel interne ou pas encore nommé est refusé. `rdv` et `resultat` notent aussi que la visio de l'agenda a eu lieu, sans rien écrire de ce qui s'est dit.",
   inputSchema: {
     type: "object",
     properties: {
@@ -127,11 +130,11 @@ const deposer: AdminTool = {
       resume: { type: "string", description: "L'essentiel, cinq phrases au plus" },
       decide: { type: "array", maxItems: 20, description: "Ce qui est décidé", items: POINT },
       promesses: { type: "array", maxItems: 20, description: "À faire : qui, quoi, pour quand", items: { type: "object", properties: { a: { type: "string", description: "Moment dans l'appel, 12:40" }, qui: { type: "string" }, quoi: { type: "string" }, pour: { type: "string", description: "L'échéance dite, ou « date proposée : mercredi 13 janvier »" }, suite: { type: "string", description: "Id de la tâche, du rendez-vous ou de la carte, ou « a_verifier »" } }, required: ["quoi", "suite"], additionalProperties: false } },
-      a_savoir: { type: "array", maxItems: 20, description: "Ce qu'il faut savoir pour la suite : goûts, refus, façon de travailler, disponibilités", items: POINT },
+      a_savoir: { type: "array", maxItems: 20, description: "Ce qu'il faut savoir pour la suite : dates, disponibilités, projets, idées, goûts, refus, façon de travailler", items: { ...POINT, properties: { ...POINT.properties, suite: { type: "string", description: "Où c'est rangé dans l'app : un id de `actions`, ou « ici » si ça ne doit pas sortir du compte rendu" } }, required: ["texte", "suite"] } },
       pas_tranche: { type: "array", maxItems: 20, description: "Ce qui reste ouvert", items: POINT },
       a_verifier: { type: "array", maxItems: 20, description: "Mal entendu, flou ou contradictoire, et les questions à Marc", items: POINT },
       ensuite: { type: "string", description: "La suite : le prochain rendez-vous ou la prochaine étape" },
-      actions: { type: "array", maxItems: 40, description: "Tout ce que tu as fait dans l'app après cet appel", items: { type: "object", properties: { quoi: { type: "string", enum: ["tache_creee", "tache_mise_a_jour", "tache_cochee", "rendez_vous", "carte"] }, id: { type: "string", description: "Id entier" } }, required: ["quoi", "id"], additionalProperties: false } },
+      actions: { type: "array", maxItems: 40, description: "Tout ce que tu as fait dans l'app après cet appel", items: { type: "object", properties: { quoi: { type: "string", enum: ["tache_creee", "tache_mise_a_jour", "tache_cochee", "rendez_vous", "carte", "memoire", "idee", "fiche_contact"] }, id: { type: "string", description: "Id entier" } }, required: ["quoi", "id"], additionalProperties: false } },
       pistes: { type: "array", maxItems: 40, description: "Les marques à démarcher dont il a été question", items: { type: "object", properties: { marque: { type: "string" }, de: { type: "string", enum: ["createur", "marc", "autre"], description: "Qui en a parlé : le créateur la veut, ou Marc la suggère. Pas clair : autre" } }, required: ["marque", "de"], additionalProperties: false } },
       partiel: { type: "boolean", description: "Une voix ou un bout de texte manque" },
       createur: { type: "string", description: "Créateur du roster, si c'est sûr" },
@@ -154,6 +157,9 @@ const deposer: AdminTool = {
     if ("erreur" in actions) return fail(actions.erreur);
     const enLAir = promessesSansSuite(lu, actions);
     if (enLAir.length) return fail(`Appel pas terminé : ${enLAir.length} promesse(s) sans suite.\n${enLAir.map((p) => `- ${p.qui ? `${p.qui} : ` : ""}${p.quoi}`).join("\n")}\nPour chacune : une tâche, un rendez-vous ou une carte (son id dans \`suite\` et dans \`actions\`), ou « a_verifier » avec la question dans \`a_verifier\`.`);
+    const savoir = rangerPoints(a.a_savoir, actions);
+    if (savoir.enLAir.length) return fail(`Appel pas terminé : ${savoir.enLAir.length} information(s) rangée(s) nulle part.\n${savoir.enLAir.map((x) => `- ${x}`).join("\n")}\nPour chacune : le planning, la mémoire du créateur, une idée, une tâche ou la fiche contact (son id dans \`suite\` et dans \`actions\`), ou « ici » si elle ne doit pas sortir du compte rendu.`);
+    lu.a_savoir = savoir.points;
     const souci = await controlerActions(sb, actions);
     if (souci) return fail(souci);
     const notes: string[] = [];

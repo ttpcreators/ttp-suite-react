@@ -312,7 +312,7 @@ export function rendreAppel(f, e, texte) {
     !f.type && !f.ancien ? "Pas encore nommé : le compte rendu à Marc seulement, en lui demandant avec qui c'était. Rien dans TTP Suite avant." : null,
     f.qualite === "aVerifier" ? "Qualité à vérifier : un nom, un chiffre ou une date peut être faux." : null,
     autreMuet(f) ? `LA VOIX DE ${(f.contact ?? "L'AUTRE PERSONNE").toUpperCase()} MANQUE : ce que Marc dit, propose ou suppose n'est jamais son avis. N'écris jamais « ${f.contact ?? "l'autre"} veut, accepte ou refuse » sur la seule parole de Marc : son débrief le dit, ou c'est « À vérifier ».` : null,
-    "Pour Marc et Gianni seulement : rien de ce qui est dit ici au journal, sur une fiche, dans une tâche ou dans etat/memoire.md.",
+    "Pour Marc et Gianni seulement : rien au journal ni dans etat/memoire.md. Ce qui servira va à sa place dans l'app, en une phrase neutre (« Les appels de Marc », étape 5).",
     genre ? `INCOMPLET : ${ceQuiManque(f, genre)}.` : null,
     e.debrief ? `\n=== Le débrief de Marc (ses mots) : à fondre avec le texte en UN SEUL compte rendu ===\n${e.debrief.texte}` : null,
     e.retenu ? `\n=== Ce que tu as retenu de cet appel ===\n${e.retenu}` : null,

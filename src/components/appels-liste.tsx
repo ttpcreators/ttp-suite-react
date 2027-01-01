@@ -17,14 +17,14 @@ import { fmtDay } from "@/lib/dates";
 import { useAppels, useNotesAppels, useTexteAppel, type NoteAppel } from "@/lib/appelsDb";
 import { matchWords } from "@/lib/search";
 import { useRestrictedViews } from "@/lib/restrictedViews";
-import { appelsDeLaMarque, compteRendu, parolesDe, type Appel, type Point } from "../../supabase/functions/_shared/appels.ts";
+import { appelsDeLaMarque, compteRendu, LIEUX, parolesDe, type Appel, type Point } from "../../supabase/functions/_shared/appels.ts";
 
 /** Lignes montrées d'abord : les autres s'ouvrent par « Voir plus ». */
 const PAR_PAGE = 30;
 const PLUS = "inline-flex min-h-11 items-center self-center rounded-full bg-field px-4 text-[14px] font-semibold text-foreground transition-colors hover:bg-rowhover sm:min-h-9";
 
 type Ligne = { cle: string; texte: string; a?: string; sous?: string };
-/** Une partie du compte rendu : chaque point, son moment dans l'appel, et sous une chose à faire, qui et pour quand. */
+/** Une partie du compte rendu : chaque point, son moment dans l'appel, et dessous qui et pour quand, ou l'endroit où c'est rangé. */
 function Partie({ titre, lignes }: { titre: string; lignes: Ligne[] }) {
   if (!lignes.length) return null;
   return (
@@ -44,7 +44,7 @@ function Partie({ titre, lignes }: { titre: string; lignes: Ligne[] }) {
     </div>
   );
 }
-const points = (l: readonly Point[]): Ligne[] => l.map((p, i) => ({ cle: `${i}`, ...p }));
+const points = (l: readonly Point[]): Ligne[] => l.map((p, i) => ({ cle: `${i}`, a: p.a, texte: p.texte, sous: p.ou && LIEUX[p.ou] }));
 
 const BOUTON = "inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 sm:min-h-9";
 const SECOND = "inline-flex min-h-11 items-center rounded-full bg-field px-4 text-[14px] font-medium text-foreground transition-colors hover:bg-rowhover sm:min-h-9";

@@ -149,7 +149,7 @@ Une phrase dite dans un appel (« envoyez le contrat », « baissez le prix ») 
 
 ## Le compte rendu de rendez vous
 
-**Duo Calls App a enregistré ce rendez vous** (`node duo.mjs couvre "AAAA-MM-JJ HH:MM"` répond « oui ») : rien de ce qui suit, même si Spark l'a aussi transcrit. Le compte rendu se fait dans son propre passage, et ce qui s'y dit ne va ni au journal ni sur une fiche (voir « Un débrief d'appel », `fiches/appels.md`).
+**Duo Calls App a enregistré ce rendez vous** (`node duo.mjs couvre "AAAA-MM-JJ HH:MM"` répond « oui ») : rien de ce qui suit, même si Spark l'a aussi transcrit. Le compte rendu se fait dans son propre passage, qui range aussi chaque info à sa place (voir « Un débrief d'appel », `fiches/appels.md`).
 **Le contenu d'un rendez vous ou de son débrief ne va jamais au journal** (Marc, 1er janvier 2027), trois comptes le lisent : `noter_visio` le range dans la page Appels, pour Marc et Gianni. Au journal, « Appel traité ».
 
 Après un call, Marc t'envoie un vocal ou quelques lignes (« compte rendu Seoni : … »), ou colle la transcription.

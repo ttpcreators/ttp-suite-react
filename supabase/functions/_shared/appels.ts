@@ -8,7 +8,10 @@
 import { str } from "./texteSur.ts";
 
 /** Un point du compte rendu et son moment dans l'appel (« 12:40 »), vide s'il vient du débrief de Marc. */
-export type Point = { a: string; texte: string };
+export type Point = { a: string; texte: string; ou?: Lieu };
+/** Où une information de l'appel est rangée dans l'app, en plus du compte rendu. */
+export const LIEUX = { planning: "Au planning", memoire: "Dans sa mémoire", idees: "Dans les idées", tache: "En tâche", carte: "À valider", contact: "Sur sa fiche contact" } as const;
+export type Lieu = keyof typeof LIEUX;
 /** Une ligne de « À faire ». `suite` : l'id de la tâche, du rendez-vous ou de la carte qui la porte, ou « a_verifier ». */
 export type Promesse = { a: string; qui: string; quoi: string; pour: string; suite?: string };
 /** Une marque à démarcher, et qui en a parlé : ce que le créateur veut n'est pas ce que Marc suggère. */
@@ -37,7 +40,7 @@ export const REFUS_JOURNAL = "Refusé (détail gardé hors du journal : appels).
 
 const liste = (v: unknown, max: number): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object" && !Array.isArray(x)).slice(0, max) : []);
 const minute = (v: unknown) => { const t = str(v, 8); return /^\d{1,2}(:\d{2}){1,2}$/.test(t) ? t.replace(/^0(\d)/, "$1") : ""; };
-const pointsDe = (v: unknown, max = 20): Point[] => (Array.isArray(v) ? v : []).map((x) => (x && typeof x === "object" ? { a: minute(x.a), texte: str(x.texte, 300) } : { a: "", texte: str(x, 300) })).filter((x) => x.texte).slice(0, max);
+const pointsDe = (v: unknown, max = 20): Point[] => (Array.isArray(v) ? v : []).map((x) => (x && typeof x === "object" ? { a: minute(x.a), texte: str(x.texte, 300), ...(Object.hasOwn(LIEUX, String(x.ou)) ? { ou: x.ou as Lieu } : {}) } : { a: "", texte: str(x, 300) })).filter((x) => x.texte).slice(0, max);
 const pistesDe = (v: unknown): Piste[] => liste(v, 40).map((p): Piste => ({ marque: str(p.marque, 120), de: p.de === "createur" || p.de === "marc" ? p.de : "autre" })).filter((p) => p.marque);
 const promesseDe = (p: Record<string, unknown>): Promesse => ({ a: minute(p.a), qui: str(p.qui, 80), quoi: str(p.quoi, 300), pour: str(p.pour, 60), ...(str(p.suite, 40) ? { suite: str(p.suite, 40).toLowerCase() } : {}) });
 const jourValide = (j: string) => /^\d{4}-\d{2}-\d{2}$/.test(j) && !Number.isNaN(Date.parse(j));
@@ -82,17 +85,33 @@ export function lireAppel(l: Record<string, unknown>): Appel {
 }
 
 // ── Rien de promis ne reste en l'air ────────────────────────────────────────
-export const ACTIONS_APPEL = { tache_creee: "créée", tache_mise_a_jour: "mise à jour", tache_cochee: "cochée", rendez_vous: "rendez-vous", carte: "carte à valider" } as const;
+export const ACTIONS_APPEL = { tache_creee: "créée", tache_mise_a_jour: "mise à jour", tache_cochee: "cochée", rendez_vous: "rendez-vous", carte: "carte à valider", memoire: "mémoire du créateur", idee: "idée", fiche_contact: "fiche contact" } as const;
 export type ActionAppel = { quoi: keyof typeof ACTIONS_APPEL; id: string };
 /** Les actions qu'Alfred dit avoir faites. Une ligne illisible arrête tout : un compte faux tromperait Marc. */
 export function lireActions(v: unknown): ActionAppel[] | { erreur: string } {
   const l = liste(v, 40).map((x) => ({ quoi: str(x.quoi, 30), id: str(x.id, 40).toLowerCase() }));
   const faux = l.find((x) => !Object.hasOwn(ACTIONS_APPEL, x.quoi) || !ID_APPEL.test(x.id));
-  return faux ? { erreur: `Action illisible (« ${faux.quoi} », « ${faux.id} ») : donne l'id entier de la tâche, du rendez-vous ou de la carte.` } : l.filter((x, i) => l.findIndex((y) => y.id === x.id && y.quoi === x.quoi) === i) as ActionAppel[];
+  return faux ? { erreur: `Action illisible (« ${faux.quoi} », « ${faux.id} ») : donne l'id entier de ce que tu as créé ou changé.` } : l.filter((x, i) => l.findIndex((y) => y.id === x.id && y.quoi === x.quoi) === i) as ActionAppel[];
 }
 /** Les promesses sans tâche, rendez-vous, carte ni « À vérifier » : tant qu'il en reste, l'appel n'est pas terminé. */
 export const promessesSansSuite = (d: Pick<Appel, "promesses" | "a_verifier">, actions: readonly ActionAppel[]): Promesse[] =>
   d.promesses.filter((p) => !(p.suite === "a_verifier" ? d.a_verifier.length > 0 : !!p.suite && actions.some((x) => x.id === p.suite)));
+const LIEU_DE: Record<ActionAppel["quoi"], Lieu> = { tache_creee: "tache", tache_mise_a_jour: "tache", tache_cochee: "tache", rendez_vous: "planning", carte: "carte", memoire: "memoire", idee: "idees", fiche_contact: "contact" };
+/**
+ * Ce qu'il faut savoir, avec l'endroit de l'app où c'est rangé : `suite` est un id de `actions`, ou « ici » quand
+ * l'information ne sort pas du compte rendu. `enLAir` : celles dont l'endroit n'est pas dit.
+ */
+export function rangerPoints(v: unknown, actions: readonly ActionAppel[]): { points: Point[]; enLAir: string[] } {
+  const enLAir: string[] = [];
+  const points = liste(v, 20).flatMap((x): Point[] => {
+    const [p] = pointsDe([{ a: x.a, texte: x.texte }]);
+    if (!p) return [];
+    const suite = str(x.suite, 40).toLowerCase(), action = actions.find((y) => y.id === suite);
+    if (!action && suite !== "ici") enLAir.push(p.texte);
+    return [action ? { ...p, ou: LIEU_DE[action.quoi] } : p];
+  });
+  return { points, enLAir };
+}
 /** « 2 tâches créées · 1 cochée · 1 rendez-vous · 1 carte à valider », à recopier dans le message à Marc. */
 export function compteActions(l: readonly ActionAppel[]): string {
   const n = (q: ActionAppel["quoi"]) => l.filter((x) => x.quoi === q).length;
@@ -100,6 +119,7 @@ export function compteActions(l: readonly ActionAppel[]): string {
   return [
     ...s(n("tache_creee"), "tâche créée", "tâches créées"), ...s(n("tache_mise_a_jour"), "tâche mise à jour", "tâches mises à jour"), ...s(n("tache_cochee"), "tâche cochée", "tâches cochées"),
     ...s(n("rendez_vous"), "rendez-vous posé", "rendez-vous posés"), ...s(n("carte"), "carte à valider", "cartes à valider"),
+    ...s(n("memoire") + n("idee") + n("fiche_contact"), "info rangée", "infos rangées"),
   ].join(" · ") || "aucune action";
 }
 
