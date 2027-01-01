@@ -17,7 +17,7 @@ describe("points forts", () => {
   it("montre trois points au plus, du plus fort au moins fort, chacun avec source et date", () => {
     const r = pointsForts(base);
     expect(r.montres).toHaveLength(3);
-    expect(r.montres[0]).toMatchObject({ cle: "croissance", source: "relevé Instagram", date: jour });
+    expect(r.montres[0]).toMatchObject({ cle: "croissance", texte: "depuis le 3 octobre 2026", source: "relevé Instagram", date: jour });
     expect(r.montres.every((p) => p.source && p.date)).toBe(true);
     expect(tous(base).find((p) => p.cle === "cpm")!.chiffre).toBe("12,50\u00a0€ pour 1\u00a0000 vues");
   });

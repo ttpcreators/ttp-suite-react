@@ -13,7 +13,7 @@ function base(exclusivites: L[] = []) {
       { id: C2, name: "Zoé Test", handle: "@zoe.test", niche: "Mode", photo_url: null, mediakit: null, ig: null },
     ],
     prospects: [{ id: N1, brand: "Halto", contact_id: "k1" }],
-    collabs: [], propositions: [], propositions_suivi: [], fiches_vente: [],
+    collabs: [], propositions: [], propositions_suivi: [], fiches_vente: [], releves_createurs: [],
     module_rows: [{ module: "__app_state__", a: JSON.stringify({ exclusivites }) }],
   };
   const from = (nom: string) => {
@@ -89,7 +89,7 @@ describe("les pages de vente d'Alfred", () => {
     const l = b.t.propositions[0];
     await b.lance("modifier_page_vente", { page: P1, modifications: [{ chemin: "createurs.1.prix.un", valeur: 0 }] });
     expect((await b.lance("mettre_en_ligne_page_vente", { page: P1, action: "publier", version: l.version })).text).toMatch(/Pas encore/);
-    const prix = ["trois", "deux", "un"].map((f, i) => ({ chemin: `createurs.1.prix.${f}`, valeur: 4000 - i * 1200 }));
+    const prix = ["trois", "un"].map((f, i) => ({ chemin: `createurs.1.prix.${f}`, valeur: 4000 - i * 1200 }));
     await b.lance("modifier_page_vente", { page: P1, modifications: [...prix, { chemin: "ouverture.fin", valeur: "Une gourde" }, { chemin: "ouverture.gras", valeur: "qui tient" }, { chemin: "createurs.1.accroche", valeur: "Elle court." }, { chemin: "idee.temps.+", valeur: { titre: "Le réveil", texte: "Six heures.", secondes: 8 } }] });
     expect((await b.lance("mettre_en_ligne_page_vente", { page: P1, action: "publier", version: Number(l.version) - 1 })).text).toMatch(/a changé depuis la relecture/);
     expect(l.publie).toBeNull();

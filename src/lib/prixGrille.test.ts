@@ -1,3 +1,5 @@
+import lectureApp from "./prixGrilleDb.ts?raw";
+import lectureClaude from "../../supabase/functions/ttp-mcp/grille.ts?raw";
 import { describe, it, expect } from "vitest";
 import {
   arrondi, prixBaseReel, detailTranches, engagementLisse, coefEngagement, coefVues, mediane, estUnReelSeul,
@@ -298,5 +300,15 @@ describe("composer (devis sur mesure)", () => {
       { label: "Story Instagram", price: "260", detail: "Lot de 3 stories", detailEn: "Set of 3 stories" },
       { label: "Contenu UGC", price: "400" },
     ]);
+  });
+});
+
+// Gianni, 1er janvier 2027 : corriger un media kit ou relever les vraies vues ne doit jamais bouger un prix.
+describe("le simulateur ne dépend ni du media kit, ni des vues relevées", () => {
+  it("aucune des deux lectures ne passe ces chiffres à la grille", () => {
+    for (const code of [lectureApp, lectureClaude]) {
+      expect(code).not.toMatch(/ig\??\.vues|avgViews|platforms|impressions30j/);
+      expect(code).toMatch(/link \? (?:num|positif)\((?:ig\.)?insights\??\.reelViews/);
+    }
   });
 });

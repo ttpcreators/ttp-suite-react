@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon-32.png">
-<link rel="stylesheet" href="/proposition/style.css?v=4">
+<link rel="stylesheet" href="/proposition/style.css?v=5">
 </head>
 <body>
 <p class="attente" id="attente" role="status">Un instant…</p>
@@ -28,14 +28,10 @@
 <header class="une" id="une">
   <div class="coin"><img src="/proposition/logo-bordeaux.png" alt="TTP Creators"><span id="pour"></span></div>
   <div><h1 id="titre"></h1>
-    <div class="bas"><p id="phrase"></p><a class="b p" id="voir" href="#idee">Voir l’idée</a><a class="t" id="voirPrix" href="#formules">Voir les prix</a><small id="mentions"></small></div></div>
+    <div class="bas"><p id="phrase"></p><a class="b p" id="voir" href="#formules">Voir les prix</a><a class="t" id="voirIdee" href="#idees">Lire l’idée</a><small id="mentions"></small></div></div>
 </header>
 
-<aside class="accord" id="accord" aria-label="Votre accord">
-  <p id="acTexte" role="status"></p>
-  <div id="acBoutons"><button class="b" data-ac="oui">Oui</button><button class="b" data-ac="non">Non</button></div>
-  <button class="t" id="acChange" hidden>Changer d’avis</button>
-</aside>
+<section class="compris" id="compris"><h2 id="tCompris"></h2><p id="comprisTexte"></p></section>
 
 <section class="film" id="idee">
   <div class="scene">
@@ -47,23 +43,28 @@
   </div>
 </section>
 
+<section class="idees" id="idees"><h2 id="tIdees"></h2><div class="ligneIdees" id="lesIdees"></div></section>
+
 <div class="crea" id="createurs">
   <h2 id="tCreateurs"></h2>
   <div id="qui"></div>
   <p class="source" id="source"></p>
 </div>
 
-<div class="fait" id="fait" role="status" hidden><span id="faitTexte"></span><button class="t" id="faitChange">Changer mon choix</button></div>
+<section class="ensemble" id="ensemble"><h2 id="tEnsemble"></h2><div class="raisons" id="raisons"></div><p class="conseil" id="conseil"></p></section>
+
 <section class="for" id="formules">
-  <div class="tete"><h2 id="tFormules"></h2><fieldset class="avec" id="avec" aria-label="Avec quel créateur"></fieldset></div>
+  <div class="tete"><h2 id="tFormules"></h2></div>
   <div class="jeu">
     <div class="devis">
       <div class="entete"><img src="/proposition/logo-bordeaux.png" alt=""><p id="dvPour"></p><p id="dvDate"></p></div>
-      <div id="liste" role="radiogroup" aria-label="La formule"></div>
-      <div id="blocOpt"><h3>En option</h3><div id="opts"></div></div>
-      <p class="total" aria-live="polite"><span>Total</span><span id="total"></span></p>
-      <button class="b p" id="choisir"></button>
-      <p class="sur"><span class="n">Sans engagement.</span> Marc vous envoie le devis.</p>
+      <div id="blocAvec"><h3 id="avecQui">Avec qui</h3><div class="avec" id="avec" role="group" aria-labelledby="avecQui"></div></div>
+      <h3 id="laFormule">Votre formule</h3>
+      <div id="liste" role="radiogroup" aria-labelledby="laFormule"></div>
+      <p class="total" aria-live="polite"><span id="totalNom"></span><span id="total"></span></p>
+      <p class="gagne" id="gagne" aria-live="polite"></p>
+      <div class="reponse"><p><span class="n">Ça vous parle ?</span> Répondez au mail de Marc, une phrase suffit.</p><a class="t" href="mailto:partnerships@ttpcreators.pro">partnerships@ttpcreators.pro</a></div>
+      <div id="blocOpt"><h3>En option, si vous en avez besoin</h3><ul id="opts"></ul></div>
       <p class="petit" id="cond"></p>
     </div>
     <div class="bob" id="bob" aria-hidden="true"></div>
@@ -75,27 +76,11 @@
   <ol id="suite"></ol>
 </section>
 
-<section class="fin">
-  <div class="duo"><h2 id="tQuestion"></h2>
-    <form id="fq"><p class="err" id="fqErr" role="alert" hidden></p>
-      <label class="mot" for="q"><span>Bonjour Marc,</span><textarea id="q" required maxlength="1000" rows="3" placeholder="votre question ici" aria-label="Votre question à Marc"></textarea></label>
-      <label class="signe" for="qnom">Signé <input id="qnom" autocomplete="name" maxlength="80" placeholder="votre nom" aria-label="Votre nom"></label>
-      <div class="act"><button class="b p">Envoyer à Marc</button><a class="t" href="/rdv/" rel="noopener">ou en parler en visio</a></div>
-      <p id="fqok" role="status"></p></form></div>
-  <footer class="pied"><img src="/proposition/logo-bordeaux.png" alt=""><div><p id="infos">Page privée préparée par TTP Creators. Elle n’utilise pas de cookie et ne garde pas votre adresse IP. Votre réponse sur les ouvertures reste dans votre navigateur ; les ouvertures comptées sont effacées avec la proposition, ou dès que vous changez d’avis. Si vous choisissez une formule ou posez une question, nous gardons votre nom et votre message pour vous répondre. Pour les voir ou les effacer : partnerships@ttpcreators.pro.</p><button class="t" id="revoir">Revoir mon accord sur les ouvertures</button></div></footer>
-</section>
+<footer class="pied"><img src="/proposition/logo-bordeaux.png" alt=""><div><p id="infos"></p><button class="t" id="revoir" hidden></button></div></footer>
 </main>
 
 <main id="coupe" class="coupe" hidden><img src="/proposition/logo-bordeaux.png" alt="TTP Creators"><h2 id="coupeTitre"></h2><p id="coupeTexte"></p></main>
 
-<dialog id="dia" aria-labelledby="dt"><form id="fd">
-  <h2 id="dt"></h2><dl id="dl"></dl>
-  <p class="g"><span class="n">Vous ne signez rien ici.</span> Marc vous envoie le devis, vous décidez ensuite.</p>
-  <p class="err" id="fdErr" role="alert" hidden></p>
-  <label class="champ" for="nom">Votre nom<input id="nom" required autocomplete="name" maxlength="80"></label>
-  <label class="piege" aria-hidden="true">Site<input id="site" tabindex="-1" autocomplete="off"></label>
-  <div class="act"><button class="b p" id="oui">Recevoir mon devis</button><button type="button" class="t" id="retour">Revenir à la page</button></div>
-</form></dialog>
-<script src="/proposition/page.js?v=7"></script>
+<script src="/proposition/page.js?v=8"></script>
 </body>
 </html>
