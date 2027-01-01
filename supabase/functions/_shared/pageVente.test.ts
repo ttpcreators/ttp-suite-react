@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ADRESSE_PAGE, aRepublier, alerteOuverture, avertissements, blocCreateur, cleOuverture, etatPage, ficheDepuisPage, lienPage, lireEnvoi, lireFiche, lireLien, lirePage, media, modifier, nouvellePage, pagePublique, problemes, rafraichir, resumeSuivi, tarif, type PageVente } from "./pageVente.ts";
+import { ADRESSE_PAGE, aRepublier, alerteOuverture, avertissements, blocCreateur, cleOuverture, etatPage, ficheDepuisPage, lienPage, lireEnvoi, lireFiche, lireLien, lirePage, media, modifier, nouvellePage, pagePublique, problemes, rafraichir, resumeSuivi, tarif, type IdeeCreateur, type PageVente } from "./pageVente.ts";
 
 // Marque, créateurs, chiffres et prix inventés.
 const IMG = "https://exemple.supabase.co/storage/v1/object/public/pages-vente/a/b.jpg";
@@ -20,17 +20,65 @@ const page = (): PageVente => nouvellePage({
   ],
 });
 
+const idee = (titre: string): IdeeCreateur => ({ titre, resume: "Il s'assoit entre deux rounds et raconte sa journée.", format: "Reel", debut: "La cloche sonne.", deroule: [1, 2, 3].map((i) => ({ moment: `Moment ${i}`, texte: "Il parle." })), produit: "La gourde est dans sa main.", stories: "", pourquoi: "Son public aime ses fins de séance." });
+/** La même page, une fois les idées écrites : elle peut partir. */
+const prete = (): PageVente => { const p = page(); for (const c of p.createurs) { c.idees = [idee("La minute"), idee("Le vestiaire")]; Object.assign(c.prix, { deux: c.prix.un * 2, lancement: c.prix.un }); } p.ensemble.points = [{ titre: "Deux publics", texte: "Il entraîne, elle raconte." }, { titre: "Deux tons", texte: "Lui calme, elle drôle." }]; return p; };
+
+describe("les idées", () => {
+  it("deux idées complètes par créateur, et pourquoi ensemble, sinon rien ne part", () => {
+    expect(problemes(prete(), J0)).toEqual([]);
+    const essai = (f: (p: PageVente) => void) => { const p = prete(); f(p); return problemes(p, J0).join(" | "); };
+    expect(problemes(page(), J0).join(" | ")).toContain("Théo Varenne n'a aucune idée complète");
+    expect(essai((p) => { p.createurs[0].idees.pop(); })).toContain("une seule idée complète");
+    expect(essai((p) => { p.createurs[1].idees[0].produit = ""; })).toContain("Nour Valette a une seule idée complète");
+    expect(essai((p) => { p.ensemble.points.pop(); })).toContain("Pourquoi ensemble");
+  });
+  it("une page écrite avant garde son idée, à compléter", () => {
+    const vieux = page() as unknown as { createurs: Record<string, unknown>[] };
+    delete vieux.createurs[0].idees;
+    vieux.createurs[0].idee = { titre: "La minute", debut: "La cloche sonne.", scene: "Il s'assoit.", pourquoi: "C'est lui." };
+    expect(lirePage(vieux).createurs[0].idees).toMatchObject([{ titre: "La minute", resume: "Il s'assoit.", debut: "La cloche sonne.", deroule: [] }]);
+  });
+  it("s'ajoutent et se changent une par une", () => {
+    const r = modifier(prete(), [{ chemin: "createurs.1.idees.+", valeur: idee("Le retour") }, { chemin: "createurs.1.idees.2.deroule.1.texte", valeur: "Il rit." }], lirePage);
+    if ("erreur" in r) throw new Error(r.erreur);
+    expect(r.contenu.createurs[0].idees.map((i) => i.titre)).toEqual(["La minute", "Le vestiaire", "Le retour"]);
+    expect(r.contenu.createurs[0].idees[1].deroule[0].texte).toBe("Il rit.");
+  });
+});
+
+describe("la campagne sur mesure", () => {
+  const u = { reel: 5400, carrousel: 4050, post: 3250, lots: 1900 };
+  it("n'est proposée que si tous les créateurs ont leurs prix à l'unité", () => {
+    const p = prete();
+    p.createurs[0].unites = u;
+    expect(pagePublique(p).createurs.map((c) => c.unites)).toEqual([null, null]);
+    p.createurs[1].unites = u;
+    expect(pagePublique(p).createurs.map((c) => c.unites)).toEqual([u, u]);
+  });
+  it("une formule dont le texte a changé ne dit plus ce qu'elle contient", () => {
+    const p = prete();
+    expect(pagePublique(p).formules.map((f) => f.q)).toEqual([{ reel: 3, carrousel: 0, post: 0, lots: 3 }, { reel: 2, carrousel: 0, post: 0, lots: 2 }, { reel: 1, carrousel: 1, post: 0, lots: 1 }, { reel: 1, carrousel: 0, post: 0, lots: 1 }]);
+    p.formules[0].contenu = "4 Reels et 9 stories.";
+    expect(pagePublique(p).formules[0].q).toBeNull();
+  });
+  it("relire les chiffres ajoute les prix qui manquent, sans toucher à ceux écrits", () => {
+    const r = rafraichir(page(), [{ ligne: ligne(ID1, "Théo"), prix: { un: 1, deux: 8650 }, pleins: { deux: 10_800 }, unites: u }], J0).createurs[0];
+    expect(r).toMatchObject({ prix: { trois: 12_150, un: 4600, deux: 8650 }, unites: u });
+  });
+});
+
 describe("nouvelle page", () => {
-  it("est prête à relire : chiffres prouvés, deux formules, mois à venir, 21 jours", () => {
+  it("est prête à relire : chiffres prouvés, quatre formules, mois à venir, 21 jours", () => {
     const p = page();
     expect(p.createurs.map((c) => c.nom)).toEqual(["Théo Varenne", "Nour Valette"]);
     expect(p.createurs[0].chiffres).toHaveLength(3);
     expect(p.createurs[0].chiffres.every((c) => c.source === "relevé Instagram" && c.date === J0)).toBe(true);
     // Le media kit dit 48,3K abonnés et 31 000 vues, sans date : rien n'en sort.
     expect(JSON.stringify(p.createurs)).not.toMatch(/48|31.000|5,8/);
-    expect(p.formules.map((f) => f.mois)).toEqual([["Janvier", "Février", "Mars"], ["Janvier"]]);
+    expect(p.formules.map((f) => f.mois)).toEqual([["Janvier", "Février", "Mars"], ["Janvier", "Février"], ["Janvier"], ["Janvier"]]);
     expect(p.validite).toBe("2027-01-18");
-    expect(problemes(p, "2026-12-28")).toEqual([]);
+    expect(problemes(prete(), "2026-12-28")).toEqual([]);
   });
   it("reprend le dossier de vente du créateur, son prix à lui d'abord", () => {
     const fiche = { accroche: "Il filme ses fins de séance.", prix: { trois: 5000 }, idee: { fin: "La minute", gras: "entre deux rounds", temps: [{ titre: "La cloche sonne", texte: "Il s'assoit.", secondes: 15, image: IMG }] } };
@@ -85,19 +133,19 @@ describe("mise en ligne", () => {
     expect(t).toContain("« commission » est un mot interne");
   });
   it("bloque un chiffre sans source, sans date, trop vieux, ou caché dans une phrase", () => {
-    const essai = (f: (p: PageVente) => void) => { const p = page(); f(p); return problemes(p, J0).join(" | "); };
+    const essai = (f: (p: PageVente) => void) => { const p = prete(); f(p); return problemes(p, J0).join(" | "); };
     expect(essai((p) => { p.createurs[0].chiffres[0].source = ""; })).toContain("il manque sa source");
     expect(essai((p) => { p.createurs[0].chiffres[0].date = ""; })).toContain("il manque sa date");
     expect(essai((p) => { p.createurs[0].chiffres[0].date = "2026-12-10"; })).toContain("trop ancien");
     expect(essai((p) => { p.createurs[0].chiffres[0].date = "2027-03-01"; })).toContain("dans le futur");
     for (const t of ["Plus de 245 000 abonnés", "1,2 M de vues", "68 % de femmes", "200k followers", "3 millions de vues"]) expect(essai((p) => { p.createurs[0].accroche = t; })).toContain("écrit dans un texte");
-    for (const t of ["Il filme 3 matins par semaine.", "À 21 h, on sonne.", "Une recette en 30 secondes."]) expect(essai((p) => { p.createurs[0].idee.scene = t; })).toBe("");
+    for (const t of ["Il filme 3 matins par semaine.", "À 21 h, on sonne.", "Une recette en 30 secondes."]) expect(essai((p) => { p.createurs[0].idees[0].deroule[0].texte = t; })).toBe("");
   });
   it("une page neuve est courte ; un texte trop long est signalé, sans bloquer", () => {
     const p = page(), long = () => avertissements(p, { minimum: 0 }).filter((x) => x.startsWith("Trop long"));
     expect(long()).toEqual([]);
-    p.formules[0].phrase = "a".repeat(81);
-    expect(long()).toEqual([`Trop long pour convaincre : la phrase de « ${p.formules[0].nom} » (81 signes, vise 80)`]);
+    p.formules[0].phrase = "a".repeat(91);
+    expect(long()).toEqual([`Trop long pour convaincre : la phrase de « ${p.formules[0].nom} » (91 signes, vise 90)`]);
   });
   it("signale un prix sous le plancher sans bloquer", () => {
     const a = avertissements(page(), { minimum: 500, planchers: { [ID1]: { un: 4700 } } }).join(" ").replace(/\s/g, " ");

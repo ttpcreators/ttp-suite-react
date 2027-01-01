@@ -29,8 +29,14 @@
     "Un instant…": "One moment…", "Voir les prix": "See the prices", "Lire l’idée": "Read the idea", "Lire les idées": "Read the ideas",
     "Avec qui": "With whom", "Votre formule": "Your package", "En option, si vous en avez besoin": "Optional, if you need it",
     "Ça vous parle ?": "Does it speak to you?", "Répondez au mail de Marc, une phrase suffit.": "Reply to Marc’s email, one sentence is enough.",
-    "La première seconde": "The first second", "Ce qui se passe": "What happens", "Pourquoi ça marche avec {c}": "Why it works with {c}",
-    "Sur devis": "On request", "Déjà comprise dans « {f} »": "Included in “{f}”", "+ {x} % du prix": "+ {x}% of the price",
+    "La première seconde": "The first second", "Le déroulé": "How it unfolds", "Votre produit": "Your product", "Dans les stories": "In the stories", "Pourquoi ça marche avec {c}": "Why it works with {c}",
+    "Idée {n}": "Idea {n}", "Dans quel ordre": "In what order", "Sur mesure": "Made to measure", "Choisissez ce que chaque créateur publie.": "Choose what each creator posts.",
+    "Reels": "Reels", "Carrousels": "Carousels", "Photos": "Photos", "Stories": "Stories", "Enlever : {x}": "Remove: {x}", "Ajouter : {x}": "Add: {x}", "{p} l’unité": "{p} each", "{p} les 3": "{p} for 3",
+    "{n} Reel": "{n} Reel", "{n} Reels": "{n} Reels", "{n} carrousel": "{n} carousel", "{n} carrousels": "{n} carousels", "{n} photo": "{n} photo", "{n} photos": "{n} photos", "{n} stories": "{n} stories",
+    "Ajoutez au moins une vidéo, un carrousel ou une photo.": "Add at least one video, carousel or photo.", "Sans": "None", "{n} mois": "{n} mo.", "compris": "included", "Le détail": "The details", "À l’unité": "Priced one by one", "Remise de {x} %": "{x}% off", "Votre prix": "Your price",
+    "{o}, {n} mois": "{o}, {n} months", "Une story en plus par créateur": "One extra story per creator", "offerte": "free", "Votre calendrier": "Your schedule", "Vidéo {n}": "Video {n}", "{c} : « {i} »": "{c}: “{i}”", "{c} : une suite de « {i} »": "{c}: a follow-up to “{i}”", "{c} : idée à choisir ensemble": "{c}: an idea to choose together", "Et aussi": "And also", "par créateur": "per creator",
+    "Copier mon choix": "Copy my choice", "Copié, collez-le dans votre réponse": "Copied, paste it in your reply", "Ce qui nous intéresse : {x}": "What we are interested in: {x}", "Total : {p} HT": "Total: {p} excl. VAT",
+    "Sur devis": "On request", 
     "{f}, avec {c}": "{f}, with {c}", "Au lieu de {p} : vous économisez {x}.": "Instead of {p}: you save {x}.", "Et une story offerte par chaque créateur.": "Plus one free story from each creator.",
     "{p} de moins que {n} fois « {f} ».": "{p} less than {n} times “{f}”.", " et ": " and ",
     " à chaque fois": " each time", "relevé le {d}": "read on {d}", "{s}, {d}": "{s}, {d}",
@@ -89,30 +95,76 @@
     }
   }
 
-  // ── Les prix : tous calculés par le serveur (P.tarifs), jamais ici ───────────
-  let P = null, avec = new Set(), f = "";
+  // ── Les prix : ceux des formules viennent du serveur (P.tarifs), le sur mesure de calcul.js ──
+  let P = null, avec = new Set(), f = "", q = { reel: 2, carrousel: 1, post: 0, lots: 2 }, opt = {};
+  const K = window.TTP_CALCUL, MAXI = { reel: 6, carrousel: 4, post: 4, lots: 6 };
   const formule = (k) => P.formules.find((x) => x.id === k);
   const pris = () => P.createurs.filter((c) => avec.has(c.cle));
   const tarif = (k) => (P.tarifs[pris().map((c) => c.cle).join("+")] || {})[k];
   const liste = (l) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")}${tr(" et ")}${l[l.length - 1]}`);
+  const surMesure = () => P.createurs.every((c) => c.unites);
+  const publie = (x) => x.reel + x.carrousel + x.post > 0;
+  /** « 2 Reels, 1 carrousel et 6 stories ». */
+  const contenu = (x) => liste([["reel", "Reel"], ["carrousel", "carrousel"], ["post", "photo"]].filter(([k]) => x[k]).map(([k, m]) => tr(`{n} ${m}${x[k] > 1 ? "s" : ""}`, { n: x[k] })).concat(x.lots ? [tr("{n} stories", { n: x.lots * 3 })] : []));
+  /** Le choix en cours : son prix, ce qu'il contient, ses options. Sur mesure et formule au même contenu : le même prix. */
+  function calcul() {
+    const x = formule(f), mesure = f === "mesure", quoi = mesure ? q : x && x.q;
+    if (mesure && !publie(q)) return null;
+    const jumelle = mesure && P.formules.find((y) => y.q && K.FORMATS.every((k) => y.q[k] === q[k]));
+    const t = mesure ? (jumelle && tarif(jumelle.id)) || K.campagne(pris().map((c) => c.unites), q) : tarif(f);
+    if (!t) return null;
+    const options = P.options.map((o) => { const deja = o.incluse.includes(f) ? 1 : 0, n = Math.max(deja, opt[o.id] || 0); return { o, n, deja, prix: K.option(t.total, o.pct, n, deja) }; });
+    return { t, quoi, options, total: t.total + options.reduce((s, y) => s + y.prix, 0) };
+  }
+  const nomFormule = () => (f === "mesure" ? tr("Sur mesure") : (formule(f) || {}).nom || "");
   function choixEnCours() {
     for (const c of P.createurs) $(`r-${c.cle}`).checked = avec.has(c.cle);
     if ($(`f-${f}`)) $(`f-${f}`).checked = true;
-    for (const e of document.querySelectorAll("[data-prix]")) e.textContent = tarif(e.dataset.prix) ? eur(tarif(e.dataset.prix).total) : tr("Sur devis");
+    for (const e of document.querySelectorAll("[data-prix]")) { const t = e.dataset.prix === "mesure" ? null : tarif(e.dataset.prix); e.textContent = t ? eur(t.total) : e.dataset.prix === "mesure" ? "" : tr("Sur devis"); }
     for (const e of document.querySelectorAll("[data-comparer]")) {
       const c = formule(e.dataset.comparer).comparer, a = c && tarif(c.avec), b = tarif(e.dataset.comparer), x = a && b ? a.total * c.fois - b.total : 0;
       e.replaceChildren(...(x > 0 ? [fr(tr("{p} de moins que {n} fois « {f} ».", { p: eur(x), n: c.fois, f: formule(c.avec).nom }))] : []));
     }
     for (const e of document.querySelectorAll("[data-li]")) e.classList.toggle("on", e.dataset.li === f);
-    const t = tarif(f), x = formule(f);
-    $("total").textContent = t ? eur(t.total) : tr("Sur devis");
-    $("totalNom").textContent = x ? fr(tr("{f}, avec {c}", { f: x.nom, c: liste(pris().map(court)) })) : "";
-    pose("gagne", t && t.plein > t.total ? fr(tr("Au lieu de {p} : vous économisez {x}.", { p: eur(t.plein), x: eur(t.plein - t.total) })) : "", t && t.bonus ? fort(` ${fr(tr("Et une story offerte par chaque créateur."))}`) : "");
-    [...$("bob").children].forEach((e, i) => {
-      const m = x && x.mois[i];
-      e.classList.toggle("off", !m);
-      if (m) e.querySelector("figcaption").replaceChildren(h("b", {}, fr(m)), fr(x.parMois));
-    });
+    for (const e of document.querySelectorAll("[data-pas]")) {
+      const k = e.dataset.pas, v = q[k], l = pris().map((c) => c.unites && c.unites[k]);
+      e.querySelector("output").textContent = k === "lots" ? v * 3 : v;
+      e.querySelector("small").textContent = l.every(Boolean) ? tr(k === "lots" ? "{p} les 3" : "{p} l’unité", { p: eur(l.reduce((a, b) => a + b, 0)) }) : "";
+      e.querySelector("[data-moins]").disabled = v <= 0;
+      e.querySelector("[data-plus]").disabled = v >= MAXI[k];
+    }
+    const r = calcul();
+    $("total").textContent = r ? eur(r.total) : f === "mesure" ? "" : tr("Sur devis");
+    $("totalNom").textContent = !r && f === "mesure" ? tr("Ajoutez au moins une vidéo, un carrousel ou une photo.") : fr(tr("{f}, avec {c}", { f: nomFormule(), c: liste(pris().map(court)) }));
+    for (const { o, n, deja, prix } of r ? r.options : P.options.map((o) => ({ o, n: 0, deja: 0, prix: 0 }))) {
+      const e = $(`o-${o.id}`);
+      e.querySelector(".prix").textContent = n > deja ? `+ ${eur(prix)}` : deja ? tr("compris") : "";
+      for (const i of e.querySelectorAll("input")) { i.checked = +i.value === n; i.disabled = +i.value < deja; }
+    }
+    // Le détail : rien que des lignes vraies, dans l'ordre où le prix se calcule.
+    const ligne = (a, b, c) => h("div", { class: c }, h("dt", {}, fr(a)), h("dd", {}, b));
+    const pct = r && r.t.plein > r.t.total ? Math.round((1 - r.t.total / r.t.plein) * 100) : 0;
+    pose("detail", r ? [
+      ...pris().map((c) => ligne(`${court(c)}${r.quoi ? `${en ? ":" : " :"} ${contenu(r.quoi)}` : ""}`, c.unites && r.quoi ? eur(K.FORMATS.reduce((s, k) => s + c.unites[k] * r.quoi[k], 0)) : "")),
+      pct ? ligne(tr("Remise de {x} %", { x: pct }), `− ${eur(r.t.plein - r.t.total)}`, "moins") : "",
+      r.t.bonus ? ligne(tr("Une story en plus par créateur"), tr("offerte"), "moins") : "",
+      ...r.options.filter((x) => x.n).map((x) => ligne(tr("{o}, {n} mois", { o: x.o.nom, n: x.n * x.o.pas }), x.prix ? `+ ${eur(x.prix)}` : tr("compris"))),
+    ] : []);
+    pose("gagne", r && r.t.plein > r.t.total ? fr(tr("Au lieu de {p} : vous économisez {x}.", { p: eur(r.total + r.t.plein - r.t.total), x: eur(r.t.plein - r.t.total) })) : "");
+    calendrier(r);
+    $("copier").disabled = !r;
+    $("copier").textContent = tr("Copier mon choix");
+  }
+  const NOMS = { fr: ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"], en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] };
+  /** Une vidéo par mois, chacune avec l'idée de chaque créateur : les idées de la page deviennent un programme. */
+  function calendrier(r) {
+    const x = formule(f), n = r && r.quoi ? r.quoi.reel : 0, mois = (x && x.mois.length ? x : P.formules.reduce((a, y) => (y.mois.length > a.mois.length ? y : a), { mois: [] })).mois;
+    const noms = NOMS[en ? "en" : "fr"], d = noms.indexOf(mois[0]);
+    const quand = (i) => mois[i] || (d >= 0 ? noms[(d + i) % 12] : "");
+    const reste = r && r.quoi ? contenu({ ...r.quoi, reel: 0 }) : "";
+    $("plan").hidden = !n && !reste;
+    pose("mois", Array.from({ length: n }, (_, i) => h("li", {}, h("b", {}, fr(quand(i) || tr("Vidéo {n}", { n: i + 1 }))), h("ul", {}, pris().map((c) => { const l = c.idees, id = l[i % Math.max(1, l.length)]; return h("li", {}, c.photo ? image(c.photo, "") : "", h("span", {}, fr(!id ? tr("{c} : idée à choisir ensemble", { c: court(c) }) : tr(i < l.length ? "{c} : « {i} »" : "{c} : une suite de « {i} »", { c: court(c), i: id.titre })))); })))),
+      reste ? h("li", { class: "aussi" }, h("b", {}, tr("Et aussi")), h("p", {}, `${fr(reste)} ${tr("par créateur")}`)) : "");
   }
 
   // ── L'affichage ─────────────────────────────────────────────────────────────
@@ -127,7 +179,8 @@
     infos();
     avec = new Set([...avec].filter((k) => P.createurs.some((c) => c.cle === k)));
     if (!avec.size) avec = new Set(P.createurs.map((c) => c.cle));
-    if (!P.formules.some((x) => x.id === f)) f = P.formules[0]?.id ?? "";
+    for (const c of P.createurs) c.idees ||= []; // une page lue par l'ancienne fonction
+    if (f !== "mesure" || !surMesure()) if (!P.formules.some((x) => x.id === f)) f = P.formules[0]?.id ?? "";
     document.title = `${tr("Pour {m}", { m: P.marque })} · TTP Creators`;
 
     const o = P.ouverture;
@@ -148,17 +201,25 @@
     // L'idée
     const T = P.idee.temps;
     $("idee").hidden = !T.length;
-    const idees = P.createurs.filter((c) => c.idee.titre || c.idee.scene);
+    const idees = P.createurs.filter((c) => c.idees.length);
     $("voirIdee").hidden = !T.length && !idees.length;
     $("voirIdee").href = idees.length ? "#idees" : "#idee";
-    $("voirIdee").textContent = tr(idees.length > 1 ? "Lire les idées" : "Lire l’idée");
+    $("voirIdee").textContent = tr(P.createurs.reduce((n, c) => n + c.idees.length, 0) > 1 ? "Lire les idées" : "Lire l’idée");
     titre("tCompris", P.titres.compris);
     $("compris").hidden = !P.compris;
     pose("comprisTexte", fr(P.compris));
     titre("tIdees", P.titres.idees);
     $("idees").hidden = !idees.length;
-    pose("lesIdees", idees.map((c) => h("article", {}, h("p", { class: "qui1" }, tr("Avec {c}", { c: court(c) })), h("h3", {}, fr(c.idee.titre)),
-      [["La première seconde", c.idee.debut], ["Ce qui se passe", c.idee.scene], [tr("Pourquoi ça marche avec {c}", { c: court(c) }), c.idee.pourquoi]].filter(([, t]) => t).map(([a, t]) => h("div", {}, h("h4", {}, tr(a)), h("p", {}, fr(t)))))));
+    // Chaque idée se lit en deux phrases ; le détail s'ouvre d'un toucher. La première de chaque créateur est ouverte sur grand écran.
+    const bloc = (a, t) => (t ? h("div", {}, h("h4", {}, tr(a)), h("p", {}, fr(t))) : "");
+    const grandEcran = matchMedia("(min-width:901px)").matches;
+    pose("lesIdees", idees.map((c) => h("div", { class: "pourQui" },
+      h("div", { class: "qui1" }, c.photo ? image(c.photo, "") : "", h("p", {}, h("b", {}, tr("Avec {c}", { c: court(c) })), c.role ? h("span", {}, fr(c.role)) : "")),
+      c.idees.map((i, k) => h("details", { class: "uneIdee", open: k === 0 && grandEcran },
+        h("summary", {}, h("span", { class: "no" }, tr("Idée {n}", { n: k + 1 })), h("span", { class: "ti" }, fr(i.titre)), i.resume ? h("span", { class: "re" }, fr(i.resume)) : ""),
+        h("div", { class: "fond2" },
+          h("div", {}, bloc("La première seconde", i.debut), i.deroule.length ? h("div", {}, h("h4", {}, tr("Le déroulé")), h("ol", { class: "plans" }, i.deroule.map((d) => h("li", {}, d.moment ? h("b", {}, fr(d.moment)) : "", h("span", {}, fr(d.texte)))))) : ""),
+          h("div", {}, bloc("Votre produit", i.produit), bloc("Dans les stories", i.stories), bloc(tr("Pourquoi ça marche avec {c}", { c: court(c) }), i.pourquoi), i.format ? h("p", { class: "fo" }, fr(i.format)) : "")))))));
     titre("tIdee", P.idee);
     $("idee").style.setProperty("--n", T.length);
     const repli = P.createurs[0]?.photo || "";
@@ -183,6 +244,9 @@
     // Pourquoi ensemble
     titre("tEnsemble", P.titres.ensemble);
     $("ensemble").hidden = !P.ensemble.points.length && !P.ensemble.conseil;
+    const ordre = P.ensemble.ordre || [];
+    $("blocOrdre").hidden = !ordre.length;
+    pose("ordre", ordre.map((x) => h("li", {}, h("b", {}, fr(x.titre)), h("p", {}, fr(x.texte)))));
     pose("raisons", P.ensemble.points.map((x) => h("div", {}, h("h3", {}, fr(x.titre)), h("p", {}, fr(x.texte)))));
     pose("conseil", fr(P.ensemble.conseil));
 
@@ -190,26 +254,32 @@
     titre("tFormules", P.titres.formules);
     $("blocAvec").hidden = P.createurs.length < 2;
     pose("avec", P.createurs.map((c) => h("label", {}, h("input", { type: "checkbox", value: c.cle, id: `r-${c.cle}` }), h("span", {}, h("b", {}, fr(c.nom)), c.role ? h("small", {}, fr(c.role)) : ""))));
-    const visuels = [...T.map((t) => t.image), ...P.createurs.map((c) => c.photo)].filter(Boolean);
     $("dvPour").textContent = tr("Proposition pour {m}", { m: P.marque });
     pose("dvDate", P.validite ? tons(tr("Valable jusqu’au {d}", { d: jourFr(P.validite) })) : "");
     pose("liste", P.formules.map((x) => h("label", { class: "li", "data-li": x.id },
       h("input", { type: "radio", name: "formule", value: x.id, id: `f-${x.id}` }),
       h("span", { class: "nom" }, fr(x.nom)), h("span", { class: "prix", "data-prix": x.id }),
       x.contenu ? h("span", { class: "quoi" }, tons(x.contenu)) : "",
-      h("span", { class: "plus" }, x.phrase ? h("span", {}, tete(x.phrase)) : "", x.comparer ? h("span", { "data-comparer": x.id }) : "",
-        x.mois.length > 1 ? h("span", { class: "bande" }, x.mois.map((m, i) => h("span", {}, visuels.length ? image(visuels[i % visuels.length], "") : "", fr(m)))) : "",
-        x.mois.length > 1 && x.parMois ? h("span", { class: "rythme" }, tons(x.parMois), tr(" à chaque fois")) : ""))));
-    const mois = Math.max(0, ...P.formules.map((x) => x.mois.length));
-    pose("bob", Array.from({ length: mois }, (_, i) => h("figure", {}, h("div", {}, visuels.length ? image(visuels[i % visuels.length], "") : h("span", { class: "num" }, String(i + 1))), h("figcaption"))));
+      h("span", { class: "plus" }, x.phrase ? h("span", {}, tete(x.phrase)) : "", x.comparer ? h("span", { "data-comparer": x.id }) : ""))));
+    if (surMesure()) $("liste").append(h("div", { class: "li mesure", "data-li": "mesure" },
+      h("label", { class: "choix" }, h("input", { type: "radio", name: "formule", value: "mesure", id: "f-mesure" }), h("span", { class: "nom" }, tr("Sur mesure"))),
+      h("span", { class: "quoi" }, tr("Choisissez ce que chaque créateur publie.")),
+      h("div", { class: "pas" }, [["reel", "Reels"], ["carrousel", "Carrousels"], ["post", "Photos"], ["lots", "Stories"]].map(([k, m]) => h("div", { "data-pas": k }, h("span", {}, tr(m), h("small", {})),
+        h("button", { type: "button", "data-moins": k, "aria-label": tr("Enlever : {x}", { x: tr(m) }) }, "−"), h("output", { "aria-live": "polite" }), h("button", { type: "button", "data-plus": k, "aria-label": tr("Ajouter : {x}", { x: tr(m) }) }, "+"))))));
     $("blocOpt").hidden = !P.options.length;
-    pose("opts", P.options.map((x) => { const f1 = P.formules.filter((y) => x.incluse.includes(y.id)); return h("li", {}, h("span", { class: "n" }, fr(x.nom)), ` ${fr(x.detail ? `${x.detail}.` : "")} `, fr(tr("+ {x} % du prix", { x: x.pct })), f1.length ? `. ${fr(tr("Déjà comprise dans « {f} »", { f: f1.map((y) => y.nom).join(", ") }))}` : "", "."); }));
+    opt = Object.fromEntries(Object.entries(opt).filter(([k]) => P.options.some((o) => o.id === k)));
+    pose("opts", P.options.map((o) => h("fieldset", { class: "opt", id: `o-${o.id}` }, h("legend", {}, fr(o.nom)), h("span", { class: "prix" }), o.detail ? h("p", {}, fr(o.detail)) : "",
+      h("div", { class: "durees" }, Array.from({ length: o.max + 1 }, (_, n) => h("label", {}, h("input", { type: "radio", name: `o-${o.id}`, value: n }), h("span", {}, n ? tr("{n} mois", { n: n * o.pas }) : tr("Sans"))))))));
 
     // La suite
     titre("tSuite", P.titres.suite);
     pose("suite", P.suite.map((e) => h("li", {}, h("h3", {}, fr(e.titre)), h("p", {}, tons(e.texte)))));
     const cond = [...P.conditions, P.validite ? tr("Cette proposition est réservée à {m}, jusqu'au {d}.", { m: P.marque, d: jourFr(P.validite) }) : ""].filter(Boolean);
     pose("cond", tons(cond.join(" ")));
+    const questions = P.questions || [];
+    $("faq").hidden = !questions.length;
+    if (P.titres.questions) titre("tQuestions", P.titres.questions);
+    pose("questions", questions.map((x) => h("details", {}, h("summary", {}, fr(x.titre)), h("p", {}, fr(x.texte)))));
 
     $("attente").hidden = true;
     $("coupe").hidden = true;
@@ -285,9 +355,28 @@
   // Au moins un créateur reste choisi : décocher le dernier ne fait rien.
   $("avec").onchange = (e) => { const k = e.target.value; if (e.target.checked) avec.add(k); else if (avec.size > 1) avec.delete(k); choixEnCours(); };
   $("liste").onchange = (e) => { f = e.target.value; choixEnCours(); };
+  $("liste").onclick = (e) => {
+    const b = e.target.closest("[data-moins],[data-plus]");
+    if (!b) return;
+    const k = b.dataset.moins || b.dataset.plus;
+    q = { ...q, [k]: Math.max(0, Math.min(MAXI[k], q[k] + (b.dataset.plus ? 1 : -1))) };
+    f = "mesure";
+    choixEnCours();
+  };
+  $("opts").onchange = (e) => { opt[e.target.name.slice(2)] = +e.target.value; choixEnCours(); };
+  // Rien ne part d'ici : le choix se copie, et la marque le colle dans sa réponse si elle veut.
+  $("copier").onclick = async () => {
+    const r = calcul();
+    if (!r) return;
+    const l = [tr("Ce qui nous intéresse : {x}", { x: $("totalNom").textContent }), ...[...$("detail").children].map((d) => `- ${d.querySelector("dt").textContent}${d.querySelector("dd").textContent ? ` : ${d.querySelector("dd").textContent}` : ""}`), tr("Total : {p} HT", { p: eur(r.total) })].join("\n").replace(/\u00a0/g, " ");
+    try { await navigator.clipboard.writeText(l); } catch {
+      const z = h("textarea", { class: "cache" }); z.value = l; document.body.append(z); z.select(); document.execCommand("copy"); z.remove();
+    }
+    $("copier").textContent = tr("Copié, collez-le dans votre réponse");
+  };
   document.addEventListener("click", (e) => {
-    const q = e.target.closest("[data-qui]");
-    if (q) { avec = new Set([q.dataset.qui]); choixEnCours(); $("formules").scrollIntoView(); }
+    const z = e.target.closest("[data-qui]");
+    if (z) { avec = new Set([z.dataset.qui]); choixEnCours(); $("formules").scrollIntoView(); }
   });
   $("revoir").onclick = async () => {
     if (!suivi) return;

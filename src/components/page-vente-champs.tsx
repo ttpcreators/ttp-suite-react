@@ -5,7 +5,7 @@ import { Spin } from "@/components/ui/loader";
 import { toast } from "@/components/ui/toast";
 import { deposerMedia } from "@/lib/pagesVenteDb";
 import { cn } from "@/lib/utils";
-import type { ChiffrePage, Idee, PagePublique, Temps } from "../../supabase/functions/_shared/pageVente.ts";
+import { MAX, type ChiffrePage, type Idee, type IdeeCreateur, type PagePublique, type Temps } from "../../supabase/functions/_shared/pageVente.ts";
 import { languePage, type LanguePage } from "../../supabase/functions/_shared/pageVenteLangue.ts";
 import { TitreChamp } from "@/components/ui/titre-champ";
 
@@ -177,3 +177,36 @@ export function Apercu({ page, className }: { page: PagePublique; className?: st
 export const LanguePicker = ({ value, onChange }: { value: LanguePage; onChange: (l: LanguePage) => void }) => (
   <SelectField label="Langue" value={value} onChange={(v) => onChange(languePage(v))} options={[{ value: "fr", label: "Français" }, { value: "en", label: "English" }]} className="sm:max-w-[170px]" />
 );
+
+const IDEE_VIDE: IdeeCreateur = { titre: "", resume: "", format: "", debut: "", deroule: [{ moment: "", texte: "" }, { moment: "", texte: "" }, { moment: "", texte: "" }], produit: "", stories: "", pourquoi: "" };
+/** Les idées d'un créateur : deux au moins, trois au plus, chacune assez détaillée pour qu'on voie la vidéo. */
+export function IdeesChamps({ v, onChange }: { v: IdeeCreateur[]; onChange: (v: IdeeCreateur[]) => void }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <span className="text-[14px] font-semibold text-foreground">Ses idées, deux ou trois</span>
+      {v.map((x, i) => {
+        const set = (p: Partial<IdeeCreateur>) => onChange(v.map((y, k) => (k === i ? { ...y, ...p } : y)));
+        return (
+          <Bloc key={i} titre={x.titre || `Idée ${i + 1}`} resume={x.resume || "À écrire"}>
+            <TextField label="Titre" value={x.titre} onChange={(titre) => set({ titre })} />
+            <TextAreaField label="L'idée, en deux ou trois phrases" rows={3} value={x.resume} onChange={(resume) => set({ resume })} />
+            <TextField label="Format" value={x.format} onChange={(format) => set({ format })} placeholder="Reel de 30 à 45 secondes" />
+            <TextAreaField label="La première seconde" rows={2} value={x.debut} onChange={(debut) => set({ debut })} />
+            {x.deroule.map((d, j) => (
+              <Rang key={j}>
+                <TextField label={`Moment ${j + 1}`} value={d.moment} onChange={(moment) => set({ deroule: x.deroule.map((y, k) => (k === j ? { ...y, moment } : y)) })} placeholder="0 à 5 s" className="sm:max-w-[140px]" />
+                <div className="min-w-0 flex-1"><TextAreaField label="Ce qu'on voit" rows={2} value={d.texte} onChange={(texte) => set({ deroule: x.deroule.map((y, k) => (k === j ? { ...y, texte } : y)) })} /></div>
+              </Rang>
+            ))}
+            {x.deroule.length < MAX.deroule && <button type="button" onClick={() => set({ deroule: [...x.deroule, { moment: "", texte: "" }] })} className={cn(PETIT, "self-start")}><Plus className="h-4 w-4" /> Un moment</button>}
+            <TextAreaField label="Comment on voit le produit" rows={2} value={x.produit} onChange={(produit) => set({ produit })} />
+            <TextAreaField label="Dans les stories" rows={2} value={x.stories} onChange={(stories) => set({ stories })} />
+            <TextAreaField label="Pourquoi ça marche avec lui" rows={2} value={x.pourquoi} onChange={(pourquoi) => set({ pourquoi })} />
+            <button type="button" onClick={() => onChange(v.filter((_, k) => k !== i))} className={cn(PETIT, "self-start")}><Trash2 className="h-4 w-4" /> Retirer</button>
+          </Bloc>
+        );
+      })}
+      {v.length < MAX.idees && <button type="button" onClick={() => onChange([...v, { ...IDEE_VIDE }])} className={cn(PETIT, "self-start")}><Plus className="h-4 w-4" /> Une idée</button>}
+    </div>
+  );
+}

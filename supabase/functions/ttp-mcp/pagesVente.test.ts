@@ -89,8 +89,9 @@ describe("les pages de vente d'Alfred", () => {
     const l = b.t.propositions[0];
     await b.lance("modifier_page_vente", { page: P1, modifications: [{ chemin: "createurs.1.prix.un", valeur: 0 }] });
     expect((await b.lance("mettre_en_ligne_page_vente", { page: P1, action: "publier", version: l.version })).text).toMatch(/Pas encore/);
-    const prix = ["trois", "un"].map((f, i) => ({ chemin: `createurs.1.prix.${f}`, valeur: 4000 - i * 1200 }));
-    await b.lance("modifier_page_vente", { page: P1, modifications: [...prix, { chemin: "ouverture.fin", valeur: "Une gourde" }, { chemin: "ouverture.gras", valeur: "qui tient" }, { chemin: "createurs.1.accroche", valeur: "Elle court." }, { chemin: "idee.temps.+", valeur: { titre: "Le réveil", texte: "Six heures.", secondes: 8 } }] });
+    const prix = ["trois", "deux", "lancement", "un"].map((f, i) => ({ chemin: `createurs.1.prix.${f}`, valeur: 4000 - i * 800 }));
+    const idee = (titre: string) => ({ chemin: "createurs.1.idees.+", valeur: { titre, resume: "Elle court avant le jour.", deroule: [1, 2, 3].map((n) => ({ moment: `Moment ${n}`, texte: "Elle avance." })), produit: "La gourde est à sa ceinture.", pourquoi: "On la suit pour ses matins." } });
+    await b.lance("modifier_page_vente", { page: P1, modifications: [...prix, idee("Six heures"), idee("Le dernier kilomètre"), { chemin: "ouverture.fin", valeur: "Une gourde" }, { chemin: "ouverture.gras", valeur: "qui tient" }, { chemin: "createurs.1.accroche", valeur: "Elle court." }, { chemin: "idee.temps.+", valeur: { titre: "Le réveil", texte: "Six heures.", secondes: 8 } }] });
     expect((await b.lance("mettre_en_ligne_page_vente", { page: P1, action: "publier", version: Number(l.version) - 1 })).text).toMatch(/a changé depuis la relecture/);
     expect(l.publie).toBeNull();
     const r = await b.lance("mettre_en_ligne_page_vente", { page: P1, action: "publier", version: l.version });
