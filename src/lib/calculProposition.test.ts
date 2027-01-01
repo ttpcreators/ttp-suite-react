@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import source from "../../public/proposition/calcul.js?raw";
 import { prixCampagne } from "../../supabase/functions/_shared/prixEnsemble.ts";
 
-type Calcul = { contenus: (q: object) => number; campagne: (u: object[], q: object) => { plein: number; total: number; pct: number; bonus: boolean } | null; option: (t: number, pct: number, n: number, deja: number) => number };
+type Calcul = { contenus: (q: object) => number; campagne: (u: object[], q: object, geste?: number) => { plein: number; total: number; pct: number; bonus: boolean } | null; option: (t: number, pct: number, n: number, deja: number) => number };
 // Le fichier de la page, tel que la marque le reçoit.
 const K = new Function(`const window = {}; ${source.replace('"use strict";', "")}; return window.TTP_CALCUL;`)() as Calcul;
 
@@ -18,6 +18,9 @@ describe("la campagne sur mesure", () => {
       vus++;
     }
     expect(vus).toBe(2400);
+  });
+  it("le geste commercial s'ajoute après la remise", () => {
+    expect(K.campagne([{ reel: 4000, carrousel: 3000, post: 2400, lots: 1400 }], { reel: 3, lots: 3 }, 10)!.total).toBe(10_950);
   });
   it("une option se paie par tranche, sauf celles déjà comprises", () => {
     expect(K.option(4000, 30, 2, 0)).toBe(2400);

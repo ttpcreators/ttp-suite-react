@@ -14,7 +14,8 @@
 import { dansAdresse, lireCode } from "./lienCourt.ts";
 import { enLangue, languePage, type LanguePage } from "./pageVenteLangue.ts";
 import { pointsDuCreateur, type Donnees, type ReleveLu } from "./pointsCreateur.ts";
-import { prixEnsemble, REMISES_ENSEMBLE } from "./prixEnsemble.ts";
+import { arrondi } from "./prixGrille.ts";
+import { prixCampagne, prixEnsemble, REMISES_ENSEMBLE } from "./prixEnsemble.ts";
 import { couper } from "./texteSur.ts";
 
 type Json = Record<string, unknown>;
@@ -46,6 +47,12 @@ export type CreateurPage = {
   /** Ce qu'il apporte, en quelques mots : « Il installe la confiance ». */
   role: string;
   accroche: string; photo: string;
+  /** Ce qu'il a pour lui, deux ou trois phrases courtes. */
+  atouts: string[];
+  /** « Choisissez-le si vous voulez… » : ce qui le distingue des autres. */
+  choisir: string;
+  /** INTERNE : ce qui pourrait gêner la marque, pour que Marc soit prêt. Ne sort jamais. */
+  limites: string;
   /** Deux ou trois idées, toujours (Gianni, 1er janvier 2027). */
   idees: IdeeCreateur[];
   chiffres: ChiffrePage[];
@@ -82,11 +89,13 @@ export type PageVente = {
   validite: string;
   /** Note pour l'équipe : ne sort jamais. */
   note: string;
+  /** Remise de plus pour CETTE marque, en %, après négociation (Gianni, 1er janvier 2027). 0 : aucune. */
+  geste: number;
 };
 
 /** Le dossier de vente d'un créateur, repris dans chaque nouvelle page (table fiches_vente). */
 export type FicheVente = {
-  compte: string; role: string; accroche: string; photo: string;
+  compte: string; role: string; accroche: string; photo: string; atouts: string[]; limites: string;
   /** Son nombre d'abonnés ne se cite jamais. */
   sansAbonnes: boolean;
   ouverture: { image: string; video: string; phrase: string };
@@ -94,7 +103,7 @@ export type FicheVente = {
   prix: Record<string, number>;
 };
 
-export const MAX = { createurs: 3, formules: 5, options: 5, temps: 5, mois: 12, chiffres: 6, conditions: 10, suite: 6, points: 4, idees: 3, deroule: 6, questions: 8 } as const;
+export const MAX = { createurs: 3, formules: 5, options: 5, temps: 5, mois: 12, chiffres: 6, atouts: 3, conditions: 10, suite: 6, points: 4, idees: 3, deroule: 6, questions: 8 } as const;
 export const BUCKET_PAGES = "pages-vente";
 /** L'adresse de la page, sans le jeton. */
 export const ADRESSE_PAGE = "https://app.ttpcreators.pro/proposition/";
@@ -150,7 +159,7 @@ const ideeCreateur = (v: unknown): IdeeCreateur => {
 };
 const unitesDe = (v: unknown): Unites | null => {
   const o = obj(v), u = { reel: entier(o.reel, PRIX_MAX), carrousel: entier(o.carrousel, PRIX_MAX), post: entier(o.post, PRIX_MAX), lots: entier(o.lots, PRIX_MAX) };
-  return u.reel && u.carrousel && u.post && u.lots ? u : null;
+  return u.reel || u.carrousel || u.post || u.lots ? u : null;
 };
 const chiffres = (v: unknown): ChiffrePage[] => liste(v, MAX.chiffres).map((x) => ({ nom: txt(obj(x).nom, 90), valeur: txt(obj(x).valeur, 40), source: txt(obj(x).source, 60), date: /^\d{4}-\d{2}-\d{2}$/.test(String(obj(x).date ?? "")) ? String(obj(x).date) : "" }));
 const prix = (v: unknown): Record<string, number> => {
@@ -222,7 +231,7 @@ export function lirePage(v: unknown): PageVente {
     titres: { compris: titre(ti.compris, T.compris), idees: titre(ti.idees, T.idees), createurs: titre(ti.createurs, T.createurs), ensemble: titre(ti.ensemble, T.ensemble), formules: titre(ti.formules, T.formules), suite: titre(ti.suite, T.suite), questions: titre(ti.questions, T.questions) },
     createurs: liste(o.createurs, MAX.createurs).map((x): CreateurPage => {
       const c = obj(x);
-      return { id: /^[0-9a-f-]{36}$/i.test(String(c.id ?? "")) ? String(c.id) : "", nom: txt(c.nom, 60), compte: txt(c.compte, 100), role: txt(c.role, 60), accroche: txt(c.accroche, 400), photo: media(c.photo), idees: (Array.isArray(c.idees) ? liste(c.idees, MAX.idees) : Object.values(obj(c.idee)).some(Boolean) ? [c.idee] : []).map(ideeCreateur), chiffres: chiffres(c.chiffres), prix: prix(c.prix), pleins: prix(c.pleins), unites: unitesDe(c.unites) };
+      return { id: /^[0-9a-f-]{36}$/i.test(String(c.id ?? "")) ? String(c.id) : "", nom: txt(c.nom, 60), compte: txt(c.compte, 100), role: txt(c.role, 60), accroche: txt(c.accroche, 400), atouts: liste(c.atouts, MAX.atouts).map((x) => txt(x, 140)), choisir: txt(c.choisir, 200), limites: txt(c.limites, 600), photo: media(c.photo), idees: (Array.isArray(c.idees) ? liste(c.idees, MAX.idees) : Object.values(obj(c.idee)).some(Boolean) ? [c.idee] : []).map(ideeCreateur), chiffres: chiffres(c.chiffres), prix: prix(c.prix), pleins: prix(c.pleins), unites: unitesDe(c.unites) };
     }),
     ensemble: { points: liste(obj(o.ensemble).points, MAX.points).map((x) => ({ titre: txt(obj(x).titre, 50), texte: txt(obj(x).texte, 320) })), ordre: liste(obj(o.ensemble).ordre, MAX.points).map((x) => ({ titre: txt(obj(x).titre, 50), texte: txt(obj(x).texte, 260) })), conseil: txt(obj(o.ensemble).conseil, 360) },
     questions: ("questions" in o ? liste(o.questions, MAX.questions) : enLangue(QUESTIONS, langue)).map((x) => ({ titre: txt(obj(x).titre, 110), texte: txt(obj(x).texte, 400) })),
@@ -236,13 +245,14 @@ export function lirePage(v: unknown): PageVente {
     conditions: ("conditions" in o ? liste(o.conditions, MAX.conditions) : enLangue(CONDITIONS, langue)).map((x) => txt(x, 220)),
     validite: /^\d{4}-\d{2}-\d{2}$/.test(String(o.validite ?? "")) ? String(o.validite) : "",
     note: txt(o.note, 1000),
+    geste: entier(o.geste, 40),
   };
 }
 
 export function lireFiche(v: unknown): FicheVente {
   const o = obj(v), ou = obj(o.ouverture);
   return {
-    compte: txt(o.compte, 100), role: txt(o.role, 60), accroche: txt(o.accroche, 320), photo: media(o.photo), sansAbonnes: o.sansAbonnes === true,
+    compte: txt(o.compte, 100), role: txt(o.role, 60), accroche: txt(o.accroche, 400), atouts: liste(o.atouts, MAX.atouts).map((x) => txt(x, 140)), limites: txt(o.limites, 600), photo: media(o.photo), sansAbonnes: o.sansAbonnes === true,
     ouverture: { image: estVideo(media(ou.image)) ? "" : media(ou.image), video: estVideo(media(ou.video)) ? media(ou.video) : "", phrase: txt(ou.phrase, 280) },
     idee: idee(o.idee), prix: prix(o.prix),
   };
@@ -253,7 +263,7 @@ export function lireFiche(v: unknown): FicheVente {
 /** Le prix d'une formule pour un choix de créateurs, calculé ici et nulle part ailleurs : la page l'affiche tel quel. */
 export type Tarif = { total: number; /** À l'unité, sans remise ; égal au total s'il n'y a rien à comparer. */ plein: number; bonus: boolean };
 export type PagePublique = Omit<PageVente, "createurs" | "note" | "formules"> & {
-  createurs: (Omit<CreateurPage, "id" | "pleins" | "prix"> & { cle: string })[];
+  createurs: (Omit<CreateurPage, "id" | "pleins" | "prix" | "limites"> & { cle: string; /** Ses vues habituelles par Reel, si la page les montre. */ vues: number | null })[];
   /** `q` : ce que la formule contient, pour le calendrier et le détail. null : formule écrite à la main. */
   formules: (Formule & { q: Unites | null })[];
   /** Un par choix possible de créateurs : « c1 », « c2 », « c1+c2 »… puis par formule. Pas de prix : la formule n'y est pas. */
@@ -276,6 +286,25 @@ export function tarif(createurs: readonly CreateurPage[], f: string): Tarif | nu
   return e ? { total: Math.min(e.total, somme), plein: Math.max(e.plein, somme), bonus: e.bonus } : { total: somme, plein: somme, bonus: false };
 }
 
+/** Les quatre prix à l'unité sont là : la marque peut composer. */
+export const unitesPretes = (u: Unites | null): u is Unites => !!u && u.reel > 0 && u.carrousel > 0 && u.post > 0 && u.lots > 0;
+const avecGeste = (total: number, geste: number) => (geste ? arrondi(total * (1 - geste / 100)) : total);
+/** Les vues habituelles montrées sur la page, et seulement elles : « 136 000 vues, par Reel d'habitude ». */
+function vuesDe(c: CreateurPage): number | null {
+  const x = c.chiffres.find((y) => y.source && y.date && /^(?:par|per) Reel/.test(y.nom) && /^[\d\s.,]+ ?(?:vues|views)$/.test(y.valeur));
+  return x ? Number(x.valeur.replace(/\D/g, "")) || null : null;
+}
+/** Un prix à l'unité change : les formules de départ suivent, avec les remises de toujours. */
+export function depuisUnites(c: CreateurPage): CreateurPage {
+  if (!unitesPretes(c.unites)) return c;
+  const prix = { ...c.prix }, pleins = { ...c.pleins };
+  for (const [k, q] of Object.entries(COMPOS)) {
+    const lots = q.stories / 3, e = prixCampagne(q.reel + (q.carrousel ?? 0) + lots, [q.reel * c.unites.reel + (q.carrousel ?? 0) * c.unites.carrousel + lots * c.unites.lots]);
+    if (e) { prix[k] = e.total; pleins[k] = e.plein; }
+  }
+  return { ...c, prix, pleins };
+}
+
 /** Ce qui sort vers la marque, champ par champ. Les lignes vides ne s'affichent pas. */
 export function pagePublique(p: PageVente): PagePublique {
   const formules = p.formules.filter((f) => f.nom);
@@ -284,7 +313,7 @@ export function pagePublique(p: PageVente): PagePublique {
   const tarifs: PagePublique["tarifs"] = {};
   for (let m = 1; m < 1 << presents.length; m++) {
     const pris = presents.filter((_, i) => m & (1 << i));
-    tarifs[pris.map((x) => x.cle).join("+")] = Object.fromEntries(formules.flatMap((f) => { const t = tarif(pris.map((x) => x.c), f.id); return t ? [[f.id, t]] : []; }));
+    tarifs[pris.map((x) => x.cle).join("+")] = Object.fromEntries(formules.flatMap((f) => { const t = tarif(pris.map((x) => x.c), f.id); return t ? [[f.id, { ...t, total: avecGeste(t.total, p.geste) }]] : []; }));
   }
   return {
     langue: p.langue,
@@ -294,7 +323,7 @@ export function pagePublique(p: PageVente): PagePublique {
     idee: { fin: p.idee.fin, gras: p.idee.gras, temps: p.idee.temps.filter((t) => t.titre || t.texte).map((t) => ({ titre: t.titre, texte: t.texte, secondes: t.secondes, image: t.image, video: t.video })) },
     titres: p.titres,
     createurs: presents.map(({ c, cle }) => ({
-      cle, nom: c.nom, compte: c.compte, role: c.role, accroche: c.accroche, photo: c.photo, unites: presents.every((x) => x.c.unites) ? c.unites : null,
+      cle, nom: c.nom, compte: c.compte, role: c.role, accroche: c.accroche, atouts: c.atouts.filter(Boolean), choisir: c.choisir, vues: vuesDe(c), photo: c.photo, unites: presents.every((x) => unitesPretes(x.c.unites)) ? c.unites : null,
       idees: c.idees.filter((i) => i.titre || i.resume).map((i) => ({ titre: i.titre, resume: i.resume, format: i.format, debut: i.debut, deroule: i.deroule.filter((d) => d.texte).map((d) => ({ moment: d.moment, texte: d.texte })), produit: i.produit, stories: i.stories, pourquoi: i.pourquoi })),
       chiffres: c.chiffres.filter((x) => x.nom && x.valeur && x.source && x.date).map((x) => ({ nom: x.nom, valeur: x.valeur, source: x.source, date: x.date })),
     })),
@@ -302,6 +331,7 @@ export function pagePublique(p: PageVente): PagePublique {
     ensemble: presents.length > 1 ? { points: p.ensemble.points.filter((x) => x.titre || x.texte).map((x) => ({ titre: x.titre, texte: x.texte })), ordre: p.ensemble.ordre.filter((x) => x.titre || x.texte).map((x) => ({ titre: x.titre, texte: x.texte })), conseil: p.ensemble.conseil } : { points: [], ordre: [], conseil: "" },
     questions: p.questions.filter((x) => x.titre && x.texte).map((x) => ({ titre: x.titre, texte: x.texte })),
     source: p.source,
+    geste: p.geste,
     formules: formules.map((f) => ({ id: f.id, nom: f.nom, phrase: f.phrase, contenu: f.contenu, mois: f.mois.filter(Boolean), parMois: f.parMois, comparer: f.comparer && ids.has(f.comparer.avec) ? f.comparer : null, q: contenuDe(f) })),
     options: p.options.filter((o) => o.nom && o.pct > 0).map((o) => ({ id: o.id, nom: o.nom, detail: o.detail, pct: o.pct, pas: o.pas, max: o.max, incluse: o.incluse.filter((k) => ids.has(k)) })),
     suite: p.suite.filter((e) => e.titre).map((e) => ({ titre: e.titre, texte: e.texte })),
@@ -337,7 +367,7 @@ const INTERNE = /(^|[^\p{L}])(commissions?|plancher|reversements?|revers[ée]e?s
 
 /** « 245 000 abonnés », « 1,2 M de vues », « 68 % » : un chiffre de créateur écrit en toutes lettres échappe au contrôle. */
 const CHIFFRE_LIBRE = /\d[\d\s.,]*(?:k|m|mille|millions?|thousand)?\s?(?:de\s|d['’])?(?:vues|abonn\p{L}*|followers|views|comptes touch\p{L}*|%|pour cent|percent)/iu;
-const textesLibres = (p: PagePublique) => textes({ ouverture: { ...p.ouverture, image: "", video: "" }, compris: p.compris, idee: p.idee.temps.map((t) => ({ titre: t.titre, texte: t.texte })), createurs: p.createurs.map((c) => ({ role: c.role, accroche: c.accroche, idees: c.idees })), ensemble: p.ensemble, questions: p.questions });
+const textesLibres = (p: PagePublique) => textes({ ouverture: { ...p.ouverture, image: "", video: "" }, compris: p.compris, idee: p.idee.temps.map((t) => ({ titre: t.titre, texte: t.texte })), createurs: p.createurs.map((c) => ({ role: c.role, accroche: c.accroche, atouts: c.atouts, choisir: c.choisir, idees: c.idees })), ensemble: p.ensemble, questions: p.questions });
 
 function textes(v: unknown, chemin = ""): [string, string][] {
   if (typeof v === "string") return [[chemin, v]];
@@ -375,6 +405,8 @@ export function problemes(p: PageVente, jour: string): string[] {
     if (pretes < IDEES_MIN) out.push(`${c.nom} ${pretes ? "a une seule idée complète" : "n'a aucune idée complète"} : il en faut ${IDEES_MIN} au moins (l'idée racontée, trois moments, le produit, pourquoi lui)`);
   }
   if (pub.createurs.length > 1 && pub.ensemble.points.length < 2) out.push("« Pourquoi ensemble » est trop court : dis au moins deux façons dont ils se complètent");
+  // La campagne sur mesure est sur toutes les pages, toujours (Gianni, 1er janvier 2027, 20 h 14).
+  for (const c of p.createurs) if (c.nom && !unitesPretes(c.unites)) out.push(`Les prix à l'unité de ${c.nom} manquent : sans eux, la marque ne peut pas composer sa campagne`);
   if (!p.validite) out.push("La date de fin manque");
   else if (p.validite < jour) out.push("La date de fin est passée");
   for (const [ou, t] of textes(pub)) {
@@ -385,7 +417,7 @@ export function problemes(p: PageVente, jour: string): string[] {
 }
 
 /** Longueur visée, en signes : au-delà, une marque décroche sur son téléphone (Marc, 29 décembre 2026). */
-export const COURT = { ouverture: 150, temps: 90, accroche: 200, compris: 420, resume: 320, moment: 170, idee: 240, role: 40, point: 200, phrase: 90, contenu: 90, detail: 60, suite: 70 } as const;
+export const COURT = { ouverture: 150, temps: 90, accroche: 200, compris: 420, resume: 220, moment: 170, idee: 240, role: 40, point: 200, phrase: 90, contenu: 90, detail: 60, suite: 70 } as const;
 export const IDEES_MIN = 2;
 function tropLongs(p: PageVente): string[] {
   const l: [string, string, number][] = [
@@ -409,17 +441,20 @@ export function avertissements(p: PageVente, o: { minimum: number; planchers?: R
       const v = c.prix[f.id] ?? 0;
       if (!v) continue;
       const pl = o.planchers?.[c.id]?.[f.id] ?? 0;
-      if (pl && v < pl) out.push(`${c.nom}, ${f.nom} : ${euros(v)} est sous le plancher (${euros(pl)})`);
-      else if (v < o.minimum) out.push(`${c.nom}, ${f.nom} : ${euros(v)} est sous le minimum d'un deal (${euros(o.minimum)})`);
+      const reel = avecGeste(v, p.geste);
+      if (pl && reel < pl) out.push(`${c.nom}, ${f.nom} : ${euros(reel)} est sous le plancher (${euros(pl)})`);
+      else if (reel < o.minimum) out.push(`${c.nom}, ${f.nom} : ${euros(reel)} est sous le minimum d'un deal (${euros(o.minimum)})`);
     }
     if (c.nom && !c.photo) out.push(`${c.nom} n'a pas de photo`);
-    if (c.nom && !c.chiffres.length) out.push(`${c.nom} n'a aucun chiffre récent et prouvé : demande lui une capture de ses statistiques`);
+    if (c.nom && !c.chiffres.length) out.push(`${c.nom} n'a aucun chiffre récent et prouvé`);
+    if (c.nom && !c.atouts.some(Boolean)) out.push(`${c.nom} n'a pas encore ses atouts`);
+    if (c.nom && p.createurs.length > 1 && !c.choisir) out.push(`Dis quand choisir ${c.nom} plutôt que les autres`);
   }
   const fr = resteFrancais(p);
   if (fr.length) out.push(`Encore en français : « ${couper(fr[0], 60)} »${fr.length > 1 ? `, et ${fr.length - 1} autre${fr.length > 2 ? "s" : ""} texte${fr.length > 2 ? "s" : ""}` : ""}`);
   if (!p.compris) out.push("« Ce qu'on a compris de vous » est vide : c'est ce qui prouve que la page est faite pour elle");
   if (p.createurs.length > 1 && !p.ensemble.ordre.length) out.push("« Pourquoi ensemble » ne dit pas dans quel ordre ils publient");
-  if (p.createurs.some((c) => c.nom && !c.unites)) out.push("La campagne sur mesure n'est pas proposée : relis les chiffres pour reprendre les prix à l'unité");
+  if (p.geste) out.push(`Geste commercial de ${p.geste} % en plus des remises : au-delà des 25 % habituels`);
   const longs = tropLongs(p);
   if (longs.length) out.push(`Trop long pour convaincre : ${longs.join(", ")}`);
   return out;
@@ -503,9 +538,9 @@ export type LigneCreateur = { id: string; name: string; handle?: string | null; 
 export type PrixCreateur = { prix?: Record<string, number>; pleins?: Record<string, number>; reel?: number | null; unites?: Unites | null };
 export type Preuves = { jour: string; releves?: readonly ReleveLu[] | null; langue?: LanguePage; cible?: Donnees["cible"] };
 
-/** Ses trois points forts d'aujourd'hui, chacun avec sa source et sa date. */
+/** Ses points forts d'aujourd'hui, six au plus, chacun avec sa source et sa date. */
 export const chiffresDuJour = (c: LigneCreateur, sansAbonnes: boolean, reel: number | null, o: Preuves): ChiffrePage[] =>
-  pointsDuCreateur({ jour: o.jour, ig: c.ig, releves: o.releves, prixReel: reel, sansAbonnes, cible: o.cible, langue: o.langue }).montres.map((x) => ({ nom: x.texte, valeur: x.chiffre, source: x.source, date: x.date }));
+  pointsDuCreateur({ jour: o.jour, ig: c.ig, releves: o.releves, prixReel: reel, sansAbonnes, cible: o.cible, langue: o.langue, mediakit: c.mediakit }).montres.map((x) => ({ nom: x.texte, valeur: x.chiffre, source: x.source, date: x.date }));
 
 const nomPropre = (s: string) => s.trim().toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
 
@@ -518,6 +553,7 @@ export function blocCreateur(c: LigneCreateur, ficheBrute: unknown, grille: Prix
     compte: f.compte || [propre(c.handle) && `@${propre(c.handle).replace(/^@/, "")}`, propre(c.niche).toLowerCase()].filter(Boolean).join(", "),
     role: f.role,
     accroche: f.accroche,
+    atouts: [...f.atouts], choisir: "", limites: f.limites,
     photo: f.photo || media(photos.hero) || media(photos.contact) || media(c.photo_url),
     idees: [],
     chiffres: chiffresDuJour(c, f.sansAbonnes, grille.reel ?? null, preuves),
@@ -600,6 +636,7 @@ export function nouvellePage(o: {
     conditions: CONDITIONS,
     validite: plusJours(o.jour, 21),
     note: "",
+    geste: 0,
   }), o.langue ?? "fr");
 }
 
@@ -619,7 +656,7 @@ export function ficheDepuisPage(p: PageVente, i: number, ancienne: unknown): Fic
   const c = p.createurs[i], a = lireFiche(ancienne);
   if (!c) return a;
   return {
-    ...a, compte: c.compte, role: c.role, accroche: c.accroche, photo: c.photo, prix: c.prix,
+    ...a, compte: c.compte, role: c.role, accroche: c.accroche, atouts: c.atouts.filter(Boolean), limites: c.limites, photo: c.photo, prix: c.prix,
     ...(i === 0 ? { idee: p.idee, ouverture: { image: p.ouverture.image, video: p.ouverture.video, phrase: "" } } : {}),
   };
 }

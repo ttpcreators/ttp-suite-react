@@ -35,6 +35,6 @@ export function prixCampagne(contenus: number, pleins: readonly number[]): Ensem
   if (!contenus || !pleins.length || pleins.length > 3 || pleins.some((p) => !Number.isFinite(p) || p <= 0)) return null;
   const plein = pleins.reduce((s, p) => s + p, 0), { pct: remisePct, bonus } = remiseCampagne(contenus, pleins.length);
   // Jamais sous le plancher : l'arrondi ne peut pas dépasser 25 % de remise.
-  const total = Math.max(arrondi(plein * (1 - remisePct / 100)), Math.ceil(plein * (1 - REMISE_MAX / 100)));
+  const total = Math.max(arrondi(plein * (1 - remisePct / 100)), Math.ceil((plein * (1 - REMISE_MAX / 100)) / 10) * 10);
   return { plein, remisePct, total: Math.min(total, plein), bonus };
 }

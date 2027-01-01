@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ADRESSE_PAGE, aRepublier, alerteOuverture, avertissements, blocCreateur, cleOuverture, etatPage, ficheDepuisPage, lienPage, lireEnvoi, lireFiche, lireLien, lirePage, media, modifier, nouvellePage, pagePublique, problemes, rafraichir, resumeSuivi, tarif, type IdeeCreateur, type PageVente } from "./pageVente.ts";
+import { ADRESSE_PAGE, aRepublier, alerteOuverture, avertissements, blocCreateur, cleOuverture, depuisUnites, etatPage, ficheDepuisPage, lienPage, lireEnvoi, lireFiche, lireLien, lirePage, media, modifier, nouvellePage, pagePublique, problemes, rafraichir, resumeSuivi, tarif, type IdeeCreateur, type PageVente } from "./pageVente.ts";
 
 // Marque, créateurs, chiffres et prix inventés.
 const IMG = "https://exemple.supabase.co/storage/v1/object/public/pages-vente/a/b.jpg";
@@ -22,7 +22,7 @@ const page = (): PageVente => nouvellePage({
 
 const idee = (titre: string): IdeeCreateur => ({ titre, resume: "Il s'assoit entre deux rounds et raconte sa journée.", format: "Reel", debut: "La cloche sonne.", deroule: [1, 2, 3].map((i) => ({ moment: `Moment ${i}`, texte: "Il parle." })), produit: "La gourde est dans sa main.", stories: "", pourquoi: "Son public aime ses fins de séance." });
 /** La même page, une fois les idées écrites : elle peut partir. */
-const prete = (): PageVente => { const p = page(); for (const c of p.createurs) { c.idees = [idee("La minute"), idee("Le vestiaire")]; Object.assign(c.prix, { deux: c.prix.un * 2, lancement: c.prix.un }); } p.ensemble.points = [{ titre: "Deux publics", texte: "Il entraîne, elle raconte." }, { titre: "Deux tons", texte: "Lui calme, elle drôle." }]; return p; };
+const prete = (): PageVente => { const p = page(); for (const c of p.createurs) { c.idees = [idee("La minute"), idee("Le vestiaire")]; Object.assign(c.prix, { deux: c.prix.un * 2, lancement: c.prix.un }); c.unites = { reel: 4000, carrousel: 3000, post: 2400, lots: 1400 }; } p.ensemble.points = [{ titre: "Deux publics", texte: "Il entraîne, elle raconte." }, { titre: "Deux tons", texte: "Lui calme, elle drôle." }]; return p; };
 
 describe("les idées", () => {
   it("deux idées complètes par créateur, et pourquoi ensemble, sinon rien ne part", () => {
@@ -52,7 +52,9 @@ describe("la campagne sur mesure", () => {
   it("n'est proposée que si tous les créateurs ont leurs prix à l'unité", () => {
     const p = prete();
     p.createurs[0].unites = u;
+    p.createurs[1].unites = { ...u, post: 0 };
     expect(pagePublique(p).createurs.map((c) => c.unites)).toEqual([null, null]);
+    expect(problemes(p, J0).join()).toContain("Les prix à l'unité de Nour Valette manquent");
     p.createurs[1].unites = u;
     expect(pagePublique(p).createurs.map((c) => c.unites)).toEqual([u, u]);
   });
@@ -68,11 +70,35 @@ describe("la campagne sur mesure", () => {
   });
 });
 
+describe("après une négociation", () => {
+  const u = { reel: 3100, carrousel: 2350, post: 1850, lots: 1100 };
+  it("un prix à l'unité entraîne toutes ses formules, aux remises de toujours", () => {
+    const c = depuisUnites({ ...page().createurs[0], unites: u });
+    expect(c.prix).toMatchObject({ un: 3550, deux: 6700, lancement: 5250, trois: 9450 });
+    expect(c.pleins).toMatchObject({ un: 4200, trois: 12_600 });
+  });
+  it("le geste commercial baisse chaque prix, et Marc est prévenu", () => {
+    const p = { ...prete(), geste: 10 };
+    const t = pagePublique(p).tarifs, avant = pagePublique(prete()).tarifs;
+    expect(t.c1.trois).toMatchObject({ total: 10_950, plein: 16_200 });
+    expect(t["c1+c2"].un.total).toBeLessThan(avant["c1+c2"].un.total);
+    expect(avertissements(p, { minimum: 0 }).join()).toContain("Geste commercial de 10 %");
+  });
+  it("ses atouts sortent, ses limites jamais", () => {
+    const p = prete();
+    Object.assign(p.createurs[0], { atouts: ["Il tourne vite"], choisir: "vous voulez du vrai sport", limites: "peu de public féminin" });
+    const brut = JSON.stringify(pagePublique(p));
+    expect(brut).toContain("Il tourne vite");
+    expect(brut).not.toContain("peu de public");
+    expect(ficheDepuisPage(p, 0, {})).toMatchObject({ atouts: ["Il tourne vite"], limites: "peu de public féminin" });
+  });
+});
+
 describe("nouvelle page", () => {
   it("est prête à relire : chiffres prouvés, quatre formules, mois à venir, 21 jours", () => {
     const p = page();
     expect(p.createurs.map((c) => c.nom)).toEqual(["Théo Varenne", "Nour Valette"]);
-    expect(p.createurs[0].chiffres).toHaveLength(3);
+    expect(p.createurs[0].chiffres).toHaveLength(4);
     expect(p.createurs[0].chiffres.every((c) => c.source === "relevé Instagram" && c.date === J0)).toBe(true);
     // Le media kit dit 48,3K abonnés et 31 000 vues, sans date : rien n'en sort.
     expect(JSON.stringify(p.createurs)).not.toMatch(/48|31.000|5,8/);

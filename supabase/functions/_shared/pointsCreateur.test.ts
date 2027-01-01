@@ -6,9 +6,21 @@ const ig = { ok: `${jour}T05:00:00Z`, followers: 20_000, history: [{ d: "2026-10
 const d = (x: Partial<Donnees> = {}): Donnees => ({ jour, ig, prixReel: 700, ...x });
 const tous = (x: Donnees) => { const r = pointsDuCreateur(x); return [...r.montres, ...r.reserve].map((p) => `${p.chiffre} ${p.texte}`.replace(/\s/g, " ")); };
 
+describe("le public du media kit", () => {
+  const depot = (j: string) => `https://exemple.co/avatars/x/stat-0-${Date.parse(`${j}T10:00:00Z`)}.jpg`;
+  const kit = (shots: string[]) => ({ audience: { age: [{ label: "18-24", pct: "44,7" }, { label: "25 - 34 ", pct: "36,1" }], pays: [{ name: "France ", pct: "71,5" }], gender: { femmes: "79,7", hommes: "20,3" } }, platforms: [{ key: "instagram", avgViews: "999000" }], statsShots: shots });
+  it("sert 90 jours après le dépôt de la capture, jamais sans capture", () => {
+    expect(tous(d({ mediakit: kit([depot("2026-09-01"), depot("2026-11-02")]) }))).toEqual(expect.arrayContaining(["80 % ont entre 18 et 34 ans dans son public", "79 % de femmes dans son public", "71 % en France dans son public"]));
+    for (const s of [[], [depot("2026-09-20")], [depot("2027-02-01")], ["photo.jpg"]]) expect(tous(d({ mediakit: kit(s) })).join()).not.toContain("dans son public");
+  });
+  it("ne prend jamais ses vues", () => {
+    expect(tous(d({ mediakit: kit([depot("2026-12-20")]) })).join()).not.toContain("999");
+  });
+});
+
 describe("points forts d'un créateur", () => {
   it("part de la relève du jour et dit depuis quand il grandit", () => {
-    expect(tous(d())).toEqual(expect.arrayContaining(["11,67 € pour 1 000 vues une estimation, à partir de ses vues habituelles", "60 000 vues par vidéo d'habitude, plus que ses 20 000 abonnés", "+ 11 % d'abonnés depuis le 13 octobre 2026"]));
+    expect(tous(d())).toEqual(expect.arrayContaining(["11,67 € pour 1 000 vues une estimation, à partir de ses vues habituelles", "60 000 vues par Reel d'habitude, plus que son nombre d'abonnés", "+ 11 % d'abonnés depuis le 13 octobre 2026"]));
   });
   it("prend la capture la plus récente quand l'app n'a pas relevé les vues", () => {
     const sans = { ...ig, vues: undefined };
