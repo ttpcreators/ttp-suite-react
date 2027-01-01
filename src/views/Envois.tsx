@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Ban, Copy, FileText, Search, Send, Undo2 } from "@/components/icons";
+import { LiensOuverts } from "@/components/liens-ouverts";
 import { TtpSend } from "@/components/icons/ttp-icons";
 import { useIosPhone } from "@/components/mobile/ios-sheet";
 import type { MailPrefill } from "@/components/mail-tools";
@@ -9,6 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { TitreGroupe } from "@/components/ui/ligne-reglage";
 import { ListeLongue } from "@/components/ui/liste-longue";
 import { LoadingRows } from "@/components/ui/loading";
+import { FolderTabs } from "@/components/ui/folder-tabs";
 import { LogoMarque } from "@/components/ui/logo-marque";
 import { StatusPill } from "@/components/ui/status-pill";
 import { toast } from "@/components/ui/toast";
@@ -22,6 +24,7 @@ import { openLater } from "@/lib/openLater";
 import { useIntent } from "@/lib/openIntent";
 import { matchQuery, useSearch } from "@/lib/search";
 import { supabase } from "@/lib/supabase";
+import { useStickyState } from "@/lib/useStickyState";
 
 const NewMailDialog = lazy(lazyImport(() => import("@/components/mail-tools").then((m) => ({ default: m.NewMailDialog }))));
 
@@ -61,7 +64,17 @@ function useFinis(envois: Envoi[]): Set<string> {
   ]), [lignes, app]);
 }
 
+/** Les documents à confirmer, et les media kits et pages de vente envoyés (qui les a ouverts). */
 export function Envois() {
+  const [vue, setVue] = useStickyState<"documents" | "liens">("envois:vue", ["documents", "liens"], "documents");
+  return (
+    <FolderTabs label="Sous-pages Envois" value={vue} onValueChange={(v) => setVue(v as typeof vue)} items={[{ value: "documents", label: "Documents" }, { value: "liens", label: "Media kits" }]}>
+      {vue === "liens" ? <LiensOuverts /> : <DocumentsEnvoyes />}
+    </FolderTabs>
+  );
+}
+
+function DocumentsEnvoyes() {
   const { etat, envois, relire } = useEnvois();
   const finis = useFinis(envois);
   const phone = useIosPhone();

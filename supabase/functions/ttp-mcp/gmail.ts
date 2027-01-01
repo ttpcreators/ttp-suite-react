@@ -21,6 +21,8 @@ import { estReponseAuto } from "../_shared/sequence.ts";
 import { construireRaw, nomPropre, type Piece } from "../_shared/piecesJointes.ts";
 import { placePiece } from "../_shared/nomPiece.ts";
 import { fichiersDuMessage, imagesEnLigne, liensDeFichiers, type FichierMail } from "../_shared/fichiersMail.ts";
+import { pagesCitees, pagesDuBrut, suivreBrut, codeDansHtml } from "../_shared/suiviLiens.ts";
+import { codeSuivi, noterSuivi } from "../_shared/suiviLiensDb.ts";
 import { addressOf, findSendAs, fromHeader, refusSendAs, usableSendAs, type RawSendAs, type SendAs } from "../_shared/sendAs.ts";
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
@@ -498,6 +500,23 @@ export async function deleteClaudeDraft(sb: SupabaseClient, box: MailBox, draftI
  * EXACTEMENT tel qu'il est dans Gmail (relu, éventuellement retouché par Marc), puis Gmail le
  * retire des brouillons. Un brouillon écrit à la main n'est jamais envoyé par ici.
  */
+/**
+ * Le mail du brouillon avec ses liens suivis, ou null : il part tel quel (aucun lien suivi, personne à
+ * suivre, brouillon changé entre-temps, mail trop lourd, moindre erreur). Le suivi ne bloque jamais un envoi.
+ */
+async function avecSuivi(sb: SupabaseClient, token: string, draftId: string, messageId: string, a: string): Promise<{ raw: string; code: string; pages: string[] } | null> {
+  try {
+    const b = (await gjson(token, `${GMAIL}/drafts/${encodeURIComponent(draftId)}?format=raw`)) as { message?: { id?: string; raw?: string } };
+    const raw = String(b.message?.raw ?? "");
+    if (!raw || raw.length > 4_000_000 || String(b.message?.id ?? "") !== messageId || !pagesDuBrut(raw).length) return null;
+    const code = await codeSuivi(sb, a);
+    const r = code ? suivreBrut(raw, code) : null;
+    return r && code ? { ...r, code } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Un brouillon tel qu'il partira (pour le garde-fou des media kits avant l'envoi). */
 export type BrouillonLu = { from: string; to: string; cc: string; bcc: string; subject: string; text: string; files: string[]; reponse: boolean; kit: string };
 
@@ -520,11 +539,24 @@ export async function sendDraft(sb: SupabaseClient, box: MailBox, draftId: strin
     });
     if (refus) throw new Error(`kit_refuse: ${refus}`);
   }
-  const res = await gjson(token, `${GMAIL}/drafts/send`, {
+  const envoyer = (message?: { raw: string; threadId?: string }) => gjson(token, `${GMAIL}/drafts/send`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id: draftId }),
+    body: JSON.stringify({ id: draftId, ...(message ? { message } : {}) }),
   });
+  // Liens suivis (docs/suivi-liens.md) : le code du destinataire s'ajoute ici, au moment de partir.
+  const suivi = await avecSuivi(sb, token, draftId, String(d.message?.id ?? ""), header(h, "to"));
+  let res: Record<string, unknown>;
+  try {
+    res = await envoyer(suivi ? { raw: suivi.raw, ...(d.message?.threadId ? { threadId: String(d.message.threadId) } : {}) } : undefined);
+  } catch (e) {
+    // Gmail refuse net le mail réécrit (400, 413) : rien n'est parti, il repart tel quel. Jamais après
+    // un délai ou une panne, où il a pu partir.
+    if (!suivi || !/^gmail_(400|413)\b/.test((e as Error).message ?? "")) throw e;
+    res = await envoyer();
+    return { to: header(h, "to"), subject: header(h, "subject"), threadId: String(res.threadId ?? d.message?.threadId ?? ""), from, id: String(res.id ?? "") };
+  }
+  if (suivi) await noterSuivi(sb, suivi.code, suivi.pages);
   return { to: header(h, "to"), subject: header(h, "subject"), threadId: String(res.threadId ?? d.message?.threadId ?? ""), from, id: String(res.id ?? "") };
 }
 
@@ -563,12 +595,16 @@ export async function sendMail(sb: SupabaseClient, box: MailBox, m: {
     'Content-Type: text/html; charset="UTF-8"',
     "Content-Transfer-Encoding: base64",
   ];
-  const raw = `${head.join("\r\n")}\r\n\r\n${b64Utf8(m.html).replace(/.{76}/g, "$&\r\n")}`;
+  // Liens suivis (docs/suivi-liens.md) : le code du destinataire s'ajoute au moment de partir.
+  const pages = pagesCitees(m.html);
+  const code = pages.length ? await codeSuivi(sb, m.to.join(", ")) : null;
+  const raw = `${head.join("\r\n")}\r\n\r\n${b64Utf8(code ? codeDansHtml(m.html, code) : m.html).replace(/.{76}/g, "$&\r\n")}`;
   const res = await gjson(token, `${GMAIL}/messages/send`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ raw: b64urlUtf8(raw), ...(m.threadId ? { threadId: m.threadId } : {}) }),
   });
+  if (code) await noterSuivi(sb, code, pages);
   return { id: String(res.id ?? ""), threadId: String(res.threadId ?? m.threadId ?? ""), subject };
 }
 

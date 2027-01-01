@@ -156,6 +156,10 @@ describe("ce que la page envoie", () => {
     expect(lireEnvoi({ p: "abc", type: "ouverture" })).toEqual({ erreur: "lien" });
     expect(lireEnvoi({ p, type: "choix", envoi, nom: "  " })).toEqual({ erreur: "nom" });
     expect(lireEnvoi(null)).toEqual({ erreur: "lien" });
+    // Lien venu d'un mail : le code du contact suit, jamais autre chose qu'un code.
+    expect(lireEnvoi({ p, type: "ouverture", c: "3fa9c1d27b60" })).toMatchObject({ e: { type: "ouverture", suivi: "3fa9c1d27b60" } });
+    expect(lireEnvoi({ p, type: "retrait", c: "<script>" })).toMatchObject({ e: { type: "retrait" } });
+    expect(lireEnvoi({ p, type: "ouverture", c: "x" })).not.toHaveProperty("e.suivi");
   });
   it("un choix et une question", () => {
     expect(lireEnvoi({ p, type: "choix", envoi, createur: "c1", formule: "un", options: ["pub"], total: 2063, nom: "Camille" })).toMatchObject({ e: { type: "choix", total: 2063, nom: "Camille" } });

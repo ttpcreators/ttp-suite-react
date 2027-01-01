@@ -46,6 +46,7 @@ import { ADMIN_TOOLS } from "./admin.ts";
 import { MEMOIRE_TOOLS } from "./memoire.ts";
 import { MEMOIRE_AGENCE_TOOLS } from "./memoireAgence.ts";
 import { FAVORIS_TOOLS, lireFavoris } from "./favoris.ts";
+import { SUIVI_TOOLS } from "./suivi.ts";
 import { texteFavori } from "../_shared/contactFavoris.ts";
 import { AUTONOMIE_TOOLS } from "./autonomie.ts";
 import { ENVOI_TOOLS, bloquant } from "./envois.ts";
@@ -6240,6 +6241,7 @@ export const TOOLS: Tool[] = [
   ...ENVOI_TOOLS,
   ...DOUBLONS_TOOLS,
   ...FAVORIS_TOOLS,
+  ...SUIVI_TOOLS,
   ...MODELES_CONTRATS_TOOLS,
   ...ESPACE_TOOLS,
   ...DEAL_TOOLS,
