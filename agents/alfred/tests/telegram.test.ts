@@ -987,6 +987,18 @@ describe("Les trois niveaux dans la boucle d'envoi (13 décembre 2026)", () => {
     rmSync(here, { recursive: true, force: true });
   });
 
+  it("une note du programme reste sous le texte WhatsApp, jamais dedans ; un texte faux n'a pas de bouton d'envoi (1er janvier 2027)", () => {
+    const brut = "Pour Léa sur WhatsApp · 33600000000\nHello Léa, ta vidéo est validée.";
+    const neuf = "Nouveau message de Léa à 10:30, pas encore lu par Alfred : « Elle est en ligne »";
+    const [m] = messagesFor("05-whatsapp.txt", brut, { notesMarc: [neuf] });
+    expect(m.text.split("```")[1]).not.toContain("Nouveau message");
+    expect(m.text.split("```")[2]).toContain("Nouveau message de Léa");
+    expect(decodeURIComponent(m.boutons[0][0].url)).toMatch(/text=Hello Léa, ta vidéo est validée\.$/);
+    const [faux] = messagesFor("05-whatsapp.txt", brut, { notesMarc: ["Pas de bouton Envoyer : faux."], bloque: true });
+    expect(JSON.stringify(faux.boutons)).not.toContain("Envoyer");
+    expect(JSON.stringify(faux.boutons)).toContain("Modifier");
+  });
+
   it("à la veille, le POUR INFO est gardé pour le soir et le reste part", async () => {
     const { here, envois, envoyer } = preparer(
       { "01-resume.txt": "POUR INFO\nNova a répondu « bien reçu ».", "02-resume.txt": "À toi : Nova attend ta réponse." },

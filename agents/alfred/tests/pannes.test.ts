@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error module .mjs sans types
-import { depuisQuand, ecrirePannes, lirePannes, tourDesPannes } from "../pannes.mjs";
+import { depuisQuand, ecrirePannes, etatEcoute, lireDeparts, lirePannes, MISE_A_JOUR, noterArret, noterDepart, tourDesPannes } from "../pannes.mjs";
 // @ts-expect-error module .mjs sans types
 import { etatsWhatsApp, messagesFor } from "../telegram.mjs";
 // @ts-expect-error module .mjs sans types
@@ -69,5 +69,34 @@ describe("les pannes, dites tant qu'elles durent (1er janvier 2027)", () => {
     const texte = messagesFor("technique.txt", message).map((m: { text: string }) => m.text).join("\n");
     expect(texte).toContain("TECHNIQUE");
     expect(texte).toContain("installer");
+  });
+});
+
+describe("l'écoute qui redémarre en boucle (30 décembre 2026)", () => {
+  const dans = (fn: (dir: string) => void) => {
+    const dir = mkdtempSync(join(tmpdir(), "alfred-ecoute-"));
+    mkdirSync(join(dir, "etat"));
+    try { fn(dir); } finally { rmSync(dir, { recursive: true, force: true }); }
+  };
+  it("chaque départ garde la raison de l'arrêt, la première écrite gagne", () => dans((dir) => {
+    expect(noterDepart(dir)).toContain("inconnue");
+    noterArret(dir, MISE_A_JOUR);
+    noterArret(dir, "arrêtée par le Mac");
+    expect(noterDepart(dir)).toBe(MISE_A_JOUR);
+    expect(noterDepart(dir)).toContain("inconnue");
+    expect(lireDeparts(dir)).toHaveLength(3);
+    writeFileSync(join(dir, "etat/ecoute-departs.json"), "{abîmé");
+    expect(lireDeparts(dir)).toEqual([]);
+    for (let i = 0; i < 60; i++) noterDepart(dir);
+    expect(lireDeparts(dir)).toHaveLength(50);
+  }));
+  it("trois départs en trois heures : une panne ; des mises à jour ou des départs espacés : rien", () => {
+    const le = new Date("2027-01-01T12:00:00Z");
+    const d = (min: number, raison = "erreur : disque") => ({ at: new Date(le.getTime() - min * 60_000).toISOString(), raison });
+    const p = etatEcoute([d(170), d(60), d(5)], le);
+    expect(p?.geste).toContain("3 fois en 3 heures, dernière raison : erreur : disque");
+    expect(tourDesPannes({}, { ecoute: p }, { maintenant: le }).message).toContain("• **Mon écoute Telegram**, depuis aujourd'hui. Elle redémarre en boucle");
+    expect(etatEcoute([d(50, MISE_A_JOUR), d(40, MISE_A_JOUR), d(30, MISE_A_JOUR), d(5)], le)).toBeNull();
+    expect(etatEcoute([d(600), d(300), d(5)], le)).toBeNull();
   });
 });

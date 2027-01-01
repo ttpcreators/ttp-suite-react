@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cibleContexte, dossierCouvre, motsCible, refusContexte } from "./contexteAgent.ts";
+import { cibleContexte, createurDuContact, dossierCouvre, motsCible, refusContexte } from "./contexteAgent.ts";
 
 describe("le contexte avant d'écrire", () => {
   it("vise les écritures sur une collab, un brief ou un créateur", () => {
@@ -35,5 +35,23 @@ describe("le contexte avant d'écrire", () => {
     expect(t).toContain("rien n'a été fait");
     expect(t).toContain("dossier_createur « Zoé Test »");
     expect(t).toContain("dossier « Nova »");
+  });
+});
+
+describe("un message ou un mail à un créateur (1er janvier 2027)", () => {
+  const roster = [
+    { name: "LÉA NORD", handle: "@leanord", instagram: "leanord_", tiktok: "https://www.tiktok.com/@lea.tok", email: "lea@nord.test" },
+    { name: "Zoé Martin", handle: "@zoemrt", email_pro: "zoe@agence.test" },
+    { name: "Zoé Halto", handle: "@zoehalto" },
+  ];
+  it("son dossier est demandé pour un WhatsApp, un DM ou un mail, pas pour une alerte", () => {
+    expect(cibleContexte("proposer_action", { type: "whatsapp", cible: "Léa" })).toEqual({ contact: "Léa" });
+    expect(cibleContexte("proposer_action", { type: "alerte", cible: "Léa" })).toBeNull();
+    expect(cibleContexte("creer_brouillon_mail", { a: "lea@nord.test" })).toEqual({ contact: "lea@nord.test" });
+  });
+  it("le contact est reconnu au roster, jamais deviné", () => {
+    for (const c of ["Léa Nord", "lea", "Léa · 33612345678", "@leanord_", "@lea.tok", "Léa Nord <lea@nord.test>"]) expect(createurDuContact(c, roster)).toBe("LÉA NORD");
+    expect(createurDuContact("zoe@agence.test", roster)).toBe("Zoé Martin");
+    for (const c of ["Zoé", "Léa Nordin", "contact@nova.test", "@leanor", "Nova · 33612345678", ""]) expect(createurDuContact(c, roster)).toBeNull();
   });
 });

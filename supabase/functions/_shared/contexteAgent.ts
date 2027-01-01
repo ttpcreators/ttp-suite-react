@@ -20,8 +20,8 @@ export const CONTEXTE_HEURES = 3;
 /** Outils de dossier qui comptent comme mise en contexte. */
 export const OUTILS_DOSSIER = ["dossier_createur", "dossier"] as const;
 
-/** Ce qu'il faut avoir lu : le créateur ou la marque (l'un des deux suffit), ou la collab à relire. */
-export type Cible = { createur?: string; marque?: string; collab?: string };
+/** Ce qu'il faut avoir lu : le créateur ou la marque (l'un des deux suffit), la collab à relire, ou le `contact` (nom, @, adresse) à chercher au roster : hors roster, rien à lire. */
+export type Cible = { createur?: string; marque?: string; collab?: string; contact?: string };
 
 const objet = (v: unknown): Args => (v && typeof v === "object" && !Array.isArray(v) ? (v as Args) : {});
 
@@ -40,9 +40,34 @@ export function cibleContexte(nom: string, a: Args): Cible | null {
       const c = objet(a.champs);
       return { createur: str(c.creator, 80) || undefined, marque: str(c.brand, 80) || undefined, collab: nom === "modifier_element" ? str(a.id, 40) || undefined : undefined };
     }
+    // Un message ou un mail à un créateur (1er janvier 2027 : un conseil donné sur une vidéo déjà
+    // publiée) : son dossier d'abord, avec ses derniers posts.
+    case "proposer_action":
+      return ["whatsapp", "instagram"].includes(str(a.type, 20)) && str(a.cible, 200) ? { contact: str(a.cible, 200) } : null;
+    case "creer_brouillon_mail":
+      return str(a.a, 500) ? { contact: str(a.a, 500) } : null;
     default:
       return null;
   }
+}
+
+type FicheContact = { name: string; handle?: unknown; instagram?: unknown; tiktok?: unknown; email?: unknown; email_pro?: unknown };
+/** Le créateur du roster que désigne ce contact (« Léa Nord · WhatsApp », « @leanord », son adresse), null s'il y en a zéro ou plusieurs. */
+export function createurDuContact(contact: string, roster: readonly FicheContact[]): string | null {
+  const c = plier(contact);
+  const mots = ` ${c.replace(/[^a-z0-9@._-]+/g, " ")} `;
+  const compte = (v: unknown) => plier(String(v ?? "")).replace(/^.*\.com\/@?/, "").replace(/^@/, "").replace(/[/?#].*$/, "");
+  const trouves = roster.filter((r) => {
+    const nom = plier(r.name).replace(/[^a-z0-9@._-]+/g, " ");
+    return (nom.length >= 3 && mots.includes(` ${nom} `))
+      || [r.handle, r.instagram, r.tiktok].map(compte).some((x) => x.length >= 3 && mots.includes(` @${x} `))
+      || [r.email, r.email_pro].map((x) => plier(String(x ?? ""))).some((x) => x.includes("@") && mots.includes(` ${x} `));
+  });
+  if (trouves.length) return trouves.length === 1 ? trouves[0].name : null;
+  // Un prénom seul (« Léa », « Léa · 33612… ») : s'il n'y en a qu'un au roster.
+  const seul = c.split(/[·(]/)[0].trim();
+  const memes = seul.length >= 3 ? roster.filter((r) => plier(r.name).split(/\s+/)[0] === seul) : [];
+  return memes.length === 1 ? memes[0].name : null;
 }
 
 /** Sans accents, minuscules : la même lecture pour le dossier et l'appel. */
@@ -69,5 +94,5 @@ export function dossierCouvre(resume: string | null | undefined, mots: string[])
 /** Le refus, avec la marche à suivre. */
 export function refusContexte(nom: string, c: { createur?: string; marque?: string }): string {
   const qui = [c.createur ? `dossier_createur « ${c.createur} »` : "", c.marque ? `dossier « ${c.marque} »` : ""].filter(Boolean).join(" ou ");
-  return `Contexte d'abord : rien n'a été fait. Avant ${nom}, ouvre le dossier (${qui || "dossier_createur du créateur, ou dossier de la marque"}) et lis-le : collabs et étapes, tâches, planning, derniers mails. Puis refais cet appel tel quel. Un dossier ouvert vaut ${CONTEXTE_HEURES} heures.`;
+  return `Contexte d'abord : rien n'a été fait. Avant ${nom}, ouvre le dossier (${qui || "dossier_createur du créateur, ou dossier de la marque"}) et lis-le : collabs et étapes, tâches, planning, derniers posts, derniers mails. Puis refais cet appel tel quel. Un dossier ouvert vaut ${CONTEXTE_HEURES} heures.`;
 }

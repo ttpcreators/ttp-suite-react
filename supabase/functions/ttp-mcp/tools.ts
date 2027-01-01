@@ -36,7 +36,7 @@ import { doublonPlanning, type Candidat, type PlanEvent } from "../_shared/plann
 import { ORIGINES, ORIGINE_LABEL, STATUTS_IDEE, completerCommentaire, ideeEnDouble, ideesASurveiller, jourCourt, ligneIdee, lireJour, lireOrigine, lireStatut, titrePlanning, type Idee } from "../_shared/idees.ts";
 import { readAppState } from "../_shared/appState.ts";
 import { numeroAffiche } from "../_shared/factureNumero.ts";
-import { aVerifierLine, alertesExclu, excluLine, excluState, foldName, memeCreateur, readExclusivites, texteAlerte, trouverCreateur, type Exclusivite } from "../_shared/exclusivites.ts";
+import { aVerifierLine, alertesExclu, excluLine, excluState, foldName, memeCreateur, readExclusivites, sameBrand, texteAlerte, trouverCreateur, type Exclusivite } from "../_shared/exclusivites.ts";
 import { CONTACT_TAGS } from "../_shared/contactTags.ts";
 import { appliquerReleve, compactBilan } from "../_shared/statsBilan.ts";
 import type { Ctx } from "./oauth.ts";
@@ -57,7 +57,7 @@ import { toutLire } from "../_shared/toutLire.ts";
 /** Une table entière, page par page (Supabase plafonne à 1 000 lignes : _shared/toutLire.ts). Requête triée. */
 // deno-lint-ignore no-explicit-any
 const parPages = (fabrique: (de: number, a: number) => any) => toutLire<Json>(fabrique);
-import { CONTEXTE_HEURES, OUTILS_DOSSIER, cibleContexte, dossierCouvre, motsCible, refusContexte } from "../_shared/contexteAgent.ts";
+import { CONTEXTE_HEURES, OUTILS_DOSSIER, cibleContexte, createurDuContact, dossierCouvre, motsCible, refusContexte } from "../_shared/contexteAgent.ts";
 import { OUTIL_BROUILLON, brouillonCite, brouillonDe, LIBRES_SELON_APPEL, VALIDATION_JOURS, canonique, empreinteBrouillon, lireOutil, memeAppel, problemeOutilPropose, propositionBrouillon, signatureDuBrouillon, texteOutil, type OutilPropose } from "../_shared/verrouAgent.ts";
 import { lireBrouillonComplet } from "./brouillonVerrou.ts";
 import { perimerCartesDuBrouillon, relireCartes, type CarteMail } from "./cartesMail.ts";
@@ -92,7 +92,7 @@ import { appelsCorrection, controlerKit, createursDuMail, piecesKit, texteContro
 import { boiteAttendue, cciAvecCreateurs, sujetRoster } from "../_shared/cciCreateur.ts";
 import { autresCites, createursDestinataires, refusMailCreateur } from "../_shared/mailCreateur.ts";
 import { OUTILS_LUS, texteFaitSeul, type LigneLog } from "../_shared/faitSeul.ts";
-import { texteDossierCreateur } from "../_shared/dossierCreateur.ts";
+import { derniersPosts, texteDossierCreateur } from "../_shared/dossierCreateur.ts";
 import { nomsApproches, pageDe, texteCollabBlob, textePerteRelais, texteRelances, texteSuiviEditorial } from "../_shared/lectureAlfred.ts";
 import { estAgence, refusDate, refusMarque, refusPrenom } from "../_shared/controleMail.ts";
 import { collabsSansFacture, pointArgent, texteArgent, type ArgCollab, type ArgEtape, type ArgFacture } from "../_shared/argentSuivi.ts";
@@ -113,6 +113,9 @@ import { FORMATS, dealsDepuis, prixConseille, textePrix } from "../_shared/prixC
 import { permisParFamille, textePermis, trierEcarts, type Proposition } from "../_shared/permis.ts";
 import { ANGLES, tauxParAngle, texteTaux, type Brouillon, type Echange } from "../_shared/tauxReponse.ts";
 import { casClient, marquesAutour, previsionMois, textePrevision, type PostCite } from "../_shared/croissance.ts";
+import { erreurCreateur, exclusivitesNotees } from "../_shared/controleCreateurDb.ts";
+import { carteInutile, CHIFFRES_VIDES } from "../_shared/petitesCartes.ts";
+import { ligneExcluNotee } from "../_shared/exclusNotes.ts";
 import { copiesInterdites, ENTETE_KIT, verifierKitsDuMail } from "./kitGarde.ts";
 import { tacheEnDouble, texteDejaLa, type TacheOuverte } from "../_shared/todoDoublon.ts";
 import { taskEventTitles } from "../_shared/taskEvent.ts";
@@ -1086,6 +1089,11 @@ async function controleContexte(sb: SupabaseClient, grantId: string, nom: string
       marque = marque || data.brand || undefined;
     }
   }
+  // Un message ou un mail à un créateur du roster ; à quelqu'un d'autre, rien à lire.
+  if (cible.contact) {
+    const { data } = await sb.from("creators").select("name, handle, instagram, tiktok, email, email_pro");
+    createur = createurDuContact(cible.contact, (data as Parameters<typeof createurDuContact>[1] | null) ?? []) ?? undefined;
+  }
   const mots = motsCible({ createur, marque });
   if (!mots.length) return null; // l'outil dira lui même ce qui manque
   const depuis = new Date(Date.now() - CONTEXTE_HEURES * 3600000).toISOString();
@@ -1297,6 +1305,14 @@ const verifierExclusivite: Tool = {
       if (aVerif.length) out.push(`\nAucune exclusivité confirmée ne cite ${brand}, mais la partie « À vérifier » passe avant toute proposition.`);
       else out.push(`${out.length ? "\n" : ""}${who ? `${titleCase(who)} n'a aucune exclusivité enregistrée qui bloque ${brand}` : `Aucun créateur n'a d'exclusivité enregistrée contre ${brand}`}${aComparer.length ? " (compare quand même les catégories ci-dessus)" : ""}.`);
     }
+    // Les exclusivités écrites seulement dans une note (1er janvier 2027) : le registre ne les voit pas.
+    const notees = await exclusivitesNotees(sb, who ? [who] : []).catch(() => []);
+    if (notees.length)
+      out.push(
+        `\n## À vérifier : exclusivités écrites seulement dans une note`,
+        `Absentes de la page Exclusivités, donc pas comptées plus haut. Compare leur catégorie avec ${brand} ; en cas de doute, demande à Marc, et propose lui de les inscrire dans la page.`,
+        ...notees.map((x) => `- ${ligneExcluNotee({ ...x, createur: titleCase(x.createur) })}`),
+      );
     if (engaged.length) out.push(`\n## Engagements en cours (vérifie que ${brand} n'est pas concurrent de ces marques)`, ...engaged);
     return ok(out.join("\n"));
   },
@@ -2044,13 +2060,13 @@ const profilContact: Tool = {
 const dossierCreateurTool: Tool = {
   name: "dossier_createur",
   title: "Dossier d'un créateur (tout en un appel)",
-  description: "TOUT sur un créateur en UN appel, à utiliser AVANT de lui écrire, de parler de lui à une marque ou de faire avancer sa collab : sa langue, ce qu'il aime ou refuse (REFUS, PRÉFÉRENCE) et sa mémoire, ses collabs en cours avec leur étape et leur id, ses briefs ouverts, ses tâches ouvertes, ses rendez-vous et publications à venir, ses 5 derniers mails notés par l'app (fil et boîte), son suivi éditorial (piliers, cadence, derniers mois, journal d'accompagnement), ses derniers messages avec l'agence, ses notes « Écrire à mon manager », et les collabs où son nom est écrit autrement (à corriger). Pour un fondateur : cachets et commission (internes). Lecture en base seulement. Ses WhatsApp ne sont pas ici (iMac).",
+  description: "TOUT sur un créateur en UN appel, à utiliser AVANT de lui écrire, de parler de lui à une marque ou de faire avancer sa collab : sa langue, ce qu'il aime ou refuse (REFUS, PRÉFÉRENCE) et sa mémoire, ses collabs en cours avec leur étape et leur id, ses briefs ouverts, ses tâches ouvertes, ses rendez-vous et publications à venir, ses derniers posts déjà publiés (Instagram et TikTok), ses comptes exacts, ses 5 derniers mails notés par l'app (fil et boîte), son suivi éditorial (piliers, cadence, derniers mois, journal d'accompagnement), ses derniers messages avec l'agence, ses notes « Écrire à mon manager », et les collabs où son nom est écrit autrement (à corriger). Pour un fondateur : cachets et commission (internes). Lecture en base seulement. Ses WhatsApp ne sont pas ici (iMac).",
   inputSchema: { type: "object", properties: { createur: { type: "string", description: "Nom du créateur (roster)" } }, required: ["createur"], additionalProperties: false },
   run: async (sb, ctx, a) => {
     const found = await rosterName(sb, str(a.createur, 80));
     if ("error" in found) return fail(found.error);
     const nom = found.name;
-    const { data: fiche } = await sb.from("creators").select("name, handle, niche, status, lang, exclu, email, email_pro, commission").eq("name", nom).maybeSingle<Json>();
+    const { data: fiche } = await sb.from("creators").select("name, handle, instagram, tiktok, niche, status, lang, exclu, email, email_pro, commission, ig, tt").eq("name", nom).maybeSingle<Json>();
     const adresses = [fiche?.email, fiche?.email_pro].map((e) => String(e ?? "").trim().toLowerCase()).filter((e) => /@/.test(e));
     const aujourdhui = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
     const prenom = nom.trim().split(/\s+/)[0] ?? "";
@@ -2095,6 +2111,7 @@ const dossierCreateurTool: Tool = {
       messages: msg.error ? undefined : lignes(msg),
       notesManager: notes.error ? undefined : lignes(notes),
       approches: approche ?? undefined,
+      posts: derniersPosts(fiche ?? {}),
     }));
   },
 };
@@ -3919,6 +3936,18 @@ const brouillonMail: Tool = {
       objet: str(a.objet, 300), texte: str(a.message, 20000), montantOk: a.montant_ok === true, titleCase,
     });
     if (refusCreateur) return fail(refusCreateur);
+    // Un nombre d'abonnés, un compte ou un lien de connexion faux sur un créateur (1er janvier 2027,
+    // _shared/controleCreateur.ts). Un agent lit aussi les exclusivités écrites seulement dans une note.
+    const lecteurs = createursDestinataires(roster, adressesDe(to)).map((c) => c.name);
+    const { data: marqueFiche } = await sb.from("contacts").select("brand").in("email", adressesDe(to).map((x) => x.toLowerCase())).not("brand", "is", null).limit(1);
+    const marqueA = String((marqueFiche as Json[] | null)?.[0]?.brand ?? "");
+    const faux = await erreurCreateur(sb, { texte: `${str(a.objet, 300)}\n${str(a.message, 20000)}`, roster, createurs: concernes, lecteurs, marque: marqueA });
+    if (faux) return fail(`Brouillon non créé : ${faux}. Corrige le texte, puis refais cet appel.`);
+    if (ctx.agent && concernes.length && !lecteurs.length) {
+      const notees = (await exclusivitesNotees(sb, concernes.map((c) => c.name)).catch(() => []))
+        .filter((x) => !marqueA || (!sameBrand(x.marque, marqueA) && !foldName(x.phrase).includes(foldName(marqueA))));
+      if (notees.length) noteChamps += `\nExclusivité écrite seulement dans une note, à comparer avec ${marqueA || "cette marque"} avant l'envoi : ${notees.map(ligneExcluNotee).join(" · ")}.`;
+    }
     const citesMail = autresCites(`${str(a.objet, 300)}\n${str(a.message, 20000)}`, roster.map((c) => c.name), []);
     const copie = cciAvecCreateurs({
       createurs: concernes, cci, a: adressesDe(to), objet: str(a.objet, 300), texte: str(a.message, 20000),
@@ -4939,6 +4968,11 @@ const proposerAction: Tool = {
       const nomsConnus = await marquesAuxLettresTriplees(sb, contenu);
       const refus = refusMessage(contenu, (t) => tonFamilier(t, nomsConnus));
       if (refus) return fail(refus);
+      const { data: fiches } = await sb.from("creators").select("*");
+      const roster = (fiches as FicheRoster[] | null) ?? [];
+      const lecteur = createurDuContact(cible ?? "", roster);
+      const faux = await erreurCreateur(sb, { texte: contenu, roster, lecteurs: lecteur ? [lecteur] : [] });
+      if (faux) return fail(`Proposition non déposée : ${faux}. Corrige le texte, puis refais cet appel.`);
     }
     if (a.outil !== undefined || appelEtape) {
       const p = appelEtape ?? lireOutil(a.outil);
@@ -4951,6 +4985,9 @@ const proposerAction: Tool = {
       if (ctx.agent && (LIBRES_SELON_APPEL as readonly string[]).includes(p.nom) && await appelLibre(sb, p.nom, p.arguments)) {
         return ok(`Pas de carte : cet appel ne demande plus la validation de Marc. Lance ${p.nom} toi même, avec ces arguments, puis dis le lui en une ligne : ${couper(canonique(p.arguments), 1500)}`);
       }
+      // Les petites cartes qui n'ont rien à demander à Marc (1er janvier 2027, _shared/petitesCartes.ts).
+      const inutile = ctx.agent ? carteInutile(p.nom, p.arguments, `${str(a.contenu, 2000)}\n${contexte ?? ""}`) : null;
+      if (inutile) return fail(`Pas de carte : ${inutile}`);
       const { data: ouvertes } = await sb.schema("agent").from("actions").select("id, outil").in("statut", ["a_valider", "valide", "reporte"]).not("outil", "is", null).limit(200);
       const deja = ((ouvertes as Json[] | null) ?? []).find((r) => {
         const q = lireOutil(r.outil);
@@ -5128,6 +5165,8 @@ const preparerReponseMail: Tool = {
     const box = str(a.boite) === "talent" ? "talent" : "partnerships";
     const body = str(a.texte, 8000).replace(/\s*[—–]\s*/g, ", ");
     if (!body) return fail("Texte vide.");
+    const faux = await erreurCreateur(sb, { texte: body });
+    if (faux) return fail(`Réponse non déposée : ${faux}. Corrige le texte, puis refais cet appel.`);
     const { error } = await sb.from("mail_reply_drafts").insert({ thread_id: id, box, body, created_by: ctx.userId });
     if (error) return fail(/relation|does not exist/i.test(error.message) ? "Le réglage « réponses de Claude » n'est pas encore installé dans l'app (SQL à lancer)." : `Réponse non déposée : ${error.message}`);
     return ok("Réponse déposée dans TTP Suite : elle apparaît dans la zone de réponse de ce fil (page Mails). Rien n'a été envoyé.");
@@ -5771,6 +5810,7 @@ const majChiffresMediakit: Tool = {
     additionalProperties: false,
   },
   run: async (sb, _c, a) => {
+    if ([a.abonnes, a.engagement, a.vues_moyennes, a.vues_story].every((v) => str(v, 40) === "")) return fail(CHIFFRES_VIDES);
     const found = await rosterName(sb, str(a.createur, 80));
     if ("error" in found) return fail(found.error);
     const { data, error } = await sb.from("creators").select("id, mediakit").eq("name", found.name).limit(1);

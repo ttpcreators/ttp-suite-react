@@ -46,8 +46,8 @@ import { appelEnCours, boutonAppel, demandeAppel, demandeFiche, demandeRanger, f
 import { boutonAlarme, boutonDate, boutonVisio, creerAlarmes, demandeRetard, lireFaits, lireReperees, noterFait } from "./alarmes.mjs";
 import { pieceAutorisee } from "./spark.mjs";
 import { noterEnvoi, noterGeste } from "./tri.mjs";
-import { discussionsEnAttente, lectureWhatsApp, lirePontLog } from "./whatsapp.mjs";
-import { ecrirePannes, lirePannes, tourDesPannes } from "./pannes.mjs";
+import { discussionsEnAttente, lectureWhatsApp, lirePontLog, nouveauDepuisLecture } from "./whatsapp.mjs";
+import { ecrirePannes, etatEcoute, lireDeparts, lirePannes, noterArret, noterDepart, tourDesPannes } from "./pannes.mjs";
 import { claudeEnPause, oublierRepriseSi, repriseDue } from "./passage.mjs";
 import { avisPhoto, ciblePhoto, lireCoupe, preparerPhoto, rangerCaptures, RESEAUX_CAPTURE, reseauDe } from "./photo.mjs";
 import { sansCuisine, sansRemplissage, separerNotes, tonAReprendre } from "./texte.mjs";
@@ -702,7 +702,7 @@ export function separerUrgences(texte) {
   return [...urgences.map((b) => b.join("\n").trim()), ...(vide ? [] : [corps])];
 }
 
-export function messagesFor(name, content, { waEnvoi = null, lot = null } = {}) {
+export function messagesFor(name, content, { waEnvoi = null, lot = null, notesMarc = [], bloque = false } = {}) {
   const text = content.replace(/\r\n/g, "\n").trim();
   if (!text) return [];
   if (!/-(whatsapp|copier|mail|carte|epingle|valider|audio)\.txt$/.test(name) && name.endsWith(".txt")) {
@@ -720,7 +720,7 @@ export function messagesFor(name, content, { waEnvoi = null, lot = null } = {}) 
     const { texte: body, notes, trous } = separerNotes(rest.join("\n"));
     const { label, bouton } = boutonWhatsApp(premiere.trim(), body);
     if (body && body.length < LIMIT - 200) {
-      const apart = [...notes, ...(trous.length ? [`À compléter avant d'envoyer : ${trous.join(", ")}`] : [])];
+      const apart = [...notes, ...notesMarc, ...(trous.length ? [`À compléter avant d'envoyer : ${trous.join(", ")}`] : [])];
       const pourMarc = apart.length ? `\n${apart.map((n) => `_${escapeMd(n)}_`).join("\n")}` : "";
       // Texte WhatsApp : deux choix seulement, sur une ligne (demande de Marc, 5 décembre 2026) :
       // l'envoyer depuis WhatsApp (le pont de l'iMac, sinon la discussion ouverte avec le texte écrit),
@@ -733,7 +733,9 @@ export function messagesFor(name, content, { waEnvoi = null, lot = null } = {}) 
       // avec le texte déjà écrit et Marc choisit la discussion. Le pont ne sert plus qu'au texte trop
       // long pour un lien et sans numéro, et à « Tout envoyer ».
       const partage = `https://wa.me/?text=${encodeURIComponent(body)}`;
-      const envoyerWa = bouton.length
+      const envoyerWa = bloque
+        ? []
+        : bouton.length
         ? bouton.map((b) => ({ ...b, text: "Envoyer depuis WhatsApp" }))
         : partage.length <= 2000
           ? [{ text: "Envoyer depuis WhatsApp", url: partage }]
@@ -2164,6 +2166,14 @@ function vivant(pid) {
   }
 }
 
+/** L'erreur sur un créateur que l'app trouve dans ce texte WhatsApp, ou null (aussi quand l'app ne répond pas). */
+async function erreurDansTexte(here, brut) {
+  if (process.env.VITEST || !/abonn|follower|@\w|instagram\.com|tiktok\.com|\/relier\//i.test(brut)) return null;
+  const [premiere = "", ...reste] = brut.trim().split("\n");
+  const r = await pont(readEnv(join(here, "config.env")), { action: "verifier_texte", pour: quiDe(premiere), texte: reste.join("\n").slice(0, 6000) }, { attente: 8_000 });
+  return typeof r?.erreur === "string" && r.erreur ? r.erreur.replace(/[*_`]/g, "") : null;
+}
+
 /** Envoie ces fichiers du dossier à Marc, dans l'ordre. Le tout premier message du passage cite le
  * dernier message de Marc ; le fichier caché `.deja-cite` du dossier retient que c'est fait.
  * `supprimer` : chaque fichier envoyé est retiré du dossier (envoi au fil de l'eau). */
@@ -2271,8 +2281,15 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
       let garde = waActif ? aEnvoyerWhatsApp(name, brut) : null;
       // Ton trop familier (règle de Marc, 1er décembre 2026) ou tic d'écriture IA (10 décembre 2026) :
       // pas de bouton Envoyer, et Marc voit pourquoi.
-      const tonFaux = garde ? tonAReprendre(garde) : null;
-      if (tonFaux) garde = null;
+      let aReprendre = garde ? tonAReprendre(garde) : null;
+      // 1er janvier 2027 : un nombre d'abonnés, un compte ou un lien de connexion faux (l'app compare,
+      // _shared/controleCreateur.ts ; muette, le texte part comme avant), et ce que la personne a
+      // écrit depuis la lecture d'Alfred, montré à Marc sous le texte.
+      const estWa = name.endsWith("-whatsapp.txt");
+      if (estWa && !aReprendre) aReprendre = await erreurDansTexte(here, brut);
+      if (aReprendre) garde = null;
+      const neuf = estWa ? nouveauDepuisLecture(brut.split("\n")[0], statSync(chemin).mtime) : null;
+      const notesMarc = [aReprendre && `Pas de bouton Envoyer : ${aReprendre}. Demande à Alfred de le réécrire.`, neuf].filter(Boolean);
       let waEnvoi = null;
       if (garde) {
         waEnvoi = Math.random().toString(36).slice(2, 10).padEnd(8, "0");
@@ -2280,7 +2297,7 @@ export async function envoyerFichiers({ token, chatId, here, dir, names, fil, su
         writeFileSync(join(here, "etat/whatsapp-a-envoyer", `${waEnvoi}.txt`), garde);
       }
       const messages = name.endsWith(".txt")
-        ? messagesFor(name, tonFaux ? `${brut.trimEnd()}\n\n*Pas de bouton Envoyer : ${tonFaux}. Demande à Alfred de le réécrire.*` : brut, { waEnvoi, lot: lot && name === plan.dernier ? lot : null })
+        ? messagesFor(name, brut, { notesMarc, bloque: !!aReprendre, waEnvoi, lot: lot && name === plan.dernier ? lot : null })
         : name.endsWith(".contrat.json")
           ? await contratDepuisJson(chemin, name)
           : name.endsWith(".rapport.json")
@@ -2867,6 +2884,9 @@ async function prendrePouls(env, token, chatId, here, fil) {
  * Une seule écoute à la fois : etat/ecoute.pid garde le numéro de l'écoute en cours ; une autre
  * encore vivante (restée d'avant une mise à jour) est arrêtée avant de commencer.
  */
+/** Autant d'erreurs de suite (5 s entre deux) : l'écoute repart à neuf. */
+const ERREURS_DE_SUITE = 20;
+
 export function prendreLaPlace(here, tuer = (pid) => process.kill(pid, "SIGTERM"), enVie = vivant) {
   const f = join(here, "etat/ecoute.pid");
   const ancien = Number(existsSync(f) ? readFileSync(f, "utf8").trim() : 0);
@@ -3242,7 +3262,7 @@ async function main() {
 
   // Le tour de chaque heure (1er janvier 2027) : ce qui est en panne, redit chaque jour tant que ça dure.
   if (mode === "pont-veille") {
-    const etats = etatsWhatsApp({ lecture: lectureWhatsApp() });
+    const etats = { ...etatsWhatsApp({ lecture: lectureWhatsApp() }), ecoute: etatEcoute(lireDeparts(here)) };
     const dejaDites = [];
     const outils = await pont(env, { action: "pannes" });
     const avantPannes = lirePannes(here);
@@ -3650,6 +3670,16 @@ async function main() {
     // 1. une seule écoute à la fois : deux écoutes qui lisent Telegram en même temps se font
     //    refuser toutes les deux (erreur 409), et plus rien ne passe ;
     prendreLaPlace(here);
+    // Pourquoi l'écoute s'arrête, et combien de fois elle est repartie (pannes.mjs, 1er janvier 2027).
+    const quitter = (raison, code = 1) => {
+      console.error(`${new Date().toISOString()} l'écoute s'arrête : ${raison}.`);
+      noterArret(here, raison);
+      process.exit(code);
+    };
+    console.error(`${new Date().toISOString()} l'écoute démarre (arrêt précédent : ${noterDepart(here)}).`);
+    for (const s of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(s, () => quitter("arrêtée par le Mac ou une autre écoute", 143));
+    process.on("uncaughtException", (e) => quitter(`erreur : ${String(e?.message ?? e).slice(0, 160)}`));
+    process.on("unhandledRejection", (e) => console.error(`${new Date().toISOString()} promesse ratée, l'écoute continue : ${e?.stack ?? e}`));
     // 2. le signe de vie part chaque minute, que Telegram réponde ou non (avant, il attendait une
     //    lecture réussie de Telegram, et se taisait alors que l'iMac était allumé) ;
     // 3. Telegram en échec depuis 10 minutes : l'écoute s'arrête, launchd la relance à neuf (30 s).
@@ -3670,13 +3700,16 @@ async function main() {
     };
     sonner();
     const coeurPermanent = setInterval(() => {
-      writeFileSync(join(here, "etat/ecoute-vu"), String(Date.now()));
+      try {
+        writeFileSync(join(here, "etat/ecoute-vu"), String(Date.now()));
+      } catch (e) {
+        console.error(`${new Date().toISOString()} ecoute-vu : ${e.message}`);
+      }
       vivant().catch(() => {});
       sonner();
       if (Date.now() - telegramOkLe > 10 * 60_000) {
-        console.error(`${new Date().toISOString()} Telegram en échec depuis 10 min : l'écoute redémarre.`);
         clearInterval(coeurPermanent);
-        process.exit(1);
+        quitter("Telegram ou internet injoignable depuis 10 minutes");
       }
     }, 60_000);
     writeFileSync(join(here, "etat/ecoute-vu"), String(Date.now()));
@@ -3686,7 +3719,11 @@ async function main() {
     let report = [];
     let repriseOubliesLe = 0;
     let relances = 0;
-    for (;;) {
+    // 5. (1er janvier 2027) une erreur dans un tour (fichier illisible, réponse tordue de l'app) arrêtait
+    // toute l'écoute, et launchd la relançait, en boucle si l'erreur restait. Elle est notée, et le tour
+    // suivant repart ; les messages de Marc sont déjà rangés dans etat/file-recue.txt.
+    let minuteurs = [];
+    const tour = async () => {
       let n = 0;
       let recus = [];
       try {
@@ -3699,7 +3736,7 @@ async function main() {
       } catch (e) {
         console.error(`${new Date().toISOString()} ${e.message}`);
         await sleep(e.code === 409 ? 30_000 : 5_000);
-        continue;
+        return;
       }
       let demandes = [];
       if (Date.now() - dernierPouls >= 15_000) {
@@ -3729,14 +3766,15 @@ async function main() {
         // Seulement des nouvelles de l'app : un passage court et silencieux (rien à dire, rien n'arrive à
         // Marc), à côté de l'écoute.
         nouvelles();
-        continue;
+        return;
       }
       const debutFil = existsSync(fil) ? readFileSync(fil, "utf8").length : 0;
       // « Alfred est en train d'écrire… » pendant tout le passage.
       const typing = () => api(token, "sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
       typing();
       const tick = setInterval(typing, 4_000);
-      const coeur = setInterval(vivant, 60_000);
+      const coeur = setInterval(() => vivant().catch(() => {}), 60_000);
+      minuteurs.push(tick, coeur);
       // Pendant que Claude répond, l'écoute continue : les nouveaux messages sont rangés pour le passage suivant.
       const passage = lancer(["--reponse", ...(reprise ? ["reprise"] : [])]);
       const depuis = Date.now();
@@ -3792,6 +3830,20 @@ async function main() {
       if (code === 0) for (const m of recus) if (!m.toucher && m.id) api(token, "setMessageReaction", { chat_id: chatId, message_id: m.id, reaction: [{ type: "emoji", emoji: "👌" }] }).catch(() => {});
       // Le passage relancé n'a pas pu se faire (il n'a pas touché à la reprise) : on l'oublie, pour ne pas boucler.
       if (reprise) oublierRepriseSi(here, reprise);
+    };
+    for (let rates = 0; ; ) {
+      try {
+        await tour();
+        rates = 0;
+      } catch (e) {
+        console.error(`${new Date().toISOString()} erreur dans l'écoute, elle continue : ${e?.stack ?? e}`);
+        // Toujours la même erreur : on repart à neuf, et la raison est gardée (pannes.mjs la dit à Marc si ça dure).
+        if (++rates >= ERREURS_DE_SUITE) quitter(`${rates} erreurs de suite (${String(e?.message ?? e).slice(0, 120)})`);
+        await sleep(5_000);
+      } finally {
+        minuteurs.forEach(clearInterval);
+        minuteurs = [];
+      }
     }
   }
 

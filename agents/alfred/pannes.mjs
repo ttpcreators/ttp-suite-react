@@ -3,7 +3,7 @@
 // Marc est prévenu quand elle arrive, puis une fois par jour à partir de 9 h, en un seul message, puis
 // quand elle est réparée. Le programme s'en charge : Claude n'est pas réveillé.
 //   { <clé>: { nom, geste, depuis, dit } }   depuis : ISO ; dit : le dernier jour où Marc l'a su (AAAA-MM-JJ)
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const HEURE_RAPPEL = 9;
@@ -62,3 +62,51 @@ export function tourDesPannes(pannes, etats, { maintenant = new Date(), dejaDite
   return { pannes: suite, message: lignes.length ? lignes.join("\n") : null };
 }
 
+
+// ── L'écoute qui redémarre en boucle (30 décembre 2026 : vue par Alfred, sans raison notée) ──
+// Chaque arrêt laisse sa raison dans etat/ecoute-arret.txt ; chaque départ la range avec l'heure dans
+// etat/ecoute-departs.json. Une mise à jour est un arrêt voulu : elle ne compte pas.
+const ARRET = "etat/ecoute-arret.txt";
+const DEPARTS = "etat/ecoute-departs.json";
+export const MISE_A_JOUR = "mise à jour";
+const DEPARTS_H = 3;
+const DEPARTS_MAX = 3;
+
+/** La raison, gardée pour le prochain départ. La première écrite gagne : la mise à jour passe avant le signal qu'elle envoie. */
+export function noterArret(here, raison) {
+  try {
+    writeFileSync(join(here, ARRET), raison, { flag: "wx" });
+  } catch {
+    // déjà notée, ou disque plein : jamais une raison de bloquer
+  }
+}
+export function lireDeparts(here) {
+  try {
+    const l = JSON.parse(readFileSync(join(here, DEPARTS), "utf8"));
+    return Array.isArray(l) ? l.filter((d) => d && !Number.isNaN(Date.parse(d.at))) : [];
+  } catch {
+    return [];
+  }
+}
+/** Un départ de plus (50 gardés). Renvoie pourquoi l'écoute précédente s'était arrêtée. */
+export function noterDepart(here, maintenant = new Date()) {
+  let raison = "inconnue, arrêt brutal";
+  try {
+    raison = readFileSync(join(here, ARRET), "utf8").trim() || raison;
+    rmSync(join(here, ARRET), { force: true });
+  } catch {
+    // pas de raison : coupure de courant, arrêt forcé
+  }
+  try {
+    writeFileSync(join(here, DEPARTS), JSON.stringify([...lireDeparts(here), { at: maintenant.toISOString(), raison }].slice(-50)));
+  } catch {
+    // sans la liste, l'écoute marche quand même
+  }
+  return raison;
+}
+/** L'état pour tourDesPannes : en panne à partir de 3 départs non voulus en 3 heures, sinon null. */
+export function etatEcoute(departs, maintenant = new Date()) {
+  const d = departs.filter((x) => x.raison !== MISE_A_JOUR && maintenant - Date.parse(x.at) <= DEPARTS_H * 3_600_000);
+  if (d.length < DEPARTS_MAX) return null;
+  return { nom: "Mon écoute Telegram", depuis: d[0].at, geste: `Elle redémarre en boucle : ${d.length} fois en ${DEPARTS_H} heures, dernière raison : ${d.at(-1).raison}. Dis-le à Claude, dans la session Alfred.` };
+}

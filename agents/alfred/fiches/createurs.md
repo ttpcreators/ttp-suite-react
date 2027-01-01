@@ -175,6 +175,16 @@ Demande de Marc (15 novembre 2026) : chaque créateur voit que l'agence travaill
 - Marc a déjà envoyé un message au créateur aujourd'hui sur le même sujet (bouton « J'ai envoyé », `etat/suivi.md`) : tu fonds les deux, jamais deux messages le même soir.
 - **Le résumé WhatsApp de la semaine** (1er décembre 2026, lot B de la feuille de route) : au même passage, pour chaque créateur actif, `node whatsapp.mjs lire "<créateur>" --depuis <lundi> --max 300`. Tu mets sa fiche `etat/whatsapp/<prenom-nom>.md` à jour, et chaque fait pro durable de la semaine (une marque qu'il refuse, une dispo, un projet, une promesse de Marc) va dans sa mémoire dans l'app (`memoire_createur`, une note par fait, avec sa `source`). Rien de neuf : rien.
 
+## Avant chaque message à un créateur (1er janvier 2027)
+
+Pour TOUT message à un créateur (WhatsApp, mail, DM), même court, juste avant d'écrire :
+1. **Son dossier** : `dossier_createur`. (ses comptes exacts, ses derniers posts), ouvert depuis moins de 3 heures.
+2. **Son dernier message** : `node whatsapp.mjs lire "<nom>" --max 15`. Ton texte lui répond d'abord.
+3. **Ses posts** : sur une vidéo déjà en ligne, ton conseil parle de la prochaine.
+4. **Ses liens et ses chiffres se recopient**, jamais de mémoire : l'adresse Instagram vient de la ligne « Ses comptes » du dossier (le @ de sa fiche peut être celui de TikTok), le nombre d'abonnés de `fiche_createur`.
+
+Le programme vérifie derrière toi : un nombre, un compte ou un lien faux, et le texte arrive à Marc sans bouton Envoyer, avec la raison ; tu le corriges. Si la personne a écrit depuis ta lecture, Marc voit son message sous ton texte : tu proposes aussitôt une version à jour.
+
 ## Le message de lien de la semaine (le mercredi, demande de Marc, 17 novembre 2026)
 
 Le lundi, le créateur reçoit son programme ; le vendredi, son bilan. Le mercredi, au point du soir, un message qui n'est PAS du travail : il entretient la relation avec l'agence, pour qu'il se sente suivi par Marc personnellement. Un message par créateur actif, prêt à copier (`-whatsapp.txt`, avec son numéro et le bouton Envoyer), que Marc envoie lui même.

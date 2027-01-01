@@ -8,6 +8,7 @@
 // ============================================================================
 
 import { externeLigne } from "./contenuExterne.ts";
+import { noterPosts, postLigne, type PostCourt } from "./alfredSuivi.ts";
 import { infoAffichee } from "./memoireCategories.ts";
 
 type J = Record<string, unknown>;
@@ -31,7 +32,28 @@ export type DossierCreateur = {
   notesManager?: J[];
   /** Collabs dont le nom de créateur est écrit autrement (nomsApproches de lectureAlfred.ts). */
   approches?: { noms: string[]; collabs: J[] };
+  /** Ses derniers posts par réseau, du plus récent au plus ancien (derniersPosts). */
+  posts?: { reseau: string; releve: string; lignes: string[] }[];
 };
+
+const POSTS_PAR_RESEAU = 4;
+/** Ses derniers posts relevés par l'app (1er janvier 2027 : un conseil donné sur une vidéo déjà publiée). */
+export function derniersPosts(f: J): NonNullable<DossierCreateur["posts"]> {
+  return ([["Instagram", f.ig, "feed"], ["TikTok", f.tt, "recent"]] as const).flatMap(([reseau, brut, champ]) => {
+    const r = (brut && typeof brut === "object" ? brut : {}) as J;
+    const posts = (Array.isArray(r[champ]) ? (r[champ] as PostCourt[]) : []);
+    if (!posts.length) return [];
+    const lignes = noterPosts(posts).sort((a, b) => String(b.at ?? "").localeCompare(String(a.at ?? ""))).slice(0, POSTS_PAR_RESEAU).map(postLigne);
+    return [{ reseau, releve: s(r.ok ?? r.at, 10), lignes }];
+  });
+}
+
+const pseudo = (v: unknown) => s(v, 120).replace(/^.*(?:instagram|tiktok)\.com\/@?/i, "").replace(/^@+/, "").replace(/[/?#].*$/, "");
+/** Ses vrais comptes, avec l'adresse à copier : son @ de la fiche n'est pas toujours celui d'Instagram. */
+export function comptes(f: J): string {
+  const [ig, tt] = [pseudo(f.instagram), pseudo(f.tiktok)];
+  return [ig && `Instagram https://www.instagram.com/${ig}`, tt && `TikTok https://www.tiktok.com/@${tt}`].filter(Boolean).join(" · ");
+}
 
 const s = (v: unknown, n = 120) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 const jour = (v: unknown) => {
@@ -59,6 +81,7 @@ export function texteDossierCreateur(d: DossierCreateur): string {
   const f = d.fiche;
   const tete = [s(f.handle, 40) && `@${s(f.handle, 40).replace(/^@/, "")}`, s(f.niche, 40), s(f.status, 20), f.lang === "en" ? "écrit en ANGLAIS" : "écrit en français", f.exclu ? "exclusivité" : ""].filter(Boolean);
   const out = [`# Dossier ${d.nom}`, tete.join(" · ")];
+  if (comptes(f)) out.push(`Ses comptes (à recopier tels quels) : ${comptes(f)}`);
   const adresses = [s(f.email, 80), s(f.email_pro, 80)].filter(Boolean);
   if (adresses.length) out.push(`Adresses : ${adresses.join(", ")}`);
   if (d.fondateur !== false && f.commission) out.push(`Commission : ${s(f.commission, 20)} (interne, jamais au créateur)`);
@@ -98,6 +121,15 @@ export function texteDossierCreateur(d: DossierCreateur): string {
   if (!d.rdv.length) out.push("Rien au planning.");
   for (const r of d.rdv.slice(0, 6)) out.push(`- ${jour(r.date) || s(r.date, 12)}${r.time ? ` ${s(r.time, 5)}` : ""} · ${s(r.title, 80)}`);
 
+  if (d.posts) {
+    out.push("\n## Ses derniers posts, DÉJÀ PUBLIÉS (pas de conseil « avant de publier » sur ceux là)");
+    if (!d.posts.length) out.push("Aucun relevé par l'app.");
+    for (const p of d.posts) {
+      out.push(`${p.reseau}${jour(p.releve) ? `, relevé le ${jour(p.releve)}` : ""} :`);
+      for (const l of p.lignes) out.push(`- ${externeLigne("légende du post", l)}`);
+    }
+  }
+
   out.push("\n## Derniers mails (journal de l'app)");
   if (!d.echanges.length) out.push("Aucun mail noté avec ses adresses.");
   for (const e of d.echanges.slice(0, 5)) {
@@ -127,6 +159,6 @@ export function texteDossierCreateur(d: DossierCreateur): string {
     }
   }
 
-  out.push("\nAvant de lui écrire : ses WhatsApp récents sur l'iMac, et rien d'une autre collab ni d'un autre créateur.");
+  out.push("\nAvant de lui écrire : relis ses WhatsApp récents sur l'iMac (son dernier message, tout juste avant d'écrire), et rien d'une autre collab ni d'un autre créateur.");
   return out.join("\n");
 }

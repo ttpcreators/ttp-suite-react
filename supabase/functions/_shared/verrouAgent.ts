@@ -184,7 +184,7 @@ const MEMOIRE_SENSIBLE = new RegExp(
 );
 export function memoireSure(info: unknown): boolean {
   const t = str(info, 1000).normalize("NFC");
-  return t.length <= 300 && !/[€$£%<>{}[\]]/.test(t) && !/@|https?:|www\.|\b[a-z0-9-]+\.(fr|com|net|org|io|pro|me|co)\b/i.test(t)
+  return t.length <= 600 && !/[€$£%<>{}[\]]/.test(t) && !/@|https?:|www\.|\b[a-z0-9-]+\.(fr|com|net|org|io|pro|me|co)\b/i.test(t)
     && !/(\d[\s.-]?){9,}/.test(t) && !MEMOIRE_SENSIBLE.test(t);
 }
 

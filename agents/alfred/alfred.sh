@@ -79,6 +79,10 @@ origine=auto
 [[ "$1" == "--reponse" ]] && origine=marc
 [[ "$2" == "reprise" ]] && origine=reprise
 mkdir -p etat/envoi etat/envoi-reponse etat/envoi-nouvelles etat/envoi-examen etat/examen
+# Le carnet vidé par erreur en le condensant : sa copie revient (voir « Le carnet trop long » plus bas).
+if [[ -s etat/memoire-avant.md ]] && (( $(wc -c < etat/memoire-avant.md) > 16000 && $(cat etat/memoire.md 2>/dev/null | wc -c) < 1500 )); then
+  cp etat/memoire-avant.md etat/memoire.md
+fi
 touch etat/suivi.md etat/conversation.md etat/memoire.md etat/rappels.md etat/delegations.md etat/vacances.txt
 LOG=etat/passages.log
 
@@ -140,6 +144,7 @@ if [[ "$1" != "--reponse" && "$1" != "--evenements" ]]; then
   vu=$(cat etat/ecoute-vu 2>/dev/null)
   if [[ "$vu" == <-> ]] && (( $(date +%s) * 1000 - vu > 600000 )); then
     echo "$(date) : écoute muette depuis plus de 10 minutes, relancée" >> "$LOG"
+    print -rn -- "muette depuis plus de 10 minutes" > etat/ecoute-arret.txt
     launchctl kickstart -k "gui/$(id -u)/com.ttp.alfred.ecoute" >> "$LOG" 2>&1
   fi
 fi
@@ -552,6 +557,12 @@ fi
 [[ "$mode" == "l'examen de la semaine" ]] && messages="C'est l'examen de la semaine (voir « L'examen du dimanche ») : lis examen/questions.md, puis etat/examen/pieges.md s'il existe (tes pièges de la semaine), et écris tes réponses dans etat/examen/reponses.md. Aucun outil de l'app : tu réponds avec tes consignes. Rien pour Marc."
 [[ "$mode" == "la correction de l'examen" ]] && messages="C'est la correction de l'examen (voir « L'examen du dimanche ») : compare etat/examen/reponses.md à examen/attendu.md (et, pour tes pièges de la semaine, à etat/examen/pieges-attendu.md), note le résultat dans etat/examen/resultats.md, et dépose ton message pour Marc dans $ENVOI/."
 [[ "$mode" == "la préparation de nuit" ]] && messages="$messages C'est la préparation de nuit (voir « Le commercial de nuit », fiches/strategie.md) : tu prépares la journée de demain, en silence. Rien n'est envoyé, rien pour Marc ce soir : tout l'attend au point du matin."
+# Le carnet trop long (1er janvier 2027) : une réponse rapide n'en reçoit que les 16 000 premiers signes. Le
+# passage calme de 22 h le condense ; la version d'avant reste dans etat/memoire-avant.md.
+if [[ "$mode" == "la préparation de nuit" ]] && (( $(wc -c < etat/memoire.md) > 16000 || $(wc -l < etat/memoire.md) > 150 )); then
+  cp etat/memoire.md etat/memoire-avant.md
+  messages="$messages Ton carnet etat/memoire.md est trop long ($(wc -l < etat/memoire.md | tr -d ' ') lignes, $(wc -c < etat/memoire.md | tr -d ' ') octets, 150 et 16 000 au plus) : avant la préparation, condense-le (voir « Le carnet, court et rangé », fiches/organisation.md). La version d'avant est gardée dans etat/memoire-avant.md."
+fi
 [[ "$mode" == "le ménage des tâches" ]] && messages="$messages C'est le ménage des tâches (voir « Le ménage des tâches de 19 h », fiches/app.md) : chaque tâche ouverte de la to-do, en retard ou du jour, vérifiée une par une, cochée sur preuve, et un seul message pour ce qui reste à Marc."
 [[ "$mode" == "le tour de minuit" ]] && messages="$messages C'est le tour de minuit (voir « Le tour de minuit », fiches/points.md) : tout ce qui attend un geste de Marc, avec son bouton, et les réponses qui manquent, préparées maintenant."
 [[ "$mode" == "la prospection du jour" ]] && messages="$messages C'est la prospection du jour : lis d'abord « La prospection : Gianni ou Marc » de fiches/strategie.md. En mode soutien de Gianni : pas de mail de prospection, seulement ses pistes en tâches « Gianni : contacter … », les doublons, les listes LinkedIn et Instagram pour Gianni et, le lundi, les WhatsApp aux relations proches (point 6). Sinon, « Les automatisations » (points 1 à 6), tout en propositions dans « À valider ». Pour Marc, une seule ligne de bilan."

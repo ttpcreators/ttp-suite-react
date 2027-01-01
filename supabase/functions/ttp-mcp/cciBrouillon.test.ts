@@ -286,3 +286,37 @@ describe("jamais de champ vide dans un brouillon (demande de Gianni, 29 décembr
     expect(r.texte).not.toContain("Champ vide");
   });
 });
+
+describe("les erreurs sur un créateur, arrêtées avant le brouillon (1er janvier 2027)", () => {
+  const ok = new Date().toISOString();
+  beforeEach(() => {
+    Object.assign(tables.creators[0], { handle: "@zoemrt", instagram: "@zoemrt_", tiktok: "@zoemrt", ig: { followers: 84000, ok }, tt: { followers: 151200, ok } });
+  });
+  const mail = (m: string, plus: L = {}) => outil("creer_brouillon_mail", { ...MAIL, concerne: "Zoé Test", message: `Bonjour,\n\n${m}\n\nBelle journée`, ...plus });
+  it("un mauvais lien Instagram ou un mauvais nombre d'abonnés : pas de brouillon", async () => {
+    const lien = await mail("Son profil : https://www.instagram.com/zoemrt");
+    expect(lien.erreur).toBe(true);
+    expect(lien.texte).toContain("https://www.instagram.com/zoemrt_");
+    expect((await mail("Zoé Test a 210 K abonnés sur Instagram.")).texte).toContain("84");
+    expect(drafts.size).toBe(0);
+    expect((await mail("Zoé Test a 84 K abonnés sur Instagram : https://www.instagram.com/zoemrt_")).erreur).toBe(false);
+  });
+  it("une exclusivité écrite seulement dans une note : signalée, sans bloquer", async () => {
+    tables.memoire_createurs = [{ creatrice: "zoé test", categorie: "refus", info: "Elle reste en exclusivité chez Halto." }];
+    const r = await mail("Voici la vidéo finale.");
+    expect(r.erreur, r.texte).toBe(false);
+    expect(r.texte).toContain("Exclusivité écrite seulement dans une note");
+    expect(r.texte).toContain("Halto");
+  });
+  it("un WhatsApp proposé : même contrôle, et le lien de connexion d'un autre est refusé", async () => {
+    const wa = (contenu: string) => outil("proposer_action", { agent: "Alfred", type: "whatsapp", cible: "Zoé", contenu });
+    expect((await wa("Hello Zoé, voici ton lien : https://app.ttpcreators.pro/relier/?instagram-hugo-modele-3fa9c1d27b60")).texte).toContain("hugo modele");
+    expect((await wa("Hello Zoé, ta vidéo est validée.")).erreur).toBe(false);
+  });
+  it("une carte vide ou inutile n'arrive pas chez Marc", async () => {
+    const carte = (nom: string, a: L) => outil("proposer_action", { agent: "Alfred", type: "alerte", contenu: "Zoé le demande.", outil: { nom, arguments: a } });
+    expect((await carte("maj_chiffres_mediakit", { createur: "Zoé Test", plateforme: "instagram", abonnes: "" })).texte).toContain("aucun chiffre donné");
+    expect((await carte("lien_connexion_instagram", { createur: "Zoé Test" })).texte).toContain("captures");
+    expect(tables.actions ?? []).toHaveLength(0);
+  });
+});

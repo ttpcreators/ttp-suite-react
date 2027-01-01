@@ -46,7 +46,7 @@ export const PASSAGES = {
   "le bilan du soir": ["Le bilan du soir", "Le message épinglé du jour", "Les cartes, deuxième série"],
   "les nouvelles de l'app": ["Un sujet, un fil", "reactivite:7", "Les nouvelles de l'app", "La liste à valider de 17 h"],
   "le ménage des tâches": ["Le ménage des tâches de 19 h", "La to-do en symbiose"],
-  "la préparation de nuit": ["Le commercial de nuit"],
+  "la préparation de nuit": ["Le commercial de nuit", "Le carnet, court et rangé"],
   "la préparation des rendez-vous": ["La fiche avant chaque rendez vous"],
   "la vigie des réseaux": ["La vigie des réseaux"],
   "le point contenu des créateurs": ["Le point contenu des créateurs"],
@@ -65,11 +65,11 @@ export const PASSAGES = {
  * Moins de 30 000 caractères chacun : au delà, Claude coupe la sortie d'une commande. */
 export const KITS = {
   mail: ["Vérifier avant de préparer", "voix"],
-  carte: ["Les mails à valider : un seul message", "La carte d'un mail, lisible en trois secondes", "Les cartes, deuxième série"],
-  whatsapp: ["Vérifier avant de préparer", "Envoyer sur WhatsApp", "voix"],
-  createur: ["Vérifier avant de préparer", "Le ton avec les créateurs", "L'exigence d'un grand talent manager", "Envoyer sur WhatsApp", "voix"],
+  carte: ["Ce que tu règles sans Marc", "Les mails à valider : un seul message", "La carte d'un mail, lisible en trois secondes", "Les cartes, deuxième série"],
+  whatsapp: ["Vérifier avant de préparer", "Avant chaque message à un créateur", "Envoyer sur WhatsApp", "voix"],
+  createur: ["Vérifier avant de préparer", "Avant chaque message à un créateur", "Le ton avec les créateurs", "L'exigence d'un grand talent manager", "Envoyer sur WhatsApp", "voix"],
   prix: ["Le prix tiré des vrais deals", "Négocier un prix", "Les objections", "prix"],
-  tache: ["La to-do en symbiose", "Chaque demande devient une tâche", "La bonne tâche à la bonne personne"],
+  tache: ["Ce que tu règles sans Marc", "La to-do en symbiose", "Chaque demande devient une tâche", "La bonne tâche à la bonne personne"],
 };
 
 const memo = new Map();
