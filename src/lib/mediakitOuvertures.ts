@@ -1,7 +1,8 @@
 /**
  * Ouvertures des media kits (compteur anonyme du site, table `mediakit_ouvertures`) : un nombre
  * par créateur et par jour, rien sur le visiteur. Ne jamais rapprocher ces nombres des envois à
- * une marque : ce ne serait plus une statistique anonyme (CNIL).
+ * une marque : ce ne serait plus une statistique anonyme (CNIL). Qui a ouvert, contact par contact, c'est à
+ * part, avec ses propres règles : suiviLiens.ts.
  */
 import { titleCase } from "./utils";
 

@@ -6,6 +6,7 @@
 import { ASSOCIE_DEMO, COMPTE_DEMO, sessionDemo, type RoleDemo } from "./etat";
 import { donneesDemo, type Ligne, type Tables } from "./donnees";
 import { CHEMIN_DEMO } from "../fichierSur";
+import type { BilanSuivi, LigneSuivi } from "../suiviLiens";
 
 const json = (corps: unknown, status = 200, entetes: Record<string, string> = {}) =>
   new Response(status === 204 ? null : JSON.stringify(corps), { status, headers: { "content-type": "application/json", ...entetes } });
@@ -150,6 +151,13 @@ function reglages(tables: Tables, a: Ligne): { ok: true } {
   return { ok: true };
 }
 
+/** La fonction SQL suivi_bilan, sur l'exemple : toute période rend les mêmes envois. */
+function bilanDemo(l: LigneSuivi[], veut: boolean | null): BilanSuivi {
+  const par = [...new Set(l.map((x) => x.email))].map((e) => l.filter((x) => x.email === e));
+  const ouvert = (p: LigneSuivi[]) => p.some((x) => x.ouvertures > 0), n = par.filter(ouvert).length;
+  return { mails: par.length, personnes: par.length, ont_ouvert: n, sous_7_jours: 0, pages: [], semaines: [], liste: par.filter((p) => veut === null || ouvert(p) === veut), visites: { personnes: n, fois: l.reduce((t, x) => t + x.ouvertures, 0) }, visites_liste: [] };
+}
+
 export function serveurDemo(role: RoleDemo): (req: Request, url: URL) => Promise<Response> {
   const d = donneesDemo(role, new Date());
   /** Comme la vraie base : un compteur par table, qui bouge à chaque écriture (src/lib/lectures.ts). */
@@ -164,6 +172,10 @@ export function serveurDemo(role: RoleDemo): (req: Request, url: URL) => Promise
       if (nom === "compteurs_tables") return json(Object.fromEntries(Object.keys(d.tables).flatMap((t) => ["public", "agent"].map((s) => [`${s}.${t}`, String(ecrits[t] ?? 0)]))));
       if (nom === "taches_personnes") return json([{ user_id: COMPTE_DEMO.agency, nom: "Camille", genre: "agence" }, { user_id: ASSOCIE_DEMO, nom: "Alex", genre: "agence" }]);
       if (nom === "creator_mails_envoyes") return json({ j30: { mails: 128, marques: 74, reponses: 12 }, j7: { mails: 34, marques: 29, reponses: 3 } });
+      if (nom === "suivi_bilan") {
+        const { p_ouvert } = ((await req.json().catch(() => ({}))) ?? {}) as { p_ouvert?: boolean | null };
+        return json(bilanDemo((d.tables.suivi_resume ?? []) as unknown as LigneSuivi[], p_ouvert ?? null));
+      }
       if (nom.startsWith("app_state_")) ecrits.module_rows = (ecrits.module_rows ?? 0) + 1;
       if (nom.startsWith("app_state_")) return json(reglages(d.tables, ((await req.json().catch(() => ({}))) ?? {}) as Ligne));
       return json(null);

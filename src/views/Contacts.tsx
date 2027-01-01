@@ -1,3 +1,4 @@
+import { LiensDuContact } from "@/components/liens-ouverts";
 import { glisser } from "@/lib/glisser";
 import { estMiseEnPageIphone } from "@/lib/appNative";
 import { TtpPlanning } from "@/components/icons/ttp-icons";
@@ -1854,6 +1855,9 @@ export function Contacts() {
               </ol>
             )}
           </section>
+
+          {/* Media kits et pages de vente envoyés : ouverts ou non */}
+          <LiensDuContact email={row.email} />
 
           {/* Historique Gmail */}
           {row.email && (

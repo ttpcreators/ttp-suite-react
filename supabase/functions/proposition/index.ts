@@ -7,7 +7,9 @@
 // POST { p, type } →
 //   « ouverture » : seulement après le « oui » du visiteur sur la page (EDPB, lignes directrices
 //        2/2023, § 49 à 51 ; CNIL, recommandation du 12 mars 2026). Une par demi-heure au plus.
-//   « retrait »   : il change d'avis : les ouvertures comptées sont effacées.
+//        Depuis le 1er janvier 2027 (Gianni et Marc), un lien venu d'un mail porte le code du contact (`c`) :
+//        son ouverture est comptée sans question, et la page dit comment refuser (docs/suivi-liens.md).
+//   « retrait »   : il change d'avis : les ouvertures comptées sont effacées, le contact n'est plus suivi.
 //   « choix »     : une intention (ni commande, ni contrat). Montant recalculé ici ; s'il n'est plus
 //        celui que la marque a vu, rien n'est gardé et la page se recharge.
 //   « question »  : son texte, lu dans l'app.
@@ -92,7 +94,14 @@ Deno.serve(async (req: Request) => {
   if (!l) return json({ error: "fermee" }, 404);
 
   const suivi = () => sb.from("propositions_suivi");
+  // Le contact, pas seulement la page : sans réponse de la base, la page continue comme avant.
+  const page12 = `proposition/${lu.jeton.length === 64 ? lu.jeton.slice(0, 12) : lu.jeton.slice(-12)}`;
+  if (e.type === "ouverture" && e.suivi) await sb.rpc("lien_ouvert", { p_code: e.suivi, p_page: page12 });
   if (e.type === "retrait") {
+    if (e.suivi) {
+      const { error: eR } = await sb.rpc("lien_refus", { p_code: e.suivi });
+      if (eR) return json({ error: "indisponible" }, 503);
+    }
     const { error } = await suivi().delete().eq("proposition_id", l.id).eq("type", "ouverture");
     return error ? json({ error: "indisponible" }, 503) : json({ ok: true });
   }

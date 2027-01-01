@@ -9,6 +9,10 @@
   const apercu = par.get("apercu") === "1" && window.parent !== window;
   // « ?neo-3fa9c1d27b60 » : le nom, puis le code. Un ancien lien : « ?p= » et 64 signes. Le reste (fbclid…) est ignoré.
   const jeton = par.get("p") || [...par.keys()].find((k) => /^(?:[a-z0-9-]{1,30}-)?[0-9a-f]{12}$/.test(k)) || "";
+  // Lien venu d'un mail de l'agence : le code du contact (docs/suivi-liens.md). Retiré de l'adresse, pour
+  // qu'un lien recopié vers un collègue ne porte pas le nom d'un autre.
+  let suivi = !apercu && /^[0-9a-f]{12}$/.test(par.get("c") || "") ? par.get("c") : "";
+  if (par.has("c") && !apercu) history.replaceState(null, "", location.pathname + location.search.replace(/([?&])c=[^&]*(&|$)/, (_, a, b) => (b ? a : "")) + location.hash);
   const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /** Un élément : h("p", { class: "x" }, "texte", autre). */
@@ -30,6 +34,8 @@
     "Envoyer à Marc": "Send to Marc", "ou en parler en visio": "or talk on a video call",
     "Page privée préparée par TTP Creators. Elle n’utilise pas de cookie et ne garde pas votre adresse IP. Votre réponse sur les ouvertures reste dans votre navigateur ; les ouvertures comptées sont effacées avec la proposition, ou dès que vous changez d’avis. Si vous choisissez une formule ou posez une question, nous gardons votre nom et votre message pour vous répondre. Pour les voir ou les effacer : partnerships@ttpcreators.pro.": "Private page prepared by TTP Creators. It uses no cookies and does not keep your IP address. Your answer about page visits stays in your browser; counted visits are deleted with the proposal, or as soon as you change your mind. If you choose a package or ask a question, we keep your name and message so we can reply. To see or delete them: partnerships@ttpcreators.pro.",
     "Revoir mon accord sur les ouvertures": "Review my consent on page visits",
+    "Page privée préparée par TTP Creators. Elle n’utilise pas de cookie et ne garde pas votre adresse IP. Comme le lien vous a été envoyé par mail, nous notons le jour où vous l’ouvrez ; vous pouvez refuser ici, tout est alors effacé. Si vous choisissez une formule ou posez une question, nous gardons votre nom et votre message pour vous répondre. Pour les voir ou les effacer : partnerships@ttpcreators.pro.": "Private page prepared by TTP Creators. It uses no cookies and does not keep your IP address. As the link was emailed to you, we note the day you open it; you can refuse here, and everything is then deleted. If you choose a package or ask a question, we keep your name and message so we can reply. To see or delete them: partnerships@ttpcreators.pro.",
+    "Ne pas suivre mes visites": "Do not track my visits", "C’est noté : vos visites ne sont plus suivies.": "Noted: your visits are no longer tracked.",
     "Vous ne signez rien ici.": "You sign nothing here.", "Marc vous envoie le devis, vous décidez ensuite.": "Marc sends you the quote, then you decide.",
     "Votre nom": "Your name", "Recevoir mon devis": "Get my quote", "Revenir à la page": "Back to the page",
     "Trop d’envois aujourd’hui. Écrivez-nous : partnerships@ttpcreators.pro": "Too many messages today. Write to us: partnerships@ttpcreators.pro",
@@ -265,7 +271,16 @@
   // ── L'accord sur les ouvertures ─────────────────────────────────────────────
   const CLE = `ttp:page-vente:${jeton.length === 64 ? jeton.slice(0, 12) : jeton.slice(-12)}`;
   const garde = { lire: () => { try { return localStorage.getItem(CLE); } catch { return null; } }, poser: (v) => { try { v ? localStorage.setItem(CLE, v) : localStorage.removeItem(CLE); } catch { /* cette visite seulement */ } } };
+  const avecSuivi = !muet && !!suivi;
   function montreAccord(v) {
+    // Lien envoyé par mail : pas de question, la page dit en bas ce qui est noté et comment refuser.
+    if (avecSuivi) {
+      $("accord").hidden = true;
+      $("infos").textContent = fr(tr("Page privée préparée par TTP Creators. Elle n’utilise pas de cookie et ne garde pas votre adresse IP. Comme le lien vous a été envoyé par mail, nous notons le jour où vous l’ouvrez ; vous pouvez refuser ici, tout est alors effacé. Si vous choisissez une formule ou posez une question, nous gardons votre nom et votre message pour vous répondre. Pour les voir ou les effacer : partnerships@ttpcreators.pro."));
+      $("revoir").textContent = tr(suivi ? "Ne pas suivre mes visites" : "C’est noté : vos visites ne sont plus suivies.");
+      $("revoir").disabled = !suivi;
+      return;
+    }
     if (v) $("acTexte").textContent = tr(v === "oui" ? "Merci. Marc est prévenu quand vous ouvrez cette page." : "C’est noté : rien n’est compté.");
     else pose("acTexte", h("strong", {}, fr(tr("Prévenir Marc de vos visites ?"))), tr(" Il voit le jour et le nombre, pour vous rappeler au bon moment. Si c’est non, rien n’est compté et la page reste la même."));
     $("acBoutons").hidden = !!v;
@@ -277,6 +292,23 @@
     montreAccord(v);
     if (v === "oui") void envoyer({ type: "ouverture" });
     else if (avant === "oui") void envoyer({ type: "retrait" });
+  }
+
+  /** Une vraie lecture : 5 secondes de page affichée et un geste (un antivirus ouvre la page, il ne la lit pas). */
+  function compterLecture() {
+    if (!avecSuivi || navigator.webdriver || navigator.globalPrivacyControl === true || navigator.doNotTrack === "1") return;
+    let vu = 0, geste = false;
+    const gestes = ["scroll", "pointermove", "pointerdown", "touchstart", "keydown"];
+    const bougeIci = (e) => { if (e.isTrusted) geste = true; };
+    for (const g of gestes) addEventListener(g, bougeIci, { passive: true });
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") vu++;
+      if (!suivi || (vu >= 5 && geste)) {
+        clearInterval(t);
+        for (const g of gestes) removeEventListener(g, bougeIci);
+        if (suivi) void envoyer({ type: "ouverture", c: suivi });
+      }
+    }, 1000);
   }
 
   // ── Les gestes ──────────────────────────────────────────────────────────────
@@ -315,7 +347,18 @@
   };
   $("faitChange").onclick = () => { $("fait").hidden = true; $("formules").scrollIntoView(); };
   $("acChange").onclick = () => montreAccord(null);
-  $("revoir").onclick = () => { montreAccord(null); $("accord").scrollIntoView({ block: "center" }); };
+  $("revoir").onclick = async () => {
+    if (avecSuivi) {
+      const c = suivi;
+      $("revoir").disabled = true;
+      const r = await envoyer({ type: "retrait", c });
+      if (!r.erreur) suivi = "";
+      montreAccord(null);
+      return;
+    }
+    montreAccord(null);
+    $("accord").scrollIntoView({ block: "center" });
+  };
   $("fq").onsubmit = async (e) => {
     e.preventDefault();
     const b = $("fq").querySelector("button");
@@ -339,7 +382,8 @@
       if (r.status === 404) return fermee(false);
       if (!r.ok) return fermee(true);
       dessine((await r.json()).page);
-      if (garde.lire() === "oui") void envoyer({ type: "ouverture" });
+      if (avecSuivi) compterLecture();
+      else if (garde.lire() === "oui") void envoyer({ type: "ouverture" });
     }).catch(() => fermee(true));
   }
 })();

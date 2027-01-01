@@ -504,8 +504,9 @@ export function ficheDepuisPage(p: PageVente, i: number, ancienne: unknown): Fic
 // ── Ce que la page envoie ────────────────────────────────────────────────────
 
 export type Envoi =
-  | { type: "ouverture" }
-  | { type: "retrait" }
+  /** `suivi` : le code du contact, si le lien venait d'un mail (docs/suivi-liens.md). */
+  | { type: "ouverture"; suivi?: string }
+  | { type: "retrait"; suivi?: string }
   | { type: "choix"; envoi: string; createur: string; formule: string; options: string[]; total: number; nom: string }
   | { type: "question"; envoi: string; message: string; nom: string };
 
@@ -515,7 +516,7 @@ export function lireEnvoi(v: unknown): { e: Envoi; jeton: string } | { robot: tr
   if (txt(o.site, 200)) return { robot: true };
   const jeton = String(o.p ?? "");
   if (!lireLien(jeton)) return { erreur: "lien" };
-  if (o.type === "ouverture" || o.type === "retrait") return { e: { type: o.type }, jeton };
+  if (o.type === "ouverture" || o.type === "retrait") return { e: { type: o.type, ...(/^[0-9a-f]{12}$/.test(String(o.c ?? "")) ? { suivi: String(o.c) } : {}) }, jeton };
   const envoi = String(o.envoi ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(envoi)) return { erreur: "envoi" };
   // Un nom ou un message : du texte, sans caractère de contrôle.
