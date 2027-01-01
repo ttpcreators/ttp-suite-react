@@ -187,6 +187,16 @@ export function remplirKit(mk: unknown, l: Lecture): Remplissage | { erreurs: st
   return erreurs.length ? { erreurs } : { mediakit: { ...kit, platforms: blocs }, changements, mesures, reseaux: faits };
 }
 
+/** Le public lu sur une capture Instagram, tel que le garde `releves_createurs` (pages de vente). null : rien de complet. */
+export function publicDeCapture(v: unknown): { ages: Ligne[]; villes: Ligne[]; pays: Ligne[]; femmes: number | null; hommes: number | null } | null {
+  const a = obj(v);
+  if (String(a.plateforme ?? "").trim().toLowerCase() !== "instagram") return null;
+  const l = (x: unknown, nommer: (y: unknown) => string | null) => { const r = lignes(x, "", nommer); return "erreur" in r ? [] : r; };
+  const nom = (y: unknown) => String(y ?? "").trim().slice(0, 40) || null;
+  const p = { ages: l(a.ages, tranche), villes: l(a.villes, nom), pays: l(a.pays, nom), femmes: part(a.femmes), hommes: part(a.hommes) };
+  return p.ages.length || p.villes.length ? p : null;
+}
+
 // ── Les captures déposées dans l'app ─────────────────────────────────────────
 export type DocStats = { id: string; creator: string | null; name: string | null; path: string | null; created_at: string | null; collab_id?: string | null };
 export type Trace = { action?: string | null; detail?: string | null; cree_le?: string | null };

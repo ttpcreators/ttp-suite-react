@@ -193,6 +193,15 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
     toast("Chiffres du jour ✓");
   };
 
+  // Un brouillon rouvert plus tard : ses chiffres se remettent au jour tout seuls, sans rien demander.
+  const auJour = useRef(false);
+  useEffect(() => {
+    const vieux = file.current.p.createurs.some((c) => c.id && c.chiffres.some((x) => x.date && Date.parse(jour) - Date.parse(x.date) > 2 * 864e5));
+    if (auJour.current || !vieux || e === "en_ligne") return;
+    auJour.current = true;
+    void relireChiffres();
+  });
+
   const actif = e === "en_ligne";
   const principal = "flex min-h-11 items-center gap-1.5 rounded-full bg-primary px-5 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50";
   return (

@@ -29,7 +29,11 @@ export function entreePoints(d: Donnees): EntreePoints {
   const visee = Date.parse(`${d.jour}T12:00:00Z`) - 90 * 864e5;
   const avant = (Array.isArray(ig.history) ? ig.history : []).map(obj).map((h) => ({ n: num(h.f) ?? 0, date: jourDe(h.d) })).filter((h) => h.n > 0 && h.date)
     .sort((a, b) => Math.abs(Date.parse(a.date) - visee) - Math.abs(Date.parse(b.date) - visee))[0];
-  const auto = num(v.mediane) && jourDe(v.le) ? { mediane: num(v.mediane)!, reels: num(v.reels) ?? undefined, proches: num(v.proches) ?? undefined, source: "releve" as const, date: jourDe(v.le) } : null;
+  const auto = num(v.mediane) && jourDe(v.le) ? { mediane: num(v.mediane)!, reels: num(v.reels) ?? undefined, semaines: num(v.semaines) ?? undefined, proches: num(v.proches) ?? undefined, source: "releve" as const, date: jourDe(v.le) } : null;
+  // Compte connecté : Meta donne son public, sans capture. Sinon la capture la plus récente.
+  const ins = obj(ig.insights), sexe = (k: string) => num(obj((Array.isArray(ins.gender) ? ins.gender : []).find((x) => obj(x).label === k)).pct);
+  const enParts = (x: unknown) => parts((Array.isArray(x) ? x : []).map((y) => ({ nom: String(obj(y).label ?? "").split(",")[0], pct: obj(y).pct })));
+  const connecte: EntreePoints["public"] = Array.isArray(ins.age) && ins.age.length && jourDe(ins.at) ? { ages: enParts(ins.age), villes: enParts(ins.city), femmes: sexe("F"), hommes: sexe("M"), source: "releve", date: jourDe(ins.at) } : null;
   return {
     jour: d.jour, prixReel: d.prixReel, abonnesCitables: !d.sansAbonnes, cible: d.cible, langue: d.langue,
     abonnes: abonnes && le ? { n: abonnes, source: "releve", date: le } : null,
@@ -37,7 +41,7 @@ export function entreePoints(d: Donnees): EntreePoints {
     // La relève du jour d'abord ; sinon la capture du créateur.
     vues: auto ?? (capture && num(capture.valeur) ? { mediane: num(capture.valeur)!, source: "capture", date: jourDe(capture.releve_le) } : null),
     vuesMarque: auto && num(vm.mediane) ? { mediane: num(vm.mediane)!, reels: num(vm.reels) ?? 0 } : null,
-    public: pub ? { ages: parts(det.ages), villes: parts(det.villes), femmes: num(det.femmes), hommes: num(det.hommes), source: "capture", date: jourDe(pub.releve_le) } : null,
+    public: connecte && (!pub || connecte.date >= jourDe(pub.releve_le)) ? connecte : pub ? { ages: parts(det.ages), villes: parts(det.villes), femmes: num(det.femmes), hommes: num(det.hommes), source: "capture", date: jourDe(pub.releve_le) } : null,
   };
 }
 export const pointsDuCreateur = (d: Donnees): { montres: PointFort[]; reserve: PointFort[]; masques: Masque[] } => pointsForts(entreePoints(d));

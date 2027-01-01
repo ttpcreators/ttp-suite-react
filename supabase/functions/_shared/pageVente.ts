@@ -321,7 +321,7 @@ export function problemes(p: PageVente, jour: string): string[] {
       const nom = `« ${[x.valeur, x.nom].filter(Boolean).join(" ")} » (${c.nom})`, jours = x.date ? Math.round((Date.parse(jour) - Date.parse(x.date)) / 864e5) : 0;
       if (!x.nom || !x.valeur || !x.source || !x.date) out.push(`Chiffre sans preuve : ${nom}, il manque ${!x.source ? "sa source" : !x.date ? "sa date" : "son texte"}`);
       else if (jours < 0) out.push(`Chiffre daté dans le futur : ${nom}`);
-      else if (jours > (/Instagram/.test(x.source) ? 7 : 60)) out.push(`Chiffre trop ancien : ${nom}, relis ses chiffres`);
+      else if (jours > (/Instagram/.test(x.source) ? 7 : 90)) out.push(`Chiffre trop ancien : ${nom}, relis ses chiffres`);
     }
   }
   if (p.createurs.some((c) => c.chiffres.some((x) => /relev[ée]|statistiques de/.test(x.source) === (p.langue === "en") && x.source))) out.push("Les chiffres sont dans l'autre langue : relis les chiffres");

@@ -50,6 +50,8 @@ export type IgProfile = {
   following: number;
   posts: number;
   media: IgPost[];
+  /** Où reprendre la lecture pour des posts plus anciens (`postsAvant`). null : il n'y en a plus. */
+  suite?: string | null;
 };
 export type IgResult = { ok: true; profile: IgProfile } | { ok: false; why: string; stop?: boolean };
 
@@ -183,6 +185,21 @@ const DISCOVER_POST_FIELDS = `${POST_FIELDS},view_count`;
 let vuesRefusees = false;
 export const champRefuse = (e: GraphError | undefined): boolean => !!e && e.code === 100 && /view_count/i.test(e.message ?? "");
 
+const curseur = (media: unknown): string | null => {
+  const a = (media as { paging?: { cursors?: { after?: unknown } } } | undefined)?.paging?.cursors?.after;
+  return typeof a === "string" && /^[A-Za-z0-9_=-]{1,500}$/.test(a) ? a : null;
+};
+/** Une page de posts plus anciens (50), à partir du curseur rendu par `discover`. null : Meta ne répond pas. */
+export async function postsAvant(handle: string, suite: string): Promise<{ posts: IgPost[]; suite: string | null } | { why: string; stop?: boolean }> {
+  const user = igUser(handle);
+  if (!metaReady() || !user) return { why: "nom_invalide" };
+  const fields = `business_discovery.username(${user}){media.after(${suite}).limit(50){${vuesRefusees ? POST_FIELDS : DISCOVER_POST_FIELDS}}}`;
+  const body = await getJson(`${GRAPH}/${META_IG_ID}?fields=${encodeURIComponent(fields)}&access_token=${encodeURIComponent(META_TOKEN)}`);
+  if (body.error) return graphWhy(body.error as GraphError);
+  const media = (body.business_discovery as Record<string, unknown> | undefined)?.media as { data?: Record<string, unknown>[] } | undefined;
+  return { posts: (media?.data ?? []).map(toPost), suite: curseur(media) };
+}
+
 /** Profil + derniers posts d'un compte pro (mediaLimit = 0 : profil seul). */
 export async function discover(handle: string, mediaLimit = 12): Promise<IgResult> {
   if (!metaReady()) return { ok: false, why: "meta_non_configure", stop: true };
@@ -205,6 +222,7 @@ export async function discover(handle: string, mediaLimit = 12): Promise<IgResul
   const bd = body.business_discovery as Record<string, unknown> | undefined;
   if (!bd) return { ok: false, why: "sans_reponse" };
   const list = ((bd.media as { data?: Record<string, unknown>[] } | undefined)?.data ?? []).map(toPost);
+  const suite = curseur(bd.media);
   return {
     ok: true,
     profile: {
@@ -217,6 +235,7 @@ export async function discover(handle: string, mediaLimit = 12): Promise<IgResul
       following: Number(bd.follows_count ?? 0) || 0,
       posts: Number(bd.media_count ?? 0) || 0,
       media: list,
+      suite,
     },
   };
 }
