@@ -11,9 +11,9 @@ describe("une page de vente en anglais", () => {
     expect(p.langue).toBe("en");
     expect(resteFrancais(p)).toEqual([]);
     expect(p.formules[1].mois).toEqual(["January", "February"]);
-    expect(p.createurs[0].chiffres.map((c) => c.valeur)).toEqual(["€12.99 per 1,000 views", "184,000 followers", "12 videos out of 12"]);
+    expect(p.createurs[0].chiffres.map((c) => c.valeur)).toEqual(["184,000 followers", "77,000 views", "€12.99 per 1,000 views", "12 videos out of 12"]);
     // Il ne manque que les idées et les prix des formules sans tarif : rien en français, rien d'interne.
-    expect(problemes(p, "2026-12-29").join(" | ")).toMatch(/^Prix manquant pour Nina Valois : .+ \| Nina Valois n'a aucune idée complète[^|]+$/);
+    expect(problemes(p, "2026-12-29").join(" | ")).toMatch(/^Prix manquant pour Nina Valois : .+ \| Nina Valois n'a aucune idée complète[^|]+ \| Les prix à l'unité de Nina Valois manquent[^|]+$/);
   });
   it("revient au français mot pour mot", () => {
     const sans = (p: ReturnType<typeof page>) => ({ ...p, createurs: p.createurs.map((c) => ({ ...c, chiffres: [] })) });

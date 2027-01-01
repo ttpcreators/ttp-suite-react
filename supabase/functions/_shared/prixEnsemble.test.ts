@@ -13,6 +13,10 @@ describe("prix à plusieurs créateurs", () => {
     expect(prixCampagne(1, [1000])).toMatchObject({ remisePct: 0, total: 1000 });
     expect(prixCampagne(0, [1000])).toBeNull();
   });
+  it("tombe toujours sur un montant rond", () => {
+    for (let a = 100; a < 9000; a += 13) expect(prixCampagne(6, [a * 10, 1470])!.total % 10).toBe(0);
+    expect(prixCampagne(6, [1020, 1870])!.total).toBe(2170);
+  });
   it("ne descend jamais sous le plancher du simulateur, quel que soit le prix", () => {
     for (const f of Object.keys(REMISES_ENSEMBLE)) for (let a = 120; a < 20_000; a += 37) for (const l of [[a], [a, 310], [a, 310, 1870]]) {
       const e = prixEnsemble(f, l)!;
