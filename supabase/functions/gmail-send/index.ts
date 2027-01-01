@@ -42,6 +42,8 @@ import { isSingleEmoji, reactionBody, reactionFallback, reactionSubject } from "
 import { fromHeader, pickSender, usableSendAs, type RawSendAs, type SendAs } from "../_shared/sendAs.ts";
 import { colonneAuteurAbsente, nomAuteur } from "../_shared/auteurEnvoi.ts";
 import { couper, texteSur } from "../_shared/texteSur.ts";
+import { pagesCitees, suivreHtml } from "../_shared/suiviLiens.ts";
+import { codeSuivi, noterSuivi } from "../_shared/suiviLiensDb.ts";
 
 const GMAIL_SEND = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send";
 const GMAIL_UPLOAD = "https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart";
@@ -304,7 +306,10 @@ Deno.serve(async (req: Request) => {
   if (refs) base.push(`References: ${foldIds(refs.split(" "))}`);
 
   // Corps HTML en base64 (lignes de 76) : aucune ligne trop longue, accents préservés.
-  const htmlB64 = b64Lines(new TextEncoder().encode(html));
+  // Liens suivis (docs/suivi-liens.md) : le code du destinataire s'ajoute au moment de partir.
+  const pages = reaction == null ? pagesCitees(html) : [];
+  const code = pages.length ? await codeSuivi(sb, to) : null;
+  const htmlB64 = b64Lines(new TextEncoder().encode(code ? suivreHtml(html, code) : html));
   let mime: string;
   if (reaction != null) {
     const boundary = "ttp_r_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -399,6 +404,7 @@ Deno.serve(async (req: Request) => {
 
   const id = (data as { id?: string }).id ?? null;
   const threadId = (data as { threadId?: string }).threadId ?? null;
+  if (code) await noterSuivi(sb, code, pages);
 
   // Journal unifié (best-effort : n'échoue pas l'envoi si la table n'existe pas encore).
   // envoye_par / envoye_par_nom : qui de l'équipe a envoyé (mention « Envoyé par » de la page

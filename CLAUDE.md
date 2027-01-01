@@ -540,6 +540,10 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   marque choisit « Ouvrir et confirmer » ou « Ouvrir sans confirmer » : jamais de compteur d'ouverture caché. Tout envoi de
   document passe par `preparerEnvoi` (`src/lib/envoisDb.ts`), qui rend null si le lien n'est pas possible : le mail part
   sans. Voir [`docs/envois.md`](docs/envois.md).
+- **Liens suivis** (Gianni et Marc, 1er janv. 2027) : un media kit ou une page de vente envoyé par mail porte le code du
+  contact, ajouté au moment de l'envoi (`_shared/suiviLiens.ts`), jamais dans un brouillon. L'app dit qui a ouvert (fiche
+  contact, Envois › Media kits, outil `ouvertures_liens`). Un envoi qui cite ces pages passe par `codeSuivi`. Jamais dire à
+  un contact qu'on a vu son ouverture. Voir [`docs/suivi-liens.md`](docs/suivi-liens.md).
 - **Circuit des contrats** (Marc, 30 déc. 2026) : « À signer », « À envoyer », « Envoyé »,
   « Signé », avec le bouton de l'étape sur chaque ligne. Règles dans `src/lib/contratCircuit.ts`,
   fenêtres dans `src/components/contracts/contract-circuit.tsx` (liste et générateurs).

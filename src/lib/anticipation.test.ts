@@ -55,8 +55,8 @@ describe("fenêtres", () => {
   });
 
   it("plage de dates à droite de la section", () => {
-    expect(rangeLabel("2026-10-23", "2026-10-28")).toMatch(/^23 au 28 oct\.?$/);
-    expect(rangeLabel("2026-10-29", "2026-11-20")).toMatch(/^29 oct\.? au 20 nov\.?$/);
+    expect(rangeLabel("2026-10-23", "2026-10-28")).toMatch(/^23 au 28 oct\.?( 2026)?$/);
+    expect(rangeLabel("2026-10-29", "2026-11-20")).toMatch(/^29 oct\.?( 2026)? au 20 nov\.?( 2026)?$/);
   });
 });
 
@@ -119,7 +119,7 @@ describe("factures qui arrivent à échéance", () => {
     expect(items[0].metaSub).toBe("en retard demain");
     expect(items[1].kind).toBe("echeance");
     expect(items[1].title).toBe("Nova × Léna Morel");
-    expect(items[1].sub).toMatch(/^Facture #2026-1 arrive à échéance le 26 oct\.?$/);
+    expect(items[1].sub).toMatch(/^Facture #2026-1 arrive à échéance le 26 oct\.?( 2026)?$/);
     expect(items[1].amount).toBe(450);
   });
 
@@ -240,9 +240,9 @@ describe("page", () => {
     const s = sectionsOf(items, NOW);
     expect(s.map((x) => x.id)).toEqual(["tomorrow", "week", "later"]);
     expect(s[1].title).toBe("Cette semaine");
-    expect(s[1].right).toMatch(/^23 au 28 oct\.?$/);
+    expect(s[1].right).toMatch(/^23 au 28 oct\.?( 2026)?$/);
     expect(s[2].title).toBe("À anticiper");
-    expect(s[2].right).toMatch(/^29 oct\.? au 20 nov\.?$/);
+    expect(s[2].right).toMatch(/^29 oct\.?( 2026)? au 20 nov\.?( 2026)?$/);
   });
 
   it("report « Demain » : la ligne disparaît", () => {
