@@ -116,14 +116,14 @@ export function refusAbonnes(texte: string, createurs: readonly FicheRoster[], r
       if (!aComparer.length || vrais.some((v) => v === null)) continue;
       const possibles = [...(vrais as number[]), ...(aComparer.length > 1 ? [(vrais as number[]).reduce((s, v) => s + v, 0)] : [])];
       if (possibles.some((v) => Math.abs(dit - v) / v <= SEUILS.abonnes)) continue;
-      return `« ${m[0].trim()}s » ne colle pas avec les vrais chiffres de ${qui.name} : ${aComparer.map((r, i) => `${compact(vrais[i] as number)} sur ${RESEAUX[r]}`).join(", ")} (relevé de l'app)`;
+      return `« ${m[0].trim().replace(/s?$/i, "s")} » ne colle pas avec les vrais chiffres de ${qui.name} : ${aComparer.map((r, i) => `${compact(vrais[i] as number)} sur ${RESEAUX[r]}`).join(", ")} (relevé de l'app)`;
     }
   }
   return null;
 }
 
-/** « instagram-zoe-martin » → le nom écrit dans un lien de connexion personnel. */
 export const CITE_ABONNES = /abonn[ée]|followers?\b|subscribers?\b/i;
+/** « instagram-zoe-martin-… » : le nom écrit dans un lien de connexion personnel. */
 const LIEN_PERSO = /\/relier\/?\?(?:instagram|gmail)-([a-z0-9-]+)-[0-9a-f]{12}\b/gi;
 
 /**

@@ -26,6 +26,7 @@ describe("le nombre d'abonnés écrit dans le texte", () => {
   const r = (t: string, qui = [zoe]) => refusAbonnes(t, qui, roster, [], auj);
   it("faux sur le réseau cité, ou sur tous", () => {
     expect(r("Paul est suivi par 210 K abonnés sur Instagram.", [paul])).toContain("5,9");
+    expect(r("Zoé : 151k followers on Instagram")).toContain("« 151k followers »");
     expect(r("Zoé : 151,2 K abonnés sur Instagram")).toContain("84");
     expect(r("Zoé, 1,2 million d'abonnés")).toContain("Zoé Martin");
     expect(r("Zoé has 400,000 followers on TikTok")).toContain("TikTok");
