@@ -4,7 +4,8 @@
 // Demande de Gianni, accord de Marc (1er janvier 2027) : savoir quel contact ouvre les media kits et les
 // pages de vente qu'on lui envoie. Le code s'ajoute au DERNIER moment, quand le mail part : un brouillon
 // n'en contient jamais, et un lien recopié d'un autre mail reçoit le code du bon destinataire.
-// Un seul code par adresse (SQL 2027-01-01-suivi-liens). Le texte visible du lien ne change pas.
+// Un seul code par adresse (SQL 2027-01-01-suivi-liens). Le texte visible du mail ne change pas, et rien
+// n'y est ajouté (Gianni, 1er janvier 2027) : l'information est dans /confidentialite/ du site.
 // Règle de prudence partout : au moindre doute, le mail est rendu tel quel. Voir docs/suivi-liens.md.
 // Sans réseau ni API Deno : testé par suiviLiens.test.ts.
 // ============================================================================
@@ -12,8 +13,6 @@
 /** Les pages suivies : media kit (agence, créateur, version anglaise ou UGC) et page de vente. Jamais un PDF. */
 const LIEN = () =>
   /https?:\/\/(?:(?:www\.)?ttpcreators\.pro\/mediakit\/([a-z0-9-]{1,80})((?:\/ugc)?(?:\/en)?)\/?(?:\?c=[0-9a-f]{12})?|app\.ttpcreators\.pro\/proposition\/\?((?:[a-z0-9-]{1,30}-)?([0-9a-f]{12})|p=([0-9a-f]{12})[0-9a-f]{52})(?:&(?:amp;)?c=[0-9a-f]{12})?)(?![a-z0-9/?#&=_%-]|\.[a-z0-9])/gi;
-
-export const PAGE_REFUS = "https://ttpcreators.pro/confidentialite/";
 
 type Lien = { page: string; propre: string; suivi: (code: string, html: boolean) => string };
 function lire(m: RegExpMatchArray): Lien {
@@ -50,38 +49,6 @@ export function codeDansHtml(html: string, code: string): string {
       return dansLien ? l.propre : `<a href="${l.suivi(code, true)}">${l.propre}</a>`;
     });
   }).join("");
-}
-
-const PHRASES = {
-  fr: { info: "Nos liens nous indiquent si la page a été consultée.", refus: "Ne pas suivre mes visites" },
-  en: { info: "Our links tell us whether the page was viewed.", refus: "Do not track my visits" },
-};
-/** La langue de la mention : celle du mail, devinée sur les liens puis sur les premiers mots. */
-const langue = (s: string): "fr" | "en" =>
-  /ttpcreators\.pro\/mediakit\/[a-z0-9-]+(?:\/ugc)?\/en\b/i.test(s) || /^\W*(?:hi|hello|hey|dear)\b[\s\S]{0,400}\b(?:the|you|your|and)\b/i.test(s.replace(/<[^>]*>/g, " ").trim()) && !/\b(?:vous|votre|bonjour|je)\b/i.test(s.replace(/<[^>]*>/g, " ").slice(0, 600)) ? "en" : "fr";
-const urlRefus = (code: string, l: "fr" | "en") => `${PAGE_REFUS}?c=${code}#${l === "en" ? "openings" : "ouvertures"}`;
-
-/** La ligne grise en bas du mail : elle dit ce qui est compté et comment refuser. */
-export function mentionHtml(code: string, l: "fr" | "en"): string {
-  const p = PHRASES[l];
-  return `<div style="margin-top:18px;font-family:system-ui,Arial,sans-serif;font-size:11px;line-height:1.5;color:#8a8a8a">${p.info} <a href="${urlRefus(code, l)}" style="color:#8a8a8a">${p.refus}</a></div>`;
-}
-export const mentionTexte = (code: string, l: "fr" | "en") => `${PHRASES[l].info} ${PHRASES[l].refus} : ${urlRefus(code, l)}`;
-const MARQUE = /ttpcreators\.pro\/confidentialite\/\?c=[0-9a-f]{12}/i;
-
-/** Un corps HTML prêt à partir : liens suivis et mention. Inchangé s'il ne cite aucune page suivie. */
-export function suivreHtml(html: string, code: string): string {
-  if (!pagesCitees(html).length) return html;
-  const corps = codeDansHtml(html, code);
-  if (MARQUE.test(corps)) return corps;
-  const m = mentionHtml(code, langue(html));
-  const fin = corps.search(/<\/body\s*>/i);
-  return fin < 0 ? corps + m : corps.slice(0, fin) + m + corps.slice(fin);
-}
-export function suivreTexte(texte: string, code: string): string {
-  if (!pagesCitees(texte).length) return texte;
-  const corps = codeDansTexte(texte, code);
-  return MARQUE.test(corps) ? corps : `${corps.replace(/\s+$/, "")}\r\n\r\n${mentionTexte(code, langue(texte))}\r\n`;
 }
 
 // ── Un mail complet (format brut de Gmail) ───────────────────────────────────
@@ -137,7 +104,7 @@ function partie(s: string, code: string, pages: Set<string>, niveau = 0): string
   const citees = pagesCitees(texte);
   if (!citees.length) return s;
   for (const p of citees) pages.add(p);
-  const neuf = btoa(enBinaire(new TextEncoder().encode(html ? suivreHtml(texte, code) : suivreTexte(texte, code)))).replace(/.{76}(?=.)/g, "$&\r\n");
+  const neuf = btoa(enBinaire(new TextEncoder().encode(html ? codeDansHtml(texte, code) : codeDansTexte(texte, code)))).replace(/.{76}(?=.)/g, "$&\r\n");
   const sansCodage = entetes.replace(/^Content-Transfer-Encoding:[^\r\n]*(?:\r?\n[ \t][^\r\n]*)*(?:\r?\n|$)/im, "").replace(/\r?\n$/, "");
   // Le corps est réécrit en UTF-8 : un type absent ou « us-ascii » est corrigé avec.
   const types = champ(entetes, "Content-Type")
@@ -182,4 +149,39 @@ export function nomPage(page: string, noms: Readonly<Record<string, string>> = {
   if (genre === "proposition") return noms[page] ? `Page de vente ${noms[page]}` : "Page de vente";
   if (cle === "agence") return "Media kit de l'agence";
   return `Media kit ${noms[page] ?? cle.split("-").map((m) => m.charAt(0).toUpperCase() + m.slice(1)).join(" ")}`;
+}
+
+/** Ce que rend la fonction SQL suivi_bilan : les mêmes chiffres pour l'app et pour l'outil ouvertures_liens. */
+export type BilanSuivi = {
+  mails: number; personnes: number; ont_ouvert: number; sous_7_jours: number;
+  pages: { page: string; recues: number; ouvertes: number }[];
+  semaines: { lundi: string; personnes: number; ont_ouvert: number }[];
+  liste: LigneSuivi[][];
+  visites: { personnes: number; fois: number };
+  visites_liste: { email: string; page: string; fois: number; derniere: string }[];
+};
+
+/** « 42 % », « 0,4 % » : une décimale sous 10 %, pour ne pas afficher 0 quand quelqu'un a ouvert. */
+export const tauxSuivi = (n: number, d: number): string => {
+  const v = d ? (n / d) * 100 : 0;
+  return `${(v > 0 && v < 10 ? Math.round(v * 10) / 10 : Math.round(v)).toLocaleString("fr-FR")} %`;
+};
+
+const jourParis = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+const plusJours = (jour: string, n: number) => new Date(Date.parse(`${jour}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+/** Minuit à Paris, heure d'été comprise. */
+function minuitParis(jour: string): string {
+  const ete = new Date(`${jour}T00:00:00+02:00`);
+  return (jourParis(ete) === jour ? ete : new Date(`${jour}T00:00:00+01:00`)).toISOString();
+}
+const estJour = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v);
+
+/** Des jours entiers, heure de Paris : « du » et « au » compris, sinon les N derniers jours, aujourd'hui compris. */
+export function periodeSuivi(a: { du?: unknown; au?: unknown; jours?: unknown }, maintenant = new Date()): { du: string; au: string; p_du: string; p_au: string } | { erreur: string } {
+  for (const k of ["du", "au"] as const) if (a[k] !== undefined && a[k] !== "" && !estJour(a[k])) return { erreur: `« ${k} » s'écrit AAAA-MM-JJ.` };
+  const au = estJour(a.au) ? a.au : jourParis(maintenant);
+  const jours = Math.max(1, Math.min(400, Math.round(Number(a.jours)) || 30));
+  const du = estJour(a.du) ? a.du : plusJours(au, 1 - jours);
+  if (du > au) return { erreur: "La période finit avant de commencer." };
+  return { du, au, p_du: minuitParis(du), p_au: minuitParis(plusJours(au, 1)) };
 }

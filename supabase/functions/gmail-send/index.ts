@@ -42,7 +42,7 @@ import { isSingleEmoji, reactionBody, reactionFallback, reactionSubject } from "
 import { fromHeader, pickSender, usableSendAs, type RawSendAs, type SendAs } from "../_shared/sendAs.ts";
 import { colonneAuteurAbsente, nomAuteur } from "../_shared/auteurEnvoi.ts";
 import { couper, texteSur } from "../_shared/texteSur.ts";
-import { pagesCitees, suivreHtml } from "../_shared/suiviLiens.ts";
+import { pagesCitees, codeDansHtml } from "../_shared/suiviLiens.ts";
 import { codeSuivi, noterSuivi } from "../_shared/suiviLiensDb.ts";
 
 const GMAIL_SEND = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send";
@@ -309,7 +309,7 @@ Deno.serve(async (req: Request) => {
   // Liens suivis (docs/suivi-liens.md) : le code du destinataire s'ajoute au moment de partir.
   const pages = reaction == null ? pagesCitees(html) : [];
   const code = pages.length ? await codeSuivi(sb, to) : null;
-  const htmlB64 = b64Lines(new TextEncoder().encode(code ? suivreHtml(html, code) : html));
+  const htmlB64 = b64Lines(new TextEncoder().encode(code ? codeDansHtml(html, code) : html));
   let mime: string;
   if (reaction != null) {
     const boundary = "ttp_r_" + Math.random().toString(36).slice(2) + Date.now().toString(36);

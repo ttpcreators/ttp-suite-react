@@ -21,7 +21,7 @@ import { estReponseAuto } from "../_shared/sequence.ts";
 import { construireRaw, nomPropre, type Piece } from "../_shared/piecesJointes.ts";
 import { placePiece } from "../_shared/nomPiece.ts";
 import { fichiersDuMessage, imagesEnLigne, liensDeFichiers, type FichierMail } from "../_shared/fichiersMail.ts";
-import { pagesCitees, pagesDuBrut, suivreBrut, suivreHtml } from "../_shared/suiviLiens.ts";
+import { pagesCitees, pagesDuBrut, suivreBrut, codeDansHtml } from "../_shared/suiviLiens.ts";
 import { codeSuivi, noterSuivi } from "../_shared/suiviLiensDb.ts";
 import { addressOf, findSendAs, fromHeader, refusSendAs, usableSendAs, type RawSendAs, type SendAs } from "../_shared/sendAs.ts";
 
@@ -598,7 +598,7 @@ export async function sendMail(sb: SupabaseClient, box: MailBox, m: {
   // Liens suivis (docs/suivi-liens.md) : le code du destinataire s'ajoute au moment de partir.
   const pages = pagesCitees(m.html);
   const code = pages.length ? await codeSuivi(sb, m.to.join(", ")) : null;
-  const raw = `${head.join("\r\n")}\r\n\r\n${b64Utf8(code ? suivreHtml(m.html, code) : m.html).replace(/.{76}/g, "$&\r\n")}`;
+  const raw = `${head.join("\r\n")}\r\n\r\n${b64Utf8(code ? codeDansHtml(m.html, code) : m.html).replace(/.{76}/g, "$&\r\n")}`;
   const res = await gjson(token, `${GMAIL}/messages/send`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

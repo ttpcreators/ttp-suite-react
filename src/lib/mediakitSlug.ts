@@ -51,3 +51,12 @@ export function siteSlugFor(rows: MkRow[], name: string, editedSlug: string | nu
  * que l'adresse copiée ensuite vers une marque reste la bonne. Jamais pour un lien à partager.
  */
 export const lienInterne = (url: string) => `${url}?interne=1`;
+
+/**
+ * Cet appareil est « de la maison » : un membre de l'agence ou un créateur s'y connecte. Le site (même domaine)
+ * lit ce repère et ne compte pas ses ouvertures, sinon relire un mail envoyé passerait pour une visite de la
+ * marque. Ni nom ni compte dedans. Voir docs/suivi-liens.md.
+ */
+export function marquerMaison(hote = location.hostname): void {
+  if (hote === "app.ttpcreators.pro") document.cookie = "ttp-maison=1; domain=.ttpcreators.pro; path=/; max-age=31536000; SameSite=Lax; Secure";
+}

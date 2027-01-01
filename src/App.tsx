@@ -86,6 +86,7 @@ import { PAGE_MERGES, pageMerge } from "@/lib/pageMerges";
 import { MergedPage } from "@/components/ui/merged-page";
 import { useAppBadge, useCloseMailNotifications } from "@/lib/appBadge";
 import { unreadCount, useNotifLocal } from "@/lib/notifLocal";
+import { marquerMaison } from "@/lib/mediakitSlug";
 import { BootSkeleton, PageSkeleton } from "@/components/boot-skeleton";
 
 // Lien du mail « Mot de passe oublié » : lu au chargement, avant que Supabase ne retire le
@@ -943,6 +944,7 @@ export default function App() {
           setProfile(row ? { role: row.role, creator_name: row.creator_name } : { role: "none", creator_name: null });
           // Rôle retenu pour la prochaine ouverture sans réseau (agence seulement) ; un autre
           // rôle ne garde aucune copie sur l'appareil.
+          if (row) marquerMaison();
           if (row?.role === "agency") void saveProfileCopy(uid, row);
           else void wipeCopies();
         });

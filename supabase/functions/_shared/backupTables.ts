@@ -44,7 +44,7 @@ export const TABLES_SAUVEES: readonly TableSauvee[] = [
   pub("email_sequences"), pub("sequence_enrollments"), pub("email_activity"), pub("mail_reply_drafts"),
   pub("envoi_file"), pub("ne_plus_contacter"),
   // Qui a ouvert les liens envoyés (2027-01-01), refus compris
-  pub("suivi_contacts", { cle: ["code"] }), pub("suivi_liens", { cle: ["code", "page"] }), pub("suivi_ouvertures", { cle: ["code", "page", "tranche"] }),
+  pub("suivi_contacts", { cle: ["code"] }), pub("suivi_envois", { cle: ["code", "page", "envoye_le"] }), pub("suivi_ouvertures", { cle: ["code", "page", "tranche"] }),
   // Favoris des contacts (2026-12-21) : qui a mis quel contact en favori, type et note
   pub("contact_favoris"),
   // Pages de vente par marque (2026-12-28) : les pages, leur suivi et le dossier de vente des créateurs

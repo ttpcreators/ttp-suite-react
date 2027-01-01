@@ -12,7 +12,7 @@ import { Tabs } from "@/components/ui/animated-tabs";
 import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { buildDeepLink, openDeepLink } from "@/lib/deepLink";
 import { matchQuery, useSearch } from "@/lib/search";
-import { nomPage, nomPersonne, parPersonne, phraseSuivi, trierPages, type Filtre, type LigneSuivi, type PersonneSuivie } from "@/lib/suiviLiens";
+import { nomPage, nomPersonne, parPersonne, phraseSuivi, tauxSuivi, trierPages, type Filtre, type LigneSuivi, type Periode, type PersonneSuivie } from "@/lib/suiviLiens";
 import { useSuiviContact, useSuiviLiens } from "@/lib/suiviLiensDb";
 import { useStickyState } from "@/lib/useStickyState";
 
@@ -53,23 +53,24 @@ export function LiensDuContact({ email }: { email: string | null | undefined }) 
 
 /** Page « Envois », onglet « Media kits ». */
 export function LiensOuverts() {
-  const { etat, lignes, contacts, pages } = useSuiviLiens();
   const [filtre, setFiltre] = useStickyState<Filtre>("envois:liens", ["ouverts", "pas"], "ouverts");
+  const [periode, setPeriode] = useStickyState<Periode>("envois:liens:periode", ["7", "30", "90", "365"], "30");
+  const { etat, bilan, contacts, pages } = useSuiviLiens(periode, filtre);
   const [choisi, setChoisi] = useState<string | null>(null);
   const phone = useIosPhone();
   const { query } = useSearch();
 
-  if (etat === "lecture") return <LoadingRows label="Chargement" />;
   if (etat === "absente") return <EmptyState icon={Eye} title="Bientôt prête" text="Tes prochains media kits envoyés s'afficheront ici, avec ceux qui les ont ouverts." />;
-  if (etat === "erreur") return <EmptyState icon={Eye} title="Lecture impossible" text="Vérifie ta connexion : la page se relit toute seule." />;
-  const tous = parPersonne(lignes, contacts);
-  if (!tous.length) return <EmptyState icon={Eye} title="Aucun lien envoyé" text="Envoie un media kit ou une page de vente par mail : il s'affiche ici." />;
+  const periodes = <Tabs label="Période" size="sm" value={periode} onValueChange={(v) => setPeriode(v as Periode)} items={[{ value: "7", label: "7 j" }, { value: "30", label: "30 j" }, { value: "90", label: "3 mois" }, { value: "365", label: "1 an" }]} />;
+  if (etat === "lecture") return <div className="space-y-4">{periodes}<LoadingRows label="Chargement" /></div>;
+  if (etat === "erreur" || !bilan) return <EmptyState icon={Eye} title="Lecture impossible" text="Vérifie ta connexion : la page se relit toute seule." />;
+  if (!bilan.personnes) return <div className="space-y-4">{periodes}<EmptyState icon={Eye} title="Aucun lien envoyé" text="Envoie un media kit ou une page de vente par mail : il s'affiche ici." /></div>;
 
-  const ouverts = tous.filter((p) => p.ouvertures > 0);
-  const visibles = tous.filter((p) => (filtre === "ouverts") === p.ouvertures > 0)
-    .filter((p) => matchQuery(query, nomPersonne(p), p.email, p.contact?.person ?? "", ...p.pages.map((l) => nomPage(l.page, pages))));
+  // Les totaux viennent de la base ; la liste montre les 1 000 premières personnes.
+  const tous = parPersonne(bilan.liste.flat(), contacts);
+  const visibles = tous.filter((p) => matchQuery(query, nomPersonne(p), p.email, p.contact?.person ?? "", ...p.pages.map((l) => nomPage(l.page, pages))));
   const ouvert = tous.find((p) => p.email === choisi);
-  const part = `${Math.round((ouverts.length / tous.length) * 100)} %`;
+  const part = tauxSuivi(bilan.ont_ouvert, bilan.personnes), reste = bilan.personnes - bilan.ont_ouvert;
 
   const rendre = (p: PersonneSuivie) => (
     <button key={p.email} type="button" onClick={() => setChoisi(p.email)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-rowhover iphone:[--retrait:70px]">
@@ -83,11 +84,12 @@ export function LiensOuverts() {
 
   return (
     <div className="space-y-4">
+      {periodes}
       {phone ? (
-        <CarteTotal label="Ont ouvert" valeur={`${ouverts.length} sur ${tous.length}`} blocs={[{ label: "Part", valeur: part }, { label: "Pas ouvert", valeur: String(tous.length - ouverts.length) }]} />
+        <CarteTotal label="Ont ouvert" valeur={`${bilan.ont_ouvert} sur ${bilan.personnes}`} blocs={[{ label: "Part", valeur: part }, { label: "Pas ouvert", valeur: String(reste) }]} />
       ) : (
         <div className="tuiles grid grid-cols-3 gap-x-4 rounded-[24px] bg-surface p-5 sm:p-6">
-          {([["Ont ouvert", ouverts.length], ["Pas ouvert", tous.length - ouverts.length], ["Part", part]] as const).map(([l, v]) => (
+          {([["Ont ouvert", bilan.ont_ouvert], ["Pas ouvert", reste], ["Part", part]] as const).map(([l, v]) => (
             <div key={l} className="min-w-0 px-1 py-1">
               <div className="truncate text-[13px] text-muted-foreground">{l}</div>
               <div className="mt-1.5 text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[36px]">{v}</div>
@@ -101,7 +103,7 @@ export function LiensOuverts() {
       </div>
       {visibles.length ? (
         <div className="lignes divide-y divide-border overflow-hidden rounded-[20px] border border-border bg-surface shadow-card iphone:divide-y-0">
-          <ListeLongue id={`liens:${filtre}`} balise="div" ligne={67} lignes={visibles} rendre={rendre} paquet="divide-y divide-border iphone:divide-y-0" />
+          <ListeLongue id={`liens:${periode}:${filtre}`} balise="div" ligne={67} lignes={visibles} rendre={rendre} paquet="divide-y divide-border iphone:divide-y-0" />
         </div>
       ) : query ? <EmptyState icon={Search} title={`Aucun résultat pour « ${query} »`} /> : <EmptyState icon={Eye} title="Aucun" />}
       {ouvert && (

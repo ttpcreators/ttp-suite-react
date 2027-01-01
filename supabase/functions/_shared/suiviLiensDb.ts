@@ -38,7 +38,11 @@ export async function codeSuivi(sb: SupabaseClient<any, any, any>, a: string): P
 export async function noterSuivi(sb: SupabaseClient<any, any, any>, code: string, pages: string[]): Promise<void> {
   if (!pages.length) return;
   try {
-    const r = await auPlus(4000, Promise.resolve(sb.rpc("suivi_envoi", { p_code: code, p_pages: pages })));
+    const noter = () => auPlus(4000, Promise.resolve(sb.rpc("suivi_envoi", { p_code: code, p_pages: pages })));
+    let r = await noter();
+    // Un envoi pas noté fausserait le taux : un refus de la base se retente une fois. Une réponse lente, non
+    // (elle a pu passer, et le mail compterait deux fois).
+    if (r?.error) r = await noter();
     if (!r || r.error) console.warn("suivi des liens : envoi non noté", r?.error?.code ?? "lent");
   } catch { /* le mail est parti : rien d'autre à faire */ }
 }

@@ -1,14 +1,15 @@
 import { fmtDay } from "./dates";
-import { nomPage, type LigneSuivi } from "../../supabase/functions/_shared/suiviLiens.ts";
+import { nomPage, periodeSuivi, tauxSuivi, type BilanSuivi, type LigneSuivi } from "../../supabase/functions/_shared/suiviLiens.ts";
 
 /*
  * Qui a ouvert les media kits et les pages de vente envoyés par mail (Gianni et Marc, 1er janv. 2027).
  * Règles pures ; lectures : suiviLiensDb.ts ; le code dans les liens : _shared/suiviLiens.ts. « Pas ouvert »
  * veut dire que le lien n'a pas été ouvert, pas que le mail n'a pas été lu. Voir docs/suivi-liens.md.
  */
-export type { LigneSuivi };
+export type { BilanSuivi, LigneSuivi };
 export type ContactSuivi = { id: string; email: string | null; brand: string | null; person: string | null };
 export type Filtre = "ouverts" | "pas";
+export type Periode = "7" | "30" | "90" | "365";
 
 const ms = (v: string | null) => (v ? Date.parse(v) || 0 : 0);
 
@@ -43,4 +44,4 @@ export const nomPersonne = (p: Pick<PersonneSuivie, "contact" | "email">): strin
   const b = p.contact?.brand?.trim(), n = p.contact?.person?.trim();
   return (b && b !== "—" ? b : "") || (n && n !== "—" ? n : "") || p.email;
 };
-export { nomPage };
+export { nomPage, periodeSuivi, tauxSuivi };

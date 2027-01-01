@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mailHtml } from "./mcpAdmin.ts";
 import { construireRaw } from "./piecesJointes.ts";
-import { aSuivre, binaireVersBrut, brutVersBinaire, codeDansHtml, codeDansTexte, nomPage, pagesCitees, pagesDuBrut, suivreBrut, suivreHtml, suivreTexte } from "./suiviLiens.ts";
+import { aSuivre, binaireVersBrut, brutVersBinaire, codeDansHtml, codeDansTexte, nomPage, pagesCitees, pagesDuBrut, periodeSuivi, suivreBrut, tauxSuivi } from "./suiviLiens.ts";
 
 const C = "3fa9c1d27b60", AUTRE = "aaaaaaaaaaaa";
 const utf8 = (s: string) => String.fromCharCode(...new TextEncoder().encode(s));
@@ -42,16 +42,27 @@ describe("poser le code", () => {
     expect(h).toBe(`<a href="${p}&amp;c=${AUTRE}">Votre page</a>`);
     expect(codeDansHtml(h, C)).toBe(`<a href="${p}&amp;c=${C}">Votre page</a>`);
   });
-  it("la mention : une seule fois, dans la langue du mail, et jamais sans lien suivi", () => {
-    const h = suivreHtml(mailHtml(TEXTE), C);
-    expect(h.match(/Ne pas suivre mes visites/g)).toHaveLength(1);
-    expect(h).toContain(`/confidentialite/?c=${C}#ouvertures`);
-    expect(suivreHtml(h, C)).toBe(h);
-    expect(suivreHtml(mailHtml("Hi Hannah, here are all the creators we work with: https://ttpcreators.pro/mediakit/agence/en/"), C)).toContain("Do not track my visits");
-    expect(suivreHtml(mailHtml("Hello Gisou team,\n\nI'm writing because you make honey. https://ttpcreators.pro/mediakit/adelina/"), C)).toContain("Do not track my visits");
-    expect(suivreHtml(mailHtml("Hello Hugo, j'espère que vous allez bien ! https://ttpcreators.pro/mediakit/ana/"), C)).toContain("Ne pas suivre");
-    expect(suivreHtml("<p>Bonjour</p>", C)).toBe("<p>Bonjour</p>");
-    expect(suivreTexte("Bonjour", C)).toBe("Bonjour");
+  it("rien n'est ajouté au mail : seule l'adresse des liens change", () => {
+    const r = suivreBrut(brut(), C)!;
+    const sansCode = corps(r.raw).map((x) => x[1].replaceAll(`?c=${C}`, ""));
+    expect(sansCode).toEqual(corps(brut()).map((x) => x[1]));
+    expect(r.raw && brutVersBinaire(r.raw)).not.toContain("confidentialite");
+  });
+});
+
+describe("une période", () => {
+  const le = (s: string) => new Date(s);
+  it("jours entiers à l'heure de Paris, été et changement d'heure compris", () => {
+    expect(periodeSuivi({ du: "2027-01-04", au: "2027-01-08" })).toEqual({ du: "2027-01-04", au: "2027-01-08", p_du: "2027-01-03T23:00:00.000Z", p_au: "2027-01-08T23:00:00.000Z" });
+    expect(periodeSuivi({ du: "2027-03-28", au: "2027-03-28" })).toMatchObject({ p_du: "2027-03-27T23:00:00.000Z", p_au: "2027-03-28T22:00:00.000Z" });
+    expect(periodeSuivi({ jours: 7 }, le("2027-01-10T23:30:00Z"))).toMatchObject({ du: "2027-01-05", au: "2027-01-11" });
+    expect(periodeSuivi({}, le("2027-07-10T10:00:00Z"))).toMatchObject({ du: "2027-06-11", p_au: "2027-07-10T22:00:00.000Z" });
+  });
+  it("une date impossible ou à l'envers : refusée", () => {
+    for (const x of [{ du: "04/01/2027" }, { du: "2027-02-30" }, { du: "2027-02-01", au: "2027-01-01" }]) expect(periodeSuivi(x), JSON.stringify(x)).toHaveProperty("erreur");
+  });
+  it("taux lisible", () => {
+    expect([tauxSuivi(0, 0), tauxSuivi(1, 250), tauxSuivi(1, 3), tauxSuivi(5, 5)]).toEqual(["0 %", "0,4 %", "33 %", "100 %"]);
   });
 });
 
