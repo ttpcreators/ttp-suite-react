@@ -69,6 +69,8 @@ psql_local < "$RACINE/supabase/sql/2026-12-31-envois.sql" > /dev/null
 echo "→ Migration « appels de Marc » (deux fois)"
 psql_local < "$RACINE/supabase/sql/2027-01-01-appels.sql" > /dev/null 2>&1
 psql_local < "$RACINE/supabase/sql/2027-01-01-appels.sql" > /dev/null 2>&1
+psql_local < "$RACINE/supabase/sql/2027-01-01-appels-internes.sql" > /dev/null 2>&1
+psql_local < "$RACINE/supabase/sql/2027-01-01-appels-internes.sql" > /dev/null 2>&1
 
 echo "→ Test SQL"
 psql_local -At < "$ICI/test.sql" | grep -Ev '^[0-9a-f-]{36}$|^$' | tee /tmp/rls-freelance-sql.txt | grep -Ev '^OK ' || true

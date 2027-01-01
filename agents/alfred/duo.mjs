@@ -316,7 +316,7 @@ export function rendreAppel(f, e, texte) {
     titreAppel(f),
     `Date et heure pour l'app : ${parisMaintenant(new Date(f.debut)).jour} ${parisMaintenant(new Date(f.debut)).heure}`,
     f.ancien ? "Ancien appel : du contexte seulement. Ni message, ni tâche, ni résumé." : null,
-    f.type === "Interne" ? "Appel interne : le compte rendu à Marc seulement, rien dans TTP Suite." : null,
+    f.type === "Interne" ? "Appel interne : dans la page Appels aussi, `type` interne. Pas de personne_appel, aucune fiche à relier." : null,
     !f.type && !f.ancien ? "Pas encore nommé : le compte rendu à Marc seulement, en lui demandant avec qui c'était. Rien dans TTP Suite avant." : null,
     f.qualite === "aVerifier" ? "Qualité à vérifier : l'enregistrement a pu s'arrêter puis reprendre. Il peut manquer quelques secondes, le reste est bon. Pas de débrief à demander pour ça." : null,
     autreMuet(f) ? `LA VOIX DE ${(f.contact ?? "L'AUTRE PERSONNE").toUpperCase()} MANQUE : ce que Marc dit, propose ou suppose n'est jamais son avis. N'écris jamais « ${f.contact ?? "l'autre"} veut, accepte ou refuse » sur la seule parole de Marc : son débrief le dit, ou c'est « À vérifier ».` : null,
@@ -490,8 +490,8 @@ export function tour({ here, racine = dossierDuo(), now = Date.now(), options = 
 // ── Le texte entier, dans la page Appels ────────────────────────────────────
 /** Ce qui a changé depuis le dernier envoi : le texte arrivé, un débrief, un nom corrigé. */
 const cleEnvoi = (f, e) => [f.etat, f.texte ?? "", e.debrief?.le ?? "", f.contact ?? "", f.type ?? ""].join("|");
-/** Traité, nommé, pas interne, et l'app n'a pas encore cette version. */
-export const aEnvoyer = (f, e) => !!e.traite && !f.ancien && f.etat !== "supprime" && !!f.contact && ["Créatrice", "Marque"].includes(f.type) && e.envoye !== cleEnvoi(f, e);
+/** Traité, nommé, et l'app n'a pas encore cette version. */
+export const aEnvoyer = (f, e) => !!e.traite && !f.ancien && f.etat !== "supprime" && !!f.contact && !!f.type && e.envoye !== cleEnvoi(f, e);
 /** Ce qui part au pont : le texte tel quel, sans la ligne qui dit où est l'audio. null : rien à envoyer pour l'instant. */
 export function corpsEnvoi(f, e, texte) {
   const propre = texte === null ? null : texte.split("\n").filter((l) => !/^Audio : /.test(l)).join("\n").trim() || null;

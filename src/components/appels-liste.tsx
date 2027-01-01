@@ -108,7 +108,7 @@ function Contenu({ a, note, passages, onTexte }: { a: Appel; onTexte: () => void
   return (
     <div className="flex flex-col gap-4">
       {manque && <Manque texte={manque} />}
-      <p className="text-[13px]">{[a.heure, a.duree_min ? `${a.duree_min} min` : "", a.marque && a.marque !== a.contact ? a.marque : "", a.presents ?? ""].filter(Boolean).join(" · ")}</p>
+      <p className="text-[13px]">{[a.type === "interne" ? "Interne" : "", a.heure, a.duree_min ? `${a.duree_min} min` : "", a.marque && a.marque !== a.contact ? a.marque : "", a.presents ?? ""].filter(Boolean).join(" · ")}</p>
       {!!passages?.length && <Partie titre="Dans le texte" lignes={parolesDe(passages.join("\n")).map((p, i) => ({ cle: `${i}`, a: p.a, texte: p.dit, sous: p.qui }))} />}
       <TexteRepliable lignes={12} className="whitespace-pre-line text-foreground [overflow-wrap:anywhere]">{a.resume}</TexteRepliable>
       <Partie titre="Décidé" lignes={points(a.decide)} />

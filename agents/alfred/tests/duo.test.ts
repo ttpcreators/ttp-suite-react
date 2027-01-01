@@ -50,8 +50,8 @@ describe("duo.mjs : la fiche et le texte", () => {
     expect(duo.corpsEnvoi(lue({ manque: { voix: "marc", depuis: 60, duree: 30 } }), { debrief: { le: 1, texte: "ZZZ dit oui" } }, TEXTE)).toMatchObject({ debrief: "ZZZ dit oui", manque: "la voix de Marc manque de 1:00 à 1:30" });
     expect(duo.corpsEnvoi(lue(), {}, null)).toBeNull();
     const traite = { traite: { le: 1 } };
-    for (const x of [{ type: "Interne" }, { contact: undefined }, { type: undefined }, { ancien: true }]) expect(duo.aEnvoyer(lue(x), traite)).toBe(false);
-    expect([duo.aEnvoyer(lue(), {}), duo.aEnvoyer(lue(), traite)]).toEqual([false, true]);
+    for (const x of [{ contact: undefined }, { type: undefined }, { ancien: true }]) expect(duo.aEnvoyer(lue(x), traite)).toBe(false);
+    expect([duo.aEnvoyer(lue(), {}), duo.aEnvoyer(lue(), traite), duo.aEnvoyer(lue({ type: "Interne" }), traite)]).toEqual([false, true, true]);
   });
   it("n'accepte qu'un texte de Textes/", () => {
     for (const mauvais of ["/etc/passwd.txt", "Textes/../secret.txt", "Textes/a/../../b.txt", "Textes/.cache/x.txt", "Audio/x.m4a", "Textes/x.m4a", "textes/x.txt", "Textes//x.txt", "Textes/a\\b.txt", ""]) expect(duo.cheminTexte(mauvais), mauvais).toBeNull();
@@ -507,9 +507,9 @@ describe("duo.mjs : l'écoute, minute par minute", () => {
     expect(etat()).toHaveProperty("envoiRate");
     expect(readFileSync(join(base, "pont.txt"), "utf8")).toContain("on garde la date");
   });
-  it("« fait » d'un appel interne ou sans nom : rien ne part dans l'app", () => {
+  it("« fait » d'un appel sans nom : rien ne part dans l'app", () => {
     writeFileSync(join(here, "telegram.mjs"), "export const readEnv = () => ({});\nexport const pont = async () => { throw new Error('jamais'); };");
-    poser({ type: "Interne" });
+    poser({ contact: undefined, type: undefined, debut: new Date(Date.now() - 50 * MIN).toISOString() });
     poserTexte();
     commande("prendre");
     expect(commande("fait", A).texte).toBe("Noté : cet appel est traité.\n");

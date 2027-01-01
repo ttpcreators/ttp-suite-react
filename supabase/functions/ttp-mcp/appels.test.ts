@@ -74,9 +74,19 @@ describe("les appels de Marc (connecteur)", () => {
     expect((await b.lance("deposer_appel", { ...appel, type: "createur", createur: "ZZZ Inconnu" })).text).toContain("Pas relié");
     expect(b.t.appels_resumes[0].creator_id).toBeNull();
   });
-  it("refuse un appel interne, pas nommé, futur ou sans résumé", async () => {
+  it("range un appel interne, relié à aucune fiche, même si le nom en désigne une", async () => {
     const b = base();
-    for (const mauvais of [{ type: "interne" }, { contact: "" }, { type: "" }, { date: "2099-01-01" }, { resume: " " }, { id: "x" }, { heure: "25:00" }]) expect((await b.lance("deposer_appel", { ...appel, ...mauvais })).isError, JSON.stringify(mauvais)).toBe(true);
+    const r = await b.lance("deposer_appel", { ...appel, type: "interne", contact: "ZZZ Orion", createur: "ZZZ Orion", fiche: "ZZZ Nova" });
+    expect([r.isError, r.text]).toEqual([undefined, expect.not.stringMatching(/relié|Demande à Marc/i)]);
+    expect(b.t.appels_resumes[0]).toMatchObject({ type: "interne", contact: "ZZZ Orion", creator_id: null, contact_id: null });
+    const a = lireAppel(b.t.appels_resumes[0]);
+    expect(a.type).toBe("interne");
+    expect(compteRendu(a)).toContain("ZZZ Orion (interne)");
+    expect(appelsDeLaMarque([a], "ZZZ Nova", ["k1"])).toEqual([]);
+  });
+  it("refuse un appel pas nommé, futur ou sans résumé", async () => {
+    const b = base();
+    for (const mauvais of [{ contact: "" }, { type: "" }, { date: "2099-01-01" }, { resume: " " }, { id: "x" }, { heure: "25:00" }]) expect((await b.lance("deposer_appel", { ...appel, ...mauvais })).isError, JSON.stringify(mauvais)).toBe(true);
     expect(b.t.appels_resumes).toHaveLength(0);
   });
   it("une promesse sans suite, une action inventée, sans échéance ou visible du créateur : l'appel n'est pas terminé", async () => {
