@@ -49,6 +49,7 @@ export const TABLES_SAUVEES: readonly TableSauvee[] = [
   pub("contact_favoris"),
   // Pages de vente par marque (2026-12-28) : les pages, leur suivi et le dossier de vente des créateurs
   pub("propositions"), pub("propositions_suivi"), pub("fiches_vente", { cle: ["creator_id"] }),
+  pub("dossiers_createurs", { cle: ["creator_id"] }), pub("releves_createurs"),
   // Mémoire de travail des sessions Claude (2026-12-17) : règles de l'agence, DM à envoyer
   pub("regles_agence"), pub("dm_a_envoyer"),
   // Accès freelance (2026-12-20) : qui suit quels créateurs, brouillons, journal

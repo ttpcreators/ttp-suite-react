@@ -1,0 +1,123 @@
+// ============================================================================
+// _shared/pointsForts.ts : les chiffres d'un créateur qu'on montre à UNE marque.
+// ----------------------------------------------------------------------------
+// Demande de Gianni (1er janvier 2027) : montrer un chiffre seulement quand il est à l'avantage du
+// créateur, et seulement s'il est prouvé. Chaque point porte donc sa source et sa date ; sans l'une des
+// deux, ou trop vieux, il n'existe pas. Un point sous son seuil est MASQUÉ avec sa raison : l'équipe la
+// lit, la marque jamais. Si elle demande un chiffre masqué, on lui donne le vrai.
+// Deux sources : « relevé » (automatique, ig-sync) et « capture » (statistiques envoyées à Marc par un
+// créateur qui n'a pas connecté son compte). Logique pure, testée par pointsForts.test.ts.
+// ============================================================================
+
+import { cpm, type VuesHabituelles } from "./vuesReels.ts";
+
+export const SEUIL = {
+  /** € pour 1 000 vues. */ cpm: 25,
+  /** % du public dans la cible de la marque. */ cible: 60,
+  /** % du public dans une ville. */ ville: 15,
+  /** Part des vidéos proches de la médiane. */ regularite: 0.75,
+  /** % d'abonnés gagnés en 90 jours. */ croissance: 5,
+  /** Vidéos de marque par rapport aux autres. */ marque: 0.9,
+} as const;
+/** Au-delà, le chiffre ne se montre plus (jours). Une capture sert 30 jours pour les vues, 60 pour le public. */
+export const VALABLE = { abonnes: 2, vuesReleve: 7, vuesCapture: 30, public: 60 } as const;
+export const POINTS_MONTRES = 3;
+
+export type Preuve = { source: "releve" | "capture"; /** AAAA-MM-JJ */ date: string };
+export type Part = { nom: string; pct: number };
+export type EntreePoints = {
+  /** Jour de Paris, AAAA-MM-JJ. */
+  jour: string;
+  prixReel: number | null;
+  /** false : ses abonnés ne se citent jamais (règle de l'agence). */
+  abonnesCitables: boolean;
+  abonnes?: ({ n: number } & Preuve) | null;
+  /** Abonnés il y a 90 jours, relevés par l'app. */
+  abonnesAvant?: ({ n: number } & Preuve) | null;
+  vues?: (Pick<VuesHabituelles, "mediane"> & Partial<VuesHabituelles> & Preuve) | null;
+  vuesMarque?: { mediane: number; reels: number } | null;
+  public?: ({ ages: Part[]; villes: Part[]; femmes: number | null; hommes: number | null } & Preuve) | null;
+  /** Ce que vise la marque. Vide : ses tranches les plus fortes. */
+  cible?: { ages?: string[]; ville?: string; genre?: "femmes" | "hommes" } | null;
+};
+export type PointFort = { cle: string; chiffre: string; texte: string; source: string; date: string; /** Pour choisir les meilleurs : 1 = juste au seuil. */ force: number };
+export type Masque = { cle: string; raison: string };
+
+const age = (jour: string, date: string) => Math.round((Date.parse(`${jour}T12:00:00Z`) - Date.parse(`${date}T12:00:00Z`)) / 864e5);
+/** Une preuve lisible, pas dans le futur, et assez récente. */
+export const fraiche = (p: Preuve | null | undefined, jour: string, max: number): boolean => {
+  if (!p || !/^\d{4}-\d{2}-\d{2}$/.test(p.date)) return false;
+  const a = age(jour, p.date);
+  return a >= 0 && a <= max;
+};
+const nb = (n: number) => Math.round(n).toLocaleString("fr-FR").replace(/\s/g, "\u00a0");
+const dec = (n: number) => n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const SOURCE = { releve: "relevé Instagram", capture: "statistiques de son compte" } as const;
+/** « 25-34 ans », « 25 - 34 » → « 25-34 ». */
+const tranche = (s: string) => /(\d{2})\s*(?:-|à)\s*(\d{2})/.exec(s)?.slice(1).join("-") ?? "";
+
+/** Deux tranches d'âge qui se suivent : la plus forte paire, ou celles que vise la marque. */
+function paireDAges(ages: Part[], visees: string[] | undefined): { de: string; a: string; pct: number } | null {
+  const t = ages.map((x) => ({ t: tranche(x.nom), pct: x.pct })).filter((x) => x.t && x.pct > 0).sort((a, b) => a.t.localeCompare(b.t));
+  if (visees?.length) {
+    const v = t.filter((x) => visees.map(tranche).includes(x.t));
+    return v.length ? { de: v[0].t.slice(0, 2), a: v[v.length - 1].t.slice(3), pct: v.reduce((s, x) => s + x.pct, 0) } : null;
+  }
+  let mieux: { de: string; a: string; pct: number } | null = null;
+  for (let i = 0; i + 1 < t.length; i++) {
+    if (Number(t[i].t.slice(3)) + 1 !== Number(t[i + 1].t.slice(0, 2))) continue;
+    const pct = t[i].pct + t[i + 1].pct;
+    if (!mieux || pct > mieux.pct) mieux = { de: t[i].t.slice(0, 2), a: t[i + 1].t.slice(3), pct };
+  }
+  return mieux;
+}
+
+export function pointsForts(e: EntreePoints): { montres: PointFort[]; reserve: PointFort[]; masques: Masque[] } {
+  const bons: PointFort[] = [], masques: Masque[] = [];
+  const vuesOk = !!e.vues && fraiche(e.vues, e.jour, e.vues.source === "capture" ? VALABLE.vuesCapture : VALABLE.vuesReleve);
+  const abonnesOk = fraiche(e.abonnes, e.jour, VALABLE.abonnes);
+  const publicOk = fraiche(e.public, e.jour, VALABLE.public);
+  const point = (cle: string, p: Preuve, bon: boolean, force: number, chiffre: string, texte: string, raison: string) =>
+    bon ? void bons.push({ cle, chiffre, texte, source: SOURCE[p.source], date: p.date, force }) : void masques.push({ cle, raison });
+
+  if (!vuesOk) masques.push({ cle: "cpm", raison: e.vues ? `Vues relevées le ${e.vues.date} : trop anciennes` : "Pas de vues prouvées" });
+  else {
+    const v = e.vues!, c = cpm(e.prixReel, v.mediane);
+    if (c === null) masques.push({ cle: "cpm", raison: "Pas de prix de Reel" });
+    else point("cpm", v, c <= SEUIL.cpm, SEUIL.cpm / c, `${dec(c)}\u00a0€ pour 1\u00a0000 vues`, "une estimation, à partir de ses vues habituelles", `${dec(c)} € pour 1 000 vues, au-dessus de ${SEUIL.cpm} €`);
+    if (abonnesOk) {
+      const r = v.mediane / e.abonnes!.n;
+      point("portee", v, r > 1, r, `${nb(v.mediane)} vues`, e.abonnesCitables ? `par vidéo d'habitude, plus que ses ${nb(e.abonnes!.n)} abonnés` : "par vidéo d'habitude, plus que son nombre d'abonnés", `Vues habituelles : ${Math.round(r * 100)} % de ses abonnés`);
+    }
+    if (v.reels && v.proches !== undefined) {
+      const r = v.proches / v.reels;
+      point("regularite", v, r >= SEUIL.regularite, r / SEUIL.regularite, `${v.proches} vidéos sur ${v.reels}`, "tournent autour de ses vues habituelles", `${v.proches} vidéos sur ${v.reels} seulement autour de ses vues habituelles`);
+    }
+    if (e.vuesMarque) {
+      const r = e.vuesMarque.mediane / v.mediane;
+      point("marque", v, r >= SEUIL.marque, r, "Une publicité bien reçue", "ses vidéos pour des marques sont vues autant que les autres", `Ses vidéos de marque font ${Math.round(r * 100)} % de ses vues habituelles`);
+    }
+  }
+
+  if (abonnesOk && e.abonnesAvant && e.abonnesAvant.n > 0) {
+    const jours = age(e.abonnes!.date, e.abonnesAvant.date), g = ((e.abonnes!.n - e.abonnesAvant.n) / e.abonnesAvant.n) * 100;
+    if (jours < 60 || jours > 120) masques.push({ cle: "croissance", raison: "Pas de relevé à 90 jours" });
+    else point("croissance", e.abonnes!, g >= SEUIL.croissance, g / SEUIL.croissance, `+\u00a0${Math.floor(g)}\u00a0% d'abonnés`, "en trois mois", `${g >= 0 ? "+" : ""}${g.toFixed(1).replace(".", ",")} % d'abonnés en trois mois`);
+  }
+
+  if (!publicOk) masques.push({ cle: "public", raison: e.public ? `Statistiques du ${e.public.date} : trop anciennes, demander une capture` : "Pas de statistiques de public" });
+  else {
+    const p = e.public!, a = paireDAges(p.ages, e.cible?.ages);
+    if (a) point("ages", p, a.pct >= SEUIL.cible, a.pct / SEUIL.cible, `${Math.floor(a.pct)}\u00a0% ont entre ${a.de} et ${a.a} ans`, "parmi les gens qui le suivent", `${Math.floor(a.pct)} % entre ${a.de} et ${a.a} ans`);
+    const g = e.cible?.genre ?? ((p.femmes ?? 0) >= (p.hommes ?? 0) ? "femmes" : "hommes"), part = p[g] ?? 0;
+    if (part) point("genre", p, part >= 70, part / 70, `${Math.floor(part)}\u00a0% ${g === "femmes" ? "de femmes" : "d'hommes"}`, "dans son public", `${Math.floor(part)} % ${g === "femmes" ? "de femmes" : "d'hommes"}`);
+    const v = e.cible?.ville ? p.villes.find((x) => x.nom.toLowerCase() === e.cible!.ville!.toLowerCase()) : [...p.villes].sort((x, y) => y.pct - x.pct)[0];
+    if (v) point("ville", p, v.pct >= SEUIL.ville, (v.pct / SEUIL.ville) * (e.cible?.ville ? 1.5 : 0.8), `${Math.floor(v.pct)}\u00a0% à ${v.nom}`, "utile pour une boutique ou un événement sur place", `${Math.floor(v.pct)} % à ${v.nom}`);
+  }
+
+  // Le plus fort d'abord, et jamais deux fois la même idée (l'âge et le genre parlent du même public).
+  bons.sort((x, y) => y.force - x.force);
+  const montres: PointFort[] = [];
+  for (const b of bons) if (montres.length < POINTS_MONTRES && !(["ages", "genre"].includes(b.cle) && montres.some((m) => ["ages", "genre"].includes(m.cle)))) montres.push(b);
+  return { montres, reserve: bons.filter((b) => !montres.includes(b)), masques };
+}

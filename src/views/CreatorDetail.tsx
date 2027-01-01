@@ -83,6 +83,7 @@ function numOf(v: string | undefined): number {
 import { AvatarUpload } from "@/components/ui/avatar-upload";
 import { EditorialProfileCard, MonthlyTracking, JournalCard, CreatorAlerts } from "@/views/CreatorTracking";
 import { ASavoir, OuOnEnEst } from "@/components/suivi-createur";
+import { DossierPriveFiche } from "@/components/dossier-prive";
 import { useSuiviFiche } from "@/lib/useSuiviCreateur";
 import { MonthlyReport } from "@/components/MonthlyReport";
 import { InstagramIcon, SnapchatIcon, TikTokIcon, XIcon, YouTubeIcon } from "@/components/ui/canal-icons";
@@ -823,6 +824,7 @@ export function CreatorDetail({
           <div className="contents min-[90rem]:flex min-[90rem]:min-w-0 min-[90rem]:flex-col min-[90rem]:gap-4">
             {/* La mémoire du créateur : la base ne la donne qu'aux fondateurs (règle is_founder). */}
             {founder && <div className="-order-1 min-w-0"><ASavoir name={name} /></div>}
+            {founder && c?.id && <div className="order-1 min-w-0 empty:hidden"><DossierPriveFiche key={c.id} creatorId={c.id} /></div>}
             <div className="order-2 min-w-0"><MonthlyTracking name={name} /></div>
             <div className="order-4 min-w-0"><JournalCard name={name} /></div>
           </div>
@@ -1297,6 +1299,7 @@ export function CreatorDetail({
           <SuiviIphone lignes={suivi.lignes} founder={founder} />
           <JournalIphone name={name} />
           {founder && <ASavoir name={name} />}
+          {founder && c?.id && <DossierPriveFiche key={c.id} creatorId={c.id} />}
           <Liste titre="Dossier">
             <LigneFiche sujet titre="Fiche éditoriale" onClick={() => setFeuille("editoriale")} />
             <LigneFiche sujet titre="Suivi mensuel" onClick={() => setFeuille("suivi")} />
