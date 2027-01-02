@@ -36,6 +36,7 @@ import { couper, texteSur } from "../_shared/texteSur.ts";
 import { ecrireParLots } from "../_shared/ecritureLot.ts";
 import { readAppState } from "../_shared/appState.ts";
 import { toutLire } from "../_shared/toutLire.ts";
+import { comptesDmJamaisLus } from "../_shared/dmJamaisLus.ts";
 import { choisirPool, type ComptePool } from "../_shared/radarPool.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
@@ -571,27 +572,6 @@ async function rivals(ctx: Ctx, handle?: string) {
 }
 
 // ── Radar : marques citées par les créatrices ────────────────────────────────
-/**
- * Comptes des DM Instagram sans réponse (notre message en dernier) qui n'ont encore aucune
- * ligne dans ig_profiles, les conversations les plus récentes d'abord. Une lecture ratée de la
- * base rend une liste vide : on ne relit jamais des profils déjà connus par erreur.
- */
-async function comptesDmJamaisLus(ctx: Ctx, ours: Set<string>, max: number): Promise<string[]> {
-  const { data, error } = await ctx.sb.from("ig_threads").select("username").eq("last_from_me", true).not("username", "is", null)
-    .order("updated_at", { ascending: false }).limit(1000);
-  if (error) return [];
-  const comptes = [...new Set(((data as { username: string | null }[] | null) ?? []).map((r) => igUser(r.username).toLowerCase()).filter(Boolean))].filter((u) => !ours.has(u));
-  const out: string[] = [];
-  for (let i = 0; i < comptes.length && out.length < max; i += 200) {
-    const lot = comptes.slice(i, i + 200);
-    const connus = await ctx.sb.from("ig_profiles").select("username").in("username", lot);
-    if (connus.error) return out;
-    const deja = new Set(((connus.data as { username: string }[] | null) ?? []).map((k) => k.username));
-    for (const u of lot) if (!deja.has(u) && out.length < max) out.push(u);
-  }
-  return out;
-}
-
 async function scan(ctx: Ctx) {
   type P = { id: string | number; handle: string | null; created_at: string | null };
   const [cr, pool] = await Promise.all([
@@ -635,7 +615,7 @@ async function scan(ctx: Ctx) {
   // En tête : les comptes à qui l'agence a écrit en DM sans réponse et dont le profil n'a
   // jamais été lu (audit du 24/11, point M5). Une fois lus, on sait si c'est une marque, son
   // site et son e-mail, et l'outil dm_sans_reponse peut les proposer.
-  const dmTodo = await comptesDmJamaisLus(ctx, ours, DM_PER_SCAN);
+  const dmTodo = await comptesDmJamaisLus(ctx.sb, igUser, ours, DM_PER_SCAN);
   const discovered = ((disc as ProfileRow[] | null) ?? [])
     .filter((r) => !ours.has(r.username) && (r.data?.pending || Number(r.data?.followers ?? 0) >= 3000))
     .slice(0, Math.max(0, DISCOVER_PER_SCAN - dmTodo.length));

@@ -591,6 +591,7 @@ commandes en base contiennent le secret des crons : ne jamais les recopier dans 
 | `marquesDormantes.ts` | Les marques qui dorment : une vraie collab (publiée au moins) et plus rien depuis 4 mois, hors collab en cours, négociation ouverte ou échange noté depuis moins de 30 jours | `ttp-mcp` (`marques_dormantes`), app (Négociations, onglet « Clientes qui dorment », via `src/lib/prospectMouvement.ts`) |
 | `reponseProspect.ts` | Classe la réponse d'un prospect (intéressé, plus tard, refus, à lire) et la tâche à créer | `gmail-poll` (`sequences.ts`) |
 | `marquesChaudes.ts` | Mise en forme des « marques chaudes » du radar (fonction SQL `radar_marques_chaudes`) | `ttp-mcp` (`sourcing`) |
+| `dmJamaisLus.ts` | Les comptes à qui l'agence a écrit en DM et dont le profil n'a jamais été lu, dans toutes les conversations | `ig-sourcing` |
 | `dmSansReponse.ts` | Conversations Instagram restées sans réponse, avec ce qu'on sait déjà du compte | `ttp-mcp` (`dm_sans_reponse`) |
 | `siteMarque.ts` | Lire le site d'une marque pour trouver son adresse de contact (gratuit) | `ttp-mcp` (`lire_site_marque`), `ig-sourcing` |
 | `siteLead.ts` | Demande de roster venue du site : contact « Lead site » et tâche de tri pour Gianni | `site-lead`, `rdv` |
