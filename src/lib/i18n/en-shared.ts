@@ -283,6 +283,7 @@ export const EN_SHARED: Record<string, string> = {
   "de TTP Creators.": "of TTP Creators.",
   "Politique de confidentialité": "Privacy policy",
   "Démo": "Demo",
+  "Démo : tout est inventé": "Demo: everything is made up",
   "Tout est inventé. Rien n'est enregistré.": "Everything is made up. Nothing is saved.",
   "Espace agence": "Agency space",
   "L'espace de travail de TTP Creators et de ses créateurs.": "The workspace for TTP Creators and its creators.",

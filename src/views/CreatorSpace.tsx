@@ -1,3 +1,4 @@
+import { RepereDemo } from "@/components/repere-demo";
 import { LogoMarque } from "@/components/ui/logo-marque";
 import { Lettres } from "@/components/ui/lettres";
 import { teinteDuNom } from "@/lib/teintes";
@@ -3628,6 +3629,7 @@ export function CreatorSpace({
               )}
             </div>
           )}
+          {tab === "accueil" && <RepereDemo />}
 
           {/* Instagram : échec au retour (tous les onglets), ou jeton à reconnecter (accueil). */}
           {FEATURES.connect.instagram && !preview && (tab === "accueil" || igRetour) && (
