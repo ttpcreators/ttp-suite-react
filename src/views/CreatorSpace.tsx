@@ -136,6 +136,7 @@ import { etapeEnvoieContenu, listeAFaire, montantDevise, partDeCollab, phraseAcc
 import { contenuDejaEnvoye } from "@/lib/contenuEnvoye";
 import { deposerContenuEnvoye } from "@/lib/contenuEnvoyeDb";
 import { lienDepose } from "@/lib/contenusRecusDb";
+import { roleDemo } from "@/lib/demo/role";
 import { sharedWithText } from "@/lib/todoCreators";
 import { selectTodosFor } from "@/lib/todoCreatorsDb";
 import { evenementInterne, pourCreateurColumnMissing, pourToi, visibiliteColumnMissing, visibleDansSonEspace } from "@/lib/todoVisibility";
@@ -1554,6 +1555,7 @@ export function CreatorSpace({
   const jetonSession = async () => (await supabase.auth.getSession()).data.session?.access_token ?? null;
   /** Un fichier : par morceaux au-delà de 6 Mo, sinon en une fois. Rend le motif d'un échec. */
   const envoyerUnContenu = async (job: EnvoiContenu, file: File, path: string, onOctets: (n: number) => void, onReessai: () => void): Promise<{ ok: true } | { ok: false; raison: EchecStockage }> => {
+    if (roleDemo()) { onOctets(file.size); return { ok: true }; } // démonstration : rien ne part
     const contentType = typeFichier(file);
     if (utiliserResumable(file.size)) {
       const endpoint = endpointResumable(SUPABASE_URL);

@@ -589,7 +589,7 @@ export function CreatorTodos(p: Props) {
                   )}
                 </div>
               ))}
-              {can.deposer && <input ref={fileRef} type="file" multiple className="hidden" onChange={(e) => p.onUpload(td, e.target.files)} />}
+              {can.deposer && <input ref={fileRef} type="file" multiple className="hidden" onChange={(e) => { p.onUpload(td, e.target.files); e.target.value = ""; }} />}
             </section>
           )}
 
