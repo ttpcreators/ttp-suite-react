@@ -86,12 +86,12 @@ export function rattraperContrats(): Promise<void> {
     const sans = contratsSansPdf(s["brandContractHistory"], s["contractHistory"]);
     if (!sans.length) return;
     const seau = supabase.storage.from("documents");
-    const { data: ranges } = await seau.list("contracts", { limit: 1000, search: ".pdf" });
-    if (!ranges) return;
-    const deja = new Set(ranges.map((f) => `contracts/${f.name}`));
     for (const c of sans) {
       const chemin = pdfDuContrat(c.id);
-      if (deja.has(chemin)) continue;
+      // `search` cherche le DÉBUT du nom : « .pdf » ne trouvait jamais rien, et chaque ouverture de l'app
+      // refabriquait tous les PDF pour un dépôt refusé (125 en une journée, 2 janv. 2027).
+      const { data: ranges } = await seau.list("contracts", { limit: 100, search: c.id });
+      if (!ranges || ranges.some((f) => `contracts/${f.name}` === chemin)) continue;
       // Une représentation est relue telle qu'elle a été enregistrée : les modèles ont pu changer depuis.
       const html = c.path ? await (await seau.download(c.path)).data?.text() : c.html;
       if (!html) continue;
