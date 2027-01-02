@@ -33,7 +33,7 @@ export function Partie({ titre, lignes }: { titre?: string; lignes: Ligne[] }) {
       <ul className="flex flex-col gap-2">
         {lignes.map((l) => (
           <li key={l.cle} className="flex items-baseline gap-3 [overflow-wrap:anywhere]">
-            <span className="min-w-0 flex-1 text-foreground">
+            <span className="min-w-0 flex-1 whitespace-pre-line text-foreground">
               {l.texte}
               {l.sous && <span className="block text-[13px] text-muted-foreground">{l.sous}</span>}
             </span>

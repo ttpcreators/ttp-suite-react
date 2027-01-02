@@ -1,4 +1,4 @@
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FicheAppel, LigneAppel, useCreateursAppels } from "@/components/appel-fiche";
 import { PLUS } from "@/components/appels-liste";
 import { ChevronLeft, Phone } from "@/components/icons";
@@ -22,21 +22,30 @@ import { appelsAvec, chercherAppels, personnesDesAppels, type Appel } from "../.
 /** Lignes montrées d'abord : les autres s'ouvrent par « Voir plus ». */
 const PAR_PAGE = 30;
 
-/** La place de montrer la liste et l'appel côte à côte ; sinon, l'appel a sa page. */
-const mq = typeof window === "undefined" ? null : window.matchMedia("(min-width: 1180px)");
-const suivreLargeur = (fn: () => void) => {
-  mq?.addEventListener("change", fn);
-  return () => mq?.removeEventListener("change", fn);
-};
+/** La place de montrer la liste et l'appel côte à côte ; sinon, l'appel a sa page. Mesurée sur la page : elle peut n'être qu'un volet. */
+const COTE_A_COTE = 860;
 
 /*
  * « Appels » (Marc, 1er janv. 2027) : le compte rendu et le texte de ses appels, pour Gianni et lui seulement. App.tsx ne
  * montre la page qu'à ces deux comptes, et la base refuse les autres (sql/2027-01-01-appels.sql).
  */
 export function Appels() {
+  const page = useRef<HTMLDivElement>(null);
+  const [large, setLarge] = useState(() => typeof window !== "undefined" && window.innerWidth >= 1180);
+  useEffect(() => {
+    const el = page.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => e.contentRect.width > 0 && setLarge(e.contentRect.width >= COTE_A_COTE)); // cachée : rien à mesurer
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return <div ref={page} className="min-w-0"><Contenu large={large} /></div>;
+}
+
+function Contenu({ large }: { large: boolean }) {
   const lit = !useRestrictedViews().includes("appels");
   const { etat, appels } = useAppels(lit);
-  const { query } = useSearch();
+  const { query, setQuery } = useSearch();
   const [pageQ, setPageQ] = useState("");
   const [personne, setPersonne] = useState("");
   const [vise, setVise] = useState<string | null>(null);
@@ -45,6 +54,7 @@ export function Appels() {
   useIntent("appels:open", (id) => {
     setPageQ("");
     setPersonne("");
+    setQuery("");
     setVise(id?.toLowerCase() ?? null);
   });
   const mots = lit ? pageQ || query : "";
@@ -52,7 +62,6 @@ export function Appels() {
   const passages = usePassages(mots);
   const notes = useNotesAppels(lit);
   const createurs = useCreateursAppels();
-  const large = useSyncExternalStore(suivreLargeur, () => !!mq?.matches, () => true);
   if (!lit) return null;
   if (etat === "lecture") return <LoadingRows label="Chargement" />;
   if (etat === "erreur") return <EmptyState icon={Phone} title="Lecture impossible" text="Vérifie ta connexion : la page se relit toute seule." />;
@@ -60,12 +69,13 @@ export function Appels() {
   const personnes = personnesDesAppels(appels);
   const dansLeResume = new Set(chercherAppels(appels, mots).map((a) => a.id));
   const visibles = appelsAvec(appels, personne).filter((a) => dansLeResume.has(a.id) || passages.has(a.id));
-  const choisi = visibles.find((a) => a.id === vise) ?? (large ? visibles[0] : undefined);
+  const absent = !!vise && !appels.some((a) => a.id === vise); // supprimé depuis : on le dit, au lieu d'en ouvrir un autre
+  const choisi = visibles.find((a) => a.id === vise) ?? (large && !absent ? visibles[0] : undefined);
   const fiche = (a: Appel, tel: boolean) => <FicheAppel key={a.id} a={a} createur={a.creator_id ? createurs.get(a.creator_id) : undefined} note={notes.get(a.id)} passages={passages.get(a.id)} tel={tel} />;
   if (choisi && !large) {
     const fermer = () => setVise(null);
     return (
-      <div className="flex flex-col gap-3">
+      <div ref={detail} className="flex scroll-mt-5 flex-col gap-3">
         <RetourFiche label="Appels" onClick={fermer}>
           <button type="button" onClick={fermer} className="-ml-1 inline-flex min-h-9 items-center gap-1 self-start text-[14px] text-muted-foreground transition-colors hover:text-foreground"><ChevronLeft className="h-4 w-4" /> Appels</button>
         </RetourFiche>
@@ -74,8 +84,8 @@ export function Appels() {
     );
   }
   const ouvrir = (id: string) => {
-    if (!large) return glisser("avant", () => setVise(id));
-    setVise(id);
+    if (!large) glisser("avant", () => setVise(id));
+    else setVise(id);
     // Choisi tout en bas d'une longue liste : l'appel se lit depuis son début.
     requestAnimationFrame(() => {
       const el = detail.current;
@@ -103,6 +113,7 @@ export function Appels() {
           )}
         </div>
       )}
+      {absent && <p className="text-[14px] text-muted-foreground">Cet appel n'est plus là.</p>}
       {groupes.map((g) => (
         <section key={g.titre} aria-label={g.titre}>
           <h2 className="mb-2 text-[17px] font-medium leading-tight text-foreground">{g.titre}</h2>

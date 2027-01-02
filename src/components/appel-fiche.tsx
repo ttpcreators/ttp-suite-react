@@ -5,12 +5,12 @@ import { Manque, Partie, TexteEntier, majuscule, points } from "@/components/app
 import { Accordeon } from "@/components/ui/accordeon";
 import { ActionsFiche } from "@/components/ui/actions-fiche";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
-import { LogoMarque } from "@/components/ui/logo-marque";
 import { StatusPill } from "@/components/ui/status-pill";
 import { TexteRepliable } from "@/components/ui/texte-repliable";
 import { toast } from "@/components/ui/toast";
 import type { NoteAppel } from "@/lib/appelsDb";
 import { fmtDay } from "@/lib/dates";
+import { logoImmediat } from "@/lib/mailAvatar";
 import { requestIntent } from "@/lib/openIntent";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
@@ -32,9 +32,10 @@ export function useCreateursAppels(): ReadonlyMap<string, CreateurAppel> {
   return lus;
 }
 
+/** Le logo d'une marque seulement s'il est déjà connu : un nom entendu dans un appel ne se cherche pas ailleurs. */
 function Visage({ a, createur, className }: { a: Appel; createur?: CreateurAppel; className: string }) {
   return a.marque && a.type === "marque"
-    ? <LogoMarque marque={a.marque} className={className} />
+    ? <CreatorAvatar name={a.marque} photoUrl={logoImmediat("", { brand: a.marque }) || null} className={className} />
     : <CreatorAvatar name={createur?.name ?? a.contact} photoUrl={createur?.photo_url} className={className} />;
 }
 const marqueDe = (a: Appel) => (a.marque && a.marque !== a.contact ? a.marque : "");
@@ -89,13 +90,16 @@ export function FicheAppel({ a, createur, note, passages, tel }: { a: Appel; cre
     { titre: "Marques", lignes: marques },
     { titre: "Le débrief de Marc", lignes: note?.debrief ? [{ cle: "d", texte: note.debrief }] : [] },
   ].filter((p) => p.lignes.length);
+  const avec = [a.type === "interne" ? "Interne" : "", marqueDe(a), a.presents ?? ""].filter(Boolean).join(" · ");
   return (
     <article aria-label={`Appel avec ${a.contact}`} className="flex min-w-0 flex-col gap-3">
-      <header className="flex items-center gap-3">
+      <header className={cn("flex items-center gap-3", !tel && "flex-wrap")}>
         <Visage a={a} createur={createur} className="h-14 w-14 shrink-0 rounded-[17px] text-[16px]" />
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[24px] font-semibold leading-tight tracking-[-0.02em] text-foreground">{a.contact}</h1>
+        <div className={cn("min-w-0 flex-1", !tel && "basis-[220px]")}>
+          {/* h2, jamais h1 : le journal des bugs reprend le h1 de l'écran comme nom de page. */}
+          <h2 className="truncate text-[24px] font-semibold leading-tight tracking-[-0.02em] text-foreground">{a.contact}</h2>
           <p className="truncate text-[15px] text-muted-foreground">{[fmtDay(a.jour), a.heure, a.duree_min ? `${a.duree_min} min` : ""].filter(Boolean).join(" · ")}</p>
+          {avec && <p className="text-[13px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">{avec}</p>}
         </div>
         {!tel && (
           <div className="flex shrink-0 gap-2">
