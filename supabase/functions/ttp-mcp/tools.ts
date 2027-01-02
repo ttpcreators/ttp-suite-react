@@ -319,8 +319,8 @@ const engHistory = (st: Json) => (Array.isArray(st.engagementHistory) ? (st.enga
 // FAIL-CLOSED : une lecture ratée ou illisible lève une erreur. Renvoyer {} ferait
 // réécrire une clé entière à partir de rien (ex. tout le suivi du scouting effacé).
 // Ligne commune + ligne argent des fondateurs (_shared/appState.ts).
-async function appState(sb: SupabaseClient): Promise<Json> {
-  return (await readAppState(sb)) as Json;
+async function appState(sb: SupabaseClient, aPart: readonly string[] = []): Promise<Json> {
+  return (await readAppState(sb, aPart)) as Json;
 }
 
 // ── Lecture ────────────────────────────────────────────────────────────────
@@ -1517,7 +1517,7 @@ const scouting: Tool = {
     const athletes = str(a.type) === "sportifs";
     const { data, error } = await sb.from(athletes ? "athlete_pool" : "creator_pool").select("*").order("sort_order");
     if (error) return fail("Lecture du scouting impossible.");
-    const track = ((await appState(sb))[athletes ? "athleteTracking" : "poolTracking"] ?? {}) as Record<string, Json>;
+    const track = ((await appState(sb, ["poolTracking"]))[athletes ? "athleteTracking" : "poolTracking"] ?? {}) as Record<string, Json>;
     const cat = str(a.categorie).toLowerCase();
     const q = str(a.recherche).toLowerCase();
     const rows = ((data as Json[]) ?? []).map((r) => {
@@ -4488,7 +4488,7 @@ const statutScouting: Tool = {
     }
     if (list.length !== 1) return fail(list.length ? "Plusieurs profils correspondent : précise l'id." : "Profil introuvable dans le Scouting (créateurs et sportifs) : cherche le avec scouting, ou ajoute le (ajouter_au_scouting).");
     const k = athletes ? "athleteTracking" : "poolTracking";
-    const cur = ((await appState(sb))[k] ?? {}) as Record<string, Json>;
+    const cur = ((await appState(sb, [k]))[k] ?? {}) as Record<string, Json>;
     const id = String(list[0].id);
     // Un créateur qui nous a écrit : ce statut vaut la réponse de Marc, un agent ne la donne pas à sa place.
     const recu = ctx.agent && !athletes && status !== "signe" ? versCandidat(list[0], cur[id]) : null;
@@ -6431,6 +6431,12 @@ const ECRIVENT_AUSSI = new Set(["lien_boite_createur", "lien_connexion_instagram
 export function annotationsDe(t: { name: string; title: string; write?: boolean; destructive?: boolean }) {
   const ecrit = !!t.write || ECRIVENT_AUSSI.has(t.name);
   return { title: t.title, readOnlyHint: !ecrit, destructiveHint: !!t.destructive || DESTRUCTIFS.has(t.name), idempotentHint: !ecrit, openWorldHint: MONDE_OUVERT.has(t.name) };
+}
+
+/** Cet outil écrit-il quelque part ? Un nom inconnu n'écrit rien (relais.ts : ne jamais refaire une écriture dans le doute). */
+export function outilEcrit(nom: string): boolean {
+  const t = TOOLS.find((x) => x.name === nom);
+  return !!t && !annotationsDe(t).readOnlyHint;
 }
 
 /** Liste MCP (les outils fondateurs n'apparaissent pas pour un membre). */

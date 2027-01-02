@@ -529,8 +529,9 @@ const reglagesApp: AdminTool = {
   founder: true,
   write: true,
   run: async (sb, _c, a) => {
-    const st = await readAppState(sb);
     const key = str(a.cle, 80);
+    // Sans clé, la liste de toutes ; sinon, elle seule (et les réglages courants).
+    const st = await readAppState(sb, key ? [key] : "tout");
     if (str(a.action) === "lire") {
       if (!key) {
         const keys = Object.keys(st).filter((k) => !blockedSetting(k)).sort();

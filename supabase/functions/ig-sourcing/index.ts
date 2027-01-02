@@ -606,7 +606,7 @@ async function scan(ctx: Ctx) {
   // « en observation » (relu au plus tous les 7 jours), jamais comme écarté.
   let suivi: Record<string, { status?: unknown } | undefined> = {};
   try {
-    suivi = ((await readAppState(ctx.sb)).poolTracking ?? {}) as typeof suivi;
+    suivi = ((await readAppState(ctx.sb, ["poolTracking"])).poolTracking ?? {}) as typeof suivi;
   } catch (e) {
     console.warn("ig-sourcing : suivi du Scouting illisible", e instanceof Error ? e.message : e);
   }

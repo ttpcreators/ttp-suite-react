@@ -655,7 +655,7 @@ const createursAContacter: AdminTool = {
     if (error) return fail("Le Scouting n'a pas pu être lu. Réessayer.");
     let track: Record<string, Json>;
     try {
-      track = ((await readAppState(sb)).poolTracking ?? {}) as Record<string, Json>;
+      track = ((await readAppState(sb, ["poolTracking"])).poolTracking ?? {}) as Record<string, Json>;
     } catch {
       return fail("Le suivi du Scouting n'a pas pu être lu. Réessayer.");
     }
@@ -739,7 +739,7 @@ const noterContactCreateur: AdminTool = {
     const id = String(list[0].id);
     let cur: Record<string, Json>;
     try {
-      cur = ((await readAppState(sb)).poolTracking ?? {}) as Record<string, Json>;
+      cur = ((await readAppState(sb, ["poolTracking"])).poolTracking ?? {}) as Record<string, Json>;
     } catch {
       return fail("Le suivi du Scouting n'a pas pu être lu : rien n'a été noté. Réessayer.");
     }

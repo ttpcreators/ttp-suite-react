@@ -4500,6 +4500,9 @@ alter table public.mcp_log add column if not exists error text;
 comment on column public.mcp_log.error is 'Raison d''un appel raté (message renvoyé à Claude), null si réussi';
 create index if not exists mcp_log_user_idx on public.mcp_log (user_id, at desc);
 create index if not exists mcp_log_echecs_idx on public.mcp_log (at desc) where not ok;
+-- Recherches par outil et par connexion (sql/2027-01-02-journal-appels-rapide.sql).
+create index if not exists mcp_log_outil_idx on public.mcp_log (tool, at desc);
+create index if not exists mcp_log_connexion_idx on public.mcp_log (grant_id, at desc);
 alter table public.mcp_log enable row level security;
 revoke all on public.mcp_log from anon;
 -- Un compte lit son propre journal ; seule la fonction écrit.
