@@ -14,6 +14,7 @@ import { readTarifGrid } from "../_shared/tarif.ts";
 import { alerteDealMinimum } from "../_shared/strategie.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { readAppState } from "../_shared/appState.ts";
+import { alerteHeure } from "./agendaMarc.ts";
 import { pageAccess, postGraph } from "../_shared/instagram.ts";
 import { cleanDm, sendWhy } from "../_shared/igSend.ts";
 import {
@@ -454,7 +455,11 @@ const modifierElement: AdminTool = {
       if (prix) auto.push(prix);
     }
     const exclu = t.table === "creators" && "exclu" in fields ? await copierExclu(sb, after as Json | null) : "";
-    return ok(`✓ ${rule.label} modifié${refused.length ? ` (champs refusés : ${refused.join(", ")})` : ""}.\n${changes.join("\n")}${auto.length ? `\n${auto.join("\n")}` : ""}${exclu}${noteTache}`);
+    // Un appel déplacé : à une heure où Marc est libre (_shared/visioLibre.ts).
+    const e = t.table === "events" && ("date" in fields || "time" in fields) ? (after as Json | null) : null;
+    const heure = e && ["call", "reunion"].includes(String(e.type)) && e.interne !== true && e.deleted !== true
+      ? await alerteHeure(sb, { jour: String(e.date ?? "").slice(0, 10), heure: String(e.time ?? "") }, { titre: String(e.title ?? "") }, id).catch(() => "") : "";
+    return ok(`✓ ${rule.label} modifié${refused.length ? ` (champs refusés : ${refused.join(", ")})` : ""}.\n${changes.join("\n")}${auto.length ? `\n${auto.join("\n")}` : ""}${exclu}${heure}${noteTache}`);
   },
 };
 

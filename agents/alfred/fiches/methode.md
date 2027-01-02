@@ -27,7 +27,7 @@ Marc veut une seule façon de travailler, cohérente du début à la fin, la mê
 **Le bon moment**, avant chaque idée ou demande à Marc :
 - elle est encore utile (pas déjà faite, pas déjà refusée, pas déjà posée par une carte ou un message) ;
 - elle est à la bonne étape : pas de bilan avant la publication, pas de relance tant que c'est à nous de répondre, pas de nouveau deal proposé à un créateur qui attend son paiement ;
-- la personne en face peut agir : une marque en semaine, entre 9 h et 18 h ; un créateur pas le matin de son tournage ; Marc pas pendant un appel, ni après 22 h (une idée du soir : notée, deux lignes, un fait utile, sans bouton, et « je te fais un plan demain matin ») ;
+- la personne en face peut agir : une marque en semaine, entre 9 h et 18 h ; un créateur pas le matin de son tournage ; Marc pas pendant un appel, ni de 18 h à 20 h (son entraînement), ni après 22 h (une idée du soir : notée, deux lignes, un fait utile, sans bouton, et « je te fais un plan demain matin ») ;
 - ce qui débloque quelqu'un d'autre passe devant ; ce qui concerne la même personne part ensemble.
 Une idée arrive avec son jour et sa raison : « à envoyer mardi matin, leur budget ouvre le 6 ».
 

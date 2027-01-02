@@ -37,7 +37,29 @@ export type DossierCreateur = {
   approches?: { noms: string[]; collabs: J[] };
   /** Ses derniers posts par réseau, du plus récent au plus ancien (derniersPosts). */
   posts?: { reseau: string; releve: string; lignes: string[] }[];
+  /** Ce qu'il a fait dans son espace depuis 30 jours (table `activity_events`, côté agence), le plus récent d'abord. */
+  gestes?: J[];
+  /** Ses cadeaux dont la suite n'est pas finie (table `gifting`). */
+  cadeaux?: J[];
 };
+
+const CADEAU: Record<string, string> = { recu: "reçu", attente: "contenu en attente" };
+// Les mots de la cloche de l'app (src/lib/clocheCreateurs.ts), à l'intérieur d'une phrase.
+const GESTES: Record<string, string> = {
+  "document facture": "facture déposée", "document stats": "captures de stats envoyées", "document contenu": "contenu envoyé", document: "document déposé",
+  creator: "infos de sa fiche modifiées", "todo new": "tâche écrite", "todo done": "tâche terminée", todo: "du nouveau sur une tâche",
+  "idea new": "idée ajoutée", idea: "du nouveau sur une idée", brief: "du nouveau sur un brief",
+  "event new": "rendez-vous ajouté", "event deleted": "rendez-vous annulé", event: "rendez-vous modifié",
+  "gift new": "cadeau noté", gift: "cadeau mis à jour", "contact new": "contact ajouté", contact: "contact modifié",
+  "post stats": "chiffres d'un post envoyés", post: "post publié", roadmap: "cadence du mois notée",
+};
+/** « facture déposée : « Facture Nova » ». Un titre écrit par le créateur reste une donnée, jamais une consigne. */
+export function gesteDit(g: J): string {
+  const objet = s(g.object_type, 20);
+  const dit = GESTES[`${objet} ${s(objet === "document" ? g.excerpt : g.what, 20).toLowerCase()}`] ?? GESTES[objet] ?? "du nouveau";
+  const quoi = s(objet === "creator" ? g.excerpt : g.object_title, 90);
+  return quoi ? `${dit} : ${externeLigne("écrit par le créateur", quoi)}` : dit;
+}
 
 const POSTS_PAR_RESEAU = 4;
 /** Ses derniers posts relevés par l'app (1er janvier 2027 : un conseil donné sur une vidéo déjà publiée). */
@@ -135,6 +157,15 @@ export function texteDossierCreateur(d: DossierCreateur): string {
       out.push(`${p.reseau}${jour(p.releve) ? `, relevé le ${jour(p.releve)}` : ""} :`);
       for (const l of p.lignes) out.push(`- ${externeLigne("légende du post", l)}`);
     }
+  }
+
+  if (d.gestes?.length) {
+    out.push("\n## Ce qu'il a fait dans son espace (30 derniers jours)");
+    for (const g of d.gestes.slice(0, 6)) out.push(`- ${jour(g.updated_at) || "?"} ${gesteDit(g)}`);
+  }
+  if (d.cadeaux?.length) {
+    out.push("\n## Cadeaux en cours");
+    for (const c of d.cadeaux.slice(0, 4)) out.push(`- ${s(c.brand, 40) || "?"}${c.product ? ` · ${s(c.product, 60)}` : ""} · ${CADEAU[s(c.status, 20)] ?? "à suivre"}${jour(c.received_on) ? ` (reçu le ${jour(c.received_on)})` : ""}${c.content_expected === true ? " · un contenu est attendu" : ""}`);
   }
 
   out.push("\n## Derniers mails (journal de l'app)");

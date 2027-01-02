@@ -1,6 +1,7 @@
 // Les vrais outils du connecteur, de bout en bout, avec un faux Gmail et une fausse base en
 // mémoire. Aucun réseau : toute adresse inconnue fait échouer le test, un envoi aussi.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { jourFerie } from "../_shared/joursFeries.ts";
 
 const ENV: Record<string, string> = { VALIDATION_COMPTE_ID: "11111111-1111-4111-8111-111111111111", VALIDATION_BOT_TOKEN: "jeton-test", VALIDATION_CHAT_ID: "-1", VALIDATION_WEBHOOK_SECRET: "secret-test", TELEGRAM_CHAT_ID: "7" };
 let webhook: (r: Request) => Promise<Response>;
@@ -170,6 +171,21 @@ beforeEach(() => {
     profiles: [{ user_id: ENV.VALIDATION_COMPTE_ID, role: "agency", agency_role: "founder", display_name: "Marc" }],
     creators: [{ id: "c1", name: "ZOÉ TEST", email: ZOE, status: "active" }], agents: [{ id: "a1", nom: "Alfred", slug: "alfred" }],
   };
+});
+
+it("une heure où Marc n'est pas libre, écrite dans un brouillon : le brouillon est prêt, et l'outil le dit (_shared/visioLibre.ts)", async () => {
+  const jour = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  // Un jour ordinaire : un férié aurait une autre raison.
+  const n9 = [9, 10, 11, 12].find((n) => !jourFerie(jour(n)))!;
+  const dit = (j: string) => new Date(`${j}T12:00:00Z`).toLocaleDateString("fr-FR", { timeZone: "UTC", day: "numeric", month: "long" });
+  tables.module_rows = [{ module: "__app_state__", created_at: "2027-01-01", a: JSON.stringify({ rdvMarc: { plages: [1, 2, 3, 4, 5, 6, 7].map((n) => ({ jour: n, debut: "10:00", fin: "22:00" })) } }) }];
+  tables.events = [{ id: "e1", date: jour(n9), time: "15:00", type: "call", title: "Visio Orli", deleted: false }];
+  const visio = (h: string, n = 8) => creer({ objet: "Notre visio", message: `Bonjour,\n\nEst-ce que le ${dit(jour(n))} à ${h} te va pour la visio ?\n\nBelle journée` });
+  const r = await visio("18 h");
+  expect(r.texte).toContain("⚠ Marc n'est pas libre");
+  expect(r.texte).toMatch(/à 18 h \(« Entraînement », de 18 h à 20 h\)\. Libre : .+ à \d+ h, .+ à \d+ h\./);
+  expect((await visio("15 h 30", n9)).texte).toContain("moins d'une heure entre les deux avec « Visio Orli », à 15 h");
+  expect((await visio("16 h", n9)).texte).not.toContain("pas libre");
 });
 
 it("le relais (relais.ts) ne refait jamais un outil qui écrit, ni « à faire » et « à valider », qui notent ce qu'ils montrent", async () => {
