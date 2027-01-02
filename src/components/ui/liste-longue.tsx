@@ -1,3 +1,4 @@
+import { zoneQuiDefile } from "@/lib/defilement";
 import { memo, startTransition, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { nbPaquets, paquetsADessiner, paquetsEntre, PAQUET, place, SEUIL, type Etendue } from "@/lib/fenetreListe";
@@ -5,14 +6,6 @@ import { nbPaquets, paquetsADessiner, paquetsEntre, PAQUET, place, SEUIL, type E
 /** Ce qu'une liste savait quand on l'a quittée : elle se rouvre au même endroit, à la même hauteur. */
 type Souvenir = { mesures: (number | undefined)[]; ligne: number; etendue: Etendue; largeur: number };
 const souvenirs = new Map<string, Souvenir>();
-
-/** Le conteneur qui défile autour d'un élément. */
-function zoneQuiDefile(el: Element): HTMLElement | null {
-  for (let p = el.parentElement; p; p = p.parentElement) {
-    if (p.hasAttribute("data-defile") || /auto|scroll/.test(getComputedStyle(p).overflowY)) return p;
-  }
-  return null;
-}
 
 /** Quelques lignes de suite. Déjà dessinées, elles ne le sont pas une seconde fois quand d'autres arrivent. */
 const Paquet = memo(function Paquet<T>({ k, lignes, rendre, fin, className }: {

@@ -548,6 +548,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
         {mode === "standard" && (
+          <RetourFiche label="Créateurs" onClick={() => void changeCreator("")}>
           <button
             type="button"
             onClick={() => changeCreator("")}
@@ -555,6 +556,7 @@ export function MediakitEditor({ mode = "standard" }: { mode?: "standard" | "ugc
           >
             <ChevronLeft className="h-3.5 w-3.5" /> Tous les créateurs
           </button>
+          </RetourFiche>
         )}
         <Select value={selId} onValueChange={changeCreator}>
           <SelectTrigger className="h-9 w-auto min-w-[220px] rounded-lg bg-surface" placeholder="Choisir un créateur" />

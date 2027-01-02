@@ -4,6 +4,7 @@ import { estMiseEnPageIphone } from "@/lib/appNative";
 import { NavActionSlotContext } from "@/lib/navAction";
 import { IosBackButton } from "@/components/mobile/ios-shell";
 import { useEdgeSwipeBack } from "@/lib/useEdgeSwipeBack";
+import { rendrePlace, zoneQuiDefile } from "@/lib/defilement";
 
 /**
  * La dernière position connue de chaque zone qui défile. À l'ouverture d'une fiche courte, le navigateur
@@ -29,6 +30,15 @@ export function FicheOuverte({ dire }: { dire?: (ouverte: boolean) => void }) {
 }
 
 /**
+ * Sur le site, la zone qui défile autour de la fiche. Seulement si son bouton de retour se voit : quand la liste reste
+ * à côté (grand écran), il est caché et la page ne doit pas remonter à chaque ligne choisie.
+ */
+function zoneDuSite(repere: HTMLElement | null): HTMLElement | null {
+  const bouton = repere?.nextElementSibling;
+  return repere && bouton?.getClientRects().length ? zoneQuiDefile(repere) : null;
+}
+
+/**
  * Le retour d'une fiche ouverte DANS une page (une collab, un mail, un cadeau…).
  *
  *   • Site : `children`, le bouton de la page, inchangé ;
@@ -50,20 +60,27 @@ export function RetourFiche({ label, onClick, ouvert = true, actions, children, 
 }) {
   const slot = useContext(NavActionSlotContext);
   const place = useRef<number | null>(null);
+  const zoneGardee = useRef<HTMLElement | null>(null);
+  const repere = useRef<HTMLSpanElement | null>(null);
   useLayoutEffect(() => {
-    const zone = garde ? slot?.closest<HTMLElement>(".barre-titre")?.parentElement : null;
-    if (!zone || !ouvert) return;
+    if (!garde || !ouvert) return;
+    const zone = slot?.closest<HTMLElement>(".barre-titre")?.parentElement ?? zoneDuSite(repere.current);
+    if (!zone) return;
+    zoneGardee.current = zone;
     place.current ??= positions.get(zone) ?? zone.scrollTop;
     zone.scrollTop = 0;
   }, [garde, ouvert, slot]);
   useLayoutEffect(() => {
     if (!ouvert) return;
-    const zone = slot?.closest<HTMLElement>(".barre-titre")?.parentElement;
     return () => {
       const y = place.current;
+      const zone = zoneGardee.current;
       place.current = null;
-      // Une fois la liste remise dans la page, avant qu'elle ne s'affiche.
-      if (zone && y !== null) queueMicrotask(() => { zone.scrollTop = y; });
+      zoneGardee.current = null;
+      if (!zone || y === null) return;
+      const ecran = zone.dataset.ecran;
+      // Une fois la liste remise dans la page, avant qu'elle ne s'affiche. Partie vers une autre page : rien à rendre.
+      queueMicrotask(() => { if (zone.dataset.ecran === ecran) rendrePlace(zone, y); });
     };
     // Seulement à la fermeture : quitter l'onglet puis revenir garde la place.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -84,7 +101,7 @@ export function RetourFiche({ label, onClick, ouvert = true, actions, children, 
   }, [barre, avecActions]);
   const gauche = barre?.querySelector("[data-retour]");
   const droite = barre?.querySelector("[data-actions]");
-  if (!gauche || !droite) return <>{children}</>;
+  if (!gauche || !droite) return <>{children && <span ref={repere} hidden />}{children}</>;
   return (
     <>
       {createPortal(<IosBackButton label={label} onClick={onClick} />, gauche)}
