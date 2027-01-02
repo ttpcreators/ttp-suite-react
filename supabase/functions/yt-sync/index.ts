@@ -21,6 +21,7 @@
 import { CRON_SECRET, corsHeaders, getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
 import { igUser } from "../_shared/instagram.ts";
 import { brandMatcher, norm } from "../_shared/brandmatch.ts";
+import { toutLire } from "../_shared/toutLire.ts";
 import { brandKey, domainLabel } from "../_shared/youtube.ts";
 import { ytAnalytics, ytForget, ytFreshToken, ytLoginReady, ytMyChannel, ytMyVideos, ytStats, type YtAccount, type YtVideo } from "../_shared/youtube-login.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
@@ -168,9 +169,9 @@ Deno.serve(async (req: Request) => {
   if (probe.error) return res({ error: "migration_manquante" });
 
   // @ Instagram des marques (souvent le même sur YouTube) pour reconnaître leurs mentions.
-  const { data: ct } = await sb.from("contacts").select("brand, instagram").not("instagram", "is", null);
+  const { data: ct } = await toutLire<{ brand: string; instagram: string | null }>((de, a) => sb.from("contacts").select("brand, instagram").not("instagram", "is", null).order("id").range(de, a));
   const brandHandles = new Map<string, string[]>();
-  for (const x of (ct as { brand: string; instagram: string | null }[] | null) ?? []) {
+  for (const x of ct) {
     const h = igUser(x.instagram);
     if (!h || !x.brand) continue;
     const k = norm(x.brand).trim();

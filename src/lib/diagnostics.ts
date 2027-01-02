@@ -71,13 +71,13 @@ async function checkIntegrity(): Promise<DiagCheck> {
     const [inv, cr, td] = await Promise.all([
       supabase.from("invoices").select("ref,amount,status").limit(2000),
       supabase.from("creators").select("name").limit(2000),
-      supabase.from("todos").select("text").limit(2000),
+      fetchAllRows<{ text: string | null }>((de, a) => supabase.from("todos").select("text").order("id").range(de, a)),
     ]);
     if (inv.error || cr.error || td.error) return { key: "data", label: "Données", status: "warn", detail: "Vérification partielle (accès restreint)" };
     // Un brouillon n'a pas de numéro (donné à l'émission) : seules les factures émises comptent.
     const badInv = (inv.data ?? []).filter((r) => (r as { status?: string }).status !== "brouillon" && (r as { status?: string }).status !== "annulee" && !String((r as { ref?: string }).ref ?? "").trim()).length;
     const badCr = (cr.data ?? []).filter((r) => !String((r as { name?: string }).name ?? "").trim()).length;
-    const badTd = (td.data ?? []).filter((r) => !String((r as { text?: string }).text ?? "").trim()).length;
+    const badTd = td.data.filter((r) => !String(r.text ?? "").trim()).length;
     if (badInv) issues.push(`${badInv} facture(s) sans réf.`);
     if (badCr) issues.push(`${badCr} créateur(s) sans nom`);
     if (badTd) issues.push(`${badTd} tâche(s) vide(s)`);

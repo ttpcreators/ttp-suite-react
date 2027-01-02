@@ -37,6 +37,7 @@ import { MAX_OCTETS, adresseSite, domaineDuSite, emailsDuSite, ligneEmailSite, p
 import { cleCompte, decompte, ligneSansReponse, sansReponse, type FilDm, type ProfilDm, type TypeDemande } from "../_shared/dmSansReponse.ts";
 import { LIBELLES, etatRecrut, lireSuivi, noterMessage, texteSuivi, type Canal, type EtatRecrut } from "../_shared/recrutementSuivi.ts";
 import { readAppState } from "../_shared/appState.ts";
+import { toutLire } from "../_shared/toutLire.ts";
 import { PLAFONDS } from "../_shared/quotaMeta.ts";
 import { str } from "../_shared/texteSur.ts";
 import { prouveAdresse } from "../_shared/mailRecu.ts";
@@ -558,21 +559,6 @@ const lireSiteMarque: AdminTool = {
 };
 
 // ── 5. DM restés sans réponse ───────────────────────────────────────────────
-type Lecture1000 = PromiseLike<{ data: unknown; error: unknown }>;
-
-/** Lit une table par pages de 1 000 lignes (l'API n'en rend pas plus par appel). null si une lecture échoue. */
-async function toutLire<T>(lire: (de: number, a: number) => Lecture1000, maxPages = 10): Promise<T[] | null> {
-  const out: T[] = [];
-  for (let p = 0; p < maxPages; p++) {
-    const { data, error } = await lire(p * 1000, p * 1000 + 999);
-    if (error) return null;
-    const rows = (data as T[] | null) ?? [];
-    out.push(...rows);
-    if (rows.length < 1000) break;
-  }
-  return out;
-}
-
 const TYPES_DM: TypeDemande[] = ["marques", "createurs", "inconnus", "tous"];
 
 const dmSansReponse: AdminTool = {
@@ -597,9 +583,9 @@ const dmSansReponse: AdminTool = {
     const type = (TYPES_DM as string[]).includes(str(a.type, 20)) ? (str(a.type, 20) as TypeDemande) : "tous";
     const limite = int(a.limite, 30, 1, 100);
     const passer = int(a.a_partir_de, 0, 0, 100_000);
-    const fils = await toutLire<FilDm & { hidden?: boolean | null }>((de, fin) =>
+    const { data: fils, error: filsIllisibles } = await toutLire<FilDm & { hidden?: boolean | null }>((de, fin) =>
       sb.from("ig_threads").select("id, username, name, followers, updated_at, emails, contact_id, hidden").eq("last_from_me", true).order("updated_at", { ascending: true }).order("id").range(de, fin));
-    if (!fils) return fail("Les conversations Instagram n'ont pas pu être lues. Réessayer.");
+    if (filsIllisibles) return fail("Les conversations Instagram n'ont pas pu être lues. Réessayer.");
     const visibles = fils.filter((f) => f.hidden !== true);
     const comptes = [...new Set(visibles.map((f) => cleCompte(f.username)).filter(Boolean))];
     const profils: ProfilDm[] = [];
@@ -613,8 +599,8 @@ const dmSansReponse: AdminTool = {
         profils.push(...((r.data as ProfilDm[] | null) ?? []));
       }
     }
-    const carnet = await toutLire<{ instagram: string | null }>((de, fin) => sb.from("contacts").select("instagram").not("instagram", "is", null).order("id").range(de, fin), 30);
-    if (!carnet) return fail("Le carnet de contacts n'a pas pu être relu. Réessayer.");
+    const { data: carnet, error: carnetIllisible } = await toutLire<{ instagram: string | null }>((de, fin) => sb.from("contacts").select("instagram").not("instagram", "is", null).order("id").range(de, fin));
+    if (carnetIllisible) return fail("Le carnet de contacts n'a pas pu être relu. Réessayer.");
     const duCarnet = new Set(carnet.map((c) => cleCompte(c.instagram)).filter(Boolean));
     const toutes = sansReponse(visibles, profils, duCarnet, {
       now: new Date(), joursMin: int(a.jours, 7, 0, 3650), type, abonnesMin: int(a.abonnes_min, 0, 0, 1_000_000_000), sansContact: a.avec_carnet !== true, sansAgence: a.avec_agence !== true,
@@ -651,7 +637,7 @@ const createursAContacter: AdminTool = {
     additionalProperties: false,
   },
   run: async (sb, _c, a) => {
-    const { data, error } = await sb.from("creator_pool").select("id, name, handle, email, tag, last_contacted").order("sort_order");
+    const { data, error } = await toutLire<Json>((de, fin) => sb.from("creator_pool").select("id, name, handle, email, tag, last_contacted").order("sort_order").order("id").range(de, fin));
     if (error) return fail("Le Scouting n'a pas pu être lu. Réessayer.");
     let track: Record<string, Json>;
     try {
@@ -659,7 +645,7 @@ const createursAContacter: AdminTool = {
     } catch {
       return fail("Le suivi du Scouting n'a pas pu être lu. Réessayer.");
     }
-    const fiches = ((data as Json[] | null) ?? []).map((r) => {
+    const fiches = data.map((r) => {
       const t = track[String(r.id)] ?? {};
       const snaps = ((t.snaps as { date: string; value: number }[] | undefined) ?? []).slice().sort((x, y) => x.date.localeCompare(y.date));
       return { r, t, status: String(t.status ?? "observation"), suivi: lireSuivi(t.recrut), abonnes: snaps.length ? snaps[snaps.length - 1].value : null, compte: cleCompte(r.handle) };

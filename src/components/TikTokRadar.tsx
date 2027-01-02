@@ -3,6 +3,8 @@ import { fmtDay } from "@/lib/dates";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, EyeOff, ExternalLink, Hourglass, Plus, RotateCcw, Search } from "@/components/icons";
+import { lireCarnet, lireScouting } from "@/lib/carnetEntier";
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
@@ -61,12 +63,12 @@ export function TikTokRadar({ platformTabs }: { platformTabs?: ReactNode } = {})
     void (async () => {
       const since = new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10);
       const [r, st, bs, ct, cr, pl] = await Promise.all([
-        supabase.from("tt_commercial").select("id, created, label, brands, creator, video_url, cover").gte("created", since).order("created", { ascending: false }).limit(10000),
+        fetchAllRows((de, a) => supabase.from("tt_commercial").select("id, created, label, brands, creator, video_url, cover").gte("created", since).order("created", { ascending: false }).order("id").range(de, a)),
         supabase.from("ig_sync_state").select("data, at").eq("key", "tt_radar").maybeSingle(),
         supabase.from("tt_brand_status").select("brand, status"),
-        supabase.from("contacts").select("brand"),
+        lireCarnet(),
         supabase.from("creators").select("tiktok, handle, platform"),
-        supabase.from("creator_pool").select("handle"),
+        lireScouting(),
       ]);
       if (!alive) return;
       if (r.error) {

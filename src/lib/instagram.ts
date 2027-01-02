@@ -10,6 +10,7 @@ import { DEMO_SANS_COMPTE, roleDemo } from "./demo/role";
 import { ouvrirConnexion, pageRetour } from "@/lib/appNative";
 import { EMPTY, fmtDepuis } from "./dates";
 import { useCallback, useEffect, useState } from "react";
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import { supabase } from "./supabase";
 import { useLiveKey } from "./useLive";
 import { getCache, setCache } from "./viewCache";
@@ -131,14 +132,11 @@ export function useIgColumn<T extends object>(table: "creators" | "collabs" | "c
   const live = useLiveKey();
   useEffect(() => {
     let alive = true;
-    void supabase
-      .from(table)
-      .select(`${key}, ig`)
-      .not("ig", "is", null)
+    void fetchAllRows<Record<string, unknown>>((de, a) => supabase.from(table).select(`${key}, ig`).not("ig", "is", null).order("id").range(de, a) as unknown as Promise<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>)
       .then(({ data, error }) => {
         if (!alive || error) return; // colonne absente : migration pas encore passée
         const m: Record<string, T> = {};
-        for (const r of (data as Record<string, unknown>[] | null) ?? []) {
+        for (const r of data) {
           const k = keyOf(table, String(r[key] ?? ""));
           const v = r.ig as T;
           if (!k || !v) continue;

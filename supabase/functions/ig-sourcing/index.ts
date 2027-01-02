@@ -35,6 +35,7 @@ import { brandSummary, postEr, postKind, type CollabPost } from "../_shared/crea
 import { couper, texteSur } from "../_shared/texteSur.ts";
 import { ecrireParLots } from "../_shared/ecritureLot.ts";
 import { readAppState } from "../_shared/appState.ts";
+import { toutLire } from "../_shared/toutLire.ts";
 import { choisirPool, type ComptePool } from "../_shared/radarPool.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
@@ -259,16 +260,18 @@ async function loadCache(ctx: Ctx, users: string[]) {
  */
 async function loadKnown(ctx: Ctx) {
   if (KNOWN.size) return;
-  const [ct, rd] = await Promise.all([
-    ctx.sb.from("contacts").select("instagram").not("instagram", "is", null),
-    ctx.sb.from("ig_radar").select("brand, status").limit(5000),
+  const [ct, mises, rd] = await Promise.all([
+    toutLire<{ instagram: string | null }>((de, a) => ctx.sb.from("contacts").select("instagram").not("instagram", "is", null).order("id").range(de, a)),
+    ctx.sb.from("ig_radar").select("brand").eq("status", "pipeline").limit(1000),
+    // Le radar garde 75 000 marques : ce ménage en relit mille par passage, cela lui suffit.
+    ctx.sb.from("ig_radar").select("brand, status").limit(1000),
   ]);
-  for (const c of (ct.data as { instagram: string | null }[] | null) ?? []) {
+  for (const c of ct.data) {
     const u = igUser(c.instagram).toLowerCase();
     if (u && !isCommonWord(u)) KNOWN.add(u);
   }
   const rows = (rd.data as { brand: string; status: string }[] | null) ?? [];
-  for (const r of rows) if (r.status === "pipeline" && !isCommonWord(r.brand)) KNOWN.add(r.brand);
+  for (const r of (mises.data as { brand: string }[] | null) ?? []) if (!isCommonWord(r.brand)) KNOWN.add(r.brand);
   const junk = rows.filter((r) => r.status === "nouveau" && isCommonWord(r.brand)).map((r) => r.brand);
   // Passées en « ignorée » (rien n'est supprimé : l'agence peut les remettre).
   if (junk.length) await ctx.sb.from("ig_radar").update({ status: "ignore" }).in("brand", junk);
@@ -590,17 +593,17 @@ async function comptesDmJamaisLus(ctx: Ctx, ours: Set<string>, max: number): Pro
 }
 
 async function scan(ctx: Ctx) {
+  type P = { id: string | number; handle: string | null; created_at: string | null };
   const [cr, pool] = await Promise.all([
     ctx.sb.from("creators").select("name, handle, platform, instagram, status"),
-    ctx.sb.from("creator_pool").select("id, handle, created_at"),
+    toutLire<P>((de, a) => ctx.sb.from("creator_pool").select("id, handle, created_at").order("id").range(de, a)),
   ]);
   type C = { name: string; handle: string | null; platform: string | null; instagram: string | null; status: string | null };
   const roster = ((cr.data as C[] | null) ?? [])
     .filter((c) => (c.status ?? "actif").toLowerCase() !== "inactif")
     .map((c) => igUser(c.instagram) || ((c.platform ?? "").toLowerCase().includes("insta") ? igUser(c.handle) : ""))
     .filter(Boolean).map((u) => u.toLowerCase());
-  type P = { id: string | number; handle: string | null; created_at: string | null };
-  const poolRows = (pool.data as P[] | null) ?? [];
+  const poolRows = pool.data;
   const poolUsers = poolRows.map((p) => igUser(p.handle).toLowerCase()).filter(Boolean);
   // Statuts du Scouting (blob agence). Lecture ratée : tout le monde est traité comme
   // « en observation » (relu au plus tous les 7 jours), jamais comme écarté.

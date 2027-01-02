@@ -12,6 +12,8 @@ import { Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { ListeLongue } from "@/components/ui/liste-longue";
 import { getCache, setCache } from "@/lib/viewCache";
+import { fetchAllRows } from "@/lib/fetchAllRows";
+import { completerFils, PAGE_FILS } from "@/lib/filsDm";
 import { fmtWhen } from "@/components/mail-reader";
 import { mailCardListCls } from "@/components/mail-shell";
 import { mergeAppStateKey, useAppState, useAppStateKey, type AppState } from "@/lib/appState";
@@ -187,6 +189,8 @@ export function Messages() {
   const [syncing, setSyncing] = useState(false);
   const [emailsOpen, setEmailsOpen] = useState(false);
   const [reload, setReload] = useState(0);
+  const [relu, setRelu] = useState(false); // la liste vient de la base, pas seulement ses premières lignes
+  const suiteLue = useRef(-1); // « reload » pour lequel les conversations plus anciennes ont été lues
   const phone = useIosPhone();
   // Lignes affichées : la suite se dessine en descendant.
   const live = useLiveKey();
@@ -250,15 +254,24 @@ export function Messages() {
   useEffect(() => {
     let alive = true;
     void (async () => {
-      const lire = (n: number) => supabase.from("ig_threads").select(COLONNES).order("updated_at", { ascending: false, nullsFirst: false }).limit(n);
+      const fils = (de: number, a: number) => supabase.from("ig_threads").select(COLONNES).order("updated_at", { ascending: false, nullsFirst: false }).order("id").range(de, a);
+      const relier = async (l: Thread[]) => {
+        const ids = [...new Set(l.map((x) => x.contact_id).filter((x): x is string => !!x))];
+        const m = new Map<string, { brand: string; email: string | null }>();
+        for (let i = 0; i < ids.length; i += 150) {
+          const { data } = await supabase.from("contacts").select("id, brand, email").in("id", ids.slice(i, i + 150));
+          for (const c of (data as { id: string; brand: string; email: string | null }[] | null) ?? []) m.set(c.id, { brand: c.brand, email: c.email });
+        }
+        if (alive) setContacts((avant) => new Map([...avant, ...m]));
+      };
       // Première visite : les plus récentes d'abord, pour que la page s'affiche sans attendre les 1 000.
       if (!getCache("dm:fils")) {
-        const vite = await lire(PREMIERS);
+        const vite = await fils(0, PREMIERS - 1);
         if (!alive) return;
         if (!vite.error && vite.data?.length) setThreads((cur) => cur ?? (vite.data as Thread[]));
       }
       const [t, s] = await Promise.all([
-        lire(1000),
+        fils(0, PAGE_FILS - 1),
         supabase.from("ig_sync_state").select("key, data, at").in("key", ["inbox", "inbox_direct"]),
       ]);
       if (!alive) return;
@@ -270,23 +283,33 @@ export function Messages() {
         return;
       }
       const list = (t.data as Thread[] | null) ?? [];
-      setThreads(list);
-      setCache("dm:fils", list);
+      setThreads((cur) => completerFils(list, cur));
+      setRelu(true);
       const rows = (s.data as { key: string; data: SyncState; at: string }[] | null) ?? [];
       setState(rows.find((r) => r.key === "inbox") ?? null);
       setDirect(rows.find((r) => r.key === "inbox_direct") ?? null);
-      const ids = [...new Set(list.map((x) => x.contact_id).filter((x): x is string => !!x))];
-      const m = new Map<string, { brand: string; email: string | null }>();
-      for (let i = 0; i < ids.length; i += 150) {
-        const { data } = await supabase.from("contacts").select("id, brand, email").in("id", ids.slice(i, i + 150));
-        for (const c of (data as { id: string; brand: string; email: string | null }[] | null) ?? []) m.set(c.id, { brand: c.brand, email: c.email });
-      }
-      if (alive) setContacts(m);
+      await relier(list);
+      // Puis les plus anciennes, une fois par visite : elles ne changent qu'en remontant parmi les récentes.
+      if (!alive || list.length < PAGE_FILS || suiteLue.current === reload) return;
+      const suite = await fetchAllRows<Thread>((de, a) => fils(PAGE_FILS + de, PAGE_FILS + a));
+      if (!alive) return;
+      const recents = new Set(list.map((x) => x.id));
+      setThreads((cur) => {
+        const lues = completerFils((cur ?? []).filter((x) => recents.has(x.id)), suite.data);
+        return suite.error ? completerFils(lues, cur) : lues; // coupée en route : on garde ce qu'on avait
+      });
+      await relier(suite.data);
+      if (alive && !suite.error) suiteLue.current = reload;
     })();
     return () => {
       alive = false;
     };
   }, [reload, live]);
+
+  // Gardée pour la prochaine visite, conversations anciennes comprises.
+  useEffect(() => {
+    if (relu && threads) setCache("dm:fils", threads);
+  }, [relu, threads]);
 
   // Recherche dans le texte des messages (côté base), en plus du nom et du @.
   useEffect(() => {

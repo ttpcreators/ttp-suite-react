@@ -16,6 +16,7 @@ import { cn, initials } from "@/lib/utils";
 import { useSearch, matchQuery, matchWords } from "@/lib/search";
 import { PillSearch } from "@/components/ui/pill-search";
 import { dbInsert, dbUpdate, nextOrder } from "@/lib/db";
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import { dbTrash } from "@/lib/trash";
 import { toast } from "@/components/ui/toast";
 import { toastTrashed } from "@/lib/trashUndo";
@@ -482,16 +483,17 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
 
   useEffect(() => {
     let alive = true;
-    supabase.from(K.table).select("*").order("sort_order").then(({ data, error }) => {
+    // Par pages : 572 profils sur 1 572, les derniers ajoutés, n'apparaissaient jamais (2 janvier 2027).
+    void fetchAllRows<Row>((de, a) => supabase.from(K.table).select("*").order("sort_order").order("id").range(de, a)).then(({ data: list, error }) => {
       if (!alive) return;
       // Rafraîchissement raté : on garde la liste déjà affichée (l'erreur ne
       // s'affiche que si rien n'est encore chargé).
       if (error) {
         setError(true);
-        if (error.code === "42P01" || error.code === "PGRST205") setMissing(true);
+        const code = (error as { code?: string }).code;
+        if (code === "42P01" || code === "PGRST205") setMissing(true);
         return;
       }
-      const list = (data as Row[]) ?? [];
       setError(false);
       setMissing(false);
       setCache(K.cache, list);

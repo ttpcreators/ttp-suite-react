@@ -35,10 +35,14 @@ export const deburr = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").
 export const cleanUser = (h: string) =>
   h.trim().replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/[/?#].*$/, "").toLowerCase();
 
+const enMots = (s: string) => ` ${deburr(s).replace(/[^a-z0-9]+/g, " ")} `;
+/** Préparées une fois : la base relit 11 500 bios d'un coup. */
+const VILLES_LUES = VILLES.map((v) => [v, enMots(v)] as const);
+
 /** Ville citée dans la bio (« 📍Lyon », « Paris / Londres ») : la première de la liste trouvée. */
 export function guessVille(bio: string): string | null {
-  const b = ` ${deburr(bio).replace(/[^a-z0-9]+/g, " ")} `;
-  return VILLES.find((v) => b.includes(` ${deburr(v).replace(/[^a-z0-9]+/g, " ")} `)) ?? null;
+  const b = enMots(bio);
+  return VILLES_LUES.find(([, mots]) => b.includes(mots))?.[0] ?? null;
 }
 
 /** Un profil lu compte dans la base : chiffres connus, pas une marque, pas en attente, pas YouTube. */
