@@ -1411,7 +1411,10 @@ export function Parametres() {
   // Entrées réservées aux fondateurs (Connexions Claude) : cachées aux autres comptes.
   const founderEtat = useIsFounder();
   const founder = founderEtat === true;
-  const entries = useMemo(() => (founder ? ENTRIES : ENTRIES.filter((e) => !FONDATEURS_SEULEMENT.includes(e.id))), [founder]);
+  const entries = useMemo(() => {
+    const base = mailDuSoirPret ? ENTRIES : ENTRIES.map((e) => ({ ...e, sections: e.sections.filter((s) => s.title !== "Mail du soir aux créateurs") }));
+    return founder ? base : base.filter((e) => !FONDATEURS_SEULEMENT.includes(e.id));
+  }, [founder, mailDuSoirPret]);
   const hits = useMemo(() => searchSettings(entries, query), [entries, query]);
   const groups = useMemo(() => groupHits(hits), [hits]);
 
