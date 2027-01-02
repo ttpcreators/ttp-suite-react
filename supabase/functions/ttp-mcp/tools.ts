@@ -3926,13 +3926,19 @@ const brouillonMail: Tool = {
     const cibles = ciblesEchange(to);
     // Les lectures qui n'attendent rien partent toutes en même temps (2 janvier 2027 : 35 l'une après
     // l'autre, 5 s pour un brouillon d'Alfred). Les contrôles, eux, gardent leur ordre plus bas.
-    const depart = Date.now();
     const autreMail = () => doublonDeMoi(sb, ctx.userId, dests, fil, str(a.objet, 300));
-    const lectures = {
-      domaines: enAvance(adressesInvalides(sb, dests)),
+    const gardes = () => ({
       bloque: enAvance(bloquant(sb, dests, !!fil)),
       equipe: a.forcer === true ? null : enAvance(doublonDansEquipe(sb, ctx, dests, fil)),
       moi: a.forcer === true || a.autre_sujet === true ? null : enAvance(autreMail()),
+    });
+    // Un contrôle qui traîne (un domaine lent, 100 brouillons rouverts) : ce que Marc, Gianni ou un
+    // autre passage a fait pendant ce temps compte, les gardes sont relues.
+    let lues = Date.now();
+    const traine = () => Date.now() - lues > 1000;
+    const lectures = {
+      domaines: enAvance(adressesInvalides(sb, dests)),
+      ...gardes(),
       fiches: enAvance(sb.from("contacts").select("email, person, brand, tag, role").in("email", dests).limit(20)),
       createurs: enAvance(sb.from("creators").select("*")),
       reglages: enAvance(appState(sb)),
@@ -3953,6 +3959,10 @@ const brouillonMail: Tool = {
     // Liste « ne plus contacter » (refus, demande d'arrêt, rebond), adresse en erreur ou rebond :
     // pas de nouveau mail. Une réponse dans un fil existant passe seulement pour les raisons de
     // REGLES.reponseMalgreListe (_shared/fileEnvoi.ts : aucune tant que Marc n'a pas choisi).
+    if (traine()) {
+      lues = Date.now();
+      Object.assign(lectures, gardes());
+    }
     const npc = await lectures.bloque;
     if (npc) return fail(`Brouillon non créé : ${npc}.${/ne plus contacter/.test(npc) ? " Si c'est une erreur : ne_plus_contacter (action retirer)." : ""}`);
     // Pas de doublon dans l'équipe (demande de Marc, 25 novembre 2026) : un autre membre (Gianni par
@@ -3961,9 +3971,7 @@ const brouillonMail: Tool = {
     {
       const d = await lectures.equipe;
       if (d) return fail(texteDoublon(d, dests, fil));
-      // Le contrôle d'avant a traîné (un domaine lent, 100 brouillons rouverts) : un autre passage a pu
-      // préparer ce mail entre temps, le journal est relu.
-      const moi = lectures.moi && Date.now() - depart > 1000 ? await autreMail() : await lectures.moi;
+      const moi = lectures.moi && traine() ? await autreMail() : await lectures.moi;
       if (moi) return fail(`Brouillon non créé : tu as déjà préparé un autre mail à ${dests.join(", ")} aujourd'hui, le ${new Date(moi.at).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} (${ligneActionEquipe(moi.tool, moi.summary)}). Même sujet : reprends ce brouillon-là (même objet, même fil) au lieu d'en faire un second. Vraiment un autre sujet : rappelle avec autre_sujet: true.`);
     }
     // Un champ du modèle resté vide (« [prénom] », « la team , ») est remplacé par la valeur de la

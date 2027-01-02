@@ -221,6 +221,23 @@ describe("un contrôle qui traîne ne laisse rien passer", () => {
     expect(drafts.size).toBe(0);
   });
 
+  it("le mail que Gianni vient d'écrire à la même personne", async () => {
+    apres4s(() => { tables.mcp_log = [{ user_id: "un-autre-compte", tool: "creer_brouillon_mail", ok: true, summary: '{"a":"julie@nova.test","objet":"Autre"}', at: new Date().toISOString() }]; });
+    const r = await outil("creer_brouillon_mail", MAIL);
+    expect(r.erreur).toBe(true);
+    expect(r.texte).toContain("julie@nova.test");
+    expect(drafts.size).toBe(0);
+  });
+
+  it("« ne plus contacter », posé pendant ce temps", async () => {
+    apres4s(() => { tables.ne_plus_contacter = [{ email: "julie@nova.test", domaine: null, raison: "refus" }]; });
+    const r = await outil("creer_brouillon_mail", MAIL);
+    tables.ne_plus_contacter = [];
+    expect(r.texte).toContain("Brouillon non créé");
+    expect(r.texte).toContain("ne plus contacter");
+    expect(drafts.size).toBe(0);
+  });
+
   it("le oui de Marc donné pendant ce temps : son mail n'est pas retouché", async () => {
     const r = await creer();
     await outil("proposer_action", { agent: "Alfred", type: "brouillon_mail", contenu: "x", boite: "talent", brouillon: r.id });
