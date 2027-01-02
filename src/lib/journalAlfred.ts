@@ -37,8 +37,8 @@ const NOMS: Record<string, string> = {
   veille_alfred: "Alfred surveillé",
 };
 
-/** Un code (« mon_code »), par opposition à une phrase d'Alfred. */
-const estCode = (action: string) => /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/.test(action);
+/** Un code (« mon_code », ou un code connu), par opposition à une phrase d'Alfred (« relance »). */
+const estCode = (action: string) => Object.hasOwn(NOMS, action) || /^[a-z][a-z0-9]*(_[a-z0-9]+)+$/.test(action);
 
 /** Le nom lisible d'une entrée. Code inconnu : « mon_code » devient « Mon code ». Note sans titre : « Note ». */
 export function nomJournal(action: string): string {
@@ -51,8 +51,10 @@ export function nomJournal(action: string): string {
 const CODES_DU_FIL = ["deal_ouvert", "deal_ecarte", "date_proposee"];
 /** Écartés dès la lecture, pour que la limite de lignes serve : la carte ou la tâche est déjà dans le fil. */
 export const DOUBLONS_DU_FIL = ["marc_valide", "marc_ecarte", "marc_envoye", "marc_reporte", "proposition", "carte_remontree", "visio_notee", "agent_session", "taches_montrees", "Tâche cochée"];
-/** Les points, bilans et tournées parlent de dix marques à la fois. */
-const GROUPE = /^(point (du|de|contenu)|bilan (du|de la|des)|prospection (du|de|des)|tour (de|des)|tourn[ée]e|vigie|veille|revue|m[ée]nage|mise [àa] jour|boucle|rapport|brief prospection|t[âa]che coch)/i;
+/** La tâche est déjà dans le fil. */
+const COCHEE = /^t[âa]che coch/i;
+/** Les points, bilans et tournées parlent de dix marques à la fois, sauf quand leur titre en nomme une. */
+const GROUPE = /^(point (du|de|contenu)|bilan (du|de la|des)|prospection (du|de|des)|tour (de|des)|tourn[ée]e|vigie|veille|revue|m[ée]nage|mise [àa] jour|boucle|rapport|brief prospection)/i;
 
 /** Sans les repères du serveur (fil, boîte, adresse), et les dates comme on les dit. */
 const pourLire = (t: string) =>
@@ -69,7 +71,7 @@ export function detailJournal(detail: string | null | undefined): string {
 
 /** À montrer dans la page Agents : pas une note vide, ni ce qui s'est dit dans un appel (réservé à la page Appels). */
 export const journalVisible = (j: { action?: string | null; detail?: string | null }): boolean =>
-  !!`${j.action ?? ""}${j.detail ?? ""}`.trim() && !raconteUnAppel(j.action ?? "");
+  !!`${j.action ?? ""}${j.detail ?? ""}`.trim() && !raconteUnAppel(j.action?.trim() || j.detail);
 
 /** La phrase du texte qui cite la marque, prise un peu avant son nom quand il arrive tard. */
 function passage(texte: string, cite: (t: string) => boolean): string {
@@ -88,7 +90,7 @@ export function ligneDuFil(j: { action: string; detail?: string | null }, cite: 
   const action = j.action.trim();
   const detail = String(j.detail ?? "").trim();
   if (estCode(action)) return CODES_DU_FIL.includes(action) && cite(detail) ? { titre: nomJournal(action), detail: pourLire(detail) || undefined } : null;
-  if (GROUPE.test(action) || raconteUnAppel(action)) return null;
+  if (COCHEE.test(action) || raconteUnAppel(action || detail)) return null;
   if (action && cite(action)) return { titre: action, detail: pourLire(detail) || undefined };
-  return cite(detail) ? { titre: nomJournal(action), detail: pourLire(passage(detail, cite)) } : null;
+  return !GROUPE.test(action) && cite(detail) ? { titre: nomJournal(action), detail: pourLire(passage(detail, cite)) } : null;
 }

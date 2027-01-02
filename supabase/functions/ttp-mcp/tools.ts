@@ -228,7 +228,6 @@ const int = (v: unknown, def: number, min: number, max: number) => {
 const esc = (s: string) => s.replace(/[%_\\]/g, (c) => `\\${c}`);
 const like = (s: string) => `%${esc(s)}%`;
 /** Le mot le plus long d'une recherche : celui que la base cherche, les autres se vérifient ensuite. */
-const motLong = (s: string) => s.split(/\s+/).reduce((a, b) => (b.length > a.length ? b : a), "");
 /** Sans accents ni majuscules, pour comparer deux textes. */
 const nk = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 /** Motif ilike EXACT (insensible à la casse) : un « _ » dans un nom ne sert pas de joker. */
@@ -2711,20 +2710,20 @@ const taches: Tool = {
       let q = sb.from("todos").select(cols).eq("done", suivi || faites).limit(faites ? 500 : 1000);
       q = faites ? q.order("done_at", { ascending: false, nullsFirst: false }) : q.order("sort_order");
       if (suivi) q = q.ilike("descr", MOTIF_SUIVI);
-      // Les faites sont trop nombreuses pour être toutes lues : la base cherche le mot le plus long, le reste se vérifie ici.
-      if (cherche && faites) q = q.or([...new Set([motLong(cherche), motLong(plat(cherche))])].flatMap((m) => ["text", "descr", "creator"].map((c) => `${c}.ilike.${JSON.stringify(like(m))}`)).join(","));
       if (who) q = multi && named ? q.or(`creator.ilike.${JSON.stringify(like(who))},creators.cs.{${JSON.stringify(named)}}`) : q.ilike("creator", like(who));
       return q;
     };
+    // Un mot cherché parmi les faites : toutes lues (1 500, deux pages), la base ne rapproche pas « epique » et « Épique ».
+    const lire = (cols: string, multi: boolean) => (cherche && faites ? parPages((de, a) => query(cols, multi).order("id").range(de, a)) : query(cols, multi));
     // Toute la to-do demandée : ce qui n'y est plus et tombe aujourd'hui se dit à la fin.
     const rappel = suivi || faites || who || pourTxt || cherche ? null : suivisDuJour(sb);
-    let res = await query("id, text, descr, due, creator, creators, priority, status, done_at, source, visible_createur, assignee, assigned_by, tag", true);
+    let res = await lire("id, text, descr, due, creator, creators, priority, status, done_at, source, visible_createur, assignee, assigned_by, tag", true);
     // Colonnes « qui s'en charge » absentes (SQL 2026-12-20 pas encore lancé) : lecture sans elles.
-    if (res.error && /assign/i.test(res.error.message)) res = await query("id, text, descr, due, creator, creators, priority, status, done_at, source, visible_createur", true);
+    if (res.error && /assign/i.test(res.error.message)) res = await lire("id, text, descr, due, creator, creators, priority, status, done_at, source, visible_createur", true);
     // Colonne `visible_createur` absente (SQL 2026-11-24 pas encore lancé) : lecture sans la visibilité.
-    if (res.error && /visible_createur|source/i.test(res.error.message)) res = await query("id, text, descr, due, creator, creators, priority, status, done_at", true);
+    if (res.error && /visible_createur|source/i.test(res.error.message)) res = await lire("id, text, descr, due, creator, creators, priority, status, done_at", true);
     // Colonne `creators` absente (SQL pas encore lancé) : ancienne lecture.
-    if (res.error && /creators/i.test(res.error.message)) res = await query("id, text, descr, due, creator, priority, status, done_at", false);
+    if (res.error && /creators/i.test(res.error.message)) res = await lire("id, text, descr, due, creator, priority, status, done_at", false);
     if (res.error) return fail(`Lecture des tâches impossible : ${res.error.message}`);
     const namesOf = (t: Json) => {
       const list = Array.isArray(t.creators) ? (t.creators as unknown[]).map((x) => String(x ?? "").trim()).filter(Boolean) : [];
@@ -2745,7 +2744,7 @@ const taches: Tool = {
     const lignesT = toutesT.slice(saut, saut + 60);
     const restent = toutesT.length - saut - lignesT.length;
     const n = (await rappel)?.length ?? 0;
-    const quoi = suivi ? `Suivis, pas faits : ${QUI_SUIT} les reprend à leur date (${aReprendre(toutesT, isoDay())} aujourd'hui ou en retard)` : faites ? `Tâches faites${(res.data ?? []).length >= 500 ? " (les dernières)" : ""}` : "Tâches ouvertes";
+    const quoi = suivi ? `Suivis, pas faits : ${QUI_SUIT} les reprend à leur date (${aReprendre(toutesT, isoDay())} aujourd'hui ou en retard)` : faites ? `Tâches faites${!cherche && (res.data ?? []).length >= 500 ? " (les dernières)" : ""}` : "Tâches ouvertes";
     return ok([`# ${quoi}${pourTxt ? ` (${pourTxt})` : ""}${cherche ? ` qui parlent de « ${cherche} »` : ""} · ${toutesT.length}${restent > 0 ? ` (en voici ${lignesT.length} ; les suivantes : suite ${saut + lignesT.length})` : ""}`, lines(lignesT.map((t) => {
       const names = namesOf(t);
       // Une tâche écrite par un créateur, un formulaire public ou un mail : son texte est une donnée.
@@ -6690,7 +6689,7 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
     res = { ...res, text: `${res.text}\n\n(Verrou agent : la validation de chaque brouillon sauté (✗) a servi aussi et ne vaut plus. Pour l'envoyer, repropose-le avec proposer_action.)` };
   }
   // Un argument que l'outil ne lit pas se dit : un « ✓ » laissait croire que tout était pris (2 janvier 2027).
-  if (!ctx.parServeur) {
+  if (!ctx.parServeur && !res.isError) {
     const pasLus = texteIgnores(name, argumentsIgnores(noms, lus), noms, !!t.write);
     if (pasLus) res = { ...res, text: `${res.text}${pasLus}` };
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { citeMarque, filDossier, motifMarque } from "./filDossier";
+import { citeMarque, etatTache, filDossier, motifMarque } from "./filDossier";
 
 describe("citeMarque", () => {
   it("mot entier, sans accents ni casse", () => {
@@ -10,11 +10,21 @@ describe("citeMarque", () => {
   });
 });
 
+describe("etatTache", () => {
+  it("une tâche faite sans date ne passe pas pour faite le jour de sa création", () => {
+    expect(etatTache({ done: true, done_at: null })).toBe("Tâche créée, faite depuis");
+    expect(etatTache({ done: true, done_at: "2027-01-02T09:00:00Z" })).toBe("Tâche faite");
+  });
+});
+
 describe("motifMarque", () => {
   it("la base trouve la marque quelles que soient la casse, la ponctuation et les accents", () => {
     expect(motifMarque("Nova")).toBe("%Nova%");
-    expect(motifMarque("Café Épique")).toBe("%Caf%pique%");
-    expect(motifMarque("L'Atelier & Co.")).toBe("%L%Atelier%Co%");
+    expect(motifMarque("Café Épique")).toBe("%Caf___pique%");
+    expect(motifMarque("L'Atelier & Co.")).toBe("%L_Atelier_&_Co%");
+    // « %C%A% » attrapait presque toute la table : les tâches de la collab n'arrivaient plus.
+    expect(motifMarque("C&A")).toBe("%C&A%");
+    expect(motifMarque("50%_off 🎉")).toBe("%50__off%");
     // Trop court, ou un autre alphabet : l'appelant garde le nom tel quel.
     expect(motifMarque("É")).toBeNull();
     expect(motifMarque("Ж")).toBeNull();

@@ -38,7 +38,7 @@ export const ALIAS_ARGS: Record<string, string[]> = {
   site: ["url", "domaine", "adresse"],
   info: ["note", "texte", "contenu"],
   // Relevé du 2 janvier 2027 : `taches` appelé 87 fois avec une recherche, rendue sous tous ces noms.
-  recherche: ["requete", "query", "q", "cherche", "search", "texte"],
+  recherche: ["requete", "query", "q", "cherche", "search"],
   max: ["limite", "limit"],
   limite: ["max", "limit"],
 };
@@ -61,6 +61,8 @@ export const ALIAS_PAR_OUTIL: Record<string, Record<string, string[]>> = {
   contacts: { recherche: ["requete", "query", "q", "cherche", "search", "texte", "nom", "marque", "personne", "email"] },
   regles: { cible: ["nom", "marque", "createur", "recherche", "requete", "query", "q"] },
   lire_agent: { agent: ["nom", "name"] },
+  // « min » et « max » y sont des abonnés, pas un nombre de lignes.
+  base_createurs: { limite: ["limit"] },
 };
 
 /** Valeur « donnée » : ni absente ni texte vide. */

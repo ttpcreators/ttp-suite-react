@@ -58,8 +58,9 @@ export function citeMarque(texte: string | null | undefined, marque: string): bo
 
 /** Le motif de la base pour lire les lignes qui citent la marque (citeMarque tranche ensuite), ou null si son nom est trop court. */
 export function motifMarque(marque: string): string | null {
-  const mots = marque.split(/[^A-Za-z0-9]+/).filter(Boolean);
-  return mots.join("").length < 2 ? null : `%${mots.join("%")}%`;
+  // Un seul caractère à la place d'un accent, d'une espace ou d'une apostrophe : « C&A » ne doit pas attraper toute la table.
+  const nom = marque.normalize("NFC").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+  return nom.replace(/[^A-Za-z0-9]/g, "").length < 2 ? null : `%${nom.replace(/[^A-Za-z0-9&]/gu, "_")}%`;
 }
 
 const CANAUX: Record<string, { genre: GenreFil; nom: string }> = {
@@ -88,9 +89,11 @@ const STATUTS: Record<string, string> = {
 };
 
 /** Où en est une tâche. Un suivi du Claude de Gianni est coché dans la base, mais pas fait ; une tâche fermée au tri non plus. */
-export function etatTache(t: { done?: boolean | null; status?: string | null; descr?: string | null; due?: string | null }): string {
+export function etatTache(t: { done?: boolean | null; status?: string | null; descr?: string | null; due?: string | null; done_at?: string | null }): string {
   if (estSuivi({ done: t.done, descr: t.descr })) return `En suivi${reprise(t) ? `, ${ditReprise(t)}` : ""}`;
   if (!t.done && t.status !== "Fait") return "Tâche créée";
+  // Faite, mais quand ? La ligne est à la date de sa création : elle le dit.
+  if (t.done_at === null) return "Tâche créée, faite depuis";
   return /Fermée au tri/.test(t.descr ?? "") ? "Fermée au tri" : "Tâche faite";
 }
 

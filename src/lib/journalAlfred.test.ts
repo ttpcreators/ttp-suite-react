@@ -45,6 +45,14 @@ describe("ligneDuFil", () => {
     for (const a of ["Point du matin", "Bilan du vendredi", "Prospection du jour", "Veille 13 h", "Ménage des tâches"]) expect(nova(a, "Nova, Velta, Brio")).toBeNull();
     expect(nova("Bilan envoyé à Nova", "3 Reels")).toEqual({ titre: "Bilan envoyé à Nova", detail: "3 Reels" });
   });
+  it("un titre qui nomme la marque reste, même s'il commence comme un point ; un mot seul n'est pas un code", () => {
+    const nova = (t: string) => /nova/i.test(t);
+    for (const action of ["Revue du contrat Nova", "Mise à jour du devis Nova", "Rapport envoyé à Nova"]) expect(ligneDuFil({ action, detail: "ok" }, nova), action).toEqual({ titre: action, detail: "ok" });
+    expect(ligneDuFil({ action: "relance", detail: "Nova, deuxième mail" }, nova)).toEqual({ titre: "Relance", detail: "Nova, deuxième mail" });
+    expect(ligneDuFil({ action: "Tâche cochée", detail: "Nova" }, nova)).toBeNull();
+    expect(ligneDuFil({ action: "", detail: "Visio avec Julie de Nova, elle propose 800 €" }, nova)).toBeNull();
+    expect(journalVisible({ action: "", detail: "Appel avec Julie de Nova : une collab" })).toBe(false);
+  });
   it("quand seul le texte cite la marque, montre la phrase qui la cite", () => {
     expect(nova("3 mails partis", "Velta : relance. Nova : devis envoyé à Julie. Brio : merci.")).toEqual({ titre: "3 mails partis", detail: "Nova : devis envoyé à Julie." });
     const long = nova("Mails validés", `${"Un long début qui parle d'autre chose, ".repeat(4)}puis Nova répond oui`);

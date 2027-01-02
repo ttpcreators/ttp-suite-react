@@ -50,6 +50,11 @@ export function ligneJournal(p: { userId: string; grantId: string; tool: string;
     const lus = normaliserArgs(["agent", "action", "detail"], dits, p.tool).args;
     if (raconteUnAppel(lus.action) || (!String(lus.action ?? "").trim() && raconteUnAppel(lus.detail))) p = { ...p, args: { agent: dits.agent, action: "Appel traité" } };
   }
+  // Un échange au téléphone : sa note reste dans la fiche du contact.
+  if (p.tool === "noter_echange_contact") {
+    const { contact, canal, type, date, note } = normaliserArgs(["contact", "canal", "type", "note", "date"], dits, p.tool).args;
+    if (canal === "tel" || raconteUnAppel(note)) p = { ...p, args: { contact, canal, type, date } };
+  }
   let summary = "";
   try {
     // Les valeurs courtes d'abord (1er décembre 2026) : le résumé est coupé à MAX_RESUME, et un long

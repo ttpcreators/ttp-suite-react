@@ -387,22 +387,27 @@ export function AlfredSurFiche({ contexte, lien, exemple }: { contexte: string; 
   return <DemanderAlfred contexte={contexte} lien={lien} exemple={exemple} />;
 }
 
+const TACHE = "text, descr, due, created_at, done, done_at, done_by";
+type TacheLue = { text: string; descr: string | null; due: string | null; created_at: string; done: boolean; done_at: string | null; done_by: string | null };
+
 export function DossierCollab({ collab }: { collab: { id: string; brand: string; creator: string | null; created_at?: string | null } }) {
   const [lignes, setLignes] = useState<Ligne[] | null>(null);
   useEffect(() => {
     let vivant = true;
     const marque = collab.brand.replace(/[%_,()]/g, " ").trim();
     const like = `%${marque}%`;
-    const motif = JSON.stringify(motifMarque(collab.brand) ?? like);
+    const motif = motifMarque(collab.brand) ?? like;
+    const cite = JSON.stringify(motif);
     void Promise.all([
       supabase.from("agency_activity").select("created_at, actor_name, verb, entity, label, detail").neq("entity", "todos").ilike("label", like).order("created_at", { ascending: false }).limit(40),
-      supabase.schema("agent").from("journal").select("cree_le, action, detail").or(`action.ilike.${motif},detail.ilike.${motif}`).not("action", "in", `(${DOUBLONS_DU_FIL.map((x) => JSON.stringify(x)).join(",")})`).order("cree_le", { ascending: false }).limit(60),
-      // Les tâches de la collab, et celles qui citent la marque : leur état vient d'ici, le journal de l'équipe dirait « terminée » d'un suivi.
-      supabase.from("todos").select("collab_id, text, descr, due, created_at, done, done_at, done_by").or(`collab_id.eq.${collab.id},text.ilike.${motif}`).order("created_at", { ascending: false }).limit(60),
+      supabase.schema("agent").from("journal").select("cree_le, action, detail").or(`action.ilike.${cite},detail.ilike.${cite}`).not("action", "in", `(${DOUBLONS_DU_FIL.map((x) => JSON.stringify(x)).join(",")})`).order("cree_le", { ascending: false }).limit(60),
+      // Leur état vient d'ici : le journal de l'équipe dirait « terminée » d'un suivi. Celles de la collab, puis celles qui citent la marque.
+      supabase.from("todos").select(TACHE).eq("collab_id", collab.id).order("created_at", { ascending: false }).limit(60),
+      supabase.from("todos").select(TACHE).ilike("text", motif).or(`collab_id.is.null,collab_id.neq.${collab.id}`).order("created_at", { ascending: false }).limit(60),
       supabase.from("invoices").select("ref, status, created_at, paid_at").eq("collab_id", collab.id).limit(10),
       supabase.from("contacts").select("brand, touches").ilike("brand", like).limit(3),
       supabase.schema("agent").from("demandes").select("cree_le, texte, auteur, reponse, repondu_le").eq("lien", collabDeepLink(collab.id)).limit(20),
-    ]).then(([act, jr, td, inv, ct, dm]) => {
+    ]).then(([act, jr, td, tm, inv, ct, dm]) => {
       if (!vivant) return;
       const out: Ligne[] = [];
       for (const a of (act.data as { created_at: string; actor_name: string | null; verb: string; entity: string; label: string | null; detail: string | null }[] | null) ?? []) {
@@ -415,11 +420,11 @@ export function DossierCollab({ collab }: { collab: { id: string; brand: string;
         const l = ligneDuFil(j, (t) => citeMarque(t, collab.brand));
         if (l) out.push({ quand: j.cree_le, quoi: l.detail ? `${l.titre} : ${l.detail.slice(0, 280)}` : l.titre, qui: "Alfred" });
       }
-      for (const t of (td.data as { collab_id: string | null; text: string; descr: string | null; due: string | null; created_at: string; done: boolean; done_at: string | null; done_by: string | null }[] | null) ?? []) {
-        if (t.collab_id !== collab.id && !citeMarque(t.text, collab.brand)) continue;
-        out.push({ quand: t.created_at, quoi: `Tâche créée : ${t.text}` });
+      for (const t of [...((td.data as TacheLue[] | null) ?? []), ...((tm.data as TacheLue[] | null) ?? []).filter((x) => citeMarque(x.text, collab.brand))]) {
         const etat = etatTache(t);
-        if (etat !== "Tâche créée") out.push({ quand: t.done_at ?? t.created_at, quoi: `${etat} : ${t.text}`, qui: etat === "Tâche faite" ? t.done_by : null });
+        const creee = etat.startsWith("Tâche créée");
+        out.push({ quand: t.created_at, quoi: `${creee ? etat : "Tâche créée"} : ${t.text}` });
+        if (!creee) out.push({ quand: t.done_at ?? t.created_at, quoi: `${etat} : ${t.text}`, qui: etat === "Tâche faite" ? t.done_by : null });
       }
       for (const f of (inv.data as { ref: string; status: string; created_at: string; paid_at: string | null }[] | null) ?? []) {
         out.push({ quand: f.created_at, quoi: f.ref ? `Facture ${f.ref} créée` : "Brouillon de facture créé" });

@@ -30,11 +30,13 @@ export const ID_APPEL = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 export const OUTILS_APPELS = ["deposer_appel", "retirer_appel", "lire_appels", "lire_texte_appel", "personne_appel"] as const;
 /**
  * Une entrée de journal qui raconte un appel ou son débrief (« Appel · Nova », « Visio avec Léa », « Compte rendu
- * de l'appel ») : trois comptes lisent le journal, le contenu n'y va pas. Ni un appel d'offres, ni un bilan de campagne.
+ * de l'appel ») : trois comptes lisent le journal, le contenu n'y va pas. Un appel d'offres ou à projets, le débrief
+ * d'une campagne ou d'une collab n'en sont pas ; « Appel avec Julie : elle veut une collab » en est un.
  */
+const PAS_UN_APPEL = /^(appel (d offres?|a (projets?|candidatures?|idees))|debrief (de |du |d )?(la |l )?(campagne|collab|bilan))\b/;
 export const raconteUnAppel = (titre: unknown): boolean => {
   const t = plat(titre);
-  return /^(appel|call|visio|debrief)\b/.test(t) && t !== "appel traite" && !/^appel (d offres?|a )|campagne|collab|bilan/.test(t) || /^(compte rendu|resume|retour)\b.*\b(appel|call|visio|rendez vous|rdv)\b/.test(t);
+  return /^(appel|call|visio|debrief)\b/.test(t) && t !== "appel traite" && !PAS_UN_APPEL.test(t) || /^(compte rendu|resume|retour)\b.*\b(appel|call|visio|rendez vous|rdv)\b/.test(t);
 };
 export const REFUS_JOURNAL = "Refusé (détail gardé hors du journal : appels).";
 

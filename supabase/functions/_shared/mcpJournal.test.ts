@@ -49,6 +49,14 @@ describe("journal du connecteur Claude", () => {
     expect(l({ agent: "Alfred", titre: "Mail envoyé", texte: "ZZZ" })).toContain("ZZZ");
   });
 
+  it("ni celui qui parle d'une collab, ni la note d'un échange au téléphone", () => {
+    const l = (tool: string, args: unknown) => ligneJournal({ userId: "u1", grantId: "g1", tool, args, res: { text: "ok" } }).summary;
+    expect(l("noter_journal", { agent: "Alfred", texte: "Appel avec Julie de Nova : elle veut une collab en mars, ZZZ" })).not.toContain("ZZZ");
+    expect(l("noter_echange_contact", { contact: "c1", canal: "tel", note: "ZZZ", date: "2027-01-02" })).toBe('{"contact":"c1","canal":"tel","date":"2027-01-02"}');
+    expect(l("noter_echange_contact", { contact: "c1", canal: "autre", texte: "Appel de Julie : ZZZ" })).not.toContain("ZZZ");
+    expect(l("noter_echange_contact", { contact: "c1", canal: "email", note: "Devis envoyé" })).toContain("Devis envoyé");
+  });
+
   it("retire la raison pour le repli d'avant le SQL", () => {
     const l = ligneJournal({ userId: "u1", grantId: "g1", tool: "envoyer_mail", args: {}, res: { text: "Message vide.", isError: true } });
     expect(sansErreur(l)).toEqual({ user_id: "u1", grant_id: "g1", tool: "envoyer_mail", summary: "{}", ok: false });

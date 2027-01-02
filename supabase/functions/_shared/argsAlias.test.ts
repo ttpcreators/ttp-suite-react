@@ -74,6 +74,10 @@ describe("relevé du 2 janvier 2027 : ce qui se perdait sans un mot", () => {
     // `marque` et `recherche` tous deux lus : chacun garde le sien.
     expect(n(["marque", "recherche"], { marque: "Nova" })).toEqual({ marque: "Nova" });
   });
+  it("un texte à noter ne devient pas une recherche, ni un nombre d'abonnés une limite", () => {
+    expect(normaliserArgs(["contact", "recherche", "note"], { contact: "c1", texte: "répond vite" }, "noter_favori").args).toEqual({ contact: "c1", note: "répond vite" });
+    expect(normaliserArgs(["niche", "limite"], { min: 5000, max: 50000 }, "base_createurs").args).toEqual({ min: 5000, max: 50000 });
+  });
   it("dit ce qui n'a pas été lu ; un doublon ou un nom vide ne perd rien", () => {
     const p = ["boite", "a", "cci", "message"];
     expect(argumentsIgnores(p, { boite: "talent", a: "a@b.fr", message: "Bonjour", cc: "c@b.fr" })).toEqual(["cc"]);

@@ -87,6 +87,11 @@ describe("ce qui n'est pas lu se dit", () => {
     expect(r.texte).toMatch(/^✓ Noté .*\n\n⚠️ Pas lu : « urgence »\. noter_journal ne lit que : agent, action, detail\./);
     expect(note()).toHaveLength(1);
   });
+  it("rien de plus sur un refus : rien n'a été écrit", async () => {
+    const r = await appeler("noter_journal", { agent: "Alfred", urgence: "haute" });
+    expect(r.erreur).toBe(true);
+    expect(r.texte).not.toContain("Pas lu");
+  });
   it("rien de plus quand tout est lu, ni pour ce que le serveur fait lui-même", async () => {
     expect((await appeler("taches", { pour: "libre" })).texte).not.toContain("Pas lu");
     expect((await appeler("noter_journal", { agent: "Alfred", action: "A b", zz: "1" }, { parServeur: true })).texte).not.toContain("Pas lu");
@@ -102,7 +107,7 @@ describe("taches : une recherche cherche", () => {
     expect(await titres({})).toHaveLength(3);
   });
   it("dans les tâches faites aussi", async () => {
-    expect(await titres({ faites: true, recherche: "épique devis" })).toEqual(["Devis Épique envoyé"]);
+    for (const recherche of ["épique devis", "epique", "EPIQUE"]) expect(await titres({ faites: true, recherche }), recherche).toEqual(["Devis Épique envoyé"]);
     expect((await appeler("taches", { faites: true, recherche: "Épique" })).texte).toMatch(/^# Tâches faites qui parlent de « Épique » · 1/);
   });
 });
