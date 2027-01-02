@@ -1,6 +1,6 @@
 // Les vrais outils du connecteur, de bout en bout, avec un faux Gmail et une fausse base en
 // mémoire. Aucun réseau : toute adresse inconnue fait échouer le test, un envoi aussi.
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ENV: Record<string, string> = { VALIDATION_COMPTE_ID: "11111111-1111-4111-8111-111111111111", VALIDATION_BOT_TOKEN: "jeton-test", VALIDATION_CHAT_ID: "-1", VALIDATION_WEBHOOK_SECRET: "secret-test", TELEGRAM_CHAT_ID: "7" };
 let webhook: (r: Request) => Promise<Response>;
@@ -24,6 +24,18 @@ let sourd = false;
 /** Les écritures ou lectures que la base refuse. */
 let pannes: (table: string, op: string, val: L | null) => boolean = () => false;
 let n = 0;
+/** Le contrôle du domaine traîne, et voici ce qui arrive pendant ce temps. */
+let pendantLeDns: (() => void) | null = null;
+/** Les lectures (base et Gmail) qui partent ensemble font une vague ; null : rien n'est compté. */
+let vagues: number | null = null;
+let enAttente: (() => void)[] = [];
+const vague = () => vagues === null ? Promise.resolve() : new Promise<void>((ok) => {
+  if (enAttente.push(ok) > 1) return;
+  setTimeout(() => {
+    vagues = (vagues ?? 0) + 1;
+    enAttente.splice(0).forEach((f) => f());
+  }, 2);
+});
 
 // ── Fausse base : juste les filtres dont ces outils se servent ──
 function requete(table: string) {
@@ -46,7 +58,7 @@ function requete(table: string) {
   };
   const q: any = new Proxy({}, {
     get: (_o, k: string) => {
-      if (k === "then") return (ok: any, ko: any) => Promise.resolve(fin()).then(ok, ko);
+      if (k === "then") return (ok: any, ko: any) => vague().then(fin).then(ok, ko);
       return (a: any, b: any, c: any) => {
         if (k === "insert" || k === "update") { op = k; val = a; }
         else if (k === "eq") f.push((r) => r[a] === b);
@@ -88,12 +100,14 @@ function message(raw: string): L {
 }
 const rep = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status });
 async function faux(url: string, init: RequestInit = {}): Promise<Response> {
+  await vague();
   const u = new URL(url);
   const methode = init.method ?? "GET";
   if (u.hostname === "api.telegram.org") {
     groupe.push({ methode: u.pathname.split("/").pop()!, corps: JSON.parse(String(init.body)) });
     return rep({ ok: true, result: { message_id: 900 + groupe.length } });
   }
+  if (/dns/.test(u.hostname) && pendantLeDns) { await new Promise((ok) => setTimeout(ok, 20)); pendantLeDns(); }
   if (/dns/.test(u.hostname)) return rep({ Status: 0, Answer: [{ type: 15, data: "10 mx.test." }] });
   if (u.hostname !== "gmail.googleapis.com") throw new Error(`réseau interdit en test : ${url}`);
   if (sourd) return rep({ error: { message: "x" } }, 503);
@@ -148,6 +162,8 @@ beforeEach(() => {
   envois = [];
   envoi = "interdit";
   sourd = false;
+  vagues = null;
+  pendantLeDns = null;
   pannes = () => false;
   tables = {
     mcp_grants: [{ id: ctx.grantId, user_id: ENV.VALIDATION_COMPTE_ID, agent: true, revoked_at: null, client_id: "c" }],
@@ -160,6 +176,77 @@ it("le relais (relais.ts) ne refait jamais un outil qui écrit, ni « à faire �
   const { outilEcrit } = await import("./tools.ts");
   expect(["creer_brouillon_mail", "creer_tache", "a_faire", "a_valider"].map(outilEcrit)).toEqual([true, true, true, true]);
   expect(["contacts", "dossier", "rechercher_mails", "outil_inconnu"].map(outilEcrit)).toEqual([false, false, false, false]);
+});
+
+describe("un brouillon rapide (2 janvier 2027 : 35 lectures l'une après l'autre, 5 s)", () => {
+  it("les lectures partent ensemble", async () => {
+    vagues = 0;
+    await creer({ concerne: "Zoé Test", signature: true });
+    const nouveau = vagues;
+    vagues = 0;
+    await creer({ concerne: "Zoé Test", fil: "f9", objet: "Re: Vidéo Nova" });
+    // 6 et 7 le jour de l'écriture, 22 et 23 avant.
+    expect(Math.max(nouveau, vagues), `${nouveau} et ${vagues} vagues`).toBeLessThanOrEqual(10);
+  });
+
+  it("mais les refus gardent leur ordre", async () => {
+    tables.ne_plus_contacter = [{ email: "julie@nova.test", domaine: null, raison: "refus" }];
+    tables.mcp_log = [{ user_id: ENV.VALIDATION_COMPTE_ID, tool: "creer_brouillon_mail", ok: true, summary: '{"a":"julie@nova.test","objet":"Autre"}', at: new Date().toISOString() }];
+    const refus = async (plus: L) => (await outil("creer_brouillon_mail", { ...MAIL, objet: "Un sujet", message: "Coucouuu [prénom],\n\nNotre agence vous envoie le brief en pièce jointe.", ...plus })).texte;
+    // Tout est faux à la fois : chaque correction montre le refus suivant.
+    expect(await refus({ cci: "faux" })).toContain("(cci) invalide");
+    expect(await refus({})).toContain("ne plus contacter");
+    tables.ne_plus_contacter = [];
+    expect(await refus({})).toContain("tu as déjà préparé un autre mail");
+    expect(await refus({ autre_sujet: true, cci: "zoe.createur@exemple.test" })).toContain("est en copie");
+    expect(await refus({ autre_sujet: true })).toContain("ton trop familier");
+    const poli = { autre_sujet: true, message: "Bonjour,\n\nNotre agence vous envoie le brief en pièce jointe." };
+    expect(await refus(poli)).toContain("comme une agence");
+    expect(await refus({ ...poli, message: poli.message.replace("Notre agence vous envoie", "Voici") })).toContain("pièce jointe");
+    expect(drafts.size).toBe(0);
+  });
+});
+
+describe("un contrôle qui traîne ne laisse rien passer", () => {
+  const apres4s = (arrive: () => void) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const t = Date.now();
+    pendantLeDns = () => { vi.setSystemTime(t + 4000); arrive(); };
+  };
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("l'autre mail qu'un second passage vient de préparer", async () => {
+    apres4s(() => { tables.mcp_log = [{ user_id: ENV.VALIDATION_COMPTE_ID, tool: "creer_brouillon_mail", ok: true, summary: '{"a":"julie@nova.test","objet":"Autre"}', at: new Date().toISOString() }]; });
+    expect((await outil("creer_brouillon_mail", MAIL)).texte).toContain("tu as déjà préparé un autre mail");
+    expect(drafts.size).toBe(0);
+  });
+
+  it("le mail que Gianni vient d'écrire à la même personne", async () => {
+    apres4s(() => { tables.mcp_log = [{ user_id: "un-autre-compte", tool: "creer_brouillon_mail", ok: true, summary: '{"a":"julie@nova.test","objet":"Autre"}', at: new Date().toISOString() }]; });
+    const r = await outil("creer_brouillon_mail", MAIL);
+    expect(r.erreur).toBe(true);
+    expect(r.texte).toContain("julie@nova.test");
+    expect(drafts.size).toBe(0);
+  });
+
+  it("« ne plus contacter », posé pendant ce temps", async () => {
+    apres4s(() => { tables.ne_plus_contacter = [{ email: "julie@nova.test", domaine: null, raison: "refus" }]; });
+    const r = await outil("creer_brouillon_mail", MAIL);
+    tables.ne_plus_contacter = [];
+    expect(r.texte).toContain("Brouillon non créé");
+    expect(r.texte).toContain("ne plus contacter");
+    expect(drafts.size).toBe(0);
+  });
+
+  it("le oui de Marc donné pendant ce temps : son mail n'est pas retouché", async () => {
+    const r = await creer();
+    await outil("proposer_action", { agent: "Alfred", type: "brouillon_mail", contenu: "x", boite: "talent", brouillon: r.id });
+    const avant = JSON.stringify(drafts.get(r.id));
+    apres4s(() => { tables.actions[0].statut = "valide"; });
+    const retouche = await outil("creer_brouillon_mail", { ...MAIL, message: "Bonjour,\n\nVoici la vidéo, version corrigée.\n\nBelle journée" });
+    expect(retouche.texte).toContain("Marc a déjà validé ce mail");
+    expect(JSON.stringify(drafts.get(r.id))).toBe(avant);
+  });
 });
 
 describe("le Cci d'un brouillon, du brouillon à la carte", () => {
