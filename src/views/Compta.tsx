@@ -271,7 +271,8 @@ export function Compta() {
               </HelpTip>
             }
             valeur={formatEuro(box.dispo)}
-            note={box.dispo < 0 ? "Il manque de quoi tout mettre de côté" : "Ce que l'agence peut dépenser"}
+            note={box.dispo < 0 ? undefined : "Ce que l'agence peut dépenser"}
+            retard={box.dispo < 0 ? "Il manque de quoi tout mettre de côté" : undefined}
             blocs={[
               { label: "Sur le compte pro", valeur: formatEuro(box.solde) },
               { label: "À mettre de côté", valeur: formatEuro(aside) },

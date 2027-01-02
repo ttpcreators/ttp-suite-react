@@ -8,7 +8,8 @@ import CarteCourbe, { Courbe } from "@/components/ui/carte-courbe";
 import { CarteTotal } from "@/components/ui/carte-total";
 import { FilterPanel } from "@/components/ui/filter-panel";
 import { GroupeChiffres, LigneChiffre } from "@/components/ui/lignes-chiffres";
-import { LogoMarque } from "@/components/ui/logo-marque";
+import { CreatorAvatar } from "@/components/ui/creator-avatar";
+import { useCreators } from "@/lib/useCreators";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { glisser } from "@/lib/glisser";
 import { useIsPhone } from "@/lib/iosUi";
@@ -288,6 +289,7 @@ function CourbeRoster({ points }: { points: { label: string; value: number }[] }
 
 function AllCreatorsPanel({ entries, onOpen, period, setPeriod, visible }: { entries: SuiviEntry[]; onOpen: (creator: string) => void; period: string; setPeriod: (p: string) => void; visible: boolean }) {
   const telephone = useIsPhone();
+  const creators = useCreators();
   const [sort, setSort] = useState<SortKey>("lastEr");
   // `period` ("" = toutes périodes ; sinon "aaaa-mm") vit dans le parent : conservé au retour de la vue « Un créateur ».
   // Périodes disponibles (mois présents dans les mesures), récent d'abord.
@@ -397,9 +399,9 @@ function AllCreatorsPanel({ entries, onOpen, period, setPeriod, visible }: { ent
               {rows.map((r) => (
                 <LigneChiffre
                   key={r.creator}
-                  avant={<LogoMarque marque={titleCase(r.creator)} className="h-10 w-10 shrink-0 rounded-[12px]" />}
+                  avant={<CreatorAvatar name={r.creator} photoUrl={creators.find((c) => c.name.trim().toLowerCase() === r.creator.trim().toLowerCase())?.photo_url} className="h-10 w-10 shrink-0 rounded-[12px] text-[13px]" />}
                   titre={titleCase(r.creator)}
-                  detail={[PLATFORM_LABELS[r.platform] ?? r.platform, r.followers > 0 ? `${fmtCompact(r.followers)} abonnés` : ""].filter(Boolean).join(" · ")}
+                  detail={[PLATFORM_LABELS[r.platform] ?? r.platform, sort === "measures" ? `${r.measures} mesure${r.measures > 1 ? "s" : ""}` : sort === "bestEr" ? `record ${taux(r.bestEr)}` : r.followers > 0 ? `${fmtCompact(r.followers)} abonnés` : ""].filter(Boolean).join(" · ")}
                   valeur={taux(r.lastEr)}
                   sous={r.dEr ? `${r.dEr > 0 ? "+" : ""}${String(r.dEr).replace(".", ",")} pt` : undefined}
                   onClick={() => onOpen(r.creator)}

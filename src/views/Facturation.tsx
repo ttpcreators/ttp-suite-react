@@ -1610,6 +1610,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
       ) : (
         <div className="mb-3 flex min-h-11 items-center justify-between text-[17px] text-foreground">
           <button type="button" onClick={() => closeEditor()} className="min-h-11">Annuler</button>
+          {dirty && !saving && <span className="min-w-0 truncate px-2 text-[13px] text-muted-foreground">Modifications non enregistrées</span>}
           {draft && (
             <button type="button" onClick={() => void saveDraft()} disabled={saving} className="min-h-11 font-medium disabled:opacity-40">
               {saving ? "Enregistrement…" : "Enregistrer"}
@@ -1720,7 +1721,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
             )}
             {canSend && savedQuote && !factureDuDevis(savedQuote) && (
               <button type="button" onClick={() => convertQuote(savedQuote)} className={editorBtn}>
-                <FileSignature className="h-4 w-4" /> Transformer en facture
+                <FileSignature className="h-4 w-4" /> {phone ? "Facturer" : "Transformer en facture"}
               </button>
             )}
             <button type="button" onClick={() => printHtml(liveHtml)} className={editorBtn}>
