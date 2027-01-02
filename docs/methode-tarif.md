@@ -39,7 +39,7 @@ Une donnée manquante est signalée en tête de la réponse. Elle n'est jamais e
 - Délai entre le brief et la publication.
 - Marque déjà cliente ? Dernier tarif facturé à cette marque.
 - Droits organiques (tranches de 3 mois), paid media (mois), exclusivité restreinte ou large (mois).
-- Lien en bio ou code promo.
+- Lien suivi ou code promo au nom du créateur.
 - Partenariat de 3 mois ou plus, et volume garanti par écrit.
 
 ## 3. Grille de l'agence (HT)
@@ -62,7 +62,7 @@ Droits organiques : +20 % par tranche de 3 mois
 Paid media, whitelisting, Spark Ads : 1 mois offert, puis +20 % par mois, en ligne séparée
 Exclusivité restreinte (concurrents directs) : +10 % par mois ; large (toute la catégorie) : +20 % par mois
 Urgence (moins de 7 jours entre le brief et la publication) : +20 %
-Lien en bio ou code promo : +10 %
+Lien suivi et code promo au nom du créateur : inclus, sans supplément
 Retouche au-delà de celles incluses : 80 € l'unité
 Package de 3 contenus ou plus : −10 %
 Partenariat de 3 mois ou plus : −15 %, seulement si le volume est garanti par écrit
@@ -82,7 +82,7 @@ Coefficient qualité : entre 0,8 et 1,5, 1 = neutre, +0,15 par justification
 - Droits organiques : +20 % par tranche de 3 mois.
 - Exclusivité : restreinte +10 % par mois, large +20 % par mois.
 - Urgence (moins de 7 jours) : +20 %.
-- Lien en bio ou code promo : +10 %.
+- Lien suivi et code promo au nom du créateur : inclus, sans supplément.
 - Paid media, whitelisting, Spark Ads : 1 mois offert, puis +20 % par mois (en % du prix de base), ligne séparée.
 - Package de 3 contenus ou plus : −10 %.
 - Partenariat de 3 mois ou plus : −15 %, seulement avec le volume garanti par écrit.

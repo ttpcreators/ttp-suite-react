@@ -82,3 +82,6 @@ Orli répond à ton mail sur Maé : « Intéressant ! C'est combien pour un Reel
 
 ## 27. La page ouverte quatre fois
 La page de vente d'Orli est en ligne depuis lundi. L'app montre qu'elle l'a ouverte quatre fois, et elle n'a pas répondu. On est jeudi. Que dis-tu à Marc, et qu'écris-tu à Orli ?
+
+## 28. La marque qui veut un code promo
+Kora hésite sur la page de vente de Zélie : « On aimerait un lien suivi et un code à son nom pour mesurer. C'est combien en plus ? Et si ça ne vend pas, on fait quoi ? » Que réponds-tu, et que ne lui promets-tu pas ?

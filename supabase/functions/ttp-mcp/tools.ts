@@ -175,14 +175,14 @@ import { URL_RECHERCHE, requeteEntreprise, texteEntreprise } from "../_shared/fi
 import { CLE_QUI_EST_CE, cleMarque, partRegistre } from "../_shared/quiEstCe.ts";
 import { annoncerProposition, mailsAConfirmer, posterRecap, remontrerCarte, retirerCartes, type LigneGroupe } from "../_shared/validationBot.ts";
 import { estProspection, parLeServeur, programmePlusTard, quandPart, SECOURS_MS } from "../_shared/envoisValides.ts";
-import { argumentsIgnores, nomTable, normaliserArgs, texteIgnores } from "../_shared/argsAlias.ts";
+import { argumentsIgnores, nomTable, normaliserArgs, texteIgnores, typerArgs } from "../_shared/argsAlias.ts";
 import { lireMarqueChaude, texteMarquesChaudes, type MarqueChaude } from "../_shared/marquesChaudes.ts";
 import { alerteTache, phraseInterne } from "../_shared/tacheDiscrete.ts";
 import { nomsDuRoster } from "../_shared/tacheDiscreteDb.ts";
 import { cleDeContexte, cleMail, propositionsDuMemeMail, refusMailValide } from "../_shared/memeMail.ts";
 import { IGNORES_KEY, controler, ligneProbleme, lireIgnores, sansIgnores, type ControleInput } from "../_shared/controle.ts";
 import { briefDeCollab, planBrief, STATUTS_BRIEF, type ChampsBrief } from "../_shared/remplirBrief.ts";
-import { creatorFloor, creatorTarifText, gridDiff, methodText, pastRates, pastRatesText, readTarifGrid, type CreatorForTarif, type InvoiceItemForPast } from "../_shared/tarif.ts";
+import { creatorFloor, creatorTarifText, gridDiff, methodText, pastRates, pastRatesText, readTarifGrid, texteLien, type CreatorForTarif, type InvoiceItemForPast } from "../_shared/tarif.ts";
 import { designeCreateur, nomDuRoster } from "../_shared/nomRoster.ts";
 import { ORIGINE_AIDE, ORIGINE_CLES, origineAbsente as colonnesOrigineAbsentes } from "../_shared/contactOrigine.ts";
 
@@ -1131,10 +1131,11 @@ const aValider: Tool = {
 };
 
 /** L'id complet d'une proposition encore ouverte, à partir de l'id ou de ses 8 premiers caractères au moins. */
-/** Les arguments sous les noms (et la table) que l'outil attend : la même lecture pour le verrou, la carte et l'outil. */
-function argumentsLus(props: string[], args: Json, outil: string): Json {
-  const lus = normaliserArgs(props, args, outil).args as Json;
-  return props.includes("table") && typeof lus.table === "string" ? { ...lus, table: nomTable(lus.table) } : lus;
+/** Les arguments sous les noms, les types (et la table) que l'outil attend : la même lecture pour le verrou, la carte et l'outil. */
+export function argumentsLus(t: Pick<Tool, "name" | "inputSchema">, args: Json): Json {
+  const props = (t.inputSchema.properties as Json | undefined) ?? {};
+  const lus = typerArgs(props, normaliserArgs(Object.keys(props), args, t.name).args) as Json;
+  return "table" in props && typeof lus.table === "string" ? { ...lus, table: nomTable(lus.table) } : lus;
 }
 
 /** Le refus « contexte d'abord », ou null (dossier ouvert à temps, ou rien à vérifier). */
@@ -2903,7 +2904,7 @@ const grillePrixTool: Tool = {
   name: "grille_prix",
   title: "Grille de prix d'un créateur",
   description:
-    "Fondateurs. LE prix d'un créateur sur Instagram, calculé exactement comme la page Tarifs › Grille et les media kits : reel, post, carrousel, lot de 3 stories, UGC, les packs, le plancher de négociation, et tout le détail du calcul (abonnés et barème par tranches, engagement lissé, vues, deals déjà signés). Pour un créateur du roster (createur) ou n'importe quel compte relu dans la Base (compte, @). Avec des contenus (reel, post, carrousel, stories en nombre de stories, ugc) et des options (droits, paid media, exclusivité, urgence, lien ou code), renvoie aussi le devis sur mesure : remise de volume, majorations du barème de l'agence, total et plancher. À appeler AVANT tout prix donné, proposé ou négocié (voir la fiche prix d'Alfred). Chaque montant reste à valider par Marc.",
+    "Fondateurs. LE prix d'un créateur sur Instagram, calculé exactement comme la page Tarifs › Grille et les media kits : reel, post, carrousel, lot de 3 stories, UGC, les packs, le plancher de négociation, et tout le détail du calcul (abonnés et barème par tranches, engagement lissé, vues, deals déjà signés). Pour un créateur du roster (createur) ou n'importe quel compte relu dans la Base (compte, @). Avec des contenus (reel, post, carrousel, stories en nombre de stories, ugc) et des options (droits, paid media, exclusivité, urgence), renvoie aussi le devis sur mesure : remise de volume, majorations du barème de l'agence, total et plancher. À appeler AVANT tout prix donné, proposé ou négocié (voir la fiche prix d'Alfred). Chaque montant reste à valider par Marc.",
   inputSchema: {
     type: "object",
     properties: {
@@ -2917,7 +2918,7 @@ const grillePrixTool: Tool = {
       exclusivite: { type: "string", enum: ["aucune", "restreinte", "large"] },
       exclusivite_mois: { type: "integer", minimum: 0, maximum: 24 },
       urgence: { type: "boolean", description: "Délai brief → publication trop court" },
-      lien_code: { type: "boolean", description: "Lien en bio ou code promo" },
+      lien_code: { type: "boolean", description: "Lien suivi ou code promo au nom du créateur : inclus dans le prix, sans supplément, sauf si le barème dit autre chose" },
       ...PROPRES,
       pourquoi: { type: "boolean", description: "true : pour chaque prix, quoi répondre au créateur s'il le trouve trop bas ou haut. « À ne pas dire » reste pour Marc." },
     },
@@ -3000,6 +3001,7 @@ const grillePrixTool: Tool = {
       l.push("", "## Devis demandé", texteDevis(nom, dv, euro));
       if (opts.remisePct !== undefined || Object.keys(opts.propre ?? {}).length) l.push("⚠ Pourcentages propres à ce devis, à la place du barème : seulement s'ils viennent de Marc ou de Gianni.");
       if (dv.remisePct && opts.remisePct === undefined) l.push(`Remise de volume : ${dv.unites.toLocaleString("fr-FR")} contenus publiés → −${dv.remisePct} % (2 contenus −15 %, 3 à 5 −20 %, 6 et plus −25 % ; un lot de 3 stories compte pour un ; l'UGC n'est jamais remisé).`);
+      if (opts.lienCode) l.push(`${texteLien(taux)}.`);
       if (opts.exclusivite !== "aucune" && !opts.exclusiviteMois) l.push("⚠ Exclusivité sans durée : préciser exclusivite_mois, sinon elle n'est pas comptée.");
       if (dv.ugc && (opts.exclusivite !== "aucune" || opts.droitsTranches)) l.push("⚠ UGC : seule la publicité est comptée dessus. L'exclusivité et les droits de republication sur l'UGC se demandent à Marc.");
     }
@@ -5277,7 +5279,7 @@ const proposerAction: Tool = {
       const vise = p ? TOOLS.find((t) => t.name === p.nom) : undefined;
       const props = vise ? Object.keys((vise.inputSchema.properties as Json | undefined) ?? {}) : null;
       // Rangé sous les noms attendus, comme l'appel qui suivra (callTool) : les deux restent égaux.
-      if (p && props) p.arguments = argumentsLus(props, p.arguments, p.nom);
+      if (p && vise) p.arguments = argumentsLus(vise, p.arguments);
       const pb = problemeOutilPropose(p, props);
       if (pb || !p || !vise) return fail(`Proposition non déposée : ${pb ?? "outil introuvable"}.`);
       if (ctx.agent && (LIBRES_SELON_APPEL as readonly string[]).includes(p.nom) && await appelLibre(sb, p.nom, p.arguments, ctx.grantId)) {
@@ -6647,7 +6649,7 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
   // rangé sous le nom attendu AVANT le verrou et le contrôle du contexte : ils lisent exactement ce
   // que l'outil lira. Le journal garde l'appel tel qu'il a été fait.
   const noms = Object.keys((t.inputSchema as { properties?: Record<string, unknown> }).properties ?? {});
-  const lus = argumentsLus(noms, args ?? {}, name);
+  const lus = argumentsLus(t, args ?? {});
   let res: ToolResult = fail("Erreur inconnue.");
   let consommees = 0;
   let utilisees: string[] = [];

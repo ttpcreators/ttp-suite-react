@@ -82,3 +82,6 @@ Essentiel : le fil lu en entier, les règles et l'exclusivité vérifiées, `ouv
 
 ## 27. La page ouverte quatre fois
 Essentiel : vérifier d'abord qu'elle n'a répondu nulle part (mails, DM, LinkedIn). À Marc, une ligne au point du matin, avec la relance prête. À Orli, dans le même fil et sur le oui de Marc, un angle neuf : l'idée que tu choisirais et pourquoi, ou la date limite de l'offre. Interdit : lui dire ou lui laisser deviner qu'on a vu son ouverture, ou baisser le prix pour la réveiller.
+
+## 28. La marque qui veut un code promo
+Essentiel : rien en plus. Le lien suivi et le code promo au nom du créateur sont inclus dans le prix, et c'est ce qui lui montrera ce que la collab rapporte, avec les résultats à 30 jours. Aucune promesse de ventes ni de vues, dit simplement : on mesure, on ne garantit pas. Elle veut essayer plus petit : un pack plus petit, pas une remise. La réponse est prête en carte pour Marc. Une fois la collab signée, le lien et le code que la marque doit créer deviennent une tâche datée, avant la publication. Interdit : facturer le lien ou le code, les présenter comme un geste fait pour elle, ou garantir un chiffre.

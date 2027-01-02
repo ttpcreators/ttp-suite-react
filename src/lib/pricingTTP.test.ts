@@ -7,7 +7,8 @@ import {
 } from "./pricingTTP";
 import { nouvellePage } from "../../supabase/functions/_shared/pageVente.ts";
 
-const g = DEFAULT_TARIF_GRID;
+/** Un barème où le lien et le code se paient encore : au départ, ils sont inclus (Gianni, 2 janv. 2027). */
+const g = { ...DEFAULT_TARIF_GRID, linkPct: 10 };
 const deal = (p: Partial<TarifDeal>): TarifDeal => ({ ...EMPTY_DEAL, ...p });
 const reel = (qty: number, views: number) => ({ key: "instagram.reel", label: "Reel Instagram", qty, views });
 const story = (views: number) => ({ key: "instagram.story", label: "Story Instagram", qty: 1, views });
@@ -32,7 +33,7 @@ describe("méthode TARIF : calcul", () => {
   });
   it("lien ou code à 0 % : inclus, ni majoration ni étape de négociation", () => {
     const d = { lines: [reel(1, 10000)], linkOrCode: true };
-    const r = priceTarif(deal(d), { ...g, linkPct: 0 }, 200);
+    const r = priceTarif(deal(d), DEFAULT_TARIF_GRID, 200);
     expect(r.majorations).toEqual([]);
     expect(r.steps.some((s) => /lien/i.test(s.label))).toBe(false);
     expect(r.target).toBe(priceTarif(deal({ ...d, linkOrCode: false }), g, 200).target);

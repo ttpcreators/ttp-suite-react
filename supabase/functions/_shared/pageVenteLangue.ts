@@ -26,7 +26,8 @@ const PAIRES: readonly (readonly [fr: string, en: string])[] = [
   ["Est-ce que je peux réutiliser les vidéos ?", "Can I reuse the videos?"],
   ["Oui, avec les options de la campagne : sur vos comptes, ou dans vos publicités. La durée se choisit dans le simulateur.", "Yes, with the campaign options: on your accounts, or in your ads. You choose how long in the simulator."],
   ["Comment je sais si ça a marché ?", "How do I know if it worked?"],
-  ["Vous recevez les résultats de chaque publication 30 jours après sa sortie.", "You get the results of each post 30 days after it goes out."],
+  ["Vous recevez les résultats de chaque publication 30 jours après sa sortie. Un lien suivi et un code promo au nom du créateur sont compris, sans supplément : vous voyez les visites et les ventes qui viennent de la campagne.", "You get the results of each post 30 days after it goes out. A tracked link and a promo code in the creator's name are included at no extra cost: you see the visits and sales that come from the campaign."],
+  ["Vous recevez les résultats de chaque publication 30 jours après sa sortie.", "You get the results of each post 30 days after it goes out."], // les pages d'avant le 2 janvier 2027
   ["Deux idées différentes, pour voir laquelle plaît le plus.", "Two different ideas, to see which one people like most."],
   ["2 Reels et 6 stories par créateur.", "2 Reels and 6 stories per creator."],
   ["Lancement", "Launch"],

@@ -49,7 +49,7 @@ export type TarifGrid = {
   /** Urgence : % si le délai brief → publication est sous `rushDays` jours. */
   rushPct: number;
   rushDays: number;
-  /** Lien en bio ou code promo : %. */
+  /** Lien suivi ou code promo : %. 0 = inclus dans le prix (Gianni, 2 janvier 2027). */
   linkPct: number;
   /** Retouche au-delà de celles incluses : € HT l'unité. */
   extraRetouch: number;
@@ -89,7 +89,7 @@ export const DEFAULT_TARIF_GRID: TarifGrid = {
   exclWidePct: 20,
   rushPct: 20,
   rushDays: 7,
-  linkPct: 10,
+  linkPct: 0,
   extraRetouch: 80,
   packPct: 10,
   packMin: 3,
@@ -265,6 +265,9 @@ export const libellePub = (mois: number, offerts: number) => `Paid media ${mois}
 /** « 1 mois offert, puis +20 % par mois ». */
 export const textePub = (g: { paidPct: number; paidFree?: number }) => `${g.paidFree ? `${n0(g.paidFree)} mois offert${g.paidFree > 1 ? "s" : ""}, puis ` : ""}+${n0(g.paidPct)} % par mois`;
 
+/** « Lien suivi et code promo au nom du créateur : inclus, sans supplément », ou leur pourcentage si le barème en a un. */
+export const texteLien = (g: { linkPct: number }) => `Lien suivi et code promo au nom du créateur : ${g.linkPct > 0 ? `+${n0(g.linkPct)} %` : "inclus, sans supplément"}`;
+
 /** Le barème en texte (outil Claude, doc) : une ligne par valeur. */
 export function gridText(g: TarifGrid): string {
   return [
@@ -277,7 +280,7 @@ export function gridText(g: TarifGrid): string {
     `Paid media, whitelisting, Spark Ads : ${textePub(g)}, en ligne séparée`,
     `Exclusivité restreinte (concurrents directs) : +${n0(g.exclRestrictedPct)} % par mois ; large (toute la catégorie) : +${n0(g.exclWidePct)} % par mois`,
     `Urgence (moins de ${n0(g.rushDays)} jours entre le brief et la publication) : +${n0(g.rushPct)} %`,
-    `Lien en bio ou code promo : +${n0(g.linkPct)} %`,
+    texteLien(g),
     `Retouche au-delà de celles incluses : ${eur(g.extraRetouch)} l'unité`,
     `Package de ${n0(g.packMin)} contenus ou plus : −${n0(g.packPct)} %`,
     `Partenariat de ${n0(g.partnerMonths)} mois ou plus : −${n0(g.partnerPct)} %, seulement si le volume est garanti par écrit`,
@@ -316,7 +319,7 @@ Une donnée manquante est signalée en tête de la réponse. Elle n'est jamais e
 - Délai entre le brief et la publication.
 - Marque déjà cliente ? Dernier tarif facturé à cette marque.
 - Droits organiques (tranches de 3 mois), paid media (mois), exclusivité restreinte ou large (mois).
-- Lien en bio ou code promo.
+- Lien suivi ou code promo au nom du créateur.
 - Partenariat de ${n0(g.partnerMonths)} mois ou plus, et volume garanti par écrit.
 
 ## 3. Grille de l'agence (HT)
@@ -334,7 +337,7 @@ ${gridText(g)}
 - Droits organiques : +${n0(g.rightsPct)} % par tranche de 3 mois.
 - Exclusivité : restreinte +${n0(g.exclRestrictedPct)} % par mois, large +${n0(g.exclWidePct)} % par mois.
 - Urgence (moins de ${n0(g.rushDays)} jours) : +${n0(g.rushPct)} %.
-- Lien en bio ou code promo : +${n0(g.linkPct)} %.
+- ${texteLien(g)}.
 - Paid media, whitelisting, Spark Ads : ${textePub(g)} (en % du prix de base), ligne séparée.
 - Package de ${n0(g.packMin)} contenus ou plus : −${n0(g.packPct)} %.
 - Partenariat de ${n0(g.partnerMonths)} mois ou plus : −${n0(g.partnerPct)} %, seulement avec le volume garanti par écrit.

@@ -12,7 +12,7 @@ Une partie des consignes d'Alfred (le tronc est `CLAUDE.md`). La règle absolue 
 - **Une campagne à deux ou trois créateurs** : seule sa page de vente calcule le prix (voir « Les packs »). `grille_prix` fait un créateur à la fois.
 - **Ce que le créateur a déjà signé** : `prix_conseille`, pour le croiser (étape 3 ci-dessous).
 - **Les autres réseaux** (TikTok, YouTube, Snapchat, X) : `methode_tarif` (barème CPM). Ne calcule **jamais** un prix Instagram avec `methode_tarif` : ses CPM ne sont plus la référence pour Instagram depuis le 11 décembre 2026.
-- **Les options** (publicité, exclusivité, republication, urgence, lien ou code promo) : leurs pourcentages viennent du barème de l'agence (page Tarifs, réglé par Marc) ; `grille_prix` les applique tout seul quand tu les lui donnes.
+- **Les options** (publicité, exclusivité, republication, urgence) : leurs pourcentages viennent du barème de l'agence (page Tarifs, réglé par Marc) ; `grille_prix` les applique tout seul quand tu les lui donnes. Le lien suivi et le code promo n'en sont plus : ils sont inclus dans le prix.
 
 ## La méthode, étape par étape
 
@@ -67,16 +67,18 @@ Plusieurs contenus coûtent moins cher que l'addition à l'unité. On compte les
 | 3 à 5 | −20 % |
 | 6 et plus | −25 % |
 
-Chaque créateur en plus dans la campagne ajoute 5 points. **25 % est le maximum, tout compris** : c'est exactement le plancher. Elle demande plus : une ou deux stories offertes par créateur, jamais une remise de plus, ni lien en bio, ni code promo offert. L'UGC n'entre pas dans le compte et n'est jamais remisé.
+Chaque créateur en plus dans la campagne ajoute 5 points. **25 % est le maximum, tout compris** : c'est exactement le plancher. Elle demande plus : une ou deux stories offertes par créateur, jamais une remise de plus. L'UGC n'entre pas dans le compte et n'est jamais remisé.
 
 ### 6. Les options, après la remise
 
 - **Publicité** (paid media, whitelisting), par mois : **le premier mois est offert**, puis 20 % par mois, sur tous les contenus, UGC compris. C'est un bon argument : dis le.
-- **Exclusivité** par mois : restreinte (ses concurrents directs) ou large (toute la catégorie).
+- **Exclusivité**, par mois : 10 % par mois pour son secteur (restreinte, ses concurrents directs) ; large (toute la catégorie), plus chère : `grille_prix` la calcule.
 - **Republication** sur ses comptes (droits organiques), par 3 mois. Déjà comprise dans « Trois mois ».
-- **Urgence, lien en bio ou code promo.**
+- **Urgence** : publication demandée trop vite.
 
 Chacune ajoute son pourcentage du barème, calculé sur le prix **après** remise, et n'est jamais remisée. L'exclusivité et la republication ne se comptent pas sur l'UGC seul : la marque en veut, tu demandes le prix à Marc.
+
+**Inclus, sans supplément : le lien suivi et le code promo au nom du créateur** (Gianni, 2 janvier 2027). Ils montrent à la marque ce que la collab lui rapporte : dis le, dans ta proposition et quand elle trouve ça cher. Tu ne les factures pas, tu ne les présentes pas comme un cadeau fait pour elle, et tu ne promets jamais de ventes. Elle veut payer à la commission en plus : « Les codes promo et l'affiliation » (`fiches/argent.md`).
 
 ## Les packs (guide de Gianni et Marc, janvier 2027)
 
