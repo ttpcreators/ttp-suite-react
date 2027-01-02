@@ -1,7 +1,7 @@
 // ============================================================================
 // _shared/disposDuMoisDb.ts : crée ou met à jour la liste « Dispos de <mois> ».
 // ----------------------------------------------------------------------------
-// Lit le roster (`creators`) et le blob agence (barème de la page Tarifs, exclusivités),
+// Lit le roster (`creators`), ses collabs et le blob agence (barème de la page Tarifs, exclusivités),
 // calcule la sélection (logique pure : disposDuMois.ts) et la range dans `creator_lists`,
 // lien public activé. Une seule liste par mois : on la retrouve par son adresse
 // (« dispos-2026-12- » suivi de 20 caractères au hasard) et on la met à jour. La page publique
@@ -39,7 +39,8 @@ export async function genererDisposDuMois(sb: Sb, mois: string, now = new Date()
   } catch (e) {
     return { ok: false, error: `Réglages de l'agence illisibles : ${(e as Error).message}` };
   }
-  const resultat = disposDuMois({ creators: (rows ?? []) as DisposCreatorRow[], pricingRates: blob.pricingRates, exclusivites: blob.exclusivites, mois, now });
+  const co = await sb.from("collabs").select("creator, deliverables, cachet, created_at, status").gte("created_at", new Date(now.getTime() - 366 * 86_400_000).toISOString());
+  const resultat = disposDuMois({ creators: (rows ?? []) as DisposCreatorRow[], pricingRates: blob.pricingRates, exclusivites: blob.exclusivites, collabs: co.error ? null : co.data ?? [], mois, now });
 
   const { data: found, error: e2 } = await sb.from("creator_lists").select("id, slug").like("slug", `${prefixeDispos(mois)}%`).order("created_at", { ascending: true }).limit(1);
   if (e2) return { ok: false, error: tableAbsente(e2) ? "Les listes n'existent pas encore : lancer le SQL 2026-11-16-base-createurs.sql." : `Listes illisibles : ${e2.message}` };

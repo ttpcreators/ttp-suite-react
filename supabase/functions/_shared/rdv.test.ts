@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { INVITATION_RDV, RDV_DEFAUT, compteInsta, comptesPossibles, creneauOk, creneauxLibres, instantParis, lireRdv, lireReservation, paris, mailRdv, occupeDepuisEvenements, quandFr, tacheRdv, texteTelegramRdv, titreRdv } from "./rdv.ts";
+import { INVITATION_RDV, RDV_DEFAUT, RDV_KEY, RDV_LISTES, basculerHeure, basculerJour, compteInsta, comptesPossibles, creneauOk, creneauxLibres, heuresDuJour, instantParis, lireRdv, lireReservation, paris, mailRdv, occupeDepuisApp, occupeDepuisEvenements, quandFr, reglageRdv, tacheRdv, texteTelegramRdv, titreRdv } from "./rdv.ts";
 
-const cfg = { ...RDV_DEFAUT, actif: true }; // mardi 14 h-18 h, jeudi 9 h-12 h 30, 30 min, 20 h de délai
+const cfg = { ...RDV_DEFAUT, actif: true }; // mardi 14 h-18 h, jeudi 9 h-12 h 30, 1 h par appel, 20 h de délai
 // Dimanche 22 novembre 2026, 16 h à Paris (15 h UTC).
 const NOW = new Date("2026-11-22T15:00:00Z");
 
@@ -20,7 +20,7 @@ describe("creneauxLibres", () => {
   it("mardi après-midi et jeudi matin, un créneau par heure, dans l'ordre", () => {
     expect(c[0]).toMatchObject({ jour: "2026-11-24", heure: "14:00" });
     expect(c.filter((x) => x.jour === "2026-11-24").map((x) => x.heure)).toEqual(["14:00", "15:00", "16:00", "17:00"]);
-    expect(c.filter((x) => x.jour === "2026-11-26").map((x) => x.heure)).toEqual(["09:00", "10:00", "11:00", "12:00"]);
+    expect(c.filter((x) => x.jour === "2026-11-26").map((x) => x.heure)).toEqual(["09:00", "10:00", "11:00"]);
     expect(c.every((x) => ["2026-11-24", "2026-11-26", "2026-12-01", "2026-12-03"].includes(x.jour))).toBe(true);
   });
   it("retire les rendez-vous déjà pris (même partiellement)", () => {
@@ -53,10 +53,101 @@ describe("creneauxLibres", () => {
   });
 });
 
+describe("les règles de Marc (2 janvier 2027)", () => {
+  // Le réglage d'avant : tous les jours de 10 h à 22 h, 30 minutes, sans moment bloqué.
+  const ancien = lireRdv({ actif: true, duree: 30, delaiHeures: 20, horizonJours: 14, plages: [1, 2, 3, 4, 5, 6].map((jour) => ({ jour, debut: "10:00", fin: "22:00" })) });
+  const heures = (c: typeof ancien, jour = "2026-11-24", occupe: Parameters<typeof creneauxLibres>[2] = []) =>
+    creneauxLibres(c, NOW, occupe).filter((x) => x.jour === jour).map((x) => x.heure);
+  const etat = (c: typeof ancien, heure: string, jour = "2026-11-24", occupe: Parameters<typeof creneauxLibres>[2] = []) => heuresDuJour(c, NOW, occupe, jour).find((h) => h.heure === heure)?.etat;
+
+  it("un appel prend une heure, même avec l'ancien réglage de 30 minutes", () => {
+    expect(ancien.duree).toBe(60);
+  });
+  it("jamais de 18 h à 20 h, aucun soir, sans rien avoir à régler", () => {
+    expect(heures(ancien)).toEqual(["10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "20:00", "21:00"]);
+    for (const x of creneauxLibres(ancien, NOW, [])) expect(["18:00", "19:00"]).not.toContain(x.heure);
+    expect(heuresDuJour(ancien, NOW, [], "2026-11-24").find((h) => h.heure === "18:00")).toMatchObject({ etat: "indispo", nom: "Entraînement" });
+    // Un appel de 17 h 30 mordrait sur l'entraînement.
+    expect(creneauOk({ ...ancien, plages: [{ jour: 2, debut: "17:30", fin: "22:00" }] }, NOW, [], "2026-11-24", "17:30")).toBe(false);
+    // Même une heure ouverte à la main.
+    expect(heures(basculerHeure(ancien, NOW, "2026-11-24", "18:00", true))).not.toContain("18:00");
+    expect(lireRdv({ indispos: [] }).indispos).toEqual([]); // le choix de ne rien bloquer
+  });
+  it("une visio déjà prise ferme son heure, côté Google comme côté Planning", () => {
+    const google = occupeDepuisEvenements([{ start: { dateTime: "2026-11-24T14:00:00+01:00" }, end: { dateTime: "2026-11-24T14:30:00+01:00" } }]);
+    expect(heures(ancien, "2026-11-24", google)).not.toContain("14:00");
+    const app = occupeDepuisApp([{ date: "2026-11-24", time: "14:00", type: "call" }, { date: "2026-11-24", time: "11h", type: "call" }]);
+    expect(heures(ancien, "2026-11-24", app)).toEqual(["10:00", "12:00", "13:00", "15:00", "16:00", "17:00", "20:00", "21:00"]);
+    expect(etat(ancien, "14:00", "2026-11-24", app)).toBe("pris");
+  });
+  it("une simple échéance ne ferme plus la journée, un voyage oui", () => {
+    const jour = (id: string) => ({ id, start: { date: "2026-11-24" }, end: { date: "2026-11-25" } });
+    expect(occupeDepuisEvenements([jour("tache")], new Set(["tache"]))).toEqual([]);
+    expect(occupeDepuisEvenements([jour("voyage")], new Set(["tache"]))).toHaveLength(1);
+    expect(occupeDepuisApp([{ date: "2026-11-24", time: "—", type: "deadline" }, { date: "2026-11-24", time: "", type: "call", interne: true }])).toEqual([]);
+    expect(heures(ancien, "2026-11-24", occupeDepuisApp([{ date: "2026-11-24", time: "—", type: "voyage" }]))).toEqual([]);
+  });
+  it("une journée de tournage rangée en échéance prend quand même la journée de Marc", () => {
+    const le24 = (title: string) => occupeDepuisApp([{ date: "2026-11-24", time: "", type: "deadline", title }]).length;
+    expect([le24("Tournage reel Nova à Lyon"), le24("Voyage presse Lumio"), le24("Relancer Lumio"), le24("Poster la story de Zoé"), le24("")]).toEqual([1, 1, 0, 0, 0]);
+  });
+  it("la journée d'un créateur n'est pas celle de Marc : son absence, sa publication, son voyage", () => {
+    const jour = { date: "2026-11-24", time: "—" };
+    expect(occupeDepuisApp([
+      { ...jour, type: "event", source: "creator", who: "Zoé Testeuse" },
+      { ...jour, type: "collab", source: "agency", who: "Zoé Testeuse" },
+      { ...jour, type: "voyage", source: "agency", who: "Zoé Testeuse" },
+    ])).toEqual([]);
+    // Un évènement noté par l'agence, même avec un créateur : Marc y est peut-être, la journée reste prise.
+    expect(occupeDepuisApp([{ ...jour, type: "event", source: "agency", who: "Zoé Testeuse" }])).toHaveLength(1);
+    // Avec une heure, c'est un vrai rendez-vous de l'agenda.
+    expect(occupeDepuisApp([{ date: "2026-11-24", time: "14:00", type: "shoot", source: "creator", who: "Zoé Testeuse" }])).toHaveLength(1);
+  });
+  it("fermer puis rouvrir une heure, en ouvrir une de plus", () => {
+    const ferme = basculerHeure(ancien, NOW, "2026-11-24", "15:00", false);
+    expect(heures(ferme)).not.toContain("15:00");
+    expect(heures(ferme, "2026-11-25")).toContain("15:00"); // ce jour-là seulement
+    expect(basculerHeure(ferme, NOW, "2026-11-24", "15:00", true)).toEqual(ancien);
+    const tot = basculerHeure(ancien, NOW, "2026-11-24", "08:00", true);
+    expect(heures(tot)[0]).toBe("08:00");
+    expect(basculerHeure(tot, NOW, "2026-11-24", "08:00", false)).toEqual(ancien);
+  });
+  it("une heure fermée le reste quand la semaine glisse d'une demi-heure", () => {
+    const a10 = { ...ancien, plages: [{ jour: 2, debut: "10:00", fin: "18:00" }], fermes: ["2026-11-24T15:00"] };
+    const a1030 = { ...a10, plages: [{ jour: 2, debut: "10:30", fin: "18:00" }] };
+    expect(heures(a10, "2026-11-24")).toEqual(["10:00", "11:00", "12:00", "13:00", "14:00", "16:00", "17:00"]);
+    expect(heures(a1030, "2026-11-24")).toEqual(["10:30", "11:30", "12:30", "13:30", "16:30"]);
+    // Chacune se rouvre d'un toucher.
+    expect(heures(basculerHeure(a1030, NOW, "2026-11-24", "14:30", true), "2026-11-24")).toContain("14:30");
+  });
+  it("l'ancienne appli réécrit le réglage sans les listes : elles reviennent de leur copie", () => {
+    const neuf = { ...ancien, fermes: ["2026-11-24"], ouverts: ["2026-11-25T20:00"], indispos: [{ nom: "Kiné", jours: [3], debut: "12:00", fin: "13:00" }] };
+    const copie = { indispos: neuf.indispos, fermes: neuf.fermes, ouverts: neuf.ouverts };
+    const vieux = { actif: false, plages: neuf.plages, duree: 30, delaiHeures: 20, horizonJours: 14 };
+    expect(reglageRdv({ [RDV_KEY]: vieux, [RDV_LISTES]: copie })).toMatchObject({ actif: false, duree: 60, ...copie });
+    // Une liste vidée exprès reste vide, et sans copie rien ne casse.
+    expect(reglageRdv({ [RDV_KEY]: { ...neuf, indispos: [] }, [RDV_LISTES]: copie }).indispos).toEqual([]);
+    expect(reglageRdv({ [RDV_KEY]: vieux }).indispos).toEqual(RDV_DEFAUT.indispos);
+    expect(reglageRdv({})).toEqual(lireRdv(null));
+  });
+  it("fermer un jour, garder une heure, puis tout rendre", () => {
+    const ferme = basculerJour(ancien, NOW, "2026-11-24", false);
+    expect(heures(ferme)).toEqual([]);
+    expect(heures(basculerHeure(ferme, NOW, "2026-11-24", "16:00", true))).toEqual(["16:00"]);
+    expect(basculerJour(ferme, NOW, "2026-11-24", true)).toEqual(ancien);
+  });
+  it("le réglage relu est le même, et les jours passés s'effacent", () => {
+    const c = basculerHeure({ ...ancien, fermes: ["2026-11-02", "2026-11-25"] }, NOW, "2026-11-24", "15:00", false);
+    expect(c.fermes).toEqual(["2026-11-25", "2026-11-24T15:00"]);
+    expect(lireRdv(JSON.parse(JSON.stringify(c)))).toEqual(c);
+    expect(lireRdv({ fermes: ["demain", 3, "2026-11-25"], ouverts: ["2026-11-25", "2026-11-25T25:00"] })).toMatchObject({ fermes: ["2026-11-25"], ouverts: [] });
+  });
+});
+
 describe("lireRdv et lireReservation", () => {
   it("réglages tolérants, inactif par défaut", () => {
     expect(lireRdv(null)).toEqual(RDV_DEFAUT);
-    expect(lireRdv({ actif: true, plages: [{ jour: 9, debut: "x", fin: "y" }], duree: 5 })).toMatchObject({ actif: true, plages: [], duree: 30 });
+    expect(lireRdv({ actif: true, plages: [{ jour: 9, debut: "x", fin: "y" }], duree: 5 })).toMatchObject({ actif: true, plages: [], duree: 60 });
   });
   it("réservation nettoyée, robot ignoré", () => {
     expect(lireReservation({ jour: "2026-11-24", heure: "14:30", nom: "Julie", email: "Julie@Nakd.com", marque: "Nakd<b>", message: "Campagne janvier" }))
@@ -111,7 +202,7 @@ describe("lireRdv et lireReservation", () => {
     expect(m.html).not.toContain("Son message");
   });
   it("texteTelegramRdv : le créneau, sans texte du visiteur", () => {
-    expect(texteTelegramRdv("2026-11-24", "14:30", 30)).toBe("Visio réservée : mardi 24 novembre à 14 h 30 (30 min). La fiche du contact est dans la to-do de l'app.");
+    expect(texteTelegramRdv("2026-11-24", "14:30", 30)).toBe("Visio réservée : mardi 24 novembre à 14 h 30 (30 min). La fiche du contact est dans la to-do de l'app, avec les tâches terminées.");
   });
 });
 

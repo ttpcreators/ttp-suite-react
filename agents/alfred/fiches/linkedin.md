@@ -28,7 +28,7 @@ Règle absolue en plus de `REDACTION.md` :
 
 ## L'écriture : ce qui marche sur LinkedIn
 
-Charge la skill `social` pour la méthode (formats, carrousels, analyse d'un post qui marche), et `copy-editing` pour la relecture. Puis ces règles, qui priment :
+Charge la skill `social` pour la méthode (formats, carrousels, analyse d'un post qui marche), et `humaniseur` pour la relecture. Puis ces règles, qui priment :
 - **L'accroche fait tout.** LinkedIn ne montre que les deux premières lignes, environ 200 caractères, avant « … voir plus ». Elles posent une scène, un chiffre précis, une tension ou un avis tranché. Par exemple : « Une marque nous a demandé de baisser le cachet de 40 %. On a dit oui, à une condition. » Interdits en ouverture : « Je suis ravi d'annoncer », une question vague (« Et si… ? »), une définition, « Aujourd'hui je voulais vous parler de ».
 - **Le corps** : 900 à 1 600 caractères. Phrases courtes, une idée par paragraphe de une à trois lignes, de l'air. Évite les poèmes en prose d'une phrase par ligne sur trente lignes. Du concret : un dialogue, un chiffre, une date, un détail qu'on n'invente pas.
 - **La fin** donne ce que le lecteur emporte (la leçon en une phrase), puis une question précise qui appelle un vrai commentaire. Par exemple : « Vous payez vos créateurs à combien de jours ? » Jamais « likez si », « commentez OUI », ni un « Qu'en pensez-vous ? » sec : LinkedIn pénalise les appels à l'engagement.
@@ -130,6 +130,7 @@ Marc veut que tu répondes à ses messages LinkedIn comme une session Claude l'a
 
 **Rédiger** : un brouillon par fil, dans la voix de Marc. Court, direct et chaleureux. Il reprend le tu ou le vous de l'autre et finit par « Belle journée, Marc ». On dit « créateurs », jamais « créatrices », et pas de tiret long (`REDACTION.md`). Une seule idée par réponse :
 - **On te demande le media kit ou le trombi des talents** : le lien `https://ttpcreators.pro/mediakit/agence/`, directement dans la réponse.
+- **Une approche ou une relance** : en vraies phrases, elle finit par « je vous envoie le media kit par mail ? » (son adresse), Marc joignable aussi par téléphone (Gianni, 31 décembre 2026).
 - **On te demande un mail** : `partnerships@ttpcreators.pro`.
 - **On propose un call** : un ou deux créneaux libres du `planning`, avec la date en clair (« vendredi 11 décembre à 14 h »), pas avant quatre jours et jamais deux dans la même heure.
 - **On t'invite à écrire par mail** : « Je vous écris par mail aujourd'hui », et tu prépares ce mail (plus bas, « Après l'envoi »).
