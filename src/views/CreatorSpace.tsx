@@ -1,4 +1,5 @@
 import { RepereDemo } from "@/components/repere-demo";
+import { rendrePlace } from "@/lib/defilement";
 import { LogoMarque } from "@/components/ui/logo-marque";
 import { Lettres } from "@/components/ui/lettres";
 import { teinteDuNom } from "@/lib/teintes";
@@ -810,15 +811,15 @@ export function CreatorSpace({
   const prevScreen = useRef(screenKey);
   useLayoutEffect(() => {
     const el = mainRef.current;
-    if (!iosPhone || !el || prevScreen.current === screenKey) return;
-    scrollMem.current.set(prevScreen.current, lastScroll.current);
+    if (!el || prevScreen.current === screenKey) return;
+    const avant = prevScreen.current;
+    scrollMem.current.set(avant, lastScroll.current);
     prevScreen.current = screenKey;
+    // Sur le site, seulement autour d'une collab ouverte : la liste retrouve sa place au retour.
+    if (!iosPhone && !screenKey.includes(":") && !avant.includes(":")) return;
     const y = scrollMem.current.get(screenKey) ?? 0;
-    el.scrollTop = y;
     lastScroll.current = y;
-    if (!y) return;
-    const t = window.setTimeout(() => { el.scrollTop = y; }, 250);
-    return () => window.clearTimeout(t);
+    return rendrePlace(el, y);
   }, [screenKey, iosPhone]);
   // Historique d'engagement du créateur — via la fonction serveur creator-history
   // (le blob agence est inaccessible aux créateurs ; le serveur filtre sur SON nom).
@@ -3573,7 +3574,8 @@ export function CreatorSpace({
         <main
           ref={mainRef}
           data-defile
-          onScroll={iosPhone ? (e) => { lastScroll.current = e.currentTarget.scrollTop; } : undefined}
+          data-ecran={tab}
+          onScroll={(e) => { lastScroll.current = e.currentTarget.scrollTop; }}
           className={cn("flex min-w-0 flex-1 flex-col overflow-y-auto overflow-x-clip px-4 pb-4 [&>*]:shrink-0 md:px-6 md:pb-8 md:pt-6", iosPhone ? "pt-0" : "pt-4")}
         >
           {iosPhone && (

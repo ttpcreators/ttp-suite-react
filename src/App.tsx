@@ -12,7 +12,7 @@ import { FileSignature, Moon, Sun, X, Columns2, SquareArrowRight, Plus, LogOut, 
 import { cn, titleCase } from "@/lib/utils";
 import { restoreTabs, navigateTab, addTab, closeTab as closeTabState } from "@/lib/tabs";
 import { preparerOnglets, prechargerPages } from "@/lib/prechargePages";
-import { enDefilement, marquerRappel, suivreDefilement } from "@/lib/defilement";
+import { enDefilement, marquerRappel, suivreDefilement, rendrePlace } from "@/lib/defilement";
 import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { TtpBrief, TtpCollabs, TtpContacts, TtpHome, TtpMail, TtpMore, TtpPerson, TtpPlanning, TtpSearch, TtpTodo } from "@/components/icons/ttp-icons";
@@ -1246,17 +1246,16 @@ export default function App() {
   const prevScreen = useRef(screenKey);
   useLayoutEffect(() => {
     const el = scrollRef.current;
-    if (!iosPhone || !el || prevScreen.current === screenKey) return;
-    scrollMem.current.set(prevScreen.current, lastScroll.current);
+    if (!el || prevScreen.current === screenKey) return;
+    const avant = prevScreen.current;
+    scrollMem.current.set(avant, lastScroll.current);
     prevScreen.current = screenKey;
+    // Sur le site, seulement autour de la fiche d'un créateur (la liste retrouve sa place au retour) et entre des
+    // onglets gardés ouverts, qui défilent dans la même zone.
+    if (!iosPhone && !("onglets" in el.dataset) && !screenKey.startsWith("d:") && !avant.startsWith("d:")) return;
     const y = scrollMem.current.get(screenKey) ?? 0;
-    el.scrollTop = y;
     lastScroll.current = y;
-    // Page restée ouverte : sa hauteur est déjà là, la position est retrouvée tout de suite.
-    if (!y || Math.abs(el.scrollTop - y) < 2) return;
-    // La page peut finir de charger après coup : on reprend la position une fois.
-    const t = window.setTimeout(() => { el.scrollTop = y; }, 250);
-    return () => window.clearTimeout(t);
+    return rendrePlace(el, y);
   }, [screenKey, iosPhone]);
   const scrollTop = () => scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   // Glisser depuis le bord gauche fait comme le bouton « ‹ » de la barre de titre : fiche
@@ -1618,7 +1617,8 @@ export default function App() {
               <div
                 ref={scrollRef}
                 data-defile
-                onScroll={iosPhone ? (e) => { lastScroll.current = e.currentTarget.scrollTop; } : undefined}
+                data-ecran={screenKey}
+                onScroll={(e) => { lastScroll.current = e.currentTarget.scrollTop; }}
                 className={cn("flex-1 overflow-y-auto md:pb-7", iosPhone ? "pb-[calc(env(safe-area-inset-bottom)+6.5rem)]" : "pb-28")}
               >
                 {iosPhone ? (
@@ -1739,7 +1739,7 @@ export default function App() {
                     {/* Volet principal (onglet actif) */}
                     <section className="flex min-w-0 flex-1 flex-col overflow-hidden md:border-r md:border-border">
                       <PaneHeader title={primaryTitle} />
-                      <div className="flex-1 overflow-y-auto px-4 pb-24 pt-4 md:px-6 md:pb-6">
+                      <div data-ecran={screenKey} className="flex-1 overflow-y-auto px-4 pb-24 pt-4 md:px-6 md:pb-6">
                         <ErrorBoundary variant="inline" label="Ce volet" resetKey={`main:${space}:${detailCreator ?? ""}:${active}`}>
                           <Suspense fallback={PANE_FALLBACK}>{mainInner}</Suspense>
                         </ErrorBoundary>
@@ -1748,7 +1748,7 @@ export default function App() {
                     {/* Volet secondaire (à côté) */}
                     <section className="flex min-w-0 flex-1 flex-col overflow-hidden border-t border-border md:border-t-0">
                       <PaneHeader title={findPinnable(splitShown)?.label ?? viewTitle(splitShown)} onClose={() => setSplitView(null)} />
-                      <div className="flex-1 overflow-y-auto px-4 pb-24 pt-4 md:px-6 md:pb-6">
+                      <div data-ecran={splitShown} className="flex-1 overflow-y-auto px-4 pb-24 pt-4 md:px-6 md:pb-6">
                         <ErrorBoundary variant="inline" label="Ce volet" resetKey={`split:${splitShown}`}>
                           <Suspense fallback={PANE_FALLBACK}>
                             {/* Volet secondaire : n'écrit pas le sous-onglet global (sidebar = volet principal). */}
@@ -1767,7 +1767,13 @@ export default function App() {
                      (masqués via `hidden`) — même quand une fiche/portail s'ouvre par
                      dessus — pour préserver leur état (saisie Media kit, sous-page,
                      scroll) au changement d'onglet ET à l'ouverture d'une fiche. */
-                  <div className="flex-1 overflow-y-auto pb-24 md:pb-7">
+                  <div
+                    ref={scrollRef}
+                    data-ecran={screenKey}
+                    data-onglets
+                    onScroll={(e) => { lastScroll.current = e.currentTarget.scrollTop; }}
+                    className="flex-1 overflow-y-auto pb-24 md:pb-7"
+                  >
                     <main className="px-4 pt-5 md:px-6">
                       {aliveIds.map((id) => {
                         const tabTitle = viewTitle(id);

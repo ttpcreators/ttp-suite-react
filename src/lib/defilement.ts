@@ -50,3 +50,29 @@ export function finDuGeste(depart: number, max = 3000): Promise<void> | null {
   if (depart < rappel || depart - rappel > RAPPEL_MS || !enDefilement()) return null;
   return new Promise((ok) => apresDefilement(ok, max));
 }
+
+/** Le conteneur qui défile autour d'un élément. */
+export function zoneQuiDefile(el: Element): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    if (p.hasAttribute("data-defile") || /auto|scroll/.test(getComputedStyle(p).overflowY)) return p;
+  }
+  return null;
+}
+
+/**
+ * Remet une zone à sa place. Une page qui finit de charger est d'abord trop courte : on reprend tant qu'elle grandit,
+ * une seconde et demie au plus, et jamais après un geste de la personne. Rend de quoi arrêter.
+ */
+export function rendrePlace(zone: HTMLElement, y: number): () => void {
+  zone.scrollTop = y;
+  let vu = zone.scrollTop;
+  if (!y || Math.abs(vu - y) < 2) return () => {};
+  let reste = 15;
+  const t = setInterval(() => {
+    if (zone.scrollTop !== vu || --reste < 0) return clearInterval(t);
+    zone.scrollTop = y;
+    vu = zone.scrollTop;
+    if (Math.abs(vu - y) < 2) clearInterval(t);
+  }, 100);
+  return () => clearInterval(t);
+}
