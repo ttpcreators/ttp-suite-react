@@ -3,7 +3,7 @@ import lectureClaude from "../../supabase/functions/ttp-mcp/grille.ts?raw";
 import { describe, it, expect } from "vitest";
 import {
   arrondi, prixBaseReel, detailTranches, engagementLisse, coefEngagement, coefVues, mediane, estUnReelSeul,
-  grillePrix, prixPacks, reelsSignes, nomCle, texteGrille, composer, lignesFacture, texteDevis, lignesKit, remiseVolume, unites, SANS_OPTIONS, PACKS, PRIX_MIN, UGC_MIN, UGC_MAX, type PostIg,
+  entreeRoster, grillePrix, prixPacks, reelsSignes, nomCle, texteGrille, composer, lignesFacture, texteDevis, lignesKit, remiseVolume, unites, SANS_OPTIONS, PACKS, PRIX_MIN, UGC_MIN, UGC_MAX, type PostIg,
 } from "./prixGrille";
 import { lireCachet } from "../../supabase/functions/_shared/cachet.ts";
 
@@ -326,9 +326,12 @@ describe("composer (devis sur mesure)", () => {
 // Gianni, 1er janvier 2027 : corriger un media kit ou relever les vraies vues ne doit jamais bouger un prix.
 describe("le simulateur ne dépend ni du media kit, ni des vues relevées", () => {
   it("aucune des deux lectures ne passe ces chiffres à la grille", () => {
-    for (const code of [lectureApp, lectureClaude]) {
-      expect(code).not.toMatch(/ig\??\.vues|avgViews|platforms|impressions30j/);
-      expect(code).toMatch(/link \? (?:num|positif)\((?:ig\.)?insights\??\.reelViews/);
-    }
+    for (const code of [lectureApp, lectureClaude]) expect(code).not.toMatch(/ig\??\.vues|avgViews|platforms|impressions30j/);
+    expect(lectureApp).toMatch(/link \? num\((?:ig\.)?insights\??\.reelViews/);
+    expect(lectureClaude).toContain("entreeRoster(ig, deals, maintenant)");
+    // Seules les vues d'un compte connecté comptent, jamais celles saisies à la main ou relevées sur une capture.
+    const ig = { followers: 20_000, vues: 90_000, avgViews: 90_000, insights: { reelViews: 90_000 } };
+    expect(entreeRoster(ig, [], NOW)).toMatchObject({ abonnes: 20_000, vues: null, posts: null, deals: [] });
+    expect(entreeRoster({ ...ig, link: { username: "zzz" } }, [300], NOW)).toMatchObject({ vues: 90_000, deals: [300] });
   });
 });

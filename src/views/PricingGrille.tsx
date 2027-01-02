@@ -387,7 +387,7 @@ function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, onFiche, kitB
           label="Un reel"
           valeur={formatEuro(g.prix.reel)}
           note={`Plancher ${formatEuro(g.prix.plancher)} · UGC ${formatEuro(g.prix.ugc)}`}
-          droite={<CreatorAvatar name={p.nom} photoUrl={p.photo} className="h-12 w-12" />}
+          droite={p.photo ? <CreatorAvatar name={p.nom} photoUrl={p.photo} className="h-12 w-12" /> : undefined}
           blocs={[
             { label: "Post", valeur: formatEuro(g.prix.post) },
             { label: "Carrousel", valeur: formatEuro(g.prix.carrousel) },

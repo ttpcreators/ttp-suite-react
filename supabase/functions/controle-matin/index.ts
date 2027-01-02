@@ -8,7 +8,8 @@
 //   • Telegram : les bots TTP Validation et Alfred répondent (getMe) ;
 //   • Instagram : le compte de l'agence se lit chez Meta (un seul appel), plus le nombre de
 //     connexions de créateurs expirées, noté sans alerte ;
-//   • Gmail : partnerships@ (connexion Google de l'app) et talent@ (compte de service).
+//   • Gmail : partnerships@ (connexion Google de l'app) et talent@ (compte de service) ;
+//   • la sauvegarde du mois (monthly-backup) : pas faite, elle est relancée ici (cron seulement).
 // Marc n'a un message que si l'un d'eux est en panne : alerte du groupe TTP Validation
 // (_shared/validationBot.ts), sinon notification aux fondateurs. Rien n'est dit si tout va bien.
 // Le dernier passage est rangé dans le blob agence (clé `controleMatin`, page Diagnostic).
@@ -21,13 +22,15 @@
 // verify_jwt = false (config.toml) : l'appel du cron n'est pas un JWT.
 // ============================================================================
 
-import { CRON_SECRET, corsHeaders, getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
+import { CRON_SECRET, corsHeaders, getServiceClient, timingSafeEqualStr, waitUntil } from "../_shared/google.ts";
+import { readAppState } from "../_shared/appState.ts";
 import { boxError, boxToken, type Box } from "../_shared/gmailBox.ts";
 import { GRAPH, META_IG_ID, META_TOKEN, metaReady } from "../_shared/instagram.ts";
+import { asBackupStatus, BACKUP_STATUS_KEY, derniereReussie } from "../_shared/backupStatus.ts";
 import { makePayload, pushReady, sendTo } from "../_shared/push.ts";
 import { envoyerAlerte } from "../_shared/validationBot.ts";
 import {
-  CONTROLE_MATIN_KEY, type ControleMatin, heureDuControle, messageControle, poulsAlfred, type Service, verif, type Verif,
+  CONTROLE_MATIN_KEY, type ControleMatin, heureDuControle, messageControle, poulsAlfred, sauvegardeDuMois, type Service, verif, type Verif,
 } from "../_shared/controleMatin.ts";
 
 type Sb = ReturnType<typeof getServiceClient>;
@@ -118,6 +121,25 @@ async function gmail(sb: Sb, box: Box): Promise<Verif> {
   return r.ok ? verif(service, "ok", "la boîte se lit") : verif(service, "panne", `Gmail répond ${r.status}`);
 }
 
+/** La sauvegarde du mois. Pas faite : relancée en arrière plan au passage du matin, jamais par le bouton. */
+async function sauvegarde(sb: Sb, relance: boolean): Promise<Verif> {
+  const etat = (await readAppState(sb))[BACKUP_STATUS_KEY];
+  const { verif: v, relancer } = sauvegardeDuMois(etat, new Date());
+  if (relancer && relance) {
+    // La relance se note ici, avant de partir : si monthly-backup ne démarre même pas (mauvais déploiement,
+    // secret refusé), le contrôle de demain le voit et prévient Marc au lieu de réessayer sans un mot.
+    const okLe = derniereReussie(asBackupStatus(etat));
+    const { error } = await sb.rpc("app_state_set", { p_key: BACKUP_STATUS_KEY, p_value: { at: new Date().toISOString(), running: true, source: "relance", ...(okLe ? { okLe } : {}) } });
+    if (error) console.error("controle-matin relance", error.message);
+    waitUntil(fetch(`${Deno.env.get("SUPABASE_URL") ?? ""}/functions/v1/monthly-backup`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${CRON_SECRET}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ relance: true }),
+    }).then((r) => r.body?.cancel()));
+  }
+  return v;
+}
+
 Deno.serve(async (req: Request) => {
   const cors = corsHeaders(req.headers.get("Origin"));
   const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -137,6 +159,7 @@ Deno.serve(async (req: Request) => {
     sur("instagram", () => instagram(sb)),
     sur("gmail_partnerships", () => gmail(sb, "partnerships")),
     sur("gmail_talent", () => gmail(sb, "talent")),
+    sur("sauvegarde", () => sauvegarde(sb, who === "cron")),
   ]);
   const resultat: ControleMatin = { at: new Date().toISOString(), source: who === "cron" ? "cron" : "manuel", verifs };
   try {

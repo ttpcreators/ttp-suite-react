@@ -151,10 +151,10 @@ export function CasesBar({
   );
 }
 
-/** Liste à filets (historique des contrats). */
+/** Liste à filets (historique des contrats). Pas au téléphone : la page Contrats montre déjà les mêmes, avec leurs actions. */
 export function HistoryPanel({ title, count, empty, children }: { title: string; count: number; empty?: ReactNode; children: ReactNode }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-border bg-surface">
+    <section className="overflow-hidden rounded-2xl border border-border bg-surface max-md:hidden">
       <header className="flex items-center gap-3 border-b border-border px-4 py-3.5 sm:px-5">
         <span className="text-[14px] font-medium text-foreground">{title}</span>
         <span className="ml-auto text-[12px] tabular-nums text-muted-foreground">{count} contrat{count > 1 ? "s" : ""}</span>

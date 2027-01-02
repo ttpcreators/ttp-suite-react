@@ -21,3 +21,9 @@ export async function ecrireRappelsMatin(creator: string, reglage: ReglageCreate
   const { data, error } = await supabase.from("creators").update({ [reglage]: actifs }).eq("name", creator).select("name");
   return !error && (data?.length ?? 0) > 0;
 }
+
+/** Côté agence : la colonne du réglage existe-t-elle ? Un interrupteur sans effet ne s'affiche pas. */
+export async function reglageCreateurPret(reglage: ReglageCreateur): Promise<boolean> {
+  const { error } = await supabase.from("creators").select(reglage).limit(1);
+  return !error;
+}

@@ -8,7 +8,7 @@
  */
 import { DEMO_SANS_COMPTE, roleDemo } from "./demo/role";
 import { ouvrirConnexion, pageRetour } from "@/lib/appNative";
-import { EMPTY, fmtAgoSince } from "./dates";
+import { EMPTY, fmtDepuis } from "./dates";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import { useLiveKey } from "./useLive";
@@ -251,8 +251,8 @@ export const fmtPerWeek = (n?: number | null) => (n == null ? "—" : `${frNum(n
 /** « aujourd'hui », « hier », « il y a 5 j », « il y a 3 sem. », « il y a 2 mois ». */
 /** « il y a 23 j » en milieu de phrase (durée au format commun de dates.ts) ; « — » si inconnue. */
 export function fmtAgo(iso?: string | null): string {
-  const ago = fmtAgoSince(iso);
-  return ago ? `il y a ${ago}` : EMPTY;
+  const ago = fmtDepuis(iso);
+  return ago ? (/^\d/.test(ago) ? `il y a ${ago}` : ago) : EMPTY;
 }
 /** Évolution des abonnés sur ~`days` jours (relevé quotidien de ig-sync). */
 export function followersDelta(hist: IgCreator["history"], days = 30): number | null {

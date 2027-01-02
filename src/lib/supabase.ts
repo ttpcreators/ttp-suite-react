@@ -174,13 +174,13 @@ supabase.auth.onAuthStateChange((_evt, s) => {
 let hors: { menteur: boolean; vu: number } | null = null;
 function horsReseau(): boolean {
   if (dataBlocked) return true;
-  if (typeof navigator === "undefined" || navigator.onLine !== false) {
+  if (typeof navigator === "undefined" || navigator.onLine !== false || localStorage.getItem("ttp:demo")) { // la démonstration n'a pas besoin du réseau
     hors = null;
     return false;
   }
   hors ??= { menteur: false, vu: 0 };
   const h = hors;
-  if (!h.menteur && Date.now() - h.vu > 30_000 && !localStorage.getItem("ttp:demo")) {
+  if (!h.menteur && Date.now() - h.vu > 30_000) {
     h.vu = Date.now();
     void fetch(`${SUPABASE_URL}/auth/v1/health`, { headers: { apikey: SUPABASE_KEY }, cache: "no-store" }).then(
       () => { h.menteur = true; },

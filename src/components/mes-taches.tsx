@@ -9,7 +9,7 @@ import { Tabs } from "@/components/ui/animated-tabs";
 import { BlocAccueil, LigneACocher } from "@/components/accueil-iphone";
 import { PhoneDropdown } from "@/components/ui/phone-dropdown";
 import { estMiseEnPageIphone } from "@/lib/appNative";
-import { fmtAgoSince, fmtDay, todayISO } from "@/lib/dates";
+import { fmtAgoDays, fmtDay, todayISO } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
 export type TacheCarte = {
@@ -166,6 +166,6 @@ export function MesTaches({
 export function sousTitre(parts: (string | null | undefined)[], due: string | null | undefined): { sous: string; late: boolean } {
   const iso = due && /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null;
   const late = !!iso && iso < todayISO();
-  const quand = iso ? (late ? `${fmtAgoSince(iso)} de retard` : `pour le ${fmtDay(iso)}`) : null;
+  const quand = iso ? (late ? `${fmtAgoDays(Math.round((Date.parse(todayISO()) - Date.parse(iso)) / 86_400_000))} de retard` : iso === todayISO() ? "aujourd'hui" : `pour le ${fmtDay(iso)}`) : null;
   return { sous: [...parts, quand].filter(Boolean).join(" · "), late };
 }

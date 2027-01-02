@@ -704,7 +704,7 @@ function ContractGenerator({ initial, circuit, onRange }: { initial: EditRequest
 
           <FoldSection
             title="Clauses additionnelles"
-            summary={extra.length ? `${extra.length} clause${extra.length > 1 ? "s" : ""}` : "Aucune"}
+            summary={extra.length ? `${extra.length} clause${extra.length > 1 ? "s" : ""}` : undefined}
             open={!!openSec.clauses}
             onToggle={() => toggleSec("clauses")}
             right={

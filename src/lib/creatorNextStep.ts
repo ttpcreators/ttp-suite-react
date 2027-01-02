@@ -226,6 +226,7 @@ export function creatorSteps(input: NextStepInput): NextStep[] {
 
   // ── Planning : aujourd'hui et demain d'abord, puis la semaine.
   for (const e of input.events) {
+    if (/(^| : )absen(t|ce)\b/i.test(e.title ?? "")) continue; // une absence n'est pas une chose à faire
     const iso = eventISO({ ...e, who: null }, input.now);
     if (!iso) continue;
     const days = daysTo(iso);

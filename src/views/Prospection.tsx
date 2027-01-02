@@ -1,5 +1,5 @@
 import { glisser } from "@/lib/glisser";
-import { RetourFiche } from "@/components/mobile/retour-fiche";
+import { FicheOuverte, RetourFiche } from "@/components/mobile/retour-fiche";
 import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import { cn } from "@/lib/utils";
@@ -128,7 +128,7 @@ type ContactRow = { id: string; brand: string | null; person: string | null; ema
  * défaut (Colonnes en option), compteurs en tête, « Écrire » au contact de la marque. La page
  * Pipeline autonome (anciens liens) reste identique.
  */
-export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
+export function Prospection({ embedded = false, onFiche }: { embedded?: boolean; onFiche?: (ouverte: boolean) => void } = {}) {
   // Lot 8, puis idée 12 du 13/12 : prospects passés à Marc pour le closing, avec 4 champs
   // obligatoires (blob agence `prospectRelais`, clé = id ; forme dans _shared/dealsEquipe.ts).
   const { data: relaisBlob } = useAppState<Record<string, Relais>>((st: AppState) => (st.prospectRelais as Record<string, Relais> | undefined) ?? {});
@@ -821,8 +821,10 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
         {convertForm}
         {relaisForm}
         {perteForm}
-        {bento}
-        {toolbar}
+        <div className={cn(phoneDetail && sel && "max-lg:hidden")}>
+          {bento}
+          {toolbar}
+        </div>
         <div className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
           <div className={cn("min-w-0", phoneDetail && "max-lg:hidden")}>
             <MasterList
@@ -849,7 +851,8 @@ export function Prospection({ embedded = false }: { embedded?: boolean } = {}) {
           </div>
           {sel && (
             <div className={cn("min-w-0", !phoneDetail && "max-lg:hidden")}>
-              <RetourFiche label="Négociations" onClick={() => setPhoneDetail(false)} ouvert={phoneDetail}><button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex min-h-11 items-center gap-1 text-[16px] font-medium text-primary lg:hidden">
+              {phoneDetail && <FicheOuverte dire={onFiche} />}
+                  <RetourFiche label="Négociations" onClick={() => setPhoneDetail(false)} ouvert={phoneDetail}><button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex min-h-11 items-center gap-1 text-[16px] font-medium text-primary lg:hidden">
                 <ChevronLeft className="h-4 w-4" /> Négociations
               </button></RetourFiche>
               {(() => {

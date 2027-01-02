@@ -163,7 +163,7 @@ export function QuiAttend({ voitAgent }: { voitAgent: boolean }) {
         <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{filtree.length}</span>
       </div>
       {canaux.length > 1 && (
-        <div role="group" aria-label="Filtrer par plateforme" className="-mt-1 flex gap-1.5 overflow-x-auto px-4 pb-3 [scrollbar-width:none] sm:px-5">
+        <div role="group" aria-label="Filtrer par plateforme" className="-mt-1 flex gap-1.5 overflow-x-auto px-4 pb-3 [scrollbar-width:none] iphone:px-0 sm:px-5">
           {(["tous", ...canaux] as const).map((c) => {
             const on = actif === c;
             const Icone = c === "tous" ? null : ICONE[c];

@@ -7,7 +7,7 @@ import { NewDot } from "@/components/ui/new-dot";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import { TONE_TEXT } from "@/lib/statusTone";
-import { CREATOR_STAGES, creatorStage, missionAction, type Mission } from "@/lib/creatorMissions";
+import { CREATOR_STAGES, missionAction, type Mission } from "@/lib/creatorMissions";
 import { clip45 } from "@/lib/creatorTodos";
 import type { BriefResume } from "@/lib/briefResume";
 import { contenusDe, type Contenu } from "@/lib/briefCreateurPdf";
@@ -52,8 +52,10 @@ export function MissionStages({ stage, compact = false }: { stage: number; compa
 }
 
 /** Carte d'une mission : un clic ouvre la fiche, le bouton fait l'action du moment. */
-export function MissionCard({ m, dateText, whenText, late, briefRead = false, invoiceDue = true, onOpen, onAction, isNew }: {
+export function MissionCard({ m, etape, dateText, whenText, late, briefRead = false, invoiceDue = true, onOpen, onAction, isNew }: {
   m: Mission;
+  /** L'étape à montrer : « Payé » dès que l'argent est versé, même si l'agence n'a pas encore avancé la collab. */
+  etape: number;
   /** Le brief a du nouveau de l'agence (repère « nouveau »). */
   isNew?: boolean;
   /** « 21 oct. », "" sans échéance. */
@@ -69,7 +71,6 @@ export function MissionCard({ m, dateText, whenText, late, briefRead = false, in
   onAction: (key: NonNullable<ReturnType<typeof missionAction>>["key"]) => void;
 }) {
   const t = useT();
-  const stage = creatorStage(m);
   const action = m.done ? null : missionAction(m, briefRead, invoiceDue);
   const what = m.deliverables || m.title;
   return (
@@ -92,7 +93,7 @@ export function MissionCard({ m, dateText, whenText, late, briefRead = false, in
         )}
         <ChevronRight aria-hidden className="hidden h-[18px] w-[18px] shrink-0 self-center text-faint iphone:block" />
       </button>
-      <MissionStages stage={stage} />
+      <MissionStages stage={etape} />
       {/* « Ouvrir » seul : dans l'app iPhone, toucher la carte suffit. */}
       {action && (
         <button

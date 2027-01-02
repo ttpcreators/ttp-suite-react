@@ -156,7 +156,7 @@ export function messageVisios(visios, jour, soir = true) {
   const court = (t) => (t.length > 22 ? `${t.slice(0, 21).trimEnd()}…` : t);
   const titre = une ? "TON APPEL, IL A DONNÉ QUOI ?" : `TES ${visios.length} APPELS, ILS ONT DONNÉ QUOI ?`;
   const quoi = une
-    ? soir ? "Un vocal, même 10 secondes : je prépare la suite ce soir." : "Un vocal de 30 secondes ou deux lignes : ce qui s'est dit, ce qui est promis, la suite."
+    ? soir ? "Un vocal, même 10 secondes : je prépare la suite ce soir." : "Un vocal de 30 secondes ou deux lignes : ce qui s'est dit, ce qui est promis. Je fais le compte rendu et la suite."
     : "Un seul vocal suffit, une phrase pour chacun.";
   const corps = `${une ? `${visios[0].titre} (${quand(visios[0])})` : visios.map((v) => `• ${v.titre} (${quand(v)})`).join("\n")}\n\n${quoi}${soir ? "" : "\nTu as le compte rendu ou l'audio de ton appli ? Partage-le ici."}`;
   return {

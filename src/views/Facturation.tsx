@@ -1,4 +1,5 @@
 import { LogoMarque } from "@/components/ui/logo-marque";
+import { TitreFeuille } from "@/components/ui/titre-feuille";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { useIosPhone } from "@/components/mobile/ios-sheet";
@@ -1596,7 +1597,28 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
 
   function renderEditor() {
     const crumb = draft ? (draft.id ? (draft.ref ? `N° ${draft.ref}` : "Brouillon") : isQuote ? "Nouveau devis" : "Nouvelle facture") : "Ouverture…";
-    const bar = (
+    // Téléphone : l'en-tête des autres feuilles (Annuler, puis l'action), pas un fil d'Ariane.
+    const bar = phone ? (
+      confirmLeave ? (
+        <div role="alert" className="mb-4 flex flex-col gap-3 rounded-[20px] bg-surface p-4">
+          <p className="text-[15px] text-foreground">Quitter sans enregistrer ?</p>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setConfirmLeave(false)} className={cn(editorBtn, "rounded-full")}>Rester</button>
+            <button type="button" onClick={() => closeEditor(true)} className={cn(editorPrimaryBtn, "rounded-full")}>Quitter</button>
+          </div>
+        </div>
+      ) : (
+        <div className="mb-3 flex min-h-11 items-center justify-between text-[17px] text-foreground">
+          <button type="button" onClick={() => closeEditor()} className="min-h-11">Annuler</button>
+          {dirty && !saving && <span className="min-w-0 truncate px-2 text-[13px] text-muted-foreground">Modifications non enregistrées</span>}
+          {draft && (
+            <button type="button" onClick={() => void saveDraft()} disabled={saving} className="min-h-11 font-medium disabled:opacity-40">
+              {saving ? "Enregistrement…" : "Enregistrer"}
+            </button>
+          )}
+        </div>
+      )
+    ) : (
       <div className="mb-5 flex min-h-[46px] flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-border bg-panel px-4 py-2 text-[13px]">
         <nav aria-label="Fil d'Ariane" className="flex min-w-0 items-center gap-1.5">
           <button type="button" onClick={() => closeEditor()} className="shrink-0 text-muted-foreground transition-colors hover:text-foreground">
@@ -1663,12 +1685,18 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
         {/* Titre + actions */}
         <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">
-            <h2 className="text-[24px] font-titre leading-tight tracking-[-0.02em] text-foreground md:text-[28px]">
+            {phone ? (
+              <TitreFeuille>
+                {draft.id ? `${isQuote ? "Devis" : "Facture"} ${numeroAffiche(draft.ref, "brouillon")}` : isQuote ? "Nouveau devis" : "Nouvelle facture"}
+              </TitreFeuille>
+            ) : (
+              <h2 className="text-[24px] font-titre leading-tight tracking-[-0.02em] text-foreground md:text-[28px]">
               {draft.id ? `${isQuote ? "Devis" : "Facture"} ${numeroAffiche(draft.ref, "brouillon")}` : isQuote ? "Nouveau devis" : "Nouvelle facture"}
             </h2>
+            )}
             <p className="mt-1 text-[14px] text-muted-foreground">{subtitle}</p>
           </div>
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <div className={cn("w-full gap-2 sm:w-auto", phone ? "grid grid-cols-2 [&>button]:h-11 [&>button]:rounded-full [&>button]:text-[15px]" : "flex flex-wrap items-center")}>
             <button type="button" onClick={() => setShowPreview((v) => !v)} className={cn(editorBtn, "hidden xl:inline-flex")}>
               {showPreview ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               {showPreview ? "Masquer l'aperçu" : "Afficher l'aperçu"}
@@ -1693,18 +1721,20 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
             )}
             {canSend && savedQuote && !factureDuDevis(savedQuote) && (
               <button type="button" onClick={() => convertQuote(savedQuote)} className={editorBtn}>
-                <FileSignature className="h-4 w-4" /> Transformer en facture
+                <FileSignature className="h-4 w-4" /> {phone ? "Facturer" : "Transformer en facture"}
               </button>
             )}
             <button type="button" onClick={() => printHtml(liveHtml)} className={editorBtn}>
-              <Download className="h-4 w-4" /> Enregistrer en PDF
+              <Download className="h-4 w-4" /> {phone ? "PDF" : "Enregistrer en PDF"}
             </button>
-            <button type="button" onClick={() => void saveDraft()} disabled={saving} className={cn(brouillon ? editorBtn : editorPrimaryBtn, "disabled:opacity-60 max-sm:flex-1 max-sm:justify-center")}>
-              {saving ? <Spin size={15} /> : <Check className="h-4 w-4" />}
-              {saving ? "Enregistrement…" : "Enregistrer"}
-            </button>
+            {!phone && (
+              <button type="button" onClick={() => void saveDraft()} disabled={saving} className={cn(brouillon ? editorBtn : editorPrimaryBtn, "disabled:opacity-60 max-sm:flex-1 max-sm:justify-center")}>
+                {saving ? <Spin size={15} /> : <Check className="h-4 w-4" />}
+                {saving ? "Enregistrement…" : "Enregistrer"}
+              </button>
+            )}
             {brouillon && (
-              <button type="button" onClick={() => void saveDraft(true)} disabled={saving} className={cn(editorPrimaryBtn, "disabled:opacity-60 max-sm:flex-1 max-sm:justify-center")}>
+              <button type="button" onClick={() => void saveDraft(true)} disabled={saving} className={cn(editorPrimaryBtn, "disabled:opacity-60", phone && "col-span-2")}>
                 <BadgeCheck className="h-4 w-4" /> Émettre
               </button>
             )}
@@ -1714,7 +1744,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
         <div className={cn("grid items-start gap-5", showPreview && "xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]")}>
           {/* ── Formulaire ── */}
           <EditorCard className={cn("min-w-0", !showPreview && "xl:max-w-[900px]")}>
-            <EditorSection title="Détails" hint="Client et dates." right={<ClientChip name={draft.clientName} email={draft.clientEmail} />}>
+            <EditorSection title="Détails" hint="Client et dates." right={phone ? undefined : <ClientChip name={draft.clientName} email={draft.clientEmail} />}>
               <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2">
                 <TextField label="Marque / campagne" value={draft.brand} onChange={(v) => setDraft({ ...draft, brand: v })} placeholder="Saucony" />
                 <Field label="Créateur">
@@ -2059,7 +2089,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
                         Relance {r.relance} · envoyé le {frDate(r.envoyeLe)} · {euroUi(htOfQuote(q).ht)} HT{r.expire ? " · validité dépassée" : ""}
                       </div>
                     </div>
-                    <button type="button" onClick={() => relanceQuote(q, r.relance)} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-[12px] font-medium text-background transition-opacity hover:opacity-90">
+                    <button type="button" onClick={() => relanceQuote(q, r.relance)} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3.5 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
                       <Send className="h-3.5 w-3.5" /> Préparer la relance
                     </button>
                   </div>
@@ -2080,7 +2110,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
           <FilterBar value={quoteFilter} onChange={(v) => setQuoteFilter(v as QuoteShownStatus | "Tous")} options={chips} className="min-w-0 flex-1 md:min-w-auto md:flex-initial" />
         </div>
 
-        <div className="lignes overflow-hidden rounded-[20px] bg-surface">
+        <div className="lignes overflow-hidden iphone:mt-4 rounded-[20px] bg-surface">
           <div className={cn(COLS_DEVIS, "hidden gap-3 border-b border-border px-4 py-3 text-[12px] text-muted-foreground md:grid")}>
             <span>Réf.</span>
             <span>Marque × Créateur</span>

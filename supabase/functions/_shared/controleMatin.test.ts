@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { depuisQuand, heureDuControle, lireControle, messageControle, pannes, poulsAlfred, verif } from "./controleMatin.ts";
+import { depuisQuand, heureDuControle, lireControle, messageControle, pannes, poulsAlfred, sauvegardeDuMois, verif } from "./controleMatin.ts";
 
 // 13 décembre 2026 : heure d'hiver, Paris = UTC + 1.
 const a = (iso: string) => new Date(iso);
@@ -45,5 +45,46 @@ describe("contrôle du matin", () => {
     expect(lireControle({ at: "x" })).toBeNull();
     const c = lireControle({ at: "2026-12-13T07:00:00Z", source: "cron", verifs: [{ service: "app", etat: "ok", detail: "" }, { service: "inconnu", etat: "ok" }, { service: "alfred", etat: "bizarre" }] });
     expect(c?.verifs).toHaveLength(1);
+  });
+
+  describe("la sauvegarde du mois", () => {
+    const le2 = a("2027-01-02T07:00:00Z"); // 8 h à Paris
+    const juger = (etat: unknown, now = le2) => {
+      const { verif: v, relancer } = sauvegardeDuMois(etat, now);
+      return [v.etat, v.detail, relancer];
+    };
+    it("faite ce mois-ci : rien à dire, rien à relancer", () => {
+      expect(juger({ at: "2027-01-01T06:00:06Z", source: "cron", ok: true })).toEqual(["ok", "faite le 01/01", false]);
+      expect(juger({ at: "2027-01-02T06:50:00Z", source: "relance", running: true })).toEqual(["ok", "en cours", false]);
+      expect(juger(undefined)).toEqual(["non_regle", "aucune encore", false]);
+    });
+    it("coupée en route : relancée sans message ; la relance rate aussi : panne, et encore une relance", () => {
+      const coupee = { at: "2027-01-01T06:00:06Z", source: "cron", running: true };
+      expect(juger(coupee)).toEqual(["non_regle", "pas faite en janvier (interrompue avant la fin), relance au contrôle de 8 h", true]);
+      expect(messageControle([sauvegardeDuMois(coupee, le2).verif])).toBeNull();
+      const v = sauvegardeDuMois({ at: "2027-01-02T07:00:10Z", source: "relance", running: true }, a("2027-01-03T07:00:00Z"));
+      expect(v.relancer).toBe(true);
+      expect(messageControle([v.verif])).toBe("Contrôle du matin : un service en panne, Sauvegarde du mois (pas faite en janvier malgré une relance, interrompue avant la fin). Détail dans Diagnostic.");
+      expect(juger({ at: "2027-01-02T07:00:10Z", source: "relance", error: "google_non_connecte" }, a("2027-01-03T07:00:00Z"))[1]).toContain("Google n'est pas connecté");
+    });
+    it("celle du mois n'est jamais partie : relancée, même si celle d'avant avait été une relance", () => {
+      expect(juger({ at: "2026-12-02T07:00:00Z", source: "relance", ok: true })).toEqual(["non_regle", "pas faite en janvier (pas partie le 1er), relance au contrôle de 8 h", true]);
+    });
+    it("réussie, puis « Envoyer maintenant » rate : le mois reste fait, rien n'est refait", () => {
+      const rate = { at: "2027-01-15T10:00:00Z", source: "manuel", error: "envoi_echoue", okLe: "2027-01-01T06:00:06Z" };
+      expect(juger(rate, a("2027-01-16T07:00:00Z"))).toEqual(["ok", "faite le 01/01", false]);
+      expect(juger(rate, a("2027-02-02T07:00:00Z"))).toEqual(["non_regle", "pas faite en février (pas partie le 1er), relance au contrôle de 8 h", true]);
+    });
+    it("la relance n'a même pas démarré : le contrôle l'avait notée, Marc est prévenu le lendemain", () => {
+      const notee = { at: "2027-02-01T07:00:05Z", source: "relance", running: true, okLe: "2027-01-01T06:00:06Z" };
+      const { verif: v, relancer } = sauvegardeDuMois(notee, a("2027-02-02T07:00:00Z"));
+      expect(messageControle([v])).toContain("pas faite en février malgré une relance, interrompue avant la fin");
+      expect(relancer).toBe(true);
+    });
+    it("le 1er en été, elle part à la même minute que le contrôle : pas de double", () => {
+      expect(juger({ at: "2027-06-01T06:00:05Z", source: "cron", ok: true }, a("2027-07-01T06:00:05Z"))).toEqual(["non_regle", "prévue ce matin", false]);
+      // L'hiver, le contrôle passe une heure après : il juge.
+      expect(juger({ at: "2027-01-01T06:00:05Z", source: "cron", running: true }, a("2027-01-01T07:00:05Z"))[2]).toBe(true);
+    });
   });
 });

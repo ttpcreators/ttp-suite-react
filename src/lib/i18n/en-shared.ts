@@ -242,6 +242,8 @@ export const EN_SHARED: Record<string, string> = {
   // ── Double authentification (facultative, src/components/double-auth.tsx) ──
   "Double authentification": "Two-factor authentication",
   "Activée": "On",
+  "Active": "On",
+  "Inactive": "Off",
   "Désactivée": "Off",
   "Activée : l'app demande un code de ton application à chaque connexion.": "On: the app asks for a code from your authenticator at every login.",
   "Facultative : en plus du mot de passe, un code à 6 chiffres donné par une application (Google Authenticator, 1Password…), demandé par l'app à chaque connexion.": "Optional: on top of your password, a 6-digit code from an app (Google Authenticator, 1Password…), asked by the app at every login.",
@@ -281,6 +283,7 @@ export const EN_SHARED: Record<string, string> = {
   "de TTP Creators.": "of TTP Creators.",
   "Politique de confidentialité": "Privacy policy",
   "Démo": "Demo",
+  "Démo : tout est inventé": "Demo: everything is made up",
   "Tout est inventé. Rien n'est enregistré.": "Everything is made up. Nothing is saved.",
   "Espace agence": "Agency space",
   "L'espace de travail de TTP Creators et de ses créateurs.": "The workspace for TTP Creators and its creators.",
