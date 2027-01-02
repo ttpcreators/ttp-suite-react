@@ -2,6 +2,8 @@ import type { NotificationItem } from "@/components/ui/notifications";
 import { buildDeepLink, creatorDeepLink } from "./deepLink";
 import { changeText, champsModifies, type ActivityWhat } from "./activityEvents";
 import { giftStatusMeta } from "./gifting";
+import { lireObjectifs } from "./creatorPlus";
+import { lireNouvelle, rangerNouvelles, type Nouvelle } from "./nouvelles";
 import { titleCase } from "./utils";
 
 /*
@@ -113,4 +115,43 @@ export function lignesCreateurs(traces: readonly TraceCreateur[], quand: (iso: s
     out.push(item);
   }
   return out;
+}
+
+type Createur = { id: string; name: string };
+const fiche = (creators: readonly Createur[], nom: string) => {
+  const id = creators.find((c) => c.name.trim().toLowerCase() === nom.trim().toLowerCase())?.id;
+  return id ? { link: creatorDeepLink(id) } : {};
+};
+
+/**
+ * « Donner des nouvelles » : une ligne par créateur, son dernier mot, tant que l'agence n'a pas répondu. Une absence a
+ * déjà sa ligne (elle arrive au planning) : `rendezVous`, ceux qu'il vient de poser.
+ */
+export function lignesNouvelles(messages: readonly Nouvelle[], creators: readonly Createur[], rendezVous: readonly { who: string | null; created_at: string | null }[], quand: (iso: string) => string): NotificationItem[] {
+  const auPlanning = (n: Nouvelle) => lireNouvelle(n.body).etat === "absent" && rendezVous.some((e) =>
+    (e.who ?? "").trim().toLowerCase() === (n.creator ?? "").trim().toLowerCase() && Math.abs(Date.parse(e.created_at ?? "") - Date.parse(n.created_at)) < 120_000);
+  return rangerNouvelles(messages).filter((f) => !auPlanning(f.derniere)).map((f) => ({
+    id: `nouv:${f.derniere.id}`,
+    title: f.attend ? "Un créateur attend ta réponse" : "Nouvelles d'un créateur",
+    description: `${titleCase(f.creator)} · ${f.derniere.body.replace(/\s+/g, " ").slice(0, 120)}`,
+    time: quand(f.derniere.created_at),
+    kind: "creator",
+    page: "roster",
+    ...fiche(creators, f.creator),
+  }));
+}
+
+/** L'avis du trimestre sur l'agence, pour les fondateurs seulement (c'est ce que le créateur a lu avant de noter). */
+export function lignesAvis(creators: readonly (Createur & { objectifs?: unknown })[], depuis: string, quand: (iso: string) => string): NotificationItem[] {
+  return creators.flatMap((c) => Object.entries(lireObjectifs(c.objectifs).avis ?? {})
+    .filter(([, a]) => typeof a?.at === "string" && a.at >= depuis)
+    .map(([t, a]): NotificationItem => ({
+      id: `avis:${c.id}:${t}`,
+      title: "Avis sur l'agence",
+      description: [titleCase(c.name), `${a.note} sur 5`, a.commentaire ? `« ${a.commentaire.replace(/\s+/g, " ").slice(0, 100)} »` : ""].filter(Boolean).join(" · "),
+      time: quand(a.at),
+      kind: "creator",
+      page: "roster",
+      link: creatorDeepLink(c.id),
+    })));
 }

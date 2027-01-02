@@ -1154,7 +1154,7 @@ export default function App() {
   // mention « À jour à … » sous le bandeau hors connexion. Rien sur une fiche créateur ni « Plus ».
   const copyAt = useCopyAge(detailCreator || phoneScreen ? [] : (PAGE_COPY_KEYS[active] ?? []));
   // Cloche : lue pour l'agence seulement (un créateur ne la voit jamais : pas de lectures pour rien).
-  const { items: notifs, dismiss: dismissNotifs } = useNotifications(profile?.role === "agency");
+  const { items: notifs, dismiss: dismissNotifs } = useNotifications(profile?.role === "agency", profile?.role === "agency" && agencyRole === "founder");
   // Pastilles du menu, des onglets iPhone et de l'écran « Plus » : nouveautés pas encore
   // vues + choses à traiter, par page. Une page ouverte compte comme vue (à l'ouverture,
   // en la quittant et quand l'app passe en arrière-plan).
