@@ -1541,7 +1541,7 @@ export function CreatorSpace({
     contentFileRef.current?.click(); // dans le clic (sinon le téléphone bloque le sélecteur)
   };
   /** Vidéo trop lourde pour l'envoi direct : son lien, demandé par `EnvoiLien`. */
-  const [lienPour, setLienPour] = useState<CibleEnvoi | null>(null);
+  const [lienPour, setLienPour] = useState<(CibleEnvoi & { note?: string }) | null>(null);
   const envoyerLien = async (cible: CibleEnvoi, url: string) => {
     const doc = await deposerContenuEnvoye({ creator: name, brand: cible.brand, collabId: cible.collabId, envoi: { via: "lien", url }, jour: fmtDay(new Date()) });
     if (!doc) {
@@ -1808,8 +1808,8 @@ export function CreatorSpace({
     const lourds = tropLourds(files, DOCUMENTS_MAX_OCTETS);
     if (lourds) {
       const msg = messageTropLourd(lourds.plusLourd, DOCUMENTS_MAX_OCTETS, locale, lourds.nombre);
-      toast(t(msg.key, msg.vars), { variant: "error", duration: 8000 });
-      setLienPour(m); // la solution juste dessous : coller le lien
+      haptic("erreur");
+      setLienPour({ ...m, note: t(msg.key, msg.vars) }); // pourquoi, et la solution juste dessous : coller le lien
       return;
     }
     const refuse = files.find((f) => !extensionDepot(f));
@@ -6043,7 +6043,7 @@ export function CreatorSpace({
         </div>
       )}
       {/* Envoi interrompu par la fermeture de l'app : le fichier se choisit à nouveau (src/lib/envoiInterrompu.ts). */}
-      {lienPour && <EnvoiLien marque={lienPour.brand} onSend={(url) => envoyerLien(lienPour, url)} onClose={() => setLienPour(null)} />}
+      {lienPour && <EnvoiLien marque={lienPour.brand} note={lienPour.note} onSend={(url) => envoyerLien(lienPour, url)} onClose={() => setLienPour(null)} />}
       {interrompu && !contentUp && (
         <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[1302] flex justify-center px-4 md:bottom-6">
           <div className="pointer-events-auto w-full max-w-[440px] rounded-[16px] border border-input bg-popover px-4 py-3.5 shadow-[var(--shadow-float)]">

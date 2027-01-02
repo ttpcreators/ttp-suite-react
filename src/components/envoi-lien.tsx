@@ -10,7 +10,12 @@ import { cn } from "@/lib/utils";
  * Rendre un contenu par lien (WeTransfer, Drive…) : une vidéo dépasse vite les 25 Mo d'un envoi
  * direct. Le lien arrive dans les dépôts de l'agence, comme un fichier (`deposerContenuEnvoye`).
  */
-export function EnvoiLien({ marque, onSend, onClose }: { marque: string; onSend: (url: string) => Promise<boolean>; onClose: () => void }) {
+export function EnvoiLien({ marque, note, onSend, onClose }: {
+  marque: string;
+  /** Pourquoi la feuille s'ouvre seule : « Ta vidéo fait 38 Mo… ». */
+  note?: string;
+  onSend: (url: string) => Promise<boolean>; onClose: () => void;
+}) {
   const t = useT();
   const [lien, setLien] = useState("");
   const [illisible, setIllisible] = useState(false);
@@ -25,6 +30,7 @@ export function EnvoiLien({ marque, onSend, onClose }: { marque: string; onSend:
   return (
     <Overlay onClose={onClose} label={t("Envoyer un lien")} className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-4">
       <form
+        noValidate
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault();
@@ -34,7 +40,7 @@ export function EnvoiLien({ marque, onSend, onClose }: { marque: string; onSend:
       >
         <div>
           <TitreFeuille>{t("Envoyer un lien")}</TitreFeuille>
-          {marque && <p className="mt-1 text-[15px] text-muted-foreground">{marque}</p>}
+          {(note || marque) && <p role={note ? "alert" : undefined} className="mt-1 text-[15px] leading-snug text-muted-foreground">{note || marque}</p>}
         </div>
         <div>
           <input

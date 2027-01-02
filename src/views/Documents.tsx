@@ -36,6 +36,7 @@ import { notifyCreator } from "@/lib/push";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { NewDot } from "@/components/ui/new-dot";
 import { getCache, setCache } from "@/lib/viewCache";
+import { lienDepose } from "@/lib/contenusRecusDb";
 import { lienPartage } from "@/lib/lienPartage";
 import { goToTab, openBlankTab, openExternal } from "@/lib/openLater";
 import { estPdf, genreFichier, type GenreFichier } from "@/lib/fichierSur";
@@ -128,6 +129,8 @@ const SORT_OPTIONS: FilterOpt[] = [
  *  un contrat HTML (lu par /document/), téléchargé pour tout le reste (le genre vient du
  *  chemin de stockage, pas du nom affiché). */
 async function signedDocUrl(row: Row, ttl: number): Promise<string | null> {
+  const lien = await lienDepose(row.path);
+  if (lien) return lien;
   const inline = genreFichier(row.path) !== "other";
   const { data, error } = await supabase.storage.from("documents").createSignedUrl(row.path, ttl, inline ? undefined : { download: row.name || true });
   return error || !data?.signedUrl ? null : data.signedUrl;

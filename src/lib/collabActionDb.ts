@@ -3,7 +3,8 @@ import { supabase } from "./supabase";
 import { fetchAllRows } from "./fetchAllRows";
 import { useLiveKey } from "./useLive";
 import { lienPartage } from "./lienPartage";
-import { LIEN_DEPOT, lienDuDepot } from "./contenuEnvoye";
+import { LIEN_DEPOT } from "./contenuEnvoye";
+import { lienDepose } from "./contenusRecusDb";
 import { writeTodoStatus } from "./todoStatus";
 import { autoTaskFor } from "./collabLinks";
 import type { BriefFaits, FactureFaits } from "./collabAction";
@@ -63,8 +64,7 @@ export async function liensDuContenu(depots: readonly DepotCollab[]): Promise<{ 
       continue;
     }
     if (LIEN_DEPOT.test(path)) {
-      const file = await supabase.storage.from("documents").download(path);
-      const url = file.data ? lienDuDepot(await file.data.text()) : null;
+      const url = await lienDepose(path);
       if (!url) return null;
       liens.push(url);
       continue;
