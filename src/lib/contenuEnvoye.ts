@@ -3,14 +3,14 @@ import { mentionsBrand } from "./collabLinks";
 import type { NsDoc } from "./creatorNextStep";
 
 /**
- * « C'est fait » sur un contenu à rendre, page Aujourd'hui du créateur (logique PURE, testée
+ * « Envoyer un lien » sur un contenu à rendre, fiche d'une collab du créateur (logique PURE, testée
  * par contenuEnvoye.test.ts). Le créateur dit comment il a envoyé son contenu hors de l'app
  * (lien WeTransfer, Drive… ou par mail) ; l'agence en est prévenue par le canal des dépôts
  * qui existe déjà : un petit fichier texte dans SON dossier (`creator-uploads/<compte>/…`,
  * type « contenu », relié à la collab), qui apparaît dans « Les créateurs attendent » de la
  * page Aujourd'hui de l'agence et dans Documents, avec le push « contenu envoyé ».
  * Une fois déposé, la ligne « à rendre » du brief ne revient plus le lendemain
- * (contenuDejaEnvoye, lu par creatorToday.ts) : pas de nouveau dépôt ni de nouveau push.
+ * (contenuDejaEnvoye, lu par creatorNextStep.ts) : pas de nouveau dépôt ni de nouveau push.
  * Écriture : src/lib/contenuEnvoyeDb.ts.
  */
 
@@ -23,7 +23,7 @@ export type ContenuEnvoi = { via: "lien"; url: string } | { via: "mail" };
 export function lienContenu(raw: string | null | undefined): string | null {
   const s = String(raw ?? "").trim();
   const m = /https?:\/\/\S+/i.exec(s);
-  return normalizeLink(m ? m[0].replace(/[)\].,;:!?»"'’]+$/, "") : s);
+  return normalizeLink(m ? m[0].replace(/[)\]>.,;:!?»"'’]+$/, "") : s);
 }
 
 /** Service reconnu d'après l'adresse, pour nommer le dépôt (« lien » sinon). */

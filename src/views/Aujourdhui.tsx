@@ -41,7 +41,7 @@ import { useRelanceInvoices } from "@/lib/useRelanceInvoices";
 import { useComptaDeclarations } from "@/lib/useComptaDeclarations";
 import { setDeclared } from "@/lib/comptaDb";
 import { useTodayMarks } from "@/lib/useTodayMarks";
-import { LIEN_DEPOT, lienDuDepot } from "@/lib/contenuEnvoye";
+import { lienDepose } from "@/lib/contenusRecusDb";
 import { ecouterRelanceNotee, ouvrirRelanceFacture } from "@/lib/factureRelance";
 import { changerStatutFacture, lireFacture } from "@/lib/factureStatutDb";
 import { writeTodoStatus } from "@/lib/todoStatus";
@@ -1111,11 +1111,8 @@ export function Aujourdhui() {
     const path = (depots ?? []).find((d) => d.id === id)?.path;
     if (!path) return toast("Fichier indisponible");
     void openLater(async () => {
-      if (LIEN_DEPOT.test(path)) {
-        const file = await supabase.storage.from("documents").download(path);
-        const url = file.data ? lienDuDepot(await file.data.text()) : null;
-        if (url) return url;
-      }
+      const lien = await lienDepose(path);
+      if (lien) return lien;
       const { data, error } = await supabase.storage.from("documents").createSignedUrl(path, 3600);
       return error || !data?.signedUrl ? null : data.signedUrl;
     }).then((ok) => {

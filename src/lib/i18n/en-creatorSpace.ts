@@ -648,7 +648,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Toutes tes rubriques": "All your sections",
   "Toutes tes rubriques, puis tes infos, tes réseaux connectés et tes réglages.": "All your sections, then your info, connected networks and settings.",
 
-  // ── Aujourd'hui (src/components/CreatorToday.tsx)
+  // ── Ce qu'il reste à faire (Accueil)
   "{n} action à traiter": "{n} action to handle",
   "{n} actions à traiter": "{n} actions to handle",
   "Tout est traité": "All done",
@@ -835,6 +835,8 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "C'est noté ✓ Ton agence le voit": "Noted ✓ Your agency can see it",
   "Écris ton concept": "Write your concept",
   "Concept trop long : {n} caractères au plus": "Concept too long: {n} characters max",
+  "Lien": "Link",
+  "Envoyer un lien": "Send a link",
   "Lien illisible": "This link doesn't look right",
   "Concept envoyé ✓ Ton agence le valide": "Concept sent ✓ Your agency will approve it",
   "Ce lien est déjà envoyé": "This link was already sent",

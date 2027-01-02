@@ -16,6 +16,7 @@ import { fmtDay } from "@/lib/dates";
 import { TONE_PILL } from "@/lib/statusTone";
 import { cn } from "@/lib/utils";
 import { CLE_CONTENUS_TRANSMIS, contenusRecus, lireTransmis, type ContenuRecu, type DocDepot } from "@/lib/contenusRecus";
+import { lienDepose } from "@/lib/contenusRecusDb";
 
 const ICONE = { video: Film, stats: BarChart3, document: FileText } as const;
 const GENRE = { video: "Vidéo", stats: "Stats", document: "Document" } as const;
@@ -56,6 +57,8 @@ export function CollabContenus({
   if (!liste.length) return null;
   const ouvrir = (c: ContenuRecu) =>
     void openLater(async () => {
+      const lien = await lienDepose(c.doc.path);
+      if (lien) return lien;
       const { data, error } = await supabase.storage.from("documents").createSignedUrl(String(c.doc.path ?? ""), 3600);
       return error || !data?.signedUrl ? null : data.signedUrl;
     });

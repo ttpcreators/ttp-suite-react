@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { supabase } from "./supabase";
 import { HANDLED_KEY, SNOOZE_KEY, localISO, parseHandled, parseSnooze, type HandledMap, type SnoozeMap } from "./aujourdhui";
-import { CT_HANDLED_KEY, CT_SNOOZE_KEY } from "./creatorToday";
 import {
   EMPTY_MARKS,
   ackMarks,
@@ -22,8 +21,8 @@ import {
 import { delTodayMark, putTodayMarks, readTodayMarks } from "./todayMarksDb";
 
 /*
- * « C'est fait » et « Demain » des pages Aujourd'hui, pour le compte connecté (agence :
- * src/views/Aujourdhui.tsx ; créateur : src/components/CreatorToday.tsx). Modèle : navSeen.
+ * « C'est fait » et « Demain » de la page Aujourd'hui, pour le compte connecté
+ * (src/views/Aujourdhui.tsx). Modèle : navSeen.
  *   - L'appareil garde sa copie (localStorage, une clé par compte : sur un appareil
  *     partagé, les gestes de Marc ne se mélangent pas à ceux de Gianni) : la page s'affiche
  *     tout de suite et marche hors ligne.
@@ -44,7 +43,6 @@ const PAGE_OF: Record<StoreId, TodayPage> = { agence: "agence", createur: "creat
 /** Anciennes clés par appareil (avant le 30/11), reprises une fois au nom du compte connecté. */
 const LEGACY: Partial<Record<StoreId, { handled: string; snoozed: string }>> = {
   agence: { handled: HANDLED_KEY, snoozed: SNOOZE_KEY },
-  createur: { handled: CT_HANDLED_KEY, snoozed: CT_SNOOZE_KEY },
 };
 const LAST_UID = "ttp:aujourdhui:gestes:compte";
 const SYNC_GAP = 30_000;

@@ -7,6 +7,7 @@ describe("contenu envoyé hors de l'app", () => {
     expect(lienContenu("we.tl/t-AbC123")).toBe("https://we.tl/t-AbC123");
     expect(lienContenu("Je t'ai envoyé la vidéo : https://we.tl/t-AbC123.")).toBe("https://we.tl/t-AbC123");
     expect(lienContenu("(https://drive.google.com/file/d/xyz/view)")).toBe("https://drive.google.com/file/d/xyz/view");
+    expect(lienContenu("<https://we.tl/t-AbC123>")).toBe("https://we.tl/t-AbC123");
     expect(lienContenu("")).toBeNull();
     expect(lienContenu("pas un lien")).toBeNull();
     expect(lienContenu("javascript:alert(1)")).toBeNull();

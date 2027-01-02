@@ -16,7 +16,7 @@ import { motion, AnimatePresence } from "motion/react";
 import NumberFlow from "@number-flow/react";
 import { fmtCompact, nombresEnAnglais } from "@/lib/timeSeries";
 import { cumulativeFollowers, type LiveOther } from "@/lib/rosterAudience";
-import { LayoutDashboard, FileSignature, MessageCircle, ListChecks, SquareCheckBig, ChevronLeft, ChevronRight, FileText, Sparkles, CalendarDays, Files, Image as ImageIcon, Upload, Mail, ShieldCheck, Package, LogOut, Moon, Sun, Pencil, Check, Trash2, TrendingUp, ExternalLink, FileDown, BarChart3, Contact, X, Copy, List, Columns3, PanelLeftOpen, Share, Share2, Plus, Eye, ArrowLeft, WifiOff, Lightbulb, Clapperboard, PenLine, Phone, Languages, Palette } from "@/components/icons";
+import { LayoutDashboard, FileSignature, MessageCircle, ListChecks, SquareCheckBig, ChevronLeft, ChevronRight, FileText, Sparkles, CalendarDays, Files, Image as ImageIcon, Link2, Upload, Mail, ShieldCheck, Package, LogOut, Moon, Sun, Pencil, Check, Trash2, TrendingUp, ExternalLink, FileDown, BarChart3, Contact, X, Copy, List, Columns3, PanelLeftOpen, Share, Share2, Plus, Eye, ArrowLeft, WifiOff, Lightbulb, Clapperboard, PenLine, Phone, Languages, Palette } from "@/components/icons";
 import { IconeLigne } from "@/components/ui/icone-ligne";
 import { supabase, SUPABASE_URL } from "@/lib/supabase";
 import { endpointResumable, envoyerParMorceaux, estDoublon, estDoublonErreur, metadonneesTus, peutRelancerSeul, RELANCE_PAUSE_MS, typeFichier, utiliserResumable } from "@/lib/envoiResumable";
@@ -65,7 +65,6 @@ import { Groupe } from "@/components/ui/feuille-contexte";
 import { CreatorPicker } from "@/components/ui/creator-picker";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { PlatformIcon } from "@/components/ui/platform-icon";
-import { CreatorNetworks } from "@/components/creator-networks";
 import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
 import { StatusSelect, type StatusOption } from "@/components/ui/status-select";
 import { SidebarBrand, SidebarLogo, SidebarNav, SidebarUser, sbRailCls, sbRailShellCls } from "@/components/ui/dashboard-sidebar";
@@ -119,7 +118,7 @@ import { creatorSteps, invoiceDepositDue, monthlyStatsSent, whenLabel, type Next
 import { insertCreatorDoc } from "@/lib/creatorDocsDb";
 import { mailBadgeCount } from "@/lib/creatorMailBadge";
 import { collabIdMissing } from "@/lib/collabLinks";
-import { CreatorToday } from "@/components/CreatorToday";
+import { EnvoiLien } from "@/components/envoi-lien";
 import { CochonTirelire } from "@/components/cochon-tirelire";
 import { DessinRelief } from "@/components/ui/dessin-relief";
 import { CarteArgent, CarteCollab, CarteEtape, GraphiqueMois, LigneCollab, LigneJour, LigneVersement, ListeIphone, TuileAccueil, type SorteLigne } from "@/components/createur-iphone";
@@ -136,6 +135,7 @@ import { aFairePourDepart, carteDepart, etapesDepart, infosManquantes, jamaisDeC
 import { etapeEnvoieContenu, listeAFaire, montantDevise, partDeCollab, phraseAccueil, type AFaire, type Attente } from "@/lib/creatorAccueil";
 import { contenuDejaEnvoye } from "@/lib/contenuEnvoye";
 import { deposerContenuEnvoye } from "@/lib/contenuEnvoyeDb";
+import { lienDepose } from "@/lib/contenusRecusDb";
 import { sharedWithText } from "@/lib/todoCreators";
 import { selectTodosFor } from "@/lib/todoCreatorsDb";
 import { evenementInterne, pourCreateurColumnMissing, pourToi, visibiliteColumnMissing, visibleDansSonEspace } from "@/lib/todoVisibility";
@@ -616,6 +616,8 @@ export function CreatorSpace({
   const [planningFocus, setPlanningFocus] = useState<string | null>(null);
   /** Collab ou brief annoncé par une notification, pas encore chargé. */
   const [missionVisee, setMissionVisee] = useState<string | null>(null);
+  /** Accueil : la liste de ce qu'il reste à faire, ouverte en entier sur place. */
+  const [toutVoir, setToutVoir] = useState(false);
   const setTab = (next: Tab | string) => {
     let n = normalizeCsTab(next);
     if (n === "gifting") {
@@ -1532,6 +1534,20 @@ export function CreatorSpace({
     repriseDe.current = null;
     contentFileRef.current?.click(); // dans le clic (sinon le téléphone bloque le sélecteur)
   };
+  /** Vidéo trop lourde pour l'envoi direct : son lien, demandé par `EnvoiLien`. */
+  const [lienPour, setLienPour] = useState<(CibleEnvoi & { note?: string }) | null>(null);
+  const envoyerLien = async (cible: CibleEnvoi, url: string) => {
+    const doc = await deposerContenuEnvoye({ creator: name, brand: cible.brand, collabId: cible.collabId, envoi: { via: "lien", url }, jour: fmtDay(new Date()) });
+    if (!doc) {
+      haptic("erreur");
+      toast(t("Erreur, réessaie"), { variant: "error" });
+      return false;
+    }
+    setDocs((prev) => [{ created_at: new Date().toISOString(), ...doc }, ...prev]);
+    pingAgency("contenu", `Lien du contenu${cible.brand ? ` · ${cible.brand}` : ""}`, doc.id);
+    toast(t("Lien envoyé ✓ Ton agence le voit"));
+    return true;
+  };
   const jetonSession = async () => (await supabase.auth.getSession()).data.session?.access_token ?? null;
   /** Un fichier : par morceaux au-delà de 6 Mo, sinon en une fois. Rend le motif d'un échec. */
   const envoyerUnContenu = async (job: EnvoiContenu, file: File, path: string, onOctets: (n: number) => void, onReessai: () => void): Promise<{ ok: true } | { ok: false; raison: EchecStockage }> => {
@@ -1786,7 +1802,10 @@ export function CreatorSpace({
     const lourds = tropLourds(files, DOCUMENTS_MAX_OCTETS);
     if (lourds) {
       const msg = messageTropLourd(lourds.plusLourd, DOCUMENTS_MAX_OCTETS, locale, lourds.nombre);
-      toast(t(msg.key, msg.vars), { variant: "error", duration: 8000 });
+      haptic("erreur");
+      const note = t(msg.key, msg.vars);
+      if (preview) toast(note, { variant: "error", duration: 8000 }); // l'agence qui regarde n'envoie rien à sa place
+      else setLienPour({ ...m, note }); // pourquoi, et la solution juste dessous : coller le lien
       return;
     }
     const refuse = files.find((f) => !extensionDepot(f));
@@ -2046,6 +2065,8 @@ export function CreatorSpace({
     }
     // Onglet ouvert dans le clic, avant l'await (sinon bloqué sur iPhone).
     const ok = await openLater(async () => {
+      const lien = await lienDepose(path); // son contenu rendu par lien : le lien lui-même
+      if (lien) return lien;
       const { data, error } = await supabase.storage.from("documents").createSignedUrl(path, 3600);
       return error || !data?.signedUrl ? null : data.signedUrl;
     });
@@ -3175,7 +3196,7 @@ export function CreatorSpace({
   };
   const joursApp = natif
     ? parJour<{ id: string; sorte: SorteLigne; date: string | null; urgent?: boolean; titre: string; detail?: string; heure?: string; onOpen: () => void }>([
-        ...aFaireApp.slice(1, 6).map((x) => {
+        ...aFaireApp.slice(1, toutVoir ? undefined : 6).map((x) => {
           const l = ligneAFaire(x);
           return { id: x.id, sorte: sorteLigne(x), date: x.type === "etape" ? x.etape.due : null, urgent: x.type === "attente", titre: l.titre, detail: detailJour(x), onOpen: l.onClick };
         }),
@@ -3186,8 +3207,9 @@ export function CreatorSpace({
   const aVenirApp = joursApp.filter((g) => g.quand !== "aujourdhui").flatMap((g) => g.items);
   const listesApp = [
     { quand: "aujourdhui", titre: t("Aujourd'hui"), items: joursApp.filter((g) => g.quand === "aujourdhui").flatMap((g) => g.items) },
-    { quand: "ensuite", titre: t("À venir"), items: [...aVenirApp.filter((x) => x.date).slice(0, 5), ...aVenirApp.filter((x) => !x.date).slice(0, 2)] }, // sans date (« Envoyer tes stats du mois ») : jamais coupé par les autres
+    { quand: "ensuite", titre: t("À venir"), items: toutVoir ? aVenirApp : [...aVenirApp.filter((x) => x.date).slice(0, 5), ...aVenirApp.filter((x) => !x.date).slice(0, 2)] }, // sans date (« Envoyer tes stats du mois ») : jamais coupé par les autres
   ].filter((g) => g.items.length > 0);
+  const encoreApp = toutVoir || aFaireApp.length > 6 || aVenirApp.length > (listesApp.find((g) => g.quand === "ensuite")?.items.length ?? 0);
   const jourAVenir = (iso: string) => (daysBetweenIso(todayIso, iso.slice(0, 10)) === 1 ? t("demain") : jourProche(iso, todayIso, locale));
   /** « Publié, paiement attendu » ; une fois versé, la date du versement. */
   const etatCollab = (m: Mission) => {
@@ -3676,38 +3698,6 @@ export function CreatorSpace({
             <CreatorGuide onGoto={(t) => setTab(t as Tab)} onSendStats={() => setStatsModalOpen(true)} />
           )}
 
-          {/* Aujourd'hui : les actions rangées par moment (src/components/CreatorToday.tsx) */}
-          {tab === "aujourdhui" && (
-            <CreatorToday
-              data={{ briefs, collabs, todos, events, invoices, statsStale, concepts, docs }}
-              onOpen={openStep}
-              apercu={!!preview}
-              onContentSent={async ({ brand, collabId, envoi }) => {
-                // Contenu parti hors de l'app : preuve déposée dans son dossier (« Les créateurs attendent » côté agence), puis push.
-                const doc = await deposerContenuEnvoye({ creator: name, brand, collabId, envoi, jour: fmtDay(new Date()) });
-                if (!doc) return false;
-                setDocs((prev) => [{ created_at: new Date().toISOString(), ...doc }, ...prev]);
-                pingAgency("contenu", `${envoi.via === "lien" ? "Lien du contenu" : "Contenu envoyé par mail"}${brand ? ` · ${brand}` : ""}`, doc.id);
-                return true;
-              }}
-              onDoneTodo={async (id) => {
-                const td = todos.find((x) => x.id === id);
-                return td ? markTodo(td, true) : false;
-              }}
-              isHigh={(id) => todos.some((x) => x.id === id && x.priority === "haute")}
-              footer={
-                <CreatorNetworks
-                  ig={creator?.ig} tt={creator?.tt} yt={creator?.yt}
-                  canConnect={{ instagram: FEATURES.connect.instagram, tiktok: FEATURES.connect.tiktok, youtube: FEATURES.connect.youtube }}
-                  busy={igBusy ? "instagram" : ttBusy ? "tiktok" : ytBusy ? "youtube" : null}
-                  preview={!!preview}
-                  onConnect={(n) => void (n === "instagram" ? connectIg() : n === "tiktok" ? connectTt() : connectYt())}
-                  onOpenStats={() => allerA("evolution")}
-                />
-              }
-            />
-          )}
-
           {/* Accueil */}
           {tab === "accueil" && (!accueilPret || (nouveau && !etapes)) && (
             // Même grille que l'accueil chargé : la prochaine étape et la suite à gauche, collabs et gains à droite.
@@ -3737,8 +3727,8 @@ export function CreatorSpace({
               <div className="flex min-w-0 flex-col gap-7">
                 <ListeDepart lignes={etapes.map(ligneDepart)} busy={igBusy ? "instagram" : push.busy ? "notifications" : null} />
                 {suiteDepart.length > 0 && (
-                  <ListeAccueil titre={t("Ensuite")} onToutVoir={suiteDepart.length > 4 ? () => setTab("aujourdhui") : undefined}>
-                    {suiteDepart.slice(0, 4).map((x) => <LigneAccueil key={x.id} {...ligneAFaire(x)} />)}
+                  <ListeAccueil titre={t("Ensuite")} ouvert={toutVoir} onToutVoir={suiteDepart.length > 4 ? () => setToutVoir(!toutVoir) : undefined}>
+                    {suiteDepart.slice(0, toutVoir ? undefined : 4).map((x) => <LigneAccueil key={x.id} {...ligneAFaire(x)} />)}
                   </ListeAccueil>
                 )}
                 {carteMails}
@@ -3804,7 +3794,7 @@ export function CreatorSpace({
                       <ListeIphone
                         key={g.quand}
                         titre={g.titre}
-                        droite={i === 0 && aFaireApp.length > 6 && <button type="button" onClick={() => allerA("aujourdhui")} className="-my-2 py-2 text-[17px] text-primary">{t("Tout voir")}</button>}
+                        droite={i === 0 && encoreApp && <button type="button" aria-expanded={toutVoir} onClick={() => setToutVoir(!toutVoir)} className="-my-2 py-2 text-[17px] text-primary">{toutVoir ? t("Voir moins") : t("Tout voir")}</button>}
                       >
                         {g.items.map((x) => <LigneJour key={x.id} sorte={x.sorte} titre={x.titre} detail={x.detail} quand={(g.quand === "ensuite" && x.date ? jourAVenir(x.date) : x.heure) || undefined} onOpen={x.onOpen} />)}
                       </ListeIphone>
@@ -3820,8 +3810,8 @@ export function CreatorSpace({
                   <>
                     {aFaire[0] && <ProchaineEtape {...carteAFaire(aFaire[0])} />}
                     {aFaire.length > 1 && (
-                      <ListeAccueil titre={t("Ensuite")} onToutVoir={aFaire.length > 5 ? () => setTab("aujourdhui") : undefined}>
-                        {aFaire.slice(1, 5).map((x) => <LigneAccueil key={x.id} {...ligneAFaire(x)} />)}
+                      <ListeAccueil titre={t("Ensuite")} ouvert={toutVoir} onToutVoir={aFaire.length > 5 ? () => setToutVoir(!toutVoir) : undefined}>
+                        {aFaire.slice(1, toutVoir ? undefined : 5).map((x) => <LigneAccueil key={x.id} {...ligneAFaire(x)} />)}
                       </ListeAccueil>
                     )}
                     {carteMails && <div className="lg:hidden">{carteMails}</div>}
@@ -4627,6 +4617,7 @@ export function CreatorSpace({
             const pdfBrief = b ? (briefPdfDoc(b, briefs, docs) as Doc | null) : null;
             const carresCollab = [
               ...(envoiPossible && geste !== "content" ? [{ mot: t("Contenu"), nom: t("Envoyer mon contenu"), icone: Upload, onClick: () => { if (!contentUp || contentUp.done) pickContent(m); } }] : []),
+              ...(envoiPossible ? [{ mot: t("Lien"), nom: t("Envoyer un lien"), icone: Link2, onClick: () => setLienPour({ brand: m.brand, collabId: m.collab?.id ?? null }) }] : []),
               ...(pdfBrief ? [{ mot: t("Brief"), nom: t("Brief complet"), icone: FileText, onClick: () => openDocFile(pdfBrief) }] : []),
               ...(agendaPossible() && m.due && !m.done ? [{ mot: t("Agenda"), nom: t("Ajouter à l'agenda"), icone: CalendarDays, onClick: () => ajouterCollab(m) }] : []),
               ...(contact?.email ? [{ mot: t("Écrire"), nom: t("Écrire à {name}", { name: contact.person && contact.person !== "—" ? contact.person : m.brand }), icone: Mail, onClick: () => { window.location.href = `mailto:${contact.email}`; } }] : []),
@@ -4860,7 +4851,7 @@ export function CreatorSpace({
                     onAction={() => (geste === "content" ? pickContent(m) : pickInvoice(m.collab ? { id: m.collab.id, brand: m.brand } : null))}
                   />
                 )}
-                {natif && carresCollab.length > 0 && <ActionsFiche actions={carresCollab} />}
+                {natif && carresCollab.length > 0 && <ActionsFiche actions={carresCollab} className={carresCollab.length > 5 ? "grid-cols-3!" : undefined} />}
                 {/* Avant la publication, c'est le brief qui sert ; après, le lien du post et l'argent. */}
                 {natif && (m.done || etatCollab(m).etape >= 3
                   ? <>{blocPaiement}{blocPublication}{blocNouvelles}{blocBrief}</>
@@ -4955,7 +4946,10 @@ export function CreatorSpace({
                     >
                       <Upload className="h-5 w-5" /> {t("Envoyer mon contenu")}
                     </button>
-                    <p className="text-center text-[13px] text-muted-foreground">{t("{max} Mo au plus par fichier", { max: DOCUMENTS_MAX_MO })}</p>
+                    <p className="text-center text-[13px] text-muted-foreground">
+                      {t("{max} Mo au plus par fichier", { max: DOCUMENTS_MAX_MO })}
+                      {!preview && <> · <button type="button" onClick={() => setLienPour({ brand: m.brand, collabId: m.collab?.id ?? null })} className="relative font-medium text-primary after:absolute after:-inset-x-2 after:-inset-y-2.5">{t("Envoyer un lien")}</button></>}
+                    </p>
                   </div>
                 )}
 
@@ -6048,6 +6042,7 @@ export function CreatorSpace({
         </div>
       )}
       {/* Envoi interrompu par la fermeture de l'app : le fichier se choisit à nouveau (src/lib/envoiInterrompu.ts). */}
+      {lienPour && <EnvoiLien marque={lienPour.brand} note={lienPour.note} onSend={(url) => envoyerLien(lienPour, url)} onClose={() => setLienPour(null)} />}
       {interrompu && !contentUp && (
         <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[1302] flex justify-center px-4 md:bottom-6">
           <div className="pointer-events-auto w-full max-w-[440px] rounded-[16px] border border-input bg-popover px-4 py-3.5 shadow-[var(--shadow-float)]">

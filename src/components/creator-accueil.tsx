@@ -64,7 +64,11 @@ export function ProchaineEtape({ quand, titre, detail, bouton, boutonInactif, bu
 }
 
 /** Une carte blanche : le titre et « Tout voir » (ou une note) en tête, puis les lignes (comme « Mes tâches » de l'agence). */
-export function ListeAccueil({ titre, note, onToutVoir, children }: { titre: string; note?: string; onToutVoir?: () => void; children: ReactNode }) {
+export function ListeAccueil({ titre, note, onToutVoir, ouvert, children }: {
+  titre: string; note?: string; onToutVoir?: () => void;
+  /** La liste s'ouvre sur place : le bouton devient « Voir moins ». */
+  ouvert?: boolean; children: ReactNode;
+}) {
   const t = useT();
   return (
     <section aria-label={titre} className="min-w-0 overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
@@ -72,8 +76,8 @@ export function ListeAccueil({ titre, note, onToutVoir, children }: { titre: str
         <h2 className="text-[17px] font-medium leading-tight text-foreground">{titre}</h2>
         {note && <span className="text-[14px] tabular-nums text-muted-foreground">{note}</span>}
         {onToutVoir && (
-          <button type="button" onClick={onToutVoir} aria-label={`${t("Tout voir")}, ${titre}`} className="-my-3 py-3 text-[14px] text-muted-foreground transition-colors hover:text-foreground">
-            {t("Tout voir")}
+          <button type="button" onClick={onToutVoir} aria-expanded={ouvert} aria-label={`${ouvert ? t("Voir moins") : t("Tout voir")}, ${titre}`} className="-my-3 py-3 text-[14px] text-muted-foreground transition-colors hover:text-foreground">
+            {ouvert ? t("Voir moins") : t("Tout voir")}
           </button>
         )}
       </div>
