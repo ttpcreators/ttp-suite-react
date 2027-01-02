@@ -166,6 +166,6 @@ export function MesTaches({
 export function sousTitre(parts: (string | null | undefined)[], due: string | null | undefined): { sous: string; late: boolean } {
   const iso = due && /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null;
   const late = !!iso && iso < todayISO();
-  const quand = iso ? (late ? `${fmtAgoSince(iso)} de retard` : `pour le ${fmtDay(iso)}`) : null;
+  const quand = iso ? (late ? `${fmtAgoSince(iso)} de retard` : iso === todayISO() ? "aujourd'hui" : `pour le ${fmtDay(iso)}`) : null;
   return { sous: [...parts, quand].filter(Boolean).join(" · "), late };
 }

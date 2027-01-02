@@ -52,7 +52,7 @@ const BLOCK_TITLE = "mb-4 flex items-center gap-2.5 text-[15px] font-semibold tr
 
 /** Numéro d'étape devant le titre d'un bloc : la page se lit de haut en bas, 1, 2, 3… */
 function StepNum({ n }: { n: number }) {
-  return <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-foreground text-[11px] font-semibold tabular-nums text-background">{n}</span>;
+  return <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-[11px] font-semibold tabular-nums text-foreground">{n}</span>;
 }
 const SMALL = "text-[11px] text-muted-foreground";
 

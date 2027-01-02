@@ -165,7 +165,7 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
   const VERSEES: [string, number][] = [["Alpa Outdoor", 1600], ["Orizon Nutrition", 2000], ["Studio Velta", 1200], ["Cime Équipement", 1800]];
   const anciennes = VERSEES.map(([party, n], i) => ({ id: uid("7", 20 + i), ref: `TTP-0${30 - i}`, party, amount: euros(n), date: jour(-85 - i * 30), status: "payee", creator: nom(0), sort_order: 20 + i, created_at: iso(-100 - i * 30), paid_at: jour(-70 - i * 30), collab_id: null }));
 
-  const ideas = ["Trois erreurs avant une course", "Une journée d'entraînement sans filtre", "Mon sac pour un départ à 6 h"].map((text, i) => ({ id: uid("8", i + 1), text, creator: nom(0), status: ["À explorer", "Validée", "À explorer"][i], source: i === 1 ? "creator" : "agency", sort_order: i, subtasks: null, created_at: iso(-5 + i) }));
+  const ideas = ["Trois erreurs avant une course", "Une journée d'entraînement sans filtre", "Mon sac pour un départ à 6 h"].map((text, i) => ({ id: uid("8", i + 1), text, creator: nom(0), status: ["À explorer", "En cours", "À faire"][i], source: i === 1 ? "creator" : "agency", sort_order: i, subtasks: null, created_at: iso(-5 + i) }));
   const gifting = [["Maison Alba", "Paire de chaussures", "recu"], ["Brise Eyewear", "Lunettes de soleil", "attente"]].map(([brand, product, status], i) => ({ id: uid("9", i + 1), creator: nom(0), brand, product, value: null, contact_name: null, contact_email: null, received_on: jour(-6 - i), content_expected: "1 story", deliverables: "1 story", status, mentions: "À publier avec la mention « Produit offert ».", note: null, source: "agency", sort_order: i }));
 
   const FILS: Fil[] = [

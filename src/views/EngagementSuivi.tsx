@@ -1,4 +1,5 @@
 import { useStickyState } from "@/lib/useStickyState";
+import { TONE_PILL } from "@/lib/statusTone";
 import { fmtCompact } from "@/lib/timeSeries";
 import { useMemo, useState } from "react";
 import { Activity, ChevronLeft, TrendingUp, TrendingDown, Users } from "@/components/icons";
@@ -110,6 +111,7 @@ function OpenEngagementButton() {
 export function SuiviPanel({ entries, lockedCreator, initialCreator, sansTitre }: { entries: SuiviEntry[]; lockedCreator?: string; initialCreator?: string; /** La page porte déjà le nom du créateur. */ sansTitre?: boolean }) {
   const t = useT();
   const lang = useLang();
+  const telephone = useIsPhone();
   // Taux « 3,98 % » en français, « 3.98% » en anglais.
   const pctFmt = (v: unknown) => (lang === "en" ? `${String(v ?? "")}%` : `${String(v ?? "").replace(".", ",")} %`);
   // Sélecteur créateur (ceux qui ont au moins une mesure)
@@ -151,6 +153,9 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator, sansTitre }
   const jour = (d: string) => fmtDayAny(d, localeOf(lang)) || d;
   const record = Math.max(0, ...points.map((x) => x.er));
 
+  // Créateur, sur téléphone, un seul réseau : « Mes statistiques », juste au-dessus, montre déjà ces courbes.
+  const seulesMesures = telephone && !!lockedCreator && !sansTitre && platforms.length <= 1;
+
   if (entries.length === 0)
     return (
       <div className="rounded-[24px] bg-surface p-8 text-center">
@@ -181,7 +186,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator, sansTitre }
               options={creatorNames.map((n) => ({ value: n, label: titleCase(n) }))}
             />
           </div>
-        ) : sansTitre ? null : (
+        ) : sansTitre || seulesMesures ? null : (
           <div className="text-sm font-semibold text-foreground">{t("Ton évolution")}</div>
         )}
         {platforms.length > 1 && (
@@ -194,6 +199,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator, sansTitre }
         )}
       </div>
 
+      {!seulesMesures && (<>
       {/* Le taux d'abord : c'est lui que les marques regardent. Puis l'audience et ce qu'elle fait. */}
       <CarteCourbe
         titre={t("Taux d'engagement")}
@@ -207,6 +213,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator, sansTitre }
         <CarteCourbe titre={t("Abonnés")} points={points.filter((x) => x.followers > 0).map((x) => ({ label: jour(x.full), t: x.t, value: x.followers }))} format={fmtCompact} />
         <CarteCourbe titre={t("Interactions sur 30 jours")} points={points.filter((x) => x.interactions > 0).map((x) => ({ label: jour(x.full), t: x.t, value: x.interactions }))} format={fmtCompact} />
       </div>
+      </>)}
 
       {/* Détail des mesures */}
       <div className="rounded-[24px] bg-surface p-5">
@@ -232,7 +239,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator, sansTitre }
                 <span
                   className={cn(
                     "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium",
-                    x.verdict === "Moyen" ? "bg-muted text-muted-foreground" : "bg-signalsoft text-signaltext",
+                    x.verdict === "Moyen" ? TONE_PILL.closed : TONE_PILL.ok,
                   )}
                 >
                   {t(x.verdict)}

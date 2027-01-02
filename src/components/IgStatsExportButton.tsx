@@ -51,7 +51,7 @@ async function thumbDataUrl(path: string): Promise<string | null> {
 
 export function IgStatsExportButton({ name, ig, big }: { name: string; ig: IgCreator | null | undefined; /** Espace créateur : gros bouton. */ big?: boolean }) {
   const t = useT();
-  const cls = big ? "flex h-11 items-center gap-2 rounded-full bg-foreground px-5 text-[15px] font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-50" : btn;
+  const cls = big ? "flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-[15px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50" : btn;
   const doc = useMemo(() => buildIgStatsDoc({ name, ig }), [name, ig]);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState<File | null>(null);

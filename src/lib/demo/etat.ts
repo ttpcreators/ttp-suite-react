@@ -44,16 +44,21 @@ export function ouvrirDemo(role: RoleDemo): void {
   window.location.reload();
 }
 
-/** Sortie (bouton « Déconnexion ») : plus rien de la démonstration ne reste sur le téléphone. */
+/**
+ * Sortie (bouton « Déconnexion ») : plus rien de la démonstration ne reste sur le téléphone. Effacé tout de
+ * suite : l'app peut se recharger d'elle-même avant la fin du délai, et la démonstration restait ouverte.
+ */
 function quitterDemo(): void {
-  window.setTimeout(() => {
-    try {
-      localStorage.clear();
-    } catch {
-      /* stockage indisponible */
-    }
-    window.location.reload();
-  }, 50);
+  effacer();
+  window.setTimeout(() => window.location.reload(), 50);
+}
+
+function effacer(): void {
+  try {
+    localStorage.clear();
+  } catch {
+    /* stockage indisponible */
+  }
 }
 
 const HOTE = new URL(SUPABASE_URL).host;
@@ -62,6 +67,9 @@ const HOTE = new URL(SUPABASE_URL).host;
 export function initDemo(): void {
   const role = roleDemo();
   if (!role) return;
+  // Session de la démonstration partie : on en est sorti. Sans cela, le vrai mot de passe serait reçu par
+  // le serveur inventé, et la personne retomberait dans la démonstration (Gianni, 31 déc. 2026).
+  if (!localStorage.getItem(AUTH_STORAGE_KEY)) return effacer();
   const reseau = window.fetch.bind(window);
   const serveur = import("./serveur").then((m) => m.serveurDemo(role));
   window.fetch = async (input, init) => {

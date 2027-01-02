@@ -1804,7 +1804,7 @@ export function Contacts() {
               aria-valuenow={Math.min(relanceDays, info.days ?? 0)}
             >
               <div
-                className={cn("h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none", info.due ? TONE_DOT.wait : "bg-foreground")}
+                className={cn("h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none", info.due ? TONE_DOT.wait : "bg-[var(--progres)]")}
                 style={{ width: `${Math.round(info.progress * 100)}%` }}
               />
             </div>

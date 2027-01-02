@@ -1,7 +1,7 @@
 import { LogoMarque } from "@/components/ui/logo-marque";
 import { ActionMenu, type ActionItem } from "@/components/ui/action-menu";
 import { EmptyState } from "@/components/ui/empty-state";
-import { fmtAgoDays, fmtAgoSince, fmtDay } from "@/lib/dates";
+import { fmtAgoDays, fmtDay, fmtDepuis } from "@/lib/dates";
 import { useStickyState } from "@/lib/useStickyState";
 import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/fetchAllRows";
@@ -79,7 +79,7 @@ const TONE_CLS: Record<DerivedTone, string> = {
 };
 
 function daysAgoLabel(ms: number): string {
-  return Date.now() - ms < 86400000 ? "aujourd'hui" : fmtAgoSince(ms);
+  return fmtDepuis(ms);
 }
 
 export function WhatsappView() {
@@ -212,10 +212,6 @@ export function WhatsappView() {
   const monthMs = Date.now() - 30 * 86400e3;
   const faitsSemaine = all.reduce((n, x) => n + x.list.filter((t) => new Date(t.date).getTime() >= weekMs && t.kind !== "reponse").length, 0);
   const reponsesMois = all.reduce((n, x) => n + x.list.filter((t) => t.kind === "reponse" && new Date(t.date).getTime() >= monthMs).length, 0);
-  const parCanal = (["whatsapp", "instagram", "tel", "linkedin", "email"] as TouchCanal[]).map(
-    // Même périmètre que le chiffre affiché (cette semaine, hors réponses) : 0 → barres vides.
-    (c) => all.reduce((n, x) => n + x.list.filter((t) => t.canal === c && t.kind !== "reponse" && new Date(t.date).getTime() >= weekMs).length, 0),
-  );
 
   // Téléphone : un seul bouton par ligne, les façons de contacter dans sa feuille.
   const canauxDe = (x: ReturnType<typeof enrich>): ActionItem[] => [
@@ -477,7 +473,7 @@ export function WhatsappView() {
         <StatsBento phoneStrip
           className="mb-5"
           primary={{ eyebrow: "À relancer", value: String(aRelancer.length), caption: `${relanceDays} j sans échange` }}
-          bars={{ label: "Contacts cette semaine", value: String(faitsSemaine), series: parCanal }}
+          bars={{ label: "Contacts cette semaine", value: String(faitsSemaine) }}
           small={{ value: String(reponsesMois), label: "Réponses (30 j)" }}
           accent={{ value: String(jamais.length), label: "Jamais contactés", icon: UserRound }}
         />

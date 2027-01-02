@@ -1989,6 +1989,7 @@ textarea[rows="1"]::placeholder {
    La lettre suit la taille du carré ; dans un tout petit, elle épaissit pour rester lisible. */
 .app-iphone .initiales-vives.initiales-vives { container-type: size; background: var(--ini-fond, #fff); color: var(--foreground); box-shadow: inset 0 0 0 0.75px var(--ini-trait, rgb(18 10 13 / 0.2)), var(--tw-ring-shadow, 0 0 #0000); }
 .app-iphone.dark { --ini-fond: rgb(255 255 255 / 0.07); --ini-trait: rgb(255 255 255 / 0.24); }
+.tuile-mate .initiales-vives.initiales-vives.initiales-vives { background: transparent; } /* lettres claires sur le bordeaux */
 .app-iphone.dark .initiales-vives.initiales-vives.absolute { background: #242427; } /* posé sur une autre image : jamais transparent */
 /* Le rond d'une icône dans la cloche : même dessin que les initiales, un trait sur le fond. L'état reste dans la couleur de l'icône. */
 .app-iphone .rond-trait.rond-trait.rond-trait { background: var(--ini-fond, #fff); box-shadow: inset 0 0 0 0.75px var(--ini-trait, rgb(18 10 13 / 0.2)), var(--tw-ring-shadow, 0 0 #0000); }
