@@ -682,10 +682,10 @@ export default function App() {
   // Navigation déclenchée par une vue (ex. clic sur une échéance brief/to-do dans le Planning).
   useEffect(() => {
     const onNav = (e: Event) => {
-      const id = (e as CustomEvent<string>).detail;
+      const detail = (e as CustomEvent<string>).detail;
       // « creator:Nom » : fiche du créateur, par-dessus la page en cours (Retour y revient).
-      if (typeof id === "string" && id.startsWith("creator:")) {
-        const name = id.slice("creator:".length).trim();
+      if (typeof detail === "string" && detail.startsWith("creator:")) {
+        const name = detail.slice("creator:".length).trim();
         if (!name) return;
         glisser("avant", () => {
           setPhoneScreen(null);
@@ -694,6 +694,8 @@ export default function App() {
         });
         return;
       }
+      // « planning:creneaux » : la page, sur cet onglet.
+      const [id, onglet] = String(detail ?? "").split(":");
       if (id && isNavView(id)) {
         // Page devenue onglet d'une autre (Échéances, Exclusivités…) : page hôte, bon onglet.
         const merged = pageMerge(id);
@@ -701,7 +703,7 @@ export default function App() {
         // Un onglet du bas s'affiche d'un coup, les autres pages glissent.
         glisser(PHONE_TABS.some((x) => x.id === page) ? null : "avant", () => {
           navigateCurrentTab(page);
-          setSub(merged?.sub ?? null);
+          setSub(onglet ?? merged?.sub ?? null);
           setDetailCreator(null);
           setSpace("agency");
         });
@@ -1528,7 +1530,7 @@ export default function App() {
       <div className="max-w-sm">
         <div className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-panel text-muted-foreground"><LogOut className="h-5 w-5" /></div>
         <p className="text-sm font-semibold text-foreground">Accès réservé aux fondateurs</p>
-        <p className="mt-1 text-xs text-muted-foreground">Cette section (Finance / Accès) n'est pas accessible à ton profil. Contacte Marc ou Gianni si tu penses que c'est une erreur.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Ton compte n'ouvre pas cette page. Demande à Marc ou à Gianni.</p>
       </div>
     </div>
   );

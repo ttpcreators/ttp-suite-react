@@ -1018,7 +1018,7 @@ export function Debrief() {
                     onClick={() => void (c ? prepareFromCollab(c) : createFromBrief(q.brief!))}
                     className={
                       strong
-                        ? "shrink-0 rounded-full bg-foreground px-3.5 py-1.5 text-[12.5px] font-medium text-background transition-opacity hover:opacity-85"
+                        ? "shrink-0 rounded-full bg-primary px-3.5 py-1.5 text-[12.5px] font-medium text-primary-foreground transition-opacity hover:opacity-85"
                         : "shrink-0 rounded-full border border-border px-3.5 py-1.5 text-[12.5px] font-medium text-foreground transition-colors hover:bg-rowhover"
                     }
                   >
@@ -1445,7 +1445,7 @@ function DebriefCard({ d, missing, actions, onComplete }: { d: Debrief; missing:
   const er = f.er != null ? fmtPct(f.er) : kpi("Engagement");
   const cells = [
     f.views > 0 && { l: "Vues", v: fmtCompact(f.views) },
-    f.reach > 0 && { l: f.posts > 1 ? "Couverture cumulée" : "Couverture", v: fmtCompact(f.reach) },
+    f.reach > 0 && { l: "Couverture", v: fmtCompact(f.reach) },
     f.interactions > 0 && { l: "Interactions", v: fmtCompact(f.interactions) },
     er && { l: "Engagement", v: er },
     { l: f.posts > 1 ? "Contenus" : "Contenu", v: String(f.posts || contentCount(d.calc)) },
@@ -1487,8 +1487,8 @@ function DebriefCard({ d, missing, actions, onComplete }: { d: Debrief; missing:
       </dl>
       )}
 
-      {/* Une barre par contenu : le meilleur en bordeaux */}
-      {f.perPost.length > 1 && (
+      {/* Une barre par contenu, dès trois contenus : le meilleur en bordeaux */}
+      {f.perPost.length > 2 && (
         <div className="mt-5">
           <div className="flex h-10 items-end gap-1" aria-label="Interactions par contenu">
             {f.perPost.map((p, i) => (

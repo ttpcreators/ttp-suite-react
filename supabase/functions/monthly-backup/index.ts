@@ -9,16 +9,19 @@
 //     classe pas est signalée dans le mail (contrôle des tables en base) ;
 //   • les réglages de l'agence (blob __app_state__) en JSON, SANS le coffre des mots
 //     de passe (credVault) ;
-//   • les PDF des media kits publiés sur le site (créateurs + agence) ;
 //   • un LISEZMOI.txt, qui dit aussi ce qui n'est pas dans l'archive.
+// Les PDF des media kits publiés sur le site n'y sont plus : copiés à part dans Drive, un par un,
+// une fois la sauvegarde faite (kits.ts). L'archive est écrite fichier par fichier (_shared/archive.ts) :
+// une fonction n'a que 256 Mo de mémoire.
 // L'archive est d'abord rangée dans Storage, bucket PRIVÉ « backups » (aucune politique :
 // seul le serveur y accède ; les membres de l'agence ne voient pas les factures). Une fois
 // rangée dans Google Drive, elle est retirée de Storage et le mail ne porte aucun lien. Sans
 // Drive, elle reste dans Storage et le mail porte un lien de téléchargement valable 3 jours
-// (LIEN_JOURS). Si l'archive dépasse 20 Mo, elle n'est pas jointe.
+// (LIEN_JOURS). Si l'archive dépasse ATTACH_MAX, elle n'est pas jointe.
 //
 // Appels :
 //   • pg_cron, le 1er de chaque mois : Authorization: Bearer <CRON_SECRET> ;
+//   • controle-matin, si celle du mois manque : le même secret, et { relance: true } ;
 //   • bouton « Envoyer la sauvegarde maintenant » (Paramètres) : JWT d'un FONDATEUR.
 // Google Drive : l'archive est aussi rangée dans « TTP Suite · Sauvegardes » (un .zip par
 // mois), avec les contacts à part dans « Contacts » (contacts-AAAA-MM.csv + contacts-a-jour.csv).
@@ -33,19 +36,21 @@
 // État : chaque passage écrit `backupStatus` dans le blob agence (_shared/backupStatus.ts).
 // ============================================================================
 
-import { zipSync, strToU8 } from "npm:fflate@0.8.2";
-import { CRON_SECRET, corsHeaders, getAccessToken, getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
+import { strToU8, Zip, ZipDeflate } from "npm:fflate@0.8.2";
+import { CRON_SECRET, corsHeaders, getAccessToken, getServiceClient, timingSafeEqualStr, waitUntil } from "../_shared/google.ts";
 import { readAppState } from "../_shared/appState.ts";
-import { backupMonth, destinatairesSauvegarde, mediakitPages, mediakitSlug, mimeMessage, pdfLinksIn, safeAppState, toCsv } from "../_shared/backup.ts";
+import { Archive, type OutilsZip } from "../_shared/archive.ts";
+import { backupMonth, destinatairesSauvegarde, mimeMessage, safeAppState, toCsv } from "../_shared/backup.ts";
 import { DriveFail, ensureFolder, putFile, type DriveError } from "../_shared/drive.ts";
 import { envoyerMime } from "../_shared/gmailBox.ts";
-import { BACKUP_STATUS_KEY, statusFromResult, type BackupResult, type BackupStatus } from "../_shared/backupStatus.ts";
+import { asBackupStatus, BACKUP_STATUS_KEY, derniereReussie, type SourceSauvegarde, statusFromResult, type BackupResult, type BackupStatus } from "../_shared/backupStatus.ts";
 import { fichierCsv, type Ligne, lireTable, nomTable, type Schema, TABLES_SAUVEES, tablesDeLApi, tablesNonClassees, type TableSauvee, texteExclusions } from "../_shared/backupTables.ts";
+import { copierKits, type Kit, type Kits, kitsPublies } from "./kits.ts";
 
 const SITE = "https://ttpcreators.pro";
 const AGENCY_DOMAIN = (Deno.env.get("AGENCY_MAIL_DOMAIN") ?? "ttpcreators.pro").toLowerCase();
-const ATTACH_MAX = 20 * 1024 * 1024;
-const PDF_MAX = 15 * 1024 * 1024;
+/** Plus lourde, l'archive n'est pas jointe : écrire le mail prend sept à huit fois son poids en mémoire. */
+const ATTACH_MAX = 12 * 1024 * 1024;
 /** Durée du lien de téléchargement mis dans le mail (archive restée dans Storage). */
 const LIEN_JOURS = 3;
 
@@ -123,7 +128,23 @@ async function recordStatus(sb: Sb, status: BackupStatus): Promise<void> {
   }
 }
 
-type Out = { status: number; body: BackupResult & Record<string, unknown> };
+/** `drive` : jeton et dossier de Drive où l'archive est rangée, pour y copier ensuite les media kits. */
+type Out = { status: number; body: BackupResult & Record<string, unknown>; drive?: { token: string; dossier: string } };
+
+/** Les media kits, une fois la sauvegarde faite et son état écrit. L'état dit combien sont copiés. */
+async function rangerKits(sb: Sb, etat: BackupStatus, { token, dossier }: { token: string; dossier: string }): Promise<void> {
+  // Un passage plus récent (second clic) a déjà écrit son état : le sien reste.
+  const noter = async (kits: Kits) => {
+    const enBase = asBackupStatus((await readAppState(sb).catch((): Record<string, unknown> => ({})))[BACKUP_STATUS_KEY]);
+    if (enBase?.at === etat.at) await recordStatus(sb, { ...etat, kits });
+  };
+  const kits = await kitsPublies(SITE).catch((e): Kit[] => {
+    console.error("monthly-backup media kits", String(e).slice(0, 200));
+    return [];
+  });
+  await noter({ copies: 0, total: kits.length });
+  if (kits.length) await noter(await copierKits(token, dossier, kits));
+}
 
 Deno.serve(async (req: Request) => {
   const cors = corsHeaders(req.headers.get("Origin"));
@@ -138,9 +159,11 @@ Deno.serve(async (req: Request) => {
   // Chaque passage (cron ou bouton) laisse son état : « en cours » au départ, puis le
   // résultat. Un passage coupé net (limite de temps) reste « en cours » : Paramètres
   // l'affiche comme interrompu au bout de 15 minutes.
-  const source = who === "cron" ? "cron" : "manuel";
+  const { relance } = (await req.json().catch(() => ({}))) as { relance?: unknown };
+  const source: SourceSauvegarde = who !== "cron" ? "manuel" : relance === true ? "relance" : "cron";
   const startedAt = new Date();
-  await recordStatus(sb, { at: startedAt.toISOString(), running: true, source });
+  const okLe = derniereReussie(asBackupStatus((await readAppState(sb).catch((): Record<string, unknown> => ({})))[BACKUP_STATUS_KEY]));
+  await recordStatus(sb, { at: startedAt.toISOString(), running: true, source, ...(okLe ? { okLe } : {}) });
   let out: Out;
   try {
     out = await runBackup(sb, startedAt);
@@ -148,13 +171,17 @@ Deno.serve(async (req: Request) => {
     console.error("monthly-backup", String(e).slice(0, 300));
     out = { status: 500, body: { error: "erreur_inattendue" } };
   }
-  await recordStatus(sb, statusFromResult(startedAt, new Date(), source, out.body));
+  const etat = statusFromResult(startedAt, new Date(), source, out.body);
+  if (!etat.ok && okLe) etat.okLe = okLe;
+  await recordStatus(sb, etat);
+  if (out.drive) waitUntil(rangerKits(sb, etat, out.drive));
   return json(out.body, out.status);
 });
 
 async function runBackup(sb: Sb, now: Date): Promise<Out> {
   const month = backupMonth(now);
-  const files: Record<string, Uint8Array> = {};
+  const archive = new Archive({ Zip, ZipDeflate } as unknown as OutilsZip);
+  let contacts: Uint8Array | null = null; // rangés aussi à part dans Drive
   const counts: { name: string; n: string }[] = [];
 
   // 1) Tables → CSV (liste complète : _shared/backupTables.ts)
@@ -164,7 +191,9 @@ async function runBackup(sb: Sb, now: Date): Promise<Out> {
     const { rows, partial } = await allRows(sb, t);
     if (partial) missing.push(rows.length ? `${nom} (incomplète)` : nom);
     if (partial && !rows.length) continue;
-    files[fichierCsv(t)] = strToU8(toCsv(rows));
+    const csv = strToU8(toCsv(rows));
+    archive.ajouter(fichierCsv(t), csv);
+    if (nom === "contacts") contacts = csv;
     counts.push({ name: nom, n: `${rows.length} ligne${rows.length > 1 ? "s" : ""}${partial ? " · incomplète" : ""}` });
   }
 
@@ -192,43 +221,19 @@ async function runBackup(sb: Sb, now: Date): Promise<Out> {
     reglagesLus = false;
     missing.push("réglages de l'agence");
   }
-  files["reglages-agence.json"] = strToU8(JSON.stringify(safeAppState(state), null, 2));
+  archive.ajouter("reglages-agence.json", strToU8(JSON.stringify(safeAppState(state), null, 2)));
 
-  // 3) Media kits publiés (PDF du site)
-  let kits = 0;
-  try {
-    const xml = await (await fetch(`${SITE}/sitemap.xml`, { signal: AbortSignal.timeout(15_000) })).text();
-    const pages = mediakitPages(xml, SITE);
-    if (!pages.some((p) => p.includes("/mediakit/agence"))) pages.push(`${SITE}/mediakit/agence/`);
-    for (const page of pages) {
-      const html = await fetch(page, { signal: AbortSignal.timeout(15_000) }).then((r) => (r.ok ? r.text() : "")).catch(() => "");
-      const slug = mediakitSlug(page);
-      for (const [i, pdf] of pdfLinksIn(html, page).entries()) {
-        const r = await fetch(pdf, { signal: AbortSignal.timeout(30_000) }).catch(() => null);
-        if (!r?.ok) continue;
-        const bytes = new Uint8Array(await r.arrayBuffer());
-        if (bytes.length > PDF_MAX) continue;
-        files[`media-kits/${slug}${i ? `-${i + 1}` : ""}.pdf`] = bytes;
-        kits++;
-      }
-    }
-  } catch {
-    /* site injoignable : la sauvegarde part quand même, sans les PDF */
-  }
-  counts.push({ name: "media kits (PDF)", n: String(kits) });
-
-  files["LISEZMOI.txt"] = strToU8(
+  // 3) Le LISEZMOI, puis l'archive
+  archive.ajouter("LISEZMOI.txt", strToU8(
     `Sauvegarde TTP Suite de ${month}.\r\n\r\n` +
       "donnees/ : un fichier CSV par liste de l'app (ouvrir avec Excel ou Numbers ; séparateur point-virgule).\r\n" +
       "donnees/agent/ : la mémoire, les leçons et le travail d'Alfred.\r\n" +
-      "reglages-agence.json : réglages de l'agence (factures, contrats, notes…), sans le coffre des mots de passe.\r\n" +
-      "media-kits/ : les media kits publiés sur ttpcreators.pro (créateurs et agence).\r\n\r\n" +
+      "reglages-agence.json : réglages de l'agence (factures, contrats, notes…), sans le coffre des mots de passe.\r\n\r\n" +
       `${texteExclusions()}\r\n` +
       (nonClassees.length ? `\r\nAttention : tables nouvelles en base, pas encore classées, donc pas sauvegardées : ${nonClassees.join(", ")}.\r\n` : "") +
       "\r\nDocument confidentiel : coordonnées de contacts et données de facturation.\r\n",
-  );
-
-  const zip = zipSync(files, { level: 6 });
+  ));
+  const zip = archive.finir();
   const name = `sauvegarde-ttp-${month}.zip`;
 
   // 4) Rangée dans Storage (le lien éventuel est créé après Drive, étape 5 bis)
@@ -244,11 +249,12 @@ async function runBackup(sb: Sb, now: Date): Promise<Out> {
     token = "";
   }
   let drive: "ok" | DriveError | "google_non_connecte" = "google_non_connecte";
+  let dossier = "";
   if (token) {
     try {
       const root = await ensureFolder(token, "TTP Suite · Sauvegardes");
+      dossier = root;
       await putFile(token, root, name, "application/zip", zip);
-      const contacts = files["donnees/contacts.csv"];
       if (contacts) {
         const dir = await ensureFolder(token, "Contacts", root);
         await putFile(token, dir, `contacts-${month}.csv`, "text/csv", contacts);
@@ -273,7 +279,7 @@ async function runBackup(sb: Sb, now: Date): Promise<Out> {
   }
   const driveNote =
     drive === "ok"
-      ? `<p>Rangée aussi dans ton Google Drive : dossier « TTP Suite · Sauvegardes » (les contacts à part dans « Contacts »).</p>`
+      ? `<p>Rangée aussi dans ton Google Drive : dossier « TTP Suite · Sauvegardes » (les contacts à part dans « Contacts » ; les media kits suivent dans « Media kits »).</p>`
       : drive === "api_desactivee"
         ? `<p style="color:#b00020">Pas rangée dans Google Drive : l'API Google Drive n'est pas activée pour l'app (console Google Cloud).</p>`
         : drive === "autorisation_manquante"
@@ -284,7 +290,8 @@ async function runBackup(sb: Sb, now: Date): Promise<Out> {
   // que chez des fondateurs ; `backupRecipients` sert seulement à en choisir certains. Sans
   // destinataire sûr, pas de mail : l'archive est déjà dans Storage (et Drive).
   const dest = destinatairesSauvegarde(state.backupRecipients, await founderEmails(sb), reglagesLus);
-  if ("error" in dest) return { status: 409, body: { error: dest.error, stored, link: Boolean(link), drive } };
+  const suite = drive === "ok" ? { drive: { token, dossier } } : {};
+  if ("error" in dest) return { status: 409, body: { error: dest.error, stored, link: Boolean(link), drive }, ...suite };
   const to = dest.to;
   const ecartees = dest.ignorees
     ? `<p style="color:#b00020">Pas envoyée à ${dest.ignorees === 1 ? "1 adresse" : `${dest.ignorees} adresses`} de la liste des destinataires (réglage backupRecipients) : ce ne sont pas des adresses de connexion de fondateurs.</p>`
@@ -320,7 +327,7 @@ async function runBackup(sb: Sb, now: Date): Promise<Out> {
   const sent = await envoyerMime(token, raw, 60_000);
   if (!sent.ok) {
     console.error("monthly-backup send", sent.status, (await sent.text()).slice(0, 300));
-    return { status: 502, body: { error: "envoi_echoue", stored, link: Boolean(link), drive } };
+    return { status: 502, body: { error: "envoi_echoue", stored, link: Boolean(link), drive }, ...suite };
   }
-  return { status: 200, body: { ok: true, month, files: Object.keys(files).length, bytes: zip.length, attached: attach, stored, link: Boolean(link), recipients: to.length, missing: manque, drive } };
+  return { status: 200, body: { ok: true, month, files: archive.noms.length, bytes: zip.length, attached: attach, stored, link: Boolean(link), recipients: to.length, missing: manque, drive }, ...suite };
 }

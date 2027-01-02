@@ -123,7 +123,7 @@ export function SourcingGuide({ onClose, initial = "createurs" }: { onClose: () 
                 {tool.steps.map((s, i) => (
                   <section key={s.title} className="relative rounded-[24px] border border-border bg-surface p-5">
                     <IconTile tone={s.tone}><s.icon /></IconTile>
-                    <span className="absolute right-5 top-5 grid h-7 w-7 place-items-center rounded-full bg-foreground text-[13px] font-bold tabular-nums text-background">{i + 1}</span>
+                    <span className="absolute right-5 top-5 grid h-7 w-7 place-items-center rounded-full bg-muted text-[13px] font-bold tabular-nums text-foreground">{i + 1}</span>
                     <h3 className="mt-4 text-[18px] font-bold leading-tight text-foreground sm:text-[20px]">{s.title}</h3>
                     <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">{s.text}</p>
                   </section>

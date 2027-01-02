@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fmtAgoDays, fmtAgoSince, fmtDay, fmtDayTitle, fmtDayAny, fmtDayTime } from "./dates";
+import { fmtAgoDays, fmtAgoSince, fmtDepuis, fmtDay, fmtDayTitle, fmtDayAny, fmtDayTime } from "./dates";
 
 const NOW = new Date(2026, 9, 22, 12);
 
@@ -30,6 +30,9 @@ describe("formats d'affichage", () => {
       "0 j", "1 j", "23 j", "2 mois", "4 mois", "1 an", "2 ans",
     ]);
     expect(fmtAgoSince(new Date(2026, 9, 20, 12), NOW.getTime())).toBe("2 j");
+    const il = (j: number) => new Date(NOW.getTime() - j * 86400000);
+    expect([0, 1, 2, 45].map((j) => fmtDepuis(il(j), NOW.getTime()))).toEqual(["aujourd'hui", "hier", "2 j", "2 mois"]);
+    expect(fmtDepuis("", NOW.getTime())).toBe("");
   });
   it("une date sous n'importe quelle forme", () => {
     expect(fmtDayAny("2026-11-04", "fr-FR", NOW)).toBe("4 nov.");

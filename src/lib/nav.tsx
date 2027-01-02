@@ -98,6 +98,7 @@ export const NAV: NavFamily[] = [
         icon: TtpPlanning,
         children: [
           { id: "agenda", label: "Agenda" },
+          { id: "creneaux", label: "Créneaux" },
           { id: "instagram", label: "Posts Instagram" },
         ],
       },

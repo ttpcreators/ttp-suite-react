@@ -10,8 +10,7 @@ import { CarteTotal, type CarteTotalProps } from "@/components/ui/carte-total";
  * est restée identique, donc toutes les pages qui l'utilisent ont basculé seules.)
  *
  *   primary → chiffre principal + légende
- *   bars    → chiffre + légende ; mini-barres seulement si `series` est donné (pages
- *             anciennes : une case de chiffre n'a plus de graphique décoratif, nov. 2026)
+ *   bars    → chiffre + légende (sans graphique : de minuscules barres ne se lisaient pas)
  *   small   → chiffre simple (+ légende)
  *   accent  → chiffre avec icône (+ légende)
  *
@@ -21,8 +20,7 @@ import { CarteTotal, type CarteTotalProps } from "@/components/ui/carte-total";
 
 export type StatsBentoProps = {
   primary: { eyebrow: string; value: string; caption?: string };
-  /** Deuxième cellule : un intitulé, une valeur, une légende ; la série (mini-barres) est facultative. */
-  bars: { label: string; value: string; series?: number[]; caption?: string };
+  bars: { label: string; value: string; caption?: string };
   small: { value: string; label: string; caption?: string };
   accent: { value: string; label: string; icon?: LucideIcon; caption?: string };
   className?: string;
@@ -41,12 +39,6 @@ const big = "mt-1.5 truncate text-[28px] font-extralight leading-none tracking-[
 const foot = "mt-2.5 line-clamp-2 text-[12px] leading-snug text-muted-foreground";
 
 export function StatsBento({ primary, bars, small, accent, className, phoneStrip, telephone }: StatsBentoProps) {
-  const series = bars.series ?? [];
-  const finite = series.filter((n) => Number.isFinite(n));
-  const max = Math.max(1, ...finite);
-  // Série toute à 0 : aucune barre mise en avant (sinon une barre pleine contredit le « 0 »).
-  const empty = !finite.some((n) => n > 0);
-  const top = empty ? -1 : series.indexOf(Math.max(...finite));
   const AccentIcon = accent.icon;
   const ios = useIosPhone();
   if (ios) {
@@ -73,22 +65,7 @@ export function StatsBento({ primary, bars, small, accent, className, phoneStrip
 
       <div className={cell}>
         <span className={label}>{bars.label}</span>
-        {series.length === 0 ? (
-          <span className={big}>{bars.value}</span>
-        ) : (
-          <div className="mt-1.5 flex items-end justify-between gap-3">
-            <span className={cn(big, "mt-0")}>{bars.value}</span>
-            <div className="flex h-7 shrink-0 items-end gap-[3px]" aria-hidden>
-              {series.map((h, i) => (
-                <span
-                  key={i}
-                  className={cn("w-1.5 rounded-full", i === top ? "bg-foreground" : h > 0 ? "bg-foreground/20" : "bg-foreground/10")}
-                  style={{ height: h > 0 && Number.isFinite(h) ? `${Math.max(12, (h / max) * 100)}%` : "3px" }}
-                />
-              ))}
-            </div>
-          </div>
-        )}
+        <span className={big}>{bars.value}</span>
         {bars.caption && <span className={foot}>{bars.caption}</span>}
       </div>
 

@@ -30,6 +30,16 @@ describe("alfred-pont : un fichier de l'agence pour l'iMac", () => {
     expect(await fichierAgence(base({ copie: { nom: "a.pdf", octets: 3, drive_id: "d" } }), ID, lire)).toHaveProperty("erreur", expect.stringContaining("plus dans Drive"));
     expect(await fichierAgence(base({ doc: { name: "x", path: "y.pdf" }, blob: null }), ID)).toHaveProperty("erreur", expect.stringContaining("introuvable"));
   });
+  it("un contenu rendu par un lien donne le lien, déposé aujourd'hui ou déjà copié dans Drive", async () => {
+    const texte = "Léa dit avoir envoyé son contenu pour Nova (30 nov.).\nLien : https://we.tl/t-Abc12?x=1\n";
+    const doc = { name: "Contenu Nova · lien WeTransfer · 30 nov.", path: "creator-uploads/u1/contenu-lien-1732950000000.txt" };
+    expect(await fichierAgence(base({ doc, blob: new Blob([texte]) }), ID)).toHaveProperty("erreur", expect.stringMatching(/rendu par ce lien.* : https:\/\/we\.tl\/t-Abc12\?x=1$/));
+    const copie = { nom: "2026-11-30 · Nova · Contenu.txt", octets: 90, drive_id: "d" };
+    expect(await fichierAgence(base({ copie }), ID, async () => new TextEncoder().encode(texte))).toHaveProperty("erreur", expect.stringContaining("https://we.tl/t-Abc12"));
+    // Envoyé par mail, ou un autre texte : pas de lien, le refus habituel.
+    expect(await fichierAgence(base({ doc: { ...doc, path: "creator-uploads/u1/contenu-mail-1.txt" }, blob: new Blob(["x"]) }), ID)).toHaveProperty("erreur", expect.stringContaining("type"));
+    expect(await fichierAgence(base({ doc, blob: new Blob(["rien ici"]) }), ID)).toHaveProperty("erreur", expect.stringContaining("type"));
+  });
   it("un nom à point sans vraie extension garde celle du chemin", () => {
     expect(nomEtType("Contrat v1.2", "contrats/x.pdf")?.nom).toBe("Contrat v1.2.pdf");
     expect(nomEtType("page", "contrats/x.html")).toBeNull();

@@ -106,6 +106,15 @@ export function fmtAgoSince(v: unknown, now: number = Date.now()): string {
   return d ? fmtAgoDays((now - d.getTime()) / 86400000) : "";
 }
 
+/** La même chose, mais seule dans une ligne : « aujourd'hui » et « hier » plutôt que « 0 j » et « 1 j ». */
+export function fmtDepuis(v: unknown, now: number = Date.now()): string {
+  const d = asDate(v);
+  if (!d) return "";
+  const minuit = (t: Date) => new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
+  const jours = Math.round((minuit(new Date(now)) - minuit(d)) / 86400000);
+  return jours <= 0 ? "aujourd'hui" : jours === 1 ? "hier" : fmtAgoDays(jours);
+}
+
 /**
  * Une date saisie sous n'importe quelle forme (« 2026-11-04 », horodatage ISO, « 04/11/2026 »)
  * → « 4 nov. » ; un texte libre (« fin juin ») est rendu tel quel, une valeur vide donne "".

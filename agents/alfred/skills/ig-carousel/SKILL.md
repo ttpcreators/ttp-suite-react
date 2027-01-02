@@ -105,7 +105,7 @@ Nothing is uploaded. The user posts it.
 ## Pour Alfred (TTP Creators)
 
 - Tu écris en français. Le ton, le tutoiement ou le vouvoiement suivent `REDACTION.md` : les marques et les créateurs selon ses règles, le compte de l'agence dans la voix de TTP Creators.
-- Seules 9 skills de ce pack sont là. Une référence à `/ig-human`, `/ig-reel`, `/ig-viral` ou `/ig-repurpose` : tu fais sans, et pour la relecture, `copy-editing` (jamais les listes de mots anglaises sur un texte français).
+- Seules 9 skills de ce pack sont là. Une référence à `/ig-human`, `/ig-reel`, `/ig-viral` ou `/ig-repurpose` : tu fais sans, et pour la relecture, `humaniseur`.
 - Les fichiers `~/.claude/instagram/…` (voice, swipe, log, plan) ne sont pas pour toi : la voix vient de `REDACTION.md`, ton plan va dans `etat/instagram-plan.md`, ce que tu as fait dans `etat/suivi.md`.
 - Tu ne lances aucun script (`caption.py` n'est pas fourni) : tu vérifies à la main les points qu'il contrôle.
 - Rien n'est publié, commenté ni envoyé : tu prépares le texte, Marc l'envoie lui même (règle absolue de ton `CLAUDE.md`).

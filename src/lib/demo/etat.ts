@@ -8,7 +8,7 @@
  *
  * App iPhone seulement (`estAppNative`) : le site ne propose pas la démonstration et n'en charge rien.
  */
-import { AUTH_STORAGE_KEY, SUPABASE_URL } from "../supabase";
+import { AUTH_STORAGE_KEY, SUPABASE_URL, setRemember, storedSessionRaw } from "../supabase";
 import { CLE_DEMO, roleDemo, type RoleDemo } from "./role";
 
 export { roleDemo, type RoleDemo };
@@ -37,23 +37,42 @@ export function sessionDemo(role: RoleDemo, maintenant = Date.now()) {
   };
 }
 
+/** Le travail pas encore parti du vrai compte (brouillons, mails, hors réseau, signature) : mis de côté pendant la démonstration. */
+const A_RENDRE = /^ttp:(attente:|mail-draft:|signature:|mail-failed$)/;
+const DE_COTE = "avant-demo:";
+
 /** Ouvre la démonstration : l'app repart de zéro sur les données inventées. */
 export function ouvrirDemo(role: RoleDemo): void {
+  for (const [k, v] of Object.entries(localStorage)) {
+    if (!A_RENDRE.test(k)) continue;
+    localStorage.removeItem(k);
+    localStorage.setItem(DE_COTE + k, v);
+  }
+  setRemember(true); // « Rester connecté » décoché : la session serait cherchée ailleurs que là où on l'écrit
   localStorage.setItem(CLE_DEMO, role);
   localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(sessionDemo(role)));
   window.location.reload();
 }
 
-/** Sortie (bouton « Déconnexion ») : plus rien de la démonstration ne reste sur le téléphone. */
+/**
+ * Sortie (bouton « Déconnexion ») : plus rien de la démonstration ne reste sur le téléphone. Effacé tout de
+ * suite : l'app peut se recharger d'elle-même avant la fin du délai, et la démonstration restait ouverte.
+ * Seul le travail du vrai compte, mis de côté à l'entrée, est rendu.
+ */
 function quitterDemo(): void {
-  window.setTimeout(() => {
-    try {
-      localStorage.clear();
-    } catch {
-      /* stockage indisponible */
-    }
-    window.location.reload();
-  }, 50);
+  effacer();
+  window.setTimeout(() => window.location.reload(), 50);
+}
+
+function effacer(): void {
+  if (!roleDemo()) return; // un second toucher effacerait ce qui vient d'être rendu
+  try {
+    const gardes = Object.entries(localStorage).filter(([k]) => k.startsWith(DE_COTE));
+    localStorage.clear();
+    for (const [k, v] of gardes) localStorage.setItem(k.slice(DE_COTE.length), v);
+  } catch {
+    /* stockage indisponible */
+  }
 }
 
 const HOTE = new URL(SUPABASE_URL).host;
@@ -62,6 +81,11 @@ const HOTE = new URL(SUPABASE_URL).host;
 export function initDemo(): void {
   const role = roleDemo();
   if (!role) return;
+  // Session de la démonstration partie : on en est sorti. Sans cela, le vrai mot de passe serait reçu par
+  // le serveur inventé, et la personne retomberait dans la démonstration (Gianni, 31 déc. 2026).
+  if (!storedSessionRaw()) return effacer();
+  // Chaque ouverture commence sur l'accueil : c'est là qu'est écrit « Démo ».
+  for (const k of ["ttp:view", "ttp:cs-tab"]) localStorage.removeItem(k);
   const reseau = window.fetch.bind(window);
   const serveur = import("./serveur").then((m) => m.serveurDemo(role));
   window.fetch = async (input, init) => {

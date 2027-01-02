@@ -1,4 +1,4 @@
-import { EMPTY, fmtAgoSince } from "@/lib/dates";
+import { EMPTY, fmtDepuis } from "@/lib/dates";
 import { useState } from "react";
 import { Spin } from "@/components/ui/loader";
 import { Copy, ExternalLink, Link2, RefreshCw, Unlink } from "@/components/icons";
@@ -90,7 +90,7 @@ export function InstagramCard({ creatorId, name, ig, onChange, className }: {
             {cell("Abonnés", fmtCompact(ig.followers), delta ? `${delta > 0 ? "+" : "−"}${fmtCompact(Math.abs(delta))} en 30 j` : undefined)}
             {cell("Engagement", fmtEr(ig.er), "Meta · 12 derniers posts")}
             {cell("Rythme", fmtPerWeek(ig.perWeek))}
-            {cell("Dernier post", fmtAgoSince(ig.lastPost) || EMPTY)}
+            {cell("Dernier post", fmtDepuis(ig.lastPost) || EMPTY)}
           </Tuiles>
           <div className={cn("mt-2.5", PRECISION_RESEAU)}>
             Donné par Meta {fmtAgo(ig.ok)}{ig.username ? ` · @${ig.username}` : ""}{ig.why ? ` · dernier essai : ${igWhyText(ig.why)}` : ""}
