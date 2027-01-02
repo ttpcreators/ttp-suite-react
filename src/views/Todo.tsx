@@ -38,6 +38,7 @@ import type { ActivityWhat } from "@/lib/activityEvents";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { NewDot } from "@/components/ui/new-dot";
 import { writeTodoStatus } from "@/lib/todoStatus";
+import { lireTaches } from "@/lib/tachesDb";
 import { requestIntent, useIntent } from "@/lib/openIntent";
 import { parseDeepLink } from "@/lib/deepLink";
 import { useLiveKey } from "@/lib/useLive";
@@ -52,6 +53,7 @@ import { aPrevenirApresConfier, creatorsANotifier, memesCreateurs, mentionCachee
 import { notePourCreateurColumn, todosHavePourCreateur } from "@/lib/todoDemandeDb";
 import { AlerteTacheVisible } from "@/components/tache-discrete";
 import { alerteTache, CHAMPS_INTERNE, verdictModification } from "../../supabase/functions/_shared/tacheDiscrete.ts";
+import { detailClos, detailRendu, ditReprise, ditSuivi, estSuivi, parReprise } from "../../supabase/functions/_shared/suiviClaude.ts";
 import { Checkbox } from "@/components/ui/checkbox";
 import { appendPoint, latestPoint, parsePoints, progressColumnMissing } from "@/lib/todoProgress";
 import { TONE_DOT, TONE_TEXT, type StatusTone } from "@/lib/statusTone";
@@ -138,7 +140,9 @@ const TODO_STATUS_OPTS: StatusOption[] = [
 /** Statut affiché : colonne status si présente, sinon dérivé de `done`. */
 const todoStatus = (r: Row): string => r.status ?? (r.done ? "Fait" : "À faire");
 /** Une tâche terminée est TOUJOURS « Fait » (le statut stocké peut être en retard sur `done`). */
-const statusOf = (r: Row): string => (r.done ? "Fait" : todoStatus(r));
+const statusOf = (r: Row): string => (estSuivi(r) ? "" : r.done ? "Fait" : todoStatus(r));
+/** Faite pour de bon : un suivi du Claude de Gianni est coché dans la base, mais pas fait. */
+const faite = (r: Row): boolean => r.done && !estSuivi(r);
 
 /** Libellé SÛR de la priorité. `todos.priority` n'a pas de contrainte CHECK en base →
  *  une valeur inconnue (legacy/import) est possible ; repli sur la valeur brute. */
@@ -272,15 +276,16 @@ type CreatorFilter = null | "__agency__" | string;
 type PriorityFilter = null | Priority;
 
 // Filtre de vue par statut (comme CreatorSpace) + « En retard » (échéance passée).
-type TodoFilter = "encours" | "retard" | "terminees" | "toutes";
+type TodoFilter = "encours" | "retard" | "suivis" | "terminees" | "toutes";
 const TODO_FILTERS: { id: TodoFilter; label: string }[] = [
   { id: "encours", label: "Pas terminées" },
   { id: "retard", label: "En retard" },
+  { id: "suivis", label: "Suivis par Claude" },
   { id: "terminees", label: "Terminées" },
   { id: "toutes", label: "Toutes" },
 ];
 const matchTodoFilter = (f: TodoFilter, r: Row) =>
-  f === "encours" ? !r.done : f === "retard" ? lateDays(r) > 0 : f === "terminees" ? r.done : true;
+  f === "encours" ? !r.done : f === "retard" ? lateDays(r) > 0 : f === "suivis" ? estSuivi(r) : f === "terminees" ? faite(r) : true;
 
 // Tuiles du haut : chacune est un filtre de la liste.
 type KpiId = "encours" | "retard" | "prioritaires" | "terminees";
@@ -422,7 +427,7 @@ export function Todo() {
   const [prioRaw, setPrioRaw] = useStickyState("todo:priorite", ["__all__", "haute", "moyenne", "basse"] as const, "__all__");
   const priorityFilter: PriorityFilter = prioRaw === "__all__" ? null : prioRaw;
   const setPriorityFilter = (p: PriorityFilter) => setPrioRaw(p ?? "__all__");
-  const [todoFilter, setTodoFilter] = useStickyState<TodoFilter>("todo:statut", ["encours", "retard", "terminees", "toutes"], "encours");
+  const [todoFilter, setTodoFilter] = useStickyState<TodoFilter>("todo:statut", ["encours", "retard", "suivis", "terminees", "toutes"], "encours");
   // Bloc « Équipe » de l'accueil (app iPhone) : les tâches en cours d'une personne.
   useIntent("todo:qui", (id) => {
     if (!id) return;
@@ -613,16 +618,20 @@ export function Todo() {
   const setStatusTo = async (id: string, status: string) => {
     const row = (rows ?? []).find((r) => r.id === id);
     if (!row) return;
-    if (status === "Fait" && !row.done) haptic("succes");
+    const finie = status === "Fait" && !faite(row);
+    if (finie) haptic("succes");
     const saved = await writeStatus(id, status);
     if (saved) {
       setRows((prev) => (prev ?? []).map((r) => (r.id === id ? { ...r, ...saved } : r)));
       notifyTaskDone(row, status);
-      if (status === "Fait" && !row.done) toast("Tâche terminée ✓", { action: { label: "Annuler", onClick: () => void setStatusTo(id, row.status || "À faire") } });
+      // Un suivi perd sa marque : remis dans la to-do, c'est une vraie tâche ; fait, il est clos.
+      const suivi = estSuivi(row);
+      if (suivi) void patchTodo(id, (r) => ({ descr: (saved.done ? detailClos : detailRendu)(r.descr) }));
+      if (finie) toast(suivi ? "Suivi terminé ✓" : "Tâche terminée ✓", { action: { label: "Annuler", onClick: () => void (suivi ? patchTodo(id, () => ({ descr: row.descr })) : setStatusTo(id, row.status || "À faire")) } });
       // « Contacter Nova pour Léa » cochée : le petit message pour Léa, proposé tout de suite.
-      if (status === "Fait" && !row.done) proposerPrevenir(row, (creators ?? []).map((c) => c.name));
+      if (finie) proposerPrevenir(row, (creators ?? []).map((c) => c.name));
       // Tâche de relance d'une facture cochée : la relance est notée sur la facture.
-      const ref = status === "Fait" && !row.done ? relanceRefOf(`${row.text} ${row.descr ?? ""}`) : null;
+      const ref = finie ? relanceRefOf(`${row.text} ${row.descr ?? ""}`) : null;
       if (ref) {
         void supabase.from("invoices").select("id").eq("ref", ref).limit(1).then(async ({ data }) => {
           const invId = (data as { id: string }[] | null)?.[0]?.id;
@@ -634,7 +643,7 @@ export function Todo() {
     }
   };
   /** Rond à cocher : faite ↔ à refaire. */
-  const toggleDone = (row: Row) => void setStatusTo(row.id, row.done ? "À faire" : "Fait");
+  const toggleDone = (row: Row) => void setStatusTo(row.id, faite(row) ? "À faire" : "Fait");
 
   // ── Mode « À trier » (src/lib/todoTri.ts, src/components/todo-tri.tsx) ──
   // Les tâches ouvertes en retard, une par une. « Passer » la met de côté le temps du tri.
@@ -785,10 +794,7 @@ export function Todo() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const { data, error } = await supabase
-        .from("todos")
-        .select("*")
-        .order("sort_order");
+      const { data: list, error } = await lireTaches<Row>();
       if (!active) return;
       if (error) {
         // Rafraîchissement raté : on garde les tâches déjà affichées (l'erreur ne
@@ -797,7 +803,6 @@ export function Todo() {
         setRows((prev) => prev ?? []);
         return;
       }
-      const list = (data as Row[]) ?? [];
       noteCreatorsColumn(list);
       notePourCreateurColumn(list);
       noteResponsableColumn(list);
@@ -987,12 +992,15 @@ export function Todo() {
   // terminées » jusqu'à son ouverture : sinon la pastille To-do resterait allumée sans rien à voir.
   // La même règle sert à la liste et au compteur du filtre (sinon « Pas terminées 4 » sur 5 lignes).
   const dansFiltre = (f: TodoFilter, row: Row) => matchTodoFilter(f, row) || (f === "encours" && row.done && activity.keys.has(`todo:${row.id}`));
-  const filtered = filteredBase.filter((row) => dansFiltre(todoFilter, row));
+  const gardees = filteredBase.filter((row) => dansFiltre(todoFilter, row));
+  const filtered = todoFilter === "suivis" ? parReprise(gardees) : gardees;
   // Liste groupée par priorité (ordre d'origine dans chaque groupe).
-  const groups = PRIO_GROUPS.map((g) => ({
-    ...g,
-    rows: filtered.filter((r) => (g.key === "autre" ? !Object.hasOwn(PRIO_LABEL, r.priority) : r.priority === g.key)),
-  })).filter((g) => g.rows.length > 0);
+  const groups = (todoFilter === "suivis"
+    ? [{ key: "suivis", label: "Par date de reprise", rows: filtered }]
+    : PRIO_GROUPS.map((g) => ({
+        ...g,
+        rows: filtered.filter((r) => (g.key === "autre" ? !Object.hasOwn(PRIO_LABEL, r.priority) : r.priority === g.key)),
+      }))).filter((g) => g.rows.length > 0);
   const ordered = groups.flatMap((g) => g.rows);
 
   const noFilterMatch =
@@ -1021,7 +1029,7 @@ export function Todo() {
     encours: scoped.filter((r) => !r.done).length,
     retard: scoped.filter((r) => lateDays(r) > 0).length,
     prioritaires: scoped.filter((r) => !r.done && r.priority === "haute").length,
-    terminees: scoped.filter((r) => r.done).length,
+    terminees: scoped.filter((r) => matchTodoFilter("terminees", r)).length,
   };
   const activeKpi: KpiId | null =
     vueAffichee !== "liste"
@@ -1092,6 +1100,17 @@ export function Todo() {
     if (o.feuille) setSheetOpen(true);
     void markActivityRead("todo", id);
   };
+  // Ouverte par un lien mais terminée depuis longtemps (lireTaches n'a que les dernières) : lue seule.
+  useEffect(() => {
+    if (!selId || !rows || rows.some((r) => r.id === selId)) return;
+    let vivant = true;
+    void supabase.from("todos").select("*").eq("id", selId).maybeSingle<Row>().then(({ data }) => {
+      if (vivant && data) setRows((prev) => ((prev ?? []).some((r) => r.id === data.id) ? prev : [...(prev ?? []), data]));
+    });
+    return () => {
+      vivant = false;
+    };
+  }, [selId, rows]);
   const pick = (id: string) => ouvrir(id, "ecran");
   const ouvrirDepuisLien = (id: string) => ouvrir(id, "lien");
   pickRef.current = ouvrirDepuisLien;
@@ -1155,7 +1174,7 @@ export function Todo() {
       <li key={row.id}>
         <SwipeRow
           avant={row.done
-            ? { key: "reopen", label: "Rouvrir", icon: RotateCcw, tone: "blue", onClick: () => void setStatusTo(row.id, "À faire") }
+            ? { key: "reopen", label: estSuivi(row) ? "À faire" : "Rouvrir", icon: RotateCcw, tone: "blue", onClick: () => void setStatusTo(row.id, "À faire") }
             : { key: "done", label: "Fait", icon: Check, tone: "green", onClick: () => void setStatusTo(row.id, "Fait") }}
           actions={[
             { key: "delete", label: "Supprimer", icon: Trash2, tone: "red", onClick: () => void trashTodo(row) },
@@ -1178,12 +1197,12 @@ export function Todo() {
               on ? "bg-primary/[0.06] ring-[1.5px] ring-inset ring-primary" : "hover:bg-rowhover",
             )}
           >
-            <DoneCircle done={row.done} high={row.priority === "haute"} onToggle={() => toggleDone(row)} />
+            <DoneCircle done={faite(row)} high={row.priority === "haute"} onToggle={() => toggleDone(row)} />
             <div className="min-w-0 flex-1">
               <div
                 className={cn(
                   "text-[15px] font-medium leading-snug text-foreground [overflow-wrap:anywhere] max-md:line-clamp-2 md:truncate",
-                  row.done && "text-muted-foreground line-through iphone:no-underline decoration-faint",
+                  faite(row) && "text-muted-foreground line-through iphone:no-underline decoration-faint",
                 )}
                 title={row.text.length > 45 ? row.text : undefined}
               >
@@ -1201,7 +1220,9 @@ export function Todo() {
                 )}
                 {/* Trois infos au plus : qui · une date · pièces jointes. La date (déjà dans la fiche)
                     laisse la place au titre sur téléphone. */}
-                {row.done && row.done_at ? (
+                {estSuivi(row) ? (
+                  <span>· {ditReprise(row)}</span>
+                ) : row.done && row.done_at ? (
                   estClassee(row) ? (
                     <span>· classée le {shortDay(row.done_at)}</span>
                   ) : (
@@ -1244,7 +1265,7 @@ export function Todo() {
                   <span className="max-sm:hidden">{late} j de retard</span>
                 </StatusPill>
               ) : row.done ? (
-                <StatusPill tone="ok" className="max-sm:hidden">Faite</StatusPill>
+                <StatusPill tone={faite(row) ? "ok" : "closed"} className="max-sm:hidden">{faite(row) ? "Faite" : "En suivi"}</StatusPill>
               ) : status === "En cours" ? (
                 // Style B : « En cours » est l'état normal, en gris (et caché sur téléphone) ; l'orange reste aux retards.
                 <StatusPill tone="closed" className="max-sm:hidden">En cours</StatusPill>
@@ -1357,11 +1378,11 @@ export function Todo() {
         <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-1 pb-4 [&>*]:shrink-0">
           {/* Titre : rond à cocher + intitulé, menu ⋯ (toutes les actions) */}
           <div className="flex items-start gap-3">
-            <DoneCircle done={row.done} high={row.priority === "haute"} onToggle={() => toggleDone(row)} size="lg" />
+            <DoneCircle done={faite(row)} high={row.priority === "haute"} onToggle={() => toggleDone(row)} size="lg" />
             <h2
               className={cn(
                 "min-w-0 flex-1 pt-px text-[22px] font-medium leading-tight tracking-[-0.02em] text-foreground [overflow-wrap:anywhere]",
-                row.done && "text-muted-foreground line-through iphone:no-underline decoration-faint",
+                faite(row) && "text-muted-foreground line-through iphone:no-underline decoration-faint",
               )}
             >
               {row.text}
@@ -1480,7 +1501,7 @@ export function Todo() {
               </InfoRow>
             )}
             <ObjectCollabLink table="todos" id={row.id} creator={row.creator} asRow />
-            {row.done && formatDone(row) && <InfoRow label={estClassee(row) ? "Classée sans suite" : "Faite"}>{formatDone(row)}</InfoRow>}
+            {row.done && formatDone(row) && <InfoRow label={estSuivi(row) ? "Pas faite" : estClassee(row) ? "Classée sans suite" : "Faite"}>{estSuivi(row) ? ditSuivi(row) : formatDone(row)}</InfoRow>}
           </dl>
           {/* Tâche lue par le créateur qui contient un passage de trop : le dire, sans bloquer. */}
           {row.source !== "creator" && (row.visible_createur === true || row.pour_createur === true) && (
@@ -1698,8 +1719,8 @@ export function Todo() {
             onClick={() => toggleDone(row)}
             className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 max-md:h-12 max-md:text-[16px]"
           >
-            {row.done ? <RotateCcw className="h-4 w-4" /> : <Check className="h-4 w-4" strokeWidth={2.5} />}
-            {row.done ? "Rouvrir" : "Terminer"}
+            {faite(row) ? <RotateCcw className="h-4 w-4" /> : <Check className="h-4 w-4" strokeWidth={2.5} />}
+            {faite(row) ? "Rouvrir" : "Terminer"}
           </button>
           <div className="grid grid-cols-2 gap-2">
             {[
@@ -1730,7 +1751,7 @@ export function Todo() {
   const renderColumns = () => (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
       {TODO_STATUS_OPTS.map((col) => {
-        const colRows = filteredBase.filter((r) => todoStatus(r) === col.value);
+        const colRows = filteredBase.filter((r) => !estSuivi(r) && todoStatus(r) === col.value);
         return (
           <div key={col.value} className="flex flex-col gap-2 rounded-[20px] bg-surface p-2.5">
             <div className="flex items-center justify-between px-1.5 pt-1">
@@ -1895,7 +1916,8 @@ export function Todo() {
                   label: "Statut",
                   value: todoFilter,
                   onChange: (v: string) => setTodoFilter(v as TodoFilter),
-                  options: TODO_FILTERS.map((f) => ({
+                  // Aucun suivi en cours : pas de filtre vide dans la liste.
+                  options: TODO_FILTERS.filter((f) => f.id !== "suivis" || todoFilter === "suivis" || (rows ?? []).some(estSuivi)).map((f) => ({
                     value: f.id,
                     label: f.label,
                     count: filteredBase.filter((r) => dansFiltre(f.id, r)).length,

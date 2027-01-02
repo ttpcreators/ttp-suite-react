@@ -19,7 +19,7 @@ function valeur(l: Ligne, colonne: string): unknown {
   return colonne.split(/->>?/).reduce<unknown>((v, k) => (v && typeof v === "object" ? (v as Ligne)[k] : undefined), l);
 }
 const enTexte = (v: unknown) => (v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v));
-const motif = (m: string) => new RegExp(`^${m.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/[*%]/g, ".*").replace(/_/g, ".")}$`, "i");
+const motif = (m: string) => new RegExp(`^${m.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/[*%]/g, ".*").replace(/_/g, ".")}$`, "is");
 const liste = (t: string) => (t.replace(/^\(|\)$/g, "").match(/"[^"]*"|[^,]+/g) ?? []).map((x) => x.replace(/^"|"$/g, ""));
 
 /** Une condition PostgREST : « eq.Nova », « not.is.null », « in.(a,b) »… Inconnue : vraie. */
@@ -33,7 +33,7 @@ export function condition(l: Ligne, colonne: string, expr: string): boolean {
   if (op === "eq") return v != null && enTexte(v) === arg;
   if (op === "neq") return v != null && enTexte(v) !== arg;
   if (op === "in") return v != null && liste(arg).includes(enTexte(v));
-  if (op === "like" || op === "ilike") return v != null && motif(arg).test(enTexte(v));
+  if (op === "like" || op === "ilike") return v != null && motif(arg.replace(/^"(.*)"$/s, "$1")).test(enTexte(v));
   if (op === "gt" || op === "gte" || op === "lt" || op === "lte") {
     if (v == null) return false;
     const [a, b] = typeof v === "number" ? [v, Number(arg)] : [enTexte(v), arg];

@@ -5,9 +5,10 @@
  * Logique pure, testée.
  */
 
+import { ditSuivi, estSuivi } from "./suiviClaude.ts";
 import { estAAlfred } from "./tacheResponsable.ts";
 
-export type TacheOuverte = { id: string; text: string; creator?: string | null; creators?: string[] | null; due?: string | null; source?: string | null; tag?: string | null; assignee?: string | null };
+export type TacheOuverte = { id: string; text: string; creator?: string | null; creators?: string[] | null; due?: string | null; source?: string | null; tag?: string | null; assignee?: string | null; done?: boolean | null; descr?: string | null };
 
 const VIDES = new Set([
   "le", "la", "les", "l", "un", "une", "des", "de", "du", "d", "a", "à", "au", "aux", "et", "pour", "avec", "sur", "en", "par",
@@ -128,8 +129,14 @@ export function tacheEnDouble(titre: string, createurs: string[], ouvertes: Tach
   return meilleure?.t ?? null;
 }
 
+/** La tâche déjà là : dans la to-do d'abord, sinon parmi les suivis qui en sont sortis (suiviClaude.ts). */
+export function doubleOuSuivi(titre: string, createurs: string[], taches: TacheOuverte[], roster: string[] = []): TacheOuverte | null {
+  return tacheEnDouble(titre, createurs, taches.filter((t) => !estSuivi(t)), roster) ?? tacheEnDouble(titre, createurs, taches.filter(estSuivi), roster);
+}
+
 /** Ce que le connecteur répond quand la tâche existe déjà : rien n'est créé, ce n'est pas une erreur. */
 export function texteDejaLa(t: TacheOuverte, echeance: string | null = null): string {
+  if (estSuivi(t)) return `Déjà dans les suivis, rien à créer : « ${t.text} » (id ${t.id}) est ${ditSuivi(t)}. Marc ou Gianni la veut dans sa to-do : cocher_tache avec fait = false. C'est fait : cocher_tache. Vraiment une autre tâche : creer_tache avec forcer = true.`;
   const sienne = t.due && t.due !== "—" ? t.due : "";
   const autreDate = echeance && echeance !== sienne ? ` Tu demandais l'échéance ${echeance} : mets-la avec modifier_element (table todos, champ due).` : "";
   const suivie = estAAlfred(t) ? " Alfred s'en charge : elle n'est pas sur la liste de Marc (pour la lui rendre : assigner_tache, pour : moi)." : "";

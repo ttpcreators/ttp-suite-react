@@ -90,7 +90,7 @@ Marc écrit « Gianni : appelle Nova pour Léa », « dis à Gianni de relancer 
 ## Qui attend qui (le point du soir, demande de Marc, 14 décembre 2026)
 
 Chaque soir, juste avant **Demain**, trois lignes au plus, d'après la to-do, les mails, WhatsApp et `journal_agents` :
-- **Gianni** : ses tâches ouvertes et la plus en retard.
+- **Gianni** : ses tâches ouvertes et la plus en retard ; et les suivis de son Claude (`taches`, `suivi` true) en retard de plus de trois jours : combien, et le plus ancien.
 - **Les créateurs** : qui nous doit quoi (« Léa : la preview Nova, attendue hier »).
 - **Les marques** : qui doit nous répondre, depuis quand.
 Ce qui attend Marc est déjà dans « À toi » : tu ne le redis pas ici. Une ligne vide ne s'écrit pas, et une ligne identique à celle de la veille non plus, sauf tous les trois jours. Une même attente qui dépasse 7 jours passe en gras, avec l'action prête.

@@ -246,7 +246,7 @@ function Agenda({ onOpenPost, rdv, onRdvOuvert }: { onOpenPost: (id: string) => 
     let alive = true;
     Promise.all([
       supabase.from("briefs").select("id,brand,creator,due"),
-      supabase.from("todos").select("id,text,creator,due,done"),
+      supabase.from("todos").select("id,text,creator,due,done").not("done", "is", true),
       supabase.from("invoices").select("id,ref,party,date,status,creator"),
       supabase.from("ig_planned").select("id,kind,caption,scheduled_at,status").not("scheduled_at", "is", null),
     ]).then(([b, t, iv, ig]) => {

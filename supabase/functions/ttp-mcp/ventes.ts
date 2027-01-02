@@ -17,6 +17,7 @@ import { titleCase } from "../_shared/controle.ts";
 import { euros, marqueProche, type LignePipeline } from "../_shared/dealOuvert.ts";
 import { foldName } from "../_shared/exclusivites.ts";
 import { ilikeContient, ilikeExact } from "../_shared/ilikeExact.ts";
+import { OUVERTE_OU_SUIVIE } from "../_shared/suiviClaude.ts";
 import { toutLire } from "../_shared/toutLire.ts";
 import {
   citeMarque, collabDeLaNego, issueDeLaCollab, lignesAnciennes, livrablesSansPrix, motifsMarque, MUETTE_JOURS, negosDe, prixObtenu, ventesARanger,
@@ -78,7 +79,7 @@ export async function negosPerdues(sb: SupabaseClient, marque: unknown, createur
   }
 }
 
-/** La marque a-t-elle donné signe de vie depuis `depuis` ? Mails (les deux sens), fiche contact, tâche ouverte, rendez-vous. En panne : oui (on ne ferme rien). */
+/** La marque a-t-elle donné signe de vie depuis `depuis` ? Mails (les deux sens), fiche contact, tâche ouverte ou suivi, rendez-vous. En panne : oui (on ne ferme rien). */
 async function vivante(sb: SupabaseClient, l: LignePipeline, depuis: string, o: { contacts: Json[]; taches: Json[]; rdvs: Json[] }): Promise<boolean> {
   if (o.taches.some((t) => citeMarque(`${t.text ?? ""} ${t.descr ?? ""}`, l.brand)) || o.rdvs.some((r) => citeMarque(`${r.title ?? ""} ${r.description ?? ""}`, l.brand))) return true;
   const fiches = o.contacts.filter((c) => c.id === l.contact_id || marqueProche(c.brand, l.brand));
@@ -152,7 +153,7 @@ const rangerVentes: AdminTool = {
     if (vieilles.length) {
       const [contacts, taches, rdvs] = await Promise.all([
         toutLire<Json>((de, a) => sb.from("contacts").select("id, brand, email, last_contacted").order("id").range(de, a)),
-        toutLire<Json>((de, a) => sb.from("todos").select("id, text, descr").eq("done", false).order("id").range(de, a)),
+        toutLire<Json>((de, a) => sb.from("todos").select("id, text, descr").or(OUVERTE_OU_SUIVIE).order("id").range(de, a)),
         toutLire<Json>((de, a) => sb.from("events").select("id, title, description").eq("deleted", false).gte("date", depuis.slice(0, 10)).order("id").range(de, a)),
       ]);
       if (!contacts.error && !taches.error && !rdvs.error) {

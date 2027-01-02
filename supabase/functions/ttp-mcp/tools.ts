@@ -126,7 +126,8 @@ import { erreurCreateur, exclusivitesNotees } from "../_shared/controleCreateurD
 import { carteInutile, CHIFFRES_VIDES } from "../_shared/petitesCartes.ts";
 import { ligneExcluNotee } from "../_shared/exclusNotes.ts";
 import { copiesInterdites, ENTETE_KIT, verifierKitsDuMail } from "./kitGarde.ts";
-import { tacheEnDouble, texteDejaLa, type TacheOuverte } from "../_shared/todoDoublon.ts";
+import { aReprendre, detailClos, detailRendu, ditSuivi, estSuivi, MOTIF_SUIVI, OUVERTE_OU_SUIVIE, parReprise, QUI_SUIT } from "../_shared/suiviClaude.ts";
+import { doubleOuSuivi, texteDejaLa, type TacheOuverte } from "../_shared/todoDoublon.ts";
 import { taskEventTitles } from "../_shared/taskEvent.ts";
 import { CONTRACT_DRAFTS_KEY, DRAFT_OPTS, choisirCreateur, estRepresentation, lireBrouillons, normaliserBrouillon, resumeBrouillon } from "../_shared/contractDraft.ts";
 import { ligneContrat, texteContrat, trouverContrats } from "../_shared/contractLecture.ts";
@@ -505,7 +506,7 @@ const ficheCreateur: Tool = {
     const [col, ev, td, inv] = await Promise.all([
       sb.from("collabs").select("id, brand, step, status, cachet, deliverables").ilike("creator", pat).neq("status", "archivee").order("updated_at", { ascending: false }).limit(15),
       sb.from("events").select("date, time, title, type").ilike("who", pat).gte("date", today).eq("deleted", false).order("date").limit(10),
-      sb.from("todos").select("text, due, priority").ilike("creator", pat).eq("done", false).limit(15),
+      sb.from("todos").select("text, due, priority, done, descr").ilike("creator", pat).or(OUVERTE_OU_SUIVIE).order("done").limit(25),
       ctx.founder ? sb.from("invoices").select("ref, party, amount, date, status").ilike("creator", pat).order("created_at", { ascending: false }).limit(10) : Promise.resolve({ data: [] }),
     ]);
     const badF = [col, ev, td, inv].find((r) => (r as { error?: unknown }).error);
@@ -569,7 +570,7 @@ const ficheCreateur: Tool = {
       `\n## Prochains rendez-vous`,
       lines(((ev.data as Json[] | null) ?? []).map((e) => `- ${frDay(String(e.date))} ${timeOf(e.time) || "(journée)"} · ${e.title} [${e.type}]`), "Aucun."),
       `\n## Tâches ouvertes`,
-      lines(((td.data as Json[] | null) ?? []).map((t) => `- ${t.text}${t.due ? ` · échéance ${t.due}` : ""}`), "Aucune."),
+      lines(((td.data as Json[] | null) ?? []).map((t) => `- ${t.text}${estSuivi(t) ? ` · ${ditSuivi(t)}` : t.due ? ` · échéance ${t.due}` : ""}`), "Aucune."),
     ];
     // Ligne écrite au prénom seul comprise (memeCreateur).
     const exclus = readExclusivites(st.exclusivites).filter((e) => memeCreateur(e.creator, name) && excluState(e, today) !== "terminee");
@@ -2210,8 +2211,8 @@ const dossierCreateurTool: Tool = {
       sb.schema("agent").from("memoire_createurs").select("categorie, info, date, cree_le").ilike("creatrice", like(nom)).order("cree_le", { ascending: false }).limit(30),
       sb.from("collabs").select("id, brand, step, status, cachet, deliverables, updated_at").ilike("creator", exact(nom)).order("updated_at", { ascending: false }).limit(20),
       sb.from("briefs").select("brand, status, due, concept_status").ilike("creator", exact(nom)).not("status", "ilike", "%termin%").order("created_at", { ascending: false }).limit(5),
-      sb.from("todos").select("text, due, status, created_at").eq("done", false).ilike("creator", exact(nom)).order("due", { ascending: true, nullsFirst: false }).limit(8),
-      sb.from("todos").select("text, due, status, created_at").eq("done", false).contains("creators", [nom]).order("due", { ascending: true, nullsFirst: false }).limit(8),
+      sb.from("todos").select("text, due, status, created_at, done, descr").or(OUVERTE_OU_SUIVIE).ilike("creator", exact(nom)).order("due", { ascending: true, nullsFirst: false }).limit(25),
+      sb.from("todos").select("text, due, status, created_at, done, descr").or(OUVERTE_OU_SUIVIE).contains("creators", [nom]).order("due", { ascending: true, nullsFirst: false }).limit(25),
       sb.from("events").select("date, time, title, who").gte("date", aujourdhui).not("deleted", "is", true)
         .or([`who.ilike.${motif(nom)}`, `title.ilike.${motif(nom)}`, ...(prenom.length >= 3 ? [`who.ilike.${motif(prenom)}`] : [])].join(",")).order("date", { ascending: true }).limit(8),
       adresses.length
@@ -2240,7 +2241,7 @@ const dossierCreateurTool: Tool = {
       : ["Réglages de l'agence illisibles : suivi éditorial non lu."];
     return ok(texteDossierCreateur({
       nom: titleCase(nom), fiche: fiche ?? {}, memoire: lignes(mem), collabs: lignes(col), briefs: lignes(br),
-      taches, rdv: lignes(ev), echanges: lignes(ech), fondateur: ctx.founder,
+      taches: taches.filter((t) => t.done !== true), suivis: taches.filter(estSuivi), rdv: lignes(ev), echanges: lignes(ech), fondateur: ctx.founder,
       suivi,
       messages: msg.error ? undefined : lignes(msg),
       notesManager: notes.error ? undefined : lignes(notes),
@@ -2495,13 +2496,16 @@ async function suiteMarque(sb: SupabaseClient, marque: string, collabs: Promise<
   const motif = like(marque.trim());
   const aujourdhui = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   const [t, ev, fils] = await Promise.all([
-    sb.from("todos").select("id, text, due, status").eq("done", false).ilike("text", motif).order("due", { ascending: true, nullsFirst: false }).limit(10),
+    sb.from("todos").select("id, text, due, status, done, descr").or(OUVERTE_OU_SUIVIE).ilike("text", motif).order("due", { ascending: true, nullsFirst: false }).limit(25),
     sb.from("events").select("date, time, title, who").gte("date", aujourdhui).not("deleted", "is", true).ilike("title", motif).order("date", { ascending: true }).limit(8),
     collabs.then(async (ids) => (ids.length ? await sb.from("collab_mails").select("collab_id, boite, fil, objet").in("collab_id", ids.slice(0, 5)).order("cree_le", { ascending: false }).limit(8) : { data: [] as Json[] })),
   ]);
   const l = (r: { data: unknown }) => ((r.data as Json[] | null) ?? []);
   const out: string[] = [];
-  out.push(`\n## Tâches ouvertes qui citent ${marque} (${l(t).length})`, ...(l(t).length ? l(t).map((x) => `- ${x.text}${x.due ? ` · échéance ${x.due}` : ""}${x.status ? ` · ${x.status}` : ""} [tâche ${String(x.id).slice(0, 8)}]`) : ["- Aucune : avant d'en créer une, rien à réunir."]));
+  const suivis = l(t).filter(estSuivi).slice(0, 8);
+  const ouvertes = l(t).filter((x) => x.done !== true).slice(0, 10);
+  out.push(`\n## Tâches ouvertes qui citent ${marque} (${ouvertes.length})`, ...(ouvertes.length ? ouvertes.map((x) => `- ${x.text}${x.due ? ` · échéance ${x.due}` : ""}${x.status ? ` · ${x.status}` : ""} [tâche ${String(x.id).slice(0, 8)}]`) : [suivis.length ? "- Aucune dans la to-do : voir les suivis, juste en dessous." : "- Aucune : avant d'en créer une, rien à réunir."]));
+  if (suivis.length) out.push(`\n## Suivis en cours, pas faits (${suivis.length}) : rien à recréer`, ...suivis.map((x) => `- ${x.text} · ${ditSuivi(x)} [tâche ${String(x.id).slice(0, 8)}]`));
   out.push(`\n## À venir au Planning (${l(ev).length})`, ...(l(ev).length ? l(ev).map((x) => `- ${x.date}${x.time ? ` ${x.time}` : ""} · ${x.title}${x.who ? ` · ${x.who}` : ""}`) : ["- Rien de prévu."]));
   if (l(fils).length) out.push(`\n## Fils de mail reliés à ses collabs`, ...l(fils).map((x) => `- ${x.boite} · fil ${x.fil}${x.objet ? ` · « ${x.objet} »` : ""} (collab ${String(x.collab_id).slice(0, 8)})`));
   return out.join("\n");
@@ -2647,11 +2651,12 @@ const planning: Tool = {
 const taches: Tool = {
   name: "taches",
   title: "Tâches",
-  description: "To-do de l'agence : tâches ouvertes (par défaut) ou faites, avec échéance, priorité, créateurs concernés (une tâche peut en avoir plusieurs), qui la voit (« visible par » le créateur, titre et détails compris, ou « interne »), qui s'en charge (« pour Gianni (de Marc) » ou « libre ») et id (pour cocher_tache, assigner_tache). Filtre pour : moi, libre, donnees, ou un prénom. Avant d'ajouter un détail à une tâche visible, vérifier que le créateur peut le lire.",
+  description: "To-do de l'agence : tâches ouvertes (par défaut) ou faites, avec échéance, priorité, créateurs concernés (une tâche peut en avoir plusieurs), qui la voit (« visible par » le créateur, titre et détails compris, ou « interne »), qui s'en charge (« pour Gianni (de Marc) » ou « libre ») et id (pour cocher_tache, assigner_tache). Filtre pour : moi, libre, donnees, ou un prénom. suivi true : les relances et attentes sorties de la to-do, pas faites, que le Claude de Gianni reprend à leur date. Avant d'ajouter un détail à une tâche visible, vérifier que le créateur peut le lire.",
   inputSchema: {
     type: "object",
     properties: {
       faites: { type: "boolean" },
+      suivi: { type: "boolean", description: "Les suivis : sortis de la to-do, pas faits, repris à leur date par le Claude de Gianni ; en retard et du jour d'abord" },
       createur: { type: "string" },
       pour: { type: "string", description: "Qui s'en charge : « moi », « libre » (personne, celui qui a le temps la prend), « donnees » (celles que j'ai données à quelqu'un), « alfred » (il suit ou prépare) ou un prénom de l'équipe" },
       suite: { type: "integer", minimum: 0, description: "Les suivantes : combien tu en as déjà lues" },
@@ -2675,8 +2680,12 @@ const taches: Tool = {
     // Nom exact du roster : pour trouver aussi les tâches PARTAGÉES (todos.creators).
     const found = who ? await rosterName(sb, str(who, 80)) : null;
     const named = found && "name" in found ? found.name : null;
+    // Un suivi est coché dans la base, mais pas fait : sa propre liste, et jamais parmi les faites.
+    const suivi = a.suivi === true;
+    const faites = a.faites === true && !suivi;
     const query = (cols: string, multi: boolean) => {
-      let q = sb.from("todos").select(cols).eq("done", a.faites === true).order("sort_order").limit(a.faites === true ? 200 : 1000);
+      let q = sb.from("todos").select(cols).eq("done", suivi || faites).order("sort_order").limit(faites ? 500 : 1000);
+      if (suivi) q = q.ilike("descr", MOTIF_SUIVI);
       if (who) q = multi && named ? q.or(`creator.ilike.${JSON.stringify(like(who))},creators.cs.{${JSON.stringify(named)}}`) : q.ilike("creator", like(who));
       return q;
     };
@@ -2699,15 +2708,17 @@ const taches: Tool = {
       return names.length && (t.source !== "agency" || t.visible_createur === true) ? ` · visible par ${names.map((n) => titleCase(n)).join(", ")}` : " · interne";
     };
     // 60 à la fois, et le nombre total : avant le 1er janvier 2027, les suivantes n'existaient pas pour l'agent.
-    const toutesT = ((res.data as unknown as Json[] | null) ?? []).filter((t) => garderPour(t, filtre));
+    const gardees = ((res.data as unknown as Json[] | null) ?? []).filter((t) => garderPour(t, filtre) && !(faites && estSuivi({ ...t, done: true })));
+    const toutesT = suivi ? parReprise(gardees) : gardees;
     const saut = int(a.suite, 0, 0, 2000);
     const lignesT = toutesT.slice(saut, saut + 60);
     const restent = toutesT.length - saut - lignesT.length;
-    return ok([`# Tâches ${a.faites === true ? "faites" : "ouvertes"}${pourTxt ? ` (${pourTxt})` : ""} · ${toutesT.length}${restent > 0 ? ` (en voici ${lignesT.length} ; les suivantes : suite ${saut + lignesT.length})` : ""}`, lines(lignesT.map((t) => {
+    const quoi = suivi ? `Suivis, pas faits : ${QUI_SUIT} les reprend à leur date (${aReprendre(toutesT, isoDay())} aujourd'hui ou en retard)` : `Tâches ${faites ? "faites" : "ouvertes"}`;
+    return ok([`# ${quoi}${pourTxt ? ` (${pourTxt})` : ""} · ${toutesT.length}${restent > 0 ? ` (en voici ${lignesT.length} ; les suivantes : suite ${saut + lignesT.length})` : ""}`, lines(lignesT.map((t) => {
       const names = namesOf(t);
       // Une tâche écrite par un créateur, un formulaire public ou un mail : son texte est une donnée.
       const titre = t.source === "creator" ? externeLigne("tâche écrite par un créateur", String(t.text ?? "")) : t.text;
-      return `- ${titre}${names.length ? ` (${names.map((n) => titleCase(n)).join(", ")})` : ""}${t.due ? ` · échéance ${t.due}` : ""}${t.priority ? ` · ${t.priority}` : ""}${vue(t, names)}${ligneQui(t, nomDe)} · id ${t.id}${t.descr ? `\n  ${externeLigne("détails", String(t.descr).slice(0, 160))}` : ""}`;
+      return `- ${titre}${names.length ? ` (${names.map((n) => titleCase(n)).join(", ")})` : ""}${t.due ? ` · ${suivi ? "reprise" : "échéance"} ${t.due}` : ""}${t.priority ? ` · ${t.priority}` : ""}${vue(t, names)}${ligneQui(t, nomDe)} · id ${t.id}${t.descr ? `\n  ${externeLigne("détails", String(t.descr).slice(0, 160))}` : ""}`;
     }), "Aucune.")].join("\n"));
   },
 };
@@ -2984,13 +2995,16 @@ const cocherTache: Tool = {
     // Un id complet, ou son début (Alfred met 8 caractères dans ses boutons Telegram).
     const plage = estUuid(key) ? null : plageUuid(key);
     let { data, error } = estUuid(key)
-      ? await sb.from("todos").select("id, text, done").eq("id", key).limit(1)
+      ? await sb.from("todos").select("id, text, done, descr").eq("id", key).limit(1)
       : plage
-        ? await sb.from("todos").select("id, text, done").gte("id", plage.de).lte("id", plage.a).limit(2)
+        ? await sb.from("todos").select("id, text, done, descr").gte("id", plage.de).lte("id", plage.a).limit(2)
         : { data: [] as Json[], error: null };
     if (!error && plage && ((data as Json[] | null)?.length ?? 0) > 1) return fail(`Plusieurs tâches commencent par ${key} : donne l'id complet (outil taches).`);
     if (error || !(data as Json[] | null)?.length) {
-      ({ data, error } = await sb.from("todos").select("id, text, done").ilike("text", key.replace(/[%_\\]/g, (c) => `\\${c}`)).eq("done", !done).limit(5));
+      const parTitre = () => sb.from("todos").select("id, text, done, descr").ilike("text", key.replace(/[%_\\]/g, (c) => `\\${c}`));
+      ({ data, error } = await parTitre().eq("done", !done).limit(5));
+      // Pas dans la to-do : peut-être un suivi, coché dans la base sans être fait.
+      if (!error && done && !(data as Json[] | null)?.length) ({ data, error } = await parTitre().eq("done", true).ilike("descr", MOTIF_SUIVI).limit(5));
     }
     if (error) return fail(`Lecture des tâches impossible : ${error.message}`);
     const rows = (data as Json[] | null) ?? [];
@@ -3003,9 +3017,11 @@ const cocherTache: Tool = {
     const preuve = str(a.preuve, 300);
     if (done && ctx.agent && preuve.length < 8) return fail(`Rien n'est coché : donne la preuve que « ${t.text} » est faite (preuve : le mail envoyé et son fil, le message reçu, le statut dans l'app, ou « Marc l'a dit le … »). Pas de preuve : laisse-la ouverte.`);
     const status = done ? "Fait" : "À faire";
-    const traced = done ? { status, done, done_at: new Date().toISOString(), done_by: ctx.name ? `Claude · ${ctx.name}` : "Claude" } : { status, done, done_at: null, done_by: null };
+    const suivie = estSuivi(t);
+    const detail = suivie ? { descr: done ? detailClos(t.descr) : detailRendu(t.descr) } : {};
+    const traced = done ? { status, done, ...detail, done_at: new Date().toISOString(), done_by: ctx.name ? `Claude · ${ctx.name}` : "Claude" } : { status, done, ...detail, done_at: null, done_by: null };
     let { error: e } = await sb.from("todos").update(traced).eq("id", String(t.id));
-    if (e && /done_at|done_by/i.test(e.message)) ({ error: e } = await sb.from("todos").update({ status, done }).eq("id", String(t.id)));
+    if (e && /done_at|done_by/i.test(e.message)) ({ error: e } = await sb.from("todos").update({ status, done, ...detail }).eq("id", String(t.id)));
     if (e) return fail(`Tâche non modifiée : ${e.message}`);
     // Tâche faite : son évènement d'agenda « Tâche : <texte> » d'aujourd'hui ou à venir est retiré
     // (titre exact, seul lien fiable ; même tombstone que l'app, la suppression part vers Google).
@@ -3026,7 +3042,7 @@ const cocherTache: Tool = {
     if (done && preuve) {
       await sb.schema("agent").from("journal").insert({ action: "Tâche cochée", detail: couper(`${t.text} · preuve : ${preuve}`, 300) }).then(() => {}, () => {});
     }
-    return ok(`✓ Tâche ${done ? "cochée" : "rouverte"} : ${t.text}${preuve && done ? ` (preuve : ${preuve})` : ""}${retires ? `\n(Retiré de l'agenda : ${retires} évènement${retires > 1 ? "s" : ""} « Tâche : … » à venir.)` : ""}\n${lienApp("todo", String(t.id))}`);
+    return ok(`✓ ${suivie ? (done ? "Suivi clos" : "Suivi remis dans la to-do") : `Tâche ${done ? "cochée" : "rouverte"}`} : ${t.text}${preuve && done ? ` (preuve : ${preuve})` : ""}${retires ? `\n(Retiré de l'agenda : ${retires} évènement${retires > 1 ? "s" : ""} « Tâche : … » à venir.)` : ""}\n${lienApp("todo", String(t.id))}`);
   },
 };
 
@@ -3074,12 +3090,12 @@ const creerTache: Tool = {
     // Pas de doublon : une tâche ouverte qui dit la même chose pour le même créateur (y compris
     // celles des automatismes, comme les tâches tirées des mails) se met à jour, elle ne se recrée pas.
     if (a.forcer !== true) {
-      const lire = (cols: string) => sb.from("todos").select(cols).eq("done", false).limit(500);
-      let lu = await lire("id, text, creator, creators, due, source, tag, assignee");
-      if (lu.error && /creators/i.test(lu.error.message)) lu = await lire("id, text, creator, due");
-      const double = tacheEnDouble(titre, names, ((lu.data as unknown as TacheOuverte[] | null) ?? []), await nomsDuRoster(sb).catch(() => []));
+      const lire = (cols: string) => sb.from("todos").select(cols).or(OUVERTE_OU_SUIVIE).limit(1000);
+      let lu = await lire("id, text, creator, creators, due, source, tag, assignee, done, descr");
+      if (lu.error && /creators/i.test(lu.error.message)) lu = await lire("id, text, creator, due, done, descr");
+      const double = doubleOuSuivi(titre, names, ((lu.data as unknown as TacheOuverte[] | null) ?? []), await nomsDuRoster(sb).catch(() => []));
       // Alfred la suivait et on la veut chez quelqu'un : elle change de liste (2 janvier 2027).
-      if (double && aRendre(double, demande)) return await assignerTache.run(sb, ctx, { tache: double.id, pour: str(a.pour, 60) }).then((r) => (r.isError ? r : ok(`Déjà dans la to-do, rien de créé : Alfred la suivait.\n${r.text}`)));
+      if (double && !estSuivi(double) && aRendre(double, demande)) return await assignerTache.run(sb, ctx, { tache: double.id, pour: str(a.pour, 60) }).then((r) => (r.isError ? r : ok(`Déjà dans la to-do, rien de créé : Alfred la suivait.\n${r.text}`)));
       // Pas une erreur : la tâche est là, il n'y a rien à refaire (26 décembre 2026).
       if (double) return ok(texteDejaLa(double, due));
     }

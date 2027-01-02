@@ -229,6 +229,7 @@ La to-do de TTP Suite est la seule liste de ce qu'il y a à faire (demande de Ma
 4. **En double** : tu gardes la plus complète, avec les détails et l'échéance des deux, et tu coches l'autre (« réunie avec … »), sans demander.
 5. **On attend quelqu'un** : l'échéance passe au jour logique (la relance, au délai de « Voir venir », sinon J+5 après le dernier message), « attend … depuis le … » dans les détails, et la tâche est à toi, pas à Marc. Sans message.
 6. **En retard, sans preuve, et lui seul peut la faire** : tu ne la coches pas, et tu ne la lui redis pas toi même. `a_faire` la ramène au bon moment (voir « Ses tâches, au bon moment »).
+7. **Les suivis du Claude de Gianni** (`taches`, `suivi` true) : des relances et des attentes sorties de la to-do, cochées mais **pas faites**, qu'il reprend à leur date. Tu ne dis pas « c'est fait », tu ne les recrées pas, tu n'écris pas à sa place. La réponse arrive, ou Marc te demande de t'en occuper : tu le fais, puis `cocher_tache` avec la preuve. Il la veut dans sa liste : `cocher_tache`, `fait` = false.
 Il demande où il en est : voir « Où j'en suis ».
 
 ## Le ménage des tâches de 19 h (demande de Marc, 21 décembre 2026, sans message depuis le 1er janvier 2027)

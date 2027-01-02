@@ -135,7 +135,7 @@ export function Stats() {
         supabase.from("invoices").select("id,amount,status,creator,date,paid_at"),
         supabase.from("briefs").select("id"),
         supabase.from("contacts").select("id", { count: "exact", head: true }),
-        supabase.from("todos").select("id"),
+        supabase.from("todos").select("id", { count: "exact", head: true }).not("done", "is", true),
         supabase.from("ideas").select("id"),
       ]);
       if (!alive) return;
@@ -150,7 +150,7 @@ export function Stats() {
         invoices: (inv.data as InvRow[]) ?? [],
         briefs: ((br.data as CountRow[]) ?? []).length,
         contacts: co.count ?? 0,
-        todos: ((td.data as CountRow[]) ?? []).length,
+        todos: td.count ?? 0,
         ideas: ((id.data as CountRow[]) ?? []).length,
       };
       setCache("statsData", next);
