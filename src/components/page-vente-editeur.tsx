@@ -190,8 +190,12 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
     const lus = await Promise.all(file.current.p.createurs.filter((c) => c.id).map((c) => createurPourPage(c.id)));
     setOccupe(false);
     if (lus.some((x) => !x)) return seul ? undefined : toast("Chiffres illisibles, réessaie");
+    // Un chiffre ajouté à la main : s'il s'en va, on le dit. Un jour ordinaire, rien.
+    const ajoutes = () => file.current.p.createurs.flatMap((c) => c.chiffres.filter((x) => x.nom && !/^(relevé|read on)/.test(x.source)).map((x) => `${c.id} ${x.nom}`));
+    const avant = ajoutes();
     changer(rafraichir(lirePage(file.current.p), lus.flatMap((x) => (x ? [x] : [])), jour));
     if (!seul) toast("Chiffres du jour ✓");
+    else if (avant.some((x) => !ajoutes().includes(x))) toast("Un chiffre a été retiré : relis les chiffres");
   };
 
   // Un brouillon rouvert plus tard : ses chiffres se remettent au jour tout seuls, sans rien demander.

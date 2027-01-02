@@ -1,7 +1,7 @@
 import { glisser } from "@/lib/glisser";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { useEffect, useState } from "react";
-import { useIsPhone } from "@/lib/iosUi";
+import { useIsWide } from "@/lib/iosUi";
 import { ChevronLeft } from "@/components/icons";
 import { TtpProposition } from "@/components/icons/ttp-icons";
 import { MasterList } from "@/components/brand-tile";
@@ -42,7 +42,7 @@ export function PagesVente() {
   const [onglet, setOnglet] = useStickyState<"pages" | "createurs">("pagesvente:onglet", ["pages", "createurs"], "pages");
   const [lu, setLu] = useState<Lecture | null>(null);
   const [sel, setSel] = useState<string | null>(null);
-  const telephone = useIsPhone();
+  const large = useIsWide();
   const [detail, setDetail] = useState(false); // téléphone : la fiche par-dessus la liste
   const [form, setForm] = useState<{ marque: string; createurs: string[]; langue?: LanguePage; deal?: Deal } | null>(null);
   const [mail, setMail] = useState<Record<string, string>>({});
@@ -155,8 +155,9 @@ export function PagesVente() {
               </div>
               <div className={cn("min-w-0", !detail && "max-lg:hidden")}>
                 {retour}
-                {/* Téléphone : pas avant d'ouvrir la fiche. Caché, il remettait déjà un brouillon à jour. */}
-                {(detail || !telephone) && <EditeurPage key={page.id} ligne={page} suivi={suiviDe(page.id)} contactMail={mail[page.id] ?? ""} creators={creators} jour={jour} onChange={poser}
+                {/* Écran étroit : pas avant d'avoir ouvert la fiche (cachée, elle remettait déjà un brouillon à jour).
+                    Ouverte une fois, elle reste : un enregistrement raté s'y réessaie. */}
+                {(large || detail || sel === page.id) && <EditeurPage key={page.id} ligne={page} suivi={suiviDe(page.id)} contactMail={mail[page.id] ?? ""} creators={creators} jour={jour} onChange={poser}
                   onSupprimee={(id) => {
                     setLu((r) => (r && "pages" in r ? { ...r, pages: r.pages.filter((x) => x.id !== id) } : r));
                     setSel(null);
