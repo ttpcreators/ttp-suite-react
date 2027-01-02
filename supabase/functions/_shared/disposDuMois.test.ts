@@ -139,6 +139,26 @@ describe("dispos du mois : la sélection", () => {
     const r2 = disposDuMois({ creators: [TOM], pricingRates: { ttpFloors: { "c-tom": 350 } }, exclusivites: [], mois: "2026-12", now: NOW });
     expect(r2.selection.creators[0].prix).toEqual({ tiktok: 350 });
   });
+  it("un prix à regarder avant l'envoi : dit à l'équipe, jamais changé ni publié", () => {
+    const faire = (c: DisposCreatorRow, o: Partial<Parameters<typeof disposDuMois>[0]> = {}) => disposDuMois({ creators: [c], pricingRates: {}, exclusivites: EXCLUS, collabs: [], mois: "2026-12", now: NOW, ...o });
+    const reel = (r0: ReturnType<typeof faire>) => r0.selection.creators[0].prix.reel;
+    // Compte plus relevé depuis septembre (privé, renommé ou retiré).
+    const vieux = faire({ ...ZOE, ig: { ...ZOE.ig, ok: "2026-09-04T05:00:00Z" } });
+    expect([reel(vieux), vieux.notes.filter((n) => n.includes("relevé Instagram ancien"))]).toEqual([680, ["Prix calculé sur un relevé Instagram ancien (compte privé, renommé ou retiré) : Zoé Testeuse (04/09/2026). À vérifier avant l'envoi."]]);
+    expect(faire({ ...ZOE, ig: { ...ZOE.ig, ok: "2026-11-20T05:00:00Z" } }).notes.join()).not.toContain("ancien");
+    // Son plancher réglé dans Tarifs est plus haut que la grille.
+    const plancher = faire(ZOE, { pricingRates: { ttpFloors: { "c-zoe": 1000 } } });
+    expect([reel(plancher), plancher.notes.filter((n) => n.includes("plancher"))]).toEqual([680, ["Reel sous le plancher réglé dans Tarifs : Zoé Testeuse (680 € pour 1 000 €). À régler avant l'envoi."]]);
+    // Un reel déjà signé fait le prix : « calculé sur les abonnés seuls » serait faux.
+    const signee = { creator: "Zoé Testeuse", deliverables: "1 reel", cachet: "900 €", created_at: "2026-09-01T10:00:00Z", status: "active" };
+    expect(faire(ZOE, { collabs: [signee] }).notes.join()).not.toContain("abonnés seuls");
+    // TikTok chiffré, Instagram non : dit aussi.
+    expect(faire({ ...TOM, ig: { username: "tom", followers: 2_500_000 } }).notes.join()).toContain("Instagram sans prix (plus de 2 millions d'abonnés, ou abonnés jamais relevés) : Tom Fictif.");
+  });
+  it("une fiche de démonstration n'est jamais montrée à une agence", () => {
+    const demo = disposDuMois({ creators: [{ ...ZOE, id: "z", name: "ZZZ Démo", ig: { username: "zzz.demo", followers: 30000 } }, ZOE], pricingRates: {}, exclusivites: EXCLUS, mois: "2026-12", now: NOW });
+    expect([demo.selection.creators.map((c) => c.name), demo.usernames]).toEqual([["Zoé Testeuse"], ["zoe.test"]]);
+  });
   it("rien d'interne dans ce qui est publié ; les notes restent pour l'agence", () => {
     const pub = JSON.stringify(r.selection);
     expect(pub).not.toMatch(/MarqueSecrète|AutreMarque|Parfums X|Concurrent|c-zoe|210000/);
