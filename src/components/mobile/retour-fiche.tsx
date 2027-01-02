@@ -17,6 +17,18 @@ if (typeof document !== "undefined") {
 }
 
 /**
+ * Posé dans une fiche ouverte : dit à la page autour qu'elle est affichée, pour qu'elle retire ses onglets et
+ * sa phrase. La fiche disparaît (retour, suppression, filtre) : la page les remet.
+ */
+export function FicheOuverte({ dire }: { dire?: (ouverte: boolean) => void }) {
+  useLayoutEffect(() => {
+    dire?.(true);
+    return () => dire?.(false);
+  }, [dire]);
+  return null;
+}
+
+/**
  * Le retour d'une fiche ouverte DANS une page (une collab, un mail, un cadeau…).
  *
  *   • Site : `children`, le bouton de la page, inchangé ;

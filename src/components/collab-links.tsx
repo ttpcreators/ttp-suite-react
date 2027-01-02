@@ -142,23 +142,20 @@ export function ObjectCollabLink({ table, id, creator, className, withLabel, asR
       </div>
     );
   }
-  const body = (
-    <div className={cn("flex min-w-0 flex-wrap items-center gap-2", !withLabel && className)}>
-      {current && <CollabChip collab={current} />}
-      <Picker ariaLabel="Relier à une collab" size="sm" value={collabId ?? ""} onChange={(v) => void change(v)} options={options} className="min-w-[10rem]" />
-    </div>
-  );
-  if (!withLabel) return body;
-  if (feuille)
+  // Dans un formulaire : le même champ que les autres, aligné avec eux.
+  if (withLabel)
     return (
-      <Field label="Collab" forme="ligne">
-        <Picker ariaLabel="Relier à une collab" value={collabId ?? ""} onChange={(v) => void change(v)} options={options} />
-      </Field>
+      <div className={cn("min-w-0", className)}>
+        <Field label="Collab" forme="ligne">
+          <Picker ariaLabel="Relier à une collab" value={collabId ?? ""} onChange={(v) => void change(v)} options={options} />
+        </Field>
+        {current && !feuille && <CollabChip collab={current} className="mt-2" />}
+      </div>
     );
   return (
-    <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-      <span className="text-[12px] font-medium text-muted-foreground"><TitreChamp>Collab</TitreChamp></span>
-      {body}
+    <div className={cn("flex min-w-0 flex-wrap items-center gap-2", className)}>
+      {current && <CollabChip collab={current} />}
+      <Picker ariaLabel="Relier à une collab" size="sm" value={collabId ?? ""} onChange={(v) => void change(v)} options={options} className="min-w-[10rem]" />
     </div>
   );
 }
