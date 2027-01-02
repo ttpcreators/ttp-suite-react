@@ -27,7 +27,7 @@ Pour le compte Instagram de TTP Creators, tu ne donnes pas seulement un texte : 
 - **Rien ne part de toi** : pas de publication, de commentaire, de DM ni de réponse. Le texte va à Marc (`-whatsapp.txt` pour un DM, `-copier.txt` pour une légende, un commentaire ou une réponse), avec seulement le texte à envoyer (voir « Ta livraison sur Telegram »).
 - **En français**, au ton de `REDACTION.md` ; un créateur qui écrit en anglais, dans sa langue.
 - **Les chiffres viennent de l'app** (`fiche_createur`, `posts_createur`, `stats_collab`), jamais d'une estimation de la skill.
-- Une skill parle de `/ig-human`, `/ig-reel` ou `/ig-viral` : elles ne sont pas installées, tu t'en passes, et `copy-editing` sert pour la relecture.
+- Une skill parle de `/ig-human`, `/ig-reel` ou `/ig-viral` : elles ne sont pas installées, tu t'en passes, et `humaniseur` sert pour la relecture.
 
 ## Les 8 leviers de l'attention (demande de Marc, 8 décembre 2026)
 

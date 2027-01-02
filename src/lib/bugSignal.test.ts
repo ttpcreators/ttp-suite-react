@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TEST_PREFIX, dbBugMessage, reportRole, testMessage } from "./bugSignal";
+import { TEST_PREFIX, dbBugMessage, estFichierPerime, reportRole, testMessage } from "./bugSignal";
 import sql from "../../supabase/sql/2026-12-13-controle-matin-sauvegarde-semaine.sql?raw";
 import nav from "./nav.tsx?raw";
 import setup from "../../supabase/SETUP.sql?raw";
@@ -50,10 +50,29 @@ describe("dbBugMessage : refus de la base qui trahissent un bug du code", () => 
     expect(fail(500, { code: "40P01", message: "deadlock" })).toBeNull();
   });
 
+  it("absences prévues (SQL du mail du soir pas lancé) : ignorées, mais rien d'autre au même endroit", () => {
+    const absente = { code: "PGRST202", message: "Could not find the function public.nouvelles_vues without parameters in the schema cache" };
+    expect(fail(404, absente, "rpc/nouvelles_vues", "POST")).toBeNull();
+    expect(fail(404, absente, "rpc/app_state_set", "POST")).not.toBeNull();
+    expect(fail(500, { code: "XX000", message: "boom" }, "rpc/nouvelles_vues", "POST")).not.toBeNull();
+    expect(fail(400, { code: "42703", message: "column creators.mail_du_soir does not exist" }, "creators?select=mail_du_soir&limit=1")).toBeNull();
+    expect(fail(400, { code: "42703", message: "column creators.foo does not exist" }, "creators?select=foo")).not.toBeNull();
+  });
+
   it("hors de /rest/v1/ (fonctions, connexion, fichiers) ou réponse réussie : rien", () => {
     expect(dbBugMessage({ status: 500, url: "https://exemple.supabase.co/functions/v1/report-error", method: "POST", body: null })).toBeNull();
     expect(dbBugMessage({ status: 400, url: "https://exemple.supabase.co/auth/v1/token", method: "POST", body: { code: "42703" } })).toBeNull();
     expect(fail(200, { code: "42703" })).toBeNull();
+  });
+});
+
+describe("estFichierPerime : ancien fichier demandé après une mise en ligne", () => {
+  it("reconnaît les messages des navigateurs, sans avaler un vrai bug", () => {
+    expect(estFichierPerime("Cannot read properties of undefined (reading 'default')")).toBe(true);
+    expect(estFichierPerime("Failed to fetch dynamically imported module: https://exemple.fr/a.js")).toBe(true);
+    expect(estFichierPerime("undefined is not an object (evaluating 'e._result.default')")).toBe(true);
+    expect(estFichierPerime("Cannot read properties of undefined (reading 'defaultRates')")).toBe(false);
+    expect(estFichierPerime("Cannot read properties of null (reading 'map')")).toBe(false);
   });
 });
 

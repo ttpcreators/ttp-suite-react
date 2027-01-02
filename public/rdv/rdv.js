@@ -48,7 +48,7 @@
     "Matin": "Morning", "Après-midi": "Afternoon", "Soir": "Evening",
     "Heures de Paris.": "Paris time.",
     "{h} chez vous": "{h} your time",
-    "Plus aucun créneau libre ces deux prochaines semaines. Écrivez-nous à partnerships@ttpcreators.pro.": "Nothing left for the next two weeks. Write to us at partnerships@ttpcreators.pro.",
+    "Plus aucun créneau libre pour l’instant. Écrivez-nous à partnerships@ttpcreators.pro.": "Nothing left for now. Write to us at partnerships@ttpcreators.pro.",
     "La prise de rendez-vous en ligne n’est pas ouverte pour l’instant. Écrivez-nous à partnerships@ttpcreators.pro.": "Online booking is closed for now. Write to us at partnerships@ttpcreators.pro.",
     "Les créneaux ne s’affichent pas pour l’instant. Réessayez dans un moment, ou écrivez-nous à partnerships@ttpcreators.pro.": "We can’t show the times right now. Try again in a moment, or write to us at partnerships@ttpcreators.pro.",
     "Connexion impossible. Réessayez dans un moment.": "No connection. Try again in a moment.",
@@ -121,7 +121,7 @@
     note = "";
     zone.textContent = "";
     if (!d.jours || !d.jours.length) {
-      message("Plus aucun créneau libre ces deux prochaines semaines. Écrivez-nous à partnerships@ttpcreators.pro.");
+      message("Plus aucun créneau libre pour l’instant. Écrivez-nous à partnerships@ttpcreators.pro.");
       return;
     }
     promesse();
@@ -227,7 +227,7 @@
         zone.hidden = true;
         formZone.hidden = true;
         ok.hidden = false;
-        fait = { jour: corps.jour, heure: corps.heure, email: corps.email, duree: x.d.duree || 30 };
+        fait = { jour: corps.jour, heure: corps.heure, email: corps.email, duree: x.d.duree || 60 };
         reserve();
         ok.scrollIntoView({ block: "center" });
       })

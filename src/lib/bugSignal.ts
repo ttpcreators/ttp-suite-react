@@ -38,6 +38,21 @@ const BUG_CODES = new Set([
 const TRANSIENT_CODES = new Set(["57014", "40001", "40P01", "53300", "53400", "PGRST000", "PGRST001", "PGRST002", "PGRST003"]);
 const TRANSIENT_STATUS = new Set([502, 503, 504, 520, 521, 522, 523, 524]);
 
+/**
+ * Absences prévues : une fonction ou une colonne dont le SQL attend encore l'accord de Marc, et dont l'app se
+ * passe. Ce n'est pas un bug, l'alerte se répétait chaque jour. Liste fermée, et pour l'absence seulement :
+ * toute autre panne au même endroit est signalée. À retirer d'ici quand le SQL est lancé.
+ */
+const ABSENCES_PREVUES: { codes: string[]; ressource: string; mot?: string }[] = [
+  { codes: ["PGRST202"], ressource: "rpc/nouvelles_vues" }, // sql/2026-12-29-mail-du-soir.sql
+  { codes: ["42703", "PGRST204"], ressource: "creators", mot: "mail_du_soir" }, // même fichier
+];
+
+/** Fichier de l'app introuvable après une mise en ligne : l'app se recharge, ce n'est pas un bug du code. */
+const FICHIER_PERIME =
+  /dynamically imported module|Importing a module script failed|module script failed|ChunkLoadError|error loading dynamically|Unable to preload CSS|_result\.default|\._result\b|^Cannot read properties of undefined \(reading 'default'\)$/i;
+export const estFichierPerime = (message: string): boolean => FICHIER_PERIME.test(message);
+
 export type DbFailure = { status: number; url: string; method: string; body: unknown };
 
 /** La table ou la fonction visée, sans la requête (les filtres peuvent contenir une adresse). */
@@ -61,6 +76,7 @@ export function dbBugMessage(f: DbFailure): string | null {
   const isBug = BUG_CODES.has(code) || (f.status >= 500 && code !== "P0001");
   if (!isBug) return null;
   let msg = typeof b.message === "string" ? b.message.trim() : "";
+  if (ABSENCES_PREVUES.some((a) => a.ressource === res && a.codes.includes(code) && (!a.mot || new RegExp(`\\b${a.mot}\\b`).test(msg)))) return null;
   if (code.startsWith("22")) msg = msg.replace(/:\s*[\s\S]*$/, "");
   const method = (f.method || "GET").toUpperCase();
   return `${code || `HTTP ${f.status}`}${msg ? ` ${msg.slice(0, 300)}` : ""} · ${method} ${res}`;

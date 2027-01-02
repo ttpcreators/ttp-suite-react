@@ -1,5 +1,5 @@
 import { supabase, watchDbFailures } from "@/lib/supabase";
-import { dbBugMessage, reportRole, testMessage, type ReportRole } from "@/lib/bugSignal";
+import { dbBugMessage, estFichierPerime, reportRole, testMessage, type ReportRole } from "@/lib/bugSignal";
 
 /*
  * Remontée des bugs (n'importe lequel) : journal `error_log` + notif push agence
@@ -32,9 +32,6 @@ const NOISE = [
   /Non-Error promise rejection captured/i,
 ];
 
-/** Erreur de chargement d'un ancien fichier après un déploiement (rechargement, pas un bug). */
-const CHUNK = /dynamically imported module|Importing a module script failed|module script failed|ChunkLoadError|error loading dynamically|Unable to preload CSS|_result\.default|\._result\b/i;
-
 /** Page affichée au moment du bug (titre de la page, sinon l'adresse). */
 function currentPage(): string {
   try {
@@ -49,7 +46,7 @@ export function reportError(err: unknown, opts: { componentStack?: string; page?
   try {
     const e = err as { message?: string; stack?: string } | null;
     const raw = String(e?.message ?? err ?? "Erreur inconnue").trim();
-    if (!raw || CHUNK.test(raw) || NOISE.some((r) => r.test(raw))) return;
+    if (!raw || estFichierPerime(raw) || NOISE.some((r) => r.test(raw))) return;
     const message = (opts.source ? `[${opts.source}] ` : "") + raw.slice(0, 480);
     const page = (opts.page ?? currentPage()).slice(0, 80);
     const sig = `${page}|${message}`;

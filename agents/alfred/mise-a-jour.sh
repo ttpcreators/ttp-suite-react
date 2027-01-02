@@ -64,6 +64,7 @@ titre=$(print -r -- "$info" | node -e 'let s="";process.stdin.on("data",d=>s+=d)
 [[ "$sha" =~ '^[0-9a-f]{40}$' ]] || { note "réponse GitHub illisible"; dire_si_demande "Je n'ai pas compris la réponse de GitHub, donc pas de mise à jour. Je réessaie cette nuit à 4 h."; exit 0; }
 # Déjà la dernière : rien à faire. Sur « /maj » de Marc (ALFRED_MAJ_DEMANDEE), il le sait.
 if [[ "$(cat "$DEST/etat/version-programme" 2>/dev/null)" == "$sha" ]]; then
+  (cd "$DEST" && reveiller_ecoute) >> "$LOG" 2>&1 && note "écoute muette, relancée"
   [[ -n "$ALFRED_MAJ_DEMANDEE" ]] && (cd "$DEST" && node telegram.mjs texte "Déjà à jour : ${titre:-dernière version}." >> "$LOG" 2>&1)
   exit 0
 fi
@@ -123,35 +124,43 @@ rsync -a --delete --exclude "*.test.ts" "$neuf/" "$SRC/"
 ALFRED_MAJ=1 zsh "$SRC/installer.sh" >> "$LOG" 2>&1
 installe=$?
 rendre_tout
+# L'écoute doit repartir, installation réussie ou non (coupures du 20 novembre 2026, de 4 h à 10 h, et du 2
+# janvier 2027). Elle note l'heure dans etat/ecoute-vu dès son démarrage puis chaque minute : 2 minutes sans
+# signe, elle est relancée à neuf, et Marc est prévenu si elle ne repart toujours pas.
+avant=$(( $(date +%s) * 1000 ))
+ecoute_repart() {
+  local vu fin=$(( $(date +%s) + ${ALFRED_ECOUTE_ATTENTE:-120} ))
+  while (( $(date +%s) < fin )); do
+    vu=$(cat "$DEST/etat/ecoute-vu" 2>/dev/null)
+    [[ "$vu" == <-> ]] && (( vu >= avant )) && return 0
+    sleep 1
+  done
+  return 1
+}
+muette=0
+if ! ecoute_repart; then
+  note "écoute pas repartie après l'installation : relance"
+  print -rn -- "pas repartie après une mise à jour" > "$DEST/etat/ecoute-arret.txt"
+  relancer_service com.ttp.alfred.ecoute >> "$LOG" 2>&1
+  ecoute_repart || muette=1
+fi
+# 3 : tout est copié, et macOS a seulement refusé un moment. Tout tourne à la fin : c'est réussi.
+if (( installe == 3 && ! muette )) && { service_charge com.ttp.alfred || relancer_service com.ttp.alfred >> "$LOG" 2>&1; }; then installe=0; fi
 if (( installe == 0 )); then
   echo "$sha" > "$DEST/etat/version-programme"
-  # L'écoute doit repartir (coupure du 20 novembre 2026 : muette de 4 h à 10 h après une mise à
-  # jour). Elle note l'heure dans etat/ecoute-vu dès son démarrage : 2 minutes sans signe, elle est
-  # relancée à neuf, et Marc est prévenu si elle ne repart toujours pas.
-  avant=$(( $(date +%s) * 1000 ))
-  repartie=0
-  for i in {1..24}; do
-    sleep 5
-    vu=$(cat "$DEST/etat/ecoute-vu" 2>/dev/null)
-    [[ "$vu" == <-> ]] && (( vu >= avant )) && { repartie=1; break; }
-  done
-  if (( ! repartie )); then
-    note "écoute pas repartie après l'installation : relance"
-    print -rn -- "pas repartie après une mise à jour" > "$DEST/etat/ecoute-arret.txt"
-    launchctl kickstart -k "gui/$(id -u)/com.ttp.alfred.ecoute" >> "$LOG" 2>&1
-    sleep 60
-    vu=$(cat "$DEST/etat/ecoute-vu" 2>/dev/null)
-    [[ "$vu" == <-> ]] && (( vu >= avant )) || (cd "$DEST" && node telegram.mjs texte "Après ma mise à jour de cette nuit, mon écoute ne repart pas. Sur l'iMac : Terminal, puis launchctl kickstart -k gui/\$(id -u)/com.ttp.alfred.ecoute" >> "$LOG" 2>&1)
-  fi
   # Le menu « / » de Telegram (commandes et raccourcis) remis à jour.
   (cd "$DEST" && node telegram.mjs raccourcis >> "$LOG" 2>&1)
   (cd "$DEST" && node telegram.mjs clavier >> "$LOG" 2>&1)
   note "installé : $sha · $titre"
-  (cd "$DEST" && node telegram.mjs texte "${ALFRED_MAJ_DEMANDEE:+✅ }Mis à jour. Nouveauté : ${titre:-version du $(date '+%d/%m')}." >> "$LOG" 2>&1)
+  (( muette )) || dire "${ALFRED_MAJ_DEMANDEE:+✅ }Mis à jour. Nouveauté : ${titre:-version du $(date '+%d/%m')}."
 else
   note "installation ratée ($sha)"
-  (cd "$DEST" && node telegram.mjs texte "Ma mise à jour a échoué. Je reste sur l'ancienne version. Détail dans etat/mises-a-jour.log sur l'iMac." >> "$LOG" 2>&1)
+  if (( muette )); then :
+  elif service_charge com.ttp.alfred; then dire "Ma mise à jour n'est pas passée. Je continue comme avant, et je réessaie au prochain passage de 4 h."
+  else dire "Ma mise à jour n'est pas passée : je t'entends, mais mes points de la journée sont arrêtés. Redémarre l'iMac pour les relancer."
+  fi
 fi
+(( muette )) && dire "Ma mise à jour s'est mal finie : je n'entends plus tes messages. Je réessaie à chaque heure pile. Pour aller plus vite, redémarre l'iMac."
 
 # Un « /maj » reçu pendant celle-ci : une version encore plus récente s'installe dans la foulée.
 if [ -f "$DEST/etat/maj-encore" ] && (( installe == 0 )); then
