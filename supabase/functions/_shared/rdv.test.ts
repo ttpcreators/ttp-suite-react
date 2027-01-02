@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { INVITATION_RDV, RDV_DEFAUT, basculerHeure, basculerJour, compteInsta, comptesPossibles, creneauOk, creneauxLibres, heuresDuJour, instantParis, lireRdv, lireReservation, paris, mailRdv, occupeDepuisApp, occupeDepuisEvenements, quandFr, tacheRdv, texteTelegramRdv, titreRdv } from "./rdv.ts";
+import { INVITATION_RDV, RDV_DEFAUT, RDV_KEY, RDV_LISTES, basculerHeure, basculerJour, compteInsta, comptesPossibles, creneauOk, creneauxLibres, heuresDuJour, instantParis, lireRdv, lireReservation, paris, mailRdv, occupeDepuisApp, occupeDepuisEvenements, quandFr, reglageRdv, tacheRdv, texteTelegramRdv, titreRdv } from "./rdv.ts";
 
 const cfg = { ...RDV_DEFAUT, actif: true }; // mardi 14 h-18 h, jeudi 9 h-12 h 30, 1 h par appel, 20 h de délai
 // Dimanche 22 novembre 2026, 16 h à Paris (15 h UTC).
@@ -87,6 +87,10 @@ describe("les règles de Marc (2 janvier 2027)", () => {
     expect(occupeDepuisApp([{ date: "2026-11-24", time: "—", type: "deadline" }, { date: "2026-11-24", time: "", type: "call", interne: true }])).toEqual([]);
     expect(heures(ancien, "2026-11-24", occupeDepuisApp([{ date: "2026-11-24", time: "—", type: "voyage" }]))).toEqual([]);
   });
+  it("une journée de tournage rangée en échéance prend quand même la journée de Marc", () => {
+    const le24 = (title: string) => occupeDepuisApp([{ date: "2026-11-24", time: "", type: "deadline", title }]).length;
+    expect([le24("Tournage reel Nova à Lyon"), le24("Voyage presse Lumio"), le24("Relancer Lumio"), le24("Poster la story de Zoé"), le24("")]).toEqual([1, 1, 0, 0, 0]);
+  });
   it("la journée d'un créateur n'est pas celle de Marc : son absence, sa publication, son voyage", () => {
     const jour = { date: "2026-11-24", time: "—" };
     expect(occupeDepuisApp([
@@ -107,6 +111,24 @@ describe("les règles de Marc (2 janvier 2027)", () => {
     const tot = basculerHeure(ancien, NOW, "2026-11-24", "08:00", true);
     expect(heures(tot)[0]).toBe("08:00");
     expect(basculerHeure(tot, NOW, "2026-11-24", "08:00", false)).toEqual(ancien);
+  });
+  it("une heure fermée le reste quand la semaine glisse d'une demi-heure", () => {
+    const a10 = { ...ancien, plages: [{ jour: 2, debut: "10:00", fin: "18:00" }], fermes: ["2026-11-24T15:00"] };
+    const a1030 = { ...a10, plages: [{ jour: 2, debut: "10:30", fin: "18:00" }] };
+    expect(heures(a10, "2026-11-24")).toEqual(["10:00", "11:00", "12:00", "13:00", "14:00", "16:00", "17:00"]);
+    expect(heures(a1030, "2026-11-24")).toEqual(["10:30", "11:30", "12:30", "13:30", "16:30"]);
+    // Chacune se rouvre d'un toucher.
+    expect(heures(basculerHeure(a1030, NOW, "2026-11-24", "14:30", true), "2026-11-24")).toContain("14:30");
+  });
+  it("l'ancienne appli réécrit le réglage sans les listes : elles reviennent de leur copie", () => {
+    const neuf = { ...ancien, fermes: ["2026-11-24"], ouverts: ["2026-11-25T20:00"], indispos: [{ nom: "Kiné", jours: [3], debut: "12:00", fin: "13:00" }] };
+    const copie = { indispos: neuf.indispos, fermes: neuf.fermes, ouverts: neuf.ouverts };
+    const vieux = { actif: false, plages: neuf.plages, duree: 30, delaiHeures: 20, horizonJours: 14 };
+    expect(reglageRdv({ [RDV_KEY]: vieux, [RDV_LISTES]: copie })).toMatchObject({ actif: false, duree: 60, ...copie });
+    // Une liste vidée exprès reste vide, et sans copie rien ne casse.
+    expect(reglageRdv({ [RDV_KEY]: { ...neuf, indispos: [] }, [RDV_LISTES]: copie }).indispos).toEqual([]);
+    expect(reglageRdv({ [RDV_KEY]: vieux }).indispos).toEqual(RDV_DEFAUT.indispos);
+    expect(reglageRdv({})).toEqual(lireRdv(null));
   });
   it("fermer un jour, garder une heure, puis tout rendre", () => {
     const ferme = basculerJour(ancien, NOW, "2026-11-24", false);

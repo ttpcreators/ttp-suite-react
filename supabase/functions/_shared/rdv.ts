@@ -87,6 +87,15 @@ export function lireRdv(v: unknown): RdvConfig {
   };
 }
 
+/**
+ * Copie des trois listes de `rdvMarc`. L'appli iPhone d'avant le 2 janvier 2027 réécrit cette clé sans elles :
+ * un toucher dans son ancien écran rouvrait les jours fermés et effaçait les moments bloqués.
+ */
+export const RDV_LISTES = "rdvListes";
+/** Les réglages des visios lus dans le blob de l'agence. Une liste absente de `rdvMarc` vient de sa copie. */
+export const reglageRdv = (s: Record<string, unknown>): RdvConfig =>
+  lireRdv({ ...(s[RDV_LISTES] as object | null | undefined), ...(s[RDV_KEY] as object | null | undefined) });
+
 /** Jour (AAAA-MM-JJ), jour de la semaine (1-7) et heure à Paris d'un instant. */
 export function paris(d: Date): { jour: string; semaine: number; heure: string } {
   const p = Object.fromEntries(
@@ -151,13 +160,16 @@ export function occupeDepuisEvenements(items: readonly EvenementAgenda[] | null 
 }
 
 /** Un rendez-vous du Planning de l'app (table `events`), réduit à ce qui occupe l'agenda. */
-export type RdvApp = { date?: string | null; time?: string | null; type?: string | null; interne?: boolean | null; source?: string | null; who?: string | null };
+export type RdvApp = { date?: string | null; time?: string | null; type?: string | null; interne?: boolean | null; source?: string | null; who?: string | null; title?: string | null };
+/** Un tournage ou un voyage prend la journée de Marc, même rangé en échéance (« Tournage reel Nova » l'est). */
+const PREND_LA_JOURNEE = /(?<!\p{L})(tournage|shoot|voyage|d[ée]placement)/iu;
 /**
  * Une journée entière qui ne prend pas celle de Marc : une échéance de l'app (« Tâche : … », « Poster pour… »), ou
  * la date d'un créateur (ce qu'il note dans son espace, « Absent » compris, sa publication, son voyage).
  */
 export const estEcheance = (e: RdvApp): boolean =>
-  e.type === "deadline" || e.interne === true || e.source === "creator" || (!!e.who?.trim() && (e.type === "collab" || e.type === "voyage"));
+  e.interne === true || e.source === "creator" || (!!e.who?.trim() && (e.type === "collab" || e.type === "voyage")) ||
+  (e.type === "deadline" && !PREND_LA_JOURNEE.test(e.title ?? ""));
 
 /** Les moments occupés d'après le Planning de l'app : une heure par rendez-vous, la journée sans heure. */
 export function occupeDepuisApp(evs: readonly RdvApp[]): Occupe[] {
@@ -216,7 +228,9 @@ export function heuresDuJour(c: RdvConfig, now: Date, occupe: readonly Occupe[],
   return tous.sort((a, b) => a - b).map((m): Case => {
     const heure = hhmm(m), debut = instantParis(jour, heure), fin = debut + c.duree * 60_000;
     const bloque = indisponible(c, jour, heure, c.duree);
-    const ouvert = ouverts.has(m) || (prevues.has(m) && !jourFerme && !c.fermes.includes(`${jour}T${heure}`));
+    // Une heure fermée le reste si la semaine glisse d'une demi-heure (15 h fermée, puis 14 h 30 et 15 h 30 proposées).
+    const ferme = c.fermes.some((x) => x.startsWith(`${jour}T`) && Math.abs(minutes(x.slice(11)) - m) < ECART_MIN);
+    const ouvert = ouverts.has(m) || (prevues.has(m) && !jourFerme && !ferme);
     const etat: EtatHeure = bloque ? "indispo"
       : occupe.some((o) => (o.debut < fin && o.fin > debut) || Math.abs(o.debut - debut) < ECART_MIN * 60_000) ? "pris"
         : debut < min ? "tot" : ouvert ? "libre" : jourFerie(jour) ? "ferie" : "ferme";

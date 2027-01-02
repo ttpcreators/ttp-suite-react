@@ -33,9 +33,10 @@ import { LEAD_TAG } from "../_shared/siteLead.ts";
 import { envoyerAlerte } from "../_shared/validationBot.ts";
 import { ilikeExact, lignesExactes } from "../_shared/ilikeExact.ts";
 import {
-  INVITATION_RDV, INVITATION_RDV_EN, RDV_KEY, RDV_ORIGINS, compteInsta, comptesPossibles, creneauOk, creneauxLibres, estEcheance, lireRdv, lireReservation, mailRdv, occupeDepuisApp, occupeDepuisEvenements, quandFr, tacheRdv, texteTelegramRdv, titreRdv,
+  INVITATION_RDV, INVITATION_RDV_EN, RDV_ORIGINS, compteInsta, comptesPossibles, creneauOk, creneauxLibres, estEcheance, lireReservation, mailRdv, occupeDepuisApp, occupeDepuisEvenements, quandFr, reglageRdv, tacheRdv, texteTelegramRdv, titreRdv,
   type CarnetRdv, type EvenementAgenda, type Occupe, type RdvApp, type RdvConfig,
 } from "../_shared/rdv.ts";
+import { aEnvoyer } from "../_shared/synchroAgenda.ts";
 import { couper } from "../_shared/texteSur.ts";
 
 type Sb = ReturnType<typeof getServiceClient>;
@@ -62,13 +63,14 @@ async function mailAgence(sb: Sb, m: { subject: string; html: string }): Promise
  */
 async function planningApp(sb: Sb, c: RdvConfig, now: Date): Promise<{ echeances: Set<string>; pasEncoreGoogle: Occupe[] }> {
   const jour = (n: number) => new Date(now.getTime() + n * 86_400_000).toISOString().slice(0, 10);
-  const { data, error } = await sb.from("events").select("date,time,type,interne,source,who,google_event_id")
+  const { data, error } = await sb.from("events").select("date,time,type,interne,source,who,title,google_event_id,sync_source,updated_at,last_synced_at")
     .gte("date", jour(-1)).lte("date", jour(c.horizonJours + 2)).or("deleted.is.null,deleted.eq.false").limit(1000);
   if (error) throw new Error(`planning_${error.code ?? "?"}`);
-  const lignes = (data ?? []) as (RdvApp & { google_event_id: string | null })[];
+  const lignes = (data ?? []) as (RdvApp & { google_event_id: string | null; sync_source: string | null; updated_at: string; last_synced_at: string | null })[];
   return {
     echeances: new Set(lignes.filter((e) => e.google_event_id && estEcheance(e)).map((e) => e.google_event_id as string)),
-    pasEncoreGoogle: occupeDepuisApp(lignes.filter((e) => !e.google_event_id)),
+    // Déplacé dans l'app depuis la dernière synchro : sa nouvelle heure est prise aussi.
+    pasEncoreGoogle: occupeDepuisApp(lignes.filter((e) => !e.google_event_id || aEnvoyer(e))),
   };
 }
 
@@ -139,7 +141,7 @@ Deno.serve(async (req: Request) => {
   const now = new Date();
   let c: RdvConfig;
   try {
-    c = lireRdv((await readAppState(sb))[RDV_KEY]);
+    c = reglageRdv(await readAppState(sb));
   } catch {
     return json({ error: "indisponible" }, 503);
   }
