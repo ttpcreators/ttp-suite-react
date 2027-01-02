@@ -111,17 +111,20 @@ async function table(tables: Tables, nom: string, req: Request, url: URL): Promi
     const faits = (Array.isArray(corps) ? corps : corps ? [corps] : []).map((n) => {
       const deja = fusion ? lignes.find((l) => cles.every((c) => n[c] != null && l[c] === n[c])) : undefined;
       if (deja) return Object.assign(deja, n);
-      const neuf = { id: crypto.randomUUID(), created_at: new Date().toISOString(), ...(nom === "envois" ? ENVOI_NEUF() : null), ...n };
+      const neuf = { id: crypto.randomUUID(), created_at: new Date().toISOString(), ...(nom === "envois" ? ENVOI_NEUF() : null), ...(VERSIONNEES.has(nom) ? { version: 1, maj_le: new Date().toISOString() } : null), ...n };
       lignes.push(neuf);
       return neuf;
     });
     return relire ? rend(faits, 201) : json(null, 204);
   }
   const vises = filtrer(lignes, url.searchParams);
-  if (req.method === "PATCH") for (const l of vises) Object.assign(l, corps, "updated_at" in l ? { updated_at: new Date().toISOString() } : null);
+  if (req.method === "PATCH") for (const l of vises) Object.assign(l, corps, "updated_at" in l ? { updated_at: new Date().toISOString() } : null, VERSIONNEES.has(nom) ? { version: Number(l.version ?? 1) + 1, maj_le: new Date().toISOString() } : null);
   if (req.method === "DELETE") tables[nom] = lignes.filter((l) => !vises.includes(l));
   return relire ? rend(vises) : json(null, 204);
 }
+
+/** Ces tables numérotent chaque écriture (`propositions_garde`) : sans cela, la page de vente croit à un conflit. */
+const VERSIONNEES = new Set(["propositions", "fiches_vente"]);
 
 /** Ce que la base remplit seule quand un lien se crée (`sql/2026-12-31-envois.sql`). */
 const ENVOI_NEUF = (): Ligne => ({

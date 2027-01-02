@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildMissions } from "../creatorMissions";
 import { etatCreateur } from "../widgetsApp";
-import { condition, filtrer } from "./serveur";
+import { condition, filtrer, serveurDemo } from "./serveur";
 import { donneesDemo, type Ligne } from "./donnees";
 import { buildRows } from "../contractRegistry";
 
@@ -55,6 +55,18 @@ describe("démonstration : données inventées", () => {
     const missions = buildMissions(tables.collabs as never, tables.briefs as never);
     const e = etatCreateur({ lang: "fr", missions, todos: [], events: [], gains: null, mails: null, couleur: "", now: jour, t: (s) => s });
     expect(e.publier?.jour).toBe("2027-01-02");
+  });
+  it("une page de vente neuve se modifie deux fois sans faux conflit", async () => {
+    const serveur = serveurDemo("agency");
+    const appel = async (method: string, q: string, body: unknown) => {
+      const url = new URL(`https://demo.example/rest/v1/propositions${q}`);
+      const r = await serveur(new Request(url, { method, body: JSON.stringify(body), headers: { "content-type": "application/json", prefer: "return=representation" } }), url);
+      return (await r.json()) as Ligne[];
+    };
+    const [neuve] = await appel("POST", "?select=*", { marque: "Marque Test", brouillon: {} });
+    expect(neuve.version).toBe(1);
+    expect((await appel("PATCH", `?id=eq.${neuve.id}&version=eq.1&select=*`, { marque: "Marque Essai" }))[0].version).toBe(2);
+    expect(await appel("PATCH", `?id=eq.${neuve.id}&version=eq.1&select=*`, { marque: "En retard" })).toEqual([]);
   });
   it("aucune adresse ni aucun compte réel", () => {
     // Les contrats d'exemple chargent les polices et le logo de l'app par leur adresse : ce n'est pas un compte.
