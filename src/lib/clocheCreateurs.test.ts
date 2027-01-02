@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lignesCreateurs, type TraceCreateur } from "./clocheCreateurs";
+import { lignesAvis, lignesCreateurs, lignesNouvelles, type TraceCreateur } from "./clocheCreateurs";
 
 const trace = (x: Partial<TraceCreateur>): TraceCreateur => ({
   id: "t1", updated_at: "2027-01-02T08:00:00Z", creator: "LINA EXEMPLE", object_type: "document", object_id: "o1",
@@ -50,5 +50,25 @@ describe("ce qu'un créateur fait, dans la cloche de l'agence", () => {
   it("lu quand l'objet a été ouvert ; un rendez-vous reste à lire", () => {
     expect(une({ read_at: "2027-01-02T09:00:00Z" }).read).toBe(true);
     expect(une({ object_type: "event", what: "update", read_at: "2027-01-02T09:00:00Z" }).read).toBeUndefined();
+  });
+});
+
+describe("les nouvelles et l'avis d'un créateur", () => {
+  const LINA = [{ id: "c1", name: "Lina Exemple" }];
+  const mot = (id: string, sender: string, body: string, h: string) => ({ id, sender, body, creator: "LINA EXEMPLE", created_at: `2027-01-02T${h}:00Z` });
+  it("son dernier mot a sa ligne, et mène à sa fiche", () => {
+    const l = lignesNouvelles([mot("a", "createur", "Maison Alba · Contenu tourné", "08:00"), mot("b", "createur", "Maison Alba · A une question. Quelle musique ?", "09:00")], LINA, [], () => "1 h");
+    expect(l).toHaveLength(1);
+    expect(l[0]).toMatchObject({ id: "nouv:b", title: "Un créateur attend ta réponse", description: "Lina Exemple · Maison Alba · A une question. Quelle musique ?", link: "/?open=view&view=roster&item=c1" });
+  });
+  it("plus rien quand l'agence a répondu, ni pour une absence déjà au planning", () => {
+    expect(lignesNouvelles([mot("a", "createur", "Ça avance", "08:00"), mot("b", "agence", "Top", "09:00")], LINA, [], () => "")).toEqual([]);
+    const absence = [mot("a", "createur", "Sera absent. Du 12 au 18", "08:00")];
+    expect(lignesNouvelles(absence, LINA, [{ who: "Lina Exemple", created_at: "2027-01-02T08:00:05Z" }], () => "")).toEqual([]);
+    expect(lignesNouvelles(absence, LINA, [], () => "")).toHaveLength(1);
+  });
+  it("l'avis du trimestre, sept jours", () => {
+    const c = [{ ...LINA[0], objectifs: { avis: { "2026-T4": { note: 3, at: "2026-10-02T08:00:00Z" }, "2027-T1": { note: 4, commentaire: "Plus de sport", at: "2027-01-02T08:00:00Z" } } } }, { id: "c2", name: "Théo", objectifs: null }];
+    expect(lignesAvis(c, "2026-12-26T00:00:00Z", () => "1 h")).toMatchObject([{ id: "avis:c1:2027-T1", title: "Avis sur l'agence", description: "Lina Exemple · 4 sur 5 · « Plus de sport »" }]);
   });
 });

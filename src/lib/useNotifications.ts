@@ -16,7 +16,8 @@ import { mentionsAPrevenir, pageDeCible, texteMention } from "../../supabase/fun
 import { closeMailThreadNotifications } from "./appBadge";
 import { activityText } from "../../supabase/functions/_shared/activityText";
 import { isOverdueInvoice } from "./relance";
-import { COLONNES_TRACE, lignesCreateurs, type TraceCreateur } from "./clocheCreateurs";
+import { lignesAvis, lignesNouvelles, COLONNES_TRACE, lignesCreateurs, type TraceCreateur } from "./clocheCreateurs";
+import type { Nouvelle } from "./nouvelles";
 import { upcomingBirthdays } from "../../supabase/functions/_shared/birthdays";
 import { ilYAJours, kitsOuvertsHier, type Ouverture } from "./mediakitOuvertures";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
@@ -49,8 +50,9 @@ let lastApp: Record<string, unknown> = {};
 /** Notifications dérivées des vraies données : activité créateur, factures en retard, briefs et concepts à valider, événements.
  *  Les IDs sont STABLES (contenu, pas index) pour que l'effacement persiste :
  *  les ids effacés sont mémorisés dans le blob agence `notifDismissed`.
- *  `enabled` : agence seulement (un créateur ne voit jamais la cloche, aucune lecture pour lui). */
-export function useNotifications(enabled = true): { items: NotificationItem[]; dismiss: (ids: string[]) => void } {
+ *  `enabled` : agence seulement (un créateur ne voit jamais la cloche, aucune lecture pour lui).
+ *  `fondateur` : voit aussi les avis des créateurs sur l'agence. */
+export function useNotifications(enabled = true, fondateur = false): { items: NotificationItem[]; dismiss: (ids: string[]) => void } {
   const [items, setItems] = useState<NotificationItem[]>([]);
   // Tick live (toutes les 20 s quand on se sert de l'app) : la cloche ne relit la base qu'une
   // fois par minute au plus (src/lib/bellRefresh.ts, comme les pastilles du menu). Le tick reste
@@ -157,7 +159,11 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
       supabase.from("mediakit_ouvertures").select("creator_id,jour,n").eq("jour", ilYAJours(todayStr, 1)),
       // Tout le reste de ce qu'un créateur fait dans son espace (src/lib/clocheCreateurs.ts).
       supabase.from("activity_events").select(COLONNES_TRACE).eq("target", "agency").gte("updated_at", weekAgo).order("updated_at", { ascending: false }).limit(300),
-    ]).then(([inv, br, ev, app, tdC, idC, evC, mailIn, bugs, mailAvis, mailNotes, team, names, crea, conc, kits, traces]) => {
+      // « Donner des nouvelles », réponses de l'agence comprises : un fil répondu n'a plus de ligne.
+      supabase.from("messages").select("id, sender, body, creator, created_at").like("thread_key", "nouvelles:%").gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(200),
+      // À part des créateurs ci-dessus : une colonne absente ne doit pas vider le reste.
+      fondateur ? supabase.from("creators").select("id,name,objectifs") : null,
+    ]).then(([inv, br, ev, app, tdC, idC, evC, mailIn, bugs, mailAvis, mailNotes, team, names, crea, conc, kits, traces, nouv, avis]) => {
       if (!alive()) return;
       if (inv.error || br.error || ev.error) {
         console.error("Chargement des notifications échoué:", { inv: inv.error, br: br.error, ev: ev.error });
@@ -314,6 +320,8 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
       // Un concept proposé ou un brief « À valider » a déjà sa ligne.
       const briefsDits = new Set([...(br.data ?? []), ...(conc.data ?? [])].map((b) => String((b as { id: string }).id)));
       if (bellCreator && !traces.error) out.push(...lignesCreateurs(((traces.data as TraceCreateur[]) ?? []).filter((x) => x.object_type !== "brief" || !briefsDits.has(x.object_id)), agoLabel));
+      if (bellCreator && !nouv.error) out.push(...lignesNouvelles((nouv.data ?? []) as Nouvelle[], (crea.data ?? []) as { id: string; name: string }[], (evC.data ?? []) as { who: string | null; created_at: string | null }[], agoLabel));
+      if (bellCreator && avis && !avis.error) out.push(...lignesAvis((avis.data ?? []) as { id: string; name: string; objectifs?: unknown }[], weekAgo, agoLabel));
       // Emails reçus sur la boîte agence (remplis par gmail-poll) — désactivable.
       const bellEmail = prefs.emailReceivedBell !== false;
       if (bellEmail && mailIn && !mailIn.error) {
@@ -412,7 +420,7 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
     });
     };
     void run();
-  }, [live, kick, enabled]);
+  }, [live, kick, enabled, fondateur]);
 
   /** Efface définitivement (persiste les ids dans le blob agence, tous appareils).
    *  Sérialisé : deux effacements rapprochés ne se court-circuitent pas (chacun
