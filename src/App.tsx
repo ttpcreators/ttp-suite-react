@@ -1530,7 +1530,7 @@ export default function App() {
       <div className="max-w-sm">
         <div className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-panel text-muted-foreground"><LogOut className="h-5 w-5" /></div>
         <p className="text-sm font-semibold text-foreground">Accès réservé aux fondateurs</p>
-        <p className="mt-1 text-xs text-muted-foreground">Cette section (Finance / Accès) n'est pas accessible à ton profil. Contacte Marc ou Gianni si tu penses que c'est une erreur.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Ton compte n'ouvre pas cette page. Demande à Marc ou à Gianni.</p>
       </div>
     </div>
   );

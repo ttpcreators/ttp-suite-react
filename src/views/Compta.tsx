@@ -434,7 +434,7 @@ function Declarations({ pending, recent, settings, busy, onDeclare }: {
               <div key={`${d.kind}:${d.period}`} className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-0">
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="truncate text-[14px] font-medium text-foreground">{d.title}</span>
+                    <span className="min-w-0 text-[14px] font-medium leading-snug text-foreground">{d.title}</span>
                     {d.late && <StatusPill tone="late" size="xs">En retard</StatusPill>}
                   </div>
                   <div className="mt-0.5 text-[12px] leading-snug tabular-nums text-muted-foreground">
