@@ -1421,6 +1421,14 @@ async function dansUneAutreBoite<T>(sb: SupabaseClient, ctx: Ctx, sauf: MailBox[
   return { ...(bon ? { trouve: { box: bon.box, lu: bon.lu as T } } : {}), muettes: muettes.length ? ` Pas pu lire : ${muettes.join(", ")} (réessaie plus tard).` : "" };
 }
 
+/** Un fil supprimé de Gmail : ce que l'app en a gardé. Vide si elle n'en sait rien (un tiers des fils introuvables de la semaine). */
+async function traceDuFil(sb: SupabaseClient, ctx: Ctx, id: string): Promise<string> {
+  let q = sb.from("email_activity").select("direction, contact_email, subject, snippet, created_at").eq("thread_id", id);
+  if (!ctx.founder) q = q.or("box.is.null,box.in.(partnerships,talent)");
+  const { data } = await q.order("created_at").limit(10);
+  return ((data as Json[] | null) ?? []).map((m) => `- ${new Date(String(m.created_at)).toLocaleString("fr-FR", { timeZone: TZ, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${m.direction === "out" ? "envoyé à" : "reçu de"} ${m.contact_email} : ${externeLigne("mail", `${m.subject ?? "(sans objet)"} : ${m.snippet ?? ""}`)}`).join("\n");
+}
+
 /** Ce qu'est devenu un brouillon qui n'existe plus, d'après sa carte ; vide si on ne sait pas. */
 async function cartePartie(sb: SupabaseClient, id: string): Promise<string> {
   const { data } = await sb.schema("agent").from("actions").select("cible, traite_le").eq("type", "brouillon_mail").eq("statut", "envoye").eq("outil->arguments->>brouillon", id).order("traite_le", { ascending: false }).limit(1);
@@ -1470,9 +1478,11 @@ const lireMail: Tool = {
     }
     // Pas dans cette boîte : les autres, d'office (2 janvier 2027).
     if (/gmail_404/.test(derniere)) {
-      const { trouve, muettes } = await dansUneAutreBoite(sb, ctx, essayees, (box) => readThread(sb, box, id));
+      const [{ trouve, muettes }, trace] = await Promise.all([dansUneAutreBoite(sb, ctx, essayees, (box) => readThread(sb, box, id)), traceDuFil(sb, ctx, id)]);
       if (trouve) return await rendre(trouve.lu, trouve.box, `(Ce fil est dans la boîte ${trouve.box} : c'est elle qu'il faut donner pour y répondre.)\n`);
-      return fail(`Ce fil n'est dans aucune boîte reliée à l'app : supprimé, ou dans une boîte de créateur pas reliée (Spark).${muettes} Par l'objet ou l'adresse : rechercher_mails avec boite « partout ».`);
+      const nulle = `Ce fil n'est dans aucune boîte reliée à l'app : supprimé, ou dans une boîte de créateur pas reliée (Spark).${muettes}`;
+      if (trace) return ok(`${nulle} Ce que l'app en a gardé (le début de chaque mail) :\n${trace}`);
+      return fail(`${nulle} Par l'objet ou l'adresse : rechercher_mails avec boite « partout ».`);
     }
     return fail(`Lecture impossible : ${derniere}. Essaie l'autre chemin : rechercher_mails avec boite « partout » et l'objet du fil (le fil peut être dans une autre boîte), ou Spark pour la boîte d'un créateur.`);
   },
@@ -1503,7 +1513,7 @@ const marquerLu: Tool = {
   },
 };
 
-/** Personne de ce nom dans les DM : une vraie réponse, avec les noms proches (14 « Conversation introuvable » en une semaine). */
+/** Personne de ce nom dans les DM : une vraie réponse, avec les noms proches (118 « Conversation introuvable » en une semaine). */
 async function sansDm(sb: SupabaseClient, conv: string): Promise<ToolResult> {
   const mot = conv.split(/[._\s-]+/).find((w) => w.length >= 4) ?? conv;
   const [proches, dernier] = await Promise.all([

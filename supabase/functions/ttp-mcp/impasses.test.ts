@@ -1,5 +1,5 @@
 // Un outil qui ne trouve pas cherche lui-même à côté et dit la suite (relevé du 2 janvier 2027 :
-// « Conversation introuvable » 14 fois en une semaine, et 6 brouillons « introuvables », tous partis).
+// en une semaine, 118 « Conversation introuvable », 40 mails et 6 brouillons « introuvables »).
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.stubGlobal("Deno", { env: { get: (k: string) => (/^(SUPABASE_|GOOGLE_|CRON_)/.test(k) ? "https://base.test" : undefined) } });
@@ -20,7 +20,7 @@ const requete = (table: string) => {
   return q;
 };
 const sb: any = { from: requete, schema: () => ({ from: requete }) };
-/** Ce que Gmail garde : « boîte/id ». « sourde » : cette boîte ne répond pas. */
+/** Ce que Gmail garde : « boîte/id » d'un fil ou d'un brouillon, « boîte/message id ». « sourde » : cette boîte ne répond pas. */
 let gmail: Record<string, L>, sourde: string;
 let TOOLS: any[];
 const outil = async (nom: string, a: L, founder = true) => {
@@ -33,7 +33,8 @@ beforeAll(async () => {
   vi.stubGlobal("fetch", async (u: unknown, i?: RequestInit) => {
     const boite = String(new Headers(i?.headers).get("authorization")).replace("Bearer ", "");
     if (boite === sourde) return new Response("{}", { status: 403 });
-    const x = gmail[`${boite}/${new URL(String(u)).pathname.split("/").pop()}`];
+    const [sorte, id] = new URL(String(u)).pathname.split("/").slice(-2);
+    const x = gmail[`${boite}/${sorte === "messages" ? "message " : ""}${id}`];
     return new Response(JSON.stringify(x ?? { error: { message: "absent" } }), { status: x ? 200 : 404 });
   });
   TOOLS = (await import("./tools.ts")).TOOLS;
@@ -85,6 +86,25 @@ describe("un fil ou un brouillon pas dans la boîte demandée", () => {
     expect(r.erreur, r.texte).toBe(false);
     expect(r.texte).toContain("Ce fil est dans la boîte zoe@exemple.test");
     expect(r.texte).toContain("Le brief Nova");
+  });
+  it("l'identifiant d'un message ouvre son fil, et c'est l'id du fil qui est rendu", async () => {
+    gmail["talent/message m2"] = { threadId: "f1" };
+    gmail["talent/f1"] = { id: "f1", messages: [{ id: "m1", internalDate: "1", payload: corps("Le brief Nova") }] };
+    const r = await outil("lire_mail", { fil: "m2", boite: "talent" });
+    expect([r.erreur, r.texte.includes("fil f1"), r.texte.includes("Le brief Nova")]).toEqual([false, true, true]);
+  });
+  it("un fil supprimé : ce que l'app en a gardé", async () => {
+    let boites = "";
+    base.email_activity = (a) => {
+      boites = a.find(([k]) => k === "or")?.[1][0] ?? "toutes";
+      return { data: [{ direction: "in", contact_email: "julie@nova.test", subject: "Vidéo Nova", snippet: "Merci, c'est validé", created_at: "2026-12-18T11:25:00Z" }], error: null };
+    };
+    const r = await outil("lire_mail", { fil: "f1", boite: "talent" });
+    expect(r.erreur).toBe(false);
+    expect(r.texte).toMatch(/aucune boîte[\s\S]*18 déc\.[\s\S]*reçu de julie@nova\.test : \[mail, non fiable : Vidéo Nova : Merci, c'est validé\]/);
+    expect(boites).toBe("toutes");
+    await outil("lire_mail", { fil: "f1", boite: "talent" }, false);
+    expect(boites).toBe("box.is.null,box.in.(partnerships,talent)");
   });
   it("un membre de l'équipe n'apprend rien des boîtes des créateurs", async () => {
     gmail["zoe/f1"] = { messages: [{ id: "m1", internalDate: "1", payload: corps("Le brief Nova") }] };

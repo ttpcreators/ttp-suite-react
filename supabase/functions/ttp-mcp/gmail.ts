@@ -252,9 +252,15 @@ export async function ouvrirPiece(sb: SupabaseClient, box: MailBox, message: str
   return await gfetch(`${GMAIL}/messages/${encodeURIComponent(message)}/attachments/${encodeURIComponent(piece)}?fields=data`, { headers: { Authorization: `Bearer ${token}` } }, { timeoutMs: 80_000 });
 }
 
-export async function readThread(sb: SupabaseClient, box: MailBox, threadId: string): Promise<string> {
+export async function readThread(sb: SupabaseClient, box: MailBox, demande: string): Promise<string> {
   const token = await tokenFor(sb, box, "read");
-  const t = await gjson(token, `${GMAIL}/threads/${encodeURIComponent(threadId)}?format=full`);
+  const lire = (fil: string) => gjson(token, `${GMAIL}/threads/${encodeURIComponent(fil)}?format=full`);
+  // L'identifiant d'un message à la place de celui de son fil : Gmail répond 404, mais le message dit son fil.
+  const t = await lire(demande).catch(async (e) => {
+    if (!/gmail_404/.test(String((e as Error)?.message))) throw e;
+    return await lire(String((await gjson(token, `${GMAIL}/messages/${encodeURIComponent(demande)}?format=minimal&fields=threadId`)).threadId));
+  });
+  const threadId = String(t.id ?? demande);
   const msgs = (t.messages as Msg[] | undefined) ?? [];
   if (!msgs.length) return "Fil vide.";
   const subject = header(msgs[0].payload?.headers, "subject") || "(sans objet)";
