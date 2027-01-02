@@ -13,6 +13,7 @@ import { detecterAgence, texteAgence, type AgenceConnue, type AgenceDetection } 
 import { emailsIn, isPaid } from "./signals.ts";
 import { couper, texteSur } from "./texteSur.ts";
 import { externeLigne } from "./contenuExterne.ts";
+import { garderCarton, type Carton } from "./matiereIdees.ts";
 
 type Json = Record<string, unknown>;
 
@@ -73,6 +74,8 @@ export type ProfilResume = {
   agence: AgenceDetection;
   /** Vues des reels des 30 derniers jours (null : pas de vues données par Meta). */
   reelsVues?: ReelsVues;
+  /** Sa vidéo qui explose, s'il y en a une de récente (_shared/matiereIdees.ts). */
+  carton?: Carton | null;
 };
 
 export const MAX_LOT = 100;
@@ -101,7 +104,7 @@ export function preparerComptes(list: unknown[], max = MAX_LOT): { comptes: stri
 }
 
 /** Profil Meta → résumé (email de la bio par regex, agence détectée). er et rythme : calculés par l'appelant. */
-export function resumerProfil(p: ProfilMeta, mesures: { engagement: number | null; parSemaine: number | null; reelsVues?: ReelsVues }, agences?: AgenceConnue[], indiceSourcing?: string | null): ProfilResume {
+export function resumerProfil(p: ProfilMeta, mesures: { engagement: number | null; parSemaine: number | null; reelsVues?: ReelsVues; carton?: Carton | null }, agences?: AgenceConnue[], indiceSourcing?: string | null): ProfilResume {
   const email = emailsIn(p.bio)[0] ?? "";
   const dates = p.media.map((m) => m.at).filter((d) => d && !Number.isNaN(Date.parse(d))).sort();
   return {
@@ -110,7 +113,7 @@ export function resumerProfil(p: ProfilMeta, mesures: { engagement: number | nul
     engagement: mesures.engagement, postsMesures: p.media.filter((m) => m.likes != null).length,
     dernierPost: dates.length ? dates[dates.length - 1] : null, parSemaine: mesures.parSemaine, photo: p.picture,
     agence: detecterAgence({ username: p.username, name: p.name, bio: p.bio, email, website: p.website, indiceSourcing }, agences),
-    reelsVues: mesures.reelsVues ?? null,
+    reelsVues: mesures.reelsVues ?? null, carton: mesures.carton ?? null,
   };
 }
 
@@ -142,6 +145,8 @@ export function donneesBase(prev: Json | null | undefined, r: ProfilResume, luLe
     out.reels30 = r.reelsVues.reels;
     out.reelVuesLu = luLe;
   }
+  // La bibliothèque des vidéos qui explosent (outil matiere_idees) : jamais celle d'une marque. null : lu, sans carton.
+  out.carton = p.isBrand === true ? null : garderCarton(p.carton, r.carton ?? null, Date.parse(luLe));
   delete out.pending;
   return out;
 }

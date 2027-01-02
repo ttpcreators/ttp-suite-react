@@ -29,7 +29,7 @@ describe("vues habituelles, lissées sur trois mois", () => {
     expect(lire([...mauvais, ...bons]).vues).toMatchObject({ mediane: 1000, reels: 6, max: 1000, semaines: 7 });
   });
   it("reconnaît une vidéo de marque, pas un mot du quotidien", () => {
-    for (const x of ["-10 % avec mon CODE PROMO", "Tenues : marque -10% code NINA10", "produits de la marque, gifting *", "Invitation de l'appli", "#pub"]) expect(videoDeMarque(x)).toBe(true);
+    for (const x of ["-10 % avec mon CODE PROMO", "Tenues : marque -10% code NINA10", "produits de la marque, gifting *", "Invitation de l'appli", "#pub", "#collaborationcommerciale", "Offerts par la marque"]) expect(videoDeMarque(x)).toBe(true);
     for (const x of ["Le code de la route", "On public un vlog", "Mes 5 conseils", null]) expect(videoDeMarque(x)).toBe(false);
   });
   it("garde les Reels d'un jour à l'autre, met leurs vues à jour et oublie les vieux", () => {

@@ -9,7 +9,7 @@
 // (page Appels, pour Marc et Gianni). Mêmes champs que JournalEntry de src/lib/creatorTracking.ts.
 // ============================================================================
 
-import { postsQuiCartonnent, type PostCourt } from "./alfredSuivi.ts";
+import { noterInstagram, postsQuiCartonnent, quiCartonnent, type PostCourt } from "./alfredSuivi.ts";
 import { jourOuvre } from "./joursFeries.ts";
 import { infoAffichee } from "./memoireCategories.ts";
 import { motsDe, plat } from "./nomEntendu.ts";
@@ -129,7 +129,8 @@ export function refusMot(texte: string, o: { cle: string; jour: string; mots: re
 /** `force` : ce qui sort le plus de l'ordinaire d'abord, une date à lui avant un post. */
 export type Fait = { texte: string; lien: string; force: number };
 type DateMemoire = { categorie?: unknown; info?: unknown; date?: unknown };
-type Posts = { reseau: string; posts: readonly PostCourt[] }[];
+/** `reels` : le relevé des vues de ses Reels (creators.ig.reels). */
+type Posts = { reseau: string; posts: readonly PostCourt[]; reels?: unknown }[];
 
 /** Un fait vrai et récent à lui dire, ou null : une date à lui (7 jours), sinon un post qui sort de son habitude. */
 export function faitVrai(o: { jour: string; dates: readonly DateMemoire[]; posts: Posts }): Fait | null {
@@ -141,7 +142,7 @@ export function faitVrai(o: { jour: string; dates: readonly DateMemoire[]; posts
     if (dans >= -3 && dans <= 7) return { texte: `${jm(vise)}, noté dans sa mémoire : « ${couper(infoAffichee(d.categorie, d.info).replace(/[[\]\s]+/g, " ").trim(), 110)} »`, lien: "", force: 100 };
   }
   const fin = new Date(`${o.jour}T23:59:59Z`);
-  const fort = o.posts.flatMap(({ reseau, posts }) => postsQuiCartonnent([...posts], fin, 10, 1.5).map((p) => ({ ...p, reseau }))).sort((a, b) => b.ratio - a.ratio)[0];
+  const fort = o.posts.flatMap(({ reseau, posts, reels }) => (reels ? quiCartonnent(noterInstagram({ feed: posts, reels }), fin, 10, 1.5) : postsQuiCartonnent([...posts], fin, 10, 1.5)).map((p) => ({ ...p, reseau }))).sort((a, b) => b.ratio - a.ratio)[0];
   if (!fort) return null;
   const sujet = couper(String(fort.caption ?? fort.title ?? "").replace(/[[\]\s]+/g, " ").trim(), 60);
   const n = (v: unknown) => Math.round(Number(v) || 0).toLocaleString("fr-FR");

@@ -119,13 +119,33 @@ export function noterPosts(posts: PostCourt[]): PostNote[] {
   });
 }
 
-/** Les posts publiés depuis `jours` jours ou moins qui font au moins `facteur` fois l'habituel (3 posts de référence au moins). */
-export function postsQuiCartonnent(posts: PostCourt[], now: Date, jours = 7, facteur = 2): PostNote[] {
-  if (posts.filter((p) => p.at).length < 4) return [];
+/**
+ * Les derniers posts Instagram avec les vues publiques de chaque Reel (creators.ig.reels, relevées chaque jour) :
+ * un Reel se compare à ses vues habituelles sur trois mois, sans les vidéos de marque ; une photo, aux autres
+ * photos. Tout se comparait aux « j'aime » : un Reel à trente fois ses vues pouvait passer inaperçu (2 janvier 2027).
+ */
+export function noterInstagram(ig: { feed?: unknown; reels?: unknown } | null | undefined): PostNote[] {
+  const releve = (Array.isArray(ig?.reels) ? (ig.reels as { i?: string; v?: number; m?: number }[]) : []).filter((r) => (num(r?.v) ?? 0) > 0);
+  const vues = new Map(releve.map((r) => [r.i, num(r.v)]));
+  const posts = (Array.isArray(ig?.feed) ? (ig.feed as PostCourt[]) : []).map((p) => ({ ...p, views: vues.get(p.id) ?? num(p.views) }));
+  const reels = noterPosts(posts.filter((p) => p.views)).map((p) => {
+    const autres = releve.filter((r) => r.i !== p.id && !r.m).map((r) => r.v as number);
+    if (autres.length < 5) return p;
+    const habituel = mediane(autres);
+    return { ...p, habituel, ratio: Math.round((p.score / habituel) * 10) / 10 };
+  });
+  return [...reels, ...noterPosts(posts.filter((p) => !p.views))].sort((a, b) => String(b.at ?? "").localeCompare(String(a.at ?? "")));
+}
+
+/** Parmi des posts déjà notés, ceux publiés depuis `jours` jours ou moins qui font au moins `facteur` fois l'habituel. */
+export function quiCartonnent(notes: PostNote[], now: Date, jours = 7, facteur = 2): PostNote[] {
   const depuis = now.getTime() - jours * 86400000;
-  return noterPosts(posts)
-    .filter((p) => p.at && Date.parse(p.at) >= depuis && p.habituel > 0 && p.ratio >= facteur)
-    .sort((a, b) => b.ratio - a.ratio);
+  return notes.filter((p) => p.at && Date.parse(p.at) >= depuis && p.habituel > 0 && p.ratio >= facteur).sort((a, b) => b.ratio - a.ratio);
+}
+
+/** Idem, sur des posts bruts (3 posts de référence au moins). */
+export function postsQuiCartonnent(posts: PostCourt[], now: Date, jours = 7, facteur = 2): PostNote[] {
+  return posts.filter((p) => p.at).length < 4 ? [] : quiCartonnent(noterPosts(posts), now, jours, facteur);
 }
 
 const fr = (n: number) => Math.round(n).toLocaleString("fr-FR");

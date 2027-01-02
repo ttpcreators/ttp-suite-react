@@ -123,7 +123,7 @@ describe("les règles collées à chaque passage", () => {
     expect(tronc).toContain("`kit page`");
   });
 
-  it("une vidéo qui cale, une idée : un seul kit, collé d'office au point contenu et à la veille (2 janvier 2027)", () => {
+  it("une vidéo qui cale : un seul kit, collé d'office au point contenu et à la veille (2 janvier 2027)", () => {
     const { texte, manque } = rendre(KITS.video, fiches);
     expect(manque).toEqual([]);
     for (const x of ["## La grille d'une vidéo qui retient", "## Comment une vidéo est diffusée", "## Pourquoi une vidéo cale", "## Ce qui bloque une vidéo", "## Les chiffres d'une vidéo, pour une marque", "## Les 8 leviers de l'attention"]) expect(texte, x).toContain(x);
@@ -131,7 +131,27 @@ describe("les règles collées à chaque passage", () => {
     for (const x of ["**(piste)**", "Jamais de promesse de vues", "un seul", "peu de vues ne prouve aucune sanction"]) expect(texte.toLowerCase(), x).toContain(x.toLowerCase());
     expect(reglesDuPassage("le point contenu des créateurs", fiches).texte).toContain("## Pourquoi une vidéo cale");
     expect(reglesDuPassage("la veille créative de la semaine", fiches).texte).toContain("## Avant de tourner, et dans un brief");
-    expect(tronc.match(/`kit video`/g)).toHaveLength(2);
+    expect(tronc).toContain("`kit video`");
+  });
+
+  it("une idée : la méthode entière dans un seul kit, des preuves avant les idées (2 janvier 2027)", () => {
+    const { texte, manque } = rendre(KITS.idees, fiches);
+    expect(manque).toEqual([]);
+    for (const x of ["## Trouver une idée vraiment originale", "## Avant de tourner, et dans un brief", "## La grille d'une vidéo qui retient", "## Les 8 leviers de l'attention"]) expect(texte, x).toContain(x);
+    // Les pages « marque » ne pèsent que sur une idée pour une marque : la méthode y mène.
+    expect(texte).toContain("`node fiche.mjs kit idees-marque`");
+    const marque = rendre(KITS["idees-marque"], fiches);
+    expect(marque.manque).toEqual([]);
+    for (const x of ["## Les idées de vidéo pour une marque", "## Une bonne idée de vidéo", "`node fiche.mjs kit idees`"]) expect(marque.texte, x).toContain(x);
+    // La matière d'abord, la vidéo vraiment regardée, trois origines, un seul travail, et ce que l'idée a donné.
+    for (const x of ["`matiere_idees`", "node telegram.mjs telecharger", "Sa recette, en une phrase", "Trois idées, trois origines", "Et trois fins", "**le moment**", "Un seul travail par idée", "Aucune promesse de vues", "`suivre_idee`"]) expect(texte, x).toContain(x);
+    // Le tronc y mène, pour une idée demandée comme pour un oui ; la veille du jeudi et le point contenu aussi.
+    expect(tronc.match(/`kit idees`/g)).toHaveLength(2);
+    const veille = reglesDuPassage("la veille créative de la semaine", fiches).texte;
+    for (const x of ["## Trouver une idée vraiment originale", "trois idées les plus fortes"]) expect(veille, x).toContain(x);
+    expect(rendre(["Les vidéos qui cartonnent"], fiches).texte).toContain("sa suite, le jour même");
+    // Un bouton porte 64 octets : au delà, la ligne reste du texte et Marc n'a rien à toucher.
+    for (const [, message] of texte.matchAll(/Bouton : [^=\n]+ = ([^\n`]+)/g)) expect(Buffer.byteLength(message.trim()), message).toBeLessThanOrEqual(64);
   });
 
   it("alfred.sh les colle, et revient aux fiches entières si la commande échoue", () => {

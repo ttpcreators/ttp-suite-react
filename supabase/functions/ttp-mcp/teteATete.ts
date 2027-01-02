@@ -60,7 +60,7 @@ const suiviCreateurs: AdminTool = {
       const actifs = lignesDe(cr.data).filter((c) => String(c.status ?? "actif").toLowerCase() !== "inactif" && cleDe(c.name));
       return ok(texteSuivi(suivreCreateurs({
         jour,
-        createurs: actifs.map((c) => ({ nom: String(c.name), posts: [{ reseau: "Instagram", posts: posts(c.ig, "feed") }, { reseau: "TikTok", posts: posts(c.tt, "recent") }] })),
+        createurs: actifs.map((c) => ({ nom: String(c.name), posts: [{ reseau: "Instagram", posts: posts(c.ig, "feed"), reels: (c.ig as Json | null)?.reels }, { reseau: "TikTok", posts: posts(c.tt, "recent") }] })),
         journal: (etat[CLE_JOURNAL] ?? {}) as Json,
         taches: lignesDe(td.data) as TacheSuivi[],
         collabs: lignesDe(co.data).filter((c) => !/perdu|termin|annul|archiv/i.test(String(c.status ?? ""))),

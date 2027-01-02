@@ -66,7 +66,7 @@ Chaque marque intéressée reçoit un lien rien que pour elle : des idées de vi
 
 ## Une bonne idée de vidéo (guide de Gianni et Marc, janvier 2027)
 
-C'est la partie qui vend. **Deux ou trois idées par créateur, vraiment différentes**, jamais une seule ligne. Avant la première : ses vidéos qui ont marché, ce que la marque vend et à qui, puis « Trouver une idée vraiment originale » (`fiches/documents.md`). Chaque idée contient :
+C'est la partie qui vend. **Deux ou trois idées par créateur, vraiment différentes**, jamais une seule ligne. La méthode : « Trouver une idée vraiment originale » (`fiches/documents.md`), avec dans `matiere_idees` le créateur, les mots de son univers et ceux du produit ou du problème qu'il règle. Chaque idée contient :
 - `titre` : on devine l'idée rien qu'en le lisant ;
 - `resume` : qui fait quoi, puis comment ça finit, 200 signes au plus ;
 - `format` : « Reel de 30 à 45 secondes » ;
@@ -74,7 +74,7 @@ C'est la partie qui vend. **Deux ou trois idées par créateur, vraiment différ
 - `deroule` : trois à cinq moments, avec leurs secondes ;
 - `produit` : le geste précis où il sert ;
 - `stories` : ce qu'elles racontent autour ;
-- `pourquoi` : ce que son public aime chez lui, et ce que la marque y gagne.
+- `pourquoi` : ce que son public aime chez lui, prouvé par une vidéo à lui (« celle avec son grand père a fait 21 fois ses vues habituelles »), et ce que la marque y gagne. Jamais le compte d'un voisin, jamais une promesse de vues.
 
 **Le test** : elle marche avec un autre créateur ou une autre marque ? Tu recommences.
 **Écrire simplement** : la marque comprend en une seule lecture. Une phrase par action, pas d'image, pas de formule d'auteur.

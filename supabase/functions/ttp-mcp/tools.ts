@@ -79,7 +79,7 @@ import { activityText } from "../_shared/activityText.ts";
 import { upcomingBirthdays } from "../_shared/birthdays.ts";
 import { activeRosterNames, amountOf, cents, contractList, invoiceTotals, pctOf, reversementRows, reversementsTexte, type Detail, type Payout, type RevInvoice } from "../_shared/reversements.ts";
 import { audienceOf, compact, perPlatformText, type EngEntry } from "../_shared/audience.ts";
-import { droitsTexte, etatDroit, lireDroits, noterPosts, postLigne, postsQuiCartonnent, type DroitUsage, type PostCourt } from "../_shared/alfredSuivi.ts";
+import { droitsTexte, etatDroit, lireDroits, noterInstagram, noterPosts, postLigne, quiCartonnent, type DroitUsage, type PostCourt, type PostNote } from "../_shared/alfredSuivi.ts";
 import { problemeTexteDestinataire } from "../_shared/texteDestinataire.ts";
 import { infosDestinataire, refusChampVide, remplirChamps } from "../_shared/champsVides.ts";
 import { ciblesEchange, requeteEchange, texteEchanges } from "../_shared/dejaEchange.ts";
@@ -157,6 +157,7 @@ import { etatCand } from "../_shared/candidature.ts";
 import { nomEtCompte } from "../_shared/candidature.ts";
 import { COLONNES_FICHE, createurDuScouting, versCandidat } from "../_shared/candidatureDb.ts";
 import { TETE_A_TETE_TOOLS } from "./teteATete.ts";
+import { MATIERE_IDEES_TOOLS } from "./matiereIdees.ts";
 import { A_FAIRE_TOOLS } from "./aFaire.ts";
 import { VOIR_VENIR_TOOLS } from "./voirVenir.ts";
 import { outilsVisio } from "./visio.ts";
@@ -6194,7 +6195,7 @@ const noterDroits: Tool = {
 const postsCreateur: Tool = {
   name: "posts_createur",
   title: "Posts des créateurs",
-  description: "Derniers posts Instagram et TikTok des créateurs, relevés chaque jour par l'app, comparés à leurs chiffres habituels (vues, sinon likes + commentaires). Sans créateur : seulement les posts récents qui font au moins deux fois l'habituel, sur tout le roster actif (le bon moment pour relancer les marques). Avec un créateur : tous ses derniers posts notés, avec le début de la légende (pour vérifier une publication : mention, @, code promo).",
+  description: "Derniers posts Instagram et TikTok des créateurs, relevés chaque jour par l'app, comparés à leurs chiffres habituels : un Reel à ses vues habituelles sur trois mois, une photo aux « j'aime » et commentaires des autres photos. Sans créateur : seulement les posts récents qui font au moins deux fois l'habituel, sur tout le roster actif (le bon moment pour tourner la suite et relancer les marques). Avec un créateur : ses 12 derniers posts notés, avec le début de la légende (pour vérifier une publication : mention, @, code promo). Pour trouver une idée, ses trois derniers mois et ce qui explose ailleurs : matiere_idees.",
   inputSchema: { type: "object", properties: { createur: { type: "string" }, jours: { type: "number", description: "Fenêtre des posts récents (défaut 7)" } }, additionalProperties: false },
   run: async (sb, _c, a) => {
     let q = sb.from("creators").select("name, status, ig, tt").order("name");
@@ -6209,18 +6210,18 @@ const postsCreateur: Tool = {
       if (!one && String(c.status ?? "actif").toLowerCase() === "inactif") continue;
       const ig = (c.ig ?? null) as Json | null;
       const tt = (c.tt ?? null) as Json | null;
-      const sources: [string, PostCourt[], string][] = [
-        ["Instagram", Array.isArray(ig?.feed) ? (ig.feed as PostCourt[]) : [], ig?.at ? String(ig.at).slice(0, 10) : ""],
-        ["TikTok", Array.isArray(tt?.recent) ? (tt.recent as PostCourt[]) : [], tt?.at ? String(tt.at).slice(0, 10) : ""],
+      const sources: [string, PostNote[], string][] = [
+        ["Instagram", noterInstagram(ig), ig?.at ? String(ig.at).slice(0, 10) : ""],
+        ["TikTok", noterPosts(Array.isArray(tt?.recent) ? (tt.recent as PostCourt[]) : []), tt?.at ? String(tt.at).slice(0, 10) : ""],
       ];
       for (const [res, posts, at] of sources) {
         if (!posts.length) continue;
         const name = titleCase(String(c.name));
         if (one) {
           out.push(`## ${name} · ${res} · ${posts.length} posts${at ? ` · relevé le ${frDay(at)}` : ""}`);
-          for (const p of noterPosts(posts)) out.push(`- ${postLigne(p)}`);
+          for (const p of posts) out.push(`- ${postLigne(p)}`);
         } else {
-          for (const p of postsQuiCartonnent(posts, now, jours)) out.push(`- ${name} · ${res} · ${postLigne(p)}`);
+          for (const p of quiCartonnent(posts, now, jours)) out.push(`- ${name} · ${res} · ${postLigne(p)}`);
         }
       }
     }
@@ -6594,6 +6595,7 @@ export const TOOLS: Tool[] = [
   ...SIGNATURE_TOOLS,
   ...CANDIDATURES_TOOLS,
   ...TETE_A_TETE_TOOLS,
+  ...MATIERE_IDEES_TOOLS,
   ...A_FAIRE_TOOLS,
   ...VOIR_VENIR_TOOLS,
   ...outilsVisio(creerTache, noterEchange),
@@ -6611,7 +6613,7 @@ const DESTRUCTIFS = new Set([
 ]);
 const MONDE_OUVERT = new Set([
   "envoyer_mail", "envoyer_dm", "envoyer_brouillon", "envoyer_brouillons_valides", "programmer_envoi", "creer_meet", "inviter_rdv",
-  "lire_site_marque", "trouver_emails_marque", "trouver_email_personne", "lire_profil_instagram", "lire_profils_instagram",
+  "lire_site_marque", "trouver_emails_marque", "trouver_email_personne", "lire_profil_instagram", "lire_profils_instagram", "matiere_idees",
   "maj_chiffres_mediakit", "dispos_du_mois", "importer_historique_instagram", "scanner_base_createurs", "fiche_entreprise",
   "creer_espace_createur", "infos_createur", "completer_fiche", "remplir_mediakit",
 ]);
