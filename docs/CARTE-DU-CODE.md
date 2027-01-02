@@ -83,7 +83,7 @@ pour toute l'équipe dans Paramètres → Apparence → « Couleurs des classeur
 | `Exclusivites.tsx` | `exclusivites` | Exclusivités : qui est engagé avec quelle marque, jusqu'à quand, contre quels concurrents ; lecture d'un contrat PDF (`pdfText.ts`). Un créateur bloqué n'est jamais suggéré en premier, et une alerte s'affiche au-dessus d'une réponse à une marque concurrente. Une ligne lue toute seule dans un contrat reçu par mail reste « à vérifier » (signalée partout, jamais sûre) jusqu'à ce qu'on la confirme ou l'écarte. |
 | `Gifting.tsx` | `gifting` | Produits offerts et contenus attendus. |
 | `Envois.tsx` | `envois` | Documents envoyés par lien : reçus, à relancer (règles `envois.ts`, voir [`envois.md`](envois.md)). |
-| `Appels.tsx` | `appels` | Les appels de Marc (Duo Calls App), internes compris, résumé, texte entier et recherche, pour Marc et Gianni seulement : `appels-liste.tsx`, `lib/appelsDb.ts`. Le niveau fondateur ne suffit pas (`lit_appels()`). |
+| `Appels.tsx` | `appels` | Les appels de Marc (Duo Calls App), internes compris, résumé, texte entier et recherche, pour Marc et Gianni seulement : `appel-fiche.tsx`, `appels-liste.tsx`, `lib/appelsDb.ts`. Le niveau fondateur ne suffit pas (`lit_appels()`). |
 | `Debrief.tsx` | `debrief` | Bilans de campagne pour les marques (PDF, mail) ; calculateur dans `DebriefCalculator.tsx`. |
 | `Idees.tsx` | `ideas` | Idées de contenus et de collabs. |
 | `Facturation.tsx` | `facturation` (F) | Factures et devis : éditeur, statuts, PDF ; une facture émise ne change plus (« Corriger » : avoir puis nouvelle facture), sauf un numéro faux (« Changer le numéro », `changer-numero.tsx`, aussi pour les devis et les contrats) ; « Envoyer au client » ouvre le rédacteur de mails de l'app avec le PDF déjà joint (un devis passe « Envoyé » une fois le mail parti). |
@@ -178,7 +178,8 @@ pour toute l'équipe dans Paramètres → Apparence → « Couleurs des classeur
 | `roster-iphone.tsx`, `equipe-accueil.tsx` | App iPhone : le Roster rangé par ce qui demande une action, et le bloc « Équipe » de l'accueil (règles dans `src/lib/equipe.ts`). |
 | `envoyer-document.tsx`, `etat-envoi.tsx` | « Envoyer » un brief par mail ou par lien ; où en est un envoi, sur une facture ou un contrat (`src/lib/envois.ts`, `envoisDb.ts`). |
 | `liens-ouverts.tsx` | Qui a ouvert les media kits et pages de vente envoyés : page Envois (onglet « Media kits ») et fiche d'un contact (`src/lib/suiviLiens.ts`, `suiviLiensDb.ts`, voir [`suivi-liens.md`](suivi-liens.md)). |
-| `appels-liste.tsx` | Les appels de Marc : la liste de la page Appels, le texte entier d'un appel et le bloc des fiches créateur et contact. |
+| `appel-fiche.tsx` | Page Appels : la ligne d'un appel et sa page (l'essentiel, à faire, puis le reste à ouvrir), avec le lien vers la fiche du créateur ou de la marque. Rangement par moment : `lib/appelsGroupes.ts`. |
+| `appels-liste.tsx` | Les appels de Marc : le texte entier d'un appel et le bloc des fiches créateur et contact. |
 | `documents-recus.tsx`, `signer-document.tsx` | Un document glissé, partagé ou choisi : le signer (signature, paraphe, date, texte) ou le ranger dans Documents (`src/lib/docASigner.ts`, `rangerDocument.ts`, `signatureDb.ts`). Agence et créateur. |
 | `parler-alfred.tsx` | « Demander à Alfred » : ouvre sa discussion Telegram (`src/lib/alfredTelegram.ts`). |
 | `carte-reseau.tsx` | Pièces communes des trois cartes réseau de la fiche créateur (`InstagramCard`, `TikTokCard`, `YouTubeCard`) : la carte, le titre avec le logo, les tuiles de chiffres alignées, la note, le pied « compte connecté » et la vignette d'une vidéo. |
