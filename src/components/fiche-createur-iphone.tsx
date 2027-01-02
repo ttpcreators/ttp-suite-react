@@ -236,11 +236,11 @@ export function JournalIphone({ name }: { name: string }) {
   const ranger = async (neuve: JournalEntry[], dit: string) => {
     if (busy) return false;
     setBusy(true);
-    const ok = await enregistrerJournal(cle, neuve).catch(() => false);
+    const range = await enregistrerJournal(cle, neuve, liste).catch(() => null);
     setBusy(false);
-    if (ok) setEcrit({ apres: map, liste: neuve });
-    toast(ok ? dit : "Rien n'a été enregistré, réessaie");
-    return ok;
+    if (range) setEcrit({ apres: map, liste: range });
+    toast(range ? dit : "Rien n'a été enregistré, réessaie");
+    return !!range;
   };
   const enregistrer = async (e: FormEvent) => {
     e.preventDefault();

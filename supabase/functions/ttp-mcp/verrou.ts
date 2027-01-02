@@ -24,6 +24,9 @@ import { lireBrouillonComplet } from "./brouillonVerrou.ts";
 import { readAppState } from "../_shared/appState.ts";
 import { ilikeExact } from "../_shared/ilikeExact.ts";
 import { chiffresMesures, type CreateurKit, type Mesure } from "../_shared/mediakitControle.ts";
+import { attendMarc } from "../_shared/connexionsClaude.ts";
+import { contextePasParti, enCours, estProspection, programmePlusTard, quandPart } from "../_shared/envoisValides.ts";
+import { majMessageGroupe } from "../_shared/validationBot.ts";
 import {
   OUTILS_A_VALIDER, VALIDATION_JOURS, besoinValidation, brouillonDe, empreinteBrouillon, empreinteChangee, lireOutil, memeAppel, refusBrouillons, refusInterdit, refusOutil,
   validationBrouillon, validationOutil, validationTient, type ConnexionFile, type LibreSi, type PropositionRelue, type Validation,
@@ -34,7 +37,7 @@ const AGENCE = (Deno.env.get("AGENCY_MAIL_DOMAIN") ?? "ttpcreators.pro").toLower
 const ENTETE = "Verrou agent : rien n'est parti, rien n'a été fait.";
 
 export type Verdict =
-  | { ok: true; validations?: Record<string, string>; propositions?: Record<string, string>; messages?: Record<string, string>; consommees?: number; appelValide?: boolean; validePar?: string }
+  | { ok: true; validations?: Record<string, string>; propositions?: Record<string, string>; messages?: Record<string, string>; consommees?: number; /** Les propositions que cet appel vient d'utiliser : leur message du groupe suit. */ consommeesIds?: string[]; appelValide?: boolean; validePar?: string }
   | { ok: false; texte: string };
 
 /**
@@ -51,18 +54,26 @@ async function consommer(sb: SupabaseClient, ids: string[]): Promise<Set<string>
 }
 
 /** Ceux de ces comptes qui sont encore des comptes agence. Lève une erreur si la lecture échoue. */
-async function comptesAgence(sb: SupabaseClient, ids: string[]): Promise<Set<string>> {
+export async function comptesAgence(sb: SupabaseClient, ids: string[]): Promise<Set<string>> {
   if (!ids.length) return new Set();
   const { data, error } = await sb.from("profiles").select("user_id").in("user_id", ids).eq("role", "agency");
   if (error) throw new Error(`comptes illisibles (${error.message.slice(0, 120)})`);
   return new Set(((data as { user_id: string }[] | null) ?? []).map((p) => p.user_id));
 }
 
+
+/** Le serveur s'en charge déjà (envoisValides.ts) : l'agent n'y touche pas, sinon ça partirait deux fois, ou avant l'heure. null : à lui. */
+export function dejaAuServeur(v: { traite_le?: string | null; valide_le?: string | null; reporte_jusqu?: string | null }, maintenant = Date.now()): string | null {
+  if (programmePlusTard(v, maintenant)) return `Marc l'a programmé : ça part tout seul ${quandPart(v.reporte_jusqu, new Date(maintenant))}, rien à faire`;
+  if (enCours(v, maintenant)) return "le serveur s'en occupe en ce moment, rien à faire";
+  return null;
+}
+
 /** Les propositions validées depuis 7 jours, et les comptes agence qui les ont validées. */
 async function lireValidations(sb: SupabaseClient): Promise<{ liste: Validation[]; comptes: Set<string> } | { erreur: string }> {
   const depuis = new Date(Date.now() - VALIDATION_JOURS * 86_400_000).toISOString();
   const { data, error } = await sb.schema("agent").from("actions")
-    .select("id, type, contexte, lien_spark, outil, valide_par, valide_le, grant_id")
+    .select("id, type, contexte, lien_spark, outil, valide_par, valide_le, grant_id, traite_le, reporte_jusqu")
     .eq("statut", "valide").gte("valide_le", depuis).order("valide_le", { ascending: false }).limit(300);
   if (error) return { erreur: `validations illisibles (${error.message.slice(0, 120)}), SQL 2026-11-27-securite-alfred à lancer ?` };
   const liste = (data as Validation[] | null) ?? [];
@@ -83,12 +94,28 @@ async function nomValideur(sb: SupabaseClient, ctx: Ctx): Promise<string | null>
   return String(data?.display_name ?? "").trim().replace(/\.\w*$/, "") || "la personne choisie dans Paramètres › Connexions Claude";
 }
 
+/** Une date interne : personne d'autre ne la voit disparaître. Un appel ou une réunion, si. */
+const DATES_INTERNES = ["deadline", "shoot", "event", "collab", "voyage"];
+
+/** Ajoutée par cette connexion depuis 7 jours au plus : le même titre, dans le journal, au même moment. */
+async function ajouteParLui(sb: SupabaseClient, grantId: string, table: "todos" | "events", id: string): Promise<boolean> {
+  const [outil, champ] = table === "todos" ? ["creer_tache", "text"] : ["creer_evenement", "title"];
+  const { data: r } = await sb.from(table).select("*").eq("id", id).maybeSingle<Record<string, unknown>>();
+  const titre = String(r?.[champ] ?? "").trim(), cree = Date.parse(String(r?.created_at ?? ""));
+  if (!titre || !(Date.now() - cree <= 7 * 86_400_000) || (table === "events" && !DATES_INTERNES.includes(String(r?.type)))) return false;
+  const { data } = await sb.from("mcp_log").select("summary").eq("grant_id", grantId).eq("tool", outil).eq("ok", true)
+    .gte("at", new Date(cree - 10 * 60_000).toISOString()).lte("at", new Date(cree + 10 * 60_000).toISOString()).limit(50);
+  const cle = `"titre":${JSON.stringify(titre.slice(0, 80)).slice(0, -1)}`;
+  return ((data as { summary: string | null }[] | null) ?? []).some((l) => String(l.summary ?? "").includes(cle));
+}
+
 /**
  * L'appel est-il libre d'après la base (verrouAgent.ts, LibreSi) ? Vrai seulement si la ligne a été
  * lue et remplit la condition : une erreur, une ligne absente ou un doute laissent la validation.
  */
-async function conditionRemplie(sb: SupabaseClient, c: LibreSi): Promise<boolean> {
+async function conditionRemplie(sb: SupabaseClient, c: LibreSi, grantId: string): Promise<boolean> {
   try {
+    if (c.quoi === "ajoute_par_lui") return await ajouteParLui(sb, grantId, c.table, c.id);
     if (c.quoi === "facture_brouillon") {
       const q = sb.from("invoices").select("status");
       const { data, error } = await (c.id ? q.eq("id", c.id) : q.eq("ref", c.ref)).limit(2);
@@ -113,9 +140,21 @@ async function conditionRemplie(sb: SupabaseClient, c: LibreSi): Promise<boolean
 }
 
 /** Cet appel d'agent passerait-il sans validation, là, maintenant ? (proposer_action : inutile de déranger Marc.) */
-export async function appelLibre(sb: SupabaseClient, nom: string, a: Args): Promise<boolean> {
+export async function appelLibre(sb: SupabaseClient, nom: string, a: Args, grantId = ""): Promise<boolean> {
   const besoin = besoinValidation(nom, a, AGENCE);
-  return !besoin || (besoin.genre === "outil" && !!besoin.libreSi && await conditionRemplie(sb, besoin.libreSi));
+  return !besoin || (besoin.genre === "outil" && !!besoin.libreSi && await conditionRemplie(sb, besoin.libreSi, grantId));
+}
+
+/**
+ * Après un appel de l'agent qui a utilisé des validations : leur message du groupe suit. Un échec les
+ * range « pas fait », avec la raison (la validation a servi, l'agent repropose).
+ */
+export async function apresConsommation(sb: SupabaseClient, ids: string[], erreur: string | null): Promise<void> {
+  if (!ids.length) return;
+  const { data } = await sb.schema("agent").from("actions").select("id, contexte, telegram_message_id").in("id", ids);
+  const rows = (data as { id: string; contexte: string | null; telegram_message_id: number | null }[] | null) ?? [];
+  if (erreur) for (const r of rows) await sb.schema("agent").from("actions").update({ statut: "ecarte", contexte: contextePasParti(r.contexte, erreur) }).eq("id", r.id);
+  for (const m of new Set(rows.map((r) => Number(r.telegram_message_id) || 0))) if (m) await majMessageGroupe(sb, m);
 }
 
 /**
@@ -145,15 +184,19 @@ export async function verrouAgent(sb: SupabaseClient, ctx: Ctx, nom: string, a: 
   const besoin = besoinValidation(nom, a, AGENCE);
   if (!besoin) return { ok: true };
   if (besoin.genre === "interdit") return { ok: false, texte: refusInterdit(nom, besoin.raison) };
-  if (besoin.genre === "outil" && besoin.libreSi && await conditionRemplie(sb, besoin.libreSi)) return { ok: true };
+  if (besoin.genre === "outil" && besoin.libreSi && await conditionRemplie(sb, besoin.libreSi, ctx.grantId)) return { ok: true };
   const v = await lireValidations(sb);
   if ("erreur" in v) return { ok: false, texte: `${ENTETE} Vérification impossible : ${v.erreur}.` };
+  // Ce qu'Alfred prépare attend le « oui » de Marc ; Gianni valide la prospection.
+  v.liste = v.liste.filter((x) => estProspection(x.contexte) || !attendMarc(x.valide_par, { ...ctx, compte: ctx.userId }, Deno.env.get("VALIDATION_COMPTE_ID") ?? ""));
   const maintenant = Date.now();
   const valideur = ctx.valideur ?? null;
 
   if (besoin.genre === "outil") {
     const trouve = validationOutil(v.liste, nom, a, v.comptes, maintenant, valideur, ctx.grantId);
     if (!trouve) return { ok: false, texte: refusOutil(nom, a, await nomValideur(sb, ctx)) };
+    const serveur = ctx.parServeur ? null : dejaAuServeur(trouve);
+    if (serveur) return { ok: false, texte: `${ENTETE} ${nom} : ${serveur}.` };
     let pris: Set<string>;
     try {
       pris = await consommer(sb, [trouve.id]);
@@ -162,7 +205,7 @@ export async function verrouAgent(sb: SupabaseClient, ctx: Ctx, nom: string, a: 
     }
     if (!pris.has(trouve.id)) return { ok: false, texte: `${ENTETE} ${nom} : cette validation a déjà servi (un autre appel l'a utilisée). Une validation = un appel : repropose avec proposer_action.` };
     // L'appel exact a été validé dans la page Agents : noter_lecon l'enregistre confirmée (lot 2).
-    return { ok: true, consommees: 1, appelValide: true, validePar: trouve.valide_par ?? undefined };
+    return { ok: true, consommees: 1, consommeesIds: [trouve.id], appelValide: true, validePar: trouve.valide_par ?? undefined };
   }
 
   if (!besoin.ids.length) return { ok: false, texte: refusBrouillons(nom, [{ id: "?", pourquoi: "aucun id de brouillon valable" }], await nomValideur(sb, ctx)) };
@@ -172,6 +215,8 @@ export async function verrouAgent(sb: SupabaseClient, ctx: Ctx, nom: string, a: 
     const val = validationBrouillon(v.liste, id, pb.box, v.comptes, maintenant, valideur, ctx.grantId);
     const range = val ? brouillonDe(val) : null;
     if (!val?.valide_le || !range) return { id, pourquoi: "aucune proposition validée dans la page Agents pour ce brouillon, cette boîte et cette connexion (proposer_action, type brouillon_mail)" };
+    const serveur = dejaAuServeur(val);
+    if (serveur) return { id, pourquoi: serveur };
     try {
       const b = await lireBrouillonComplet(sb, pb.box, id);
       if (empreinteChangee(range.empreinte, await empreinteBrouillon(b))) return { id, pourquoi: "il n'est plus celui que la page Agents a montré (modifié depuis la proposition) : à reproposer" };
@@ -198,6 +243,7 @@ export async function verrouAgent(sb: SupabaseClient, ctx: Ctx, nom: string, a: 
   return {
     ok: true,
     consommees: pris.size,
+    consommeesIds: [...pris],
     validations: Object.fromEntries(bons.map((x) => [x.id, x.valideLe])),
     propositions: Object.fromEntries(bons.map((x) => [x.id, x.proposition])),
     // Le message relu ici : l'envoi s'arrête si le brouillon a changé entre ce contrôle et l'envoi.

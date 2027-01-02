@@ -8,7 +8,7 @@
 //   node fiche.mjs kit mail                             tout ce qu'il faut avant d'écrire un mail
 //   node fiche.mjs sommaire [fiche]                     les titres (d'une fiche, ou de toutes)
 //   node fiche.mjs cherche <mots>                       les sections qui en parlent
-//   node fiche.mjs passage "<mode>" [--vocal]           les règles d'un passage (alfred.sh les colle au message de lancement)
+//   node fiche.mjs passage "<mode>" [--vocal] [--jour AAAA-MM-JJ]   les règles d'un passage (alfred.sh les colle au message de lancement)
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,38 +39,57 @@ const POINT = ["Les gros messages, aussi clairs qu'un bouton", "Un sujet, un fil
 /** Ce que chaque passage lit en plus, avant de commencer. */
 export const PASSAGES = {
   "la réponse à Marc": REPONSE,
-  "le point du matin": [...POINT, "reactivite:11", "Les cartes, deuxième série", "Le point du matin"],
+  "le point du matin": [...POINT, "reactivite:11", "Les cartes, deuxième série", "Voir venir", "Le point du matin"],
   "le point du soir": [...POINT, "Les cartes, deuxième série", "Ta journée en clair", "Le point du soir"],
   "la veille": [...POINT, "La veille (11 h"],
   "le tour de minuit": ["Un sujet, un fil", "Le tour de minuit"],
   "le bilan du soir": ["Le bilan du soir", "Le message épinglé du jour", "Les cartes, deuxième série"],
   "les nouvelles de l'app": ["Un sujet, un fil", "reactivite:7", "Les nouvelles de l'app", "La liste à valider de 17 h"],
   "les appels": ["Comment fonctionne Duo Calls", "Les appels de Marc", "La cohérence avec les appels", "La bonne tâche à la bonne personne"],
-  "le ménage des tâches": ["Le ménage des tâches de 19 h", "La to-do en symbiose"],
+  "le ménage des tâches": ["Le ménage des tâches de 19 h", "La to-do en symbiose", "Ses tâches, au bon moment"],
   "la préparation de nuit": ["Le commercial de nuit", "Le carnet, court et rangé"],
   "la préparation des rendez-vous": ["La fiche avant chaque rendez vous"],
   "la vigie des réseaux": ["La vigie des réseaux"],
   "le point contenu des créateurs": ["Le point contenu des créateurs"],
-  "la prospection du jour": ["Qui fait quoi : Gianni et Marc", "La prospection : Gianni ou Marc"],
-  "la prospection de la semaine": ["Qui fait quoi : Gianni et Marc", "La prospection : Gianni ou Marc", "La prospection du lundi"],
+  "la prospection du jour": ["Qui fait quoi : Gianni et Marc", "La prospection : Gianni ou Marc", "Comment on se présente"],
+  "la prospection de la semaine": ["Qui fait quoi : Gianni et Marc", "La prospection : Gianni ou Marc", "La prospection du lundi", "Comment on se présente"],
   "la revue des tarifs du mois": ["La revue des tarifs du mois"],
   "la veille des pubs de la semaine": ["La veille des pubs du mardi"],
   "la veille créative de la semaine": ["La veille créative du jeudi"],
-  "le recrutement de la semaine": ["Le recrutement du mercredi"],
+  "le recrutement de la semaine": ["Le recrutement du mercredi", "Comment on se présente"],
   "le contrôle des données de la semaine": ["Le contrôle des données de la semaine"],
   "l'examen de la semaine": ["L'examen du dimanche"],
   "la correction de l'examen": ["L'examen du dimanche"],
 };
 
+/** Ce qui ne revient que certains jours. Dans le point du matin (1er janvier 2027) : le lundi, et le début
+ * du mois (du 1er au 4 et le premier lundi, pour qu'un 1er férié ou une panne ne fasse rien oublier).
+ * Dans la préparation de nuit : le dimanche, sa semaine relue (l'examen de 10 h n'a aucun outil de l'app).
+ * Sans date lisible, tout est donné : mieux vaut une règle de trop qu'une règle perdue. */
+export function sectionsDuJour(mode, jour) {
+  const lu = /^\d{4}-\d{2}-\d{2}$/.test(jour ?? "") ? new Date(`${jour}T12:00:00Z`) : null;
+  const d = lu && !Number.isNaN(lu.getTime()) ? lu : null;
+  if (mode === "la préparation de nuit") return !d || d.getUTCDay() === 0 ? ["Ton bilan du dimanche soir"] : [];
+  if (mode !== "le point du matin") return [];
+  const lundi = "Le lundi, en plus";
+  const mois = "Le début du mois, en plus";
+  if (!d) return [lundi, "Le regard d'un patron", mois];
+  const estLundi = d.getUTCDay() === 1;
+  const quantieme = d.getUTCDate();
+  return [...(estLundi ? [lundi, "Le regard d'un patron"] : []), ...(quantieme <= 4 || (estLundi && quantieme <= 7) ? [mois] : [])];
+}
+
 /** Tout ce qu'il faut avant un travail courant, en un seul appel (« fiche entière » : son nom seul).
  * Moins de 30 000 caractères chacun : au delà, Claude coupe la sortie d'une commande. */
 export const KITS = {
-  mail: ["Vérifier avant de préparer", "La cohérence avec les appels", "voix"],
+  mail: ["Vérifier avant de préparer", "Comment on se présente", "Les relations, selon la personne", "La cohérence avec les appels", "voix"],
   carte: ["Ce que tu règles sans Marc", "Les mails à valider : un seul message", "La carte d'un mail, lisible en trois secondes", "Les cartes, deuxième série"],
   whatsapp: ["Vérifier avant de préparer", "Avant chaque message à un créateur", "Envoyer sur WhatsApp", "voix"],
   createur: ["Vérifier avant de préparer", "Avant chaque message à un créateur", "Le ton avec les créateurs", "L'exigence d'un grand talent manager", "Envoyer sur WhatsApp", "voix"],
   prix: ["Le prix tiré des vrais deals", "Négocier un prix", "Les objections", "prix"],
-  tache: ["Ce que tu règles sans Marc", "La to-do en symbiose", "Chaque demande devient une tâche", "La bonne tâche à la bonne personne", "La cohérence avec les appels"],
+  page: ["Une réponse intéressée = un deal, dans l'heure", "La page de vente d'une marque", "Une bonne idée de vidéo", "Quand la marque répond à sa page"],
+  contexte: ["La mise en contexte", "C'est quoi ce mail, c'est qui", "Une question sur un appel", "Lire un mail comme Marc", "Qui t'écrit", "reactivite:11"],
+  tache: ["Ce que tu règles sans Marc", "Ses tâches, au bon moment", "La to-do en symbiose", "Chaque demande devient une tâche", "La bonne tâche à la bonne personne", "La cohérence avec les appels"],
 };
 
 const memo = new Map();
@@ -157,8 +176,8 @@ export function rendre(demandes, fiches, { avecRenvois = true } = {}) {
 }
 
 /** Les règles d'un passage, prêtes à coller au message de lancement. */
-export function reglesDuPassage(mode, fiches, { vocal = false } = {}) {
-  const demandes = [...COMMUN, ...(PASSAGES[mode] ?? []), ...(vocal ? ["reactivite:11", "Les commandes vocales"] : [])];
+export function reglesDuPassage(mode, fiches, { vocal = false, jour } = {}) {
+  const demandes = [...COMMUN, ...(PASSAGES[mode] ?? []), ...sectionsDuJour(mode, jour), ...(vocal ? ["reactivite:11", "Les commandes vocales"] : [])];
   return rendre(demandes, fiches, { avecRenvois: false });
 }
 
@@ -192,7 +211,7 @@ function main(args) {
     return r.length ? 0 : 1;
   }
   let r;
-  if (ordre === "passage") r = reglesDuPassage(reste[0], fiches, { vocal: reste.includes("--vocal") });
+  if (ordre === "passage") r = reglesDuPassage(reste[0], fiches, { vocal: reste.includes("--vocal"), jour: reste[reste.indexOf("--jour") + 1 || reste.length] });
   else if (ordre === "kit") {
     if (!KITS[reste[0]]) return console.log(`Les kits : ${Object.keys(KITS).join(", ")}.`), 1;
     r = rendre(KITS[reste[0]], fiches);

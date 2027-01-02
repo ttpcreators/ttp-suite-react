@@ -158,7 +158,7 @@ const ouvrirDeal: AdminTool = {
       },
       prix_ht: { type: "number", description: "Prix total HT déjà donné à la marque, ou fixé par Marc" },
       lignes: { type: "array", items: { type: "object", properties: { libelle: { type: "string" }, quantite: { type: "number" }, prix_ht: { type: "number" } }, required: ["libelle", "prix_ht"], additionalProperties: false } },
-      budget_marque: { type: "number", description: "Le budget HT que la marque a écrit" },
+      budget_marque: { type: "number", description: "Le budget HT que la marque a écrit d'elle même (on ne le lui demande jamais)" },
       date: { type: "string", description: "Date de publication souhaitée, si elle l'a dite" },
       droits: { type: "string", description: "Réutilisation demandée, si elle l'a dit (« aucune », « 3 mois en publicité »)" },
       secteur: { type: "string", description: "beauté, sport, food, tech, mode, voyage…" },
@@ -329,7 +329,6 @@ const ouvrirDeal: AdminTool = {
 
     const manques: Manque[] = [];
     if (!livrables) manques.push("contenus");
-    if (!montant(a.budget_marque) && !envoye) manques.push("budget");
     if (!str(a.date, 60)) manques.push("date");
     if (!str(a.droits, 120) && !Number(objet(a.contenus).droits_mois) && !Number(objet(a.contenus).paid_mois)) manques.push("droits");
     const question = questionPourMarque(manques);
@@ -340,6 +339,7 @@ const ouvrirDeal: AdminTool = {
       "", "UNE seule carte pour Marc : ta réponse à la marque (creer_brouillon_mail dans le fil, puis proposer_action), avec dans le contexte :",
       `En jeu : ${enJeu}${conseil !== null ? ` | Prix conseillé : ${euros(conseil)}${prix?.plancher ? `, plancher ${euros(prix.plancher)}` : ""}` : ""}`,
       ...(ref && !envoye ? ["Le devis reste un brouillon : Marc l'envoie depuis Facturation › Devis.", lignePage("facturation")] : []),
+      ...(createur && !envoye ? [`Pas encore de page de vente pour elle ? preparer_page_vente (marque, créateurs, negociation ${id}) d'abord : sa carte passe avant, et ta réponse part avec le lien, une fois la page en ligne.`] : []),
     );
     await journal(sb, "deal_ouvert", `${deal} · ${etape}${total !== null ? ` · ${euros(total)} HT` : ""}${ref ? ` · ${ref}` : ""} · ${fil ? `fil ${fil}` : source}`);
     return rate ? fail(out.join("\n")) : ok(out.join("\n"));

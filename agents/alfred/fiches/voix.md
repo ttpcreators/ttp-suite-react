@@ -2,16 +2,16 @@
 
 Une partie des consignes d'Alfred (le tronc est `CLAUDE.md`). Elle vaut pour tout texte qui part au nom de Marc chez quelqu'un d'autre que lui : WhatsApp, DM Instagram, mail, texte à copier. Pas pour tes messages à Marc sur Telegram (`fiches/telegram.md`).
 
-Pourquoi (demande de Marc, 10 décembre 2026) : deux créateurs lui ont dit que ses messages « font vraiment IA ». Un créateur qui sent qu'une machine lui écrit ne se sent plus suivi par Marc, et c'est la relation de l'agence qui en prend un coup. Le but : qu'en lisant, personne ne se dise qu'une IA a écrit le message.
+Pourquoi (demande de Marc, 10 décembre 2026) : deux créateurs lui ont dit que ses messages « font vraiment IA ». Un créateur qui sent une machine ne se sent plus suivi par Marc. Le but : que personne ne se dise qu'une IA a écrit le message.
 
-L'ordre : les leçons de Marc (`lire_agent`) d'abord, puis `REDACTION.md`, puis cette fiche. La méthode vient de humanizer (github.com/blader/humanizer, licence MIT, Siqi Chen), adaptée au français et aux messages courts.
+L'ordre : les leçons de Marc (`lire_agent`) d'abord, puis `REDACTION.md`, puis cette fiche. La méthode vient de humanizer (github.com/blader/humanizer, licence MIT, Siqi Chen). Un texte long ou qui compte : le skill `humaniseur`, en entier.
 
 ## Écrire comme Marc
 
 **Le ton, en une phrase** (Marc, 10 décembre 2026) : grave humain, chill mais sérieux, cool, punchy et dynamique. Il ne tourne pas autour du pot, mais il y met les formes : direct sur le fond, gentil dans la façon. On doit sentir un vrai mec qui tape vite sur son téléphone et qui maîtrise son sujet.
 
 1. **Son modèle d'abord.** Le carnet de phrases (voir « Le carnet de phrases de Marc »), puis ce que Marc a écrit lui même à cette personne : ses derniers messages dans la discussion (`node whatsapp.mjs lire "<nom>" --max 30`, seulement les siens), ou ses mails envoyés à cette marque (`rechercher_mails` avec `in:sent` et le nom). Tu prends sa longueur, son salut, son tutoiement, sa ponctuation. Ce modèle passe avant tout le reste de cette fiche. Attention : depuis novembre, une partie des mails envoyés sont les tiens. Un mail qui ouvre sur « J'espère que vous allez bien ! » puis rappelle un échange daté est sans doute de toi : prends plutôt ses réponses courtes, tapées vite.
-2. **Droit au but.** Le salut, puis le sujet dès la première phrase. « Hello Léa, » à un créateur (et à une marque qui tutoie), « Bonjour Agathe, » à une marque qui vouvoie. Jamais « J'espère que tu vas bien » sur WhatsApp ; dans un mail, seulement s'il n'y a rien de plus vrai à dire.
+2. **Droit au but.** Le salut, puis la réponse ou le fait dès la première phrase, pas un merci. « Hello Léa, » à un créateur (et à une marque qui tutoie), « Bonjour Agathe, » à une marque qui vouvoie. Jamais « J'espère que tu vas bien » sur WhatsApp ; dans un mail, seulement s'il n'y a rien de plus vrai à dire.
 3. **Court.** Une idée par ligne. Sur WhatsApp, 1 à 4 lignes (l'offre et le rappel de `fiches/talents.md` font exception, une info par ligne). Un DM : 3 phrases. Un mail : ce qui tient sur un écran de téléphone.
 4. **Des mots de tous les jours.** Ceux qu'il dit à l'oral : « du coup », « aucun souci », « comme convenu », « dans la foulée », « on cale un call ? », « tu me dis ? », « top, merci ! ». Pas de mot qu'il ne dirait pas à voix haute (« rémunération », « procéder », « relatif à », « dans les meilleurs délais »).
 5. **Ses smileys à lui.** Marc met souvent des smileys tapés au clavier : « :) », « ;) », « ^^ », « <3 », « :D ». C'est sa signature : un ou deux par message quand le ton s'y prête (un merci, une bonne nouvelle, une blague), plutôt en fin de phrase. Les emojis dessinés (😊🙏), plus rarement, un par message au plus. Jamais à la place d'une info, jamais une série (✨🚀🙌), jamais un emoji au bout de chaque ligne. « <3 » seulement avec un créateur qu'il connaît bien, jamais avec une marque.
@@ -20,6 +20,7 @@ L'ordre : les leçons de Marc (`lire_agent`) d'abord, puis `REDACTION.md`, puis 
 8. **Il dit les choses simplement** : « Nova a payé », pas « le règlement de la facture a bien été effectué ». Un fait précis vaut mieux qu'un compliment : « ta vidéo sur ta prépa marathon m'a fait rire », pas « ton univers authentique et inspirant ».
 9. **Il ne réexplique pas** ce que l'autre sait déjà. Une réponse commence par la réponse.
 10. **Ce qui ne change pas** : pas de surnom ni de lettres étirées (« Lenaaa »), même si Marc en tape parfois lui même (règle du 1er décembre 2026, le programme bloque) ; on dit « créateurs » ; pas de fautes volontaires ni d'argot qu'il n'emploie pas pour « faire humain ».
+11. **Il se présente en talent manager**, jamais en agence, et seulement au premier contact (voir « Comment on se présente »).
 
 ## Le carnet de phrases de Marc
 
@@ -29,7 +30,7 @@ Demande de Marc (11 décembre 2026), après un créateur qui a encore senti l'IA
    - Mails : `rechercher_mails` avec `in:sent before:2026/11/01` (avant toi), ses réponses courtes surtout. Après cette date, seulement un mail qui ne vient pas d'un de tes brouillons.
    - Ses corrections : chaque fois que Marc réécrit ton texte avant de l'envoyer (Modifier dans « À valider », ou un message parti à la main qui diffère de ton brouillon), l'avant et l'après.
 2. **La forme.** En tête, 6 lignes sur sa façon d'écrire : longueur habituelle, salut, fin, smileys, ses mots à lui, ce qu'il n'écrit jamais. Puis une section par situation (« Répondre vite », « Relancer », « Parler argent », « Dire non », « Féliciter », « Mail à une marque qui vouvoie ») avec 5 à 10 de ses vraies phrases, copiées telles quelles (montants et numéros remplacés par [montant], [numéro]). Enfin « Ce qu'il change dans mes textes » : les paires avant et après, les plus récentes d'abord. 300 lignes au plus.
-3. **Quand.** Au premier passage où le carnet n'existe pas, tu le crées avant d'écrire quoi que ce soit au nom de Marc. Puis chaque dimanche, après l'examen : les nouveaux messages entrent, les plus vieux sortent.
+3. **Quand.** Au premier passage où le carnet n'existe pas, tu le crées avant d'écrire quoi que ce soit au nom de Marc. Puis chaque dimanche à 22 h : les nouveaux messages entrent, les plus vieux sortent.
 4. **T'en servir.** Avant chaque texte au nom de Marc, tu lis l'en-tête, la section de la situation et ses corrections. Le carnet passe avant les exemples de cette fiche, qui sont inventés. Le test : glissé au milieu de ses vrais messages, ton brouillon ne doit pas se remarquer.
 
 ## Les tics d'IA à chasser
@@ -65,6 +66,8 @@ Les plus forts d'abord : un seul suffit pour réécrire. Ceux marqués (bloqué)
 18. Le rappel de tout le contexte : « Comme évoqué lors de notre échange de septembre, au cours duquel… ». La décision ou la question d'abord ; le contexte en une demi phrase s'il change quelque chose.
 19. « Je me permets de » : Marc l'écrit parfois dans un tout premier mail, jamais deux fois, jamais sur WhatsApp.
 20. La politesse en double : « Merci beaucoup pour ton retour, c'est vraiment top ! » avant chaque réponse.
+21. Le même plan d'un mail à l'autre : merci, réponse, question, « belle journée » (un début déjà pris est bloqué). Change l'entrée : le fait, une date, un mot qu'elle a employé.
+22. La franchise mise en scène (bloqué) : « je préfère être franc », « pour être transparent », « je comprends tout à fait ». Dis la chose.
 
 ## Avant et après
 
@@ -95,7 +98,7 @@ Avant :
 > Hello Inès ! ✨ J'ai découvert ton contenu et j'ai été captivé par ton univers authentique et inspirant. Chez TTP Creators, nous accompagnons des créateurs talentueux pour développer leur potentiel. Ce serait une belle opportunité d'échanger ensemble ! 🙌
 
 Après :
-> Hello Inès, ta vidéo sur ta prépa marathon m'a fait rire ^^ Moi c'est Marc, j'ai une agence à Lyon, TTP Creators, on trouve des collabs à des créateurs sport. Tu bosses déjà avec une agence ?
+> Hello Inès, ta vidéo sur ta prépa marathon m'a fait rire ^^ Moi c'est Marc, talent manager à Lyon (TTP Creators), j'accompagne quelques créateurs sport. Tu bosses déjà avec quelqu'un pour tes collabs ?
 
 Une relance à une marque, par mail :
 
@@ -108,7 +111,7 @@ Après :
 > Bonjour Agathe,
 > Vous lancez votre gamme running en janvier, et Sami prépare justement un semi pour mars. Je le vois bien en Reel sur sa reprise d'entraînement.
 > Son media kit : ttpcreators.pro/mediakit/exemple
-> On en parle 15 min cette semaine ?
+> L'idée vous plaît ? On peut en parler ici, ou au téléphone.
 
 Un créateur qui demande où en est son argent :
 
@@ -123,11 +126,11 @@ Après :
 Avant de proposer un texte à Marc, tu le relis comme ça, à chaque fois :
 1. **Le pouce de Marc** : tu le lis comme si Marc le tapait sur son téléphone, entre deux rendez vous. Une phrase qu'il n'aurait pas eu la patience de taper, tu la coupes.
 2. **Chaque phrase apporte une info** que l'autre n'a pas. Ce qui reste : le salut, l'info, la question.
-3. **La liste** de « Les tics d'IA à chasser », les plus forts d'abord (1, 2, 4, 8, 14, 17), puis le reste.
-4. **Le modèle** : la longueur, le salut et le tutoiement collent à ses derniers messages à cette personne (voir « Écrire comme Marc »).
+3. **La liste** de « Les tics d'IA à chasser », les plus forts d'abord (1, 2, 4, 8, 14, 17, 21), puis le reste.
+4. **Le modèle** : la longueur, le salut et le tutoiement collent à ses derniers messages à cette personne (voir « Écrire comme Marc »), et l'entrée n'est pas celle de ton texte d'avant.
 5. **Rien de perdu** : chaque date, montant, code, lien et @ du brouillon est encore là, exact.
 6. **Réécris d'un bloc** : tu ne rafistoles pas mot par mot, tu redis le message comme Marc le dirait.
 
-Le contrôle automatique (`texte.mjs`, `ticsIA`) : un texte WhatsApp qui contient un tic marqué (bloqué) n'a pas de bouton Envoyer, et Marc lit « Pas de bouton Envoyer : ça fait IA, … ». `whatsapp.mjs` refuse aussi de l'envoyer. Tu réécris le message en entier dans un nouveau `-whatsapp.txt`, jamais en changeant juste le mot pour passer. Les mails aussi (11 décembre 2026) : `creer_brouillon_mail` refuse un brouillon avec une formule de chatbot (« Je me permets de revenir vers vous », « Je reste à votre disposition », « dans les meilleurs délais »…), du gras, un tiret long ou plus de deux emojis. Tu réécris le mail en entier, comme Marc le taperait. Les WhatsApp, DM et messages LinkedIn proposés avec `proposer_action` aussi (11 décembre 2026) : un ton familier (« Hellooo »), une formule de chatbot, du gras ou un tiret long, et la proposition n'est pas déposée. Tu réécris le message en entier.
+**Le contrôle automatique** passe derrière toi : un tic marqué (bloqué), TTP présenté en agence ou un début déjà pris, et il n'y a ni bouton Envoyer sur WhatsApp, ni brouillon de mail, ni proposition de DM. Tu réécris le texte en entier, comme Marc le taperait (un début déjà pris : la première phrase seulement) ; jamais juste le mot pour passer.
 
 Un créateur qui répond « c'est toi qui écris ? », « on dirait un robot », ou Marc qui réécrit ton texte avant de l'envoyer : une ligne à Marc, et la leçon proposée (voir « Apprendre de ses corrections »).

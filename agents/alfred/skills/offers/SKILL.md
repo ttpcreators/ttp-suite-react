@@ -153,3 +153,10 @@ Use specific numbers, named customers, concrete outcomes, real timelines. Specif
 - **sales-enablement** — for the deck and one-pager that carry the offer into a sales conversation
 - **emails** — for the email sequence that warms up the offer
 - **marketing-psychology** — for the cognitive biases that make offers land or bounce
+
+## Pour Alfred (TTP Creators)
+
+Adaptation pour Alfred (ajoutée le 2 janvier 2027). Elle passe avant tout ce qui précède :
+- Notre offre est déjà construite : « Les packs » (`fiches/prix.md`) et la page de vente de la marque (`node fiche.mjs kit page`). Tu te sers de cette skill pour mieux la présenter (la valeur avant le prix, l'idée, une date limite vraie), pas pour en inventer une autre.
+- Ni bonus ajouté, ni garantie de résultat, ni rareté inventée. La remise est déjà dans les packs, 25 % au plus ; ensuite une ou deux stories offertes, jamais un lien en bio ni un code promo. Un autre geste vient de Marc ou de Gianni.
+- En français, la voix de Marc (`fiches/voix.md`). `REDACTION.md` et la règle absolue de ton `CLAUDE.md` passent avant.

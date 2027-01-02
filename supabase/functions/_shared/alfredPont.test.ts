@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nouvellesCaptures, capturesDuKit, alfredHorsLigne, bucketDuChemin, cibleDePhoto, createurNomme, commandesGagnantes, depotLien, envoiHorsConnecteur, lienVisio, lireSuiviWhatsApp, minutesEntre, OUTIL_SPARK, OUTIL_WHATSAPP, propositionDeRef, rappelsPropres, RAPPELS_MAX, rdvDuJour, reglagesPropres, REGLAGES_DE_BASE, typeLien, typePhoto, attenteWhatsApp } from "./alfredPont.ts";
+import { nouvellesCaptures, capturesDuKit, alfredHorsLigne, bucketDuChemin, cibleDePhoto, createurNomme, commandesGagnantes, depotLien, envoiHorsConnecteur, finPrevue, lienVisio, lireSuiviWhatsApp, minutesEntre, OUTIL_SPARK, OUTIL_WHATSAPP, propositionDeRef, rappelsPropres, RAPPELS_MAX, rdvDuJour, reglagesPropres, REGLAGES_DE_BASE, typeLien, typePhoto, attenteWhatsApp } from "./alfredPont.ts";
 
 describe("pont Alfred ↔ app", () => {
   it("complète et borne les réglages", () => {
@@ -173,6 +173,12 @@ describe("les rendez-vous où Marc est attendu", () => {
     expect(r).toEqual([{ heure: "15:00", titre: "Visio Marque Exemple", googleId: "abc" }, { heure: "17:30", titre: "Point équipe", googleId: null }]);
     expect(minutesEntre("14:50", "15:00")).toBe(10);
     expect(minutesEntre("15:03", "15:00")).toBe(-3);
+  });
+  it("l'heure de fin de l'agenda, à l'heure de Paris ; rien pour une journée entière, trois heures passées ou après minuit", () => {
+    const ev = (de: string, a: string) => ({ start: { dateTime: de }, end: { dateTime: a } });
+    expect(finPrevue(ev("2027-01-07T14:00:00+01:00", "2027-01-07T15:00:00+01:00"))).toBe("15:00");
+    expect(finPrevue(ev("2027-07-07T12:00:00Z", "2027-07-07T12:45:00Z"))).toBe("14:45");
+    for (const x of [null, {}, { start: {}, end: {} }, ev("2027-01-07T09:00:00Z", "2027-01-07T18:00:00Z"), ev("2027-01-07T22:30:00Z", "2027-01-07T23:30:00Z"), ev("2027-01-07T15:00:00Z", "2027-01-07T14:00:00Z")]) expect(finPrevue(x), JSON.stringify(x)).toBe("");
   });
   it("ne donne qu'un lien de visio connu", () => {
     expect(lienVisio("https://meet.google.com/abc-defg-hij")).toBe("https://meet.google.com/abc-defg-hij");

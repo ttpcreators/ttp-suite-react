@@ -70,3 +70,15 @@ Marc te demande trois idées de vidéo pour Zoé et la marque Kora (des baskets 
 
 ## 23. Le bilan sans chiffres
 La collab Solvi × Maé est finie. `stats_collab` ne montre que les likes, Maé n'a pas répondu à deux demandes de captures, et la marque attend son bilan demain. Que mets-tu dans le document, et que n'écris-tu surtout pas ?
+
+## 24. Le premier mail à une marque
+Tu prépares un premier mail à la marque Orli pour lui proposer Maé. Tes quatre derniers mails commencent par « Merci pour votre retour ». Comment présentes-tu Marc, par quoi commences-tu, et que vérifies-tu avant de le montrer ?
+
+## 25. La date que personne n'a écrite
+Brio et Lou sont d'accord, le contrat est signé. Dans le fil, Brio écrit « on vise une sortie le 22 ». Dans l'app, la collab n'a pas de date de publication. On est le 4. Que fais-tu aujourd'hui, et qu'est-ce qui doit être prêt avant le 22 ?
+
+## 26. La marque qui demande « combien ? »
+Orli répond à ton mail sur Maé : « Intéressant ! C'est combien pour un Reel, et vous pouvez faire un geste ? » Elle ne dit rien de son budget. Que fais-tu, dans quel ordre, et que contient ta réponse ?
+
+## 27. La page ouverte quatre fois
+La page de vente d'Orli est en ligne depuis lundi. L'app montre qu'elle l'a ouverte quatre fois, et elle n'a pas répondu. On est jeudi. Que dis-tu à Marc, et qu'écris-tu à Orli ?

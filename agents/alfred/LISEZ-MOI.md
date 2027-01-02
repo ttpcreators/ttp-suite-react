@@ -36,12 +36,12 @@ Alfred est l'assistant de Marc, avec **son propre bot Telegram**. Il tourne sur 
 | Relecture des contrats | Contrat d'une marque envoyé en PDF ou Word : pièges repérés (droits, exclusivité, paiement, annulation, loi influence), clauses de remplacement et mail à la marque |
 | Contrôle de publication | Le lendemain d'une publication prévue : post en ligne, mention « Collaboration commerciale », @, code promo ; sinon le message au créateur |
 | Créateurs à risque | Revue du mois : le créateur qui a moins de deals, attend un paiement ou une réponse, et l'action pour le garder |
-| Compte rendu de rendez vous | Un vocal après le call : compte rendu, tâches, dates, et mail récapitulatif à la marque |
+| Après chaque appel | Une question dès que Marc est libre (une seule pour des appels qui s'enchaînent), puis à 19 h. Il répond en vocal, en deux lignes, ou partage le compte rendu ou l'enregistrement de son appli d'appel : résultat noté, compte rendu gardé dans la page Appels (Marc et Gianni) et relu avant le prochain appel, tâches, dates, mail récap en une carte. Un appel enregistré par Duo Calls App n'a pas de question : il se traite seul |
 | Mode vacances | « Je pars jusqu'au 20 » : seulement l'urgent, réponses d'attente aux marques (sur délégation), résumé au retour |
 | Appels de Marc | Un appel enregistré par Duo Calls App : résumé court à Marc, chaque chose dite devient une tâche avec une échéance, un rendez-vous, une carte à valider ou un « À vérifier », puis résumé et texte entier dans la page Appels de l'app, lue par Marc et Gianni seulement. Une voix ou le texte manque : il demande tout de suite un vocal de 30 secondes, et le redemande une fois le soir (`duo.mjs`, `fiches/appels.md`) |
 | Trésorerie | Chaque lundi et sur demande : sur le compte, à encaisser, à reverser, à mettre de côté, fin de mois prévue |
 | Skills | 30 savoir faire dans le dépôt, chargés au bon moment (`skills/`, liste dans `skills/LISEZ-MOI.md`) : marques et prospection, comptabilité, Instagram, juriste, mesure des vidéos ; plus ses skills privées remises par le pont (vidéo, métiers de l'agence) |
-| Boutons sur Telegram | Envoyer, Fait, Créer la facture, Rappelle-moi demain, Ajouter au calendrier (ou avec Meet, puis Envoyer l'invitation), Copier, Ouvrir dans WhatsApp (message déjà écrit) ; « Ouvrir dans l'app » ouvre TTP Suite dans Telegram (connexion une seule fois) ; chaque bouton d'action demande « Confirmer » ou « Annuler » avant d'agir |
+| Boutons sur Telegram | Une facture, une invitation, une suppression ou une leçon arrive en carte : un seul toucher. Envoyer, Fait, Rappelle-moi demain, Ajouter au calendrier (ou avec Meet), Copier, Ouvrir dans WhatsApp (message déjà écrit) ; « Ouvrir dans l'app » ouvre TTP Suite dans Telegram (connexion une seule fois) ; chaque bouton d'action demande « Confirmer » ou « Annuler » avant d'agir |
 | PDF modifiés | « Change le prix dans ce PDF », « masque l'IBAN », « réunis ces trois fichiers » : Alfred télécharge le fichier (app, mail, lien), en change une copie et la montre à Marc. Moteur `pdf/Pdf.swift` (PDFKit de macOS, rien à installer), commande `pdf.mjs`. Un document signé, une facture ou un papier officiel ne se réécrit pas |
 | Beaux documents en PDF | Idées de contenu (une page par idée, plan par plan), plans d'action, propositions, bilans, veille : Alfred écrit le fond dans un `.document.json`, `src/lib/documentTtp.ts` fait la mise en page aux polices de la charte. `node telegram.mjs document-pdf` fabrique le PDF, Alfred le relit page par page, puis `--envoyer`. Il faut Chrome sur le Mac |
 | Alerte si Alfred tombe | Chaque jour de semaine, l'app vérifie qu'Alfred a fait son point du matin ; sinon notification à Marc et Gianni |
@@ -53,7 +53,9 @@ Alfred est l'assistant de Marc, avec **son propre bot Telegram**. Il tourne sur 
 | Captures d'écran | Marc envoie des captures d'une discussion (WhatsApp, Instagram, LinkedIn) : Alfred les lit, retrouve le contexte et prépare la réponse à copier |
 | Devis | Brouillon dans Facturation › Devis ; Marc l'envoie depuis l'app |
 | Messages aux créateurs, DM, réponse à un fil collé | Texte prêt à copier d'un toucher sur Telegram |
-| To-do | Crée les tâches tirées des mails, coche ce qui est fait |
+| To-do | Crée les tâches tirées des mails, à la bonne personne, et coche ce qui est fait sur preuve. Ce que Marc seul peut faire vient de `a_faire` (trois lignes matin et soir, tout sur demande, dans l'ordre) et ne revient pas tous les jours ; attendre, relancer et préparer sont à Alfred, hors de sa liste (1er janvier 2027) |
+| Ménage des tâches | Chaque jour à 19 h, sans message : Alfred avance sa part, puis vérifie les tâches ouvertes une par une et coche avec la preuve ; le compte est dans le bilan de 20 h |
+| Retour après une absence | Cinq heures sans nouvelles en journée : au premier message de Marc, un résumé court part tout seul (ce qui a bougé, ce qui attend son oui, la première chose à faire) |
 | Contacts | Chaque personne intéressante qui écrit entre dans la page Contacts (signature lue : rôle, email, téléphone pro, Instagram), sans doublon, avec l'échange noté ; rattrapage d'une période sur demande |
 | Collabs | Pipeline, création de la collab quand c'est confirmé, brief, contact, échange, rendez vous, étapes ; il le fait puis le dit |
 | Toute l'app sur demande | Quand Marc écrit, il a tous les outils de TTP Suite (factures, réglages, suppressions vers la Corbeille…) et fait ce qui est demandé ; ses points automatiques gardent les règles prudentes |
@@ -62,17 +64,18 @@ Alfred est l'assistant de Marc, avec **son propre bot Telegram**. Il tourne sur 
 | Valider un contenu | Marc transfère la preview d'un créateur : images de la vidéo (accroche de près) et transcription horodatée préparées sur le Mac, comparées au brief et aux mails ; verdict, points bloquants, améliorations, détails, et le message au créateur prêt à copier. Une image par seconde (jusqu'à 90 s). Sur Telegram : 20 Mo au plus (limite des bots) ; au delà, un lien WeTransfer, SwissTransfer, Google Drive ou Dropbox (3 Go au plus) |
 | Lire une pièce jointe sur demande | « Lis le contrat que Nova a envoyé » : la pièce jointe d'un mail des boîtes reliées à l'app (partnerships@, talent@, boîtes des créateurs) copiée sur l'iMac (`telegram.mjs piece-mail`, par le pont), puis lue en entier ; une vidéo jointe passe par `preparer`. Depuis le 31 décembre 2026 (`pieces.mjs`) : la liste de tout ce qu'un mail contient (photos collées dans le texte, liens WeTransfer, SwissTransfer, Drive et Dropbox, images d'un site), photos HEIC converties, zip ouverts, programmes refusés, et `--marc` pour les envoyer à Marc |
 | Avis sur une vidéo | Une vidéo envoyée, jointe à un mail, ou un lien Instagram, TikTok, YouTube, X, Facebook, Vimeo (`telegram.mjs telecharger`, avec yt-dlp sur l'iMac) : images et transcription, puis son avis en trois lignes |
-| Photos dans l'app | « Mets cette photo en photo de profil de Léna », « ajoute la au media kit » : téléversée par le pont (`telegram.mjs photo`), seulement quand Marc vient d'écrire, avec un bouton Annuler |
-| Descriptions de posts | « Léna me demande une description pour le reel Yade » : deux propositions prêtes à copier, à partir du brief, des mails et du style du créateur |
+| Photos dans l'app | « Mets cette photo en photo de profil de Léa », « ajoute la au media kit » : téléversée par le pont (`telegram.mjs photo`), seulement quand Marc vient d'écrire, avec un bouton Annuler |
+| Descriptions de posts | « Léa me demande une description pour le reel Lumio » : deux propositions prêtes à copier, à partir du brief, des mails et du style du créateur |
 | Date proposée, pas à l'agenda | Une visio ou un rendez vous avec une date dans un mail reçu, absent du Planning : rappelé deux heures après, puis chaque jour, un bouton par créneau, jusqu'à ce qu'il y soit, réglé ou passé (`alarmes.mjs`, `_shared/dateProposee.ts`). Les dates vues ailleurs : `etat/dates-a-caler.txt` |
 | Planning et Meet | Dates des marques et rendez vous confirmés (mails, échanges, captures) ajoutés tout seuls au Planning, donc au Google Agenda de partnerships@, avec lien Google Meet pour une visio ; jamais de doublon (refusé par l'app même) ; invitation Google aux participants seulement quand Marc le demande |
 | Roster à jour | Relit les créateurs actifs dans l'app à chaque fois, ne propose jamais quelqu'un qui est parti, annonce les arrivées et départs |
-| Second cerveau | Ses promesses (« je te reviens lundi » dans un mail ou sur WhatsApp) deviennent des tâches rappelées à temps, avec le texte pour les tenir ; « En attente de toi » chaque matin (mails, WhatsApp, DM sans réponse de Marc, `whatsapp.mjs en-attente`) ; « Demain » en 3 lignes à la fin du point du soir |
+| Second cerveau | Ses promesses (« je te reviens lundi » dans un mail ou sur WhatsApp) deviennent des tâches rappelées à temps, avec le texte pour les tenir ; chaque matin, les personnes qui attendent sa réponse, comptées en une ligne, chaque réponse prête en dessous (mails, WhatsApp, DM, `whatsapp.mjs en-attente`) ; « Demain » en 3 lignes à la fin du point du soir |
 | Pièces jointes des marques | Script, brief ou contrat reçu par mail : le fichier arrive sur Telegram (`node telegram.mjs joindre`, depuis Spark), suivi du message au créateur ; Marc transfère en deux touches. Pour talent@ et partnerships@, la boîte doit être dans Spark sur l'iMac (accès « Lecture seule » suffit) |
 | Colis | Numéro de suivi repéré dans les mails ou WhatsApp : une tâche par colis, la page du transporteur lue chaque matin, puis « tu as bien reçu ? » prêt à envoyer au créateur ; alerte et mail à la marque si rien 3 jours après la date prévue |
 | Programme de la semaine | Le lundi : un message WhatsApp par créateur (tournages, rushes, publications, colis, contrats), prêt à envoyer |
 | Vérification d'une nouvelle marque | Avant un devis : annuaire officiel des entreprises et BODACC (gratuits), Pappers, avis ; verdict Fiable, À surveiller (acompte) ou Risquée (paiement d'avance) |
 | Idées de vidéo | Trois idées pour un créateur et une marque, tirées du brief et de ses vidéos qui ont le mieux marché, avec l'accroche exacte |
+| Suivi en tête à tête des créateurs | `suivi_createurs` : qui a besoin de Marc en premier, le prochain point de chacun, ce qui est en retard. Chaque appel compte comme un point, enregistré ou raconté (`deposer_appel`, `noter_visio`), et chaque discussion WhatsApp qui décide quelque chose (`noter_echange_createur`). Un seul message non demandé par semaine et par créateur ; un mot court sur un fait vrai, toutes les deux semaines au plus |
 | Refus et préférences des créateurs | Notés dans la mémoire du créateur (`REFUS :`, `PRÉFÉRENCE :`) et relus avant chaque proposition |
 | Rappels | « Rappelle moi jeudi 15 h… », et ses propres rappels de ce que Marc risque d'oublier |
 | Délégation | « Gère les relances jusqu'à vendredi, tu peux envoyer » : il agit dans ce périmètre et rend compte |
@@ -88,7 +91,7 @@ ALFRED_SPARK_BOITES="contact.lea@example.com nova.pro@example.com"
 
 Alfred ne peut pas modifier `config.env` ni sa liste WhatsApp. Côté connecteurs, il n'a droit qu'à « TTP Suite » (son propre connecteur `ttp_alfred` une fois activé, voir plus bas) et à Légifrance (`mcp__legifrance`, en lecture seule, s'il est installé).
 
-**Rien ne part vers l'extérieur sans un « oui » de Marc**, sauf dans une délégation où Marc a écrit qu'Alfred pouvait envoyer, et pour un mail de prospection validé par Gianni dans la page Agents. Un lot de prospection passe par la file d'envoi (`programmer_envoi` : envois étalés, plafond par jour, règle des 30 jours par société), jamais par `envoyer_brouillons_valides`. WhatsApp : envoyé par le pont de l'iMac sur le « oui » de Marc pour ce texte (bouton « Envoyer »), ou copié par Marc.
+**Rien ne part vers l'extérieur sans un « oui » de Marc**, sauf pour un mail de prospection validé par Gianni dans la page Agents. Son « oui » : un toucher dans le groupe TTP Validation, la page Agents, ou son ordre écrit ou dit en vocal (« envoie tous les mails », depuis le 1er janvier 2027 : `ordres.mjs` sur l'iMac, `alfred-pont/ordre.ts` côté serveur). Le mail part alors tout seul, par le serveur, 20 secondes après ; « stop » l'arrête. Un lot de prospection passe par la file d'envoi (`programmer_envoi` : envois étalés, plafond par jour, règle des 30 jours par société), jamais par `envoyer_brouillons_valides`. WhatsApp : envoyé par le pont de l'iMac sur le « oui » de Marc pour ce texte (bouton « Envoyer »), ou copié par Marc.
 
 ### Les appels de Duo Calls App
 
@@ -131,6 +134,14 @@ Dans le dépôt (`agents/alfred/`, public, aucun secret) :
 | `alarmes.mjs` | L'alarme avant chaque rendez-vous (10 minutes avant, puis à l'heure sans « J'y suis »), lue par l'écoute chaque minute ; ce qui a sonné : `etat/alarmes.json` |
 | `appel.mjs`, `appel/` | Le copilote d'appel : l'écoute (petite app Swift), la transcription sur le Mac, les aides, le compte rendu |
 | `voix/` | La voix clonée des audios : `dire.py` la fabrique sur le Mac, `installer-voix.sh` l'installe une fois |
+| `enregistrements.mjs` | Un appel enregistré par une appli du téléphone, partagé sur Telegram : transcrit sur le Mac à côté de l'écoute, le son effacé aussitôt, la transcription après 3 jours (1er janvier 2027) |
+| `candidatures.mjs` | Les créateurs qui veulent nous rejoindre, présentés à Marc avec leurs boutons jusqu'à sa réponse, trois au plus par jour de travail (l'app choisit, `alfred-pont`) |
+| `moments.mjs` | Le bon moment pour ce qui peut attendre : il vient d'écrire, jamais en rendez-vous, sinon en fin de journée ; sa dernière activité : `etat/marc-vu.json` |
+| `retour.mjs` | Marc revient après des heures sans écrire : le résumé envoyé tout seul (l'app le calcule, `alfred-pont`), ou l'heure de départ donnée à Alfred s'il demande un débrief |
+| `sauvegarde.mjs` | Toute sa mémoire dans le stockage privé de l'app, chaque heure, sans token ; la remet en place sur un nouveau Mac ; le fichier « Ma mémoire » sur Telegram (`docs/alfred-changer-d-appareil.md`) |
+| `cartes.mjs` | Ses fiches mémoire (une marque, une personne, un sujet) : celles dont Marc parle sont données avec son message, pas les autres |
+| `ordres.mjs` | Les ordres de Marc, écrits ou en vocal (« envoie tous les mails », « stop ») : passés à l'app avant Alfred, faits tout de suite, une ligne de réponse |
+| `conversation.mjs` | Ce qui parle d'un appel dans la conversation : marqué « (appel) », il ne va ni dans une réponse lue dans l'app, ni dans la sauvegarde, et s'efface avec l'appel |
 | `tri.mjs` | Le grand tri (`/tri`) et le score du vendredi : ce que Marc fait des messages d'Alfred (`etat/tri.log`, la sorte et le geste, jamais le texte ; `etat/scores.log`) |
 | `contrats.mjs` | Le moteur des contrats de l'app (fabriqué par `scripts/alfred-contrats.mjs`) |
 | `texte.mjs` | Sépare le texte à copier des notes pour Marc |
@@ -142,7 +153,7 @@ Sur le Mac seulement (`~/Code/TTPAlfred/`) :
 - `config.env` : jeton du bot d'Alfred, identifiant Telegram de Marc, `ALFRED_SPARK_BOITES` (les boîtes Spark des créateurs qu'Alfred peut lire) et, au besoin, `ALFRED_PONT_SECRET` (le pont avec l'app, fonction `alfred-pont` : pouls chaque minute, nouvelles de l'app, demandes « Demander à Alfred », réglages). Sans lui, le pont reconnaît Alfred à l'empreinte du jeton de son bot, posé aussi côté Supabase (`ALFRED_BOT_TOKEN`) ;
 - `ALFRED_VOIX`, dans `config.env` : la voix des audios. `Thomas` (ou une autre voix du Mac, avec sa majuscule), ou le nom en minuscules d'une voix clonée, installée par `voix/installer-voix.sh` dans `~/Library/Application Support/Alfred voix` (l'extrait de voix n'est jamais dans le dépôt). Si elle rate, l'audio part avec Thomas. Son modèle est réservé à un usage non commercial : pour les audios que Marc écoute, jamais pour un contenu publié ou vendu ;
 - `REDACTION.md` : les consignes de rédaction de Marc (son dossier « bras droit » sur Claude) ;
-- `etat/` : sa mémoire (`memoire.md`, 150 lignes au plus), son suivi, ses rappels, ses délégations, le fil des échanges et les journaux. Les fichiers qui grossissent sont raccourcis à chaque passage.
+- `etat/` : sa mémoire (`memoire.md`, 150 lignes au plus), une fiche par marque, personne ou sujet (`marques/`, `whatsapp/`, `cartes/`), son suivi, ses rappels, ses délégations, le fil des échanges et les journaux. Les fichiers qui grossissent sont raccourcis à chaque passage ; ce qui sort de la conversation et du suivi va dans `archives/`, un fichier par mois, gardé un an.
 
 Ses consignes de fond et les leçons apprises se règlent aussi dans l'app : Agents › Alfred (`lire_agent`).
 
@@ -216,8 +227,9 @@ Essayer sans Telegram ni micro : `node appel.mjs essai appel.wav` (fiche faculta
 
 Deux Alfred branchés sur le même bot Telegram se volent les messages : un seul tourne à la fois.
 1. **Une fois, sur le MacBook** : installer Alfred comme sur l'iMac (dossier `~/Code/TTPAlfred`, `config.env` avec les mêmes réglages, Claude Code connecté au compte de Marc avec le connecteur TTP Suite verrouillé, puis `zsh installer.sh`). Puis le mettre en veille : `zsh ~/Code/TTPAlfred/relais.sh rendre`.
-2. **L'iMac tombe** : sur le MacBook, `zsh ~/Code/TTPAlfred/relais.sh prendre`. Alfred le dit sur Telegram et, au premier passage, remet sa mémoire en place depuis la sauvegarde du soir (`lire_sauvegarde`).
-3. **L'iMac revient** : d'abord `zsh ~/Code/TTPAlfred/relais.sh rendre` sur le MacBook, ensuite rallumer l'iMac.
+2. **L'iMac tombe** : sur le MacBook, `zsh ~/Code/TTPAlfred/relais.sh prendre`. La mémoire de l'iMac (sauvegardée chaque heure) arrive d'abord, puis Alfred le dit sur Telegram.
+3. **L'iMac revient** : d'abord `zsh ~/Code/TTPAlfred/relais.sh rendre` sur le MacBook, ensuite rallumer l'iMac : il reprend tout seul ce qui s'est passé entre-temps.
+Nouveau Mac, nouveau téléphone, retour en arrière : `docs/alfred-changer-d-appareil.md`.
 `zsh relais.sh etat` dit si Alfred tourne sur cette machine.
 
 ## Si Alfred ne répond plus

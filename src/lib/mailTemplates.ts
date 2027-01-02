@@ -129,11 +129,13 @@ export const DEFAULT_TEMPLATES: MailTemplate[] = [
     subject: "{{marque}} × TTP Creators",
     body: `Bonjour {{destinataire}},
 
-Marc, cofondateur de TTP Creators, une agence de créateurs sport et lifestyle à Lyon et Genève.
+[Ce que vous avez vu chez {{marque}} : un lancement, une campagne, un temps fort], et je vois bien [prénom du créateur] en parler : [la raison, en une phrase].
 
-[Ce que vous avez vu chez {{marque}} : un lancement, une campagne, un temps fort], et j'ai un créateur en tête pour ça : [prénom, en une phrase pourquoi lui].
+Je suis Marc, talent manager chez TTP Creators, et c'est moi qui m'occupe de [prénom du créateur] au quotidien. Son media kit : ttpcreators.pro/mediakit/
 
-On en parle 15 min cette semaine ? Sinon je vous envoie son media kit.
+Les autres créateurs que j'accompagne : ttpcreators.pro/mediakit/agence/
+
+Dites-moi si l'idée vous plaît, ici par mail ou au téléphone, comme vous préférez.
 
 Marc
 TTP Creators
@@ -146,7 +148,7 @@ ttpcreators.pro`,
     subject: "Un créateur pour {{marque}}",
     body: `Bonjour {{destinataire}},
 
-Marc, de TTP Creators (créateurs sport et lifestyle, Lyon et Genève).
+Je suis Marc, talent manager chez TTP Creators, et j'accompagne [prénom du créateur].
 
 Je vois bien [prénom du créateur] avec {{marque}} : [la raison, en une phrase]. Son media kit, avec ses chiffres du mois : ttpcreators.pro/mediakit/
 
@@ -164,7 +166,7 @@ TTP Creators`,
 
 Je relance au cas où mon mail serait passé à la trappe.
 
-L'idée : un créateur de notre roster sur un format court pour commencer, avec les chiffres à la fin. Si ce n'est pas le moment, dites-le-moi, je reviendrai plus tard.
+L'idée : [prénom du créateur] sur un format court pour commencer, avec les chiffres à la fin. Si ce n'est pas le moment, dites-le-moi, je reviendrai plus tard.
 
 Marc
 TTP Creators
@@ -177,7 +179,7 @@ ttpcreators.pro`,
     subject: "On cale {{marque}} sur ce trimestre ?",
     body: `Bonjour {{destinataire}},
 
-Dernier message de ma part : on boucle le planning du trimestre de nos créateurs. {{marque}} en fait partie ?
+Dernier message de ma part : je boucle le planning du trimestre avec les créateurs que j'accompagne. {{marque}} en fait partie ?
 
 Un « oui, parlons-en » ou un « pas cette fois » me va très bien.
 

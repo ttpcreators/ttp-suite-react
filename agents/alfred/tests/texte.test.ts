@@ -85,6 +85,11 @@ describe("ticsIA : un texte au nom de Marc ne doit pas faire IA (humanizer, adap
     expect(ticsIA("J'espère que ce message te trouve bien")).toMatch(/trouve/);
   });
 
+  it("repère la franchise et la compréhension récitées, relevées dans ses vrais mails (1er janvier 2027)", () => {
+    for (const t of ["Je préfère être franc avec vous.", "Pour être tout à fait transparent, le budget est court.", "En toute transparence, c'est non.", "Merci d'avoir pris le temps de me répondre.", "Je comprends tout à fait votre position."]) expect(ticsIA(t), t).not.toBeNull();
+    for (const t of ["Je préfère jeudi.", "Un prix transparent : 600 € HT, tout compris.", "Je comprends, on décale au 12."]) expect(ticsIA(t), t).toBeNull();
+  });
+
   it("repère la mise en forme de chatbot et les séries d'emojis", () => {
     expect(ticsIA("Hello **Léa**")).toMatch(/gras/);
     expect(ticsIA("Le programme :\n- jeudi le reel\n- vendredi la story")).toMatch(/puces/);
@@ -101,6 +106,8 @@ describe("ticsIA : un texte au nom de Marc ne doit pas faire IA (humanizer, adap
     expect(tonAReprendre("Hello ma belle")).toMatch(/^ton trop familier/);
     expect(tonAReprendre("Je reste à ta disposition")).toMatch(/^ça fait IA/);
     expect(tonAReprendre("Hello Léa, c'est calé pour jeudi.")).toBeNull();
+    expect(tonAReprendre("Hello Inès, notre agence cherche une créatrice running.")).toMatch(/talent manager/);
+    expect(tonAReprendre("Hello Inès, l'agence Kora cherche une créatrice running.")).toBeNull();
   });
 });
 

@@ -2,11 +2,12 @@
  * File « À valider » de la page Agents (table `agent.actions`) : logique pure.
  *
  * - Ce que « Valider » déclenche pour chaque proposition (inchangé depuis le 17/11/2026) :
- *   un mail d'Alfred passe en « valide » (Alfred l'envoie dans la minute), tout autre message
+ *   un mail d'Alfred passe en « valide » (le serveur l'envoie dans la minute depuis le 1er janvier
+ *   2027, `ttp-mcp/envoisValides.ts` ; la prospection reste à Alfred), tout autre message
  *   passe en « envoye » (Marc l'a copié et envoyé lui même). Nouveau type « avancer_collab » :
  *   l'app fait avancer la collab, puis la proposition passe en « envoye ». Un appel d'outil
  *   proposé par un agent (colonne `outil`, verrou des agents du connecteur) passe en « valide » :
- *   l'agent le fait ensuite, et le serveur le marque « envoye ». Depuis le 27/11, un mail
+ *   le serveur fait cet appel exact, puis le marque « envoye ». Depuis le 27/11, un mail
  *   déposé par une connexion cochée « agent autonome » (Paramètres › Connexions Claude) passe
  *   aussi en « valide », comme un mail d'Alfred : sans cela, le serveur ne trouverait jamais la
  *   validation qu'il exige de cette connexion.
@@ -69,9 +70,9 @@ export function typeAffiche(a: Pick<PropositionLite, "type" | "lien_spark">): st
 }
 
 export type GesteValider =
-  /** Mail d'Alfred ou d'une connexion « agent autonome » : statut « valide », l'agent l'envoie. */
+  /** Mail d'Alfred ou d'une connexion « agent autonome » : statut « valide », le serveur l'envoie. */
   | "alfred_envoie"
-  /** Appel d'outil proposé par un agent : statut « valide », l'agent le fait. */
+  /** Appel d'outil proposé par un agent : statut « valide », le serveur le fait. */
   | "alfred_fait"
   /** L'app fait avancer la collab, puis statut « envoye ». */
   | "avancer_collab"
@@ -202,6 +203,17 @@ export function positionVoisine(i: number, n: number, sens: 1 | -1): number {
 const PAS_EN_LOT: GesteValider[] = ["copier_envoye", "alfred_envoie", "alfred_fait"];
 export function validablesEnLot<T extends PropositionLite>(cochees: T[], alfredId: string | null): T[] {
   return cochees.filter((a) => !PAS_EN_LOT.includes(gesteValider(a, alfredId)));
+}
+
+/** Un mail de prospection : Gianni peut le valider, et il part aux heures de bureau. */
+export const deProspection = (a: Pick<PropositionLite, "contexte">) => /^Prospection\s*·/i.test(a.contexte ?? "");
+
+/** Quand partent les mails validés : dans la minute, sauf la prospection, étalée aux heures de bureau. */
+export function quandPartent(lot: Pick<PropositionLite, "contexte">[]): string {
+  const prospection = lot.filter(deProspection).length;
+  const ils = lot.length > 1 ? "Ils partent" : "Il part";
+  if (!prospection) return `${ils} dans la minute.`;
+  return prospection === lot.length ? `${ils} aux heures de bureau.` : "Ils partent dans la minute, la prospection aux heures de bureau.";
 }
 
 /**

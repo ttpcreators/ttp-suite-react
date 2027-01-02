@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blocDm, compteIg, jourValide, ligneRegle, plier, preparerDms, regleActive, reglesPour, trierDms, type Dm, type Regle } from "./memoireAgence.ts";
+import { blocDm, compteIg, jourValide, ligneRegle, plier, preparerDms, regleActive, reglesPour, texteEntier, trierDms, type Dm, type Regle } from "./memoireAgence.ts";
 
 // Données fictives (dépôt public : aucune vraie personne ni vraie marque cliente).
 const regle = (o: Partial<Regle>): Regle => ({
@@ -93,5 +93,13 @@ describe("DM à envoyer", () => {
     expect(b.split("\n")[0]).toBe("1. @zoe.test (Zoé) · proposé le 17 déc. 2026");
     expect(b).toContain("À savoir : émergent validé");
     expect(b.endsWith(texte)).toBe(true);
+  });
+});
+
+describe("une règle est notée entière, ou pas du tout", () => {
+  it("à la limite, elle passe ; au delà, elle est refusée avec sa longueur", () => {
+    expect(texteEntier(`  ${"a".repeat(4000)}  `, 4000, "Règle")).toEqual({ texte: "a".repeat(4000) });
+    expect(texteEntier("a".repeat(4001), 4000, "Règle")).toEqual({ erreur: expect.stringMatching(/^Règle trop longue : 4001 signes, 4000 au plus\. Rien n'est noté/) });
+    expect(texteEntier(undefined, 4000, "Règle")).toEqual({ texte: "" });
   });
 });

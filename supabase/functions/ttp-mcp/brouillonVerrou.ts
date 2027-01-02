@@ -43,7 +43,7 @@ function sansBalises(html: string): string {
 export async function lireBrouillonComplet(sb: SupabaseClient, box: MailBox, draftId: string): Promise<BrouillonComplet> {
   const token = await jeton(sb, box);
   const res = await gfetch(`${GMAIL}/drafts/${encodeURIComponent(draftId)}?format=full`, { headers: { Authorization: `Bearer ${token}` } }, { timeoutMs: 12_000 });
-  const d = (await res.json().catch(() => ({}))) as { message?: { id?: string; payload?: Part } };
+  const d = (await res.json().catch(() => ({}))) as { message?: { id?: string; threadId?: string; payload?: Part } };
   if (!res.ok) throw new Error(`gmail_${res.status}`);
   const m = d.message;
   const h = m?.payload?.headers;
@@ -69,5 +69,23 @@ export async function lireBrouillonComplet(sb: SupabaseClient, box: MailBox, dra
     from: header(h, "from"), to: header(h, "to"), cc: header(h, "cc"), bcc: header(h, "bcc"), subject: header(h, "subject"),
     corps, texte, pieces,
     claude: header(h, "x-ttp-source").toLowerCase() === "claude",
+    fil: m?.threadId,
   };
+}
+
+/**
+ * Ce qui s'est écrit dans le fil depuis une date, brouillons et corbeille à part : le mail préparé avant
+ * répondrait à côté (1er janvier 2027). `nous` : c'est l'équipe qui a écrit, une réponse est déjà partie.
+ */
+export async function ecritDepuis(sb: SupabaseClient, box: MailBox, fil: string | undefined, depuis: number): Promise<{ qui: string; nous: boolean } | null> {
+  if (!fil || !Number.isFinite(depuis)) return null;
+  const res = await gfetch(`${GMAIL}/threads/${encodeURIComponent(fil)}?format=metadata&metadataHeaders=From`, { headers: { Authorization: `Bearer ${await jeton(sb, box)}` } }, { timeoutMs: 12_000 });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`gmail_${res.status}`);
+  const d = (await res.json().catch(() => ({}))) as { messages?: { internalDate?: string; labelIds?: string[]; payload?: Part }[] };
+  const m = (d.messages ?? []).filter((x) => Number(x.internalDate ?? 0) > depuis && !x.labelIds?.some((l) => ["DRAFT", "TRASH", "SPAM"].includes(l))).at(-1);
+  if (!m) return null;
+  const de = header(m.payload?.headers, "from");
+  const qui = (/^\s*"?([^"<]{2,})"?\s*</.exec(de)?.[1] ?? de.replace(/[<>]/g, "")).replace(/\s+/g, " ").trim().slice(0, 40);
+  return { qui: qui || "la personne", nous: !!m.labelIds?.includes("SENT") };
 }

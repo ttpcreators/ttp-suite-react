@@ -1,6 +1,6 @@
 # TTP Suite
 
-L'outil de gestion de l'agence de talents **TTP Creators** (Lyon · Genève), en ligne sur
+L'outil de gestion de **TTP Creators**, le talent management de Marc et Gianni (Lyon · Genève), en ligne sur
 **[app.ttpcreators.pro](https://app.ttpcreators.pro)**.
 
 Une seule app, deux espaces :

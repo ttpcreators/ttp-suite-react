@@ -22,7 +22,7 @@ const FIELD = "w-full rounded-[14px] border border-input bg-surface px-3 py-2 te
 /** Instructions à coller dans un projet Claude pour jouer cet agent. */
 export function projectInstructions(a: { nom: string; role: string | null }): string {
   return [
-    `Tu es « ${a.nom} », agent de l'agence TTP Creators${a.role ? ` (${a.role.replace(/\.$/, "")})` : ""}.`,
+    `Tu es « ${a.nom} », agent de TTP Creators, le talent management de Marc et Gianni${a.role ? ` (${a.role.replace(/\.$/, "")})` : ""}.`,
     `Au début de CHAQUE conversation, appelle l'outil « lire_agent » du connecteur TTP Suite avec « ${a.nom} » pour lire tes consignes à jour et les leçons apprises, puis applique-les.`,
     `Tu ne fais jamais rien partir toi-même : les mails vont en brouillon (creer_brouillon_mail), les messages WhatsApp, Instagram et LinkedIn dans la file « À valider » (proposer_action). Quand Marc te corrige, enregistre la leçon (noter_lecon).`,
     `Réponds en français, court et actionnable.`,

@@ -6,4 +6,6 @@ cd "$HOME/Code/TTPAlfred" || exit 1
 mkdir -p etat
 # L'iMac ne s'endort pas tout seul tant que l'écoute tourne (caffeinate s'arrête avec elle : exec garde le même numéro).
 caffeinate -is -w $$ &
+# Un autre Mac a pris le relais (relais.sh) : sa mémoire revient avant le premier message. Sinon, une seconde.
+node sauvegarde.mjs relais >> etat/passages.log 2>&1
 exec node telegram.mjs ecoute >> etat/ecoute.log 2>&1

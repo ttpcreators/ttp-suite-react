@@ -78,7 +78,9 @@ describe("ouvrir_deal : une réponse intéressée", () => {
     expect(b.t["agent.journal"][0]).toMatchObject({ action: "deal_ouvert", detail: expect.stringContaining("fil f1") });
     expect(r.text).toMatch(/UNE seule carte/);
     expect(r.text).toMatch(new RegExp(`En jeu : .*devis ${d.ref} prêt \\| Prix conseillé : .*plancher`));
-    expect(r.text).toMatch(/pouvez-vous me préciser l'enveloppe prévue, la date/);
+    expect(r.text).toMatch(/pouvez-vous me préciser la date de publication souhaitée et où vous voulez utiliser/);
+    expect(r.text).not.toMatch(/enveloppe|budget/); // on ne demande jamais son budget
+    expect(r.text).toMatch(/preparer_page_vente \(marque, créateurs, negociation \S+\)/);
   });
 
   it("relancé, ou dans un deal déjà ouvert : rien en double", async () => {

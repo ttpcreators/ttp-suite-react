@@ -25,14 +25,14 @@ import { useAlfred } from "@/components/alfred-app";
 import { OngletAlfred, type PartieAlfred } from "@/components/alfred-page";
 import { AValiderFile } from "@/components/a-valider-file";
 import { FiabiliteAlfred } from "@/components/fiabilite-alfred";
-import { avanceCollabOf, gesteValider, statutApresValidation, texteModifie, typeAffiche, validablesEnLot } from "@/lib/aValider";
+import { avanceCollabOf, deProspection, gesteValider, quandPartent, statutApresValidation, texteModifie, typeAffiche, validablesEnLot } from "@/lib/aValider";
 import { avancerCollabDepuisFile, noterModification } from "@/lib/aValiderDb";
 import { lireConnexionsClaude } from "@/lib/connexionsClaudeDb";
 import { teamNames } from "@/lib/team";
 import { grouperRappels, rangerReportees, type Rappel } from "@/lib/agentRappels";
 import { lireRappels } from "@/lib/agentRappelsDb";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
-import { origineProposition, prenom, type ConnexionClaude } from "../../supabase/functions/_shared/connexionsClaude.ts";
+import { attendMarc, compteDAlfred, origineProposition, prenom, type ConnexionClaude } from "../../supabase/functions/_shared/connexionsClaude.ts";
 import { envoisDe, resumeJours } from "../../supabase/functions/_shared/envoisAValider.ts";
 import { askConfirm } from "@/components/ui/action-menu";
 import { HelpTip } from "@/components/ui/help-tip";
@@ -147,10 +147,13 @@ const JOURNAL_LABELS: Record<string, string> = {
   lecon: "Leçon retenue",
   marc_agent: "Agent modifié",
   marc_valide: "Validé dans l'app",
+  marc_ordre: "Ordre donné à Alfred",
   marc_modifie: "Texte modifié",
   marc_etape: "Étape de collab avancée",
   marc_reporte: "Remis à plus tard",
   connexion_reglee: "Connexion réglée",
+  visio_notee: "Appel raconté",
+  mot_createur: "Mot proposé à un créateur",
 };
 /** Code inconnu : « mon_code » → « Mon code ». */
 function journalLabel(code: string): string {
@@ -316,7 +319,7 @@ export function AgentView() {
         db.from("cercle").select("*").order("cree_le", { ascending: false }).limit(200),
         db.from("memoire_createurs").select("*").order("cree_le", { ascending: false }).limit(500),
         db.from("lecons").select("*").order("cree_le", { ascending: false }).limit(200),
-        db.from("journal").select("*").order("cree_le", { ascending: false }).limit(120),
+        db.from("journal").select("*").neq("action", "taches_montrees").order("cree_le", { ascending: false }).limit(120),
       ]);
       const ag = await db.from("agents").select("*").order("sort_order");
       if (!active) return;
@@ -426,7 +429,8 @@ export function AgentView() {
     }
   };
   const traiter = async (a: Action, statut: "envoye" | "ecarte" | "valide", opts: { message?: string | null; trace?: [string, string] } = {}): Promise<boolean> => {
-    const patch = { statut, traite_le: new Date().toISOString() };
+    // Valider, c'est « maintenant » : une heure de report posée avant ne retarde pas l'envoi du serveur.
+    const patch = { statut, traite_le: new Date().toISOString(), ...(statut === "valide" ? { reporte_jusqu: null } : {}) };
     setActions((xs) => xs.map((x) => (x.id === a.id ? { ...x, ...patch } : x)));
     if (!(await upd("actions", a.id, patch))) {
       setActions((xs) => xs.map((x) => (x.id === a.id ? a : x)));
@@ -434,7 +438,7 @@ export function AgentView() {
     }
     const [code, detail] = opts.trace ?? [statut === "envoye" ? "marc_envoye" : statut === "valide" ? "marc_valide" : "marc_ecarte", `${ACTION_META[typeAffiche(a)]?.label ?? a.type} · ${a.cible ?? ""}`];
     log(code, detail);
-    const msg = opts.message !== undefined ? opts.message : statut === "envoye" ? "Marqué envoyé ✓" : statut === "valide" ? "Validé ✓ Alfred l'envoie dans la minute." : "Écarté ✓";
+    const msg = opts.message !== undefined ? opts.message : statut === "envoye" ? "Marqué envoyé ✓" : statut === "valide" ? "Validé ✓ Il part dans la minute." : "Écarté ✓";
     if (msg) toast(msg);
     return true;
   };
@@ -461,7 +465,13 @@ export function AgentView() {
       toast(`Validation réservée à ${prenom(noms.get(origine.valideur))} pour cette connexion`);
       return false;
     }
-    const parAlfred = !!alfred?.id && a.agent_id === alfred.id;
+    // Ce qu'Alfred prépare pour Marc part sur son « oui » à lui ; la prospection, Gianni la valide. Le
+    // serveur tient la même règle (ttp-mcp/envoisValides.ts) : il rendrait la carte sans rien envoyer.
+    const cx = a.grant_id ? connexions.get(a.grant_id) : undefined;
+    if (cx && monId && !deProspection(a) && statutApresValidation(geste) === "valide" && attendMarc(monId, cx, compteDAlfred(connexions.values()))) {
+      toast(`C'est ${prenom(noms.get(cx.compte))} qui valide cet envoi`);
+      return false;
+    }
     const texte = opts.texte !== undefined && texteModifie(a.contenu, opts.texte) ? opts.texte.trim() : null;
     // Copie dans le geste lui même (avant tout await : Safari l'exige).
     if (geste === "copier_envoye" && !opts.silencieux) {
@@ -488,8 +498,8 @@ export function AgentView() {
     const statut = statutApresValidation(geste);
     if (statut === "valide") {
       const message = geste === "alfred_fait"
-        ? (parAlfred ? "Validé ✓ Alfred le fait." : "Validé ✓ L'agent le fait.")
-        : (parAlfred ? "Validé ✓ Alfred l'envoie dans la minute." : "Validé ✓ L'agent l'envoie à son prochain passage.");
+        ? "Validé ✓ C'est fait dans la minute."
+        : `Validé ✓ ${quandPartent([a])}`;
       return traiter(cur, "valide", opts.silencieux ? quiet : { message });
     }
     return traiter(cur, "envoye", opts.silencieux ? quiet : { message: geste === "copier_envoye" ? "Validé ✓ Message copié" : "Validé ✓" });
@@ -504,7 +514,7 @@ export function AgentView() {
     if (lotMes || !n) return;
     const ok0 = await askConfirm({
       title: n > 1 ? `Valider les ${n} envois ?` : "Valider cet envoi ?",
-      message: "Ton agent les envoie à son prochain passage.",
+      message: quandPartent(lot),
       confirmLabel: "Tout valider",
     });
     if (!ok0) return;

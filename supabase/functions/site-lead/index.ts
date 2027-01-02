@@ -8,9 +8,11 @@
 // « Rejoindre l'agence » : POST { type: "createur", nom, email, compte, reseau?, niche?, message?, site? }
 // → tâche de tri (écrite d'abord : c'est elle que compte le plafond), puis profil au scouting
 // créateurs (creator_pool) : une ligne ajoutée à la note du profil du même compte sur le même
-// réseau, sans jamais couper la note de l'agence, sinon un nouveau profil (si le même compte n'y
-// est que sur l'autre réseau, les deux profils se citent dans leur note), push générique. Renvoie
-// { ok }. Une lecture ou une écriture du scouting qui échoue retire la tâche et répond 503 (sauf la
+// réseau, ou de la même personne sous un autre compte (memePersonne), sans jamais couper la note de
+// l'agence, sinon un nouveau profil (si le même compte n'y est que sur l'autre réseau, les deux
+// profils se citent dans leur note), push générique. Refusé il y a plus d'un mois : sa demande
+// redevient à trancher (rouvrir). Renvoie { ok }, et prévient Alfred, qui lit le profil ; Marc la voit ensuite avec ses boutons jusqu'à sa
+// réponse (_shared/candidature.ts). Une lecture ou une écriture du scouting qui échoue retire la tâche et répond 503 (sauf la
 // ligne ajoutée au profil de l'autre réseau, notée au journal). Une ancienne version déployée
 // répond 400 (« marque » manquante) : le site propose alors un e-mail pré-rempli.
 // AUTH : verify_jwt = false (site public). Garde-fous : piège à robots, 30 demandes par
@@ -18,10 +20,12 @@
 // ============================================================================
 
 import { getServiceClient } from "../_shared/google.ts";
+import { rouvrir } from "../_shared/candidatureDb.ts";
 import { deepLinkUrl, makePayload, pushReady, sendTo } from "../_shared/push.ts";
-import { CANDIDATURE_TACHE, LEADS_PAR_HEURE, LEAD_ORIGINS, LEAD_TAG, ROSTER_URL, chercherProfil, ilikeExact, jourParis, ligneAutreReseau, ligneCandidature, ligneScouting, lireCandidature, lireLead, noteFusionnee, tacheCandidature, tacheLead, toucheLead } from "../_shared/siteLead.ts";
+import { CANDIDATURE_TACHE, LEADS_PAR_HEURE, LEAD_ORIGINS, LEAD_TAG, ROSTER_URL, chercherProfil, ilikeExact, jourParis, ligneAutreReseau, ligneCandidature, ligneScouting, lireCandidature, lireLead, memePersonne, noteFusionnee, handleScouting, tacheCandidature, tacheLead, toucheLead, type ProfilScouting } from "../_shared/siteLead.ts";
 
 type Json = (b: unknown, status?: number) => Response;
+const PROFIL = "id, note, handle, name, email, created_at";
 
 /** Un créateur veut rejoindre l'agence : profil au scouting, tâche de tri, push sans texte du visiteur. */
 async function candidature(body: unknown, json: Json): Promise<Response> {
@@ -53,7 +57,7 @@ async function candidature(body: unknown, json: Json): Promise<Response> {
   // jamais prise pour « aucun profil », ce qui créerait un doublon.
   const motif = `*${ilikeExact(cand.compte.slice(1).toLowerCase())}*`;
   const trouve = await chercherProfil((apres, taille) => {
-    const q = sb.from("creator_pool").select("id, note, handle").ilike("handle", motif);
+    const q = sb.from("creator_pool").select(PROFIL).ilike("handle", motif);
     return (apres ? q.gt("id", apres) : q).order("id").limit(taille);
   }, cand);
   if ("erreur" in trouve) {
@@ -61,13 +65,29 @@ async function candidature(body: unknown, json: Json): Promise<Response> {
     await retirer();
     return json({ error: "indisponible" }, 503);
   }
-  if ("profil" in trouve) {
-    const { error } = await sb.from("creator_pool").update({ note: noteFusionnee(trouve.profil.note, ligneCandidature(cand, now)) }).eq("id", trouve.profil.id);
+  // La même personne sous un autre compte (TikTok après Instagram, ou un profil né d'un mail) : un seul profil,
+  // donc une seule candidature pour Marc.
+  let connu = "profil" in trouve ? trouve.profil : "autreReseau" in trouve && memePersonne(trouve.autreReseau, cand) ? trouve.autreReseau : null;
+  if (!connu) {
+    const { data, error } = await sb.from("creator_pool").select(PROFIL).ilike("email", ilikeExact(cand.email)).limit(50);
+    if (error) {
+      console.error("site-lead candidature : recherche par adresse", error.message);
+      await retirer();
+      return json({ error: "indisponible" }, 503);
+    }
+    connu = ((data as ProfilScouting[] | null) ?? []).find((p) => memePersonne(p, cand)) ?? null;
+  }
+  let fiche = "";
+  if (connu) {
+    fiche = connu.id;
+    const { error } = await sb.from("creator_pool").update({ note: noteFusionnee(connu.note, ligneCandidature(cand, now)), ...(connu.handle?.trim() ? {} : { handle: handleScouting(cand) }) }).eq("id", connu.id);
     if (error) {
       console.error("site-lead candidature : note", error.message);
       await retirer();
       return json({ error: "indisponible" }, 503);
     }
+    // Refusé avant ? Sa demande redevient à trancher. Un confort : la tâche et la note sont déjà écrites.
+    await rouvrir(sb, connu, jourParis(now), "site").catch((e) => console.error("site-lead candidature : suivi", (e as Error).message));
   } else {
     // Rang après le dernier profil rangé. Un profil sans rang (NULL) ne compte pas : Postgres le met en
     // tête d'un tri décroissant, et la candidature aurait pris le rang 1.
@@ -79,7 +99,8 @@ async function candidature(body: unknown, json: Json): Promise<Response> {
     }
     const rang = ((top as { sort_order: number }[] | null)?.[0]?.sort_order ?? 0) + 1;
     const autre = "autreReseau" in trouve ? trouve.autreReseau : null;
-    const { error } = await sb.from("creator_pool").insert({ ...ligneScouting(cand, now, autre !== null), sort_order: rang });
+    const { data: neuve, error } = await sb.from("creator_pool").insert({ ...ligneScouting(cand, now, autre !== null), sort_order: rang }).select("id").single<{ id: string }>();
+    fiche = neuve?.id ?? "";
     if (error) {
       console.error("site-lead candidature", error.message);
       await retirer();
@@ -93,8 +114,14 @@ async function candidature(body: unknown, json: Json): Promise<Response> {
       if (eA) console.error("site-lead candidature : note du profil de l'autre réseau", eA.message);
     }
   }
+  // Alfred la reçoit avec les nouvelles de l'app : il lit le profil et donne son avis (jamais bloquant).
+  const lien = deepLinkUrl({ open: "view", view: "todo", item: tache.id });
+  await sb.schema("agent").from("evenements").insert({
+    type: "Candidature du site", cible: cand.nom, auteur: "Site ttpcreators.pro",
+    detail: `[scouting ${fiche}] · ${cand.compte} (${reseau})${cand.niche ? ` · ${cand.niche}` : ""}`, lien,
+  }).then(({ error }) => { if (error) console.warn("site-lead événement Alfred refusé", error.message); }, () => {});
   if (pushReady()) {
-    await sendTo(sb, { agency: true }, makePayload({ kind: "team", title: "Candidature sur le site", body: "Un créateur veut rejoindre l'agence. Détail dans la to-do.", url: deepLinkUrl({ open: "view", view: "todo", item: tache.id }), tag: "ttp-site-candidature" })).catch(() => {});
+    await sendTo(sb, { agency: true }, makePayload({ kind: "team", title: "Candidature sur le site", body: "Un créateur veut travailler avec vous. Détail dans la to-do.", url: lien, tag: "ttp-site-candidature" })).catch(() => {});
   }
   return json({ ok: true });
 }

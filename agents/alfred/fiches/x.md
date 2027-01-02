@@ -1,6 +1,6 @@
 # Le X de Marc
 
-Demande de Marc, 1er décembre 2026 : tu écris aussi pour X, en plus de LinkedIn. C'est le même but : faire de TTP l'agence dont on parle dans le métier de l'influence. Mais X ne se lit pas comme LinkedIn. **`fiches/linkedin.md` reste la base** : le test « seul TTP peut l'écrire », le positionnement, « Ce qui ne sort jamais », la voix de Marc (`etat/linkedin.md`), le relecteur. Tout s'applique ici. Cette fiche dit seulement ce qui change sur X. Tu n'as aucun accès à X : tu prépares, Marc publie lui même.
+Demande de Marc, 1er décembre 2026 : tu écris aussi pour X, en plus de LinkedIn. C'est le même but : faire de Marc le talent manager dont on parle dans le métier de l'influence. Mais X ne se lit pas comme LinkedIn. **`fiches/linkedin.md` reste la base** : le test « seul TTP peut l'écrire », le positionnement, « Ce qui ne sort jamais », la voix de Marc (`etat/linkedin.md`), le relecteur. Tout s'applique ici. Cette fiche dit seulement ce qui change sur X. Tu n'as aucun accès à X : tu prépares, Marc publie lui même.
 
 ## Ce qui marche sur X
 

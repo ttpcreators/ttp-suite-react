@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ligneJournal } from "../_shared/mcpJournal.ts";
-import { appelsAvec, appelsDeLaMarque, chercherAppels, compteActions, compteRendu, lireAppel, lireTexteRecu, OUTILS_APPELS, parolesDe, personnesDesAppels, quiEstCe, raconteUnAppel } from "../_shared/appels.ts";
+import { appelDejaLa, appelDuRdv, appelsAvec, appelsDeLaMarque, chercherAppels, compteActions, compteRendu, lireAppel, lireTexteRecu, OUTILS_APPELS, parolesDe, personnesDesAppels, quiEstCe, raconteUnAppel } from "../_shared/appels.ts";
 import { TABLES } from "../_shared/mcpAdmin.ts";
 import { APPELS_TOOLS } from "./appels.ts";
 
@@ -16,7 +16,7 @@ function base(panne?: string) {
   const t: Record<string, L[]> = {
     appels_lecteurs: [{ user_id: "u-marc" }, { user_id: "u-gianni" }], appels_resumes: [], journal: [],
     creators: [{ id: "c1", name: "ZZZ ORION" }], contacts: [{ id: "k1", brand: "ZZZ Nova" }], events: [{ id: RDV, date: "2026-12-30", time: "14:00", title: "Visio ZZZ Nova", type: "call", deleted: false }],
-    appels_textes: [], creator_pool: [], athlete_pool: [],
+    appels_textes: [], creator_pool: [], athlete_pool: [], module_rows: [],
     todos: [{ id: T1, due: "2027-01-04", done: false, visible_createur: false }, { id: T2, due: null, done: false, visible_createur: false }], actions: [{ id: C1 }], memoire_createurs: [{ id: M1 }], ideas: [{ id: I1 }],
   };
   const from = (nom: string) => {
@@ -38,7 +38,15 @@ function base(panne?: string) {
     });
     return q;
   };
-  return { t, lance: (nom: string, a: L = {}, ctx: L = MARC) => APPELS_TOOLS.find((x) => x.name === nom)!.run({ from, schema: () => ({ from }), rpc: async () => ({ data: t.appels_textes.map((x) => ({ id: x.id, extraits: x.extraits })), error: null }) } as never, ctx as never, a) };
+  const rpc = async (nom: string, a: L) => {
+    if (nom === "chercher_appels") return { data: t.appels_textes.map((x) => ({ id: x.id, extraits: x.extraits })), error: null };
+    const etat = JSON.parse(String(t.module_rows[0]?.a ?? "{}"));
+    t.module_rows = [{ module: "__app_state__", a: JSON.stringify({ ...etat, [String(a.p_key)]: { ...etat[String(a.p_key)], ...(a.p_set as L) } }) }];
+    return { data: null, error: null };
+  };
+  /** Le journal d'accompagnement d'un créateur, tel que l'équipe le lit. */
+  const suivi = (nom: string): L[] => JSON.parse(String(t.module_rows[0]?.a ?? "{}")).creatorJournal?.[nom] ?? [];
+  return { t, suivi, lance: (nom: string, a: L = {}, ctx: L = MARC) => APPELS_TOOLS.find((x) => x.name === nom)!.run({ from, schema: () => ({ from }), rpc } as never, ctx as never, a) };
 }
 
 describe("les appels de Marc (connecteur)", () => {
@@ -73,6 +81,57 @@ describe("les appels de Marc (connecteur)", () => {
     expect((await b.lance("deposer_appel", { ...appel, type: "createur", contact: "ZZZ Inconnu" })).text).toContain("Demande à Marc");
     expect((await b.lance("deposer_appel", { ...appel, type: "createur", createur: "ZZZ Inconnu" })).text).toContain("Pas relié");
     expect(b.t.appels_resumes[0].creator_id).toBeNull();
+  });
+  it("un appel avec un créateur compte comme un point avec lui : la date et la suivante, jamais ce qui s'est dit", async () => {
+    const b = base();
+    b.t.creators.push({ id: "c2", name: "ZZZ VEGA" });
+    const lui = { ...appel, type: "createur", contact: "ZZZ Orion", marque: "" };
+    expect((await b.lance("deposer_appel", { ...lui, prochain_point: "2099-01-05" })).text).toContain("Point noté chez lui, le prochain le 05/01");
+    expect(b.suivi("zzz orion")).toEqual([{ id: `appel-${ID}`, date: "2026-12-30", type: "reunion", resume: "Point fait.", decisions: "", actions: "", prochainPoint: "2099-01-05" }]);
+    // Complété plus tard, avec son rendez-vous : toujours une seule ligne, et la date donnée reste.
+    await b.lance("deposer_appel", { ...lui, rdv: RDV, resultat: "point_createur" });
+    expect(b.suivi("zzz orion")).toHaveLength(1);
+    expect(b.suivi("zzz orion")[0].prochainPoint).toBe("2099-01-05");
+    // Le nom est corrigé : le point change de créateur. Devenu interne ou avec une marque : il n'est plus chez personne.
+    await b.lance("deposer_appel", { ...lui, contact: "ZZZ Vega" });
+    expect([b.suivi("zzz orion").length, b.suivi("zzz vega").length]).toEqual([0, 1]);
+    await b.lance("deposer_appel", { ...appel, type: "interne" });
+    expect(b.suivi("zzz vega")).toEqual([]);
+    expect((await b.lance("deposer_appel", { ...lui, prochain_point: "bientôt" })).isError).toBe(true);
+  });
+  it("un appel que Duo n'a pas enregistré : rangé une fois, à son rendez-vous ou à son heure, et jamais en double", async () => {
+    const b = base();
+    const { id: _, ...raconte } = { ...appel, rdv: RDV, resultat: "a_suivre" };
+    expect((await b.lance("deposer_appel", { ...raconte, heure: "" })).text).toContain(`\`id\` ${RDV}`);
+    expect(b.t.appels_resumes[0]).toMatchObject({ id: RDV, heure: "14:00" });
+    expect((await b.lance("deposer_appel", { ...raconte, rdv: "x" })).text).toContain("pas un rendez-vous de ce jour là");
+    expect((await b.lance("deposer_appel", { ...raconte, rdv: "", heure: "" })).text).toContain("donne `heure`");
+    // Hors Planning : deux fois les mêmes mots, un seul compte rendu ; une autre personne à la même heure passe.
+    for (let i = 0; i < 2; i++) await b.lance("deposer_appel", { ...raconte, rdv: "", contact: "ZZZ Lyra", marque: "ZZZ Lyra", heure: "16:10" });
+    expect(b.t.appels_resumes).toHaveLength(2);
+    const r = await b.lance("deposer_appel", { ...raconte, rdv: "", contact: "Lyra", heure: "16:40" });
+    expect([r.isError, r.text]).toEqual([true, expect.stringContaining(`[appel ${b.t.appels_resumes[1].id}]`)]);
+    // Duo l'a enregistré de son côté, à deux minutes près : c'est le même.
+    b.t.appels_resumes = [{ id: ID, contact: "ZZZ Nova", jour: "2026-12-30", heure: "14:02" }];
+    expect((await b.lance("deposer_appel", raconte)).text).toContain(`[appel ${ID}]`);
+    expect(appelDejaLa([{ id: "a", contact: "Léa", heure: "09:00" }], { id: "b", heure: "15:00", contact: "Léa" })).toBe("");
+  });
+  it("des appels qui s'enchaînent : celui du rendez-vous par son nom, sinon le plus proche, jamais celui d'un autre", () => {
+    const nova = { heure: "10:00", noms: ["Visio Nova"] }, kora = { heure: "10:30", noms: ["Point avec Kora"] };
+    const q = (duJour: L[], heure = "10:00", noms: unknown[] = ["Visio Nova"], autres = [kora]) => appelDuRdv(duJour, { id: "r1", heure, noms }, autres);
+    // Kora a été enregistré, Nova non : le compte rendu de Nova n'est pas « déjà là ».
+    expect(q([{ id: "k", contact: "Kora", heure: "10:31" }])).toBeNull();
+    expect(q([{ id: "k", contact: "Sami", heure: "10:31" }])).toBeNull();
+    expect(q([{ id: "k", contact: "Kora", heure: "10:31" }, { id: "n", contact: "Julie", marque: "Nova", heure: "10:12" }])).toEqual({ id: "n", sur: true });
+    expect(q([{ id: "k", contact: "Kora", heure: "10:31" }], "10:30", kora.noms, [nova])).toEqual({ id: "k", sur: true });
+    // Un prénom que l'agenda ne dit pas : le même appel s'il a commencé à l'heure, un doute s'il a commencé bien après.
+    expect(q([{ id: "j", contact: "Julie", heure: "10:04" }], "10:00", ["Visio Nova"], [])).toEqual({ id: "j", sur: true });
+    expect(q([{ id: "j", contact: "Léa", heure: "10:40" }], "10:00", ["Visio Nova"], [])).toEqual({ id: "j", sur: false });
+    // Commencé en retard sous le bon nom, ou l'invitation Google en double à la même heure : le même.
+    expect(q([{ id: "n", contact: "Nova", heure: "10:40" }])).toEqual({ id: "n", sur: true });
+    expect(q([{ id: "n", contact: "Nova", heure: "10:02" }], "10:00", ["Call"], [{ heure: "10:00", noms: ["Visio Nova"] }])).toEqual({ id: "n", sur: true });
+    // « Visio avec Marc » et « Call Marc » : ces mots là ne nomment personne.
+    expect(q([{ id: "m", contact: "Visio Marc", heure: "10:50" }], "10:00", ["Visio avec Marc"], [])).toEqual({ id: "m", sur: false });
   });
   it("range un appel interne, relié à aucune fiche, même si le nom en désigne une", async () => {
     const b = base();

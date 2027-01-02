@@ -63,6 +63,20 @@ export function tourDesPannes(pannes, etats, { maintenant = new Date(), dejaDite
 }
 
 
+// ── La sauvegarde de sa mémoire (sauvegarde.mjs, chaque heure ; 1er janvier 2027) ──
+const SAUVEGARDE_VIEILLE_MS = 26 * 3_600_000;
+/** En panne quand la dernière réussie a plus de 26 heures ; undefined tant qu'aucune n'a été tentée. */
+export function etatSauvegarde(here, maintenant = Date.now()) {
+  try {
+    const s = JSON.parse(readFileSync(join(here, "etat/sauvegarde.json"), "utf8"));
+    const depuis = Number(s.le ?? s.erreur_depuis);
+    if (!(depuis > 0)) return undefined;
+    return maintenant - depuis < SAUVEGARDE_VIEILLE_MS ? null : { nom: "La sauvegarde de ma mémoire", depuis: new Date(depuis).toISOString(), geste: "Je réessaie chaque heure ; si ça dure, dis-le à Claude, dans la session Alfred." };
+  } catch {
+    return undefined;
+  }
+}
+
 // ── L'écoute qui redémarre en boucle (30 décembre 2026 : vue par Alfred, sans raison notée) ──
 // Chaque arrêt laisse sa raison dans etat/ecoute-arret.txt ; chaque départ la range avec l'heure dans
 // etat/ecoute-departs.json. Une mise à jour est un arrêt voulu : elle ne compte pas.

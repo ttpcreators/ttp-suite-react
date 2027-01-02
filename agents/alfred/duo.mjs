@@ -5,7 +5,8 @@
 // et dépose une fiche par appel dans ~/Documents/Duo Calls App/Pour Alfred/. iCloud l'apporte à l'iMac, dans
 // Documents ou dans iCloud Drive (dossiersDuo). Alfred dit une fois à Marc qu'il voit ses appels, ou ce qui bloque.
 // Ce programme lit ces fiches et les textes de Textes/, rien d'autre : jamais l'audio, jamais un
-// chemin hors de ce dossier, jamais un lien. Il n'écrit que dans etat/duo/ (un fichier par appel).
+// chemin hors de ce dossier, jamais un lien. Il n'écrit que dans etat/duo/ (un fichier par appel), et retire de la
+// conversation ce qui parle d'un appel quand Marc en supprime un (conversation.mjs).
 //
 //   node duo.mjs lire <id>                    un appel en entier : fiche, débrief de Marc, mémoire, texte
 //   node duo.mjs avec "<nom>"                 les derniers appels avec une personne ou une marque
@@ -14,7 +15,7 @@
 //   node duo.mjs debrief <id> "<texte>"       la réponse de Marc complète l'appel
 //   node duo.mjs retenir <id> "<faits>"       la mémoire de cet appel (elle part avec lui s'il est supprimé)
 //   node duo.mjs fait <id>                    traité : il ne reviendra plus ; le texte entier part dans l'app
-//   node duo.mjs couvre "AAAA-MM-JJ HH:MM"    un appel enregistré à ce rendez-vous ? (code 0 : oui)
+//   node duo.mjs couvre "AAAA-MM-JJ HH:MM" "<titre>"   un appel enregistré à ce rendez-vous ? (code 0 : oui)
 //   node duo.mjs etat                         le dossier est-il lisible ? (installation, sans aucun nom)
 //   node duo.mjs prendre                      (alfred.sh) la liste du passage, et un essai de plus noté
 //
@@ -30,7 +31,8 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSy
 import { homedir } from "node:os";
 import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parisMaintenant, quandFr } from "./alarmes.mjs";
+import { lireFaits, parisMaintenant, quandFr } from "./alarmes.mjs";
+import { oublierAppels } from "./conversation.mjs";
 
 const MINUTE = 60_000;
 const HEURE = 60 * MINUTE;
@@ -433,10 +435,35 @@ export function lireTexte(f, racine = dossierDuo(), options = {}) {
   }
 }
 
-/** Duo Calls App a-t-il enregistré un appel à ce rendez-vous (« AAAA-MM-JJ HH:MM ») ? */
-export function rdvCouvert(quand, racine = dossierDuo()) {
+/** Alfred voit les appels de Duo Calls App sur ce Mac (direConnexion l'a vérifié, et rien ne bloque). */
+export function duoBranche(here) {
+  try {
+    return JSON.parse(readFileSync(join(here, "etat/duo/connexion.json"), "utf8"))?.etat === "ok";
+  } catch {
+    return false; // jamais relié
+  }
+}
+
+// Des mots de titre qui ne nomment personne : la même liste que l'app (_shared/appels.ts, comparées par tests/duo.test.ts).
+export const SANS_NOM = new Set("appel call visio meet zoom teams reunion point rdv rendez vous avec brief debrief suivi decouverte collab collaboration partenariat campagne projet agence marque ttp creators marc gianni intro introduction presentation test les des une pour sur the with and".split(" "));
+const nomsDans = (v) => plat(v).split(" ").filter((m) => m.length >= 3 && !SANS_NOM.has(m));
+const memesGens = (a, b) => { const l = nomsDans(b); return nomsDans(a).some((m) => l.includes(m)); };
+/**
+ * Duo Calls App a-t-il enregistré l'appel de CE rendez-vous (« AAAA-MM-JJ HH:MM ») ? La même heure ne suffit pas quand les
+ * appels s'enchaînent, sinon celui d'après ferait taire la question et l'appel serait oublié. Même règle que l'app
+ * (appelDuRdv) : son nom ; sinon le plus proche, à un quart d'heure près s'il porte un autre nom. `autres` : ceux du jour.
+ */
+export function rdvCouvert(quand, racine = dossierDuo(), { titre = "", autres = [] } = {}) {
   const t = heureParis(quand);
-  return t !== null && lireFiches(racine).fiches.some((f) => couvre(f, t));
+  if (t === null) return false;
+  const voisins = autres.map((r) => ({ t: heureParis(r.quand), titre: r.titre })).filter((r) => r.t !== null && r.t !== t);
+  return lireFiches(racine).fiches.some((f) => {
+    if (!couvre(f, t)) return false;
+    if (memesGens(f.contact, titre)) return true;
+    const ecart = Math.abs(f.debut - t);
+    if (voisins.some((r) => couvre(f, r.t) && (memesGens(f.contact, r.titre) || Math.abs(f.debut - r.t) < ecart))) return false;
+    return ecart <= 15 * MINUTE || !nomsDans(f.contact).length || !nomsDans(titre).length;
+  });
 }
 
 // ── Ce qu'Alfred a fait de chaque appel : etat/duo/<id>.json ─────────────────
@@ -518,17 +545,17 @@ const pourUnPassage = (aFaire, now) => aFaire.filter((t) => PASSAGE.includes(t.d
 
 /** Supprimé par Marc : tout ce qu'Alfred en gardait ici s'efface tout de suite, avant même le passage. */
 function oublierIci(here, id, { retirer }) {
+  oublierAppels(here);
   const e = lireEtat(here, id);
   if (retirer && Object.keys(e).every((k) => k === "traite" || k === "lances")) return;
   ecrireEtat(here, id, retirer ? { traite: { le: e.traite?.le ?? Date.now() }, ...(e.lances ? { lances: e.lances } : {}) } : { retireLe: Date.now() });
 }
 
-/** La question de 45 minutes (alfred.sh) est-elle déjà partie pour cet appel, il y a moins de 3 heures ? */
+/** La question d'après l'appel (alarmes.mjs) est-elle déjà partie pour cet appel, il y a moins de 4 heures ? */
 function debriefDejaDemande(here, f, now) {
-  const fichier = join(here, "etat/rdv-debriefs.txt");
-  if (now - f.debut > 4 * HEURE || !existsSync(fichier)) return false;
-  return readFileSync(fichier, "utf8").split("\n").some((l) => {
-    const t = heureParis(/^\d{4}-\d{2}-\d{2} \d{1,2}:\d{2}/.exec(l)?.[0]);
+  if (now - f.debut > 4 * HEURE) return false;
+  return Object.entries(lireFaits(here)).some(([cle, x]) => {
+    const t = / debrief:/.test(cle) && x?.demande ? heureParis(`${cle.slice(0, 10)} ${x.heure}`) : null;
     return t !== null && couvre(f, t);
   });
 }
@@ -756,10 +783,12 @@ async function main(args) {
       }
       return console.log("Noté : cet appel est traité.");
     }
-    case "couvre":
-      if (rdvCouvert([arg, ...reste].join(" "), racine)) return console.log("oui");
+    case "couvre": {
+      const [, quand, titre] = /^(\d{4}-\d{2}-\d{2} \d{1,2}:\d{2})\s*(.*)$/s.exec([arg, ...reste].join(" ").trim()) ?? [];
+      if (rdvCouvert(quand, racine, { titre })) return console.log("oui");
       process.exitCode = 1;
       return console.log("non");
+    }
     case "etat": {
       const { fiches, erreur, illisibles } = lireFiches(racine);
       if (erreur === "droits") return console.log("Dossier de Duo Calls App refusé : autorise node dans Réglages Système, Confidentialité et sécurité.");
@@ -768,7 +797,7 @@ async function main(args) {
       return console.log(`Dossier lisible : ${fiches.length} appel(s), dont ${fiches.filter((f) => f.ancien).length} d'avant le branchement, ${faits} traité(s), ${illisibles} fiche(s) pas encore lisible(s).`);
     }
     default:
-      throw new Error('Usage : node duo.mjs lire <id> | avec "<nom>" | a-faire | attendent | debrief <id> "<texte>" | retenir <id> "<faits>" | fait <id> | couvre "AAAA-MM-JJ HH:MM" | etat');
+      throw new Error('Usage : node duo.mjs lire <id> | avec "<nom>" | a-faire | attendent | debrief <id> "<texte>" | retenir <id> "<faits>" | fait <id> | couvre "AAAA-MM-JJ HH:MM" "<titre>" | etat');
   }
 }
 

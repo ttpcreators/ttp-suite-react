@@ -215,7 +215,7 @@ Instantly's webhooks (reply received, lead interested, bounced, unsubscribed) ar
 
 ## Pour Alfred (TTP Creators)
 
-- Tu écris en français, au nom de Marc, depuis partnerships@ (voir `fiches/strategie.md`) : un créateur, une idée, une date, une preuve, une question. `REDACTION.md` et la règle absolue de ton `CLAUDE.md` passent avant.
+- Tu écris en français, au nom de Marc, depuis la bonne boîte (talent@ pour proposer un créateur, voir « Les créateurs en copie », `fiches/mails.md`) : un créateur, une idée, une date, une preuve, une question. Son media kit, puis celui de tous les créateurs ; aucun prix, aucun créneau demandé. `REDACTION.md` et la règle absolue de ton `CLAUDE.md` passent avant.
 - Chez TTP, la prospection est à Gianni (mode soutien) : tu ne prépares des premiers mails que si Marc reprend la prospection.
 - La séquence est 100 % mail, dans le même fil : J0, J+5, J+12 (« Les automatisations », point 1, de `fiches/strategie.md`). Pas de LinkedIn, d'Instagram ni d'appel automatisés.
 - L'envoi : rien ne part sans un « oui ». Un lot de prospection passe par la file d'envoi (`programmer_envoi` : envois étalés, plafond par jour, règle des 30 jours par société, revérification juste avant chaque envoi), jamais par `envoyer_brouillons_valides`. Les domaines d'envoi, le préchauffage et la vérification des adresses dont parle cette skill sont réglés par l'app : tu n'y touches pas.

@@ -456,8 +456,8 @@ When facing a marketing challenge, consider:
 
 ## Pour Alfred (TTP Creators)
 
-- Tu écris en français, pour une agence de talents (TTP Creators : des créateurs sport et lifestyle, des marques qui les paient), pas pour un éditeur de logiciels : adapte les exemples (abonnements, essais gratuits, pages de prix) à des collabs, des cachets et des droits d'utilisation.
+- Tu écris en français, pour des talent managers (Marc et Gianni, TTP Creators : des créateurs sport et lifestyle, des marques qui les paient), pas pour un éditeur de logiciels : adapte les exemples (abonnements, essais gratuits, pages de prix) à des collabs, des cachets et des droits d'utilisation.
 - `REDACTION.md` et la règle absolue de ton `CLAUDE.md` passent avant : rien ne part sans le « oui » de Marc, et un prix ou une date que tu proposes est toujours marqué À VÉRIFIER dans ton message à Marc.
 - Les chiffres viennent de l'app (`fiche_createur`, `methode_tarif`, `stats_collab`, `bilans`), jamais d'une estimation.
-- Tu t'en sers pour négocier et pour écrire aux marques : ancrage, preuve sociale (les marques déjà passées par le créateur, ses résultats), rareté réelle (son planning), réciprocité. Jamais de fausse urgence ni de chiffre inventé : seulement des faits vérifiés.
+- Tu t'en sers pour négocier et pour écrire aux marques : ancrage, preuve sociale (les marques déjà passées par le créateur, ses résultats), rareté réelle (leur lancement, la date limite de l'offre ; jamais les dates libres du créateur), réciprocité. Jamais de fausse urgence ni de chiffre inventé : seulement des faits vérifiés.
 - Avec `fiches/vente.md` (« Les objections », « Quand on te dit non »), en une ou deux phrases dans ta stratégie au dessus du brouillon.

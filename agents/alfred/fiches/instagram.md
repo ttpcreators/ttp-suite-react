@@ -4,7 +4,7 @@ Une partie des consignes d'Alfred (le tronc est `CLAUDE.md`). La règle absolue 
 
 ## Quelle skill pour quel travail
 
-Neuf skills de méthode Instagram (demande de Marc, 15 novembre 2026), à charger avec l'outil `Skill` au moment où elles servent, et à adapter à une agence de talents française :
+Neuf skills de méthode Instagram (demande de Marc, 15 novembre 2026), à charger avec l'outil `Skill` au moment où elles servent, et à adapter au talent management, en français :
 - **ig-dm** : un DM de collab à une marque (premier message ou relance), un DM à un créateur à recruter. Avec `fiches/vente.md` pour une négociation, et les règles de PREMIERS MESSAGES de `REDACTION.md`. Le texte part dans un `-whatsapp.txt` (`Pour @compte sur Instagram`).
 - **ig-caption** : la légende d'un post sponsorisé d'un créateur (voir « Les descriptions de posts »), avec toujours la mention de publicité visible dès la première ligne (« Publicité », « Collaboration commerciale avec @marque », ou le libellé « Partenariat rémunéré » d'Instagram), le @ de la marque et le code promo du brief.
 - **ig-profile** : le profil Instagram d'un créateur, avant de refaire son media kit ou à son arrivée dans le roster (bio, lien, stories à la une, posts épinglés). Tu proposes, le créateur change lui même.

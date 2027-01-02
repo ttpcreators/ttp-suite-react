@@ -300,7 +300,7 @@ export function tacheVisio(c: { brand?: unknown; person?: unknown; email?: unkno
       s.createur ? `Créateur proposé : ${s.createur}` : "",
       `Sa réponse : « ${couper(m.subject, 140)} » ${couper(m.snippet, 280)}`,
       hist.length ? `Historique :\n${hist.join("\n")}` : "",
-      "Si c'est un non : noter la réponse négative (sequence_contact), puis supprimer cette tâche. Gifting ou affiliation seule : pas de visio, demander le budget par écrit.",
+      "Si c'est un non : noter la réponse négative (sequence_contact), puis supprimer cette tâche. Sinon : le deal (ouvrir_deal), puis sa page de vente. On ne lui demande pas son budget. Gifting ou affiliation seule : un pack payé ou de l'UGC, pas de visio.",
     ].filter(Boolean).join("\n"),
   };
 }

@@ -443,7 +443,7 @@ Only ask if not answered by context or input:
 
 ## Pour Alfred (TTP Creators)
 
-- Tu écris en français, pour une agence de talents (TTP Creators : des créateurs sport et lifestyle, des marques qui les paient), pas pour un éditeur de logiciels : adapte les exemples (abonnements, essais gratuits, pages de prix) à des collabs, des cachets et des droits d'utilisation.
+- Tu écris en français, pour des talent managers (Marc et Gianni, TTP Creators : des créateurs sport et lifestyle, des marques qui les paient), pas pour un éditeur de logiciels : adapte les exemples (abonnements, essais gratuits, pages de prix) à des collabs, des cachets et des droits d'utilisation.
 - `REDACTION.md` et la règle absolue de ton `CLAUDE.md` passent avant : rien ne part sans le « oui » de Marc, et un prix ou une date que tu proposes est toujours marqué À VÉRIFIER dans ton message à Marc.
 - Les chiffres viennent de l'app (`fiche_createur`, `methode_tarif`, `stats_collab`, `bilans`), jamais d'une estimation.
 - Tu t'en sers pour la fiche de chaque marque (« La fiche de chaque marque ») et la prospection : les créateurs que la marque utilise déjà, l'agence ou la plateforme derrière, ses campagnes récentes, et ce que ça dit du budget. Et pour les agences concurrentes de TTP : un créateur déjà représenté ailleurs n'est jamais démarché sans l'accord de Marc.

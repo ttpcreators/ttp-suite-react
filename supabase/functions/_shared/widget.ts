@@ -8,6 +8,7 @@
 // ============================================================================
 
 import { isIgnoredSender, type IgnoredSenders } from "./mailIgnore.ts";
+import { estAAlfred } from "./tacheResponsable.ts";
 
 /** Clé du blob agence : empreinte SHA-256 de la clé du widget (la clé elle-même n'est jamais gardée). */
 export const WIDGET_KEY = "widgetKey";
@@ -21,6 +22,9 @@ export type TodoIn = {
   creator?: unknown;
   creators?: unknown;
   sort_order?: unknown;
+  source?: unknown;
+  assignee?: unknown;
+  tag?: unknown;
 };
 export type EventIn = { date?: unknown; time?: unknown; title?: unknown; type?: unknown; who?: unknown };
 
@@ -118,7 +122,8 @@ export function resumeWidget(
   const { day: today, time } = parisNow(now);
   const rows = todos
     .map((t, i) => ({ t, i, due: dueIso(t.due), prio: PRIO[String(t.priority ?? "")] ?? 3, order: Number(t.sort_order) }))
-    .filter((r) => String(r.t.text ?? "").trim());
+    // Alfred s'en charge : pas sur ton écran d'accueil, elle reste dans l'app (filtre « Alfred »).
+    .filter((r) => String(r.t.text ?? "").trim() && !estAAlfred(r.t));
   rows.sort((a, b) => {
     if (a.due && b.due) return a.due < b.due ? -1 : a.due > b.due ? 1 : a.prio - b.prio;
     if (a.due || b.due) return a.due ? -1 : 1;

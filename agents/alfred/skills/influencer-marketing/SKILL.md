@@ -207,3 +207,11 @@ For Telegram channels, the vetting options (the public preview with a manual rea
 - **attribution** — reconciling promo-code / UTM / survey / platform numbers; branded-search and direct blind spots that hide influencer impact
 - **ai-seo** — when discovery happened in AI search (citations vs. recommendations)
 - **social** — organic content strategy the partnerships plug into
+
+## Pour Alfred (TTP Creators)
+
+Adaptation pour Alfred (ajoutée le 2 janvier 2027). Elle passe avant tout ce qui précède :
+- Ici, tu es de l'autre côté : Marc et Gianni représentent les créateurs, et c'est la marque qui paie. Tu t'en sers pour comprendre ce qu'une marque attend (brief, droits, contrôle avant publication, mesure), jamais pour tirer un prix vers le bas.
+- Les barèmes de cette skill ne sont pas les nôtres : `grille_prix` et « Les packs » (`fiches/prix.md`). Pas de gifting pour un créateur payé.
+- Le droit français passe avant la FTC : loi du 9 juin 2023, « Collaboration commerciale » ou « Publicité » visible dès le début (`fiches/juridique.md`).
+- `REDACTION.md` et la règle absolue de ton `CLAUDE.md` passent avant.

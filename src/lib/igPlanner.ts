@@ -112,13 +112,13 @@ const first = (name: string) => {
 export function signatureCaption(name: string, handle: string): string {
   const at = handle ? `@${handle}` : name;
   return [
-    `Bienvenue dans la famille TTP Creators, ${first(name) || at} ✨`,
+    `Bienvenue ${first(name) || at} 🤍`,
     "",
-    `On est très fiers d'accueillir ${at} dans notre roster. Son univers, sa créativité et sa communauté nous ont conquis dès le premier échange.`,
+    `On accompagne maintenant ${at} : ses collabs, ses contrats, ses paiements. Le contenu, lui, ne change pas.`,
     "",
-    "Hâte de vous montrer tout ce qu'on va construire ensemble 🤍",
+    "Une idée à nous proposer ? partnerships@ttpcreators.pro",
     "",
-    "#TTPCreators #NouveauCréateur #Influence",
+    "#TTPCreators #Influence",
   ].join("\n");
 }
 
@@ -127,13 +127,11 @@ export function collabCaption(creatorName: string, creatorHandle: string, brandN
   const c = creatorHandle ? `@${creatorHandle}` : creatorName;
   const b = brandHandle ? `@${brandHandle}` : brandName;
   return [
-    "Retour sur une collaboration qu'on a adorée 🤍",
-    "",
     `${c} × ${b}`,
     "",
-    `Merci à ${brandName || b} pour sa confiance, et bravo à ${first(creatorName) || c} pour ce contenu ✨`,
+    `Merci à ${brandName || b} pour la confiance, et bravo ${first(creatorName) || c} 🤍`,
     "",
-    "Envie de travailler avec nos créateurs ? Écris-nous en message privé ou à partnerships@ttpcreators.pro",
+    "Une collab en tête ? Un message ici, ou partnerships@ttpcreators.pro",
     "",
     "#TTPCreators #Collaboration #MarketingDInfluence",
   ].join("\n");

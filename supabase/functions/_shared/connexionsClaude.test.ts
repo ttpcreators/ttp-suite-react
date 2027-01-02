@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lireConnexion, origineProposition, prenom, titreConnexion, trierConnexions, type ConnexionClaude } from "./connexionsClaude.ts";
+import { attendMarc, compteDAlfred, lireConnexion, origineProposition, prenom, titreConnexion, trierConnexions, type ConnexionClaude } from "./connexionsClaude.ts";
 
 const MARC = "11111111-1111-1111-1111-111111111111";
 const ASSOCIE = "33333333-3333-3333-3333-333333333333";
@@ -42,6 +42,23 @@ describe("connexions : lecture de connexions_claude()", () => {
     expect(prenom("Zoé.T")).toBe("Zoé");
     expect(prenom("  ")).toBe("compte sans nom");
     expect(titreConnexion({ nom: "ChatGPT", compteNom: "Zoé.T" })).toBe("ChatGPT de Zoé");
+  });
+});
+
+describe("qui peut faire partir ce qu'Alfred prépare (2 janvier 2027)", () => {
+  const alfred = c({ id: G1, nom: "Claude Code (ttp_alfred)", agent: true });
+  it("le compte d'Alfred : sa connexion en service, jamais une coupée ni celle d'un autre agent", () => {
+    expect(compteDAlfred([c({ id: G2 }), alfred])).toBe(MARC);
+    expect(compteDAlfred([{ ...alfred, coupeeLe: "2026-12-01T10:00:00Z" }, c({ id: G2, nom: "Muse", agent: true, compte: ASSOCIE })])).toBe("");
+  });
+  it("un autre que Marc ne suffit pas pour Alfred ; pour son propre agent, si", () => {
+    expect(attendMarc(ASSOCIE, alfred, MARC)).toBe(true);
+    expect(attendMarc(MARC, alfred, MARC)).toBe(false);
+    expect(attendMarc(ASSOCIE, c({ id: G2, compte: ASSOCIE, agent: true }), MARC)).toBe(false);
+    // Une personne choisie pour valider cette connexion : c'est elle qui compte, le verrou s'en charge.
+    expect(attendMarc(ASSOCIE, { ...alfred, valideur: ASSOCIE }, MARC)).toBe(false);
+    // Compte de Marc inconnu (réglage absent) : rien ne change.
+    expect(attendMarc(ASSOCIE, alfred, "")).toBe(false);
   });
 });
 

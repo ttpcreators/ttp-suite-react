@@ -56,7 +56,7 @@ describe("légendes et @", () => {
   });
   it("modèles", () => {
     expect(signatureCaption("Léa Martin", "lea.fit")).toContain("@lea.fit");
-    expect(signatureCaption("Léa Martin", "lea.fit")).toContain("Léa ✨");
+    expect(signatureCaption("Léa Martin", "lea.fit")).toContain("Bienvenue Léa");
     const c = collabCaption("Léa Martin", "lea.fit", "Gymshark", "gymshark");
     expect(c).toContain("@lea.fit × @gymshark");
     expect(c).toContain("Merci à Gymshark");

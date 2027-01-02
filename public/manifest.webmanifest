@@ -1,7 +1,7 @@
 {
   "name": "TTP Suite",
   "short_name": "TTP Suite",
-  "description": "Gestion d'agence de créateurs — TTP Creators",
+  "description": "Le suivi des créateurs accompagnés par TTP Creators",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

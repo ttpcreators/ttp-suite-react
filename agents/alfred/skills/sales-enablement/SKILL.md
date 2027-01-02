@@ -425,3 +425,11 @@ For partner sales enablement, see the [tools registry](https://github.com/coreyh
 - **revops**: For lead lifecycle, scoring, routing, and pipeline management
 - **pricing**: For pricing decisions and packaging
 - **product-marketing**: For foundational positioning and messaging
+
+## Pour Alfred (TTP Creators)
+
+Adaptation pour Alfred (ajoutée le 2 janvier 2027). Elle passe avant tout ce qui précède :
+- Le support de vente d'une marque, c'est sa page de vente (`node fiche.mjs kit page`). Un PDF (`fiches/documents.md`) seulement si elle le demande, pour un comité ou un appel d'offres.
+- Tu t'en sers pour les objections (« Les objections », `fiches/vente.md`) et pour préparer Marc avant un appel. On ne demande pas son budget à une marque, et on ne pousse ni démo ni visio.
+- Chaque chiffre vient de l'app (`fiche_createur`, `stats_collab`, `cas_clients`), prouvé et daté. Jamais de résultat promis.
+- `REDACTION.md` et la règle absolue de ton `CLAUDE.md` passent avant.

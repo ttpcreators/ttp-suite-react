@@ -33,7 +33,7 @@ Page plus complète, 1er janvier 2027 au soir (Gianni : « une seule ligne, c'es
 1. **Préparer.** Dans l'app : le bouton « Page de vente » d'une négociation (Pipeline), ou « Nouvelle page » (Prospection › Pages de vente). Alfred : `preparer_page_vente`, dès qu'une marque est intéressée. La page part du media kit, de la grille de prix et du dossier de vente de chaque créateur.
 2. **Modifier.** Tout se change dans l'éditeur, avec l'aperçu de la vraie page à côté ; ça s'enregistre tout seul. Alfred change les mêmes champs avec `modifier_page_vente`. La marque ne voit rien.
 3. **Mettre en ligne.** Un clic de Marc, ou sa validation de la carte d'Alfred (page et version exactes). Rien n'est envoyé : le lien se copie, ou « Écrire » prépare le mail.
-4. **Suivre.** Une ouverture prévient Marc et Alfred. La réponse arrive par mail, comme d'habitude.
+4. **Suivre.** Une ouverture prévient Marc et Alfred. La réponse arrive par mail, comme d'habitude. Chaque jour, `pages_vente` finit par « À suivre » : marques intéressées sans page, pages à finir ou prêtes, ouvertes sans réponse depuis trois jours, bientôt expirées.
 5. **Couper.** Le lien s'arrête tout de suite, ou tout seul après la date de fin.
 
 Le dossier de vente d'un créateur (onglet « Créateurs ») : rôle, univers, photo, vidéo, prix et « ne jamais citer ses abonnés », repris dans ses PROCHAINES pages. « Garder » y range un bloc réussi.
