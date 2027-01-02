@@ -123,6 +123,17 @@ describe("les règles collées à chaque passage", () => {
     expect(tronc).toContain("`kit page`");
   });
 
+  it("une vidéo qui cale, une idée : un seul kit, collé d'office au point contenu et à la veille (2 janvier 2027)", () => {
+    const { texte, manque } = rendre(KITS.video, fiches);
+    expect(manque).toEqual([]);
+    for (const x of ["## La grille d'une vidéo qui retient", "## Comment une vidéo est diffusée", "## Pourquoi une vidéo cale", "## Ce qui bloque une vidéo", "## Les chiffres d'une vidéo, pour une marque", "## Les 8 leviers de l'attention"]) expect(texte, x).toContain(x);
+    // Un fait du réseau et un conseil de métier ne se disent pas pareil, et personne ne promet de vues.
+    for (const x of ["**(piste)**", "Jamais de promesse de vues", "un seul", "peu de vues ne prouve aucune sanction"]) expect(texte.toLowerCase(), x).toContain(x.toLowerCase());
+    expect(reglesDuPassage("le point contenu des créateurs", fiches).texte).toContain("## Pourquoi une vidéo cale");
+    expect(reglesDuPassage("la veille créative de la semaine", fiches).texte).toContain("## Avant de tourner, et dans un brief");
+    expect(tronc.match(/`kit video`/g)).toHaveLength(2);
+  });
+
   it("alfred.sh les colle, et revient aux fiches entières si la commande échoue", () => {
     expect(programme).toContain('regles=$(node fiche.mjs passage "$mode"');
     expect(programme).toContain("Commence par lire fiches/telegram.md et fiches/reactivite.md.");

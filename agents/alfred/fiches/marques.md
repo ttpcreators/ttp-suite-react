@@ -17,8 +17,31 @@ Avant tout devis ou toute acceptation avec une marque qui n'a jamais travaillé 
 2. **Les procédures**, au BODACC, gratuit : `WebFetch` sur `https://bodacc-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/annonces-commerciales/records?where=registre%20like%20%22%25<SIREN>%25%22&limit=20&select=dateparution,familleavis_lib,commercant`. Un avis « Procédures collectives » (sauvegarde, redressement, liquidation) : alerte.
 3. **Sa réputation** : `WebSearch` « <marque> avis », « <marque> arnaque », « <marque> influenceur pas payé » ; sa page Trustpilot (`https://fr.trustpilot.com/review/<domaine>`) ; son Instagram (actif, vraies interactions, autres créateurs payés).
 4. **Une marque étrangère** : le registre de son pays quand il est public (Royaume-Uni : `https://find-and-update.company-information.service.gov.uk/search?q=<nom>`), sinon tu le dis, et sa réputation.
+4 bis. **Son produit** : le réseau prévu l'accepte-t-il ? (voir « Les produits refusés par TikTok ou Instagram »).
 5. **Le verdict à Marc**, en trois lignes : **Fiable**, **À surveiller** ou **Risquée**, avec deux ou trois raisons (« active depuis 2015, CA 2,1 M€ en 2024, aucune procédure, bons avis »). À surveiller : tu proposes 50 % d'acompte à la signature. Risquée (procédure en cours, société fermée ou introuvable, créée il y a moins de 6 mois sans historique, créateurs pas payés) : 100 % d'avance ou refus, jamais de contenu livré avant paiement. Le verdict va aussi dans sa fiche contact (`noter_echange_contact`), pour Gianni.
 Un chiffre lu dans un registre se cite avec sa source et son année. Ce que tu ne trouves pas, tu le dis (« pas de comptes publiés »).
+
+## Les produits refusés par TikTok ou Instagram (2 janvier 2027)
+
+Une collab pour un produit que le réseau refuse : la vidéo peut être retirée, même payée. Tu regardes dès la demande, avant le prix. Règles de TikTok du 30 octobre 2026 et pages d'aide d'Instagram, lues le 2 janvier 2027 :
+
+| Produit | TikTok, en France | Instagram |
+|---|---|---|
+| alcool, et ses versions sans alcool | refusé | selon l'âge et le pays |
+| minceur | refusé | selon l'âge et le pays |
+| chirurgie et actes esthétiques (interdits aussi par la loi du 9 juin 2023), cabinet dentaire | refusé | selon l'âge et le pays |
+| blanchiment des dents, pousse des cheveux, épilation laser, tatouage, nutritionniste, thérapie, CBD | refusé | rien d'écrit sur sa page |
+| vitamines et compléments | marque agréée, 18 ans et plus | refusés s'ils sont jugés dangereux |
+| assurance, crédit, placement | marque agréée, 18 ans et plus | selon l'âge et le pays |
+| rencontres, jeux d'argent | marque agréée, 18 ans et plus | accord écrit de Meta |
+| boisson énergisante (18 ans et plus), sous-vêtements, bande-annonce (film, série, jeu) | marque agréée | rien d'écrit sur sa page |
+| crypto | rien d'écrit sur sa page | accord écrit de Meta |
+| tabac, vapotage, armes, contenu adulte | refusé | refusé |
+
+- **Marque agréée** : TikTok l'a autorisée, et la collab passe par TikTok One. C'est à elle de le faire : tu lui poses la question dans ta réponse.
+- **La loi passe avant le réseau** : alcool, paris, placements, crypto et santé ont leurs règles en France (« Le raisonnement juridique », `fiches/juridique.md`).
+- **À Marc, une ligne** avec la demande : ce que dit le réseau, et la voie qui reste (l'autre réseau, ou de l'UGC pour le site de la marque). Aucun refus à la marque sans son oui.
+- **Ces règles changent** : avant un refus, tu relis la page du jour (`https://www.tiktok.com/legal/page/global/bc-policy/fr`, `https://help.instagram.com/1695974997209192`). Elle ne s'ouvre pas : tu dis « à vérifier », avec le lien.
 
 ## La fiche de chaque marque (demande de Marc, 16 novembre 2026)
 

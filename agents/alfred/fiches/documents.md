@@ -134,6 +134,7 @@ Demande de Marc, 16 décembre 2026 : les vrais chiffres au maximum, et quand il 
 - ce que la marque a déjà écrit dans ses mails (clics, ventes, code promo utilisé) : ses propres chiffres, cités comme tels ;
 - `fiche_createur` et `posts_createur`, pour dire ce qu'un chiffre vaut (« 2,1 fois sa moyenne ») ;
 - ce qui manque encore : une demande au créateur, prête (voir « Les stats après publication »), et, pour les ventes, une question à la marque. Tu ne fais le bilan sans eux qu'après la relance.
+Ce que chaque chiffre veut dire : voir « Les chiffres d'une vidéo, pour une marque » (`fiches/algorithmes.md`).
 Chaque post du contrat est compté, stories comprises. Deux sources qui ne disent pas pareil : la plus récente, et tu le dis à Marc.
 
 **2. Avec des chiffres** : `chiffres` (les quatre qui répondent à l'objectif du brief, chacun comparé à quelque chose), puis le détail par post dans un `tableau`, avec les liens (`{ "texte": "Reel du 2 décembre", "lien": "https://…" }`). Un chiffre moyen se dit tel quel, avec ce qu'on en apprend : une marque pardonne un chiffre moyen, jamais un chiffre maquillé.
