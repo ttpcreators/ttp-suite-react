@@ -123,6 +123,19 @@ describe("un rendez-vous à une heure où Marc n'est pas libre : ajouté, et dit
     expect((await outil("creer_meet", { titre: "Visio Orli", date: "2027-01-15", heure: "16:30", duree: 120 })).texte).toContain(PAS_LIBRE);
     expect((await outil("creer_meet", { titre: "Visio Brio", date: "2027-01-12", heure: "15:00" })).texte).not.toContain("pas libre");
   });
+  it("à trente minutes d'une visio du même créateur, créé quand même : dit, et une seule fois", async () => {
+    tables.events = [rdv(1, "2027-01-07", "14:00", "Visio Kora × Zoé")];
+    const a = { titre: "Visio Lumio × Zoé", date: "2027-01-07", heure: "14:30" };
+    expect((await outil("creer_meet", a)).erreur).toBe(true);
+    for (const t of [(await outil("creer_meet", { ...a, forcer: true })).texte, (await outil("creer_evenement", { ...a, forcer: true })).texte]) {
+      expect(t).toContain("moins d'une heure entre les deux avec « Visio Kora × Zoé », à 14 h");
+      expect(t.match(/Visio Kora/g)).toHaveLength(1);
+    }
+    tables.events = [rdv(1, "2027-01-07", "14:00", "Publication reel Zoé", { type: "deadline" }), rdv(2, "2027-01-07", "14:30", "Visio Kora")];
+    const t = (await outil("creer_evenement", { titre: "Visio Brio", date: "2027-01-07", heure: "14:00" })).texte;
+    expect(t).toContain("Même créneau que « Publication reel Zoé »");
+    expect(t).toContain("moins d'une heure entre les deux avec « Visio Kora »");
+  });
   it("un appel déplacé : pendant l'entraînement, ou trop près d'un autre ; jamais gêné par lui même", async () => {
     const vers = async (champs: L) => (await outil("modifier_element", { table: "events", id: ID(2), champs })).texte;
     expect(await vers({ time: "18:00" })).toContain(PAS_LIBRE);

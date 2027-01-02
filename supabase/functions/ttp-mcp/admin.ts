@@ -458,7 +458,7 @@ const modifierElement: AdminTool = {
     const exclu = t.table === "creators" && "exclu" in fields ? await copierExclu(sb, after as Json | null) : "";
     // Un appel déplacé : à une heure où Marc est libre (_shared/visioLibre.ts).
     const e = t.table === "events" && ("date" in fields || "time" in fields) ? (after as Json | null) : null;
-    const heure = e && e.deleted !== true && e.time && rdvDeMarc(e) ? await alerteHeure(sb, { jour: String(e.date ?? "").slice(0, 10), heure: String(e.time) }, id).catch(() => "") : "";
+    const heure = e && e.deleted !== true && e.time && rdvDeMarc(e) ? await alerteHeure(sb, { jour: String(e.date ?? "").slice(0, 10), heure: String(e.time) }, { id }).catch(() => "") : "";
     return ok(`✓ ${rule.label} modifié${refused.length ? ` (champs refusés : ${refused.join(", ")})` : ""}.\n${changes.join("\n")}${auto.length ? `\n${auto.join("\n")}` : ""}${exclu}${heure}${noteTache}`);
   },
 };

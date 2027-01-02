@@ -40,7 +40,7 @@ import { ORIGINES, ORIGINE_LABEL, STATUTS_IDEE, completerCommentaire, ideeEnDoub
 import { readAppState } from "../_shared/appState.ts";
 import { listCreatorBoxes } from "../_shared/creatorBox.ts";
 import { enAvance } from "../_shared/enAvance.ts";
-import { alerteHeure, alerteMail, heuresLibres } from "./agendaMarc.ts";
+import { alerteHeure, alerteMail, heuresLibres, memeCreneau } from "./agendaMarc.ts";
 import { rdvDeMarc } from "../_shared/visioLibre.ts";
 import { numeroAffiche } from "../_shared/factureNumero.ts";
 import { aVerifierLine, alertesExclu, excluLine, excluState, foldName, memeCreateur, readExclusivites, sameBrand, texteAlerte, trouverCreateur, type Exclusivite } from "../_shared/exclusivites.ts";
@@ -3299,7 +3299,7 @@ const creerEvenement: Tool = {
     const interne = a.interne === true || /^\s*t[âa]che\s*:/i.test(str(a.titre, 200));
     // Un appel : à une heure où Marc est libre (_shared/visioLibre.ts).
     const appel = !interne && (choisi ? ["call", "reunion"].includes(type) : rdvDeMarc({ type, title: str(a.titre, 200), who }));
-    const heure = time && appel ? enAvance(alerteHeure(sb, { jour: date, heure: time })) : "";
+    const heure = time && appel ? enAvance(alerteHeure(sb, { jour: date, heure: time }, { titre: str(a.titre, 200) })) : "";
     const check = await verifierPlanning(sb, { date, time, title: str(a.titre, 200), who });
     if (check.doublon && a.forcer !== true) return ok(`Déjà au planning, rien à ajouter : ${check.doublon}. Une heure ou un détail à changer : modifier_element (table events). Si c'est bien un autre rendez-vous, rappelle avec forcer: true.`);
     // Relié à une collab ou à une idée (demande de Marc, 18/12/2026) : vérifiées avant d'écrire.
@@ -3330,7 +3330,7 @@ const creerEvenement: Tool = {
     } catch {
       /* la synchro horaire le poussera vers Google */
     }
-    return ok(`Ajouté au planning : « ${str(a.titre, 200)} » le ${frDay(date)}${time ? ` à ${time}` : ""}.${(pose as Json | null)?.id ? ` [rdv ${(pose as Json).id}]` : ""}${check.chevauche ? `\n⚠ Même créneau que ${check.chevauche}.` : ""}${await heure}`);
+    return ok(`Ajouté au planning : « ${str(a.titre, 200)} » le ${frDay(date)}${time ? ` à ${time}` : ""}.${(pose as Json | null)?.id ? ` [rdv ${(pose as Json).id}]` : ""}${memeCreneau(check.chevauche, await heure)}${await heure}`);
   },
 };
 
@@ -3643,7 +3643,7 @@ const creerMeet: Tool = {
     if ("error" in r) return fail(`Rendez-vous non créé : ${r.error.replace(/_/g, " ")}.`);
     if (inviter && !r.guests.length) return fail("Pour envoyer l'invitation, donne au moins une adresse dans `invites`.");
     const emails = Array.isArray(a.invites) ? a.invites.map((x) => String(x ?? "")) : [];
-    const heure = enAvance(alerteHeure(sb, { jour: r.date, heure: r.time, duree: r.duration }));
+    const heure = enAvance(alerteHeure(sb, { jour: r.date, heure: r.time, duree: r.duration }, { titre: r.title }));
     const check = await verifierPlanning(sb, { date: r.date, time: r.time, title: r.title, who, emails });
     if (check.doublon && a.forcer !== true) return fail(`Déjà au planning : ${check.doublon}. Rien n'est créé (aucune invitation envoyée). Si c'est bien un autre rendez-vous, rappelle avec forcer: true.`);
     const cal = `/calendars/${encodeURIComponent(CALENDAR_ID)}/events`;
@@ -3678,8 +3678,7 @@ const creerMeet: Tool = {
       `✓ Rendez-vous « ${r.title} » le ${frDay(r.date)} à ${r.time} (${r.duration} min), dans le Planning.`,
       meetUrl ? `Lien Google Meet : ${meetUrl}` : "Lien Meet pas encore prêt : il apparaîtra dans le Planning d'ici une minute.",
       r.invite ? `Invitation envoyée par Google à ${r.guests.join(", ")}.` : "Aucune invitation envoyée : donne le lien dans ta réponse.",
-      ...(check.chevauche ? [`⚠ Même créneau que ${check.chevauche}.`] : []),
-    ].join("\n") + await heure);
+    ].join("\n") + memeCreneau(check.chevauche, await heure) + await heure);
   },
 };
 

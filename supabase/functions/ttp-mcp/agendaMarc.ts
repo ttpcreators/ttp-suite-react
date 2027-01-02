@@ -28,14 +28,18 @@ export async function heuresLibres(sb: SupabaseClient, du: string, au: string): 
 
 /**
  * Un appel posé ou déplacé à une heure où Marc n'est pas libre : une ligne pour le lui dire, ou "".
- * `deplace` : l'id du rendez-vous modifié. À la création, celui qui commence à moins d'une heure est déjà dit par verifierPlanning.
+ * `lui` : le rendez-vous lui même (son id, ou son titre s'il vient d'être écrit), jamais comparé à lui même.
  */
-export async function alerteHeure(sb: SupabaseClient, m: { jour: string; heure: string; duree?: number }, deplace = ""): Promise<string> {
+export async function alerteHeure(sb: SupabaseClient, m: { jour: string; heure: string; duree?: number }, lui: { id?: string; titre?: string }): Promise<string> {
   const [c, a] = await Promise.all([reglagesVisio(sb), agendaMarc(sb, debutDe(m.jour, -1), debutDe(m.jour, 2))]);
-  const autres = (a?.lignes ?? []).filter((e) => (deplace ? e.id !== deplace : Math.abs((minutes(e.time) ?? 0) - (minutes(m.heure) ?? 0)) >= 60));
+  const autres = (a?.lignes ?? []).filter((e) => e.id !== lui.id && !(e.title === lui.titre && minutes(e.time) === minutes(m.heure)));
   const raison = c ? pasLibre(c, autres, m) : "";
   return raison ? `\n⚠ Marc n'est pas libre à cette heure (${raison}). Dis-le lui en une phrase, avec une autre heure ; il garde celle là s'il veut.` : "";
 }
+
+/** « Même créneau que… » (verifierPlanning), sauf quand l'alerte nomme déjà ce rendez-vous. */
+export const memeCreneau = (chevauche: string, alerte: string): string =>
+  chevauche && !alerte.includes(chevauche.split(" » le ")[0]) ? `\n⚠ Même créneau que ${chevauche}.` : "";
 
 /** Les heures écrites dans un brouillon où Marc n'est pas libre, ou "". Un mail sans heure ne lit rien. */
 export async function alerteMail(sb: SupabaseClient, mail: MailHeures, reglages?: Reglages): Promise<string> {

@@ -74,12 +74,14 @@ function datesDe(t: string, jour: Date): (Place & { jour: string })[] {
   return out.sort((x, y) => x.a - y.a);
 }
 
+/** « Décaler l'appel de 15 h à 18 h » : l'ancienne heure, puis la nouvelle. Pas une fourchette. */
+const DEPLACE = /\b(decal\w*|deplac\w*|report(er|e|ons|ez)|repouss\w*|avanc(er|ons|ez)|recul(er|e|ons|ez)|pass(er|e|ons)|recal\w*|chang\w*|move|moving|push|reschedul\w*|shift)\b/;
 const hhmm = (h: number, m: number) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 const heureParis = (ts: number) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(new Date(ts));
 function heuresDe(t: string): (Place & { heure: string })[] {
   const out: (Place & { heure: string })[] = [];
   // Une durée (« un appel de 2 h », « sous 24 h ») n'est pas une heure de rendez-vous ; « de 14 h à 16 h » commence à 14 h.
-  const duree = (i: number, fin: number) => !/^\s*(a|-|–|—|jusqu'a)\s*\d{1,2}\s*[h:]/.test(t.slice(fin, fin + 14)) && /\b(sous|dans|pendant|durant|within|for|duree|de|d')\s*$/.test(t.slice(Math.max(0, i - 12), i)) && !/\bpartir de\s*$/.test(t.slice(Math.max(0, i - 14), i));
+  const duree = (i: number, fin: number) => (DEPLACE.test(t.slice(0, i)) || !/^\s*(a|-|–|—|jusqu'a)\s*\d{1,2}\s*[h:]/.test(t.slice(fin, fin + 14))) && /\b(sous|dans|pendant|durant|within|for|duree|de|d')\s*$/.test(t.slice(Math.max(0, i - 12), i)) && !/\bpartir de\s*$/.test(t.slice(Math.max(0, i - 14), i));
   for (const m of t.matchAll(/\b(1[0-2]|[1-9])(?:[:.]([0-5]\d))?\s*(a\.?m|p\.?m)\b/g)) {
     const h = (Number(m[1]) % 12) + (m[3].startsWith("p") ? 12 : 0);
     out.push({ a: m.index, b: m.index + m[0].length, heure: hhmm(h, Number(m[2] ?? 0)) });
@@ -136,16 +138,25 @@ export function rdvProposes(o: { subject: string; body: string; receivedAt: numb
 
 // ── 1 bis. Les heures d'un mail à envoyer ───────────────────────────────────
 // Une heure refusée n'est pas proposée : « je ne suis plus libre à 11 h », « au lieu de 18 h ».
-const REFUS = /\b((pas|plus|not) (etre |be )?(libre|disponible|dispo|possible|available|free)|(peux|peut|pouvons|pourrai|pourrais|pourra|pourrons|convient|conviendra|va|ira|marche|colle|arrange|passe) (pas|plus)\b|indisponible|unavailable|deja pris|occupee?|entrainement|can't|cannot|can not|couldn't|won't be|unable to|isn't (available|free|possible)|doesn't work|does not work|(already|fully) booked|au lieu d[eu']|a la place d[eu']|plutot que|instead of|rather than)/;
+const REFUS = /\b((pas|plus|not) (etre |be )?(libre|disponible|dispo|possible|available|free)|(peux|peut|pouvons|pourrai|pourrais|pourra|pourrons|convient|conviendra|va|ira|marche|fonctionne|fonctionnera|colle|arrange|passe) (pas|plus)\b|impossible|indisponible|unavailable|empechement|deja pris|(suis|serai) prise?\b|occupee?|entrainement|annul\w+|cancel\w*|can't|cannot|can not|couldn't|won't be|unable to|isn't (available|free|possible)|doesn't work|does not work|(already|fully) booked|au lieu d[eu']|a la place d[eu']|plutot que|instead of|rather than)/;
 // Là où la phrase change d'avis : « pas mardi à 18 h, je vous propose mercredi ».
 const TOURNANT = /\b(mais|en revanche|par contre|plutot(?! que)|sinon|donc|alors|du coup|si|propos\w+|on (peut|pourrait|se|fait|dit|cale|decale|recale|deplace|part|passe)|peut-on|pouvez|pourriez|je (peux|prefere|(suis|serai) (libre|dispo\w*))|est-ce qu\w*|but|however|how about|what about|would|could|instead(?! of)|otherwise|if|so|shall we|let's|can we)\b/g;
 // Ce qui a une heure sans être un rendez-vous de Marc, sauf si le mail parle d'un appel juste à côté.
 const AUTRE_HEURE = /\b(story|stories|reels?|videos?|live|soiree|evenement|event|match|cours|seance|competition|course|diffus\w+|inauguration|vernissage|lancement|launch|au plus tard|dernier delai)\b/;
+// « Je suis dispo mardi à 18 h pour parler du tournage » propose un échange, pas un tournage.
+const ECHANGE = /\b(echanger|se parler|se voir|se rencontrer|(en|pour|de) parler|faire (le|un) point|creneaux?|slots?|to chat|to talk|catch up)\b/;
+const SAUF = /\b((avant|jusqu'a|before|until|by)\s+(les\s+)?|(sauf|hors|hormis|except)\s+(entre |de |a |between |from )?)$/;
+/** « entre 14 et 18h », « 17-18h », « from 5 to 8pm » : la première heure retrouve son « h ». Jamais « mardi 5 à 18h ». */
+const completer = (t: string) => t
+  .replace(/\b(entre|de|between|from)\s+(\d{1,2})\s*(et|a|and|to|-|–|—)\s*(\d{1,2})\s*(h|[ap]\.?m\b)/g, (_m, p, a, l, b, x) => `${p} ${a}${x} ${l} ${b}${x}`)
+  .replace(new RegExp(`(?<!(?:${JOURS})\\s{0,2})(?<![\\d/.:h-])\\b(\\d{1,2})\\s*([-–—])\\s*(\\d{1,2})\\s*(h|[ap]\\.?m\\b)`, "g"), (_m, a, l, b, x) => `${a}${x} ${l} ${b}${x}`);
 const LISTE = new RegExp(`^\\s*([-•*·–]|\\d{1,2}[.)]|(le )?(${JOURS})\\b)`);
 const enMinutes = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
 
-/** « le 6 à 18 h », sans jour ni mois : le prochain 6. */
-function leNumero(t: string, jour: Date): (Place & { jour: string })[] {
+/** « ce soir » : aujourd'hui. « le 6 à 18 h », sans jour ni mois : le prochain 6. */
+function autreJour(t: string, jour: Date): (Place & { jour: string })[] {
+  const soir = /\b(ce (soir|matin|midi)|cet apres-midi|tonight|this (morning|afternoon|evening))\b/.exec(t);
+  if (soir) return [{ a: soir.index, b: soir.index + soir[0].length, jour: iso(jour) }];
   const m = /\b(?:le|the)\s+(\d{1,2})(?:er|st|nd|rd|th)?\b(?!\s*(?:h\b|h\d|:\d|%|€|eur|k\b|am\b|pm\b))/.exec(t);
   for (let n = 0; m && n <= 62; n++) {
     const d = addDays(jour, n);
@@ -161,8 +172,8 @@ function leNumero(t: string, jour: Date): (Place & { jour: string })[] {
  */
 export function heuresDuBrouillon(o: { subject: string; body: string; at: number }): Creneau[] {
   const jour = parisDay(o.at), auj = iso(jour), limite = iso(addDays(jour, HORIZON_JOURS)), maintenant = heureParis(o.at);
-  const plates = sentences("", stripQuoted(o.body)).map(fold);
-  const dates = plates.map((t) => { const d = datesDe(t, jour); return d.length ? d : leNumero(t, jour); });
+  const plates = sentences("", stripQuoted(o.body)).map((x) => completer(fold(x)));
+  const dates = plates.map((t) => { const d = datesDe(t, jour); return d.length ? d : autreJour(t, jour); });
   const out = new Map<string, Creneau>();
   /** Le titre d'une liste (« Les dates de publication : ») dit de quoi parlent ses lignes. */
   const titreDe = (i: number) => {
@@ -171,12 +182,12 @@ export function heuresDuBrouillon(o: { subject: string; body: string; at: number
     return LISTE.test(plates[i]) && /:\s*$/.test(plates[n] ?? "") ? plates[n] : "";
   };
   const autreChose = (i: number) => {
-    const dit = `${titreDe(i)} ${plates[i]}`;
-    return LIGNES_FERMETURE.test(plates[i]) || (!FORT.test(dit) && AUTRE_DATE.test(dit)) ||
-      (AUTRE_HEURE.test(dit) && !FORT.test([dit, plates[i - 1], plates[i + 1], fold(o.subject)].join(" ")));
+    const dit = `${titreDe(i)} ${plates[i]}`, echange = FORT.test(dit) || ECHANGE.test(dit) || PERSO.test(dit);
+    return (!echange && (LIGNES_FERMETURE.test(plates[i]) || AUTRE_DATE.test(dit))) ||
+      (AUTRE_HEURE.test(dit) && !echange && !FORT.test([dit, plates[i - 1], plates[i + 1], fold(o.subject)].join(" ")));
   };
   plates.forEach((t, i) => {
-    const heures = heuresDe(t).filter((h) => !/\b(avant|jusqu'a|before|until|by)\s+(les\s+)?$/.test(t.slice(0, h.a)));
+    const heures = heuresDe(t);
     if (!heures.length || autreChose(i)) return;
     // « Lundi 4, je ne suis plus libre. On décale à 17 h 15 ? » : le jour est dans une des deux phrases d'avant.
     const avant = [i - 1, i - 2].find((n) => dates[n]?.length);
@@ -189,12 +200,14 @@ export function heuresDuBrouillon(o: { subject: string; body: string; at: number
     /** « 14 h à 18 h », « entre 14 h et 18 h » : la deuxième heure finit la première. « 14 h et 18 h » en fait deux. */
     const fourchette = (n: number) => {
       const mot = heures[n + 1] ? t.slice(heures[n].b, heures[n + 1].a).trim() : "";
-      return /^([-–—]|a|to)$/.test(mot) || (/^(et|and)$/.test(mot) && /\b(entre|between)\s*$/.test(t.slice(0, heures[n].a)));
+      return (/^([-–—]|a|to)$/.test(mot) && !DEPLACE.test(t.slice(0, heures[n].a))) || (/^(et|and)$/.test(mot) && /\b(entre|between)\s*$/.test(t.slice(0, heures[n].a)));
     };
     // « à 18 h mardi, à 15 h mercredi » : l'heure vient avant son jour. Sinon, elle suit le sien.
     const heureDevant = !!jours.length && heures[0].a < jours[0].a;
     heures.forEach((h, n) => {
-      if (refusee(h.a) || (n > 0 && fourchette(n - 1))) return;
+      // « décaler de mardi 15 h à mercredi 18 h » : 15 h est l'ancienne.
+      const ancienne = !!heures[n + 1] && DEPLACE.test(t.slice(0, h.a)) && /^\s*(a|au|vers|to)\b/.test(t.slice(h.b, heures[n + 1].a));
+      if (ancienne || refusee(h.a) || SAUF.test(t.slice(0, h.a)) || (n > 0 && fourchette(n - 1))) return;
       let k = heureDevant ? jours.findIndex((x) => x.a >= h.b) : jours.findLastIndex((x) => x.b <= h.a);
       if (k < 0) k = heureDevant ? jours.length - 1 : 0;
       if (!jours[k] || /\b(avant|d'ici|jusqu'a|before|until|by)\s+(le |the |a )?$/.test(t.slice(0, jours[k].a))) return;
