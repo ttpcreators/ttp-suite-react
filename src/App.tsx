@@ -18,6 +18,7 @@ import { GlobalSearch } from "@/components/GlobalSearch";
 import { TtpBrief, TtpCollabs, TtpContacts, TtpHome, TtpMail, TtpMore, TtpPerson, TtpPlanning, TtpSearch, TtpTodo } from "@/components/icons/ttp-icons";
 import { CommandPalette } from "@/components/CommandPalette";
 import { openCommandPalette } from "@/lib/commandPalette";
+import { useLitAppels } from "@/lib/appelsDb";
 import { RestrictedViewsContext } from "@/lib/restrictedViews";
 import { Toaster, toast } from "@/components/ui/toast";
 import { ConfirmHost, askConfirm } from "@/components/ui/action-menu";
@@ -86,6 +87,7 @@ import { PAGE_MERGES, pageMerge } from "@/lib/pageMerges";
 import { MergedPage } from "@/components/ui/merged-page";
 import { useAppBadge, useCloseMailNotifications } from "@/lib/appBadge";
 import { unreadCount, useNotifLocal } from "@/lib/notifLocal";
+import { marquerMaison } from "@/lib/mediakitSlug";
 import { BootSkeleton, PageSkeleton } from "@/components/boot-skeleton";
 
 // Lien du mail « Mot de passe oublié » : lu au chargement, avant que Supabase ne retire le
@@ -128,6 +130,7 @@ const Acces = lazy(lazyImport(() => import("@/views/Acces").then((m) => ({ defau
 const Objectifs = lazy(lazyImport(() => import("@/views/Objectifs").then((m) => ({ default: m.Objectifs })), "Objectifs"));
 const Debrief = lazy(lazyImport(() => import("@/views/Debrief").then((m) => ({ default: m.Debrief })), "Debrief"));
 const Envois = lazy(lazyImport(() => import("@/views/Envois").then((m) => ({ default: m.Envois })), "Envois"));
+const Appels = lazy(lazyImport(() => import("@/views/Appels").then((m) => ({ default: m.Appels })), "Appels"));
 const Checklist = lazy(lazyImport(() => import("@/views/Checklist").then((m) => ({ default: m.Checklist })), "Checklist"));
 const Mediakit = lazy(lazyImport(() => import("@/views/Mediakit").then((m) => ({ default: m.Mediakit })), "Mediakit"));
 const Templates = lazy(lazyImport(() => import("@/views/Templates").then((m) => ({ default: m.Templates })), "Templates"));
@@ -194,6 +197,7 @@ const VIEWS: Partial<Record<ViewId, ComponentType>> = {
   objectifs: Objectifs,
   debrief: Debrief,
   envois: Envois,
+  appels: Appels,
   checklist: Checklist,
   mediakit: Mediakit,
   templates: Templates,
@@ -215,6 +219,7 @@ const OUVRIR_OBJET: Partial<Record<string, OpenIntent>> = {
   agent: "proposition:open",
   pagesvente: "page-vente:open",
   envois: "envois:open",
+  appels: "appels:open",
   ideas: "idea:voir",
   briefs: "brief:voir",
   documents: "document:voir",
@@ -262,6 +267,9 @@ const PhoneKeptView = memo(ViewContent);
 /** Pages réservées aux fondateurs (cachées à un membre, côté menus comme côté pages). */
 const FOUNDER_ONLY: ViewId[] = ["facturation", "reversements", "compta", "relances", "echeances", "acces", "diagnostique", "agent"];
 const NO_HIDDEN_IDS: ViewId[] = [];
+/** « Appels » : deux comptes seulement, le niveau fondateur ne suffit pas (src/lib/appelsDb.ts). */
+const SANS_APPELS: ViewId[] = ["appels"];
+const CACHEES_MEMBRE: ViewId[] = [...FOUNDER_ONLY, ...SANS_APPELS];
 
 /** Vues sans en-tête de page posé par App (elles affichent leur propre titre, ou aucun). */
 const NO_PAGE_HEADER: ViewId[] = ["parametres"];
@@ -943,6 +951,7 @@ export default function App() {
           setProfile(row ? { role: row.role, creator_name: row.creator_name } : { role: "none", creator_name: null });
           // Rôle retenu pour la prochaine ouverture sans réseau (agence seulement) ; un autre
           // rôle ne garde aucune copie sur l'appareil.
+          if (row) marquerMaison();
           if (row?.role === "agency") void saveProfileCopy(uid, row);
           else void wipeCopies();
         });
@@ -1117,7 +1126,8 @@ export default function App() {
   // Rôle agence : fondateur = accès total ; membre = tout SAUF Finance & Accès.
   const isFounder = agencyRole === "founder";
   // Liste stable d'un rendu à l'autre : les pages gardées ouvertes qui la lisent ne se redessinent pas pour rien.
-  const hiddenIds = isFounder ? NO_HIDDEN_IDS : FOUNDER_ONLY;
+  const litAppels = useLitAppels(isFounder);
+  const hiddenIds = !isFounder ? CACHEES_MEMBRE : litAppels ? NO_HIDDEN_IDS : SANS_APPELS;
   const canSee = (id: ViewId) => !hiddenIds.includes(id);
   // Dans les menus : ni les pages fondateur (pour un membre), ni les pages rangées.
   const navHidden = [...hiddenIds, ...parked];

@@ -271,10 +271,14 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
     id: uid("e", 300 + i), jeton: String(i + 1).repeat(24), type, titre: ref ?? String(type), ref, marque: collabs[c].brand, createur: collabs[c].creator, objet_id, vers, nom_attendu, langue: "fr", chemin: `doc/${uid("e", 300 + i)}.pdf`,
     destinataire: `${sansAccent(nom_attendu).toLowerCase().replace(/[^a-z]/g, "")}@example.com`, envoye_le: iso(j, 9), recu_le: recu === null ? null : iso(recu, 8), recu_par, relance_le: null, ferme_le: null, expire_le: iso(j + 60), created_at: iso(j, 9),
   }));
-  const tous: Tables = { ...suite.tables, envois, memoire_createurs, email_activity, creator_mail_settings, agents, mcp_grants, actions, ig_threads, ig_messages, ig_sync_state, messages: nouvelles, profiles: [profil], creators, collabs, todos, events, briefs, contacts, invoices, ideas, gifting, module_rows, prospects, documents, agency_activity, creator_roadmap };
+  // Les media kits envoyés par mail, et qui les a ouverts (page Envois, fiche d'un contact).
+  const suivi_resume = contacts.slice(0, 7).flatMap((c, i) => [["mediakit/nina-valois", i % 3 === 0 ? 0 : i], ["mediakit/agence", i === 2 ? 1 : 0]].map(([page, n]) => ({
+    email: c.email, page, premier_envoi: iso(-20 - i, 9), dernier_envoi: iso(-20 - i, 9), envois: 1, ouvertures: n, premiere: n ? iso(-12 - i, 10) : null, derniere: n ? iso(-i, 11) : null,
+  })));
+  const tous: Tables = { ...suite.tables, envois, suivi_resume, memoire_createurs, email_activity, creator_mail_settings, agents, mcp_grants, actions, ig_threads, ig_messages, ig_sync_state, messages: nouvelles, profiles: [profil], creators, collabs, todos, events, briefs, contacts, invoices, ideas, gifting, module_rows, prospects, documents, agency_activity, creator_roadmap };
   // Côté créateur, les règles de la base ne laissent voir que ses lignes : même chose ici.
   const tables: Tables = role === "agency" ? tous : {
-    ...tous, envois: [], creators: creators.slice(0, 1), collabs: collabs.filter(aMoi), events: events.filter(aMoi), briefs: briefs.filter(aMoi), messages: nouvelles.filter(aMoi), invoices: invoices.filter(aMoi), documents: documents.filter(aMoi), memoire_createurs: [], agents: [], actions: [], ig_threads: [], ig_messages: [], ig_sync_state: [], prospects: [], contacts: [], module_rows: [], agency_activity: [], email_activity: [],
+    ...tous, envois: [], suivi_resume: [], creators: creators.slice(0, 1), collabs: collabs.filter(aMoi), events: events.filter(aMoi), briefs: briefs.filter(aMoi), messages: nouvelles.filter(aMoi), invoices: invoices.filter(aMoi), documents: documents.filter(aMoi), memoire_createurs: [], agents: [], actions: [], ig_threads: [], ig_messages: [], ig_sync_state: [], prospects: [], contacts: [], module_rows: [], agency_activity: [], email_activity: [],
     public_mediakit: [{ name: nom(0), mediakit: creators[0].mediakit, sort_order: 0 }],
     // Sa cloche : ce que l'agence vient de faire pour elle.
     activity_events: [["todo", todos[1].id, "Envoyer deux idées de miniature", "new", 0, 9], ["todo", todos[0].id, "Filmer la séance de fractionné pour Maison Alba", "progress", 0, 8], ["brief", briefs.find(aMoi)?.id, "Maison Alba", "text", -1, 17]].map(([object_type, object_id, object_title, what, j, h], i) => ({

@@ -3,8 +3,9 @@
 // L'écoute (telegram.mjs ecoute) regarde chaque minute, sans lancer Claude :
 //   1. un rendez-vous commence dans 10 minutes ou moins : Telegram sonne, avec le lien de la visio ;
 //   2. il a commencé depuis une minute et Marc n'a pas touché « J'y suis » : ça sonne une 2e fois.
-//   3. à 19 h, une visio finie dont Marc n'a pas raconté le résultat : la question revient, une fois
-//      par soir, trois soirs au plus (27 décembre 2026 ; l'app fait la liste, _shared/apresVisio.ts).
+//   3. un appel fini : une question dès que Marc est libre (1er janvier 2027 : avant, alfred.sh la posait
+//      à l'heure pile, une par appel), puis à 19 h s'il ne l'a pas raconté, une fois par soir, trois
+//      soirs au plus (27 décembre 2026 ; l'app fait la liste, _shared/apresVisio.ts).
 //   4. une date de visio ou de rendez-vous proposée par mail, absente de l'agenda : rappelée deux heures
 //      après, puis une fois par jour jusqu'à ce qu'elle y soit, réglée d'un toucher ou passée (30 décembre
 //      2026 ; l'app compare au Planning, _shared/dateProposee.ts).
@@ -12,7 +13,7 @@
 // etat/rdv-du-jour.txt quand l'app ne répond pas ou ne connaît pas ce rendez-vous. Ce qui a sonné est
 // gardé dans etat/alarmes.json. Logique pure ici, testée par tests/alarmes.test.ts.
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const MINUTE = 60_000;
@@ -43,7 +44,7 @@ export function rdvDuFichier(texte, jour) {
  */
 export function fusionRdv(app, fichier) {
   const out = [...(app ?? [])];
-  for (const r of fichier ?? []) if (!out.some((x) => x.heure === r.heure || plat(x.titre) === plat(r.titre))) out.push(r);
+  for (const r of fichier ?? []) if (!out.some((x) => x.heure === r.heure || plat(x.titre) === plat(r.titre))) out.push({ ...r, horsApp: true });
   return out;
 }
 
@@ -93,43 +94,101 @@ export const demandeRetard = (cle) => `(rendez-vous) Je suis en retard à mon re
 export const SOIR = ["19:00", "20:00"];
 const cleSoir = (jour) => `${jour} visios`;
 
-/** Les visios à redemander maintenant ([] : trop tôt, déjà demandé ce soir, ou tout est noté). */
-export function visiosDuSoir(aDebriefer, faits, { jour, heure }) {
+const IDENTIFIE = (v) => /^[0-9a-f-]{36}$/i.test(v?.id ?? "") && !!v.titre;
+const cleDebrief = (v) => `${v.jour} debrief:${v.id || v.heure}`;
+
+/**
+ * Les visios à redemander maintenant ([] : trop tôt, déjà demandé ce soir, ou tout est noté). Un appel
+ * demandé depuis moins de deux heures attend le soir suivant, sauf si Marc a touché « Plus tard ».
+ */
+export function visiosDuSoir(aDebriefer, faits, { jour, heure }, maintenant = Date.now()) {
   if (heure < SOIR[0] || heure >= SOIR[1] || faits[cleSoir(jour)]) return [];
-  return (Array.isArray(aDebriefer) ? aDebriefer : []).filter((v) => /^[0-9a-f-]{36}$/i.test(v?.id ?? "") && v.titre).slice(0, 5);
+  const frais = (v) => { const f = faits[cleDebrief(v)]; return !!f?.demande && !f.tard && maintenant - f.demande < 120 * MINUTE; };
+  return (Array.isArray(aDebriefer) ? aDebriefer : []).filter((v) => IDENTIFIE(v) && !frais(v)).slice(0, 5);
+}
+
+/** Minutes après le début où un appel est compté comme fini (la même règle que l'app). */
+export const FINI_MIN = 45;
+/** La fin prévue à l'agenda n'est pas passée (5 minutes de marge) : un appel d'une heure n'est pas fini après 45 minutes. */
+export const pasFini = (r, heure) => /^\d{2}:\d{2}$/.test(r?.fin ?? "") && minutes(heure) < minutes(r.fin) + 5;
+/** Duo Calls App est relié : sa fiche arrive par iCloud après la fin de l'appel. La question l'attend un peu. */
+export const FINI_DUO_MIN = 60;
+/**
+ * Les appels d'aujourd'hui à faire raconter maintenant, de 8 h à 21 h 30 : finis, jamais demandés, et aucun autre
+ * rendez-vous en cours ou dans les 10 minutes. Des appels qui s'enchaînent : une seule question, à la fin.
+ * `finies` : la liste de l'app. Un rendez-vous que l'app ne connaît pas (`horsApp`) compte aussi, pendant 3 heures.
+ */
+export function visiosFinies(finies, rdvs, faits, { jour, heure }, fini = FINI_MIN) {
+  if (heure < "08:00" || heure >= "21:30") return [];
+  const depuis = (r) => minutes(heure) - minutes(r.heure);
+  const dure = (r) => depuis(r) < fini || pasFini(rdvs.find((x) => x.heure === r.heure && x.fin), heure);
+  if (rdvs.some((r) => dure(r) && depuis(r) >= -AVANT_MIN)) return [];
+  const sansFiche = rdvs.filter((r) => r.horsApp && depuis(r) >= fini && depuis(r) < 180).map((r) => ({ id: "", jour, heure: r.heure, titre: r.titre }));
+  return [...(Array.isArray(finies) ? finies : []).filter((v) => IDENTIFIE(v) && v.jour === jour && !(v.heure && dure(v))), ...sansFiche].filter((v) => !faits[cleDebrief(v)]).slice(0, 8);
+}
+
+/** Le copilote d'appel a écrit un compte rendu depuis le début de ce rendez-vous : rien à demander. */
+function dejaRaconte(here, v, { heure }, maintenant) {
+  const debut = maintenant - (minutes(heure) - minutes(v.heure)) * MINUTE;
+  try {
+    return readdirSync(join(here, "etat/appels")).some((f) => statSync(join(here, "etat/appels", f)).mtimeMs >= debut);
+  } catch {
+    return false; // pas de dossier : aucun compte rendu
+  }
+}
+
+/** Quand la question reviendra : « Ce soir, 19 h », « Demain, 19 h », « Lundi, 19 h ». */
+export function prochainSoir({ jour, heure }) {
+  let j = heure >= "18:30" ? demainDe(jour) : jour;
+  while ([0, 6].includes(new Date(`${j}T12:00:00Z`).getUTCDay())) j = demainDe(j);
+  const nom = j === jour ? "ce soir" : j === demainDe(jour) ? "demain" : JOURS_FR[new Date(`${j}T12:00:00Z`).getUTCDay()];
+  return `${nom[0].toUpperCase()}${nom.slice(1)}, 19 h`;
 }
 
 // Le titre vient d'une invitation : il s'échappe avant la mise en forme HTML de Telegram.
 const html = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const frJour = (j, jour) => (j === jour ? "aujourd'hui" : `le ${j.slice(8, 10)}/${j.slice(5, 7)}`);
 
-/** La question : courte, à répondre en vocal, un bouton quand il n'y a rien à raconter. */
-export function messageVisios(visios, jour) {
+/** La question : courte, à répondre en vocal, un bouton quand il n'y a rien à raconter. `soir` : elle revient à 19 h. */
+export function messageVisios(visios, jour, soir = true) {
   const une = visios.length === 1;
   const quand = (v) => `${frJour(v.jour, jour)}${v.heure ? ` à ${v.heure}` : ""}`;
   const court = (t) => (t.length > 22 ? `${t.slice(0, 21).trimEnd()}…` : t);
-  const titre = une ? "TA VISIO, ELLE A DONNÉ QUOI ?" : `TES ${visios.length} VISIOS, ELLES ONT DONNÉ QUOI ?`;
-  const corps = une
-    ? `${visios[0].titre} (${quand(visios[0])})\n\nRéponds-moi en vocal, même 10 secondes : je prépare le devis ou le mail ce soir.`
-    : `${visios.map((v) => `• ${v.titre} (${quand(v)})`).join("\n")}\n\nUn seul vocal suffit, une phrase pour chacune : je prépare les devis et les mails ce soir.`;
+  const titre = une ? "TON APPEL, IL A DONNÉ QUOI ?" : `TES ${visios.length} APPELS, ILS ONT DONNÉ QUOI ?`;
+  const quoi = une
+    ? soir ? "Un vocal, même 10 secondes : je prépare la suite ce soir." : "Un vocal de 30 secondes ou deux lignes : ce qui s'est dit, ce qui est promis, la suite."
+    : "Un seul vocal suffit, une phrase pour chacun.";
+  const corps = `${une ? `${visios[0].titre} (${quand(visios[0])})` : visios.map((v) => `• ${v.titre} (${quand(v)})`).join("\n")}\n\n${quoi}${soir ? "" : "\nTu as le compte rendu ou l'audio de ton appli ? Partage-le ici."}`;
   return {
     text: `<b>${titre}</b>\n${html(corps)}`,
     plain: `${titre}\n${corps}`,
     html: true,
-    boutons: visios.map((v) => [
-      { text: une ? "Pas eu lieu" : `Pas eu lieu : ${court(v.titre)}`, callback_data: `visio-non:${v.id}` },
-      { text: "Rien à suivre", callback_data: `visio-rien:${v.id}` },
-    ]),
+    boutons: [
+      ...visios.map((v) => [
+        { text: une ? "Pas eu lieu" : `Pas eu lieu : ${court(v.titre)}`, callback_data: v.id ? `visio-non:${v.id}` : `debrief ${v.heure} : pas eu lieu` },
+        { text: "Rien à suivre", callback_data: v.id ? `visio-rien:${v.id}` : `debrief ${v.heure} : rien à suivre` },
+      ]),
+      ...(soir ? [] : [[{ text: "Plus tard", callback_data: "visio-tard" }]]),
+    ],
   };
 }
 
-/** Un bouton de la question du soir touché : ce qu'Alfred reçoit, sinon null. */
+/** Un bouton de la question touché : { geste: « non » | « rien », id }, { geste: « tard » }, sinon null. */
 export function boutonVisio(data) {
-  const m = /^visio-(non|rien):([0-9a-f-]{36})$/i.exec(String(data ?? ""));
-  if (!m) return null;
-  return m[1] === "non"
-    ? `(visio) [rdv ${m[2]}] n'a pas eu lieu. Note-le (noter_visio, pas_eu_lieu) et prépare le message pour recaler si c'était une marque ou un créateur.`
-    : `(visio) [rdv ${m[2]}] : rien à suivre. Note-le (noter_visio, interne), sans me répondre.`;
+  const m = /^visio-(?:(non|rien):([0-9a-f-]{36})|(tard))$/i.exec(String(data ?? ""));
+  return !m ? null : m[3] ? { geste: "tard" } : { geste: m[1], id: m[2] };
+}
+
+/** « Plus tard » : les appels du message, pour que la question revienne ce soir même s'il est bientôt 19 h. */
+export const clesDuClavier = (clavier, jour) => (clavier ?? []).flat().flatMap((b) => {
+  const id = /^visio-non:([0-9a-f-]{36})$/i.exec(b.callback_data ?? "")?.[1];
+  return id ? [cleDebrief({ jour, id })] : [];
+});
+
+/** Ce qu'Alfred reçoit après le toucher, null s'il n'y a rien à faire. `note` : l'app l'a déjà noté. */
+export function suiteVisio({ id, geste }, note) {
+  if (geste === "non") return `(visio) [rdv ${id}] n'a pas eu lieu. ${note ? "C'est déjà noté." : "Note-le (noter_visio, pas_eu_lieu)."} Si c'était une marque ou un créateur, prépare le message pour recaler. Sinon, rien.`;
+  return note ? null : `(visio) [rdv ${id}] : rien à suivre. Note-le (noter_visio, interne), sans me répondre.`;
 }
 
 // ── Les dates proposées qui ne sont pas à l'agenda ──────────────────────────
@@ -217,38 +276,48 @@ export function lireFaits(here) {
     return {}; // absent ou illisible : rien n'a encore sonné
   }
 }
-/** Note une étape, et oublie les jours d'avant. */
-export function noterFait(here, cle, etape, valeur = Date.now()) {
+/** Note une étape, et oublie les jours passés. Une clé datée de plus tard (un créneau du 20) n'efface pas ceux d'ici là. */
+export function noterFait(here, cle, etape, valeur = Date.now(), aujourdhui = parisMaintenant().jour) {
   const faits = lireFaits(here);
-  const jour = cle.slice(0, 10);
-  const garde = Object.fromEntries(Object.entries(faits).filter(([k]) => k.slice(0, 10) >= jour));
+  const depuis = cle.slice(0, 10) < aujourdhui ? cle.slice(0, 10) : aujourdhui;
+  const garde = Object.fromEntries(Object.entries(faits).filter(([k]) => k.slice(0, 10) >= depuis));
   garde[cle] = { ...garde[cle], [etape]: valeur };
   writeFileSync(fichierFaits(here), JSON.stringify(garde));
 }
 
 /**
  * Un tour d'alarme (chaque minute). `lireApp` : les rendez-vous de l'app ({ jour, rdv }) ou null ;
- * `absent(jour)` : Marc est en vacances, la question du soir attend. `envoyer` : envoie un message qui sonne. L'étape est notée AVANT l'envoi, et reprise s'il rate :
- * jamais deux fois la même alarme. Renvoie les alarmes parties.
+ * `absent(jour)` : Marc est en vacances, les questions attendent. `occupe()` : Alfred lui répond.
+ * `couvert(visio)` : Duo Calls App l'a enregistrée, son compte rendu se fait seul (duo.mjs). `branche()` : Duo Calls App est
+ * relié, la question attend un peu plus, le temps que sa fiche arrive. `envoyer` : envoie un message qui sonne. L'étape est
+ * notée AVANT l'envoi, et reprise s'il rate : jamais deux fois la même alarme. Renvoie les alarmes parties.
  */
-export function creerAlarmes({ here, lireApp, envoyer, absent = () => false, toutesLesMs = 5 * 60_000 }) {
+export function creerAlarmes({ here, lireApp, envoyer, absent = () => false, occupe = () => false, couvert = () => false, branche = () => false, toutesLesMs = 5 * 60_000 }) {
   let app = null;
   let luLe = 0;
   let enCours = false;
-  return async (now = new Date()) => {
+  let duJour = [];
+  // Ce que l'ancien alfred.sh avait déjà demandé le jour de la mise à jour (2 janvier 2027) : pas deux fois.
+  const avant = existsSync(join(here, "etat/rdv-debriefs.txt")) ? readFileSync(join(here, "etat/rdv-debriefs.txt"), "utf8").split("\n") : [];
+  const demandeAvant = (v) => !!v.heure && avant.some((l) => l.startsWith(`${v.jour} ${v.heure}`));
+  const lire = async (now, jour) => {
+    luLe = now.getTime();
+    const r = await lireApp().catch(() => null);
+    const bon = !!r && r.jour === jour && Array.isArray(r.rdv);
+    // L'app ne répond pas : la dernière liste du jour sert encore.
+    if (bon) app = r;
+    return bon;
+  };
+  const tour = async (now = new Date()) => {
     if (enCours) return [];
     enCours = true;
     try {
       const ici = parisMaintenant(now);
       if (app && app.jour !== ici.jour) app = null;
-      if (now.getTime() - luLe >= toutesLesMs) {
-        luLe = now.getTime();
-        const r = await lireApp().catch(() => null);
-        // L'app ne répond pas : la dernière liste du jour sert encore.
-        if (r && r.jour === ici.jour && Array.isArray(r.rdv)) app = r;
-      }
+      if (now.getTime() - luLe >= toutesLesMs) await lire(now, ici.jour);
       const f = join(here, "etat/rdv-du-jour.txt");
-      const rdvs = fusionRdv(app?.rdv, existsSync(f) ? rdvDuFichier(readFileSync(f, "utf8"), ici.jour) : []);
+      const fusion = () => (duJour = fusionRdv(app?.rdv, existsSync(f) ? rdvDuFichier(readFileSync(f, "utf8"), ici.jour) : []));
+      const rdvs = fusion();
       const parties = [];
       for (const a of alarmesDues(rdvs, lireFaits(here), ici)) {
         noterFait(here, a.cle, a.etape);
@@ -262,7 +331,27 @@ export function creerAlarmes({ here, lireApp, envoyer, absent = () => false, tou
           console.error(`${new Date().toISOString()} alarme ${a.cle} : ${e.message}`);
         }
       }
-      const soir = absent(ici.jour) ? [] : visiosDuSoir(app?.aDebriefer, lireFaits(here), ici);
+      const aRaconter = () => (absent(ici.jour) || occupe() ? [] : visiosFinies(app?.finies, fusion(), lireFaits(here), ici, branche() ? FINI_DUO_MIN : FINI_MIN).filter((v) => !demandeAvant(v) && !dejaRaconte(here, v, ici, now.getTime()) && !couvert(v)));
+      // La liste a jusqu'à 5 minutes : relue juste avant de demander, Marc vient peut-être de raconter.
+      if (aRaconter().length && (luLe === now.getTime() || (await lire(now, ici.jour)))) {
+        const visios = aRaconter();
+        if (visios.length) {
+          for (const v of visios) {
+            noterFait(here, cleDebrief(v), "demande", now.getTime());
+            noterFait(here, cleDebrief(v), "heure", v.heure);
+          }
+          try {
+            await envoyer(messageVisios(visios, ici.jour, false));
+            parties.push({ cle: cleDebrief(visios[0]), etape: "debrief", rdv: visios });
+          } catch (e) {
+            const faits = lireFaits(here);
+            for (const v of visios) delete faits[cleDebrief(v)];
+            writeFileSync(fichierFaits(here), JSON.stringify(faits));
+            console.error(`${new Date().toISOString()} débrief : ${e.message}`);
+          }
+        }
+      }
+      const soir = absent(ici.jour) ? [] : visiosDuSoir(app?.aDebriefer, lireFaits(here), ici, now.getTime()).filter((v) => !couvert(v));
       if (soir.length) {
         noterFait(here, cleSoir(ici.jour), "demande");
         try {
@@ -276,17 +365,17 @@ export function creerAlarmes({ here, lireApp, envoyer, absent = () => false, tou
         }
       }
       // Une date proposée, pas à l'agenda : vue (Alfred l'a notée sans heure de mail), puis rappelée.
-      for (const d of (Array.isArray(app?.aCaler) ? app.aCaler : []).filter(lisible)) if (!d.vuLe && !lireFaits(here)[cleDate(d)]?.vu) noterFait(here, cleDate(d), "vu", now.getTime());
+      for (const d of (Array.isArray(app?.aCaler) ? app.aCaler : []).filter(lisible)) if (!d.vuLe && !lireFaits(here)[cleDate(d)]?.vu) noterFait(here, cleDate(d), "vu", now.getTime(), ici.jour);
       for (const d of datesARappeler(app?.aCaler, lireFaits(here), ici, now.getTime(), absent(ici.jour))) {
-        const avant = lireFaits(here)[cleDate(d)];
-        noterFait(here, cleDate(d), "demande", now.getTime());
-        noterFait(here, cleDate(d), "date", { options: d.options.map(({ jour, heure }) => ({ jour, heure })), fil: d.fil, boite: d.boite });
+        const dejaNote = lireFaits(here)[cleDate(d)];
+        noterFait(here, cleDate(d), "demande", now.getTime(), ici.jour);
+        noterFait(here, cleDate(d), "date", { options: d.options.map(({ jour, heure }) => ({ jour, heure })), fil: d.fil, boite: d.boite }, ici.jour);
         try {
           await envoyer(messageDate(d));
           parties.push({ cle: cleDate(d), etape: "agenda", rdv: d });
         } catch (e) {
           const faits = lireFaits(here);
-          if (avant) faits[cleDate(d)] = avant;
+          if (dejaNote) faits[cleDate(d)] = dejaNote;
           else delete faits[cleDate(d)];
           writeFileSync(fichierFaits(here), JSON.stringify(faits));
           console.error(`${new Date().toISOString()} date à caler : ${e.message}`);
@@ -297,4 +386,7 @@ export function creerAlarmes({ here, lireApp, envoyer, absent = () => false, tou
       enCours = false;
     }
   };
+  /** Les rendez-vous d'aujourd'hui, lus au dernier tour (moments.mjs : jamais pendant un appel). */
+  tour.rdvs = () => duJour;
+  return tour;
 }

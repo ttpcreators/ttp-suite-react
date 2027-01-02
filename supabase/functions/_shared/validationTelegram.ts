@@ -15,13 +15,15 @@
 // contrôles (proposition encore à valider, moins de 7 jours, agent du compte de Marc).
 // Règles PURES, testées par validationTelegram.test.ts.
 // ============================================================================
-import { carteAction } from "./carteAction.ts";
-import { carteMail, sansRisque } from "./carteMail.ts";
+import { carteAction, carteActionDecidee } from "./carteAction.ts";
+import { carteDecidee, carteMail, createurDuTitre, engagementsForts, titreCarte } from "./carteMail.ts";
+import { blocMailRecu, type MailRecu } from "./mailDeplie.ts";
 import { motifPerime } from "./cciLecture.ts";
+import { estProspection, misDeCote, programmePlusTard, quandPart, raisonPasParti } from "./envoisValides.ts";
 export { createurDuTitre, titreCarte } from "./carteMail.ts";
 
 export type Clic =
-  | { ok: true; valider: boolean; action: string; callbackId: string; chatId: number; messageId: number; tout?: boolean; modifier?: boolean; nePasRepondre?: boolean; pasClair?: boolean; plus?: boolean; retour?: boolean; demain?: boolean; annuler?: boolean; prevenir?: boolean; rapide?: string }
+  | { ok: true; valider: boolean; action: string; callbackId: string; chatId: number; messageId: number; tout?: PorteeTout; annulerLot?: boolean; relire?: boolean; modifier?: boolean; nePasRepondre?: boolean; pasClair?: boolean; plus?: boolean; retour?: boolean; demain?: boolean; annuler?: boolean; prevenir?: boolean; lireMail?: boolean; rapide?: string }
   | { ok: false; raison: "pas_un_clic" | "inconnu" | "autre_groupe" | "donnee"; callbackId?: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -68,35 +70,43 @@ export const CONSIGNES_RAPIDES: Record<string, { bouton: string; consigne: strin
   v: { bouton: "Vouvoyer", consigne: "vouvoie la personne dans tout le mail" },
   t: { bouton: "Tutoyer", consigne: "tutoie la personne dans tout le mail" },
   d: { bouton: "Je reviens demain", consigne: "remplace tout par une réponse courte : je reviens vers vous demain avec une réponse complète" },
-  b: { bouton: "Envoyez le brief", consigne: "remplace tout par une réponse courte : avec plaisir, pouvez-vous m'envoyer le brief (format, dates, budget, droits) ?" },
+  // Sans « budget » : face à une marque intéressée, c'est nous qui donnons le prix (règle de Gianni).
+  b: { bouton: "Envoyez le brief", consigne: "remplace tout par une réponse courte : avec plaisir, pouvez-vous m'envoyer le brief (format, dates, droits) ?" },
   p: { bouton: "Pas dispo, merci", consigne: "remplace tout par un refus poli et chaleureux : pas disponible cette fois, au plaisir pour une prochaine collaboration" },
 };
+/** La consigne d'un bouton rapide. `quand` : « demain », ou « lundi » un vendredi (prochainMatin). */
+export function consigneRapide(code: string, quand = "demain"): { bouton: string; consigne: string } | null {
+  const c = CONSIGNES_RAPIDES[code];
+  return c ? { bouton: c.bouton.replace("demain", quand), consigne: c.consigne.replace("demain", quand) } : null;
+}
 export const donneeRapide = (code: string, id: string) => `q:${code}:${id}`;
 export const donneePlus = (id: string) => `o:${id}`;
 export const donneeRetour = (id: string) => `k:${id}`;
 export const donneeDemain = (id: string) => `d:${id}`;
 export const donneeAnnuler = (id: string) => `x:${id}`;
 export const donneePrevenir = (id: string) => `l:${id}`;
+export const donneeLire = (id: string) => `e:${id}`;
 
-/** Le clavier « Plus… » : corrections, réponses toutes faites, envoi demain 9 h, retour. */
-export function clavierPlus(id: string): Bouton[][] {
-  const b = (code: string) => ({ text: CONSIGNES_RAPIDES[code].bouton, callback_data: donneeRapide(code, id) });
+/** Le clavier « Plus… » : corrections, réponses toutes faites, envoi demain 9 h (lundi, si demain est un samedi), retour. */
+export function clavierPlus(id: string, quand = "demain"): Bouton[][] {
+  const b = (code: string) => ({ text: consigneRapide(code, quand)?.bouton ?? "", callback_data: donneeRapide(code, id) });
   return [
     [b("c"), b("h")],
     [b("v"), b("t")],
     [b("d")],
     [b("b"), b("p")],
-    [{ text: "Envoyer demain 9 h", callback_data: donneeDemain(id) }, { text: "Pas clair", callback_data: donneePasClair(id) }],
+    [{ text: `Envoyer ${quand} 9 h`, callback_data: donneeDemain(id) }, { text: "Pas clair", callback_data: donneePasClair(id) }],
     [{ text: "‹ Retour", callback_data: donneeRetour(id) }],
   ];
 }
 
-/** Le clavier après Confirmer : annuler tant que rien n'est parti, et prévenir le créateur du titre. */
-export function clavierApres(id: string, createur: string | null): Bouton[][] {
-  return [[{ text: "Annuler l'envoi", callback_data: donneeAnnuler(id), style: "danger" }, ...(createur ? [{ text: `Prévenir ${createur}`.slice(0, 30), callback_data: donneePrevenir(id) }] : [])]];
+/** Le clavier après Confirmer : annuler tant que le mail n'est pas parti, puis prévenir le créateur du titre. */
+export function clavierApres(id: string, createur: string | null, { parti = false, mail = true } = {}): Bouton[][] {
+  if (!parti) return [[{ text: mail ? "Annuler l'envoi" : "Annuler", callback_data: donneeAnnuler(id), style: "danger" }]];
+  return createur ? [[{ text: `Prévenir ${createur}`.slice(0, 30), callback_data: donneePrevenir(id) }]] : [];
 }
 
-/** La demande qu'Alfred reçoit après « Envoyer demain 9 h » : le mail est validé, il attend 9 h. */
+/** La demande qu'Alfred reçoit après « Envoyer demain 9 h » sur un mail de prospection (les autres, le serveur les garde jusqu'à l'heure). */
 export function demandeDemain(a: { id: string; cible?: string | null; contexte?: string | null }): { texte: string; contexte: string } {
   return {
     texte: `Marc a validé le mail ${String(a.cible ?? "").slice(0, 120)} pour DEMAIN 9 h (bouton « Envoyer demain 9 h »). Ne l'envoie pas maintenant : ajoute le rappel « envoie le mail validé ${a.id} » demain à 9 h dans etat/rappels.md, et envoie-le alors avec envoyer_brouillon, sans le modifier. Rien à écrire à Marc.`,
@@ -164,8 +174,30 @@ export function texteDemandeModifier(a: { id: string; cible?: string | null; con
   };
 }
 
-/** « Tout envoyer » (demande de Marc, 5 décembre 2026) : valide d'un toucher tous les mails à confirmer. */
+/**
+ * « Tout envoyer » (demande de Marc, 5 décembre 2026, refait le 1er janvier 2027 : « que ça le fasse
+ * vraiment »). Un toucher, et tous les mails que le bouton annonce partent :
+ *   • sous une carte, « va:<moment> » : ceux montrés dans le groupe jusqu'à ce moment (jamais un mail
+ *     arrivé après, que Marc n'a pas vu) ;
+ *   • sous un récapitulatif, « va:ici » : ceux de ce message ;
+ *   • « va:mails » : les cartes d'avant le 1er janvier 2027, qui promettaient « sans risque » seulement.
+ */
 export const DONNEE_TOUT = "va:mails";
+export const DONNEE_TOUT_ICI = "va:ici";
+export const donneeTout = (jusqua: number) => `va:${Math.ceil(jusqua / 1000).toString(36)}`;
+/** « Annuler » sous un envoi groupé, et « Les relire une par une » sous un récapitulatif. */
+export const DONNEE_ANNULER_LOT = "xa:ici";
+export const DONNEE_RELIRE = "ka:ici";
+export type PorteeTout = { ou: "ici" } | { ou: "anciens" } | { ou: "groupe"; jusqua: number };
+
+/** Ce que « Tout envoyer » annonce : combien de mails, et combien engagent l'agence (un prix, un contrat…). */
+export type LotMails = { n: number; forts: number; prix: boolean; jusqua?: number };
+export function lotDe(contenus: (string | null | undefined)[], jusqua?: number): LotMails {
+  const forts = contenus.map(engagementsForts).filter((e) => e.length);
+  return { n: contenus.length, forts: forts.length, prix: forts.length > 0 && forts.every((e) => e.some((x) => x.startsWith("un prix"))), ...(jusqua ? { jusqua } : {}) };
+}
+/** « Tout envoyer (26) », ou « Tout envoyer (26, dont 3 avec un prix) » : ce qui engage se voit avant le toucher. */
+export const libelleTout = (l: LotMails) => `Tout envoyer (${l.n}${l.forts ? `, dont ${l.forts} ${l.prix ? "avec un prix" : l.forts > 1 ? "qui engagent" : "qui engage"}` : ""})`;
 
 type Update = { callback_query?: { id?: string; data?: string; from?: { id?: number | string }; message?: { message_id?: number; chat?: { id?: number | string } } } };
 
@@ -176,15 +208,22 @@ export function lireClic(u: Update, { marcId, groupeId }: { marcId: string; grou
   if (!marcId || String(c.from?.id ?? "") !== String(marcId)) return { ok: false, raison: "inconnu", callbackId };
   const chat = c.message?.chat?.id;
   if (!groupeId || String(chat ?? "") !== String(groupeId)) return { ok: false, raison: "autre_groupe", callbackId };
-  if (String(c.data ?? "") === DONNEE_TOUT) return { ok: true, valider: true, action: "", tout: true, callbackId, chatId: Number(chat), messageId: Number(c.message?.message_id) };
+  const d = String(c.data ?? "");
+  const ici = { action: "", callbackId, chatId: Number(chat), messageId: Number(c.message?.message_id) };
+  if (d === DONNEE_TOUT) return { ok: true, valider: true, tout: { ou: "anciens" }, ...ici };
+  if (d === DONNEE_TOUT_ICI) return { ok: true, valider: true, tout: { ou: "ici" }, ...ici };
+  const t = /^va:([0-9a-z]{6,8})$/.exec(d);
+  if (t) return { ok: true, valider: true, tout: { ou: "groupe", jusqua: parseInt(t[1], 36) * 1000 }, ...ici };
+  if (d === DONNEE_ANNULER_LOT) return { ok: true, valider: false, annulerLot: true, ...ici };
+  if (d === DONNEE_RELIRE) return { ok: true, valider: false, relire: true, ...ici };
   const q = /^q:([a-z]):(.+)$/.exec(String(c.data ?? ""));
   if (q) {
     if (!UUID.test(q[2]) || !CONSIGNES_RAPIDES[q[1]]) return { ok: false, raison: "donnee", callbackId };
     return { ok: true, valider: false, rapide: q[1], action: q[2].toLowerCase(), callbackId, chatId: Number(chat), messageId: Number(c.message?.message_id) };
   }
-  const m = /^([vrmnpokdxl]):(.+)$/.exec(String(c.data ?? ""));
+  const m = /^([vrmnpokdxle]):(.+)$/.exec(String(c.data ?? ""));
   if (!m || !UUID.test(m[2])) return { ok: false, raison: "donnee", callbackId };
-  const drapeau = ({ m: "modifier", n: "nePasRepondre", p: "pasClair", o: "plus", k: "retour", d: "demain", x: "annuler", l: "prevenir" } as Record<string, string>)[m[1]];
+  const drapeau = ({ m: "modifier", n: "nePasRepondre", p: "pasClair", o: "plus", k: "retour", d: "demain", x: "annuler", l: "prevenir", e: "lireMail" } as Record<string, string>)[m[1]];
   return { ok: true, valider: m[1] === "v", ...(drapeau ? { [drapeau]: true } : {}), action: m[2].toLowerCase(), callbackId, chatId: Number(chat), messageId: Number(c.message?.message_id) };
 }
 
@@ -197,10 +236,10 @@ export function demandeId(u: { message?: { text?: string; from?: { id?: number |
   return Number.isFinite(id) ? id : null;
 }
 
-/** Réponse au clic (petite bulle de Telegram) selon ce que la base a répondu. */
-export function texteResultat(r: { ok?: boolean; statut?: string; raison?: string } | null): string {
+/** Réponse au clic (petite bulle de Telegram) selon ce que la base a répondu. `quoi` : ce qui a été confirmé. */
+export function texteResultat(r: { ok?: boolean; statut?: string; raison?: string } | null, { quoi = "mail" }: { quoi?: "mail" | "prospection" | "action" } = {}): string {
   if (!r) return "Erreur, réessaie dans un instant.";
-  if (r.ok) return r.statut === "ecarte" ? "Refusé. Rien ne part." : "Validé. Alfred l'envoie dans la minute.";
+  if (r.ok) return r.statut === "ecarte" ? "Refusé. Rien ne part." : ({ mail: "Il part dans 20 secondes.", prospection: "Validé. Il part aux heures de bureau.", action: "C'est fait dans 20 secondes." })[quoi];
   switch (r.raison) {
     case "deja": return r.statut === "ecarte" ? "Déjà refusée." : "Déjà validée.";
     case "perimee": return "Proposition de plus de 7 jours : demande à Alfred de la refaire.";
@@ -220,13 +259,15 @@ export const REFUS_CLIC: Record<string, string> = {
 
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+export type Proposition = { id: string; type: string; cible?: string | null; contexte?: string | null; contenu?: string | null; lien_spark?: string | null };
+
 /**
  * Le message posté dans le groupe : la proposition telle que le serveur l'a écrite (HTML de Telegram).
  * Un mail (demande de Marc, 14 décembre 2026) : la carte lisible en trois secondes de carteMail.ts
- * (titre, deux lignes, citation, « À lire » ou « Sans risque », le mail replié). `enAttente` : les
- * mails SANS RISQUE encore à confirmer ; « Tout envoyer » n'est que sous une carte sans risque.
+ * (titre, deux lignes, citation, « À lire » ou « Sans risque », le mail replié). `lot` : les mails du
+ * groupe encore à confirmer, celui ci compris ; à partir de deux, « Tout envoyer » les envoie tous.
  */
-export function messageProposition(a: { id: string; type: string; cible?: string | null; contexte?: string | null; contenu?: string | null; lien_spark?: string | null }, enAttente = 0, { apres = false } = {}): { text: string; boutons: Bouton[][] } {
+export function messageProposition(a: Proposition, lot: LotMails | null = null, { apres = false } = {}): { text: string; boutons: Bouton[][] } {
   const mail = a.type === "brouillon_mail";
   const titre = mail ? "Mail à confirmer" : "Action à confirmer";
   const max = 3300; // Telegram : 4 096 caractères par message, balises comprises
@@ -247,50 +288,146 @@ export function messageProposition(a: { id: string; type: string; cible?: string
     // Ne pas répondre : spam, arnaque, mail sans intérêt (histoire 5).
     boutons.push([{ text: "Ne pas répondre", callback_data: donneeNePasRepondre(a.id) }, { text: "Plus…", callback_data: donneePlus(a.id) }]);
   } else boutons.push([refuser]);
-  // Voir le fil : ouvre la conversation d'origine dans Spark (lien écrit par le serveur).
-  if (mail && /^https:\/\/sparkmailapp\.com\//.test(String(a.lien_spark ?? ""))) boutons.push([{ text: "Voir le fil", url: String(a.lien_spark) } as unknown as Bouton]);
-  // Plusieurs mails sans risque à confirmer (celui ci compris) : un bouton pour les envoyer d'un toucher.
-  if (mail && enAttente >= 2 && sansRisque(a.contenu)) boutons.push([{ text: `Tout envoyer (${enAttente} sans risque)`, callback_data: DONNEE_TOUT, style: "primary" }]);
+  // Voir le fil : ouvre la conversation d'origine dans Spark (lien écrit par le serveur). Lire son mail :
+  // celui auquel on répond, déplié dans la carte (1er janvier 2027).
+  if (mail && /^https:\/\/sparkmailapp\.com\//.test(String(a.lien_spark ?? ""))) {
+    boutons.push([...(REPONSE.test(String(a.contexte ?? "")) ? [{ text: LIRE, callback_data: donneeLire(a.id) }] : []), { text: "Voir le fil", url: String(a.lien_spark) } as unknown as Bouton]);
+  }
+  // Plusieurs mails à confirmer (celui ci compris) : un bouton pour les envoyer tous d'un toucher.
+  if (mail && lot && lot.n >= 2) boutons.push([{ text: libelleTout(lot), callback_data: donneeTout(lot.jusqua ?? Date.now()), style: "primary" }]);
   return { text, boutons };
 }
 
-/** La bulle après « Tout envoyer ». */
-export function texteTout(valides: number, refus: number, aLire = 0, changes = 0): string {
-  const ch = changes ? ` ${changes} pas validé${changes > 1 ? "s" : ""} : brouillon changé, Alfred refait la carte.` : "";
-  const l = ch + (aLire ? ` ${aLire} à lire restent à confirmer un par un.` : "");
-  if (!valides && !refus) return !aLire && changes ? ch.trim() : aLire ? `Aucun mail sans risque.${l}` : "Plus aucun mail à confirmer.";
-  const v = valides ? `${valides} mail${valides > 1 ? "s" : ""} validé${valides > 1 ? "s" : ""}, Alfred ${valides > 1 ? "les " : "l'"}envoie dans la minute.` : "";
-  const r = refus ? ` ${refus} à revoir dans la page Agents.` : "";
-  return `${v}${r}${l}`.trim();
+const LIRE = "Lire son mail";
+/** L'objet écrit par le serveur dit une réponse, ou un mail transféré : il y a un mail à lire. */
+const REPONSE = /· Objet : (re|ré|ref|fwd?|tr)\s*:/i;
+/** La carte avec le mail auquel elle répond, replié en bas. Un brouillon très long se raccourcit pour lui laisser la place. */
+export function propositionAvecMail(a: Proposition, lot: LotMails | null, recu: MailRecu, maintenant = Date.now()): { text: string; boutons: Bouton[][] } {
+  const p = messageProposition(a, lot);
+  const voulu = Math.min(recu.texte.length + 150, 1800);
+  const carte = 4000 - p.text.length < voulu ? carteMail(a, 1200) ?? p.text : p.text;
+  return { text: `${carte}\n\n${blocMailRecu(recu, 3990 - carte.length, maintenant)}`, boutons: p.boutons.map((l) => l.filter((b) => b.text !== LIRE)).filter((l) => l.length) };
 }
 
-/** Le même message après le clic : sans boutons, avec la décision en tête. */
-export function messageApres(texteAvant: string, r: { ok?: boolean; statut?: string } | null, { nePasRepondre = false, modifie = false, demain = false, annule = false, perimee = null as string | null } = {}): string | null {
-  if (!r?.ok) return null;
-  // Une icône, pas une phrase (demande de Marc, 1er décembre 2026) : on voit d'un coup d'œil que c'est fait.
-  const tete = perimee
-    ? `⌛ <b>${perimee}</b>`
-    : annule
-    ? "↩️ <b>Envoi annulé</b>"
-    : r.statut === "ecarte"
-      ? (modifie ? "✏️ <b>Modifié</b>" : nePasRepondre ? "🚫 <b>Pas de réponse</b>" : "❌ <b>Refusé</b>")
-      : demain ? "🕘 <b>Validé pour demain 9 h</b>" : "✅ <b>Validé</b>";
-  return `${tete}\n\n${texteAvant}`.slice(0, 4000);
+const mails = (n: number) => `${n} mail${n > 1 ? "s" : ""}`;
+
+/** La bulle après « Tout envoyer ». */
+export function texteTout(valides: number, refus = 0): string {
+  if (!valides && !refus) return "Plus aucun mail à confirmer.";
+  const v = valides ? `${mails(valides)} ${valides > 1 ? "partent" : "part"} dans 20 secondes.` : "";
+  return `${v}${refus ? ` ${refus} à revoir dans la page Agents.` : ""}`.trim();
 }
+
+// ── Le message du groupe suit l'état de la base (histoire 3, refait le 1er janvier 2027) ─────
+// Un message montre une proposition (une carte) ou plusieurs (un récapitulatif, un envoi groupé) :
+// toutes celles qui portent son numéro dans agent.actions.telegram_message_id. Son texte et ses
+// boutons se calculent ici depuis la base, par n'importe quel chemin (bouton du groupe, page Agents,
+// Alfred, envoi du serveur) : jamais deux messages pour la même chose.
+
+export type ActionGroupe = Proposition & { statut?: string | null; reporte_jusqu?: string | null };
+export type MessageGroupe = { text: string; boutons: Bouton[][]; /** Plus rien ne bougera. */ fini: boolean };
+
+type Etat = "attend" | "part" | "programme" | "etale" | "parti" | "fait" | "pas_parti" | "perimee" | "refusee";
+
+/** Où en est une proposition. « reporte » (remise à plus tard par Marc) attend encore sa décision. */
+export function etatDe(a: ActionGroupe, maintenant = Date.now()): Etat {
+  const s = String(a.statut ?? "");
+  if (!s || s === "a_valider" || s === "reporte") return "attend";
+  if (s === "ecarte") return raisonPasParti(a.contexte) ? "pas_parti" : motifPerime(a.contexte) ? "perimee" : "refusee";
+  const mail = a.type === "brouillon_mail";
+  if (mail && estProspection(a.contexte)) return "etale"; // la file d'Alfred l'étale aux heures de bureau
+  if (s !== "valide") return mail ? "parti" : "fait";
+  return programmePlusTard(a, maintenant) ? "programme" : "part";
+}
+
+/** Telegram refuse au delà de 4 096 caractères : coupé sans casser une balise ni un caractère échappé. */
+function tient(t: string): string {
+  if (t.length <= 4000) return t;
+  const c = t.slice(0, 3970).replace(/&[a-z]*$/i, "").replace(/<[^>]*$/, "");
+  const ouvertes = (c.match(/<blockquote/g) ?? []).length - (c.match(/<\/blockquote>/g) ?? []).length;
+  return `${c}…${ouvertes > 0 ? "</blockquote>" : ""}`;
+}
+
+const phrase = (s: string) => `${s.charAt(0).toLocaleUpperCase("fr")}${s.slice(1)}${/[.!?]$/.test(s) ? "" : "."}`;
 
 /**
- * Histoire 3 : le message du groupe quand l'état change ailleurs (Tout envoyer, page Agents, Alfred).
- * Le texte d'origine est reconstruit depuis la base (messageProposition), l'état en tête, sans
- * boutons. Null tant que la proposition attend (ou pour un état vide) : rien à changer.
+ * La carte d'une proposition décidée : une ligne, le reste replié. Null tant qu'elle attend.
+ * `modifie`, `nePasRepondre` et `retire` : ce que la base ne dit pas (elle les range tous « écartés »).
+ * `raison` : pourquoi un mail validé n'est pas encore parti (nouvel essai dans la minute).
  */
-export function messageMaj(
-  a: { id: string; type: string; cible?: string | null; contexte?: string | null; contenu?: string | null; statut?: string | null },
-  { modifie = false } = {},
-): string | null {
-  const statut = String(a.statut ?? "");
-  // « reporte » (lot 4) : Marc l'a remise à plus tard, elle attend encore sa décision.
-  if (!statut || statut === "a_valider" || statut === "reporte") return null;
-  return messageApres(messageProposition(a, 0, { apres: statut !== "ecarte" }).text, { ok: true, statut: statut === "ecarte" ? "ecarte" : "valide" }, { modifie, perimee: statut === "ecarte" ? motifPerime(a.contexte) : null });
+export function messageDecide(a: ActionGroupe, { modifie = false, nePasRepondre = false, retire = "", raison = "", maintenant = Date.now() } = {}): MessageGroupe | null {
+  const etat = etatDe(a, maintenant);
+  if (etat === "attend") return null;
+  const mail = a.type === "brouillon_mail";
+  const perime = etat === "perimee" ? motifPerime(a.contexte) ?? "" : "";
+  const [tete, detail] = ({
+    part: [`⏳ <b>${mail ? "Envoi en cours" : "En cours"}</b>`, raison ? `${phrase(raison)} Il part dès que possible.` : ""],
+    programme: [`🕘 <b>Part ${quandPart(a.reporte_jusqu, new Date(maintenant))}</b>`, ""],
+    etale: ["✅ <b>Validé</b>", "Il part aux heures de bureau."],
+    parti: ["✅ <b>Envoyé</b>", ""],
+    fait: ["✅ <b>Fait</b>", ""],
+    pas_parti: [`⚠️ <b>${mail ? "Pas parti" : "Pas fait"}</b>`, `${phrase(raisonPasParti(a.contexte) ?? "")} Alfred s'en occupe.`],
+    perimee: [`⌛ <b>${perime}</b>`, /changé/.test(perime) ? "Alfred te renvoie la carte à jour." : ""],
+    refusee: modifie ? ["✏️ <b>Modifié</b>", "Alfred refait le mail."] : nePasRepondre ? ["🚫 <b>Pas de réponse</b>", ""] : retire ? ["➖ <b>Retiré</b>", phrase(retire)] : ["❌ <b>Refusé</b>", ""],
+  } as Record<Exclude<Etat, "attend">, [string, string]>)[etat];
+  const text = mail ? carteDecidee(a, tete, { suite: etat === "parti", detail }) : carteActionDecidee(a, tete, detail);
+  const createur = mail ? createurDuTitre(titreCarte(a.contexte)) : null;
+  const boutons = etat === "part" || etat === "programme" ? clavierApres(a.id, createur, { mail }) : etat === "parti" ? clavierApres(a.id, createur, { parti: true }) : [];
+  return { text: tient(text), boutons, fini: etat !== "part" && etat !== "programme" && etat !== "etale" };
+}
+
+const LIGNES_VISIBLES = 8;
+
+/**
+ * Plusieurs mails dans un seul message : « 5 mails à confirmer » (une ligne chacun, ce qui engage en
+ * tête), puis « 5 mails partent », puis une seule ligne : « ✅ 5 mails envoyés ». Ce qui n'est pas
+ * parti est nommé, avec la raison.
+ */
+export function messageLot(rows: ActionGroupe[], { maintenant = Date.now(), raisons = new Map<string, string>() } = {}): MessageGroupe {
+  const tard = rows.filter((a) => misDeCote(a, maintenant));
+  const par = (...e: Etat[]) => rows.filter((a) => !tard.includes(a) && e.includes(etatDe(a, maintenant)));
+  const attend = par("attend"), part = par("part", "programme"), partis = par("parti", "fait"), etales = par("etale"), rates = par("pas_parti", "perimee"), refuses = par("refusee");
+  const nom = (a: ActionGroupe) => titreCarte(a.contexte) ?? String(a.cible ?? "").replace(/^À : /, "");
+  const nb = (n: number, un: string, plus: string) => `${n} ${n > 1 ? plus : un}`;
+  const tete = attend.length
+    ? `<b>${mails(attend.length)} à confirmer</b>`
+    : part.length
+      ? `⏳ <b>${mails(part.length)} ${part.length > 1 ? "partent" : "part"}</b>`
+      : partis.length ? `✅ <b>${nb(partis.length, "mail envoyé", "mails envoyés")}</b>` : etales.length ? `✅ <b>${nb(etales.length, "mail validé", "mails validés")}</b>` : "<b>Plus rien à confirmer</b>";
+  const raison = [...raisons.entries()].find(([id]) => part.some((a) => a.id === id))?.[1];
+  const ajouts = [
+    (attend.length || part.length) && partis.length ? nb(partis.length, "déjà envoyé", "déjà envoyés") : "",
+    etales.length && (attend.length || part.length || partis.length) ? `${etales.length} de prospection ${etales.length > 1 ? "partent" : "part"} aux heures de bureau` : "",
+    refuses.length ? nb(refuses.length, "écarté", "écartés") : "",
+    tard.length ? nb(tard.length, "remis à plus tard", "remis à plus tard") : "",
+  ].filter(Boolean).join(", ");
+  const pourquoi = (a: ActionGroupe) => raisonPasParti(a.contexte) ?? (motifPerime(a.contexte) ?? "").replace(/^Périmée : /, "");
+  const ligne = (a: ActionGroupe) => {
+    const forts = attend.includes(a) ? engagementsForts(a.contenu) : [];
+    return `• ${esc(nom(a).slice(0, 90))}${forts.length ? ` · ⚠️ ${esc(forts.join(", "))}` : ""}`;
+  };
+  const montres = attend.length ? attend : part.length ? part : partis;
+  const visibles = attend.length ? montres.slice(0, LIGNES_VISIBLES) : [];
+  // Le reste est replié ; ce qui dépasserait la taille d'un message est compté, jamais coupé au milieu.
+  const replies: string[] = [];
+  for (const l of montres.slice(visibles.length).map(ligne)) {
+    if (replies.join("\n").length + l.length > 2400) break;
+    replies.push(l);
+  }
+  const reste = montres.length - visibles.length - replies.length;
+  const text = [
+    `${tete}${ajouts ? ` (${ajouts})` : ""}`,
+    raison ? esc(`${phrase(raison)} Ils partent dès que possible.`) : "",
+    rates.length ? `⚠️ ${nb(rates.length, "pas parti", "pas partis")} : ${esc(rates.slice(0, 6).map((a) => `${nom(a)} (${pourquoi(a)})`).join(", "))}. Alfred s'en occupe.` : "",
+    visibles.map(ligne).join("\n"),
+    replies.length ? `<blockquote expandable>${[...replies, ...(reste > 0 ? [`et ${reste} autres`] : [])].join("\n")}</blockquote>` : "",
+  ].filter(Boolean).join("\n");
+  const boutons: Bouton[][] = [];
+  if (attend.length) {
+    const lot = lotDe(attend.map((a) => a.contenu));
+    boutons.push([{ text: libelleTout(lot), callback_data: DONNEE_TOUT_ICI, style: "primary" }], [{ text: "Les relire une par une", callback_data: DONNEE_RELIRE }]);
+  } else if (part.length) boutons.push([{ text: "Annuler", callback_data: DONNEE_ANNULER_LOT, style: "danger" }]);
+  return { text: tient(text), boutons, fini: !attend.length && !part.length };
 }
 
 /**

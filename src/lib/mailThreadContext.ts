@@ -84,7 +84,7 @@ export function contextPrompt(opts: { transcript: string; threadId: string; box:
   return [
     agent
       ? `Tu joues l'agent « ${agent} » de TTP Creators. Si le connecteur TTP Suite est branché, lis d'abord tes consignes avec lire_agent (${agent}) et applique-les.`
-      : "Tu aides l'agence de talents TTP Creators à répondre à un mail.",
+      : "Tu aides Marc, talent manager chez TTP Creators, à répondre à un mail.",
     "Voici tout l'échange, du plus ancien au plus récent :",
     "",
     "«««",
@@ -92,7 +92,7 @@ export function contextPrompt(opts: { transcript: string; threadId: string; box:
     "»»»",
     "",
     `Rédige la réponse de TTP Creators au dernier message${consigne?.trim() ? `, en suivant cette consigne : ${consigne.trim()}` : ""}.`,
-    "Règles : en français sauf si l'échange est dans une autre langue ; ton professionnel et chaleureux ; n'invente aucun prix, date ou engagement absent de l'échange (mets [à compléter]) ; pas de signature, l'app l'ajoute.",
+    "Règles : en français sauf si l'échange est dans une autre langue ; ton professionnel et chaleureux ; n'invente aucun prix, date ou engagement absent de l'échange (mets [à compléter]) ; ne présente jamais TTP comme une agence, Marc et Gianni sont des talent managers ; pas de signature, l'app l'ajoute.",
     draft?.trim() ? `Pars de ce brouillon déjà commencé : « ${draft.trim().slice(0, 1500)} »` : "",
     `Si le connecteur TTP Suite est branché, dépose la réponse dans l'app avec preparer_reponse_mail (fil ${threadId}, boîte ${box}) et n'envoie rien. Sinon, donne-moi simplement la réponse prête à copier.`,
   ].filter((l) => l !== "").join("\n");

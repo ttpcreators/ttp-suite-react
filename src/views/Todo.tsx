@@ -68,8 +68,8 @@ import {
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { X, Pencil, Trash2, MessageSquarePlus, Check, List, Columns3, UserRound, Building2, Plus, Upload, Type, AlignLeft, CalendarClock, ArrowUp, Forward, RotateCcw, Paperclip, ChevronDown, ChevronRight, Search } from "@/components/icons";
 import { WeeklyRoutines } from "@/components/WeeklyRoutines";
-import { aLaColonne, filtrerQui, LIBRE, libelleResponsable, nomDe, optionsResponsable, type FiltreQui, type Personne } from "@/lib/todoResponsable";
-import { chargerPersonnes, designer, noteResponsableColumn, prendre, relireResponsable, todosHaveAssignee } from "@/lib/todoResponsableDb";
+import { ALFRED, aLaColonne, choixResponsable, filtrerQui, LIBRE, libelleResponsable, nomDe, optionsResponsable, type FiltreQui, type Personne } from "@/lib/todoResponsable";
+import { champsResponsable, chargerPersonnes, designer, noteResponsableColumn, prendre, relireResponsable, todosHaveAssignee } from "@/lib/todoResponsableDb";
 import { teamUserId } from "@/lib/team";
 import { FileCard, fileFormatOf } from "@/components/ui/file-card-collections";
 import { PageHeaderRow } from "@/components/ui/page-header";
@@ -834,7 +834,7 @@ export function Todo() {
       done: false,
       sort_order: nextOrder(rows ?? []),
       // Qui s'en charge : sans choix, la base la donne à celui qui la crée (défaut de la colonne).
-      ...(f.qui && (await todosHaveAssignee()) ? { assignee: f.qui === LIBRE ? null : f.qui } : {}),
+      ...(f.qui && (await todosHaveAssignee()) ? champsResponsable(f.qui) : {}),
     };
     const created = await dbInsert("todos", row);
     if (!created) {
@@ -1111,19 +1111,19 @@ export function Todo() {
   };
 
   // ── Qui s'en charge (SQL 2026-12-20) ──
-  const majResponsable = (id: string, assignee: string | null, assignedBy: string | null) =>
-    setRows((prev) => (prev ?? []).map((r) => (r.id === id ? { ...r, assignee, assigned_by: assignedBy } : r)));
+  const majResponsable = (id: string, assignee: string | null, assignedBy: string | null, tag?: string) =>
+    setRows((prev) => (prev ?? []).map((r) => (r.id === id ? { ...r, assignee, assigned_by: assignedBy, ...(tag ? { tag } : {}) } : r)));
   const choisirResponsable = async (row: Row, qui: string) => {
-    const avant = row.assignee ?? LIBRE;
-    if (qui === avant) return;
-    const err = await designer(row.id, qui);
+    if (qui === choixResponsable(row)) return;
+    const err = await designer(row.id, qui, row.tag);
     if (err) {
       toast(err);
       return;
     }
     const lu = await relireResponsable(row.id);
-    majResponsable(row.id, lu ? lu.assignee : qui === LIBRE ? null : qui, lu ? lu.assigned_by : moi);
-    toast(qui === LIBRE ? "Tâche libre ✓ : celui qui a le temps la prend" : qui === moi ? "Tu t'en charges ✓" : `Donnée à ${nomDe(qui, personnes)} ✓`);
+    const ecrit = champsResponsable(qui, row.tag);
+    majResponsable(row.id, lu ? lu.assignee : ecrit.assignee, lu ? lu.assigned_by : moi, ecrit.tag);
+    toast(qui === ALFRED ? "Alfred s'en charge ✓" : qui === LIBRE ? "Tâche libre ✓ : celui qui a le temps la prend" : qui === moi ? "Tu t'en charges ✓" : `Donnée à ${nomDe(qui, personnes)} ✓`);
   };
   const prendreTache = async (row: Row) => {
     if (!moi) return;
@@ -1438,7 +1438,7 @@ export function Todo() {
                     const r = libelleResponsable(row, personnes);
                     return r?.de ? <span className="shrink-0 text-[12px] text-muted-foreground">de {r.de}</span> : null;
                   })()}
-                  <Select value={row.assignee ?? LIBRE} onValueChange={(v) => void choisirResponsable(row, v)}>
+                  <Select value={choixResponsable(row)} onValueChange={(v) => void choisirResponsable(row, v)}>
                     <SelectTrigger className={BOUTON_VALEUR} aria-label="Qui s'en charge" />
                     <SelectContent>
                       {/* Personne pas (encore) dans la liste : son nom ou « Quelqu'un », jamais son identifiant. */}
@@ -1913,6 +1913,7 @@ export function Todo() {
                     { value: "moi", label: "Moi", count: filtrerQui(rows ?? [], "moi", moi).filter((r) => !r.done).length },
                     { value: "libres", label: "Libres", count: filtrerQui(rows ?? [], "libres", moi).filter((r) => !r.done).length },
                     { value: "donnees", label: "Données par moi", count: filtrerQui(rows ?? [], "donnees", moi).filter((r) => !r.done).length },
+                    { value: "alfred", label: "Alfred", count: filtrerQui(rows ?? [], "alfred", moi).filter((r) => !r.done).length },
                     ...personnes.filter((p) => p.user_id !== moi).map((p) => ({
                       value: `u:${p.user_id}`,
                       label: p.nom,

@@ -170,7 +170,7 @@ export function tacheReponse(
     descr: [
       classe === "interesse" ? "Classement automatique : intéressé." : "Classement automatique : rien de clair, à lire.",
       base.descr,
-      classe === "interesse" ? `Si elle demande un créneau, le lien de réservation : ${LIEN_RDV}` : "Lire sa réponse et décider de la suite (visio, relance plus tard, ou rien).",
+      classe === "interesse" ? `Si elle demande un créneau, le lien de réservation : ${LIEN_RDV}` : "Lire sa réponse et décider de la suite (le deal et sa page de vente, une relance plus tard, ou rien).",
       avant,
     ].join("\n"),
     priority: classe === "interesse" ? "haute" : "moyenne",

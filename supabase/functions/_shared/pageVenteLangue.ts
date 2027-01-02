@@ -11,6 +11,37 @@ export type LanguePage = "fr" | "en";
 export const languePage = (v: unknown): LanguePage => (v === "en" ? "en" : "fr");
 
 const PAIRES: readonly (readonly [fr: string, en: string])[] = [
+  ["Ce qu'on a", "What we"], ["compris de vous", "understood about you"],
+  ["L'idée", "The idea"], ["pour chacun", "for each of them"],
+  ["Pourquoi", "Why"], ["ensemble", "together"],
+  ["Nos idées", "Our ideas"], ["pour vous", "for you"], ["Des idées", "Ideas"],
+  ["Déjà fait", "Already done"], ["pour d'autres marques", "for other brands"],
+  ["Vous vous demandez", "You may be"], ["peut-être", "wondering"],
+  ["Est-ce que je valide la vidéo avant qu'elle sorte ?", "Do I approve the video before it goes out?"],
+  ["Oui. Vous la recevez avant tout le monde, et une série de retouches est comprise. Rien n'est publié sans votre accord.", "Yes. You see it before anyone else, and one round of edits is included. Nothing is posted without your approval."],
+  ["Est-ce que les idées peuvent changer ?", "Can the ideas change?"],
+  ["Oui. Elles sont là pour lancer la discussion. On les ajuste ensemble avant le tournage, avec le créateur.", "Yes. They are here to start the conversation. We adjust them together before filming, with the creator."],
+  ["Qui s'occupe de l'organisation ?", "Who handles the organisation?"],
+  ["Marc. Il suit le contrat, le planning, l'envoi des produits et les publications. Vous avez une seule personne à qui écrire.", "Marc. He handles the contract, the schedule, product shipping and the posts. You have one person to write to."],
+  ["Est-ce que je peux réutiliser les vidéos ?", "Can I reuse the videos?"],
+  ["Oui, avec les options de la campagne : sur vos comptes, ou dans vos publicités. La durée se choisit dans le simulateur.", "Yes, with the campaign options: on your accounts, or in your ads. You choose how long in the simulator."],
+  ["Comment je sais si ça a marché ?", "How do I know if it worked?"],
+  ["Vous recevez les résultats de chaque publication 30 jours après sa sortie.", "You get the results of each post 30 days after it goes out."],
+  ["Deux idées différentes, pour voir laquelle plaît le plus.", "Two different ideas, to see which one people like most."],
+  ["2 Reels et 6 stories par créateur.", "2 Reels and 6 stories per creator."],
+  ["Lancement", "Launch"],
+  ["Une vidéo qui donne envie, un carrousel qui explique.", "A video that makes people want it, a carousel that explains it."],
+  ["1 Reel, 1 carrousel et 3 stories par créateur.", "1 Reel, 1 carousel and 3 stories per creator."],
+  ["1 Reel, 1 carrousel, 3 stories", "1 Reel, 1 carousel, 3 stories"],
+  ["Sur Instagram et Facebook", "On Instagram and Facebook"],
+  ["Aucun concurrent direct pendant ce temps", "No direct competitor during that time"],
+  ["Vous publiez aussi les vidéos chez vous", "You post the videos on your side too"],
+  ["Composez", "Build"], ["votre campagne", "your campaign"],
+  ["Tout est", "Everything is"], ["compris", "included"],
+  ["Vous répondez au mail", "You reply to the email"], ["Une phrase suffit, sans engagement.", "One sentence is enough, no commitment."],
+  ["3 Reels et 9 stories par créateur, à republier chez vous pendant 3 mois.", "3 Reels and 9 stories per creator, yours to repost for 3 months."],
+  ["1 Reel et 3 stories par créateur.", "1 Reel and 3 stories per creator."],
+  ["Chaque chiffre porte sa date et vient du compte du créateur. Aucune vue n'est garantie.", "Every figure is dated and comes from the creator's own account. Views are never guaranteed."],
   ["Devant", "In front of"],
   ["la caméra", "the camera"],
   ["Choisissez", "Choose"],
@@ -102,7 +133,7 @@ const VERS_EN: readonly [RegExp, (m: RegExpExecArray) => string | undefined][] =
   [/^Public en (.+)$/, (m) => `Audience in ${cherche(PAYS, 0, m[1]) ?? m[1]}`],
   [/^vues en moyenne par vidéo(?: (.+))?$/, (m) => `average views per ${m[1] ? `${m[1]} ` : ""}video`],
   [/^pour (.+)$/, (m) => `for ${m[1]}`],
-  [/^Une vidéo pensée pour (.+?)(?:, avec (.+))?\.$/, (m) => `A video made for ${m[1]}${m[2] ? `, with ${m[2].replace(/ ou /g, " or ")}` : ""}.`],
+  [/^Une vidéo pensée pour (.+?)(?:, avec (.+))?\.$/, (m) => `A video made for ${m[1]}${m[2] ? `, with ${m[2].replace(/ et /g, " and ")}` : ""}.`],
   [/^Une idée de vidéo pour (.+), (un|\d) créateurs? pour la porter et trois façons de le faire\.$/, (m) => `A video idea for ${m[1]}, ${m[2] === "un" ? "one creator" : `${m[2]} creators`} to carry it and three ways to do it.`],
   [/^(Début|Fin) (.+)$/, (m) => { const x = cherche(PAIRES, 0, maj(m[2])); return x && `${m[1] === "Fin" ? "Late" : "Early"} ${x}`; }],
   [/^(\d+)(?:,(\d+))? %$/, (m) => `${m[1]}${m[2] ? `.${m[2]}` : ""}%`],
@@ -114,7 +145,7 @@ const VERS_FR: readonly [RegExp, (m: RegExpExecArray) => string | undefined][] =
   [/^Audience in (.+)$/, (m) => `Public en ${cherche(PAYS, 1, m[1]) ?? m[1]}`],
   [/^average views per (?:(.+) )?video$/, (m) => `vues en moyenne par vidéo${m[1] ? ` ${m[1]}` : ""}`],
   [/^for (.+)$/, (m) => `pour ${m[1]}`],
-  [/^A video made for (.+?)(?:, with (.+))?\.$/, (m) => `Une vidéo pensée pour ${m[1]}${m[2] ? `, avec ${m[2].replace(/ or /g, " ou ")}` : ""}.`],
+  [/^A video made for (.+?)(?:, with (.+))?\.$/, (m) => `Une vidéo pensée pour ${m[1]}${m[2] ? `, avec ${m[2].replace(/ and /g, " et ")}` : ""}.`],
   [/^A video idea for (.+), (one|\d) creators? to carry it and three ways to do it\.$/, (m) => `Une idée de vidéo pour ${m[1]}, ${m[2] === "one" ? "un créateur" : `${m[2]} créateurs`} pour la porter et trois façons de le faire.`],
   [/^(Early|Late) (.+)$/, (m) => { const x = cherche(PAIRES, 1, m[2]); return x && `${m[1] === "Late" ? "Fin" : "Début"} ${min(x)}`; }],
   [/^(\d+)(?:\.(\d+))?%$/, (m) => `${m[1]}${m[2] ? `,${m[2]}` : ""} %`],
@@ -136,7 +167,7 @@ export function texteDepart(s: string, vers: LanguePage): string {
 /** Tous les textes d'un contenu. Les identifiants, les adresses et la note de l'équipe ne bougent pas. */
 export function enLangue<T>(v: T, vers: LanguePage): T {
   const passe = (x: unknown, cle = ""): unknown => {
-    if (typeof x === "string") return ["id", "avec", "image", "video", "photo", "note", "marque", "legende", "validite", "langue"].includes(cle) ? x : texteDepart(x, vers);
+    if (typeof x === "string") return ["id", "avec", "image", "video", "photo", "note", "marque", "legende", "validite", "langue", "chiffres"].includes(cle) ? x : texteDepart(x, vers);
     if (Array.isArray(x)) return x.map((y) => passe(y, cle));
     if (x && typeof x === "object") return Object.fromEntries(Object.entries(x).map(([k, y]) => [k, passe(y, k)]));
     return x;

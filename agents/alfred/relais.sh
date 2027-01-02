@@ -20,16 +20,20 @@ case "${1:-etat}" in
     print -n "L'iMac est-il bien éteint ou débranché d'Internet ? Deux Alfred en même temps se gênent. (oui/non) "
     read -r rep
     [[ "$rep" == oui ]] || { print "Rien n'est lancé."; exit 1; }
+    # La mémoire de l'iMac, sauvegardée chaque heure, arrive ici avant le premier message.
+    node sauvegarde.mjs remettre || { print "Sa mémoire n'est pas arrivée : vérifie la connexion, puis relance. Rien n'est lancé."; exit 1; }
     for nom in $NOMS; do
       launchctl bootout "gui/$(id -u)/$nom" 2>/dev/null
       launchctl bootstrap "gui/$(id -u)" "$AGENTS/$nom.plist"
     done
     date '+%Y-%m-%d %H:%M' > etat/relais-depuis
-    node telegram.mjs texte "Je tourne maintenant sur la machine de secours. Au premier passage, je remets ma mémoire en place depuis la sauvegarde (lire_sauvegarde)." >/dev/null 2>&1
+    node telegram.mjs texte "Je tourne maintenant sur la machine de secours, avec toute ma mémoire." >/dev/null 2>&1
     print "Alfred tourne ici. Pour rendre la main : zsh relais.sh rendre, puis rallumer l'iMac."
     ;;
   rendre)
     for nom in $NOMS; do launchctl bootout "gui/$(id -u)/$nom" 2>/dev/null; done
+    # Ce qui s'est passé ici part dans la sauvegarde : l'autre Mac le reprend en s'allumant.
+    node sauvegarde.mjs auto > /dev/null || { print "Alfred est arrêté ici, mais sa dernière heure n'est pas sauvegardée : vérifie la connexion, puis relance zsh relais.sh rendre avant d'allumer l'autre Mac."; exit 1; }
     rm -f etat/relais-depuis
     print "Alfred est arrêté ici. Tu peux rallumer l'iMac."
     ;;

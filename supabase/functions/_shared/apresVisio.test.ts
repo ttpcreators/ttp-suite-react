@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTION_VISIO, aRedemander, dealsPasOuverts, detailVisio, joursOuvres, visiosNotees, visiosSansSuite } from "./apresVisio.ts";
+import { ACTION_VISIO, aRedemander, dealsPasOuverts, detailVisio, finiesDuJour, joursOuvres, visiosNotees, visiosSansSuite } from "./apresVisio.ts";
 
 const ID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const rdv = (n: number, o: Record<string, unknown> = {}) => ({ id: ID(n), date: "2026-12-22", time: "15:00", title: `Visio Marque ${n}`, type: "call", deleted: false, ...o });
@@ -36,6 +36,13 @@ describe("le détail au journal", () => {
     expect(d.length).toBeLessThanOrEqual(500);
     expect(visiosNotees([{ action: ACTION_VISIO, detail: d, cree_le: "2026-12-22" }]).has(ID(1))).toBe(true);
     expect(visiosNotees([{ action: "autre", detail: d, cree_le: "2026-12-22" }]).size).toBe(0);
+  });
+});
+
+describe("juste après", () => {
+  it("les appels du jour, dans l'ordre où ils ont eu lieu ; jamais ceux d'hier ni sans heure", () => {
+    const visios = visiosSansSuite([rdv(1, { time: "10:00" }), rdv(2, { time: "11:00" }), rdv(3, { date: "2026-12-21" }), rdv(4, { time: "" })], [], ICI);
+    expect(finiesDuJour(visios, "2026-12-22").map((v) => v.id)).toEqual([ID(1), ID(2)]);
   });
 });
 

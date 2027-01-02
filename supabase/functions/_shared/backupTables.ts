@@ -43,10 +43,13 @@ export const TABLES_SAUVEES: readonly TableSauvee[] = [
   pub("creator_mail_threads", { cle: ["creator", "thread_id"] }),
   pub("email_sequences"), pub("sequence_enrollments"), pub("email_activity"), pub("mail_reply_drafts"),
   pub("envoi_file"), pub("ne_plus_contacter"),
+  // Qui a ouvert les liens envoyés (2027-01-01), refus compris
+  pub("suivi_contacts", { cle: ["code"] }), pub("suivi_envois", { cle: ["code", "page", "envoye_le"] }), pub("suivi_ouvertures", { cle: ["code", "page", "tranche"] }),
   // Favoris des contacts (2026-12-21) : qui a mis quel contact en favori, type et note
   pub("contact_favoris"),
   // Pages de vente par marque (2026-12-28) : les pages, leur suivi et le dossier de vente des créateurs
   pub("propositions"), pub("propositions_suivi"), pub("fiches_vente", { cle: ["creator_id"] }),
+  pub("dossiers_createurs", { cle: ["creator_id"] }), pub("releves_createurs"),
   // Mémoire de travail des sessions Claude (2026-12-17) : règles de l'agence, DM à envoyer
   pub("regles_agence"), pub("dm_a_envoyer"),
   // Accès freelance (2026-12-20) : qui suit quels créateurs, brouillons, journal
@@ -72,6 +75,7 @@ export const RAISONS_EXCLUSION = {
   copies: "copies de secours (app_state_backups contient le coffre des mots de passe)",
   base: "la base de créateurs (profils Instagram lus chez Meta, agence détectée dans la bio) : après une restauration, il faut relire ces profils un par un chez Meta, sur le quota ; d'ici là, les listes de créateurs partagées aux marques s'affichent vides",
   caches: "caches que les radars relisent chez Meta, TikTok ou YouTube",
+  prives: "appels de Marc, résumés et textes : lus par deux comptes seulement, une archive le serait par d'autres (les appels restent dans Duo Calls App)",
   vues: "vues (elles lisent des tables déjà sauvegardées)",
 } as const;
 export type RaisonExclusion = keyof typeof RAISONS_EXCLUSION;
@@ -89,12 +93,13 @@ export const TABLES_EXCLUES: Readonly<Record<string, RaisonExclusion>> = {
   nouvelles_createurs: "journaux", mails_du_soir: "journaux",
   mediakit_ouvertures: "technique",
   signatures: "jetons", envois: "jetons",
+  appels_resumes: "prives", appels_textes: "prives", appels_lecteurs: "prives",
   module_rows: "reglages",
   app_state_backups: "copies", ig_radar_sauvegarde_20261125: "copies",
   // Choix soumis à Marc (27/11) : pas un simple cache, c'est aussi la base de créateurs.
   ig_profiles: "base",
   yt_channels: "caches", tt_commercial: "caches",
-  public_mediakit: "vues", public_agency_mediakit: "vues", public_roster: "vues", public_creator_lists: "vues",
+  suivi_resume: "vues", public_mediakit: "vues", public_agency_mediakit: "vues", public_roster: "vues", public_creator_lists: "vues",
   // Copie des fichiers de l'iMac d'Alfred (lot 4), renvoyée toute seule à son passage suivant.
   "agent.rappels": "technique",
   // Le registre de la copie des fichiers : les fichiers sont dans Drive, il se refait tout seul.

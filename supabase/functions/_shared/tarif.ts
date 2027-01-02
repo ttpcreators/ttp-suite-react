@@ -40,6 +40,8 @@ export type TarifGrid = {
   rightsPct: number;
   /** Paid media, whitelisting, Spark Ads : % par mois. */
   paidPct: number;
+  /** Mois de publicité offerts, avant que `paidPct` compte (Gianni, 1er janvier 2027, 22 h). */
+  paidFree: number;
   /** Exclusivité restreinte (concurrents directs) : % par mois. */
   exclRestrictedPct: number;
   /** Exclusivité large (toute la catégorie) : % par mois. */
@@ -81,7 +83,8 @@ export const DEFAULT_TARIF_GRID: TarifGrid = {
   production: { simple: 150, moyen: 400, elabore: 900 },
   floor: 200,
   rightsPct: 20,
-  paidPct: 25,
+  paidPct: 20,
+  paidFree: 1,
   exclRestrictedPct: 10,
   exclWidePct: 20,
   rushPct: 20,
@@ -255,6 +258,13 @@ export function pastRates(
 const n0 = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 }).replace(/[\u202f\u00a0]/g, " ");
 const eur = (n: number) => `${n0(n)} €`;
 
+/** Publicité : le supplément total en %, pour tant de mois. Les premiers mois offerts ne comptent pas. */
+export const pubPct = (g: { paidPct: number; paidFree?: number }, mois: number) => g.paidPct * Math.max(0, mois - (g.paidFree ?? 0));
+/** « Paid media 3 mois, dont 1 offert ». */
+export const libellePub = (mois: number, offerts: number) => `Paid media ${mois} mois${offerts <= 0 ? "" : mois <= offerts ? ", offert" : `, dont ${offerts} offert${offerts > 1 ? "s" : ""}`}`;
+/** « 1 mois offert, puis +20 % par mois ». */
+export const textePub = (g: { paidPct: number; paidFree?: number }) => `${g.paidFree ? `${n0(g.paidFree)} mois offert${g.paidFree > 1 ? "s" : ""}, puis ` : ""}+${n0(g.paidPct)} % par mois`;
+
 /** Le barème en texte (outil Claude, doc) : une ligne par valeur. */
 export function gridText(g: TarifGrid): string {
   return [
@@ -264,7 +274,7 @@ export function gridText(g: TarifGrid): string {
     `Plancher par contenu : ${eur(g.floor)} par défaut, réglable par créateur`,
     "Commission de l'agence : celle de la fiche du créateur (20 % par défaut), sur le HT, aucune sous 100 € HT",
     `Droits organiques : +${n0(g.rightsPct)} % par tranche de 3 mois`,
-    `Paid media, whitelisting, Spark Ads : +${n0(g.paidPct)} % par mois, en ligne séparée`,
+    `Paid media, whitelisting, Spark Ads : ${textePub(g)}, en ligne séparée`,
     `Exclusivité restreinte (concurrents directs) : +${n0(g.exclRestrictedPct)} % par mois ; large (toute la catégorie) : +${n0(g.exclWidePct)} % par mois`,
     `Urgence (moins de ${n0(g.rushDays)} jours entre le brief et la publication) : +${n0(g.rushPct)} %`,
     `Lien en bio ou code promo : +${n0(g.linkPct)} %`,
@@ -325,7 +335,7 @@ ${gridText(g)}
 - Exclusivité : restreinte +${n0(g.exclRestrictedPct)} % par mois, large +${n0(g.exclWidePct)} % par mois.
 - Urgence (moins de ${n0(g.rushDays)} jours) : +${n0(g.rushPct)} %.
 - Lien en bio ou code promo : +${n0(g.linkPct)} %.
-- Paid media, whitelisting, Spark Ads : +${n0(g.paidPct)} % du prix de base par mois, ligne séparée.
+- Paid media, whitelisting, Spark Ads : ${textePub(g)} (en % du prix de base), ligne séparée.
 - Package de ${n0(g.packMin)} contenus ou plus : −${n0(g.packPct)} %.
 - Partenariat de ${n0(g.partnerMonths)} mois ou plus : −${n0(g.partnerPct)} %, seulement avec le volume garanti par écrit.
 

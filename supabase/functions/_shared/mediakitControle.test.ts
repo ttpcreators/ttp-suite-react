@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  appelsCorrection, appliquerCorrections, chiffresMesures, chiffresReels, compact, controlerKit, corrections, createursDuMail, jourIso, kitDeclare, piecesKit, refusProspection, ressembleKit, texteControle,
+  adressesDuKit, appelsCorrection, appliquerCorrections, chiffresMesures, chiffresReels, compact, controlerKit, corrections, createursDuMail, jourIso, kitDeclare, kitsEnLigne, lienKitMort, piecesKit, refusProspection, ressembleKit, texteControle,
   type FicheRoster, type Mesure,
 } from "./mediakitControle.ts";
 
@@ -188,5 +188,20 @@ describe("chiffres qu'Alfred écrit seul : seulement ceux que l'app a relevés",
     expect(ok({ abonnes: "illisible" })).toBe(false);
     expect(ok({})).toBe(false);
     expect(ok({ abonnes: "12440" }, new Date("2027-01-15T10:00:00Z"))).toBe(false);
+  });
+});
+
+describe("adresses des media kits en ligne", () => {
+  const kits = kitsEnLigne([{ name: "Ana Exemple", mediakit: { slug: "anaexemple" } }, { name: "LÉNA Test", mediakit: {} }, { name: "Léna Autre" }, { name: "Yoan Modèle", mediakit: { slug: null } }]);
+  it("comme le site : le lien choisi, sinon le prénom, un numéro en cas de doublon", () => {
+    expect([...kits.keys()]).toEqual(["anaexemple", "lena", "lena-2", "yoan"]);
+    expect(adressesDuKit("Ana", kits)).toEqual(["anaexemple"]);
+    expect(adressesDuKit("yoan modele", kits)).toEqual(["yoan"]);
+  });
+  it("un lien mort est dit, avec le bon ; un bon lien, l'agence ou une liste vide passent", () => {
+    expect(lienKitMort("Voir https://ttpcreators.pro/mediakit/ana/", kits)).toContain("le bon est https://ttpcreators.pro/mediakit/anaexemple/");
+    expect(lienKitMort("https://ttpcreators.pro/mediakit/inconnu/", kits)).toBe("le lien ttpcreators.pro/mediakit/inconnu/ n'existe pas");
+    expect(lienKitMort("https://ttpcreators.pro/mediakit/lena/en/ et https://ttpcreators.pro/mediakit/agence/", kits)).toBeNull();
+    expect(lienKitMort("https://ttpcreators.pro/mediakit/ana/", new Map())).toBeNull();
   });
 });

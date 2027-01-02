@@ -23,6 +23,7 @@ import { ligneResume } from "../_shared/livraisons.ts";
 import { alerterLivraisons } from "../_shared/livraisonsDb.ts";
 import { relancerFigees } from "../_shared/relanceFigeesDb.ts";
 import { apercuRappels, envoyerRappels, essaiRappel, nomEssaiValide } from "../_shared/rappelsCreateursDb.ts";
+import { estAAlfred } from "../_shared/tacheResponsable.ts";
 import { envoisParValideur, texteEnvois, type ConnexionAgent, type EnvoiEnAttente } from "../_shared/envoisAValider.ts";
 
 const CRON_SECRET = Deno.env.get("CRON_SECRET") ?? "";
@@ -505,8 +506,8 @@ Deno.serve(async (req: Request) => {
   if (afternoon) {
     // Point de MI-JOURNÉE : ce qu'il reste à traiter aujourd'hui (coupe la journée en 2).
     if (!prefOn(prefs, "digestAfternoon")) return jsonRes({ ok: true, skipped: "pref_off_afternoon" });
-    const { data: tA } = await sb.from("todos").select("due,done").or("done.is.null,done.eq.false");
-    const todosLeft = (tA ?? []).filter((t) => t.done !== true && dueOrPast(t.due, today)).length;
+    const { data: tA } = await sb.from("todos").select("due,done,source,assignee,tag").or("done.is.null,done.eq.false");
+    const todosLeft = (tA ?? []).filter((t) => t.done !== true && !estAAlfred(t) && dueOrPast(t.due, today)).length;
     const { data: bA } = await sb.from("briefs").select("due");
     const briefsLeft = (bA ?? []).filter((b) => dueOrPast(b.due, today)).length;
     const tasksLeft = todosLeft + briefsLeft;
@@ -536,8 +537,8 @@ Deno.serve(async (req: Request) => {
     const { data: evW } = await sb.from("events").select("date")
       .or("deleted.is.null,deleted.eq.false").gte("date", monday).lte("date", sunday);
     const eventsWeek = (evW ?? []).length;
-    const { data: tW } = await sb.from("todos").select("due,done").or("done.is.null,done.eq.false");
-    const todosWeek = (tW ?? []).filter((t) => t.done !== true && dueInRange(t.due, monday, sunday)).length;
+    const { data: tW } = await sb.from("todos").select("due,done,source,assignee,tag").or("done.is.null,done.eq.false");
+    const todosWeek = (tW ?? []).filter((t) => t.done !== true && !estAAlfred(t) && dueInRange(t.due, monday, sunday)).length;
     const { data: bW } = await sb.from("briefs").select("due");
     const briefsWeek = (bW ?? []).filter((b) => dueInRange(b.due, monday, sunday)).length;
     const tasksWeek = todosWeek + briefsWeek;
@@ -612,8 +613,8 @@ Deno.serve(async (req: Request) => {
   }
 
   // 3) To-do + 4) Briefs à échéance aujourd'hui ou en retard
-  const { data: todos } = await sb.from("todos").select("due,done").or("done.is.null,done.eq.false");
-  const todosDue = (todos ?? []).filter((t) => t.done !== true && dueOrPast(t.due, today)).length;
+  const { data: todos } = await sb.from("todos").select("due,done,source,assignee,tag").or("done.is.null,done.eq.false");
+  const todosDue = (todos ?? []).filter((t) => t.done !== true && !estAAlfred(t) && dueOrPast(t.due, today)).length;
   const { data: briefs } = await sb.from("briefs").select("due");
   const briefsDue = (briefs ?? []).filter((b) => dueOrPast(b.due, today)).length;
   const tasksDue = todosDue + briefsDue;

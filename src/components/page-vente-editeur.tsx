@@ -8,7 +8,7 @@ import { HelpTip } from "@/components/ui/help-tip";
 import { toast } from "@/components/ui/toast";
 import { DetailRows } from "@/components/brand-tile";
 import { NewMailDialog } from "@/components/mail-tools";
-import { Apercu, Bloc, ChiffresChamps, DeuxTitres, IdeeChamps, LanguePicker, Liste, Media, PETIT, Rang } from "@/components/page-vente-champs";
+import { Apercu, Bloc, ChiffresChamps, DeuxTitres, IdeeChamps, CollabsChamps, IdeesChamps, LanguePicker, Liste, Media, PETIT, Rang } from "@/components/page-vente-champs";
 import { fmtDay, fmtDayTime } from "@/lib/dates";
 import { DEAL_MINIMUM_HT } from "@/lib/devisPlus";
 import { createurPourPage, ecrireFicheVente, ecrirePage, lireFicheVente, prixFormules, publier, relirePage, type Proposition, type SuiviLigne } from "@/lib/pagesVenteDb";
@@ -18,7 +18,7 @@ import { dbTrash } from "@/lib/trash";
 import type { CreatorLite } from "@/lib/useCreators";
 import { cn } from "@/lib/utils";
 import {
-  MAX, aRepublier, avertissements, blocCreateur, changerLanguePage, etatPage, euros, ficheDepuisPage, lienPage, lirePage, pagePublique, problemes, resumeSuivi,
+  MAX, aRepublier, avertissements, blocCreateur, changerLanguePage, depuisUnites, etatPage, ficheDepuisPage, lienPage, lirePage, pagePublique, problemes, rafraichir, resumeSuivi,
   type CreateurPage, type EtatPage, type PageVente,
 } from "../../supabase/functions/_shared/pageVente.ts";
 
@@ -28,6 +28,7 @@ export const ETATS: Record<EtatPage, { label: string; tone: StatusTone }> = {
   expiree: { label: "Expirée", tone: "wait" },
   coupee: { label: "Coupée", tone: "closed" },
 };
+const UNITES = [["reel", "Reel"], ["carrousel", "Carrousel"], ["post", "Photo"], ["lots", "3 stories"], ["ugc", "Vidéo UGC (0 : il n'en fait pas)"]] as const;
 const nouvelId = (l: string) => `${l}${Date.now().toString(36)}`;
 
 /** L'aperçu en grand, en téléphone ou en ordinateur. */
@@ -180,8 +181,27 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
     if (!c || file.current.p.createurs.some((x) => x.id === c.id)) return;
     const lu = await createurPourPage(c.id);
     if (!lu) return toast("Créateur illisible, réessaie");
-    maj({ createurs: [...file.current.p.createurs, blocCreateur(lu.ligne, lu.fiche, lu.prix)] });
+    maj({ createurs: [...file.current.p.createurs, blocCreateur(lu.ligne, lu.fiche, lu, { jour, releves: lu.releves, langue: file.current.p.langue })] });
   };
+  // Les chiffres du jour, pour tous ses créateurs : ceux qui ne sont plus à leur avantage ou plus prouvés s'en vont.
+  const relireChiffres = async () => {
+    if (occupe) return;
+    setOccupe(true);
+    const lus = await Promise.all(file.current.p.createurs.filter((c) => c.id).map((c) => createurPourPage(c.id)));
+    setOccupe(false);
+    if (lus.some((x) => !x)) return toast("Chiffres illisibles, réessaie");
+    changer(rafraichir(lirePage(file.current.p), lus.flatMap((x) => (x ? [x] : [])), jour));
+    toast("Chiffres du jour ✓");
+  };
+
+  // Un brouillon rouvert plus tard : ses chiffres se remettent au jour tout seuls, sans rien demander.
+  const auJour = useRef(false);
+  useEffect(() => {
+    const vieux = file.current.p.createurs.some((c) => c.id && (!c.unites || c.unites.ugc === null || !c.chiffres.length || c.chiffres.some((x) => x.source.startsWith("relevé") && x.date < jour)));
+    if (auJour.current || !vieux || e === "en_ligne") return;
+    auJour.current = true;
+    void relireChiffres();
+  });
 
   const actif = e === "en_ligne";
   const principal = "flex min-h-11 items-center gap-1.5 rounded-full bg-primary px-5 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50";
@@ -222,9 +242,7 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
           )}
           {base.publie !== null && (
             <DetailRows rows={[
-              ["Ouvertures", <span key="o" className="inline-flex items-center gap-1.5">{s.ouvertures ? `${s.ouvertures} fois, la dernière le ${fmtDayTime(s.derniere)}` : "Aucune comptée"}<HelpTip title="Ouvertures"><p>Comptées seulement si la marque a accepté sur la page. Elle a pu venir sans que tu le voies.</p></HelpTip></span>],
-              ["Choix", s.choix ? `${s.choix.formule} avec ${s.choix.createur} · ${euros(s.choix.montant ?? 0)} HT · ${s.choix.nom ?? ""}, le ${fmtDayTime(s.choix.created_at)}` : "Aucun"],
-              ...s.questions.map((q) => [`Question du ${fmtDay(q.created_at)}`, `${q.message}${q.nom ? ` (${q.nom})` : ""}`] as [string, string]),
+              ["Ouvertures", <span key="o" className="inline-flex items-center gap-1.5">{s.ouvertures ? `${s.ouvertures} fois, la dernière le ${fmtDayTime(s.derniere)}` : "Aucune comptée"}<HelpTip title="Ouvertures"><p>Comptées seulement si le lien est parti dans un mail de l'app. Elle a pu venir sans que tu le voies.</p></HelpTip></span>],
             ]} />
           )}
         </section>
@@ -244,22 +262,41 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
           </Rang>
         </Bloc>
 
-        <Bloc titre="L'idée de vidéo" resume={p.idee.temps.length ? p.idee.temps.map((t) => t.titre).join(", ") : "Aucune"}>
+        <Bloc titre="Ce qu'on a compris d'elle" resume={p.compris || "À écrire"}>
+          <TextAreaField label="Des faits vus chez la marque, puis ce qui lui manque" rows={4} value={p.compris} onChange={(compris) => maj({ compris })} />
+        </Bloc>
+
+        <Bloc titre="La vidéo plan par plan" resume={p.idee.temps.length ? p.idee.temps.map((t) => t.titre).join(", ") : "Facultatif"}>
           <IdeeChamps v={p.idee} onChange={(idee) => maj({ idee })} />
         </Bloc>
 
         <Bloc titre="Les créateurs" resume={p.createurs.map((c) => c.nom).join(", ") || "Aucun"}>
           <DeuxTitres label="Titre" v={p.titres.createurs} onChange={(createurs) => maj({ titres: { ...p.titres, createurs } })} />
           <Liste items={p.createurs} max={0} onChange={(createurs) => maj({ createurs })} neuf={() => p.createurs[0]} ajouter="" nom={(c, i) => c.nom || `Créateur ${i + 1}`}>
-            {(c, set, i) => <CreateurChamps c={c} set={set} formules={p.formules} onGarder={() => void garder(i)} />}
+            {(c, set, i) => <CreateurChamps c={c} set={set} formules={p.formules} plusieurs={p.createurs.length > 1} onGarder={() => void garder(i)} />}
           </Liste>
           {p.createurs.length < MAX.createurs && (
             <CreatorPickerField label="Ajouter un créateur" value="" onChange={(n) => void ajouterCreateur(n)} creators={creators.filter((c) => !p.createurs.some((x) => x.id === c.id))} />
           )}
-          <TextField label="D'où viennent les chiffres" value={p.source} onChange={(source) => maj({ source })} />
+          <button type="button" disabled={occupe || !p.createurs.length} onClick={() => void relireChiffres()} className={cn(PETIT, "self-start")}>Relire les chiffres</button>
+          <TextField label="La phrase sous les chiffres" value={p.source} onChange={(source) => maj({ source })} />
         </Bloc>
 
+        {p.createurs.length > 1 && (
+          <Bloc titre="Pourquoi ensemble" resume={p.ensemble.points.map((x) => x.titre).join(", ") || "À écrire"}>
+            <Liste items={p.ensemble.points} max={MAX.points} onChange={(points) => maj({ ensemble: { ...p.ensemble, points } })} ajouter="Une raison" nom={(x, i) => x.titre || `Raison ${i + 1}`} neuf={() => ({ titre: "", texte: "" })}>
+              {(x, set) => <><TextField label="En deux mots" value={x.titre} onChange={(titre) => set({ ...x, titre })} /><TextAreaField label="En une phrase" rows={2} value={x.texte} onChange={(texte) => set({ ...x, texte })} /></>}
+            </Liste>
+            <span className="text-[14px] font-semibold text-foreground">Dans quel ordre</span>
+            <Liste items={p.ensemble.ordre} max={MAX.points} onChange={(ordre) => maj({ ensemble: { ...p.ensemble, ordre } })} ajouter="Une étape" nom={(x, i) => x.titre || `Étape ${i + 1}`} neuf={() => ({ titre: "", texte: "" })}>
+              {(x, set) => <><TextField label="Quand" value={x.titre} onChange={(titre) => set({ ...x, titre })} placeholder="Semaine 1" /><TextAreaField label="Qui publie, et pourquoi à ce moment" rows={2} value={x.texte} onChange={(texte) => set({ ...x, texte })} /></>}
+            </Liste>
+            <TextAreaField label="Notre conseil" rows={2} value={p.ensemble.conseil} onChange={(conseil) => maj({ ensemble: { ...p.ensemble, conseil } })} />
+          </Bloc>
+        )}
+
         <Bloc titre="Les formules" resume={p.formules.map((f) => f.nom).join(", ") || "Aucune"}>
+          <TextField label="Geste commercial, en % de remise en plus" keyboard="numeric" value={p.geste ? String(p.geste) : ""} onChange={(v) => maj({ geste: Math.min(40, Number(v.replace(/\D/g, "")) || 0) })} />
           <DeuxTitres label="Titre" v={p.titres.formules} onChange={(formules) => maj({ titres: { ...p.titres, formules } })} />
           <Liste items={p.formules} max={MAX.formules} onChange={(formules) => maj({ formules })} ajouter="Une formule" nom={(f, i) => f.nom || `Formule ${i + 1}`}
             neuf={() => ({ id: nouvelId("f"), nom: "", phrase: "", contenu: "", mois: [], parMois: "", comparer: null })}>
@@ -281,19 +318,31 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
         </Bloc>
 
         <Bloc titre="Les options" resume={p.options.map((o) => o.nom).join(", ") || "Aucune"}>
-          <Liste items={p.options} max={MAX.options} onChange={(options) => maj({ options })} ajouter="Une option" nom={(o, i) => o.nom || `Option ${i + 1}`} neuf={() => ({ id: nouvelId("o"), nom: "", detail: "", pct: 0, incluse: [] })}>
+          <Liste items={p.options} max={MAX.options} onChange={(options) => maj({ options })} ajouter="Une option" nom={(o, i) => o.nom || `Option ${i + 1}`} neuf={() => ({ id: nouvelId("o"), nom: "", detail: "", pct: 0, pas: 1, max: 3, offerts: 0, incluse: [] })}>
             {(o, set) => (
               <>
                 <Rang>
                   <TextField label="Nom" value={o.nom} onChange={(nom) => set({ ...o, nom })} />
-                  <TextField label="En % de la formule" keyboard="numeric" value={o.pct ? String(o.pct) : ""} onChange={(v) => set({ ...o, pct: Number(v.replace(/\D/g, "")) || 0 })} className="sm:max-w-[170px]" />
+                  <TextField label="En % du prix, par palier" keyboard="numeric" value={o.pct ? String(o.pct) : ""} onChange={(v) => set({ ...o, pct: Number(v.replace(/\D/g, "")) || 0 })} className="sm:max-w-[170px]" />
                 </Rang>
                 <TextField label="Détail" value={o.detail} onChange={(detail) => set({ ...o, detail })} />
+                <Rang>
+                  <TextField label="Mois par palier" keyboard="numeric" value={o.pas ? String(o.pas) : ""} onChange={(v) => set({ ...o, pas: Number(v.replace(/\D/g, "")) || 0 })} />
+                  <TextField label="Nombre de paliers" keyboard="numeric" value={o.max ? String(o.max) : ""} onChange={(v) => set({ ...o, max: Number(v.replace(/\D/g, "")) || 0 })} />
+                  <TextField label="Paliers offerts" keyboard="numeric" value={String(o.offerts)} onChange={(v) => set({ ...o, offerts: Number(v.replace(/\D/g, "")) || 0 })} />
+                </Rang>
                 <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">Déjà comprise dans
                   {p.formules.filter((f) => f.nom).map((f) => { const on = o.incluse.includes(f.id); return <button key={f.id} type="button" aria-pressed={on} onClick={() => set({ ...o, incluse: on ? o.incluse.filter((x) => x !== f.id) : [...o.incluse, f.id] })} className={cn("min-h-11 rounded-full px-3 text-[13px] font-semibold sm:min-h-8", on ? "bg-primary text-primary-foreground" : "bg-field text-foreground hover:bg-rowhover")}>{f.nom}</button>; })}
                 </div>
               </>
             )}
+          </Liste>
+        </Bloc>
+
+        <Bloc titre="Les questions" resume={p.questions.length ? `${p.questions.length} réponses prêtes` : "Aucune"}>
+          <DeuxTitres label="Titre" v={p.titres.questions} onChange={(questions) => maj({ titres: { ...p.titres, questions } })} />
+          <Liste items={p.questions} max={MAX.questions} onChange={(questions) => maj({ questions })} ajouter="Une question" nom={(x, i) => x.titre || `Question ${i + 1}`} neuf={() => ({ titre: "", texte: "" })}>
+            {(x, set) => <><TextField label="Question" value={x.titre} onChange={(titre) => set({ ...x, titre })} /><TextAreaField label="Réponse" rows={3} value={x.texte} onChange={(texte) => set({ ...x, texte })} /></>}
           </Liste>
         </Bloc>
 
@@ -303,7 +352,6 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
             {(x, set) => <><TextField label="Étape" value={x.titre} onChange={(titre) => set({ ...x, titre })} /><TextAreaField label="Détail" rows={2} value={x.texte} onChange={(texte) => set({ ...x, texte })} /></>}
           </Liste>
           <TextAreaField label="Conditions, une par ligne" rows={6} value={p.conditions.join("\n")} onChange={(t) => maj({ conditions: t.split("\n").slice(0, MAX.conditions) })} />
-          <DeuxTitres label="Titre de la question" v={p.titres.question} onChange={(question) => maj({ titres: { ...p.titres, question } })} />
           <TextAreaField label="Note pour l'équipe (jamais dans la page)" rows={2} value={p.note} onChange={(note) => maj({ note })} />
         </Bloc>
       </div>
@@ -317,20 +365,24 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
   );
 }
 
-function CreateurChamps({ c, set, formules, onGarder }: { c: CreateurPage; set: (c: CreateurPage) => void; formules: PageVente["formules"]; onGarder: () => void }) {
+function CreateurChamps({ c, set, formules, plusieurs, onGarder }: { plusieurs: boolean; c: CreateurPage; set: (c: CreateurPage) => void; formules: PageVente["formules"]; onGarder: () => void }) {
   return (
     <>
       <Rang>
         <TextField label="Nom affiché" value={c.nom} onChange={(nom) => set({ ...c, nom })} />
         <TextField label="Compte et univers" value={c.compte} onChange={(compte) => set({ ...c, compte })} />
       </Rang>
-      <TextAreaField label="Pourquoi lui ou elle" rows={2} value={c.accroche} onChange={(accroche) => set({ ...c, accroche })} />
+      <TextField label="Ce qu'il apporte" value={c.role} onChange={(role) => set({ ...c, role })} placeholder="Installer la confiance" />
+      <TextAreaField label="Son univers" rows={2} value={c.accroche} onChange={(accroche) => set({ ...c, accroche })} />
+      <TextAreaField label="Ses atouts, un par ligne" rows={3} value={c.atouts.join("\n")} onChange={(t) => set({ ...c, atouts: t.split("\n").slice(0, MAX.atouts) })} />
+      {plusieurs && <TextField label="Le bon choix si…" value={c.choisir} onChange={(choisir) => set({ ...c, choisir })} placeholder="vous voulez faire rire avant de vendre" />}
+      <TextAreaField label="Ses limites, pour toi seulement" rows={2} value={c.limites} onChange={(limites) => set({ ...c, limites })} />
+      <IdeesChamps v={c.idees} onChange={(idees) => set({ ...c, idees })} />
       <Media label="Photo" genre="image" url={c.photo} onChange={(photo) => set({ ...c, photo })} />
-      <Rang>
-        <TextField label="Le grand chiffre" value={c.vues} onChange={(vues) => set({ ...c, vues })} className="sm:max-w-[170px]" />
-        <TextField label="Ce qu'il mesure" value={c.vuesNom} onChange={(vuesNom) => set({ ...c, vuesNom })} />
-      </Rang>
+      <CollabsChamps v={c.collabs} onChange={(collabs) => set({ ...c, collabs })} />
       <ChiffresChamps v={c.chiffres} onChange={(chiffres) => set({ ...c, chiffres })} />
+      <div className="flex items-center gap-1.5 text-[14px] font-semibold text-foreground">Ses prix à l'unité, HT <HelpTip title="Un prix change, tout suit"><p>Change un prix ici : ses formules et la campagne sur mesure se recalculent, avec les remises de toujours.</p></HelpTip></div>
+      <Rang>{UNITES.map(([k, l]) => <TextField key={k} label={l} keyboard="numeric" value={c.unites?.[k] || (k === "ugc" && c.unites?.ugc === 0) ? String(c.unites?.[k]) : ""} onChange={(v) => { const x = { ...c, unites: { ...(c.unites ?? { reel: 0, carrousel: 0, post: 0, lots: 0, ugc: 0 }), [k]: Number(v.replace(/\D/g, "")) || 0 } }; set(k === "ugc" ? x : depuisUnites(x)); }} />)}</Rang>
       <Rang>{formules.map((f) => <TextField key={f.id} label={`${f.nom || "Formule"}, prix HT`} keyboard="numeric" value={c.prix[f.id] ? String(c.prix[f.id]) : ""} onChange={(v) => set({ ...c, prix: { ...c.prix, [f.id]: Number(v.replace(/\D/g, "")) || 0 } })} />)}</Rang>
       <div className="flex items-center gap-1.5">
         <button type="button" onClick={onGarder} className={PETIT}><Plus className="h-4 w-4" /> Garder</button>
@@ -344,8 +396,8 @@ function CreateurChamps({ c, set, formules, onGarder }: { c: CreateurPage; set: 
 const mailPage = (p: PageVente, lien: string) => {
   const n = p.createurs.length;
   return p.langue === "en"
-    ? { subject: `An idea for ${p.marque}`, body: `Hello,\n\nI made a page just for you: the idea, the creator${n > 1 ? "s" : ""} and three ways to do it.\n\n${lien}\n\nTell me what you think.` }
-    : { subject: `Une idée pour ${p.marque}`, body: `Bonjour,\n\nJ'ai préparé une page rien que pour vous : l'idée, ${n > 1 ? "les créateurs" : "le créateur"} et trois façons de le faire.\n\n${lien}\n\nDites moi ce que vous en pensez.` };
+    ? { subject: `An idea for ${p.marque}`, body: `Hello,\n\nI made a page just for you: the idea, the creator${n > 1 ? "s" : ""} and the prices.\n\n${lien}\n\nJust reply here, one sentence is enough.` }
+    : { subject: `Une idée pour ${p.marque}`, body: `Bonjour,\n\nJ'ai préparé une page rien que pour vous : l'idée, ${n > 1 ? "les créateurs" : "le créateur"} et les prix.\n\n${lien}\n\nRépondez moi simplement ici, une phrase suffit.` };
 };
 
 /** Le contact de la marque, pour « Écrire ». */

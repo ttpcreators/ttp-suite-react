@@ -13,7 +13,7 @@ import { getAccessToken } from "../_shared/google.ts";
 import { boxToken, talentAddress } from "../_shared/gmailBox.ts";
 import { connectedCreatorBox, creatorBoxToken, isCreatorBox, listCreatorBoxes, normEmail } from "../_shared/creatorBox.ts";
 import { gfetch, decodeGmailBody, charsetOf, mapPool } from "../_shared/gfetch.ts";
-import { partsDuBudget, sansCitation } from "../_shared/mailFil.ts";
+import { mailAMontrer, mailLisible, objetTransfere, partsDuBudget, sansCitation } from "../_shared/mailFil.ts";
 import { neutraliser } from "../_shared/contenuExterne.ts";
 import { reperesDuFil } from "../_shared/cciLecture.ts";
 import { isAutoReply } from "../_shared/mailKind.ts";
@@ -21,6 +21,8 @@ import { estReponseAuto } from "../_shared/sequence.ts";
 import { construireRaw, nomPropre, type Piece } from "../_shared/piecesJointes.ts";
 import { placePiece } from "../_shared/nomPiece.ts";
 import { fichiersDuMessage, imagesEnLigne, liensDeFichiers, type FichierMail } from "../_shared/fichiersMail.ts";
+import { pagesCitees, pagesDuBrut, suivreBrut, codeDansHtml } from "../_shared/suiviLiens.ts";
+import { codeSuivi, noterSuivi } from "../_shared/suiviLiensDb.ts";
 import { addressOf, findSendAs, fromHeader, refusSendAs, usableSendAs, type RawSendAs, type SendAs } from "../_shared/sendAs.ts";
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
@@ -112,8 +114,38 @@ export async function searchThreads(sb: SupabaseClient, box: string | undefined,
   return { threads: out.slice(0, max), errors };
 }
 
+/**
+ * Les mails transférés aux boîtes de l'agence ces deux derniers mois, avec ce qu'ils recopient : un
+ * créateur transfère la demande d'une marque, et le nom de la marque n'est ni dans l'expéditeur, ni
+ * dans l'objet, ni dans l'aperçu (1er janvier 2027). Une boîte en panne n'empêche pas l'autre.
+ */
+export async function lireTransferts(sb: SupabaseClient, max = 20, pannes: string[] = []): Promise<{ box: MailBox; fil: string; de: string; objet: string; ts: number; texte: string }[]> {
+  const q = encodeURIComponent("subject:(fwd OR fw OR tr) newer_than:60d -in:sent");
+  const par = await Promise.all(boxesFor(undefined).map(async (box) => {
+    try {
+      const token = await tokenFor(sb, box, "read");
+      const ids = (((await gjson(token, `${GMAIL}/messages?maxResults=${max}&q=${q}`)).messages as { id: string }[] | undefined) ?? []).map((m) => m.id);
+      const lus = await mapPool(ids, 6, async (id) => {
+        try {
+          const m = (await gjson(token, `${GMAIL}/messages/${id}?format=full`)) as unknown as Msg;
+          const objet = header(m.payload?.headers, "subject");
+          if (!objetTransfere(objet)) return null;
+          return { box, fil: m.threadId, de: header(m.payload?.headers, "from"), objet, ts: Number(m.internalDate ?? 0), texte: sansCitation(textOf(m.payload).entier, { transfere: true }).slice(0, 2500) };
+        } catch {
+          return null;
+        }
+      });
+      return lus.filter((x): x is NonNullable<typeof x> => !!x);
+    } catch {
+      pannes.push(`les mails transférés (${box})`);
+      return [];
+    }
+  }));
+  return par.flat();
+}
+
 /** Texte lisible d'un message : la partie texte, sinon le HTML sans balises. */
-function textOf(p: Part | undefined): { text: string; files: string[]; html: string } {
+function textOf(p: Part | undefined): { text: string; files: string[]; html: string; entier: string } {
   const files = fichiersDuMessage(p).filter((f) => !(f.genre === "decor" && f.nom.startsWith("photo-"))).map((f) => f.nom);
   let plain = "";
   let html = "";
@@ -131,9 +163,11 @@ function textOf(p: Part | undefined): { text: string; files: string[]; html: str
     .replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|tr|li|h\d)>/gi, "\n").replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;/g, "'").replace(/&quot;/g, '"');
   // Sans la partie citée (« Le … a écrit : » / « On … wrote: »), plus courte à lire.
+  const propre = (t: string) => t.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  const entier = propre(text);
   const cut = text.search(/\n\s*(Le .{5,120}a écrit\s*:|On .{5,120}wrote\s*:)/);
   if (cut > 40) text = text.slice(0, cut);
-  return { text: text.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim(), files, html };
+  return { text: propre(text), files, html, entier };
 }
 
 /** `auto` : réponse automatique (absence, accusé de réception), pas une vraie réponse. */
@@ -223,9 +257,10 @@ export async function readThread(sb: SupabaseClient, box: MailBox, threadId: str
   if (!msgs.length) return "Fil vide.";
   const subject = header(msgs[0].payload?.headers, "subject") || "(sans objet)";
   // Les plus récents d'abord dans le budget, citations retirées, aucun message sauté (voir mailFil.ts).
-  const lus = msgs.map((m) => {
-    const { text, files, html } = textOf(m.payload);
-    return { m, files, liens: liensDeFichiers(html, text), text: sansCitation(text) };
+  // Un mail transféré, et ce que cite le premier message du fil, restent lisibles (1er janvier 2027).
+  const lus = msgs.map((m, i) => {
+    const { text, files, html, entier } = textOf(m.payload);
+    return { m, files, liens: liensDeFichiers(html, text), text: sansCitation(entier, { transfere: objetTransfere(header(m.payload?.headers, "subject")), premier: i === 0 }) };
   });
   const budgets = partsDuBudget(lus.map((x) => x.text.length));
   const parts: string[] = [`# ${subject}`, `Boîte : ${box.includes("@") ? box : `${box}@`} · ${msgs.length} message(s), du plus ancien au plus récent · fil ${threadId}`];
@@ -244,6 +279,29 @@ export async function readThread(sb: SupabaseClient, box: MailBox, threadId: str
     );
   });
   return parts.join("\n");
+}
+
+/**
+ * Le vrai mail, tel que Marc le lirait (demande de Marc, 1er janvier 2027 : « un drop-down qui m'affiche
+ * tout le texte »). Le dernier reçu du fil, sinon le dernier envoyé ; `rang` en choisit un autre (1 = le
+ * premier). Jamais recopié par Alfred : c'est le programme qui le met sous sa réponse.
+ */
+export type MailEntier = { de: string; a: string; ts: number; objet: string; texte: string; pieces: string[]; rang: number; total: number; rfcId: string; messageId: string };
+export async function lireMailEntier(sb: SupabaseClient, box: MailBox, threadId: string, rang = 0, nous: (de: string) => boolean = () => false): Promise<MailEntier | null> {
+  const token = await tokenFor(sb, box, "read");
+  const t = await gjson(token, `${GMAIL}/threads/${encodeURIComponent(threadId)}?format=full`);
+  const msgs = ((t.messages as Msg[] | undefined) ?? []).filter((m) => !m.labelIds?.includes("DRAFT"));
+  const de = (m: Msg) => header(m.payload?.headers, "from");
+  const i = mailAMontrer(msgs.map((m) => m.labelIds?.includes("SENT") || nous(de(m))), rang);
+  const m = msgs[i];
+  if (!m) return null;
+  const h = m.payload?.headers;
+  const { files, entier } = textOf(m.payload);
+  const objet = header(h, "subject") || "(sans objet)";
+  return {
+    de: de(m), a: header(h, "to"), ts: Number(m.internalDate ?? 0), objet, pieces: files, rang: i + 1, total: msgs.length, rfcId: header(h, "message-id"), messageId: m.id,
+    texte: mailLisible(sansCitation(entier, { transfere: objetTransfere(objet), premier: i === 0 })),
+  };
 }
 
 const b64urlUtf8 = (s: string) => {
@@ -498,6 +556,23 @@ export async function deleteClaudeDraft(sb: SupabaseClient, box: MailBox, draftI
  * EXACTEMENT tel qu'il est dans Gmail (relu, éventuellement retouché par Marc), puis Gmail le
  * retire des brouillons. Un brouillon écrit à la main n'est jamais envoyé par ici.
  */
+/**
+ * Le mail du brouillon avec ses liens suivis, ou null : il part tel quel (aucun lien suivi, personne à
+ * suivre, brouillon changé entre-temps, mail trop lourd, moindre erreur). Le suivi ne bloque jamais un envoi.
+ */
+async function avecSuivi(sb: SupabaseClient, token: string, draftId: string, messageId: string, a: string): Promise<{ raw: string; code: string; pages: string[] } | null> {
+  try {
+    const b = (await gjson(token, `${GMAIL}/drafts/${encodeURIComponent(draftId)}?format=raw`)) as { message?: { id?: string; raw?: string } };
+    const raw = String(b.message?.raw ?? "");
+    if (!raw || raw.length > 4_000_000 || String(b.message?.id ?? "") !== messageId || !pagesDuBrut(raw).length) return null;
+    const code = await codeSuivi(sb, a);
+    const r = code ? suivreBrut(raw, code) : null;
+    return r && code ? { ...r, code } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Un brouillon tel qu'il partira (pour le garde-fou des media kits avant l'envoi). */
 export type BrouillonLu = { from: string; to: string; cc: string; bcc: string; subject: string; text: string; files: string[]; reponse: boolean; kit: string };
 
@@ -520,11 +595,24 @@ export async function sendDraft(sb: SupabaseClient, box: MailBox, draftId: strin
     });
     if (refus) throw new Error(`kit_refuse: ${refus}`);
   }
-  const res = await gjson(token, `${GMAIL}/drafts/send`, {
+  const envoyer = (message?: { raw: string; threadId?: string }) => gjson(token, `${GMAIL}/drafts/send`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id: draftId }),
+    body: JSON.stringify({ id: draftId, ...(message ? { message } : {}) }),
   });
+  // Liens suivis (docs/suivi-liens.md) : le code du destinataire s'ajoute ici, au moment de partir.
+  const suivi = await avecSuivi(sb, token, draftId, String(d.message?.id ?? ""), header(h, "to"));
+  let res: Record<string, unknown>;
+  try {
+    res = await envoyer(suivi ? { raw: suivi.raw, ...(d.message?.threadId ? { threadId: String(d.message.threadId) } : {}) } : undefined);
+  } catch (e) {
+    // Gmail refuse net le mail réécrit (400, 413) : rien n'est parti, il repart tel quel. Jamais après
+    // un délai ou une panne, où il a pu partir.
+    if (!suivi || !/^gmail_(400|413)\b/.test((e as Error).message ?? "")) throw e;
+    res = await envoyer();
+    return { to: header(h, "to"), subject: header(h, "subject"), threadId: String(res.threadId ?? d.message?.threadId ?? ""), from, id: String(res.id ?? "") };
+  }
+  if (suivi) await noterSuivi(sb, suivi.code, suivi.pages);
   return { to: header(h, "to"), subject: header(h, "subject"), threadId: String(res.threadId ?? d.message?.threadId ?? ""), from, id: String(res.id ?? "") };
 }
 
@@ -563,12 +651,16 @@ export async function sendMail(sb: SupabaseClient, box: MailBox, m: {
     'Content-Type: text/html; charset="UTF-8"',
     "Content-Transfer-Encoding: base64",
   ];
-  const raw = `${head.join("\r\n")}\r\n\r\n${b64Utf8(m.html).replace(/.{76}/g, "$&\r\n")}`;
+  // Liens suivis (docs/suivi-liens.md) : le code du destinataire s'ajoute au moment de partir.
+  const pages = pagesCitees(m.html);
+  const code = pages.length ? await codeSuivi(sb, m.to.join(", ")) : null;
+  const raw = `${head.join("\r\n")}\r\n\r\n${b64Utf8(code ? codeDansHtml(m.html, code) : m.html).replace(/.{76}/g, "$&\r\n")}`;
   const res = await gjson(token, `${GMAIL}/messages/send`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ raw: b64urlUtf8(raw), ...(m.threadId ? { threadId: m.threadId } : {}) }),
   });
+  if (code) await noterSuivi(sb, code, pages);
   return { id: String(res.id ?? ""), threadId: String(res.threadId ?? m.threadId ?? ""), subject };
 }
 

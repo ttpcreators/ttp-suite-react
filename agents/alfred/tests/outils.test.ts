@@ -53,7 +53,7 @@ const QUOI_FAIRE =
   "Classe chaque outil dans UNE liste de agents/alfred/alfred.sh : " +
   "lire (lecture seule et gratuite, permise à Alfred sans message de Marc), " +
   "agir (écrit dans l'app sans risque, permise aussi), " +
-  "sur_oui (envoie ou programme : seulement quand Marc a écrit, dans une délégation avec envoi autorisé, ou validé dans la page Agents), " +
+  "sur_oui (envoie ou programme : seulement quand Marc a écrit, dans une délégation avec envoi autorisé, ou validé dans la page Agents et rendu à Alfred), " +
   "interdits (refusé quand Marc n'a pas écrit). " +
   "Par défaut, un outil qui écrit, envoie, programme ou coûte (crédits FullEnrich, quota Meta) va dans interdits : " +
   "le mettre dans lire ou agir est une décision de Marc. " +
@@ -74,6 +74,17 @@ describe("Alfred : les droits suivent les outils du connecteur", () => {
     expect(oublies, `Outil du connecteur pas classé pour Alfred. ${QUOI_FAIRE}`).toEqual([]);
     const doubles = outils.filter((o) => places(o.nom).length > 1).map((o) => `${o.nom} : ${places(o.nom).join(" et ")}`);
     expect(doubles, `Outil classé dans plusieurs listes de agents/alfred/alfred.sh : garde-le dans une seule. ${QUOI_FAIRE}`).toEqual([]);
+  });
+
+  it("le passage des appels a les outils que sa fiche lui demande, et jamais le journal ni un envoi", () => {
+    const fiche = readFileSync(join(ici, "fiches", "appels.md"), "utf8");
+    const passage = fiche.slice(fiche.indexOf("\n## Les appels de Marc\n"), fiche.indexOf("\n## La cohérence avec les appels\n"));
+    const ouverts = /outils_appels=" ([a-z_ ]+) "/.exec(alfred)?.[1].split(" ") ?? [];
+    const cites = [...new Set([...passage.matchAll(/`([a-z]+_?[a-z_]*)`/g)].map((m) => m[1]).filter((n) => noms.has(n)))];
+    expect(cites.length).toBeGreaterThan(12);
+    expect(cites.filter((n) => !listes.lire.includes(n) && !ouverts.includes(n)), "Cité dans « Les appels de Marc », mais refusé dans ce passage (outils_appels, alfred.sh).").toEqual([]);
+    expect(ouverts.filter((n) => !listes.agir.includes(n))).toEqual([]);
+    for (const n of ["noter_journal", "noter_visio", "noter_echange_contact", "noter_echange_createur", "noter_lecon"]) expect(ouverts).not.toContain(n);
   });
 
   it("aucune liste de alfred.sh ne vise un outil disparu", () => {

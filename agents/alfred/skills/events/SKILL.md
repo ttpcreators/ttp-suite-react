@@ -132,7 +132,7 @@ Events produce your highest-proof content — capture it deliberately:
 
 ## Pour Alfred (TTP Creators)
 
-- Tu écris en français, pour une agence de talents (TTP Creators : des créateurs sport et lifestyle, des marques qui les paient), pas pour un éditeur de logiciels : adapte les exemples (abonnements, essais gratuits, pages de prix) à des collabs, des cachets et des droits d'utilisation.
+- Tu écris en français, pour des talent managers (Marc et Gianni, TTP Creators : des créateurs sport et lifestyle, des marques qui les paient), pas pour un éditeur de logiciels : adapte les exemples (abonnements, essais gratuits, pages de prix) à des collabs, des cachets et des droits d'utilisation.
 - `REDACTION.md` et la règle absolue de ton `CLAUDE.md` passent avant : rien ne part sans le « oui » de Marc, et un prix ou une date que tu proposes est toujours marqué À VÉRIFIER dans ton message à Marc.
 - Les chiffres viennent de l'app (`fiche_createur`, `methode_tarif`, `stats_collab`, `bilans`), jamais d'une estimation.
 - Pour toi : les événements de marques (courses, salons, lancements, soirées) où un créateur peut aller : ce qu'il faut demander à l'organisateur (inscription offerte, cachet, contenu attendu, droits), comment le rentabiliser (stories avant, pendant, après, un Reel, un code promo) et la date au Planning sur le « oui » de Marc.

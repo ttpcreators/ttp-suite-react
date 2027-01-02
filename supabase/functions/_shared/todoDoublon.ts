@@ -5,7 +5,9 @@
  * Logique pure, testée.
  */
 
-export type TacheOuverte = { id: string; text: string; creator?: string | null; creators?: string[] | null; due?: string | null };
+import { estAAlfred } from "./tacheResponsable.ts";
+
+export type TacheOuverte = { id: string; text: string; creator?: string | null; creators?: string[] | null; due?: string | null; source?: string | null; tag?: string | null; assignee?: string | null };
 
 const VIDES = new Set([
   "le", "la", "les", "l", "un", "une", "des", "de", "du", "d", "a", "à", "au", "aux", "et", "pour", "avec", "sur", "en", "par",
@@ -130,5 +132,6 @@ export function tacheEnDouble(titre: string, createurs: string[], ouvertes: Tach
 export function texteDejaLa(t: TacheOuverte, echeance: string | null = null): string {
   const sienne = t.due && t.due !== "—" ? t.due : "";
   const autreDate = echeance && echeance !== sienne ? ` Tu demandais l'échéance ${echeance} : mets-la avec modifier_element (table todos, champ due).` : "";
-  return `Déjà dans la to-do, rien à créer : « ${t.text} » (id ${t.id}${sienne ? `, échéance ${sienne}` : ""}).${autreDate} Une info de plus : modifier_element. C'est fait : cocher_tache. Vraiment une autre tâche : creer_tache avec forcer = true.`;
+  const suivie = estAAlfred(t) ? " Alfred s'en charge : elle n'est pas sur la liste de Marc (pour la lui rendre : assigner_tache, pour : moi)." : "";
+  return `Déjà dans la to-do, rien à créer : « ${t.text} » (id ${t.id}${sienne ? `, échéance ${sienne}` : ""}).${suivie}${autreDate} Une info de plus : modifier_element. C'est fait : cocher_tache. Vraiment une autre tâche : creer_tache avec forcer = true.`;
 }

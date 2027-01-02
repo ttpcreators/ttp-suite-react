@@ -5,7 +5,7 @@
 import { brandTerms, contractHTML, type BrandFields } from "@/lib/brandContract";
 import { SCENARIO_DEFAULT } from "../../../supabase/functions/_shared/brandClauses.ts";
 import { agenceDe } from "../../../supabase/functions/_shared/contractSettings.ts";
-import { nouvellePage } from "../../../supabase/functions/_shared/pageVente.ts";
+import { depuisUnites, nouvellePage } from "../../../supabase/functions/_shared/pageVente.ts";
 import type { Ligne, Tables } from "./donnees";
 
 type Outils = {
@@ -99,6 +99,11 @@ export function donneesAgence({ uid, iso, jour, creators }: Outils): { tables: T
   };
   const page = (n: number, marque: string, c: number, prix: Record<string, number>, publiee: boolean) => {
     const brouillon = nouvellePage({ marque, jour: jour(-2), createurs: [{ ligne: creators[c], prix, fiche: { idee: IDEE } }] });
+    Object.assign(brouillon.createurs[0], depuisUnites({ ...brouillon.createurs[0], unites: { reel: Math.round(prix.un * 0.87), carrousel: Math.round(prix.un * 0.65), post: Math.round(prix.un * 0.52), lots: Math.round(prix.un * 0.3), ugc: 300 } }), { atouts: ["Ses sorties sont vraies, sans mise en scène", "Son public lui demande ce qu'il porte"] });
+    brouillon.createurs[0].idees = [
+      { titre: "Le dernier virage", resume: "Une sortie qui se passe mal, filmée sans rien cacher. Le produit sert au moment où tout le monde aurait fait demi-tour.", format: "Reel de 30 à 45 secondes", debut: "« Là, j'ai voulu rentrer. »", deroule: [{ moment: "0 à 5 s", texte: "La pluie, le sac trop lourd, la phrase." }, { moment: "5 à 25 s", texte: "Une pause à l'abri, le produit sort du sac." }, { moment: "25 à 40 s", texte: "Le virage, puis la vue." }], produit: "On le voit servir, sans pause publicitaire.", stories: "La préparation du sac, la veille au soir.", pourquoi: "Son public aime les sorties racontées telles qu'elles sont." },
+      { titre: "Le sac de quelqu'un d'autre", resume: "Il échange son sac avec un ami et part avec ce qu'il y trouve. Un seul objet fait l'unanimité.", format: "Reel de 30 secondes", debut: "Deux sacs, un échange, aucune triche.", deroule: [{ moment: "0 à 5 s", texte: "L'échange." }, { moment: "5 à 20 s", texte: "Il découvre, il rit, il râle." }, { moment: "20 à 30 s", texte: "Il garde une seule chose." }], produit: "C'est l'objet qu'il ne rend pas.", stories: "Un sondage : que garderiez-vous ?", pourquoi: "Ses vidéos à deux sont celles qu'on s'envoie." },
+    ];
     return { id: uid("6", 60 + n), jeton: String(n).repeat(32), marque, contact_id: null, prospect_id: null, brouillon, publie: publiee ? brouillon : null, publie_le: publiee ? iso(-2) : null, coupe_le: null, version: 1, maj_par: "Camille", maj_le: iso(-2 + n), created_at: iso(-3 + n) };
   };
   const propositions = [page(1, "Alpa Outdoor", 3, { un: 5200, deux: 10_200, trois: 15_000 }, true), page(2, "Lueur Bien-être", 0, { un: 5600, deux: 11_000, trois: 16_200 }, false)];

@@ -30,6 +30,7 @@ function base(t: Record<string, L[]>, panne = "") {
       ilike: cmp((a, b) => { const m = b.replace(/\\/g, "").toLowerCase(); return m.startsWith("%") ? a.toLowerCase().includes(m.slice(1, -1)) : a.toLowerCase() === m; }),
       update: (p: L) => ((patch = p), q),
       insert: (l: L) => { neuve = { id: `${nom}-${++n}`, cree_le: new Date().toISOString(), ...l }; if (nom !== panne) t[nom].push(neuve); return q; },
+      upsert: (l: L) => { t[nom] = [...t[nom].filter((x) => x.id !== l.id), l]; neuve = l; return q; },
       maybeSingle: async () => { const r = faire(); return { data: r.data?.[0] ?? null, error: r.error }; },
       then: (g: (r: unknown) => unknown) => Promise.resolve(faire()).then(g),
     });
@@ -45,13 +46,13 @@ describe("noter_visio", () => {
   const ID = "00000000-0000-4000-8000-000000000001";
   const rdv = { id: ID, date: jour(-2), time: "15:00", title: "Visio Nova", type: "call", deleted: false, description: "julie@nova.test" };
   const faux = (nom: string) => ({ name: nom, title: "", description: "", inputSchema: {}, run: vi.fn(async () => ({ text: "ok" })) });
-  const monter = (t: Record<string, L[]> = {}) => {
+  const monter = (t: Record<string, L[]> = {}, panne = "") => {
     const tache = faux("creer_tache");
     const echange = faux("noter_echange_contact");
-    const b = base({ events: [{ ...rdv }], contacts: [{ id: "k1", brand: "Nova", person: "Julie", email: "julie@nova.test", tag: "Marque" }], prospects: [{ id: "p1", brand: "Nova", creator: "LÉA EXEMPLE", stage: "Contact" }], ...t });
+    const b = base({ events: [{ ...rdv }], contacts: [{ id: "k1", brand: "Nova", person: "Julie", email: "julie@nova.test", tag: "Marque" }], prospects: [{ id: "p1", brand: "Nova", creator: "LÉA EXEMPLE", stage: "Contact" }], ...t }, panne);
     const [liste, noter] = outilsVisio(tache as never, echange as never);
     const ctx = { founder: true } as never;
-    return { ...b, tache, echange, lister: () => liste.run(b.sb, ctx, {}), noter: (a: L) => noter.run(b.sb, ctx, { rdv: ID, ...a }) };
+    return { ...b, tache, echange, lister: () => liste.run(b.sb, ctx, {}), noter: (a: L) => noter.run(b.sb, ctx, { rdv: ID, ...a }), noterPar: (qui: L, a: L) => noter.run(b.sb, qui as never, { rdv: ID, ...a }) };
   };
 
   it("la visio est listée avec son contexte, puis sort de la liste une fois notée", async () => {
@@ -70,6 +71,69 @@ describe("noter_visio", () => {
     expect((await m.lister()).text).toMatch(/deal pas ouvert · 1/);
     m.t["agent.journal"].push({ action: "deal_ouvert", detail: "Nova · Contact · fil f1", cree_le: new Date().toISOString() });
     expect((await m.lister()).text).toMatch(/Rien en attente/);
+  });
+  it("ce qui s'est dit va dans la page Appels, plus au journal, ni sur la fiche, ni dans la tâche", async () => {
+    const m = monter({ appels_lecteurs: [{ user_id: "u1" }], appels_resumes: [], creators: [] });
+    const dit = (userId: string) => m.noterPar({ founder: true, userId, nomAgent: null }, { resultat: "a_suivre", resume: "ZZZ secret", marque: "Nova", suite: "Rappeler Nova", date: jour(9), contact: "k1" });
+    await dit("u1");
+    expect(m.t.appels_resumes).toEqual([expect.objectContaining({ id: ID, contact: "Nova", resume: "ZZZ secret" })]);
+    expect(JSON.stringify([m.t["agent.journal"], m.tache.run.mock.calls.map((c) => (c as unknown[])[2]), m.echange.run.mock.calls.map((c) => (c as unknown[])[2])])).not.toContain("secret");
+    // Le même rendez-vous, déjà enregistré par Duo Calls App : pas de second compte rendu.
+    m.t.appels_resumes = [{ id: "duo", jour: rdv.date, heure: "15:04" }];
+    await dit("u1");
+    expect(m.t.appels_resumes).toHaveLength(1);
+    // Un compte hors de la liste garde son fonctionnement, et n'écrit pas dans les appels.
+    m.t.appels_resumes = [];
+    await dit("u3");
+    expect(m.t.appels_resumes).toEqual([]);
+  });
+  it("l'appel de quelqu'un d'autre à la suite ne prend pas sa place, et un compte rendu complet n'est pas remplacé", async () => {
+    const m = monter({ appels_lecteurs: [{ user_id: "u1" }], creators: [], appels_resumes: [{ id: "k", jour: rdv.date, heure: "15:31", contact: "Kora" }] });
+    m.t.events.push({ id: "e2", date: rdv.date, time: "15:30", title: "Visio Kora", type: "call", deleted: false });
+    const dit = (a: L = {}) => m.noterPar({ founder: true, userId: "u1", nomAgent: null }, { resultat: "non", resume: "ZZZ secret", marque: "Nova", ...a });
+    expect((await dit()).text).toMatch(/rangé dans la page Appels/);
+    expect(m.t.appels_resumes.map((x) => x.contact)).toEqual(["Kora", "Nova"]);
+    Object.assign(m.t.appels_resumes[1], { resume: "Le long compte rendu.", decide: [{ texte: "x" }] });
+    expect((await dit({ resume: "ZZZ autre" })).text).toMatch(new RegExp(`complet est déjà[^\n]*${ID}`));
+    expect(m.t.appels_resumes[1].resume).toBe("Le long compte rendu.");
+  });
+  it("un candidat, un prestataire ou un point entre nous : ses mots vont aussi dans la page Appels, nulle part ailleurs", async () => {
+    for (const [a, attendu] of [
+      [{ resultat: "recrutement", personne: "ZZZ Maé" }, { contact: "ZZZ Maé", type: "createur" }],
+      [{ resultat: "recrutement" }, { contact: "Visio Nova", type: "createur" }],
+      [{ resultat: "a_suivre", suite: "Rappeler", date: jour(3), contact: "k1" }, { contact: "Visio Nova", type: "marque", marque: null }],
+      [{ resultat: "interne" }, { contact: "Visio Nova", type: "interne" }],
+    ] as [L, L][]) {
+      const m = monter({ appels_lecteurs: [{ user_id: "u1" }], appels_resumes: [], creators: [] });
+      const r = await m.noterPar({ founder: true, userId: "u1", nomAgent: null }, { resume: "ZZZ secret", ...a });
+      expect(r.isError, JSON.stringify(a)).toBeFalsy();
+      expect(m.t.appels_resumes).toEqual([expect.objectContaining({ id: ID, resume: "ZZZ secret", ...attendu })]);
+      expect(JSON.stringify([m.t["agent.journal"], m.tache.run.mock.calls.map((c) => (c as unknown[])[2]), m.echange.run.mock.calls.map((c) => (c as unknown[])[2])])).not.toContain("secret");
+    }
+  });
+  it("la page Appels ne répond pas : rien n'est écrit, nulle part, et l'outil le dit", async () => {
+    for (const panne of ["appels_lecteurs", "appels_resumes"]) {
+      const m = monter({ appels_lecteurs: [{ user_id: "u1" }], appels_resumes: [], creators: [{ id: "c1", name: "LÉA EXEMPLE" }] }, panne);
+      const r = await m.noterPar({ founder: true, userId: "u1", nomAgent: null }, { resultat: "point_createur", createur: "Léa", resume: "ZZZ secret", suite: "x", date: jour(3), contact: "k1" });
+      expect([r.isError, r.text]).toEqual([true, expect.stringMatching(/Rien n'est noté/)]);
+      expect([m.t["agent.journal"] ?? [], m.tache.run.mock.calls, m.echange.run.mock.calls, m.blob]).toEqual([[], [], [], {}]);
+    }
+    // Pas eu lieu : rien ne s'est dit, la raison se note comme avant.
+    const m = monter({ appels_lecteurs: [{ user_id: "u1" }] }, "appels_resumes");
+    await m.noterPar({ founder: true, userId: "u1", nomAgent: null }, { resultat: "pas_eu_lieu", resume: "Elle propose jeudi." });
+    expect(m.t["agent.journal"][0].detail).toContain("Elle propose jeudi.");
+  });
+  it("un point avec un créateur : sa date et le prochain chez lui, une seule ligne, sans rien de ce qui s'est dit", async () => {
+    const m = monter({ creators: [{ id: "c1", name: "LÉA EXEMPLE" }, { id: "c2", name: "ZOÉ TEST" }], appels_lecteurs: [{ user_id: "u1" }], appels_resumes: [] });
+    expect((await m.noter({ resultat: "point_createur", resume: "x", createur: "Inconnue" })).isError).toBe(true);
+    const marc = (a: L) => m.noterPar({ founder: true, userId: "u1", nomAgent: null }, { resultat: "point_createur", createur: "Léa", ...a });
+    await marc({ resume: "ZZZ secret", suite: "Envoyer le brief", date: jour(4), prochain_point: jour(20) });
+    // Le journal est relu dans la ligne de l'app, comme en vrai.
+    m.t.module_rows = [{ module: "__app_state__", a: JSON.stringify(m.blob) }];
+    const r = await marc({ resume: "ZZZ secret, plus de tournage avant." });
+    expect(r.text).toMatch(/Point noté chez Léa Exemple, le prochain le[\s\S]*memoire_createur/);
+    expect(m.t.appels_resumes).toEqual([expect.objectContaining({ id: ID, type: "createur", contact: "LÉA EXEMPLE", creator_id: "c1", resume: "ZZZ secret, plus de tournage avant." })]);
+    expect((m.blob.creatorJournal as Record<string, L[]>)["léa exemple"]).toEqual([{ id: `rdv-${ID}`, date: jour(-2), type: "reunion", resume: "Point fait.", decisions: "", actions: expect.stringContaining("Envoyer le brief"), prochainPoint: jour(20) }]);
   });
   it("rien n'est deviné : sans résumé, sans date, sans marque ou pour une visio à venir, c'est refusé", async () => {
     const m = monter();

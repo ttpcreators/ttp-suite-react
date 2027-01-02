@@ -172,12 +172,12 @@ export function lireReservation(body: unknown): { r: Reservation } | { robot: tr
  */
 export const INVITATION_RDV = {
   titre: "Visio TTP Creators",
-  texte: "Visio avec l'agence TTP Creators. Le lien Google Meet est dans cette invitation.",
+  texte: "Visio avec TTP Creators. Le lien Google Meet est dans cette invitation.",
 } as const;
 /** La même, quand la page a été lue en anglais. */
 export const INVITATION_RDV_EN = {
   titre: "Video call with TTP Creators",
-  texte: "Video call with the TTP Creators agency. The Google Meet link is in this invitation.",
+  texte: "Video call with TTP Creators. The Google Meet link is in this invitation.",
 } as const;
 
 const COMPTE_RE = /^[a-z0-9_](?:[a-z0-9_.]{0,28}[a-z0-9_])?$/;
@@ -245,7 +245,7 @@ export function tacheRdv(o: { r: Reservation; duree: number; meet?: string; carn
       fiche,
       carnet.etat === "fiche" && carnet.historique ? `Historique :\n${carnet.historique}` : "",
       o.visioOuverte ? `Une tâche « Visio : ${marque} » était déjà ouverte : elle n'a pas été modifiée.` : "",
-      "La visio en 5 points : le besoin, le budget, qui décide, notre proposition orale, et un devis envoyé le jour même.",
+      "La visio en 5 points : ce qu'elle veut obtenir, où elle utilisera les vidéos et combien de temps, qui décide, notre proposition (sa page de vente sous les yeux), et le devis le jour même.",
     ].filter(Boolean).join("\n"),
   };
 }

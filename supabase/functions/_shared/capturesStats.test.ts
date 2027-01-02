@@ -107,3 +107,17 @@ describe("les captures déposées dans l'app", () => {
     expect(Buffer.from(enBase64(o.buffer), "base64").equals(Buffer.from(o))).toBe(true);
   });
 });
+
+import { publicDeCapture } from "./capturesStats.ts";
+
+describe("le public d'une capture, pour les pages de vente", () => {
+  it("garde les tranches et les villes d'une capture Instagram", () => {
+    const p = publicDeCapture({ plateforme: "instagram", ages: [{ nom: "18-24", pct: 40 }, { nom: "25-34", pct: 35 }], villes: [{ nom: "Paris", pct: 12 }], femmes: 70, hommes: 30 });
+    expect(p?.ages.length).toBe(2);
+    expect(p).toMatchObject({ femmes: 70, hommes: 30 });
+  });
+  it("rien pour un autre réseau, ni sans âge ni ville", () => {
+    expect(publicDeCapture({ plateforme: "tiktok", ages: [{ nom: "18-24", pct: 40 }] })).toBeNull();
+    expect(publicDeCapture({ plateforme: "instagram", femmes: 70 })).toBeNull();
+  });
+});

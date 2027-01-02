@@ -26,6 +26,7 @@ import { readTarifGrid } from "@/lib/pricingTTP";
 import { putInvoicePrefill } from "@/lib/invoicePrefill";
 import { mergeRates, type RatesMerge } from "@/lib/mediakitRates";
 import { readKit, writeKitRates } from "@/lib/mediakitRatesDb";
+import { JustifPrix } from "@/components/justif-prix";
 import { KitRatesDialog } from "@/components/kit-rates-dialog";
 import { FicheTarifsDialog } from "@/components/fiche-tarifs-dialog";
 import { NewMailDialog, type MailPrefill } from "@/components/mail-tools";
@@ -334,6 +335,31 @@ function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, onFiche, kitB
   const [opts, setOpts] = useState<Options>(SANS_OPTIONS);
   const setO = (patch: Partial<Options>) => setOpts((o) => ({ ...o, ...patch }));
   const devis = g ? composer(g, compo, opts, taux) : null;
+  // Les pourcentages de CE devis : ceux du barème, à changer au cas par cas.
+  const large = opts.exclusivite === "large";
+  const pourcentages = (classe: string) => ([
+    ["Publicité, % par mois", "paidPct", opts.propre?.paidPct ?? taux.paidPct],
+    ["Publicité, mois offerts", "paidFree", opts.propre?.paidFree ?? taux.paidFree ?? 0],
+    ["Droits organiques, % par 3 mois", "rightsPct", opts.propre?.rightsPct ?? taux.rightsPct],
+    ["Exclusivité, % par mois", large ? "exclWidePct" : "exclRestrictedPct", large ? opts.propre?.exclWidePct ?? taux.exclWidePct : opts.propre?.exclRestrictedPct ?? taux.exclRestrictedPct],
+    ["Urgence, %", "rushPct", opts.propre?.rushPct ?? taux.rushPct],
+    ["Lien ou code promo, %", "linkPct", opts.propre?.linkPct ?? taux.linkPct],
+    ["Remise, %", "remisePct", devis?.remisePct ?? 0],
+  ] as const).map(([label, cle, v]) => (
+    <label key={label} className={classe}>
+      <span className="min-w-0 text-foreground">{label}</span>
+      <input key={`${cle}:${v}`} defaultValue={String(v).replace(".", ",")} inputMode="decimal" aria-label={label}
+        className="h-9 w-16 shrink-0 rounded-md border border-border bg-surface px-1.5 text-center tabular-nums outline-none focus:border-primary max-md:h-11 max-md:text-[16px]"
+        onBlur={(e) => {
+          const x = parseFloat(e.target.value.replace(",", "."));
+          if (!Number.isFinite(x) || x < 0 || x > 100) { e.target.value = String(v).replace(".", ","); return; }
+          if (x === v) return;
+          setO(cle === "remisePct" ? { remisePct: x } : { propre: { ...opts.propre, [cle]: x } });
+        }} />
+    </label>
+  ));
+  const propres = opts.remisePct !== undefined || Object.keys(opts.propre ?? {}).length > 0;
+  const barema = () => setOpts(({ propre: _p, remisePct: _r, ...o }) => o);
   const vide = !devis || devis.lignes.length === 0;
   const telephone = useIosPhone();
   const zoneDevis = useRef<HTMLDivElement>(null);
@@ -404,6 +430,8 @@ function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, onFiche, kitB
           </ul>
         </div>
 
+        <JustifPrix g={g} packs={packs} devis={vide ? null : devis} compo={compo} titre={titre} />
+
         <div ref={zoneDevis} role="group" aria-label="Devis sur mesure" className="scroll-mt-16">
           <h3 className={titre}>
             Devis sur mesure
@@ -435,6 +463,11 @@ function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, onFiche, kitB
             {ligne("Urgence", `Publication sous ${taux.rushDays} jours`, <IosSwitch label="Urgence" checked={opts.urgence} onChange={(v) => setO({ urgence: v })} />)}
             {ligne("Lien ou code promo", null, <IosSwitch label="Lien en bio ou code promo" checked={opts.lienCode} onChange={(v) => setO({ lienCode: v })} />)}
           </div>
+          <details className={cn(carte, "mt-3")}>
+            <summary className="flex min-h-14 cursor-pointer items-center justify-between text-[15px] text-foreground">Pourcentages de ce devis{propres && <span className="text-[13px] text-primary">Modifiés</span>}</summary>
+            <div className="pb-3">{pourcentages("flex min-h-12 items-center justify-between gap-3 text-[15px]")}
+              {propres && <button type="button" onClick={barema} className="mt-2 min-h-11 text-[15px] text-primary">Revenir au barème</button>}</div>
+          </details>
           {devis && !vide && (
             <div className="mt-3 rounded-[24px] bg-surface p-4">
               <ul className="flex flex-col gap-1.5 text-[13px] leading-snug">
@@ -550,6 +583,8 @@ function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, onFiche, kitB
             </ul>
           </div>
 
+          <JustifPrix g={g} packs={packs} devis={vide ? null : devis} compo={compo} titre="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-foreground" />
+
           <div>
             <div className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-foreground">
               Devis sur mesure
@@ -592,6 +627,11 @@ function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, onFiche, kitB
               <CheckRow checked={opts.urgence} onChange={(v) => setO({ urgence: v })}>Urgence, publication sous {taux.rushDays} jours</CheckRow>
               <CheckRow checked={opts.lienCode} onChange={(v) => setO({ lienCode: v })}>Lien en bio ou code promo</CheckRow>
             </div>
+            <details className="mt-3 rounded-xl bg-panel p-3 text-[13px]">
+              <summary className="cursor-pointer text-foreground">Pourcentages de ce devis{propres && <span className="ml-2 text-primary">Modifiés</span>}</summary>
+              <div className="mt-2 flex flex-col gap-1">{pourcentages("flex items-center justify-between gap-3")}
+                {propres && <button type="button" onClick={barema} className="mt-1 self-start text-primary max-md:min-h-11">Revenir au barème</button>}</div>
+            </details>
             {devis && !vide && (
               <div className="mt-3 rounded-xl bg-panel p-3">
                 <ul className="flex flex-col gap-1 text-[12px]">

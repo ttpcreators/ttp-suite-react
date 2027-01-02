@@ -20,6 +20,8 @@
  * calcul pour Alfred, qui en a l'explication dans agents/alfred/fiches/prix.md : un changement
  * de méthode se reporte dans cette fiche.
  */
+import { libellePub } from "./tarif.ts";
+
 
 /** Barème d'un reel, en euros pour 1 000 abonnés, tranche par tranche. */
 export const TRANCHES: readonly { jusqua: number; eur: number }[] = [
@@ -302,9 +304,13 @@ export type Options = {
   /** Délai brief → publication trop court. */
   urgence: boolean;
   lienCode: boolean;
+  /** Au cas par cas : les pourcentages de CE devis, à la place du barème (Gianni, 1er janvier 2027, 22 h 02). */
+  propre?: Partial<Taux>;
+  /** Au cas par cas : la remise de CE devis, en %, à la place de la remise de volume. */
+  remisePct?: number;
 };
 export const SANS_OPTIONS: Options = { droitsTranches: 0, paidMois: 0, exclusivite: "aucune", exclusiviteMois: 0, urgence: false, lienCode: false };
-export type Taux = { rightsPct: number; paidPct: number; exclRestrictedPct: number; exclWidePct: number; rushPct: number; rushDays: number; linkPct: number };
+export type Taux = { rightsPct: number; paidPct: number; /** Mois de publicité offerts. */ paidFree?: number; exclRestrictedPct: number; exclWidePct: number; rushPct: number; rushDays: number; linkPct: number };
 
 export type LigneDevis = { format: FormatCompo; libelle: string; qty: number; montant: number };
 export type Devis = {
@@ -328,7 +334,8 @@ function montantLigne(g: Grille, f: FormatCompo, q: number): number {
 }
 
 /** Devis sur mesure : contenus × prix à l'unité, remise de volume, puis options du barème. */
-export function composer(g: Grille, c: Partial<Composition>, opts: Options = SANS_OPTIONS, taux?: Taux): Devis {
+export function composer(g: Grille, c: Partial<Composition>, opts: Options = SANS_OPTIONS, bareme?: Taux): Devis {
+  const taux = bareme && { ...bareme, ...opts.propre };
   const lignes: LigneDevis[] = [];
   for (const f of Object.keys(LIBELLES) as FormatCompo[]) {
     const q = entier(c[f]);
@@ -337,11 +344,11 @@ export function composer(g: Grille, c: Partial<Composition>, opts: Options = SAN
   const sousTotal = lignes.filter((l) => l.format !== "ugc").reduce((s, l) => s + l.montant, 0);
   const ugc = lignes.filter((l) => l.format === "ugc").reduce((s, l) => s + l.montant, 0);
   const u = unites(c);
-  const remisePct = sousTotal > 0 ? remiseVolume(u) : 0;
+  const remisePct = sousTotal > 0 ? (fini(opts.remisePct) ? Math.min(100, Math.max(0, opts.remisePct)) : remiseVolume(u)) : 0;
   const remise = remisePct ? sousTotal - Math.min(arrondi(sousTotal * (1 - remisePct / 100)), sousTotal - 10) : 0;
   const remise0 = sousTotal - remise;
-  const maj: { libelle: string; pct: number }[] = [];
-  if (taux && sousTotal > 0) {
+  const maj: { libelle: string; pct: number; base?: number; offert?: boolean }[] = [];
+  if (taux && (sousTotal > 0 || ugc > 0)) {
     const n = (x: unknown) => (fini(x) && x > 0 ? x : 0);
     const dt = entier(opts.droitsTranches);
     if (dt) maj.push({ libelle: `Droits organiques ${dt * 3} mois`, pct: n(taux.rightsPct) * dt });
@@ -350,9 +357,11 @@ export function composer(g: Grille, c: Partial<Composition>, opts: Options = SAN
     if (opts.urgence) maj.push({ libelle: "Urgence", pct: n(taux.rushPct) });
     if (opts.lienCode) maj.push({ libelle: "Lien en bio ou code promo", pct: n(taux.linkPct) });
     const pm = entier(opts.paidMois);
-    if (pm) maj.push({ libelle: `Paid media ${pm} mois`, pct: n(taux.paidPct) * pm });
+    // La publicité se paie aussi sur l'UGC (Gianni, 1er janvier 2027, 21 h 55). Les autres options : sur les contenus publiés.
+    const offerts = entier(taux.paidFree);
+    if (pm) maj.push({ libelle: libellePub(pm, offerts), pct: n(taux.paidPct) * Math.max(0, pm - offerts), base: remise0 + ugc, offert: offerts > 0 });
   }
-  const majorations = maj.filter((m) => m.pct > 0).map((m) => ({ ...m, montant: Math.round((remise0 * m.pct) / 100) }));
+  const majorations = maj.filter((m) => (m.pct > 0 || m.offert) && (m.base ?? remise0) > 0).map((m) => ({ libelle: m.libelle, pct: m.pct, montant: Math.round(((m.base ?? remise0) * m.pct) / 100) }));
   const totalMaj = majorations.reduce((s, m) => s + m.montant, 0);
   const total = remise0 + totalMaj + ugc;
   const plancher = Math.min(remise0, arrondi(sousTotal * PARTS.plancher)) + totalMaj + ugc;
@@ -363,7 +372,7 @@ export function composer(g: Grille, c: Partial<Composition>, opts: Options = SAN
 export function lignesFacture(d: Devis): { label: string; unit: number }[] {
   const out = d.lignes.map((l) => ({ label: `${l.libelle} × ${l.qty}`, unit: l.montant }));
   if (d.remise > 0) out.push({ label: `Remise de volume −${d.remisePct} %`, unit: -d.remise });
-  for (const m of d.majorations) out.push({ label: `${m.libelle} +${m.pct} %`, unit: m.montant });
+  for (const m of d.majorations) out.push({ label: m.pct ? `${m.libelle} +${m.pct} %` : m.libelle, unit: m.montant });
   return out;
 }
 

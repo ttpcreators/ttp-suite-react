@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jourFerie } from "./joursFeries.ts";
+import { jourFerie, jourOuvre, plusOuvres } from "./joursFeries.ts";
 
 describe("les jours fériés", () => {
   it("reconnaît les dates fixes", () => {
@@ -22,5 +22,12 @@ describe("les jours fériés", () => {
     expect(jourFerie("2026-12-24")).toBeNull();
     expect(jourFerie("2026-12-28")).toBeNull();
     expect(jourFerie("pas une date")).toBeNull();
+  });
+  it("compte en jours ouvrés", () => {
+    expect([jourOuvre("2027-01-01"), jourOuvre("2027-01-02"), jourOuvre("2027-01-04")]).toEqual([false, false, true]);
+    expect(plusOuvres("2027-01-01", 0)).toBe("2027-01-04"); // férié, puis le week-end
+    expect(plusOuvres("2026-12-31", 1)).toBe("2027-01-04");
+    expect(plusOuvres("2027-01-07", 2)).toBe("2027-01-11"); // jeudi, puis vendredi et lundi
+    expect(plusOuvres("2027-01-09", 1)).toBe("2027-01-12"); // un samedi compte comme le lundi
   });
 });

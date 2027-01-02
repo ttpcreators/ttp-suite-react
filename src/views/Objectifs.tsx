@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BarChart3, CalendarDays, UserRound, Target, Pencil, ChevronLeft, ChevronRight, Euro, Handshake, PiggyBank, PenLine, type LucideIcon } from "@/components/icons";
+import { BarChart3, CalendarDays, Mail, UserRound, Target, Pencil, ChevronLeft, ChevronRight, Euro, Handshake, PiggyBank, PenLine, type LucideIcon } from "@/components/icons";
 import {
   useAppState,
   mergeAppStateKey,
@@ -30,6 +30,7 @@ import { AnneauLueur } from "@/components/ui/anneau-lueur";
 import ObjectivesTrend from "./charts/ObjectivesTrend";
 import { MondayBoard } from "@/components/monday-board";
 import { PointLundi } from "@/components/point-lundi";
+import { CreateursMarques } from "@/components/createurs-marques";
 import { ResultatsCommerciaux } from "@/components/resultats-commerciaux";
 import { PilotageArgent, type PartieArgent } from "@/components/pilotage-argent";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
@@ -41,10 +42,10 @@ import { useIsFounder } from "@/lib/useFounder";
 import { LoadingRows } from "@/components/ui/loading";
 
 /** Téléphone : ce qui s'ouvre sur sa propre page. */
-type Partie = PartieArgent | "lundi" | "semaine" | "gianni";
+type Partie = PartieArgent | "lundi" | "semaine" | "gianni" | "marques";
 const TITRES: Record<Partie, string> = {
   prevision: "Prévision", rapporte: "Qui rapporte", perdus: "Deals perdus", avis: "Avis des créateurs",
-  lundi: "Point du lundi", semaine: "Semaine de l'équipe", gianni: "Mois de Gianni",
+  lundi: "Point du lundi", semaine: "Semaine de l'équipe", gianni: "Mois de Gianni", marques: "Qui plaît aux marques",
 };
 
 /** Un objectif du mois : intitulé, CA réalisé, cible, progression (%) et ton. */
@@ -387,7 +388,7 @@ export function Objectifs() {
           <button type="button" onClick={() => glisser("arriere", () => setPartie(null))} className="flex items-center gap-1 text-[15px] font-medium text-primary"><ChevronLeft className="h-4 w-4" /> Objectifs</button>
         </RetourFiche>
         <h1 style={longueurTitre(TITRES[partie])} className="page-title text-[28px] leading-tight tracking-title text-foreground">{TITRES[partie]}</h1>
-        {partie === "lundi" ? <PointLundi /> : partie === "semaine" || partie === "gianni" ? <MondayBoard partie={partie} /> : <PilotageArgent telephone={{ partie, ouvrir }} />}
+        {partie === "lundi" ? <PointLundi /> : partie === "marques" ? <CreateursMarques telephone /> : partie === "semaine" || partie === "gianni" ? <MondayBoard partie={partie} /> : <PilotageArgent telephone={{ partie, ouvrir }} />}
       </div>
     );
 
@@ -427,12 +428,14 @@ export function Objectifs() {
             <LigneReglage icon={CalendarDays} titre="Point du lundi" onClick={() => ouvrir("lundi")} />
             <LigneReglage icon={BarChart3} titre="Semaine de l'équipe" onClick={() => ouvrir("semaine")} />
             <LigneReglage icon={UserRound} titre="Mois de Gianni" onClick={() => ouvrir("gianni")} />
+            <LigneReglage icon={Mail} titre="Qui plaît aux marques" onClick={() => ouvrir("marques")} />
           </div>
         </section>
       )}
       {selectedMonth === CURRENT_KEY && !telephone && isFounder && <PilotageArgent />}
       {selectedMonth === CURRENT_KEY && !telephone && <PointLundi />}
       {selectedMonth === CURRENT_KEY && !telephone && <MondayBoard />}
+      {selectedMonth === CURRENT_KEY && !telephone && <CreateursMarques />}
 
       <InlineForm
         open={formOpen}

@@ -50,4 +50,16 @@ export const optionsDe = (a: Json): Options => ({
   exclusiviteMois: Number(a.exclusivite_mois ?? 0),
   urgence: a.urgence === true,
   lienCode: a.lien_code === true,
+  ...(nombre(a.remise_pct) === null ? {} : { remisePct: nombre(a.remise_pct)! }),
+  propre: Object.fromEntries(([["paidPct", a.paid_pct], ["paidFree", a.paid_offerts], ["rightsPct", a.droits_pct], ["exclRestrictedPct", a.exclusivite_pct], ["exclWidePct", a.exclusivite_pct]] as const).flatMap(([k, v]) => (nombre(v) === null ? [] : [[k, nombre(v)!]]))),
 });
+const nombre = (v: unknown): number | null => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) || Number(v) < 0 ? null : Number(v));
+/** Les pourcentages d'un seul devis, décidés par Marc ou Gianni (paramètres de `grille_prix` et d'`ouvrir_deal`). */
+const PCT = { type: "number", minimum: 0, maximum: 100 };
+export const PROPRES = {
+  paid_pct: { ...PCT, description: "Ce devis seulement : % par mois de publicité, à la place du barème. Seulement un chiffre donné par Marc ou Gianni, comme les quatre suivants" },
+  paid_offerts: { type: "integer", minimum: 0, maximum: 24, description: "Ce devis seulement : mois de publicité offerts" },
+  droits_pct: { ...PCT, description: "Ce devis seulement : % des droits organiques par 3 mois" },
+  exclusivite_pct: { ...PCT, description: "Ce devis seulement : % d'exclusivité par mois" },
+  remise_pct: { ...PCT, description: "Ce devis seulement : remise totale en %, à la place de la remise de volume" },
+};

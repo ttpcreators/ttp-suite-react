@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { erreurResponsable, filtrerQui, libelleResponsable, LIBRE, mesTaches, optionsResponsable, type Personne } from "./todoResponsable";
+import { TAG_ALFRED } from "../../supabase/functions/_shared/tacheResponsable.ts";
+import { ALFRED, choixResponsable, erreurResponsable, filtrerQui, libelleResponsable, LIBRE, mesTaches, optionsResponsable, type Personne } from "./todoResponsable";
 
 const A = "u-a";
 const B = "u-b";
@@ -9,7 +10,7 @@ const equipe: Personne[] = [
   { user_id: B, nom: "Bea", genre: "agence" },
   { user_id: F, nom: "Fanny", genre: "freelance" },
 ];
-type T = { id?: number; source?: string; done?: boolean; assignee?: string | null; assigned_by?: string | null };
+type T = { id?: number; source?: string; done?: boolean; assignee?: string | null; assigned_by?: string | null; tag?: string | null };
 const t = (o: T): T => ({ source: "agency", done: false, assignee: null, assigned_by: null, ...o });
 
 describe("libelleResponsable", () => {
@@ -57,9 +58,22 @@ describe("filtrerQui et mesTaches", () => {
   });
 });
 
+describe("Alfred s'en charge", () => {
+  const row = t({ id: 7, tag: TAG_ALFRED });
+  it("son nom sur la ligne, dans le choix et dans le filtre ; ni libre ni dans mes tâches", () => {
+    expect(libelleResponsable(row, equipe)).toEqual({ qui: "Alfred", de: null, libre: false });
+    expect(choixResponsable(row)).toBe(ALFRED);
+    expect(choixResponsable(t({ assignee: B }))).toBe(B);
+    expect(choixResponsable(t({}))).toBe(LIBRE);
+    expect(filtrerQui([row, t({ id: 8 })], "alfred", A)).toEqual([row]);
+    expect(filtrerQui([row], "libres", A)).toEqual([]);
+    expect(mesTaches([row], A)).toEqual({ aFaire: [], donnees: [], libres: [] });
+  });
+});
+
 describe("optionsResponsable", () => {
-  it("moi d'abord, l'équipe, les freelances, puis Libre", () => {
-    expect(optionsResponsable(equipe, B).map((o) => o.label)).toEqual(["Moi (Bea)", "Alex", "Fanny (freelance)", "Libre : celui qui a le temps"]);
+  it("moi d'abord, l'équipe, les freelances, Alfred, puis Libre", () => {
+    expect(optionsResponsable(equipe, B).map((o) => o.label)).toEqual(["Moi (Bea)", "Alex", "Fanny (freelance)", "Alfred : il suit ou prépare", "Libre : celui qui a le temps"]);
     expect(optionsResponsable(equipe, B).at(-1)?.value).toBe(LIBRE);
   });
 });

@@ -13,7 +13,7 @@ function base(exclusivites: L[] = []) {
       { id: C2, name: "Zoé Test", handle: "@zoe.test", niche: "Mode", photo_url: null, mediakit: null, ig: null },
     ],
     prospects: [{ id: N1, brand: "Halto", contact_id: "k1" }],
-    collabs: [], propositions: [], propositions_suivi: [], fiches_vente: [],
+    collabs: [], propositions: [], propositions_suivi: [], fiches_vente: [], releves_createurs: [],
     module_rows: [{ module: "__app_state__", a: JSON.stringify({ exclusivites }) }],
   };
   const from = (nom: string) => {
@@ -55,6 +55,17 @@ describe("les pages de vente d'Alfred", () => {
     expect((await b.lance("preparer_page_vente", { marque: "Nova", createurs: ["Inconnue"] })).isError).toBe(true);
   });
 
+  it("la liste dit quelle marque intéressée n'a pas encore sa page", async () => {
+    const b = base();
+    b.t.prospects.push({ id: "n2", brand: "Nova", creator: "LÉA EXEMPLE", stage: "Négociation" }, { id: "n3", brand: "Kora", stage: "Contact" });
+    expect((await b.lance("pages_vente", {})).text).toBe("Aucune page de vente. preparer_page_vente en crée une.\n\nÀ suivre :\n- Marques intéressées sans page : Nova (Léa Exemple). À préparer, sauf si le devis est déjà parti.");
+    await b.lance("preparer_page_vente", { marque: "Nova", createurs: ["Léa Exemple"] });
+    const r = await b.lance("pages_vente", {});
+    expect(r.text).toMatch(/^- Nova \(Léa Exemple\) · brouillon · version 1/);
+    expect(r.text).toMatch(/Pages à finir : Nova \(\d+ points?\)/);
+    expect(r.text).not.toMatch(/sans page|Kora/);
+  });
+
   it("une exclusivité en cours bloque la préparation", async () => {
     const b = base([{ id: "x", creator: "LÉA EXEMPLE", brand: "Rival", scope: "", competitors: ["Halto"], start: "2026-01-01", end: "2099-01-01" }]);
     const r = await b.lance("preparer_page_vente", { marque: "Rival", createurs: ["Zoé Test"] });
@@ -89,8 +100,9 @@ describe("les pages de vente d'Alfred", () => {
     const l = b.t.propositions[0];
     await b.lance("modifier_page_vente", { page: P1, modifications: [{ chemin: "createurs.1.prix.un", valeur: 0 }] });
     expect((await b.lance("mettre_en_ligne_page_vente", { page: P1, action: "publier", version: l.version })).text).toMatch(/Pas encore/);
-    const prix = ["trois", "deux", "un"].map((f, i) => ({ chemin: `createurs.1.prix.${f}`, valeur: 4000 - i * 1200 }));
-    await b.lance("modifier_page_vente", { page: P1, modifications: [...prix, { chemin: "ouverture.fin", valeur: "Une gourde" }, { chemin: "ouverture.gras", valeur: "qui tient" }, { chemin: "createurs.1.accroche", valeur: "Elle court." }, { chemin: "idee.temps.+", valeur: { titre: "Le réveil", texte: "Six heures.", secondes: 8 } }] });
+    const prix = ["trois", "deux", "lancement", "un"].map((f, i) => ({ chemin: `createurs.1.prix.${f}`, valeur: 4000 - i * 800 }));
+    const idee = (titre: string) => ({ chemin: "createurs.1.idees.+", valeur: { titre, resume: "Elle court avant le jour.", deroule: [1, 2, 3].map((n) => ({ moment: `Moment ${n}`, texte: "Elle avance." })), produit: "La gourde est à sa ceinture.", pourquoi: "On la suit pour ses matins." } });
+    await b.lance("modifier_page_vente", { page: P1, modifications: [...prix, idee("Six heures"), idee("Le dernier kilomètre"), { chemin: "ouverture.fin", valeur: "Une gourde" }, { chemin: "ouverture.gras", valeur: "qui tient" }, { chemin: "createurs.1.accroche", valeur: "Elle court." }, { chemin: "idee.temps.+", valeur: { titre: "Le réveil", texte: "Six heures.", secondes: 8 } }] });
     expect((await b.lance("mettre_en_ligne_page_vente", { page: P1, action: "publier", version: Number(l.version) - 1 })).text).toMatch(/a changé depuis la relecture/);
     expect(l.publie).toBeNull();
     const r = await b.lance("mettre_en_ligne_page_vente", { page: P1, action: "publier", version: l.version });

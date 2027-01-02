@@ -11,7 +11,7 @@
 //    tout ça est « sans risque » ; seuls ceux-là partent avec « Tout envoyer ».
 //
 // Alfred écrit son contexte (paramètre `contexte` de proposer_action) en segments séparés par « | » :
-//   Réponse à Julie (Nova) pour Léa | Julie veut Léa pour un Reel avant Noël. | Je réponds : budget, droits et exclusivité. | « On peut monter à 600 € ? »
+//   Réponse à Julie (Nova) pour Léa | Julie veut Léa pour un Reel avant Noël. | Je réponds : deux packs et sa page de vente. | « On peut monter à 600 € ? »
 // Un contexte écrit autrement s'affiche tel quel, en une ligne : rien ne casse.
 // Le titre et les lignes viennent de l'agent ; le destinataire réel, l'objet, le texte et le repère
 // « À lire » viennent du serveur (lus dans Gmail), et restent toujours visibles.
@@ -164,6 +164,13 @@ export function engagements(contenu: unknown): string[] {
 
 export const sansRisque = (contenu: unknown) => engagements(contenu).length === 0;
 
+/**
+ * Ce qui engage vraiment l'agence : un prix, une exclusivité, des droits, un contrat, une offre jointe.
+ * Une simple date (« je reviens vers vous jeudi ») n'en fait pas partie : sur 929 mails préparés
+ * d'octobre à décembre 2026, elle mettait à elle seule 203 mails hors de « Tout envoyer ».
+ */
+export const engagementsForts = (contenu: unknown) => engagements(contenu).filter((x) => !x.startsWith("une date"));
+
 /** « À lire : un prix (800 € HT), une date (jeudi) » ou « Sans risque ». */
 export function repere(contenu: unknown): { aLire: boolean; texte: string } {
   const e = engagements(contenu);
@@ -186,9 +193,6 @@ export function carteMail(a: { contexte?: string | null; contenu?: string | null
   const r = repere(a.contenu);
   const contenu = String(a.contenu ?? "").trim();
   const pj = piecesJointes(contenu);
-  const entete = [`De : ${e.de}`, `À : ${e.a}`, ...(e.cc ? [`Cc : ${e.cc}`] : []), `Cci : ${e.cci || "aucun"}`, `Objet : ${e.objet || "(sans objet)"}`, ...(e.signature ? [`Signature : ${e.signature}`] : [])].join("\n");
-  const plein = `${entete}\n\n${contenu}`;
-  const corps = plein.length > max ? `${plein.slice(0, max)}…\n(suite dans la page Agents)` : plein;
   return [
     `<b>${esc(e.prospection ? `Prospection · ${titre}` : titre)}</b>`,
     // Qui écrit, juste sous le titre : le poste et la société, trouvés par Alfred.
@@ -199,6 +203,28 @@ export function carteMail(a: { contexte?: string | null; contenu?: string | null
     r.aLire ? `⚠️ <b>${esc(r.texte)}</b>` : `<i>${esc(r.texte)}</i>`,
     [`À : ${esc(noms)} · Objet : ${esc(coupe(e.objet || "(sans objet)", 80))}`, `Cci : ${esc(e.cci || "aucun")}`, ...(e.signature ? [`Signature : ${esc(e.signature)}`] : []), ...(enAnglais(contenu) ? ["Réponse en anglais"] : []), ...(pj ? [`📎 ${esc(coupe(pj, 120))}`] : [])].join("\n"),
     apres && note.suite ? `<b>Ensuite :</b> ${esc(note.suite)}` : "",
-    `<blockquote expandable>${esc(corps)}</blockquote>`,
+    mailReplie(e, contenu, max),
   ].filter(Boolean).join("\n\n");
+}
+
+/** Le mail entier (en-tête et texte), replié : un toucher l'ouvre. */
+function mailReplie(e: EnteteMail, contenu: string, max: number): string {
+  const entete = [`De : ${e.de}`, `À : ${e.a}`, ...(e.cc ? [`Cc : ${e.cc}`] : []), `Cci : ${e.cci || "aucun"}`, `Objet : ${e.objet || "(sans objet)"}`, ...(e.signature ? [`Signature : ${e.signature}`] : [])].join("\n");
+  const plein = `${entete}\n\n${contenu}`;
+  return `<blockquote expandable>${esc(plein.length > max ? `${plein.slice(0, max)}…\n(suite dans la page Agents)` : plein)}</blockquote>`;
+}
+
+/**
+ * Un mail décidé tient en une ligne (demande de Marc, 1er janvier 2027 : « pas besoin d'avoir des longs
+ * messages pour dire que mes mails sont envoyés ») : l'état, le titre, la suite prévue, et le mail replié.
+ * `etat` est déjà écrit en HTML (« ✅ <b>Envoyé</b> »).
+ */
+export function carteDecidee(a: { cible?: string | null; contexte?: string | null; contenu?: string | null }, etat: string, { suite = false, detail = "" } = {}): string {
+  const e = lireEntete(a.contexte);
+  const titre = titreCarte(a.contexte) ?? String(a.cible ?? "").trim();
+  const ensuite = suite && e ? lireNote(e.note).suite : null;
+  return [
+    `${etat}${titre ? ` · ${esc(coupe(titre, 120))}` : ""}${detail ? `\n${esc(detail)}` : ""}${ensuite ? `\n<i>Ensuite : ${esc(ensuite)}</i>` : ""}`,
+    e ? mailReplie(e, String(a.contenu ?? "").trim(), 3000) : "",
+  ].filter(Boolean).join("\n");
 }

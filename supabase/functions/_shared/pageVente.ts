@@ -12,8 +12,11 @@
 // ============================================================================
 
 import { dansAdresse, lireCode } from "./lienCourt.ts";
-import { nombre } from "./mediakitChiffres.ts";
 import { enLangue, languePage, type LanguePage } from "./pageVenteLangue.ts";
+import { pointsDuCreateur, type Donnees, type ReleveLu } from "./pointsCreateur.ts";
+import { arrondi } from "./prixGrille.ts";
+import { prixCampagne, prixEnsemble, REMISES_ENSEMBLE } from "./prixEnsemble.ts";
+import { presenteEnAgence } from "./talentManager.ts";
 import { couper } from "./texteSur.ts";
 
 type Json = Record<string, unknown>;
@@ -22,26 +25,67 @@ export type Titre = { fin: string; gras: string };
 export type Temps = { titre: string; texte: string; secondes: number; image: string; video: string };
 export type Idee = Titre & { temps: Temps[] };
 export type Ouverture = Titre & { phrase: string; legende: string; image: string; video: string };
-export type ChiffrePage = { nom: string; valeur: string };
+/** Un chiffre montré à une marque porte TOUJOURS d'où il vient et son jour (AAAA-MM-JJ) : sans eux, la page ne part pas. */
+export type ChiffrePage = { nom: string; valeur: string; source: string; date: string };
+/** Une idée de contenu d'un créateur pour cette marque : elle ne marcherait avec personne d'autre. Assez détaillée
+ *  pour que la marque voie la vidéo (Gianni, 1er janvier 2027 : « une seule ligne, c'est pas suffisant »). */
+export type IdeeCreateur = {
+  titre: string;
+  /** L'idée racontée, en deux ou trois phrases. */ resume: string;
+  /** « Reel de 30 à 45 secondes ». */ format: string;
+  /** Ce qu'on entend ou voit à la première seconde. */ debut: string;
+  /** La vidéo, moment par moment. */ deroule: { moment: string; texte: string }[];
+  /** Comment on voit le produit. */ produit: string;
+  /** Ce que racontent les stories autour. */ stories: string;
+  /** Pourquoi ça marche avec lui, et pour elle. */ pourquoi: string;
+};
+/** Une collaboration déjà faite, montrée comme preuve. Remplie par Marc : vraie, avec sa source et sa date pour un résultat, et le nom de qui parle pour un avis. */
+export type CollabPassee = { marque: string; quoi: string; resultat: string; source: string; date: string; avis: string; auteur: string; image: string; video: string; /** La publication, sur son réseau. */ lien: string };
+/** Le prix d'un contenu seul, avant remise : un Reel, un carrousel, une photo, un lot de 3 stories. `ugc` : une vidéo tournée pour la
+ *  marque et pas publiée, jamais remisée ; 0 : il n'en fait pas ; null : pas encore rempli. */
+export type Unites = { reel: number; carrousel: number; post: number; lots: number; ugc: number | null };
 export type CreateurPage = {
   /** creators.id : interne, ne sort jamais. */
   id: string;
-  nom: string; compte: string; accroche: string; photo: string;
-  vues: string; vuesNom: string; chiffres: ChiffrePage[];
-  /** Prix HT par formule (id de la formule). */
+  nom: string; compte: string;
+  /** Ce qu'il apporte, en quelques mots : « Il installe la confiance ». */
+  role: string;
+  accroche: string; photo: string;
+  /** Ce qu'il a pour lui, deux ou trois phrases courtes. */
+  atouts: string[];
+  /** « Choisissez-le si vous voulez… » : ce qui le distingue des autres. */
+  choisir: string;
+  /** INTERNE : ce qui pourrait gêner la marque, pour que Marc soit prêt. Ne sort jamais. */
+  limites: string;
+  /** Ce qu'il a déjà fait pour d'autres marques. */
+  collabs: CollabPassee[];
+  /** Deux ou trois idées, toujours (Gianni, 1er janvier 2027). */
+  idees: IdeeCreateur[];
+  chiffres: ChiffrePage[];
+  /** Prix HT par formule (id de la formule), seul. */
   prix: Record<string, number>;
+  /** Interne : le prix à l'unité de chaque formule dans la grille, avant remise. Sert au prix à plusieurs. */
+  pleins: Record<string, number>;
+  /** Pour la campagne sur mesure. null : la page ne la propose pas. */
+  unites: Unites | null;
 };
 export type Formule = { id: string; nom: string; phrase: string; contenu: string; mois: string[]; parMois: string; comparer: { avec: string; fois: number } | null };
-export type OptionPage = { id: string; nom: string; detail: string; pct: number; incluse: string[] };
+export type OptionPage = { id: string; nom: string; detail: string; pct: number; /** Mois par tranche, et tranches au plus : « 1 mois, jusqu'à 3 ». */ pas: number; max: number; incluse: string[]; /** Paliers offerts : la publicité se paie à partir du mois suivant. */ offerts: number };
 export type Etape = { titre: string; texte: string };
 export type PageVente = {
   /** La langue de la page : les textes de départ et tout ce que la page ajoute (boutons, dates, montants). */
   langue: LanguePage;
   marque: string;
   ouverture: Ouverture;
+  /** « Ce qu'on a compris de vous » : des faits lus chez la marque. */
+  compris: string;
   idee: Idee;
-  titres: { createurs: Titre; formules: Titre; suite: Titre; question: Titre };
+  titres: { compris: Titre; idees: Titre; createurs: Titre; ensemble: Titre; formules: Titre; suite: Titre; questions: Titre; preuves: Titre };
   createurs: CreateurPage[];
+  /** « Pourquoi ensemble » : montré seulement à partir de deux créateurs. */
+  ensemble: { points: Etape[]; /** Dans quel ordre ils publient, et comment les vidéos se répondent. */ ordre: Etape[]; conseil: string };
+  /** Les questions qu'une marque se pose avant de dire oui, repliées en bas de la page. */
+  questions: Etape[];
   source: string;
   formules: Formule[];
   options: OptionPage[];
@@ -51,17 +95,21 @@ export type PageVente = {
   validite: string;
   /** Note pour l'équipe : ne sort jamais. */
   note: string;
+  /** Remise de plus pour CETTE marque, en %, après négociation (Gianni, 1er janvier 2027). 0 : aucune. */
+  geste: number;
 };
 
 /** Le dossier de vente d'un créateur, repris dans chaque nouvelle page (table fiches_vente). */
 export type FicheVente = {
-  compte: string; accroche: string; photo: string; vues: string; vuesNom: string; chiffres: ChiffrePage[];
+  compte: string; role: string; accroche: string; photo: string; atouts: string[]; limites: string; collabs: CollabPassee[];
+  /** Son nombre d'abonnés ne se cite jamais. */
+  sansAbonnes: boolean;
   ouverture: { image: string; video: string; phrase: string };
   idee: Idee;
   prix: Record<string, number>;
 };
 
-export const MAX = { createurs: 3, formules: 4, options: 5, temps: 5, mois: 12, chiffres: 6, conditions: 10, suite: 6 } as const;
+export const MAX = { createurs: 3, formules: 5, options: 5, temps: 5, mois: 12, chiffres: 6, atouts: 3, collabs: 3, conditions: 10, suite: 6, points: 4, idees: 3, deroule: 6, questions: 8 } as const;
 export const BUCKET_PAGES = "pages-vente";
 /** L'adresse de la page, sans le jeton. */
 export const ADRESSE_PAGE = "https://app.ttpcreators.pro/proposition/";
@@ -106,7 +154,25 @@ const temps = (v: unknown): Temps[] => liste(v, MAX.temps).map((x) => {
   return { titre: txt(o.titre, 60), texte: txt(o.texte, 260), secondes: entier(o.secondes, 600), image: estVideo(media(o.image)) ? "" : media(o.image), video: estVideo(media(o.video)) ? media(o.video) : "" };
 });
 const idee = (v: unknown): Idee => ({ ...titre(v), temps: temps(obj(v).temps) });
-const chiffres = (v: unknown): ChiffrePage[] => liste(v, MAX.chiffres).map((x) => ({ nom: txt(obj(x).nom, 50), valeur: txt(obj(x).valeur, 30) }));
+const ideeCreateur = (v: unknown): IdeeCreateur => {
+  const o = obj(v);
+  return {
+    // `scene` : le seul texte d'une idée d'avant le 1er janvier 2027 au soir.
+    titre: txt(o.titre, 80), resume: txt(o.resume || o.scene, 500), format: txt(o.format, 90), debut: txt(o.debut, 260),
+    deroule: liste(o.deroule, MAX.deroule).map((x) => ({ moment: txt(obj(x).moment, 40), texte: txt(obj(x).texte, 300) })),
+    produit: txt(o.produit, 360), stories: txt(o.stories, 360), pourquoi: txt(o.pourquoi, 400),
+  };
+};
+const LIEN_POST = /^https:\/\/(?:www\.)?(?:instagram\.com|tiktok\.com|youtube\.com|youtu\.be)\/[^\s"'<>]{1,200}$/;
+const collabs = (v: unknown): CollabPassee[] => liste(v, MAX.collabs).map((y) => {
+  const x = obj(y), m = (k: string) => media(x[k]);
+  return { marque: txt(x.marque, 60), quoi: txt(x.quoi, 220), resultat: txt(x.resultat, 60), source: txt(x.source, 60), date: /^\d{4}-\d{2}-\d{2}$/.test(String(x.date ?? "")) ? String(x.date) : "", avis: txt(x.avis, 300), auteur: txt(x.auteur, 90), image: estVideo(m("image")) ? "" : m("image"), video: estVideo(m("video")) ? m("video") : "", lien: LIEN_POST.test(String(x.lien ?? "").trim()) ? String(x.lien).trim() : "" };
+});
+const unitesDe = (v: unknown): Unites | null => {
+  const o = obj(v), u = { reel: entier(o.reel, PRIX_MAX), carrousel: entier(o.carrousel, PRIX_MAX), post: entier(o.post, PRIX_MAX), lots: entier(o.lots, PRIX_MAX), ugc: o.ugc === null || o.ugc === undefined ? null : entier(o.ugc, PRIX_MAX) };
+  return u.reel || u.carrousel || u.post || u.lots ? u : null;
+};
+const chiffres = (v: unknown): ChiffrePage[] => liste(v, MAX.chiffres).map((x) => ({ nom: txt(obj(x).nom, 90), valeur: txt(obj(x).valeur, 40), source: txt(obj(x).source, 60), date: /^\d{4}-\d{2}-\d{2}$/.test(String(obj(x).date ?? "")) ? String(obj(x).date) : "" }));
 const prix = (v: unknown): Record<string, number> => {
   const sortie: Record<string, number> = {};
   for (const [k, n] of Object.entries(obj(v)).slice(0, 12)) if (ID.test(k)) sortie[k] = entier(n, PRIX_MAX);
@@ -125,13 +191,25 @@ function avecIds<T extends { id: string }>(l: T[], lettre: string): T[] {
 }
 
 export const TITRES: PageVente["titres"] = {
+  compris: { fin: "Ce qu'on a", gras: "compris de vous" },
+  idees: { fin: "Nos idées", gras: "pour vous" },
+  ensemble: { fin: "Pourquoi", gras: "ensemble" },
   createurs: { fin: "Devant", gras: "la caméra" },
-  formules: { fin: "Choisissez", gras: "votre formule" },
-  suite: { fin: "Rien à payer", gras: "aujourd'hui" },
-  question: { fin: "Une question ?", gras: "" },
+  formules: { fin: "Composez", gras: "votre campagne" },
+  suite: { fin: "Tout est", gras: "compris" },
+  preuves: { fin: "Déjà fait", gras: "pour d'autres marques" },
+  questions: { fin: "Vous vous demandez", gras: "peut-être" },
 };
+/** Des réponses vraies pour toute campagne : elles disent la même chose que les étapes et les conditions. */
+export const QUESTIONS: Etape[] = [
+  { titre: "Est-ce que je valide la vidéo avant qu'elle sorte ?", texte: "Oui. Vous la recevez avant tout le monde, et une série de retouches est comprise. Rien n'est publié sans votre accord." },
+  { titre: "Est-ce que les idées peuvent changer ?", texte: "Oui. Elles sont là pour lancer la discussion. On les ajuste ensemble avant le tournage, avec le créateur." },
+  { titre: "Qui s'occupe de l'organisation ?", texte: "Marc. Il suit le contrat, le planning, l'envoi des produits et les publications. Vous avez une seule personne à qui écrire." },
+  { titre: "Est-ce que je peux réutiliser les vidéos ?", texte: "Oui, avec les options de la campagne : sur vos comptes, ou dans vos publicités. La durée se choisit dans le simulateur." },
+  { titre: "Comment je sais si ça a marché ?", texte: "Vous recevez les résultats de chaque publication 30 jours après sa sortie." },
+];
 export const SUITE: Etape[] = [
-  { titre: "Vous choisissez", texte: "Ici, sans engagement." },
+  { titre: "Vous répondez au mail", texte: "Une phrase suffit, sans engagement." },
   { titre: "Vous signez le devis", texte: "Marc vous l'envoie avec le contrat." },
   { titre: "Vous validez la vidéo", texte: "Avant tout le monde, avec une série de retouches comprise." },
   { titre: "Vous recevez les résultats", texte: "30 jours après la publication." },
@@ -161,28 +239,32 @@ export function lirePage(v: unknown): PageVente {
     marque: txt(o.marque, 120),
     ouverture: { ...titre(ou), phrase: txt(ou.phrase, 280), legende: txt(ou.legende, 80), image: estVideo(media(ou.image)) ? "" : media(ou.image), video: estVideo(media(ou.video)) ? media(ou.video) : "" },
     idee: idee(o.idee),
-    titres: { createurs: titre(ti.createurs, T.createurs), formules: titre(ti.formules, T.formules), suite: titre(ti.suite, T.suite), question: titre(ti.question, T.question) },
+    compris: txt(o.compris, 600),
+    titres: { compris: titre(ti.compris, T.compris), idees: titre(ti.idees, T.idees), createurs: titre(ti.createurs, T.createurs), ensemble: titre(ti.ensemble, T.ensemble), formules: titre(ti.formules, T.formules), suite: titre(ti.suite, T.suite), preuves: titre(ti.preuves, T.preuves), questions: titre(ti.questions, T.questions) },
     createurs: liste(o.createurs, MAX.createurs).map((x): CreateurPage => {
       const c = obj(x);
-      return { id: /^[0-9a-f-]{36}$/i.test(String(c.id ?? "")) ? String(c.id) : "", nom: txt(c.nom, 60), compte: txt(c.compte, 100), accroche: txt(c.accroche, 320), photo: media(c.photo), vues: txt(c.vues, 12), vuesNom: txt(c.vuesNom, 60), chiffres: chiffres(c.chiffres), prix: prix(c.prix) };
+      return { id: /^[0-9a-f-]{36}$/i.test(String(c.id ?? "")) ? String(c.id) : "", nom: txt(c.nom, 60), compte: txt(c.compte, 100), role: txt(c.role, 60), accroche: txt(c.accroche, 400), atouts: liste(c.atouts, MAX.atouts).map((x) => txt(x, 140)), choisir: txt(c.choisir, 200), limites: txt(c.limites, 600), collabs: collabs(c.collabs), photo: media(c.photo), idees: (Array.isArray(c.idees) ? liste(c.idees, MAX.idees) : Object.values(obj(c.idee)).some(Boolean) ? [c.idee] : []).map(ideeCreateur), chiffres: chiffres(c.chiffres), prix: prix(c.prix), pleins: prix(c.pleins), unites: unitesDe(c.unites) };
     }),
+    ensemble: { points: liste(obj(o.ensemble).points, MAX.points).map((x) => ({ titre: txt(obj(x).titre, 50), texte: txt(obj(x).texte, 320) })), ordre: liste(obj(o.ensemble).ordre, MAX.points).map((x) => ({ titre: txt(obj(x).titre, 50), texte: txt(obj(x).texte, 260) })), conseil: txt(obj(o.ensemble).conseil, 360) },
+    questions: ("questions" in o ? liste(o.questions, MAX.questions) : enLangue(QUESTIONS, langue)).map((x) => ({ titre: txt(obj(x).titre, 110), texte: txt(obj(x).texte, 400) })),
     source: txt(o.source, 260),
     formules,
     options: avecIds(liste(o.options, MAX.options).map((x): OptionPage => {
       const p = obj(x);
-      return { id: txt(p.id, 24), nom: txt(p.nom, 60), detail: txt(p.detail, 160), pct: entier(p.pct, 300), incluse: liste(p.incluse, MAX.formules).map(String).filter((k) => ID.test(k)) };
+      return { id: txt(p.id, 24), nom: txt(p.nom, 60), detail: txt(p.detail, 160), pct: entier(p.pct, 300), pas: entier(p.pas, 12) || (p.id === "dro" ? 3 : 1), max: entier(p.max, 6) || 3, offerts: entier(p.offerts, 6), incluse: liste(p.incluse, MAX.formules).map(String).filter((k) => ID.test(k)) };
     }), "o"),
     suite: ("suite" in o ? liste(o.suite, MAX.suite) : enLangue(SUITE, langue)).map((x) => ({ titre: txt(obj(x).titre, 50), texte: txt(obj(x).texte, 220) })),
     conditions: ("conditions" in o ? liste(o.conditions, MAX.conditions) : enLangue(CONDITIONS, langue)).map((x) => txt(x, 220)),
     validite: /^\d{4}-\d{2}-\d{2}$/.test(String(o.validite ?? "")) ? String(o.validite) : "",
     note: txt(o.note, 1000),
+    geste: entier(o.geste, 40),
   };
 }
 
 export function lireFiche(v: unknown): FicheVente {
   const o = obj(v), ou = obj(o.ouverture);
   return {
-    compte: txt(o.compte, 100), accroche: txt(o.accroche, 320), photo: media(o.photo), vues: txt(o.vues, 12), vuesNom: txt(o.vuesNom, 60), chiffres: chiffres(o.chiffres),
+    compte: txt(o.compte, 100), role: txt(o.role, 60), accroche: txt(o.accroche, 400), atouts: liste(o.atouts, MAX.atouts).map((x) => txt(x, 140)), limites: txt(o.limites, 600), collabs: collabs(o.collabs), photo: media(o.photo), sansAbonnes: o.sansAbonnes === true,
     ouverture: { image: estVideo(media(ou.image)) ? "" : media(ou.image), video: estVideo(media(ou.video)) ? media(ou.video) : "", phrase: txt(ou.phrase, 280) },
     idee: idee(o.idee), prix: prix(o.prix),
   };
@@ -190,26 +272,82 @@ export function lireFiche(v: unknown): FicheVente {
 
 // ── Ce que la marque voit ────────────────────────────────────────────────────
 
-export type PagePublique = Omit<PageVente, "createurs" | "note"> & { createurs: (Omit<CreateurPage, "id"> & { cle: string })[] };
+/** Le prix d'une formule pour un choix de créateurs, calculé ici et nulle part ailleurs : la page l'affiche tel quel. */
+export type Tarif = { total: number; /** À l'unité, sans remise ; égal au total s'il n'y a rien à comparer. */ plein: number; bonus: boolean };
+export type PagePublique = Omit<PageVente, "createurs" | "note" | "formules"> & {
+  createurs: (Omit<CreateurPage, "id" | "pleins" | "prix" | "limites"> & { cle: string; /** Ses vues habituelles par Reel, si la page les montre. */ vues: number | null })[];
+  /** `q` : ce que la formule contient, pour le calendrier et le détail. null : formule écrite à la main. */
+  formules: (Formule & { q: Omit<Unites, "ugc"> | null })[];
+  /** Un par choix possible de créateurs : « c1 », « c2 », « c1+c2 »… puis par formule. Pas de prix : la formule n'y est pas. */
+  tarifs: Record<string, Record<string, Tarif>>;
+};
+
+/** Le prix à l'unité d'un créateur : celui de la grille ; un prix changé à la main le fait bouger d'autant. */
+function pleinDe(c: CreateurPage, f: string): number {
+  const seul = c.prix[f] ?? 0, grille = c.pleins[f] ?? 0, pct = REMISES_ENSEMBLE[f]?.[0];
+  if (!seul || pct === undefined) return seul;
+  const attendu = grille ? prixEnsemble(f, [grille])!.total : 0;
+  return grille && Math.abs(attendu - seul) <= Math.max(10, grille * 0.02) ? grille : Math.round(seul / (1 - pct / 100));
+}
+export function tarif(createurs: readonly CreateurPage[], f: string): Tarif | null {
+  const seuls = createurs.map((c) => c.prix[f] ?? 0);
+  if (!createurs.length || seuls.some((n) => !n)) return null;
+  const somme = seuls.reduce((a, n) => a + n, 0), pleins = createurs.map((c) => pleinDe(c, f));
+  if (createurs.length === 1) { const g = createurs[0].pleins[f] ?? 0; return { total: somme, plein: g > somme ? g : somme, bonus: false }; }
+  const e = prixEnsemble(f, pleins);
+  return e ? { total: Math.min(e.total, somme), plein: Math.max(e.plein, somme), bonus: e.bonus } : { total: somme, plein: somme, bonus: false };
+}
+
+/** Les quatre prix à l'unité sont là : la marque peut composer. */
+export const unitesPretes = (u: Unites | null): u is Unites => !!u && u.reel > 0 && u.carrousel > 0 && u.post > 0 && u.lots > 0;
+const avecGeste = (total: number, geste: number) => (geste ? arrondi(total * (1 - geste / 100)) : total);
+/** Les vues habituelles montrées sur la page, et seulement elles : « 136 000 vues, par Reel d'habitude ». */
+function vuesDe(c: CreateurPage): number | null {
+  const x = c.chiffres.find((y) => y.source && y.date && /^(?:par|per) Reel/.test(y.nom) && /^[\d\s.,]+ ?(?:vues|views)$/.test(y.valeur));
+  return x ? Number(x.valeur.replace(/\D/g, "")) || null : null;
+}
+/** Un prix qui compte dans les formules a changé (l'UGC n'y est pas). */
+export const unitesChangees = (a: Unites | null, b: Unites | null) => (["reel", "carrousel", "post", "lots"] as const).some((k) => (a?.[k] ?? 0) !== (b?.[k] ?? 0));
+/** Un prix à l'unité change : les formules de départ suivent, avec les remises de toujours. */
+export function depuisUnites(c: CreateurPage): CreateurPage {
+  if (!unitesPretes(c.unites)) return c;
+  const prix = { ...c.prix }, pleins = { ...c.pleins };
+  for (const [k, q] of Object.entries(COMPOS)) {
+    const lots = q.stories / 3, e = prixCampagne(q.reel + (q.carrousel ?? 0) + lots, [q.reel * c.unites.reel + (q.carrousel ?? 0) * c.unites.carrousel + lots * c.unites.lots]);
+    if (e) { prix[k] = e.total; pleins[k] = e.plein; }
+  }
+  return { ...c, prix, pleins };
+}
 
 /** Ce qui sort vers la marque, champ par champ. Les lignes vides ne s'affichent pas. */
 export function pagePublique(p: PageVente): PagePublique {
   const formules = p.formules.filter((f) => f.nom);
   const ids = new Set(formules.map((f) => f.id));
+  const presents = p.createurs.map((c, i) => ({ c, cle: `c${i + 1}` })).filter(({ c }) => c.nom);
+  const tarifs: PagePublique["tarifs"] = {};
+  for (let m = 1; m < 1 << presents.length; m++) {
+    const pris = presents.filter((_, i) => m & (1 << i));
+    tarifs[pris.map((x) => x.cle).join("+")] = Object.fromEntries(formules.flatMap((f) => { const t = tarif(pris.map((x) => x.c), f.id); return t ? [[f.id, { ...t, total: avecGeste(t.total, p.geste) }]] : []; }));
+  }
   return {
     langue: p.langue,
     marque: p.marque,
     ouverture: { fin: p.ouverture.fin, gras: p.ouverture.gras, phrase: p.ouverture.phrase, legende: p.ouverture.legende, image: p.ouverture.image, video: p.ouverture.video },
+    compris: p.compris,
     idee: { fin: p.idee.fin, gras: p.idee.gras, temps: p.idee.temps.filter((t) => t.titre || t.texte).map((t) => ({ titre: t.titre, texte: t.texte, secondes: t.secondes, image: t.image, video: t.video })) },
     titres: p.titres,
-    createurs: p.createurs.map((c, i) => ({ c, cle: `c${i + 1}` })).filter(({ c }) => c.nom).map(({ c, cle }) => ({
-      cle, nom: c.nom, compte: c.compte, accroche: c.accroche, photo: c.photo, vues: c.vues, vuesNom: c.vuesNom,
-      chiffres: c.chiffres.filter((x) => x.nom && x.valeur).map((x) => ({ nom: x.nom, valeur: x.valeur })),
-      prix: Object.fromEntries(Object.entries(c.prix).filter(([k]) => ids.has(k))),
+    createurs: presents.map(({ c, cle }) => ({
+      cle, nom: c.nom, compte: c.compte, role: c.role, accroche: c.accroche, atouts: c.atouts.filter(Boolean), choisir: c.choisir, collabs: c.collabs.filter((x) => x.marque).map((x) => ({ marque: x.marque, quoi: x.quoi, resultat: x.resultat, source: x.source, date: x.date, avis: x.avis, auteur: x.auteur, image: x.image, video: x.video, lien: x.lien })), vues: vuesDe(c), photo: c.photo, unites: c.unites && presents.every((x) => unitesPretes(x.c.unites)) ? { reel: c.unites.reel, carrousel: c.unites.carrousel, post: c.unites.post, lots: c.unites.lots, ugc: c.unites.ugc ?? 0 } : null,
+      idees: c.idees.filter((i) => i.titre || i.resume).map((i) => ({ titre: i.titre, resume: i.resume, format: i.format, debut: i.debut, deroule: i.deroule.filter((d) => d.texte).map((d) => ({ moment: d.moment, texte: d.texte })), produit: i.produit, stories: i.stories, pourquoi: i.pourquoi })),
+      chiffres: c.chiffres.filter((x) => x.nom && x.valeur && x.source && x.date).map((x) => ({ nom: x.nom, valeur: x.valeur, source: x.source, date: x.date })),
     })),
+    tarifs,
+    ensemble: presents.length > 1 ? { points: p.ensemble.points.filter((x) => x.titre || x.texte).map((x) => ({ titre: x.titre, texte: x.texte })), ordre: p.ensemble.ordre.filter((x) => x.titre || x.texte).map((x) => ({ titre: x.titre, texte: x.texte })), conseil: p.ensemble.conseil } : { points: [], ordre: [], conseil: "" },
+    questions: p.questions.filter((x) => x.titre && x.texte).map((x) => ({ titre: x.titre, texte: x.texte })),
     source: p.source,
-    formules: formules.map((f) => ({ id: f.id, nom: f.nom, phrase: f.phrase, contenu: f.contenu, mois: f.mois.filter(Boolean), parMois: f.parMois, comparer: f.comparer && ids.has(f.comparer.avec) ? f.comparer : null })),
-    options: p.options.filter((o) => o.nom && o.pct > 0).map((o) => ({ id: o.id, nom: o.nom, detail: o.detail, pct: o.pct, incluse: o.incluse.filter((k) => ids.has(k)) })),
+    geste: p.geste,
+    formules: formules.map((f) => ({ id: f.id, nom: f.nom, phrase: f.phrase, contenu: f.contenu, mois: f.mois.filter(Boolean), parMois: f.parMois, comparer: f.comparer && ids.has(f.comparer.avec) ? f.comparer : null, q: contenuDe(f) })),
+    options: p.options.filter((o) => o.nom && o.pct > 0).map((o) => ({ id: o.id, nom: o.nom, detail: o.detail, pct: o.pct, pas: o.pas, max: o.max, offerts: o.offerts, incluse: o.incluse.filter((k) => ids.has(k)) })),
     suite: p.suite.filter((e) => e.titre).map((e) => ({ titre: e.titre, texte: e.texte })),
     conditions: p.conditions.filter(Boolean),
     validite: p.validite,
@@ -234,22 +372,16 @@ export function aRepublier(l: LignePage): boolean {
 
 // ── Les montants ─────────────────────────────────────────────────────────────
 
-export type Montant = { base: number; options: { nom: string; montant: number }[]; total: number };
-/** Le montant HT d'une formule avec un créateur et des options ; null si l'un d'eux n'existe pas ou n'a pas de prix. */
-export function montant(p: PagePublique, cle: string, formule: string, options: readonly string[] = []): Montant | null {
-  const c = p.createurs.find((x) => x.cle === cle);
-  const base = c && p.formules.some((f) => f.id === formule) ? c.prix[formule] ?? 0 : 0;
-  if (!base) return null;
-  const prises = p.options.filter((o) => options.includes(o.id) && !o.incluse.includes(formule)).map((o) => ({ nom: o.nom, montant: Math.round((base * o.pct) / 100) }));
-  return { base, options: prises, total: base + prises.reduce((s, o) => s + o.montant, 0) };
-}
-
 export const euros = (n: number) => `${Math.round(n).toLocaleString("fr-FR").replace(/\s/g, "\u00a0")}\u00a0€`;
 
 // ── Avant de mettre en ligne ─────────────────────────────────────────────────
 
 /** Mots qui ne doivent jamais arriver chez une marque (argent interne de l'agence). */
 const INTERNE = /(^|[^\p{L}])(commissions?|plancher|reversements?|revers[ée]e?s?|marge|part agence|net cr[ée]at\p{L}*|taux agence|en interne|note interne|agency (?:fee|cut)|floor price|margin|payout|internal note)(?=$|[^\p{L}])/iu;
+
+/** « 245 000 abonnés », « 1,2 M de vues », « 68 % » : un chiffre de créateur écrit en toutes lettres échappe au contrôle. */
+const CHIFFRE_LIBRE = /\d[\d\s.,]*(?:k|m|mille|millions?|thousand)?\s?(?:de\s|d['’])?(?:vues|abonn\p{L}*|followers|views|comptes touch\p{L}*|%|pour cent|percent)/iu;
+const textesLibres = (p: PagePublique) => textes({ ouverture: { ...p.ouverture, image: "", video: "" }, compris: p.compris, idee: p.idee.temps.map((t) => ({ titre: t.titre, texte: t.texte })), createurs: p.createurs.map((c) => ({ role: c.role, accroche: c.accroche, atouts: c.atouts, choisir: c.choisir, faits: c.collabs.map((x) => x.quoi), idees: c.idees })), ensemble: p.ensemble, questions: p.questions });
 
 function textes(v: unknown, chemin = ""): [string, string][] {
   if (typeof v === "string") return [[chemin, v]];
@@ -267,25 +399,53 @@ export function problemes(p: PageVente, jour: string): string[] {
   if (!pub.createurs.length) out.push("Aucun créateur");
   if (!pub.formules.length) out.push("Aucune formule");
   for (const c of pub.createurs) {
-    const sans = pub.formules.filter((f) => !c.prix[f.id]).map((f) => f.nom);
+    const sans = pub.formules.filter((f) => !pub.tarifs[c.cle][f.id]).map((f) => f.nom);
     if (sans.length) out.push(`Prix manquant pour ${c.nom} : ${sans.join(", ")}`);
+  }
+  // Aucun chiffre faux chez une marque (Gianni, 1er janvier 2027) : une source, une date, et pas trop vieux.
+  for (const c of p.createurs.filter((x) => x.nom)) {
+    for (const x of c.chiffres.filter((y) => y.nom || y.valeur)) {
+      const nom = `« ${[x.valeur, x.nom].filter(Boolean).join(" ")} » (${c.nom})`, jours = x.date ? Math.round((Date.parse(jour) - Date.parse(x.date)) / 864e5) : 0;
+      if (!x.nom || !x.valeur || !x.source || !x.date) out.push(`Chiffre sans preuve : ${nom}, il manque ${!x.source ? "sa source" : !x.date ? "sa date" : "son texte"}`);
+      else if (jours < 0) out.push(`Chiffre daté dans le futur : ${nom}`);
+      else if (jours > (/Instagram/.test(x.source) ? 7 : 90)) out.push(`Chiffre trop ancien : ${nom}, relis ses chiffres`);
+    }
+  }
+  if (p.createurs.some((c) => c.chiffres.some((x) => /relev[ée]|statistiques de/.test(x.source) === (p.langue === "en") && x.source))) out.push("Les chiffres sont dans l'autre langue : relis les chiffres");
+  for (const [ou, t] of textesLibres(pub)) { const m = CHIFFRE_LIBRE.exec(t); if (m) out.push(`« ${m[0].trim()} » est un chiffre écrit dans un texte (${ou}) : mets le dans ses chiffres, avec sa source`); }
+  // Deux idées complètes par créateur, toujours : une seule ligne ne fait pas choisir (Gianni, 1er janvier 2027).
+  for (const c of pub.createurs) {
+    const pretes = c.idees.filter((i) => i.titre && i.resume && i.deroule.length >= 3 && i.produit && i.pourquoi).length;
+    if (pretes < IDEES_MIN) out.push(`${c.nom} ${pretes ? "a une seule idée complète" : "n'a aucune idée complète"} : il en faut ${IDEES_MIN} au moins (l'idée racontée, trois moments, le produit, pourquoi lui)`);
+  }
+  if (pub.createurs.length > 1 && pub.ensemble.points.length < 2) out.push("« Pourquoi ensemble » est trop court : dis au moins deux façons dont ils se complètent");
+  // La campagne sur mesure est sur toutes les pages, toujours (Gianni, 1er janvier 2027, 20 h 14).
+  for (const c of p.createurs) if (c.nom && !unitesPretes(c.unites)) out.push(`Les prix à l'unité de ${c.nom} manquent : sans eux, la marque ne peut pas composer sa campagne`);
+  for (const c of pub.createurs) for (const x of c.collabs) {
+    if (x.resultat && (!x.source || !x.date)) out.push(`Le résultat de ${c.nom} pour ${x.marque} n'a pas sa source ou sa date`);
+    if (x.avis && !x.auteur) out.push(`L'avis de ${x.marque} n'a pas de nom : dis qui l'a écrit`);
   }
   if (!p.validite) out.push("La date de fin manque");
   else if (p.validite < jour) out.push("La date de fin est passée");
   for (const [ou, t] of textes(pub)) {
     const m = INTERNE.exec(t);
     if (m) out.push(`« ${m[2]} » est un mot interne (${ou})`);
+    const agence = presenteEnAgence(t);
+    if (agence) out.push(`« ${agence} » présente TTP comme une agence (${ou}) : écris « Marc, talent manager », « les créateurs que j'accompagne »`);
   }
   return [...new Set(out)];
 }
 
 /** Longueur visée, en signes : au-delà, une marque décroche sur son téléphone (Marc, 29 décembre 2026). */
-export const COURT = { ouverture: 110, temps: 90, accroche: 90, phrase: 80, contenu: 90, detail: 60, suite: 70 } as const;
+export const COURT = { ouverture: 150, temps: 90, accroche: 200, compris: 420, resume: 220, moment: 170, idee: 240, role: 40, point: 200, phrase: 90, contenu: 90, detail: 60, suite: 70 } as const;
+export const IDEES_MIN = 2;
 function tropLongs(p: PageVente): string[] {
   const l: [string, string, number][] = [
     ["la phrase d'ouverture", p.ouverture.phrase, COURT.ouverture],
     ...p.idee.temps.map((t): [string, string, number] => [`l'idée « ${t.titre} »`, t.texte, COURT.temps]),
-    ...p.createurs.map((c): [string, string, number] => [`l'accroche de ${c.nom}`, c.accroche, COURT.accroche]),
+    ["ce qu'on a compris", p.compris, COURT.compris],
+    ...p.createurs.flatMap((c): [string, string, number][] => [[`l'accroche de ${c.nom}`, c.accroche, COURT.accroche], [`le rôle de ${c.nom}`, c.role, COURT.role], ...c.idees.flatMap((i): [string, string, number][] => [[`« ${i.titre} » (resume)`, i.resume, COURT.resume], ...i.deroule.map((d): [string, string, number] => [`« ${i.titre} » (${d.moment || "un moment"})`, d.texte, COURT.moment]), ...(["debut", "produit", "stories", "pourquoi"] as const).map((k): [string, string, number] => [`« ${i.titre} » (${k})`, i[k], COURT.idee])])]),
+    ...p.ensemble.points.map((x): [string, string, number] => [`« ${x.titre} »`, x.texte, COURT.point]),
     ...p.formules.flatMap((f): [string, string, number][] => [[`la phrase de « ${f.nom} »`, f.phrase, COURT.phrase], [`le contenu de « ${f.nom} »`, f.contenu, COURT.contenu]]),
     ...p.options.map((o): [string, string, number] => [`l'option « ${o.nom} »`, o.detail, COURT.detail]),
     ...p.suite.map((e): [string, string, number] => [`l'étape « ${e.titre} »`, e.texte, COURT.suite]),
@@ -301,14 +461,20 @@ export function avertissements(p: PageVente, o: { minimum: number; planchers?: R
       const v = c.prix[f.id] ?? 0;
       if (!v) continue;
       const pl = o.planchers?.[c.id]?.[f.id] ?? 0;
-      if (pl && v < pl) out.push(`${c.nom}, ${f.nom} : ${euros(v)} est sous le plancher (${euros(pl)})`);
-      else if (v < o.minimum) out.push(`${c.nom}, ${f.nom} : ${euros(v)} est sous le minimum d'un deal (${euros(o.minimum)})`);
+      const reel = avecGeste(v, p.geste);
+      if (pl && reel < pl) out.push(`${c.nom}, ${f.nom} : ${euros(reel)} est sous le plancher (${euros(pl)})`);
+      else if (reel < o.minimum) out.push(`${c.nom}, ${f.nom} : ${euros(reel)} est sous le minimum d'un deal (${euros(o.minimum)})`);
     }
     if (c.nom && !c.photo) out.push(`${c.nom} n'a pas de photo`);
+    if (c.nom && !c.chiffres.length) out.push(`${c.nom} n'a aucun chiffre récent et prouvé`);
+    if (c.nom && !c.atouts.some(Boolean)) out.push(`${c.nom} n'a pas encore ses atouts`);
+    if (c.nom && p.createurs.length > 1 && !c.choisir) out.push(`Dis quand choisir ${c.nom} plutôt que les autres`);
   }
   const fr = resteFrancais(p);
   if (fr.length) out.push(`Encore en français : « ${couper(fr[0], 60)} »${fr.length > 1 ? `, et ${fr.length - 1} autre${fr.length > 2 ? "s" : ""} texte${fr.length > 2 ? "s" : ""}` : ""}`);
-  if (!p.idee.temps.some((t) => t.titre)) out.push("L'idée de vidéo est vide : la page est plus faible sans elle");
+  if (!p.compris) out.push("« Ce qu'on a compris de vous » est vide : c'est ce qui prouve que la page est faite pour elle");
+  if (p.createurs.length > 1 && !p.ensemble.ordre.length) out.push("« Pourquoi ensemble » ne dit pas dans quel ordre ils publient");
+  if (p.geste) out.push(`Geste commercial de ${p.geste} % en plus des remises : au-delà des 25 % habituels`);
   const longs = tropLongs(p);
   if (longs.length) out.push(`Trop long pour convaincre : ${longs.join(", ")}`);
   return out;
@@ -385,57 +551,68 @@ function perte(voulu: unknown, garde: unknown): string | null {
 
 // ── Préparer une page ────────────────────────────────────────────────────────
 
-const NOM_RESEAU: Record<string, string> = { instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", snapchat: "Snapchat", x: "X", facebook: "Facebook" };
 const propre = (s: unknown) => txt(s, 60);
-const pct = (v: unknown) => { const s = propre(v).replace(/\s*%$/, "").replace(".", ","); return s ? `${s} %` : ""; };
-const compact = (v: unknown): string => {
-  const n = nombre(v);
-  return n === null ? propre(v) : n.toLocaleString("fr-FR").replace(/\s/g, "\u00a0");
-};
 
-export type LigneCreateur = { id: string; name: string; handle?: string | null; niche?: string | null; ville?: string | null; photo_url?: string | null; mediakit?: unknown };
+export type LigneCreateur = { id: string; name: string; handle?: string | null; niche?: string | null; ville?: string | null; photo_url?: string | null; mediakit?: unknown; /** La relève quotidienne (creators.ig). */ ig?: unknown };
+/** Ce que la grille de prix donne pour un créateur : formules remisées, à l'unité, et le prix d'un Reel seul. */
+export type PrixCreateur = { prix?: Record<string, number>; pleins?: Record<string, number>; reel?: number | null; unites?: Unites | null };
+export type Preuves = { jour: string; releves?: readonly ReleveLu[] | null; langue?: LanguePage; cible?: Donnees["cible"] };
+
+/** Ses points forts d'aujourd'hui, six au plus, chacun avec sa source et sa date. */
+export const chiffresDuJour = (c: LigneCreateur, sansAbonnes: boolean, reel: number | null, o: Preuves): ChiffrePage[] =>
+  pointsDuCreateur({ jour: o.jour, ig: c.ig, releves: o.releves, prixReel: reel, sansAbonnes, cible: o.cible, langue: o.langue, mediakit: c.mediakit }).montres.map((x) => ({ nom: x.texte, valeur: x.chiffre, source: x.source, date: x.date }));
 
 const nomPropre = (s: string) => s.trim().toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
 
-/** Le bloc d'un créateur : son dossier de vente d'abord, sinon son media kit (déjà public). */
-export function blocCreateur(c: LigneCreateur, ficheBrute: unknown, prixGrille: Record<string, number> = {}): CreateurPage {
-  const f = lireFiche(ficheBrute), mk = obj(c.mediakit), photos = obj(mk.photos), audience = obj(mk.audience);
-  const plats = liste(mk.platforms, 6).map(obj).filter((p) => propre(p.followers));
-  const p0 = plats.find((p) => p.key === "instagram") ?? plats[0];
-  const reseau = NOM_RESEAU[String(p0?.key ?? "")] ?? "";
-  const auto: ChiffrePage[] = [];
-  if (p0) {
-    auto.push({ nom: `Abonnés ${reseau}`.trim(), valeur: compact(p0.followers) });
-    if (propre(p0.er)) auto.push({ nom: "Engagement", valeur: pct(p0.er) });
-  }
-  const autre = plats.find((p) => p !== p0);
-  if (autre) auto.push({ nom: `Abonnés ${NOM_RESEAU[String(autre.key)] ?? ""}`.trim(), valeur: compact(autre.followers) });
-  const plusFort = (v: unknown, k: string) => liste(v, 12).map(obj).filter((x) => propre(x[k]) && propre(x.pct)).sort((a, b) => parseFloat(String(b.pct).replace(",", ".")) - parseFloat(String(a.pct).replace(",", ".")))[0];
-  const age = plusFort(audience.age, "label"), pays = plusFort(audience.pays, "name");
-  if (age) auto.push({ nom: `${propre(age.label)} ans`.replace(/ans ans$/, "ans"), valeur: pct(age.pct) });
-  if (pays) auto.push({ nom: `Public en ${propre(pays.name)}`, valeur: pct(pays.pct) });
-  const vuesKit = p0 && propre(p0.avgViews) ? compact(p0.avgViews) : "";
+/** Le bloc d'un créateur : son dossier de vente, ses chiffres prouvés et la grille. Jamais un chiffre du media kit. */
+export function blocCreateur(c: LigneCreateur, ficheBrute: unknown, grille: PrixCreateur, preuves: Preuves): CreateurPage {
+  const f = lireFiche(ficheBrute), photos = obj(obj(c.mediakit).photos);
   return {
     id: c.id,
     nom: nomPropre(c.name),
     compte: f.compte || [propre(c.handle) && `@${propre(c.handle).replace(/^@/, "")}`, propre(c.niche).toLowerCase()].filter(Boolean).join(", "),
+    role: f.role,
     accroche: f.accroche,
+    atouts: [...f.atouts], choisir: "", limites: f.limites, collabs: f.collabs.map((x) => ({ ...x })),
     photo: f.photo || media(photos.hero) || media(photos.contact) || media(c.photo_url),
-    vues: f.vues || vuesKit,
-    vuesNom: f.vues ? f.vuesNom : vuesKit ? `vues en moyenne par vidéo${reseau ? ` ${reseau}` : ""}` : f.vuesNom,
-    chiffres: f.chiffres.length ? f.chiffres : auto.slice(0, MAX.chiffres),
-    prix: { ...prixGrille, ...Object.fromEntries(Object.entries(f.prix).filter(([, n]) => n > 0)) },
+    idees: [],
+    chiffres: chiffresDuJour(c, f.sansAbonnes, grille.reel ?? null, preuves),
+    prix: { ...grille.prix, ...Object.fromEntries(Object.entries(f.prix).filter(([, n]) => n > 0)) },
+    pleins: { ...grille.pleins },
+    unites: grille.unites ?? null,
   };
 }
 
-/** Les trois formules de départ, et leurs contenus pour la grille de prix (_shared/prixGrille.ts). */
-export const COMPOS: Record<string, { reel: number; stories: number }> = { trois: { reel: 3, stories: 9 }, deux: { reel: 2, stories: 6 }, un: { reel: 1, stories: 3 } };
+/** Les formules de départ, et leurs contenus pour la grille de prix (_shared/prixGrille.ts). */
+export const COMPOS: Record<string, { reel: number; carrousel?: number; stories: number }> = { trois: { reel: 3, stories: 9 }, deux: { reel: 2, stories: 6 }, lancement: { reel: 1, carrousel: 1, stories: 3 }, un: { reel: 1, stories: 3 } };
+/** Le prix d'un contenu seul, tel que la grille le donne. */
+export const unitesGrille = (g: { prix: { reel: number; carrousel: number; post: number; stories: number; ugc: number } }): Unites => ({ reel: g.prix.reel, carrousel: g.prix.carrousel, post: g.prix.post, lots: g.prix.stories, ugc: g.prix.ugc });
+/** Quatre formules, plus la campagne sur mesure (Gianni, 1er janvier 2027 au soir : « plusieurs possibilités »). */
+/** Ce qu'une formule contient, seulement si son texte dit encore la même chose (Marc peut l'avoir changé à la main). */
+const contenuDe = (f: Formule): Omit<Unites, "ugc"> | null => {
+  const c = COMPOS[f.id];
+  if (!c) return null;
+  const dits = (f.contenu.match(/\d+/g) ?? []).map(Number), attendus = [c.reel, ...(c.carrousel ? [c.carrousel] : []), c.stories];
+  return attendus.every((n, i) => dits[i] === n) ? { reel: c.reel, carrousel: c.carrousel ?? 0, post: 0, lots: c.stories / 3 } : null;
+};
 const FORMULES = (mois: string[]): Formule[] => [
-  { id: "trois", nom: "Trois mois", phrase: "Notre conseil. Une vidéo par mois, pour qu'on se souvienne de vous.", contenu: "3 Reels et 9 stories, à republier chez vous pendant 3 mois.", mois: mois.slice(0, 3), parMois: "1 Reel, 3 stories", comparer: { avec: "un", fois: 3 } },
-  { id: "deux", nom: "Deux vidéos", phrase: "Pour un lancement qui se voit.", contenu: "2 Reels et 6 stories.", mois: [`Début ${mois[0].toLowerCase()}`, `Fin ${mois[0].toLowerCase()}`], parMois: "1 Reel, 3 stories", comparer: null },
-  { id: "un", nom: "Une vidéo", phrase: "Pour un premier essai.", contenu: "1 Reel et 3 stories.", mois: mois.slice(0, 1), parMois: "1 Reel, 3 stories", comparer: null },
+  { id: "trois", nom: "Trois mois", phrase: "Notre conseil. Une vidéo par mois, pour qu'on se souvienne de vous.", contenu: "3 Reels et 9 stories par créateur, à republier chez vous pendant 3 mois.", mois: mois.slice(0, 3), parMois: "1 Reel, 3 stories", comparer: { avec: "un", fois: 3 } },
+  { id: "deux", nom: "Deux vidéos", phrase: "Deux idées différentes, pour voir laquelle plaît le plus.", contenu: "2 Reels et 6 stories par créateur.", mois: mois.slice(0, 2), parMois: "1 Reel, 3 stories", comparer: { avec: "un", fois: 2 } },
+  { id: "lancement", nom: "Lancement", phrase: "Une vidéo qui donne envie, un carrousel qui explique.", contenu: "1 Reel, 1 carrousel et 3 stories par créateur.", mois: mois.slice(0, 1), parMois: "1 Reel, 1 carrousel, 3 stories", comparer: null },
+  { id: "un", nom: "Une vidéo", phrase: "Pour un premier essai.", contenu: "1 Reel et 3 stories par créateur.", mois: mois.slice(0, 1), parMois: "1 Reel, 3 stories", comparer: null },
 ];
 
+/** Relit les chiffres de chaque créateur d'une page : un chiffre passé sous son seuil ou sans preuve s'en va. Les prix déjà
+ *  écrits ne bougent jamais ; ceux qui manquent (formule ajoutée, prix à l'unité) viennent de la grille. */
+export const rafraichir = (p: PageVente, lus: readonly ({ ligne: LigneCreateur; fiche?: unknown; releves?: readonly ReleveLu[] | null } & PrixCreateur)[], jour: string): PageVente => ({
+  ...p,
+  createurs: p.createurs.map((c) => {
+    const l = lus.find((x) => x.ligne.id === c.id);
+    return l ? { ...c, prix: completer(c.prix, l.prix), pleins: completer(c.pleins, l.pleins), unites: c.unites ? { ...c.unites, ugc: c.unites.ugc ?? l.unites?.ugc ?? null } : l.unites ?? null, chiffres: chiffresDuJour(l.ligne, lireFiche(l.fiche).sansAbonnes, l.reel ?? null, { jour, releves: l.releves, langue: p.langue }) } : c;
+  }),
+});
+
+const completer = (a: Record<string, number>, b: Record<string, number> = {}) => ({ ...b, ...Object.fromEntries(Object.entries(a).filter(([, n]) => n > 0)) });
 const plusJours = (jour: string, n: number) => new Date(Date.parse(`${jour}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const nomMois = (jour: string, n: number) => {
   const d = new Date(Date.UTC(Number(jour.slice(0, 4)), Number(jour.slice(5, 7)) - 1 + n, 1));
@@ -444,39 +621,42 @@ const nomMois = (jour: string, n: number) => {
 };
 export const jourFr = (iso: string) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "");
 
-export type Barreme = { rightsPct?: number; paidPct?: number; exclRestrictedPct?: number };
+export type Barreme = { rightsPct?: number; paidPct?: number; paidFree?: number; exclRestrictedPct?: number };
 
-/** Une page neuve, prête à relire : les dossiers des créateurs, les trois formules et le barème de l'agence. */
+/** Une page neuve, prête à relire : les dossiers des créateurs, les formules et le barème de l'agence. */
 export function nouvellePage(o: {
   marque: string;
   jour: string;
-  createurs: { ligne: LigneCreateur; fiche?: unknown; prix?: Record<string, number> }[];
+  createurs: ({ ligne: LigneCreateur; fiche?: unknown; releves?: readonly ReleveLu[] | null } & PrixCreateur)[];
+  cible?: Donnees["cible"];
   bareme?: Barreme;
   langue?: LanguePage;
 }): PageVente {
   const premiere = o.createurs[0] ? lireFiche(o.createurs[0].fiche) : lireFiche({});
-  const blocs = o.createurs.slice(0, MAX.createurs).map((c) => blocCreateur(c.ligne, c.fiche, c.prix));
+  const blocs = o.createurs.slice(0, MAX.createurs).map((c) => blocCreateur(c.ligne, c.fiche, c, { jour: o.jour, releves: c.releves, langue: o.langue, cible: o.cible }));
   const b = o.bareme ?? {};
   return changerLanguePage(lirePage({
     marque: o.marque,
     ouverture: {
       fin: premiere.idee.fin || "Une idée", gras: premiere.idee.gras || `pour ${o.marque}`,
-      phrase: premiere.ouverture.phrase || `Une vidéo pensée pour ${o.marque}${blocs.length ? `, avec ${blocs.map((b) => b.nom.split(" ")[0]).join(" ou ")}` : ""}.`,
+      phrase: premiere.ouverture.phrase || `Une vidéo pensée pour ${o.marque}${blocs.length ? `, avec ${blocs.map((b) => b.nom.split(" ")[0]).join(" et ")}` : ""}.`,
       legende: blocs[0]?.nom ?? "", image: premiere.ouverture.image || blocs[0]?.photo || "", video: premiere.ouverture.video,
     },
     idee: premiere.idee,
     createurs: blocs,
-    source: blocs.length ? "Chiffres des media kits, relevés par l'agence." : "",
+    titres: { ...TITRES, idees: blocs.length > 1 ? { fin: "Des idées", gras: "pour chacun" } : TITRES.idees },
+    source: blocs.length ? "Chaque chiffre porte sa date et vient du compte du créateur. Aucune vue n'est garantie." : "",
     formules: FORMULES([1, 2, 3].map((n) => nomMois(o.jour, n))),
     options: [
-      { id: "pub", nom: "Diffusion en publicité", detail: "1 mois, sur Instagram et Facebook", pct: b.paidPct ?? 0, incluse: [] },
-      { id: "exc", nom: "Exclusivité dans votre secteur", detail: "Aucun concurrent direct pendant 1 mois", pct: b.exclRestrictedPct ?? 0, incluse: [] },
-      { id: "dro", nom: "Republication sur vos comptes", detail: "Pendant 3 mois", pct: b.rightsPct ?? 0, incluse: ["trois"] },
+      { id: "pub", nom: "Diffusion en publicité", detail: "Sur Instagram et Facebook", pct: b.paidPct ?? 0, pas: 1, max: 3, offerts: b.paidFree ?? 0, incluse: [] },
+      { id: "exc", nom: "Exclusivité dans votre secteur", detail: "Aucun concurrent direct pendant ce temps", pct: b.exclRestrictedPct ?? 0, pas: 1, max: 3, offerts: 0, incluse: [] },
+      { id: "dro", nom: "Republication sur vos comptes", detail: "Vous publiez aussi les vidéos chez vous", pct: b.rightsPct ?? 0, pas: 3, max: 4, offerts: 0, incluse: ["trois"] },
     ],
     suite: SUITE,
     conditions: CONDITIONS,
     validite: plusJours(o.jour, 21),
     note: "",
+    geste: 0,
   }), o.langue ?? "fr");
 }
 
@@ -488,7 +668,7 @@ const ACCENTS = /[éèêàùçœôîû]|\b(?:une|des|les|pour|avec|vous|est|dans
 export function resteFrancais(p: PageVente): string[] {
   if (p.langue !== "en") return [];
   const pub = pagePublique(p);
-  return textes({ ...pub, marque: "", createurs: pub.createurs.map((c) => ({ ...c, nom: "", photo: "", cle: "" })) }).filter(([, t]) => !/^https:/.test(t) && ACCENTS.test(t)).map(([, t]) => t);
+  return textes({ ...pub, marque: "", createurs: pub.createurs.map((c) => ({ ...c, nom: "", photo: "", cle: "", chiffres: [] })) }).filter(([, t]) => !/^https:/.test(t) && ACCENTS.test(t)).map(([, t]) => t);
 }
 
 /** Le dossier de vente tiré d'une page (« Garder pour ses prochaines pages ») : son bloc, et l'idée s'il est en tête. */
@@ -496,61 +676,66 @@ export function ficheDepuisPage(p: PageVente, i: number, ancienne: unknown): Fic
   const c = p.createurs[i], a = lireFiche(ancienne);
   if (!c) return a;
   return {
-    ...a, compte: c.compte, accroche: c.accroche, photo: c.photo, vues: c.vues, vuesNom: c.vuesNom, chiffres: c.chiffres, prix: c.prix,
+    ...a, compte: c.compte, role: c.role, accroche: c.accroche, atouts: c.atouts.filter(Boolean), limites: c.limites, collabs: c.collabs, photo: c.photo, prix: c.prix,
     ...(i === 0 ? { idee: p.idee, ouverture: { image: p.ouverture.image, video: p.ouverture.video, phrase: "" } } : {}),
   };
 }
 
 // ── Ce que la page envoie ────────────────────────────────────────────────────
 
-export type Envoi =
-  | { type: "ouverture" }
-  | { type: "retrait" }
-  | { type: "choix"; envoi: string; createur: string; formule: string; options: string[]; total: number; nom: string }
-  | { type: "question"; envoi: string; message: string; nom: string };
+/** La page ne demande rien à la marque (Gianni, 1er janvier 2027 : « ça fait trop formulaire ») : ni choix à
+ *  envoyer, ni question, ni accord à cliquer. Elle répond au mail de Marc. Il ne reste que la visite d'un lien venu d'un mail, et son refus. */
+export type Envoi = { type: "ouverture" | "retrait"; /** Le code du contact (docs/suivi-liens.md). */ suivi: string };
 
-/** Le corps d'un POST de la page. « robot » : le champ piège est rempli (la page dit oui, rien n'est gardé). */
-export function lireEnvoi(v: unknown): { e: Envoi; jeton: string } | { robot: true } | { erreur: string } {
-  const o = obj(v);
-  if (txt(o.site, 200)) return { robot: true };
-  const jeton = String(o.p ?? "");
+/** Le corps d'un POST de la page. */
+export function lireEnvoi(v: unknown): { e: Envoi; jeton: string } | { erreur: string } {
+  const o = obj(v), jeton = String(o.p ?? ""), suivi = String(o.c ?? "");
   if (!lireLien(jeton)) return { erreur: "lien" };
-  if (o.type === "ouverture" || o.type === "retrait") return { e: { type: o.type }, jeton };
-  const envoi = String(o.envoi ?? "");
-  if (!/^[0-9a-f-]{36}$/i.test(envoi)) return { erreur: "envoi" };
-  // Un nom ou un message : du texte, sans caractère de contrôle.
-  // deno-lint-ignore no-control-regex
-  const libre = (x: unknown, max: number) => (typeof x === "string" ? couper(x.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ").trim(), max) : "");
-  if (o.type === "question") {
-    const message = libre(o.message, 1000);
-    return message ? { e: { type: "question", envoi, message, nom: libre(o.nom, 80) }, jeton } : { erreur: "message" };
-  }
-  if (o.type === "choix") {
-    const nom = libre(o.nom, 80);
-    if (!nom) return { erreur: "nom" };
-    return { e: { type: "choix", envoi, createur: String(o.createur ?? "").slice(0, 4), formule: String(o.formule ?? "").slice(0, 24), options: liste(o.options, MAX.options).map((x) => String(x).slice(0, 24)), total: entier(o.total, PRIX_MAX * 10), nom }, jeton };
-  }
-  return { erreur: "type" };
+  if (o.type !== "ouverture" && o.type !== "retrait") return { erreur: "type" };
+  return /^[0-9a-f]{12}$/.test(suivi) ? { e: { type: o.type, suivi }, jeton } : { erreur: "suivi" };
 }
 
-/** Au plus, par page et par jour : au-delà, la page dit d'écrire un mail. */
-export const PLAFONDS = { ouverture: 40, choix: 8, question: 8 } as const;
+/** Ouvertures gardées au plus, par page et par jour. */
+export const PLAFOND_OUVERTURES = 40;
 /** Deux ouvertures à moins de 30 minutes n'en font qu'une. */
 export const cleOuverture = (ms: number) => `o:${Math.floor(ms / 1_800_000)}`;
 
 // ── Le suivi, pour l'app et Alfred ───────────────────────────────────────────
 
-export type LigneSuivi = { type: string; created_at: string; createur?: string | null; formule?: string | null; montant?: number | null; nom?: string | null; message?: string | null; detail?: unknown };
-export type Suivi = { ouvertures: number; derniere: string | null; choix: LigneSuivi | null; questions: LigneSuivi[] };
+export type LigneSuivi = { type: string; created_at: string };
+export type Suivi = { ouvertures: number; derniere: string | null };
 export function resumeSuivi(lignes: readonly LigneSuivi[]): Suivi {
-  const tri = [...lignes].sort((a, b) => b.created_at.localeCompare(a.created_at));
-  const o = tri.filter((l) => l.type === "ouverture");
-  return { ouvertures: o.length, derniere: o[0]?.created_at ?? null, choix: tri.find((l) => l.type === "choix") ?? null, questions: tri.filter((l) => l.type === "question") };
+  const o = lignes.filter((l) => l.type === "ouverture").map((l) => l.created_at).sort();
+  return { ouvertures: o.length, derniere: o[o.length - 1] ?? null };
 }
 
-/** L'alerte de Marc (Telegram) : nos mots et le nom de la marque, jamais le texte du visiteur. */
-export function alerte(e: Envoi["type"], marque: string, d: { fois?: number; createur?: string; formule?: string; total?: number; options?: string[] } = {}): string {
-  if (e === "ouverture") return d.fois && d.fois > 1 ? `${marque} a rouvert sa page de vente (${d.fois} fois en tout). C'est un bon moment pour l'appeler.` : `${marque} vient d'ouvrir sa page de vente.`;
-  if (e === "choix") return `${marque} a choisi « ${d.formule} » avec ${d.createur} : ${euros(d.total ?? 0)} HT${d.options?.length ? `, avec ${d.options.join(", ").toLowerCase()}` : ""}. Le devis est à préparer, rien n'est signé.`;
-  return `${marque} pose une question sur sa page de vente.`;
+/** Une négociation ouverte du pipeline : la marque a montré un vrai intérêt. */
+export type DealOuvert = { id: string; brand: string | null; creator?: string | null };
+export type PageSuivie = LignePage & { marque: string; prospect_id?: string | null; derniere?: string | null };
+
+/**
+ * Ce qui demande un geste sur les pages de vente, et rien d'autre (guide de vente de Gianni, janvier
+ * 2027) : une marque intéressée sans page, un brouillon prêt, un brouillon à finir, un lien ouvert sans
+ * suite depuis trois jours, un lien qui expire dans la semaine. Vide : rien à en dire.
+ */
+export function pagesASuivre(pages: readonly PageSuivie[], deals: readonly DealOuvert[], jour: string): string[] {
+  const nom = (d: DealOuvert) => `${d.brand}${d.creator ? ` (${d.creator})` : ""}`;
+  const sans = deals.filter((d) => plier(d.brand) && !pages.some((p) => p.prospect_id === d.id || plier(p.marque) === plier(d.brand)));
+  const neuves = pages.filter((p) => etatPage(p, jour) === "brouillon").map((p) => ({ marque: p.marque, manque: problemes(lirePage(p.brouillon), jour).length }));
+  const ici = pages.filter((p) => etatPage(p, jour) === "en_ligne");
+  const calmes = ici.filter((p) => p.derniere && p.derniere.slice(0, 10) <= plusJours(jour, -3));
+  const fin = (p: PageSuivie) => lirePage(p.publie).validite;
+  const expirent = ici.filter((p) => fin(p) <= plusJours(jour, 7));
+  const ligne = (titre: string, l: string[], suite = "") => (l.length ? [`- ${titre} : ${l.slice(0, 8).join(", ")}${l.length > 8 ? ` et ${l.length - 8} autres` : ""}.${suite}`] : []);
+  return [
+    ...ligne("Marques intéressées sans page", sans.map(nom), " À préparer, sauf si le devis est déjà parti."),
+    ...ligne("Pages prêtes, il manque le oui de Marc", neuves.filter((x) => !x.manque).map((x) => x.marque)),
+    ...ligne("Pages à finir", neuves.filter((x) => x.manque).map((x) => `${x.marque} (${x.manque} point${x.manque > 1 ? "s" : ""})`)),
+    ...ligne("Ouvertes sans suite depuis trois jours ou plus", calmes.map((p) => `${p.marque} (le ${jourFr(p.derniere!.slice(0, 10))})`), " Vérifie d'abord qu'elle n'a pas répondu. Jamais un mot à la marque sur son ouverture."),
+    ...ligne("Expirent dans la semaine", expirent.map((p) => `${p.marque} (le ${jourFr(fin(p))})`)),
+  ];
 }
+
+/** L'alerte de Marc (Telegram). */
+export const alerteOuverture = (marque: string, fois: number): string =>
+  fois > 1 ? `${marque} a rouvert sa page de vente (${fois} fois en tout). C'est un bon moment pour lui écrire, sans dire que tu l'as vu.` : `${marque} vient d'ouvrir sa page de vente.`;

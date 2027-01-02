@@ -9,7 +9,9 @@
 #
 #   ./installer.sh --bot <chat_id>   enregistre le jeton du bot d'Alfred (demandé, caché) et
 #                                    l'identifiant Telegram de Marc
-#   ./installer.sh                   copie le programme et programme les passages
+#   ./installer.sh                   copie le programme, remet sa mémoire en place sur un Mac neuf (dernière
+#                                    sauvegarde, sauvegarde.mjs), programme les passages et dit ce qu'il
+#                                    reste à rebrancher. La marche à suivre : docs/alfred-changer-d-appareil.md
 #   ./installer.sh --sans-horaires   copie seulement, sans rien programmer
 set -e
 SRC=${0:A:h}
@@ -40,7 +42,7 @@ poser() {
     mv -f "$tmp" "$DEST/${f:t}"
   done
 }
-poser "$SRC/CLAUDE.md" "$SRC/alfred.sh" "$SRC/verrou.sh" "$SRC/ecoute.sh" "$SRC/installer-whatsapp.sh" "$SRC/telegram.mjs" "$SRC/whatsapp.mjs" "$SRC/spark.mjs" "$SRC/passage.mjs" "$SRC/contrats.mjs" "$SRC/texte.mjs" "$SRC/araignee.mjs" "$SRC/formulaires.mjs" "$SRC/appel.mjs" "$SRC/alarmes.mjs" "$SRC/tri.mjs" "$SRC/photo.mjs" "$SRC/fiche.mjs" "$SRC/pdf.mjs" "$SRC/pieces.mjs" "$SRC/mise-a-jour.sh" "$SRC/relais.sh"
+poser "$SRC/CLAUDE.md" "$SRC/alfred.sh" "$SRC/verrou.sh" "$SRC/ecoute.sh" "$SRC/installer-whatsapp.sh" "$SRC/telegram.mjs" "$SRC/whatsapp.mjs" "$SRC/spark.mjs" "$SRC/duo.mjs" "$SRC/passage.mjs" "$SRC/contrats.mjs" "$SRC/texte.mjs" "$SRC/araignee.mjs" "$SRC/formulaires.mjs" "$SRC/appel.mjs" "$SRC/alarmes.mjs" "$SRC/tri.mjs" "$SRC/ordres.mjs" "$SRC/conversation.mjs" "$SRC/sources.mjs" "$SRC/moments.mjs" "$SRC/candidatures.mjs" "$SRC/retour.mjs" "$SRC/sauvegarde.mjs" "$SRC/cartes.mjs" "$SRC/enregistrements.mjs" "$SRC/photo.mjs" "$SRC/fiche.mjs" "$SRC/pdf.mjs" "$SRC/pieces.mjs" "$SRC/pannes.mjs" "$SRC/mise-a-jour.sh" "$SRC/relais.sh"
 # Ses fiches (consignes détaillées par sujet, lues à la demande) : toujours la version du dépôt.
 [ -d "$SRC/fiches" ] && rsync -a --delete "$SRC/fiches/" "$DEST/fiches/"
 # L'oreille du copilote d'appel (16 décembre 2026) : le code seulement ; appel.mjs fabrique l'app au premier /appel.
@@ -115,7 +117,7 @@ PY
 # Le dossier reste propre (demande de Marc le 2026-11-24) : ce qui traîne à la racine et n'est plus
 # au programme (anciennes versions, essais) part dans archives/rangement-<date>, jamais supprimé ;
 # les fichiers temporaires oubliés dans etat/ depuis plus d'un jour sont retirés.
-garde=(CLAUDE.md appel appel.mjs alarmes.mjs tri.mjs photo.mjs fiche.mjs pdf pdf.mjs pieces.mjs alfred.sh verrou.sh relais.sh ecoute.sh installer-whatsapp.sh telegram.mjs whatsapp.mjs spark.mjs passage.mjs
+garde=(CLAUDE.md appel appel.mjs alarmes.mjs tri.mjs ordres.mjs conversation.mjs sources.mjs moments.mjs candidatures.mjs retour.mjs sauvegarde.mjs cartes.mjs enregistrements.mjs photo.mjs fiche.mjs pdf pdf.mjs pieces.mjs pannes.mjs alfred.sh verrou.sh relais.sh ecoute.sh installer-whatsapp.sh telegram.mjs whatsapp.mjs spark.mjs duo.mjs passage.mjs
   contrats.mjs texte.mjs araignee.mjs formulaires.mjs mise-a-jour.sh config.env REDACTION.md .mcp.json .claude
   etat fiches charte examen voix legifrance archives)
 rangement="$DEST/archives/rangement-$(date +%Y-%m-%d)"
@@ -162,6 +164,13 @@ if ! grep -q '^ALFRED_BOT_TOKEN=' "$DEST/config.env" 2>/dev/null; then
   echo "Il manque le bot d'Alfred : ./installer.sh --bot <chat_id>" >&2
   exit 1
 fi
+# Un Mac neuf : toute sa mémoire revient avant son premier passage. Sans elle, il ne démarre pas : un carnet
+# recommencé à zéro serait pris pour le bon.
+neuf=0
+if [[ ! -s "$DEST/etat/memoire.md" && -z "$ALFRED_MAJ" ]]; then
+  neuf=1
+  (cd "$DEST" && node sauvegarde.mjs remettre) || { echo "Vérifie la connexion internet et le jeton du bot, puis relance ./installer.sh. Alfred n'est pas lancé." >&2; exit 1; }
+fi
 if [[ "$1" == "--sans-horaires" ]]; then
   echo "Alfred copié dans $DEST (rien de programmé)."
   exit 0
@@ -175,7 +184,11 @@ for nom in com.ttp.alfred com.ttp.alfred.ecoute com.ttp.alfred.maj; do
   # La minuterie des passages n'est relancée que si elle a changé : l'arrêter tue le passage en cours
   # (le tour de minuit du 31 décembre 2026, perdu pendant une mise à jour).
   [[ "$nom" == com.ttp.alfred && "$avant" == "$(cat "$AGENTS/$nom.plist")" ]] && launchctl print "gui/$(id -u)/$nom" >/dev/null 2>&1 && continue
+  # Un arrêt voulu : il ne compte pas comme un redémarrage en boucle (pannes.mjs).
+  [[ "$nom" == com.ttp.alfred.ecoute && -d "$DEST/etat" ]] && print -rn -- "mise à jour" > "$DEST/etat/ecoute-arret.txt"
   launchctl bootout "gui/$(id -u)/$nom" 2>/dev/null || true
   launchctl bootstrap "gui/$(id -u)" "$AGENTS/$nom.plist"
 done
 echo "Alfred installé : il écoute Telegram en continu, fait le point à 9 h et 17 h en semaine, envoie tes rappels à l'heure, et se met à jour tout seul chaque nuit."
+(( neuf )) && { (cd "$DEST" && node sauvegarde.mjs bilan) || true; }
+exit 0

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { adressesEntete, cciApresMaj, cciCarte, cciDetaille, cciManquants, contextePerime, etatCarte, indicesDuJournal, motifPerime, raisonSansCci, reperesDuFil } from "./cciLecture.ts";
-import { messageMaj } from "./validationTelegram.ts";
+import { messageDecide } from "./validationTelegram.ts";
 import { propositionBrouillon } from "./verrouAgent.ts";
 import { carteMail, lireEntete } from "./carteMail.ts";
 
@@ -75,7 +75,7 @@ describe("les cartes périmées", () => {
     expect(carteMail(p)).toContain("\nCci : aucun (créateur non indiqué)\n");
     const contexte = contextePerime(p.contexte, "change");
     expect(contextePerime(contexte, "change")).toBe(contexte);
-    const html = messageMaj({ id: "00000000-0000-0000-0000-000000000001", type: "brouillon_mail", ...p, contexte, statut: "ecarte" }) as string;
+    const html = messageDecide({ id: "00000000-0000-0000-0000-000000000001", type: "brouillon_mail", ...p, contexte, statut: "ecarte" })!.text;
     expect(html).toContain("Périmée : le brouillon a changé");
     expect(html).not.toContain("Refusé");
     expect(motifPerime("Périmée, remplacée")).toBeNull();

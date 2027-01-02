@@ -108,10 +108,13 @@ export function noterPosts(posts: PostCourt[]): PostNote[] {
   const avecVues = posts.filter((p) => (num(p.views) ?? 0) > 0).length;
   const mesure: PostNote["mesure"] = posts.length && avecVues * 2 >= posts.length ? "vues" : "interactions";
   const score = (p: PostCourt) => (mesure === "vues" ? num(p.views) ?? 0 : (num(p.likes) ?? 0) + (num(p.comments) ?? 0));
-  const scores = posts.map(score);
+  // Instagram cache les « j'aime » de certains posts (null) : sans eux, le score ne vaut rien. Compté comme
+  // zéro, il écrasait l'habituel, et le moindre post aux « j'aime » visibles passait pour un carton (1er janvier 2027).
+  const scores = posts.map((p) => (mesure === "interactions" && num(p.likes) == null ? 0 : score(p)));
   return posts.map((p, i) => {
     const autres = scores.filter((_, j) => j !== i && scores[j] > 0);
-    const habituel = mediane(autres);
+    // Moins de trois posts mesurables à côté : pas d'habitude, donc pas de comparaison.
+    const habituel = autres.length >= 3 ? mediane(autres) : 0;
     return { ...p, score: scores[i], habituel, ratio: habituel > 0 ? Math.round((scores[i] / habituel) * 10) / 10 : 0, mesure };
   });
 }

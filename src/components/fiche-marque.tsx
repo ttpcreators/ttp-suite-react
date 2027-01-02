@@ -1,6 +1,7 @@
 import { FeuilleA4 } from "@/components/ui/feuille-a4";
 import { RetourFiche } from "@/components/mobile/retour-fiche";
 import { useEffect, useMemo, useState } from "react";
+import { AppelsFiche } from "@/components/appels-liste";
 import { ChevronLeft, FileDown, X } from "@/components/icons";
 import { LigneAccueil, ListeAccueil, PhraseAccueil } from "@/components/creator-accueil";
 import { LigneCollabAction } from "@/components/collab-action";
@@ -219,6 +220,7 @@ export function FicheMarque({ brand, data, contacts, prospects, onRetour, onCont
             <div className={COLONNE}>
               <Liste titre="Collabs" ordre="order-3 lg:order-none" lignes={fiche.collabs} onOuvrir={ouvrir} />
               <Liste titre="Devis et factures" ordre="order-4 lg:order-none" lignes={fiche.argent ?? []} onOuvrir={ouvrir} />
+              <div className="order-5 min-w-0 empty:hidden lg:order-none"><AppelsFiche marque={{ nom: brand, contacts: contacts.map((c) => c.id) }} /></div>
               <Liste titre="Mails" ordre="order-6 lg:order-none" lignes={fiche.mails} onOuvrir={ouvrir} />
               {mails === null && <p className="order-6 px-1 text-[13px] lg:order-none text-muted-foreground">Mails illisibles pour l'instant.</p>}
               {cadeaux.length > 0 && (

@@ -16,8 +16,10 @@
 | [`methode-tarif.md`](methode-tarif.md) | Méthode TARIF prête à coller dans un projet Claude (texte tiré de `supabase/functions/_shared/tarif.ts`, vérifié par un test : ne pas le modifier à la main) |
 | [`pages-de-vente.md`](pages-de-vente.md) | Pages de vente privées, une par marque (décembre 2026) : le parcours, les règles, ce qu'Alfred peut faire |
 | [`envois.md`](envois.md) | Documents envoyés par lien (décembre 2026) : la règle d'accord, le parcours, les états, ce que l'app ne sait pas |
+| [`suivi-liens.md`](suivi-liens.md) | Qui a ouvert les media kits et les pages de vente envoyés par mail. |
 | [`compta-lots.md`](compta-lots.md) | Compta : les 6 lots, ce qui est fait, ce qui reste, ce que Marc doit régler hors de l'app |
 | [`mobile-lots.md`](mobile-lots.md) | Version téléphone : lots, état et règles à garder. |
+| [`alfred-changer-d-appareil.md`](alfred-changer-d-appareil.md) | Alfred sur un nouveau téléphone ou un nouvel ordinateur, après une panne, ou revenir en arrière : les étapes, et où sa mémoire est sauvegardée |
 | [`app-iphone.md`](app-iphone.md) | App iPhone (Capacitor) : comment elle marche, la lancer, ce qui manque, design validé des notifications et des widgets, étapes vers TestFlight |
 | [`app-store-fiche.md`](app-store-fiche.md) | Textes, confidentialité et notes de vérification de la fiche App Store. |
 | [`compta-micro.md`](compta-micro.md) | Règles de la page Compta (micro-entreprise : cotisations, TVA, compte pro) et leurs sources |

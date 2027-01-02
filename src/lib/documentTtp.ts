@@ -267,7 +267,7 @@ function rubrique(s: Brut, n: number, logo: string): { html: string; fin?: strin
         .filter((x) => x && x !== "<b></b>");
       if (!li.length) soucis.push(`${ou} : « points » est vide`);
       const ul = `<ul class="points">${li.map((x) => `<li>${x}</li>`).join("")}</ul>`;
-      if (type === "agence") return { html: `<section class="agence"><h2>${titreH(s.titre) || "Ce que l’agence a pris en charge"}</h2>${ul}</section>`, soucis };
+      if (type === "agence") return { html: `<section class="agence"><h2>${titreH(s.titre) || "Ce dont on s’est occupés"}</h2>${ul}</section>`, soucis };
       return { html: part(intro + ul), soucis };
     }
     case "contenus": {

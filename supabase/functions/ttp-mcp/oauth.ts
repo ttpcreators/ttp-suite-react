@@ -66,6 +66,8 @@ export type Ctx = {
   appelValide?: boolean;
   /** Pour un agent : le compte qui a validé cet appel (posé par verrou.ts ; signer_document prend SA signature). */
   validePar?: string;
+  /** L'appel validé est fait par le serveur lui même (envoisValides.ts) : rien à relire ni à recommencer côté agent. */
+  parServeur?: boolean;
 };
 
 const enc = new TextEncoder();
@@ -402,28 +404,48 @@ export async function revoke(sb: SupabaseClient, form: URLSearchParams): Promise
 }
 
 /** Jeton d'accès → compte agence (null = refusé). */
+type Connexion = { user_id: string; client_id: string | null; client_name: string | null; revoked_at: string | null; last_used_at: string | null; agent?: boolean | null; valideur?: string | null };
+
+/** La connexion, son compte et ses droits tels qu'ils sont maintenant. null : coupée, ou plus de l'agence. Lève une erreur si la base ne répond pas. */
+async function lireConnexion(sb: SupabaseClient, grantId: string): Promise<{ ctx: Ctx; vueLe: string | null } | null> {
+  // « * » : la colonne `agent` n'existe qu'après le SQL 2026-11-27-securite-alfred, `valideur`
+  // qu'après le SQL 2026-11-27-verrou-connexions ; avant, rien ne change.
+  const { data: g, error } = await sb.from("mcp_grants").select("*").eq("id", grantId).maybeSingle<Connexion>();
+  if (error) throw new Error(`connexion illisible : ${String(error.message).slice(0, 120)}`);
+  if (!g || g.revoked_at) return null;
+  const { data: prof, error: e2 } = await sb.from("profiles").select("role, agency_role, display_name").eq("user_id", g.user_id).maybeSingle<{ role: string; agency_role: string | null; display_name: string | null }>();
+  if (e2) throw new Error(`connexion illisible : ${String(e2.message).slice(0, 120)}`);
+  if (prof?.role !== "agency") return null;
+  const parCle = clientDeCle(g.client_id);
+  return {
+    vueLe: g.last_used_at,
+    ctx: {
+      userId: g.user_id, grantId, founder: prof.agency_role === "founder", name: prof.display_name ?? "", agent: g.agent === true || parCle,
+      nomAgent: parCle ? g.client_name || "L'autre agent" : null,
+      valideur: typeof g.valideur === "string" && g.valideur ? g.valideur : null,
+    },
+  };
+}
+
+/** La connexion qui a déposé une proposition validée, relue juste avant que le serveur la fasse (envoisValides.ts). */
+export async function connexionParId(sb: SupabaseClient, grantId: string): Promise<Ctx | null> {
+  return (await lireConnexion(sb, grantId))?.ctx ?? null;
+}
+
 export async function authenticate(sb: SupabaseClient, bearer: string): Promise<Ctx | null> {
   const parCle = bearer.startsWith(PREFIXE_CLE);
   if (!parCle && !bearer.startsWith("ttp_at_")) return null;
   const { data: tok } = await sb.from("mcp_tokens").select("grant_id, expires_at, revoked_at")
     .eq("token_hash", await sha256hex(bearer)).eq("kind", "access").maybeSingle<{ grant_id: string; expires_at: string; revoked_at: string | null }>();
   if (!tok || tok.revoked_at || Date.parse(tok.expires_at) < Date.now()) return null;
-  // « * » : la colonne `agent` n'existe qu'après le SQL 2026-11-27-securite-alfred, `valideur`
-  // qu'après le SQL 2026-11-27-verrou-connexions ; avant, rien ne change.
-  const { data: g } = await sb.from("mcp_grants").select("*").eq("id", tok.grant_id).maybeSingle<{ user_id: string; client_id: string | null; client_name: string | null; revoked_at: string | null; last_used_at: string | null; agent?: boolean | null; valideur?: string | null }>();
-  if (!g || g.revoked_at) return null;
-  const { data: prof } = await sb.from("profiles").select("role, agency_role, display_name").eq("user_id", g.user_id).maybeSingle<{ role: string; agency_role: string | null; display_name: string | null }>();
-  if (prof?.role !== "agency") return null;
+  const c = await lireConnexion(sb, tok.grant_id).catch((e) => (console.error(String((e as Error).message)), null));
+  if (!c) return null;
   if (parCle) {
     const fin = prolongation(tok.expires_at);
     if (fin) await sb.from("mcp_tokens").update({ expires_at: fin }).eq("token_hash", await sha256hex(bearer)).then(() => {}, () => {});
   }
-  if (!g.last_used_at || Date.now() - Date.parse(g.last_used_at) > 5 * 60_000) {
+  if (!c.vueLe || Date.now() - Date.parse(c.vueLe) > 5 * 60_000) {
     await sb.from("mcp_grants").update({ last_used_at: new Date().toISOString() }).eq("id", tok.grant_id);
   }
-  return {
-    userId: g.user_id, grantId: tok.grant_id, founder: prof.agency_role === "founder", name: prof.display_name ?? "", agent: g.agent === true || parCle,
-    nomAgent: clientDeCle(g.client_id) ? g.client_name || "L'autre agent" : null,
-    valideur: typeof g.valideur === "string" && g.valideur ? g.valideur : null,
-  };
+  return { ...c.ctx, agent: c.ctx.agent || parCle };
 }

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   avanceCollabOf, detailModification, gesteClavier, gesteValider, lignesMail, modeModifier, noteMail, patchEtape,
-  positionCourante, positionVoisine, statutApresValidation, texteModifie, typeAffiche, validablesEnLot, type PropositionLite,
+  deProspection, positionCourante, positionVoisine, quandPartent, statutApresValidation, texteModifie, typeAffiche, validablesEnLot, type PropositionLite,
 } from "./aValider";
+import { estProspection } from "../../supabase/functions/_shared/envoisValides.ts";
 
 const COLLAB = "11111111-2222-3333-4444-555555555555";
 const ALFRED = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
@@ -172,6 +173,23 @@ describe("corrections de relecture", () => {
     expect(positionCourante(["a"], "b", 4)).toBe(0);
     expect(positionCourante([], "b", 2)).toBe(0);
     expect(positionCourante(["a", "b"], null, 0)).toBe(0);
+  });
+});
+
+describe("quandPartent", () => {
+  const mail = { contexte: "Réponse · Nova" }, prospection = { contexte: "Prospection · 2 créateurs" };
+  it("dit vrai pour un mail, pour plusieurs, et pour la prospection", () => {
+    expect(quandPartent([mail])).toBe("Il part dans la minute.");
+    expect(quandPartent([mail, mail])).toBe("Ils partent dans la minute.");
+    expect(quandPartent([prospection])).toBe("Il part aux heures de bureau.");
+    expect(quandPartent([prospection, prospection])).toBe("Ils partent aux heures de bureau.");
+    expect(quandPartent([mail, prospection])).toBe("Ils partent dans la minute, la prospection aux heures de bureau.");
+  });
+  it("reconnaît la prospection comme le serveur", () => {
+    for (const contexte of ["Prospection · x", "prospection ·", "Prospection sans point", "Relance · Prospection", "", null]) {
+      expect(quandPartent([{ contexte }]).includes("bureau"), String(contexte)).toBe(estProspection(contexte));
+      expect(deProspection({ contexte }), String(contexte)).toBe(estProspection(contexte));
+    }
   });
 });
 

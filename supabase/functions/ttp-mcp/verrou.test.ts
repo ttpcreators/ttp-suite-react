@@ -3,6 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 vi.hoisted(() => vi.stubGlobal("Deno", { env: { get: () => undefined } }));
 vi.mock("./gmail.ts", () => ({ parseMailBox: async () => ({ error: "aucune boîte ici" }) }));
+vi.mock("../_shared/validationBot.ts", () => ({ majMessageGroupe: async () => "rien" }));
 vi.mock("./brouillonVerrou.ts", () => ({ lireBrouillonComplet: async () => { throw new Error("aucun brouillon ici"); } }));
 import { appelLibre, solderCartes, verrouAgent } from "./verrou.ts";
 import type { Ctx } from "./oauth.ts";
@@ -18,7 +19,7 @@ function base(tables: Record<string, Ligne[]>, panne = false) {
     let l = [...(tables[table] ?? [])];
     let maj: Ligne | null = null;
     const q: Record<string, unknown> = {
-      select: () => q, order: () => q, limit: () => q, gte: () => q, not: () => q, or: () => q,
+      select: () => q, order: () => q, limit: () => q, gte: () => q, lte: () => q, not: () => q, or: () => q,
       eq: (k: string, v: unknown) => ((l = l.filter((x) => x[k] === v)), q),
       ilike: (k: string, v: string) => ((l = l.filter((x) => String(x[k]).toLowerCase() === v.toLowerCase())), q),
       in: (k: string, v: unknown[]) => { if (maj && k === "id") ecrits.push({ table, valeurs: maj, ids: v }); l = l.filter((x) => v.includes(x[k])); return q; },
@@ -61,6 +62,38 @@ describe("appels libres selon la base", () => {
     expect(libre.ok).toBe(true);
     const ferme = await verrouAgent(base({ invoices: [{ id: ID, ref: "2026-301", status: "attente" }] }).sb, ALFRED, "preparer_facture", { ref: "2026-301", notes: "x" });
     expect(ferme.ok).toBe(false);
+  });
+});
+
+describe("retirer une tâche ou une date", () => {
+  const args = (table: string) => ({ table, id: ID });
+  const hier = new Date(Date.now() - 86_400_000).toISOString();
+  const journal = (tool: string, titre: string, grant_id = GRANT) => ({ tool, grant_id, ok: true, summary: `{"pour":"alfred","titre":${JSON.stringify(titre)}}` });
+  const carte = (o: Ligne = {}) => ({ id: "c1", type: "alerte", statut: "valide", contexte: null, lien_spark: null, grant_id: GRANT, traite_le: null, reporte_jusqu: null, valide_par: "u", valide_le: new Date().toISOString(), outil: { nom: "supprimer_element", arguments: args("todos") }, ...o });
+  const compte = [{ user_id: "u", role: "agency" }];
+
+  it("ce qu'il a ajouté lui même : tout de suite", async () => {
+    const t = base({ todos: [{ id: ID, text: "Nova × Léa : relancer", created_at: hier }], mcp_log: [journal("creer_tache", "Nova × Léa : relancer")] });
+    expect((await verrouAgent(t.sb, ALFRED, "supprimer_element", args("todos"))).ok).toBe(true);
+    const e = (type: string) => base({ events: [{ id: ID, title: "Rendu Reel Nova", type, created_at: hier }], mcp_log: [journal("creer_evenement", "Rendu Reel Nova")] }).sb;
+    expect((await verrouAgent(e("deadline"), ALFRED, "supprimer_element", args("events"))).ok).toBe(true);
+    // Un appel : l'autre personne le verrait disparaître de son agenda.
+    expect((await verrouAgent(e("call"), ALFRED, "supprimer_element", args("events"))).ok).toBe(false);
+  });
+  it("la tâche de quelqu'un d'autre, trop vieille, ou illisible : le oui de Marc", async () => {
+    const t = (o: Ligne, grant = GRANT) => base({ todos: [{ id: ID, text: "Nova × Léa : relancer", created_at: hier, ...o }], mcp_log: [journal("creer_tache", "Nova × Léa : relancer", grant)] });
+    for (const b of [t({ text: "Autre titre" }), t({}, "un-autre"), t({ created_at: "2026-01-01T00:00:00Z" }), t({ created_at: null }), base({})]) {
+      const v = await verrouAgent(b.sb, ALFRED, "supprimer_element", args("todos"));
+      expect(v).toMatchObject({ ok: false, texte: expect.stringContaining("proposer_action") });
+      expect(b.ecrits).toEqual([]);
+    }
+  });
+  it("son oui suffit : l'appel passe une fois, et la carte est utilisée", async () => {
+    const b = base({ todos: [{ id: ID, text: "Revoir les statistiques", created_at: "2026-12-12T00:00:00Z" }], actions: [carte()], profiles: compte });
+    expect(await verrouAgent(b.sb, { ...ALFRED, parServeur: true }, "supprimer_element", args("todos"))).toMatchObject({ ok: true, appelValide: true, consommeesIds: ["c1"] });
+    expect(b.ecrits).toEqual([{ table: "actions", valeurs: expect.objectContaining({ statut: "envoye" }), ids: ["c1"] }]);
+    const autre = base({ todos: [], actions: [carte({ outil: { nom: "supprimer_element", arguments: { table: "todos", id: "99999999-2222-4333-8444-555555555555" } } })], profiles: compte });
+    expect((await verrouAgent(autre.sb, ALFRED, "supprimer_element", args("todos"))).ok).toBe(false);
   });
 });
 

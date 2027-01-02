@@ -10,6 +10,7 @@ import type { TempsFort } from "../../supabase/functions/_shared/tempsForts.ts";
 import type { PendingDeclaration } from "./compta";
 import type { MarqueLigne } from "./marquesDuJour";
 import { norm, pointEnAttente, type JournalEntry } from "./creatorTracking";
+import { estAAlfred } from "./todoResponsable";
 
 /*
  * « Aujourd'hui » : la liste d'actions de la journée, construite à partir des données
@@ -41,6 +42,7 @@ export type AujTodo = {
   subtasks?: { done: boolean }[] | null;
   /** Étiquette (« Mail », « AGENCE »…). */
   tag?: string | null;
+  assignee?: string | null;
   /** Qui la voit et qui est prévenu à la fin (même règles que la To-do, lib/todoDemande.ts). */
   source?: string | null;
   creators?: string[] | null;
@@ -371,7 +373,8 @@ export function buildToday(input: TodayInput): TodayResult {
       continue;
     }
     const due = toISODate(t.due);
-    if (!due || due > today || hidden(id)) continue;
+    // Alfred s'en charge : elle reste dans Tâches (filtre « Alfred »), pas dans ta journée.
+    if (!due || due > today || hidden(id) || estAAlfred(t)) continue;
     const late = daysBetween(due, today);
     const subs = t.subtasks ?? [];
     todoItems.push({

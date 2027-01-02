@@ -11,8 +11,9 @@ import { downscaleImage } from "@/components/ui/image-field";
 import { grilleDuCreateur } from "@/lib/prixGrilleDb";
 import { readTarifGrid } from "@/lib/pricingTTP";
 import { composer } from "../../supabase/functions/_shared/prixGrille.ts";
+import type { ReleveLu } from "../../supabase/functions/_shared/pointsCreateur.ts";
 import {
-  BUCKET_PAGES, COMPOS, lireFiche, nouvellePage,
+  BUCKET_PAGES, COMPOS, lireFiche, nouvellePage, unitesGrille, type Unites,
   type FicheVente, type LigneCreateur, type LigneSuivi, type PageVente,
 } from "../../supabase/functions/_shared/pageVente.ts";
 import type { LanguePage } from "../../supabase/functions/_shared/pageVenteLangue.ts";
@@ -50,51 +51,56 @@ export async function relirePage(id: string): Promise<Proposition | null> {
   return (data as Proposition | null) ?? null;
 }
 
-const COLONNES = "id, name, handle, niche, ville, photo_url, mediakit";
+const COLONNES = "id, name, handle, niche, ville, photo_url, mediakit, ig";
 /** Fiche et media kit des créateurs choisis, dans l'ordre demandé. */
-async function lireCreateurs(ids: string[]): Promise<{ ligne: LigneCreateur; fiche: unknown }[] | null> {
-  const [c, f] = await Promise.all([
+async function lireCreateurs(ids: string[]): Promise<{ ligne: LigneCreateur; fiche: unknown; releves: ReleveLu[] }[] | null> {
+  const [c, f, r] = await Promise.all([
     supabase.from("creators").select(COLONNES).in("id", ids),
     supabase.from("fiches_vente").select("creator_id, contenu").in("creator_id", ids),
+    // Ses captures (fondateurs, sql/2027-01-01-dossiers-createurs.sql). Table absente ou compte membre : la relève seule.
+    supabase.from("releves_createurs").select("creator_id, reseau, chiffre, valeur, detail, releve_le").in("creator_id", ids).order("releve_le", { ascending: false }).limit(300),
   ]);
   if (c.error || f.error) return null;
   const lignes = (c.data ?? []) as unknown as LigneCreateur[];
   return ids.flatMap((id) => {
     const ligne = lignes.find((x) => x.id === id);
-    return ligne ? [{ ligne, fiche: f.data?.find((x) => x.creator_id === id)?.contenu }] : [];
+    return ligne ? [{ ligne, fiche: f.data?.find((x) => x.creator_id === id)?.contenu, releves: ((r.data ?? []) as (ReleveLu & { creator_id: string })[]).filter((x) => x.creator_id === id) }] : [];
   });
 }
 
-export type PrixFormules = { prix: Record<string, number>; planchers: Record<string, number> };
-/** Les prix et planchers de la grille (Tarifs › Grille) pour les trois formules de départ. */
+export type PrixFormules = { prix: Record<string, number>; pleins: Record<string, number>; planchers: Record<string, number>; reel: number | null; unites: Unites | null };
+/** Les prix et planchers de la grille (Tarifs › Grille) pour les formules de départ. */
 export async function prixFormules(creatorId: string): Promise<PrixFormules> {
   const g = await grilleDuCreateur(creatorId, Date.now()).catch(() => null);
-  const sortie: PrixFormules = { prix: {}, planchers: {} };
+  const sortie: PrixFormules = { prix: {}, pleins: {}, planchers: {}, reel: null, unites: null };
   if (!g || g.surDevis) return sortie;
+  sortie.reel = g.prix.reel;
+  sortie.unites = unitesGrille(g);
   for (const [k, compo] of Object.entries(COMPOS)) {
     const d = composer(g, compo);
     sortie.prix[k] = d.total;
+    sortie.pleins[k] = d.sousTotal;
     sortie.planchers[k] = d.plancher;
   }
   return sortie;
 }
 
 /** Le bloc d'un créateur ajouté à une page qui existe déjà. */
-export async function createurPourPage(id: string): Promise<{ ligne: LigneCreateur; fiche: unknown; prix: Record<string, number> } | null> {
+export async function createurPourPage(id: string): Promise<({ ligne: LigneCreateur; fiche: unknown; releves: ReleveLu[] } & PrixFormules) | null> {
   const [l, p] = await Promise.all([lireCreateurs([id]), prixFormules(id)]);
-  return l?.[0] ? { ...l[0], prix: p.prix } : null;
+  return l?.[0] ? { ...l[0], ...p } : null;
 }
 
 export async function creerPage(o: { marque: string; createurs: string[]; contact_id?: string | null; prospect_id?: string | null; jour: string; langue?: LanguePage }): Promise<Proposition | null> {
   const [lus, prix, st, par] = await Promise.all([
     lireCreateurs(o.createurs),
-    Promise.all(o.createurs.map((id) => prixFormules(id).then((p) => p.prix))),
+    Promise.all(o.createurs.map((id) => prixFormules(id))),
     getAppState().catch(() => null),
     myDisplayName(),
   ]);
   if (!lus) return null;
   const bareme = readTarifGrid((st?.pricingRates as Record<string, unknown> | undefined)?.ttp);
-  const brouillon = nouvellePage({ marque: o.marque, jour: o.jour, bareme, langue: o.langue, createurs: lus.map((c) => ({ ...c, prix: prix[o.createurs.indexOf(c.ligne.id)] })) });
+  const brouillon = nouvellePage({ marque: o.marque, jour: o.jour, bareme, langue: o.langue, createurs: lus.map((c) => ({ ...c, ...prix[o.createurs.indexOf(c.ligne.id)] })) });
   const { data, error } = await supabase.from("propositions")
     .insert({ jeton: "", marque: o.marque, contact_id: o.contact_id ?? null, prospect_id: o.prospect_id ?? null, brouillon, maj_par: par })
     .select("*").single();

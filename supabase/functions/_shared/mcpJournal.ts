@@ -10,6 +10,7 @@
 // _shared/texteSur.ts) : une moitié d'emoji seule faisait refuser la ligne du journal.
 // ============================================================================
 
+import { OUTILS_APPELS, raconteUnAppel, REFUS_JOURNAL } from "./appels.ts";
 import { couper } from "./texteSur.ts";
 
 /** Longueur gardée de la demande (arguments de l'outil). */
@@ -35,6 +36,15 @@ export function erreurJournal(res: { text?: unknown; isError?: boolean }): strin
 
 /** La ligne du journal : la colonne `error` n'est posée que pour un appel raté. */
 export function ligneJournal(p: { userId: string; grantId: string; tool: string; args: unknown; res: { text?: unknown; isError?: boolean } }): LigneJournal {
+  // Les appels de Marc : trois fondateurs lisent ce journal, deux seulement lisent les appels.
+  if ((OUTILS_APPELS as readonly string[]).includes(p.tool)) {
+    const id = String((p.args as { id?: unknown } | null)?.id ?? "");
+    p = { ...p, args: /^[0-9a-f-]{36}$/i.test(id) ? { id } : {}, res: p.res.isError ? { text: REFUS_JOURNAL, isError: true } : {} };
+  }
+  // Le débrief d'un appel ou d'une visio : pas davantage ici.
+  const dits = (p.args ?? {}) as Record<string, unknown>;
+  if (p.tool === "noter_visio") p = { ...p, args: { rdv: dits.rdv, resultat: dits.resultat } };
+  if (p.tool === "noter_journal" && raconteUnAppel(dits.action)) p = { ...p, args: { agent: dits.agent, action: "Appel traité" } };
   let summary = "";
   try {
     // Les valeurs courtes d'abord (1er décembre 2026) : le résumé est coupé à MAX_RESUME, et un long

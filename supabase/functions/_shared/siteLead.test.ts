@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chercherProfil, compteNettoye, handleScouting, ilikeExact, jourParis, ligneAutreReseau, ligneCandidature, ligneScouting, lireCandidature, lireCompte, lireLead, noteCandidature, noteFusionnee, tacheCandidature, tacheLead, toucheLead } from "./siteLead.ts";
+import { chercherProfil, compteNettoye, handleScouting, ilikeExact, jourParis, ligneAutreReseau, ligneCandidature, ligneScouting, lireCandidature, lireCompte, lireLead, memePersonne, noteCandidature, noteFusionnee, tacheCandidature, tacheLead, toucheLead } from "./siteLead.ts";
 
 describe("lireLead", () => {
   it("lit et nettoie une demande", () => {
@@ -28,7 +28,7 @@ describe("touche et tâche", () => {
     expect(toucheLead(lead, new Date("2026-11-20T10:00:00Z"))).toMatchObject({ canal: "email", kind: "reponse", date: "2026-11-20T10:00:00.000Z", note: "Demande du roster via le site : Budget 3 000 €" });
   });
   it("tâche au format fixe", () => {
-    expect(tacheLead(lead)).toBe("Lead site : Nakd demande le roster (tri : question du budget)");
+    expect(tacheLead(lead)).toBe("Lead site : Nakd demande le roster (deal à ouvrir, puis sa page de vente)");
   });
 });
 
@@ -117,12 +117,21 @@ describe("profil, note et tâche de candidature", () => {
     const tiktok = { ...cand, reseau: "tiktok" as const };
     expect(ligneScouting(tiktok, now, true).note).toBe("Candidature via le site le 2026-11-27 (TikTok, même compte déjà au scouting sur Instagram) : Je fais du CrossFit");
     expect(ligneScouting({ ...cand, message: "" }, now, true).note).toBe("Candidature via le site le 2026-11-27 (Instagram, même compte déjà au scouting sur TikTok)");
-    expect(ligneAutreReseau(tiktok, now)).toBe("Candidature via le site le 2026-11-27 avec son compte TikTok : Léa Martin, a@b.fr, profil TikTok ajouté au scouting, message dans la tâche");
-    expect(ligneAutreReseau({ ...tiktok, message: "" }, now)).toBe("Candidature via le site le 2026-11-27 avec son compte TikTok : Léa Martin, a@b.fr, profil TikTok ajouté au scouting");
+    expect(ligneAutreReseau(tiktok, now)).toBe("Même compte sur TikTok : sa candidature du 2026-11-27 (Léa Martin, a@b.fr) a son propre profil au scouting, message dans la tâche");
+    expect(ligneAutreReseau({ ...tiktok, message: "" }, now)).toBe("Même compte sur TikTok : sa candidature du 2026-11-27 (Léa Martin, a@b.fr) a son propre profil au scouting");
+  });
+  it("la même personne sous un autre compte : un seul profil ; un manager qui écrit pour deux créateurs : deux", () => {
+    const p = (o: object) => memePersonne({ id: "1", note: null, handle: "@autre", name: "Nora", email: "x@y.fr", ...o }, { ...cand, reseau: "tiktok" });
+    expect(p({ handle: "@Lea.Fit_", name: "léa martin" })).toBe(true); // même compte sur l'autre réseau, même nom
+    expect(p({ email: "A@b.fr", name: "Lea  Martin" })).toBe(true); // même adresse, même nom
+    expect(p({ email: "a@b.fr", handle: null })).toBe(true); // née d'un mail, sans compte
+    expect(p({ email: "a@b.fr" })).toBe(false); // la même adresse pour quelqu'un d'autre
+    expect(p({ handle: "@lea.fit_" })).toBe(false); // le même compte ailleurs, un autre nom
+    expect(p({ name: "Léa Martin" })).toBe(false);
   });
   it("tâche au format fixe, avec le réseau", () => {
-    expect(tacheCandidature(cand)).toBe("Candidature site : Léa Martin (@lea.fit_, Instagram) veut rejoindre l'agence");
-    expect(tacheCandidature({ ...cand, reseau: "tiktok" })).toBe("Candidature site : Léa Martin (@lea.fit_, TikTok) veut rejoindre l'agence");
+    expect(tacheCandidature(cand)).toBe("Candidature site : Léa Martin (@lea.fit_, Instagram) veut nous rejoindre");
+    expect(tacheCandidature({ ...cand, reseau: "tiktok" })).toBe("Candidature site : Léa Martin (@lea.fit_, TikTok) veut nous rejoindre");
   });
 });
 

@@ -8,7 +8,7 @@ describe("méthode TARIF (partagée app et Claude)", () => {
     expect([g.cpm["instagram.reel"], g.cpm["tiktok.video"], g.cpm["instagram.story"], g.cpm["instagram.carrousel"]]).toEqual([25, 18, 12, 20]);
     expect(g.production).toEqual({ simple: 150, moyen: 400, elabore: 900 });
     expect([g.floor, g.rightsPct, g.paidPct, g.exclRestrictedPct, g.exclWidePct, g.rushPct, g.linkPct, g.extraRetouch, g.packPct, g.partnerPct, g.anchorPct, g.minCpm])
-      .toEqual([200, 20, 25, 10, 20, 20, 10, 80, 10, 15, 20, 10]);
+      .toEqual([200, 20, 20, 10, 20, 20, 10, 80, 10, 15, 20, 10]);
   });
   it("barème enregistré : seulement ce qui change, illisible = valeur de départ", () => {
     const g = readTarifGrid({ cpm: { "instagram.reel": 28 }, production: { moyen: "450" }, minCpm: -1 });

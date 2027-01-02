@@ -8,10 +8,10 @@
  * remises en % de la base ; paid media sur sa ligne. Rien n'est estimé : un contenu sans
  * vues n'a pas de prix et la donnée manquante est signalée.
  */
-import { COEF_MAX, COEF_MIN, COEF_STEP, type PastRate, type PastRates, type ProdLevel, type TarifGrid } from "../../supabase/functions/_shared/tarif.ts";
+import { COEF_MAX, COEF_MIN, COEF_STEP, libellePub, pubPct, type PastRate, type PastRates, type ProdLevel, type TarifGrid } from "../../supabase/functions/_shared/tarif.ts";
 import { COMMISSION_FLOOR_EUR } from "./invoice";
 
-export { COEF_MAX, COEF_MIN, COEF_STEP, DEFAULT_TARIF_GRID, PROD_LEVELS, TARIF_FORMATS, creatorFloor, formatOfLabel, gridDiff, latestPast, pastRates, readTarifGrid } from "../../supabase/functions/_shared/tarif.ts";
+export { COEF_MAX, COEF_MIN, COEF_STEP, DEFAULT_TARIF_GRID, PROD_LEVELS, TARIF_FORMATS, creatorFloor, formatOfLabel, gridDiff, latestPast, pastRates, readTarifGrid, textePub } from "../../supabase/functions/_shared/tarif.ts";
 export type { InvoiceForPast, InvoiceItemForPast, PastRate, PastRates, ProdLevel, TarifGrid } from "../../supabase/functions/_shared/tarif.ts";
 
 export type Exclusivity = "none" | "restreinte" | "large";
@@ -37,6 +37,9 @@ export type TarifDeal = {
   rightsBlocks: number;
   /** Paid media / whitelisting / Spark : mois. */
   paidMonths: number;
+  /** Au cas par cas : le % par mois et les mois offerts de CE deal, à la place du barème. */
+  paidPct?: number | null;
+  paidFree?: number | null;
   exclusivity: Exclusivity;
   exclusivityMonths: number;
   linkOrCode: boolean;
@@ -87,7 +90,7 @@ export type TarifResult = {
   majPct: number;
   remPct: number;
   retouches: { qty: number; unit: number; amount: number };
-  paid: { months: number; pct: number; amount: number };
+  paid: { months: number; pct: number; amount: number; /** « Paid media 3 mois, dont 1 offert ». */ label: string };
   /** Plancher des créateurs × nombre de contenus chiffrés. */
   floorTotal: number;
   /** Cible relevée au plancher du créateur (remises trop fortes). */
@@ -173,7 +176,8 @@ export function priceTarif(deal: TarifDeal, g: TarifGrid, creatorFloor: number):
   const xr = Math.floor(nonNeg(deal.extraRetouches));
   const retouches = { qty: xr, unit: g.extraRetouch, amount: done.length ? xr * g.extraRetouch : 0 };
   const pm = Math.floor(nonNeg(deal.paidMonths));
-  const paid = { months: pm, pct: g.paidPct * pm, amount: r0((base * g.paidPct * pm) / 100) };
+  const pub = { paidPct: nonNeg(deal.paidPct ?? g.paidPct), paidFree: Math.floor(nonNeg(deal.paidFree ?? g.paidFree)) };
+  const paid = { months: pm, pct: pubPct(pub, pm), amount: r0((base * pubPct(pub, pm)) / 100), label: libellePub(pm, pub.paidFree) };
   const target = done.length ? linesTotal + retouches.amount + paid.amount : 0;
   const anchor = r0((target * (1 + g.anchorPct / 100)) / 10) * 10;
   const floor = done.length ? Math.max(floorTotal, r0(base * (1 - remPct / 100))) + retouches.amount : 0;
@@ -325,7 +329,7 @@ export function tarifQuoteLines(r: TarifResult): { label: string; unit: number }
   const linesTarget = r.target - r.retouches.amount - r.paid.amount;
   if (linesTarget > lines) out.push({ label: "Plancher du créateur", unit: linesTarget - lines });
   if (r.retouches.amount > 0) out.push({ label: `Retouches en plus × ${r.retouches.qty}`, unit: r.retouches.amount });
-  if (r.paid.amount > 0) out.push({ label: `Paid media ${r.paid.months} mois`, unit: r.paid.amount });
+  if (r.paid.months > 0) out.push({ label: r.paid.label, unit: r.paid.amount });
   return out;
 }
 
@@ -347,7 +351,7 @@ export function tarifCopyText(r: TarifResult, who: string, eur: (n: number) => s
     out.push(`• ${l.label} × ${l.qty} : ${l.views.toLocaleString("fr-FR")} vues, CPM ${eur(l.cpm)}, coef ${String(l.coef).replace(".", ",")}, base ${eur(l.base)}, majorations ${eur(l.majorations - l.remises)}, total ${v(l.total)}`);
   }
   if (r.retouches.amount > 0) out.push(`• Retouches en plus × ${r.retouches.qty} : ${v(r.retouches.amount)}`);
-  if (r.paid.amount > 0) out.push(`• Paid media ${r.paid.months} mois (+${r.paid.pct} %) : ${v(r.paid.amount)}`);
+  if (r.paid.months > 0) out.push(`• ${r.paid.label} (+${r.paid.pct} %) : ${v(r.paid.amount)}`);
   out.push("", `Ancrage : ${v(r.anchor)}`, `Cible : ${v(r.target)}`, `Plancher : ${v(r.floor)}`);
   if (r.effectiveCpm > 0) out.push(`CPM effectif : ${eur(r.effectiveCpm)} pour 1000 vues attendues (À VÉRIFIER)`);
   if (r.steps.length) out.push("", "Paliers de baisse :", ...r.steps.map((s) => `• ${s.label} : −${eur(s.amount)}, contre « ${s.contrepartie} » → ${v(s.after)}`));

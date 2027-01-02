@@ -6,8 +6,12 @@
 // une formule de chatbot, du gras en **, un titre en #, un tiret long ou plus de deux emojis.
 // FORMULES_IA est une COPIE de agents/alfred/texte.mjs (contrôle des WhatsApp) : ticsIA.test.ts
 // vérifie que les deux listes restent égales. Méthode : blader/humanizer (licence MIT).
+// Les cinq dernières viennent du relevé de ses vrais mails (1er janvier 2027) : la franchise mise en
+// scène et les politesses de machine. Le début qui se répète d'un mail à l'autre : repetition.ts.
 // Logique PURE, testée par ticsIA.test.ts.
 // ============================================================================
+
+import { refusAgence } from "./talentManager.ts";
 
 export const FORMULES_IA = [
   "j'esp[eè]re que (ce|mon) (message|mail) (te|vous) trouve",
@@ -26,6 +30,11 @@ export const FORMULES_IA = [
   "plonge[rz]? (au c(oe|œ)ur|dans l'univers)",
   "(parfaite|parfaitement) (align[ée]e?s?|en phase) avec",
   "(une|cette) (belle|superbe|magnifique) (opportunit[ée]|aventure)",
+  "je pr[ée]f[eè]re [êe]tre (franc|franche|honn[êe]te|transparente?|claire?)",
+  "pour [êe]tre (tout [àa] fait |totalement |parfaitement )?(franc|franche|honn[êe]te|transparente?)",
+  "en toute (transparence|franchise|honn[êe]tet[ée])",
+  "merci d'avoir pris le temps de",
+  "je comprends (tout [àa] fait|parfaitement|totalement)",
 ];
 
 // Propres aux mails : la relance de chatbot que Marc ne tape jamais.
@@ -69,5 +78,6 @@ export function refusMessage(texte: string, ton: (t: string) => string | null): 
   if (familier) return `Proposition non déposée : ton trop familier, ${familier}. Règle de Marc : « Hello Léa, » ou « Bonjour Léa, », jamais de surnom, de lettres étirées ou de formule pour rire. Réécris le message sobrement, comme Marc le taperait.`;
   const t = String(texte ?? "").replace(/[’ʼ]/g, "'").replace(/\S+@\S+|\b(?:https?:\/\/|www\.)\S+/gi, " ");
   const tic = /\*\*|^\s*#{1,6}\s/m.test(t) ? "mise en forme de chatbot (gras en **, titre en #)" : /[—–]/.test(t) ? "un tiret long" : (FORMULE.exec(t)?.[2] ? `« ${FORMULE.exec(t)![2]} »` : null);
-  return tic ? `Proposition non déposée : ça fait IA, ${tic}. On doit croire que c'est Marc qui écrit : réécris le message en entier, court, avec ses mots, une question ou une action à la fin.` : null;
+  if (tic) return `Proposition non déposée : ça fait IA, ${tic}. On doit croire que c'est Marc qui écrit : réécris le message en entier, court, avec ses mots, une question ou une action à la fin.`;
+  return refusAgence(texte, "Proposition non déposée");
 }

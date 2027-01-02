@@ -39,11 +39,11 @@
 // ============================================================================
 
 import { execFileSync } from "node:child_process";
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { separerNotes, ticsIA, tonFamilier } from "./texte.mjs";
+import { presenteEnAgence, separerNotes, ticsIA, tonFamilier } from "./texte.mjs";
 
 const BASE = join(homedir(), "Library/Group Containers/group.net.whatsapp.WhatsApp.shared/ChatStorage.sqlite");
 const CONTACTS = join(BASE, "..", "ContactsV2.sqlite");
@@ -232,7 +232,7 @@ export function enReponse(cite) {
   return ` (en réponse à ${cite.qui ?? "un message"}${court ? ` : « ${court} »` : ""})`;
 }
 
-/** Une ligne lisible : « 2026-11-10 15:48 · Léna : texte », avec la citation quand c'est une réponse. */
+/** Une ligne lisible : « 2026-11-10 15:48 · Léa : texte », avec la citation quand c'est une réponse. */
 export function ligne(m, auteur) {
   const c = contenu(m.type, m.texte, m.titre, m.vocal ?? null);
   if (c === null) return null;
@@ -299,6 +299,8 @@ export function refusEnvoi(texte) {
   if (ton) return `Ton trop familier, ${ton} : il ne part pas. Règle de Marc : « Hello Léa, » ou « Bonjour Léa, », jamais de surnom ni de lettres étirées (le nom d'une marque qui s'écrit comme ça : entre « »).`;
   const tic = ticsIA(t);
   if (tic) return `Ça fait IA, ${tic} : il ne part pas. Demande à Alfred de le réécrire dans ta voix (fiches/voix.md).`;
+  const agence = presenteEnAgence(t);
+  if (agence) return `Le message présente TTP comme une agence (« ${agence} ») : il ne part pas. Marc et Gianni se présentent en talent managers (fiches/methode.md).`;
   return null;
 }
 
@@ -400,6 +402,52 @@ function avecBase(fn, base = BASE) {
 
 const listeAutorisee = () => lireListe(existsSync(LISTE) ? readFileSync(LISTE, "utf8") : "");
 
+// ── Relire avant d'écrire (1er janvier 2027) ─────────────────────────────────
+// Alfred préparait un texte sans avoir vu le dernier message reçu entre temps. Chaque lecture d'une
+// discussion est notée ({ jid: heure }) ; à l'envoi du texte à Marc, le programme regarde si la personne a
+// écrit depuis. Ni nom ni message dans le fichier.
+const LUS = "etat/whatsapp-lus.json";
+const lireLus = () => {
+  try {
+    const o = JSON.parse(readFileSync(LUS, "utf8"));
+    return o && typeof o === "object" && !Array.isArray(o) ? o : {};
+  } catch {
+    return {};
+  }
+};
+function noterLecture(jids, quand) {
+  try {
+    writeFileSync(LUS, JSON.stringify({ ...lireLus(), ...Object.fromEntries(jids.map((j) => [j, quand.toISOString()])) }));
+  } catch {
+    // jamais une raison de ne pas lire
+  }
+}
+/** Sans lecture notée : ce que la personne a écrit dans les deux heures avant le texte n'a pas été vu. */
+const SANS_LECTURE_H = 2;
+/** Les messages reçus après `lu` (ou, sans lecture, peu avant que le texte soit `prepare`). Une réponse de Marc depuis les couvre. */
+export function pasVus(rows, lu, prepare) {
+  const jour = lu ? new Date(lu) : null;
+  const depuis = jour && !Number.isNaN(jour.getTime()) ? jour : new Date(prepare.getTime() - SANS_LECTURE_H * 3_600_000);
+  const apres = rows.filter((m) => appleVersDate(m.date) > depuis && (m.moi || contenu(m.type, m.texte, m.titre)));
+  const fin = apres.map((m) => !!m.moi).lastIndexOf(true);
+  return apres.slice(fin + 1);
+}
+/** La ligne pour Marc sous un texte WhatsApp : ce que la personne a écrit et qu'Alfred n'a pas lu. null : rien de neuf, ou rien de sûr. */
+export function nouveauDepuisLecture(brut, prepare = new Date(), lire = (jid) => avecBase((q) => messages(q, jid, new Date(prepare.getTime() - 86_400_000), 30))) {
+  try {
+    const prep = lirePreparation(brut);
+    const entree = prep.erreur ? null : trouver(listeAutorisee(), prep.nom);
+    if (!entree) return null;
+    const neufs = pasVus(lire(entree.jid), lireLus()[entree.jid], prepare);
+    if (!neufs.length) return null;
+    const d = neufs.at(-1);
+    const dit = String(contenu(d.type, d.texte, d.titre) ?? "").replace(/[*_`\s]+/g, " ").trim();
+    return `${neufs.length > 1 ? `${neufs.length} nouveaux messages` : "Nouveau message"} de ${entree.nom} à ${heure(appleVersDate(d.date)).slice(-5)}, pas encore lu${neufs.length > 1 ? "s" : ""} par Alfred : « ${dit.length > 160 ? `${dit.slice(0, 159)}…` : dit} »`;
+  } catch {
+    return null;
+  }
+}
+
 // ── Les vocaux : transcrits sur le Mac (ffmpeg + whisper.cpp, gratuits, sans internet) ───────
 const MEDIA_DIR = join(BASE, "..", "Message");
 const VOCAUX = "etat/whatsapp-vocaux";
@@ -411,7 +459,7 @@ export const cleVocal = (chemin) => String(chemin).replace(/[^0-9A-Za-z._-]+/g, 
 
 /**
  * Un vocal que WhatsApp Desktop n'a pas téléchargé (demande de Marc, 29 novembre 2026 : « vocaux de
- * Léna et Candice non transcrits ») : le pont WhatsApp de l'iMac (installer-whatsapp.sh, 127.0.0.1
+ * Léa et Zoé non transcrits ») : le pont WhatsApp de l'iMac (installer-whatsapp.sh, 127.0.0.1
  * seulement) sait le télécharger lui même. Renvoie le chemin du fichier, ou null (pas de pont,
  * message inconnu du pont).
  */
@@ -543,6 +591,17 @@ function afficher(entree, rows) {
     .filter(Boolean);
 }
 
+/**
+ * Les derniers messages d'une discussion autorisée, à montrer à Marc sous la réponse d'Alfred (sources.mjs,
+ * 1er janvier 2027) : lecture seule, les vocaux déjà transcrits avec leur texte, rien de transcrit exprès.
+ */
+export function derniersEchanges(nom, max = 12, base = BASE) {
+  const entree = trouver(listeAutorisee(), nom);
+  if (!entree) return null;
+  const rows = avecBase((q) => messages(q, entree.jid, null, max), base);
+  return { nom: entree.nom, lignes: afficher(entree, vocaux(rows, { reste: 0 })).map((l) => l.replace(/, pas encore transcrit, relance avec --vocaux|, pas téléchargé sur ce Mac \([^)]*\)/g, "").replace(/ · pièce \d+(?=\])/g, "")) };
+}
+
 function option(args, nom, defaut) {
   const i = args.indexOf(nom);
   return i >= 0 && args[i + 1] ? args[i + 1] : defaut;
@@ -572,7 +631,9 @@ function main() {
     const depuis = lireDate(option(args, "--depuis", ""));
     const max = Math.min(Math.max(Number(option(args, "--max", 200)) || 200, 1), 2000);
     const compteur = { reste: Math.min(Math.max(Number(option(args, "--vocaux", 10)) || 0, 0), 200) };
+    const debut = new Date();
     const lignes = avecBase((q) => afficher(entree, vocaux(messages(q, entree.jid, depuis, max), compteur)));
+    noterLecture([entree.jid], debut);
     console.log([`# WhatsApp avec ${entree.nom} · ${lignes.length} message(s)`, ...lignes].join("\n"));
     return;
   }
@@ -608,19 +669,21 @@ function main() {
     const depuis = lireDate(option(args, "--depuis", ""));
     if (!depuis) throw new Error("Donne --depuis \"AAAA-MM-JJ HH:MM\" (l'heure du dernier point).");
     const compteur = { reste: 30 };
+    const debut = new Date();
     const blocs = avecBase((q) =>
       liste
         .map((x) => ({ x, lignes: afficher(x, vocaux(messages(q, x.jid, depuis, 50), compteur)) }))
         .filter((b) => b.lignes.length)
         .map((b) => [`## ${b.x.nom}`, ...b.lignes].join("\n")),
     );
+    noterLecture(liste.map((x) => x.jid), debut);
     console.log(blocs.length ? blocs.join("\n\n") : `Rien de nouveau sur WhatsApp depuis le ${heure(depuis)}.`);
     return;
   }
   // Avant d'agir (demande de Marc, 16 novembre 2026) : ce sujet a-t-il déjà été traité sur WhatsApp ?
   if (mode === "fouiller") {
     const mots = args.filter((a, i) => !a.startsWith("--") && !(args[i - 1] ?? "").startsWith("--"));
-    if (!mots.some((m) => normaliser(m).length >= 3)) throw new Error("Donne au moins un mot de 3 lettres (« facture Farid », « preview Nova »).");
+    if (!mots.some((m) => normaliser(m).length >= 3)) throw new Error("Donne au moins un mot de 3 lettres (« facture Hakim », « preview Nova »).");
     const jours = Math.min(Math.max(Number(option(args, "--jours", 30)) || 30, 1), 365);
     const depuis = new Date(Date.now() - jours * 86_400_000);
     const blocs = avecBase((q) =>
@@ -702,7 +765,8 @@ async function envoyer(id) {
   if (!existsSync(fichier)) throw new Error(`Texte ${id} introuvable ou déjà envoyé (${ENVOYES}/).`);
   if (Date.now() - statSync(fichier).mtimeMs > VALIDITE_MS) throw new Error(`Texte ${id} préparé il y a plus de 7 jours : remontre le à Marc avant de l'envoyer.`);
   // Seul le bouton « Envoyer » de CE texte le fait partir (audit du 1er décembre 2026).
-  if (!existsSync(join(OUI, id))) throw new Error(`Marc n'a pas touché « Envoyer » sous ce texte (${id}) : rien n'est parti. Demande-lui de toucher le bouton Envoyer du message, un « oui » écrit ne suffit pas.`);
+  const sansOui = () => new Error(`Pas de « oui » de Marc pour ce texte (${id}) : rien n'est parti. S'il vient de dire « stop » (fin de etat/conversation.md), c'est voulu, n'en reparle pas. Sinon, demande-lui de toucher le bouton Envoyer du message, un « oui » écrit ne suffit pas.`);
+  if (!existsSync(join(OUI, id))) throw sansOui();
   const prep = lirePreparation(readFileSync(fichier, "utf8"));
   if (prep.erreur) throw new Error(prep.erreur);
   const refus = refusEnvoi(prep.texte);
@@ -728,6 +792,16 @@ async function envoyer(id) {
     return;
   }
   const recipient = numeroEntree(entree) ?? entree.jid;
+  // Le « oui » est pris juste avant l'envoi : un « stop » arrivé entre temps l'a déjà retiré (ordres.mjs).
+  try {
+    unlinkSync(join(OUI, id));
+  } catch {
+    throw sansOui();
+  }
+  const pasParti = (raison) => {
+    writeFileSync(join(OUI, id), new Date().toISOString());
+    return new Error(raison);
+  };
   let res;
   try {
     res = await fetch(`${PONT}/api/send`, {
@@ -737,13 +811,12 @@ async function envoyer(id) {
       signal: AbortSignal.timeout(30_000),
     });
   } catch {
-    throw new Error("Le pont WhatsApp de l'iMac ne répond pas : rien n'est parti. Marc doit le relancer (zsh installer-whatsapp.sh).");
+    throw pasParti("Le pont WhatsApp de l'iMac ne répond pas : rien n'est parti. Marc doit le relancer (zsh installer-whatsapp.sh).");
   }
   const r = await res.json().catch(() => ({}));
-  if (!res.ok || !r.success) throw new Error(`WhatsApp a refusé l'envoi : ${r.message ?? res.status}. Rien n'est parti.`);
+  if (!res.ok || !r.success) throw pasParti(`WhatsApp a refusé l'envoi : ${r.message ?? res.status}. Rien n'est parti.`);
   mkdirSync(ENVOYES, { recursive: true });
   renameSync(fichier, join(ENVOYES, `${id}.txt`));
-  rmSync(join(OUI, id), { force: true });
   appendFileSync(join(ENVOYES, "journal.log"), `${heure(new Date())} · ${id} · ${entree.nom}\n`);
   noterEnvoi(entree.nom);
   console.log(`Envoyé sur WhatsApp à ${entree.nom} (${heure(new Date())}).`);
@@ -871,6 +944,26 @@ export function discussionsEnAttente({ jours = 7, maintenant = new Date() } = {}
       .slice(0, 100)
       .map((r) => ({ nom: r.x.nom, depuis: appleVersDate(r.b.dernier.date).toISOString() })),
   );
+}
+
+/**
+ * La copie de WhatsApp Desktop se lit-elle encore, et vit-elle ? WhatsApp Desktop délié du téléphone garde
+ * ses vieux messages : la lecture marche, mais plus rien n'arrive (1er janvier 2027, vu deux jours trop
+ * tard). { etat: "ok" | "muette" (depuis) | "refusee" | "absente" | "inconnue" }. Ni nom ni texte.
+ */
+export const MUETTE_H = 24;
+export function etatLecture(dernier, maintenant = new Date()) {
+  if (!(dernier instanceof Date) || Number.isNaN(dernier.getTime())) return { etat: "inconnue" };
+  return maintenant - dernier > MUETTE_H * 3_600_000 ? { etat: "muette", depuis: dernier.toISOString() } : { etat: "ok" };
+}
+export function lectureWhatsApp({ maintenant = new Date(), base = BASE } = {}) {
+  if (!listeAutorisee().length || !existsSync(base)) return { etat: "absente" };
+  try {
+    const [r] = avecBase((q) => q("select max(ZMESSAGEDATE) as d from ZWAMESSAGE"), base);
+    return etatLecture(r?.d == null ? null : appleVersDate(r.d), maintenant);
+  } catch (e) {
+    return { etat: /Accès complet au disque/.test(e.message) ? "refusee" : "inconnue" };
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

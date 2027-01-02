@@ -229,6 +229,11 @@ describe("« C'est fait » (Aujourd'hui)", () => {
 });
 
 describe("ligne d'Aujourd'hui : retard écrit une fois (24 nov. 2026)", () => {
+  it("une tâche qu'Alfred prend en charge n'est pas dans la journée", () => {
+    const t = { id: "a", text: "Relancer la marque", due: "2026-10-01", done: false, priority: null, creator: null, source: "agency", assignee: null };
+    expect(buildToday({ ...base, todos: [{ ...t, tag: "Claude · Alfred s'en charge" }] }).items.filter((i) => i.kind === "todo")).toEqual([]);
+    expect(buildToday({ ...base, todos: [t] }).items.filter((i) => i.kind === "todo")).toHaveLength(1);
+  });
   it("tâche en retard sans sous-tâche : « 13 j de retard » seul, en teinte attente", () => {
     const { items } = buildToday({ ...base, todos: [{ id: "a", text: "Appeler la marque", due: "2026-10-07", done: false, priority: null, creator: null }] });
     expect(items[0]).toMatchObject({ meta: "13 j de retard", metaMainTone: "wait" });

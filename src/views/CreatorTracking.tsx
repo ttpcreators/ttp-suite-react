@@ -631,6 +631,7 @@ export function JournalCard({ name }: { name: string }) {
   const [saving, setSaving] = useState(false);
   const [mode, setMode] = useState<Mode>("view");
   const savedJ = useRef<JournalEntry[]>([]); // dernière copie enregistrée (pour Annuler)
+  const apres = useRef<unknown>(null); // lecture d'avant l'enregistrement : elle ne remplace pas ce qu'on vient d'écrire
   // N'initialise que sur de VRAIES données lues (map !== null) : sur un échec de
   // lecture, partir d'un journal vide puis enregistrer effacerait l'historique.
   useEffect(() => {
@@ -640,8 +641,15 @@ export function JournalCard({ name }: { name: string }) {
       setLocal(arr);
       setLoadedKey(key);
       setMode(arr.length === 0 ? "edit" : "view");
+    } else if (map !== null && mode === "view" && apres.current !== map) {
+      // Alfred a noté un point pendant que la fiche est ouverte : elle le montre, sauf en pleine saisie.
+      const arr = (map[key] ?? []).slice();
+      if (JSON.stringify(arr) !== JSON.stringify(savedJ.current)) {
+        savedJ.current = arr;
+        setLocal(arr);
+      }
     }
-  }, [map, key, loadedKey]);
+  }, [map, key, loadedKey, mode]);
 
   const list = local ?? [];
   const sorted = [...list].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
@@ -655,12 +663,14 @@ export function JournalCard({ name }: { name: string }) {
     try {
       // N'envoie QUE le journal de ce créateur (fusion côté base), puis fait relire la fiche : le
       // bloc « Où on en est » et la phrase d'alerte, juste au-dessus, lisent ce journal.
-      const ok = await enregistrerJournal(key, list);
-      if (ok) {
-        savedJ.current = list;
+      const ecrit = await enregistrerJournal(key, list, savedJ.current);
+      if (ecrit) {
+        savedJ.current = ecrit;
+        apres.current = map;
+        setLocal(ecrit);
         setMode("view");
       }
-      toast(ok ? "Journal enregistré ✓" : "Erreur, réessaie");
+      toast(ecrit ? "Journal enregistré ✓" : "Erreur, réessaie");
     } catch {
       // Relecture du blob impossible (repli sans fonction SQL, réseau) : rien n'a été écrit.
       toast("Lecture impossible : rien n'a été enregistré, réessaie");

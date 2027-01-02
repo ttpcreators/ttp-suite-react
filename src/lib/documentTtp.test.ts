@@ -69,7 +69,7 @@ describe("documents de l'agence", () => {
   it("bilan : sans chiffres il dit pourquoi à Marc, jamais dans le document, et l'agence est présente", () => {
     const r = ok(bilan);
     expect(r.html).not.toContain("stats_collab");
-    expect(r.html).toContain("Ce que l’agence a pris en charge");
+    expect(r.html).toContain("Ce dont on s’est occupés");
     expect(r.html).toContain('<a href="https://example.com/r">');
     expect(refus({ ...bilan, sans_chiffres: "" })).toContain("sans_chiffres");
     expect(refus({ ...bilan, rubriques: [bilan.rubriques[0], suite] })).toContain("agence");

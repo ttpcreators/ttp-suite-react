@@ -107,18 +107,20 @@ export function avisPrix(o: { prix: number | null; plancher?: number | null; bud
 
 // ── Ce qui manque ───────────────────────────────────────────────────────────
 
-export type Manque = "contenus" | "budget" | "date" | "droits";
+export type Manque = "contenus" | "date" | "droits";
 const DEMANDE: Record<Manque, string> = {
   contenus: "les contenus que vous imaginez (Reel, TikTok, stories, photo)",
-  budget: "l'enveloppe prévue",
   date: "la date de publication souhaitée",
-  droits: "si vous voulez réutiliser les contenus (vos réseaux, publicité) et combien de temps",
+  droits: "où vous voulez utiliser les vidéos (vos réseaux, publicité) et combien de temps",
 };
 const enumerer = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} et ${l[l.length - 1]}`);
 
-/** La question à poser à la marque, en une phrase (3 points au plus, les plus utiles), ou "". */
+/**
+ * La question à poser à la marque, en une phrase, ou "". Jamais son budget (Marc et Gianni, janvier 2027) :
+ * le prix, c'est nous qui le donnons.
+ */
 export function questionPourMarque(manques: readonly Manque[]): string {
-  const l = (["contenus", "budget", "date", "droits"] as Manque[]).filter((m) => manques.includes(m)).slice(0, 3);
+  const l = (["contenus", "date", "droits"] as Manque[]).filter((m) => manques.includes(m));
   return l.length ? `Pour vous faire la proposition la plus juste, pouvez-vous me préciser ${enumerer(l.map((m) => DEMANDE[m]))} ?` : "";
 }
 

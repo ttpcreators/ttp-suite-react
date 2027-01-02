@@ -582,12 +582,16 @@ drop policy if exists ig_radar_agency_update on public.ig_radar;
 create policy ig_radar_agency_update on public.ig_radar for update to authenticated
   using ((select public.is_agency())) with check ((select public.is_agency()));
 -- Marques chaudes du radar (sql/2026-11-25-radar-marques-chaudes.sql, rendue rapide par sql/2026-11-27-marques-chaudes-rapide.sql puis sql/2026-12-25-radar-rapide.sql) : lues par le connecteur.
+-- 30 s au lieu des 8 s de l'API, et un ménage plus fréquent (sql/2027-01-01-marques-chaudes-delai.sql).
+alter table public.ig_profiles set (autovacuum_vacuum_scale_factor = 0.02);
+alter table public.ig_radar set (autovacuum_vacuum_scale_factor = 0.02);
 create or replace function public.radar_marques_chaudes(p_jours int default 30, p_limite int default 50)
 returns table (marque text, payes int, createurs text[], roster text[], dernier timestamptz)
 language sql
 stable
 security invoker
 set search_path = public
+set statement_timeout = '30s'
 as $$
   -- Rapide (2026-11-27, 2026-12-25, 2026-12-30) : chaque liste de noms est lue une seule fois
   -- (materialized), croisée en mémoire, et les posts ne sont ouverts que pour les marques gardées.
@@ -7776,6 +7780,218 @@ begin
   end loop;
 end $$;
 
+-- ── Qui a ouvert les liens envoyés : media kits et pages de vente (sql/2027-01-01-suivi-liens.sql) ──
+-- Un code au hasard par adresse, ses pages envoyées et ses ouvertures. Écrit par le serveur ; lu par l'agence.
+create table if not exists public.suivi_contacts (
+  code       text primary key check (code ~ '^[0-9a-f]{12}$'),
+  email      text not null unique check (email = lower(email) and char_length(email) between 3 and 320),
+  refus_le   timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.suivi_envois (
+  code      text not null references public.suivi_contacts(code) on delete cascade,
+  page      text not null check (page ~ '^(mediakit/[a-z0-9-]{1,80}|proposition/[0-9a-f]{12})$'),
+  envoye_le timestamptz not null default now(),
+  primary key (code, page, envoye_le)
+);
+create index if not exists suivi_envois_date on public.suivi_envois (envoye_le desc);
+create index if not exists suivi_envois_page on public.suivi_envois (page);
+
+create table if not exists public.suivi_ouvertures (
+  code      text not null references public.suivi_contacts(code) on delete cascade,
+  page      text not null check (page ~ '^(mediakit/[a-z0-9-]{1,80}|proposition/[0-9a-f]{12})$'),
+  -- La demi-heure : deux ouvertures rapprochées n'en font qu'une.
+  tranche   bigint not null,
+  ouvert_le timestamptz not null default now(),
+  primary key (code, page, tranche)
+);
+create index if not exists suivi_ouvertures_date on public.suivi_ouvertures (ouvert_le desc);
+
+-- Droits : l'agence lit, le serveur écrit. Ni créateur, ni freelance, ni visiteur.
+alter table public.suivi_contacts enable row level security;
+alter table public.suivi_envois enable row level security;
+alter table public.suivi_ouvertures enable row level security;
+revoke all on public.suivi_contacts, public.suivi_envois, public.suivi_ouvertures from anon, authenticated;
+grant select on public.suivi_contacts, public.suivi_envois, public.suivi_ouvertures to authenticated;
+grant all on public.suivi_contacts, public.suivi_envois, public.suivi_ouvertures to service_role;
+drop policy if exists suivi_contacts_lire on public.suivi_contacts;
+create policy suivi_contacts_lire on public.suivi_contacts for select to authenticated using ((select public.is_agency()));
+drop policy if exists suivi_envois_lire on public.suivi_envois;
+create policy suivi_envois_lire on public.suivi_envois for select to authenticated using ((select public.is_agency()));
+drop policy if exists suivi_ouvertures_lire on public.suivi_ouvertures;
+create policy suivi_ouvertures_lire on public.suivi_ouvertures for select to authenticated using ((select public.is_agency()));
+-- Règle de toute nouvelle table (sql/2026-12-20-acces-freelance.sql) : jamais pour un freelance.
+drop policy if exists sans_freelance on public.suivi_contacts;
+create policy sans_freelance on public.suivi_contacts as restrictive for all to authenticated
+  using (not (select public.is_freelance())) with check (not (select public.is_freelance()));
+drop policy if exists sans_freelance on public.suivi_envois;
+create policy sans_freelance on public.suivi_envois as restrictive for all to authenticated
+  using (not (select public.is_freelance())) with check (not (select public.is_freelance()));
+drop policy if exists sans_freelance on public.suivi_ouvertures;
+create policy sans_freelance on public.suivi_ouvertures as restrictive for all to authenticated
+  using (not (select public.is_freelance())) with check (not (select public.is_freelance()));
+
+-- Le code d'une adresse (créé au besoin), juste avant l'envoi. null : elle a refusé. Serveur seulement.
+create or replace function public.suivi_code(p_email text) returns text
+  language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  e text := lower(btrim(coalesce(p_email, '')));
+  c text;
+  r timestamptz;
+begin
+  if e !~ '^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]+$' or char_length(e) > 320 then return null; end if;
+  -- Les 12 premiers signes d'un uuid v4 : tous tirés au hasard.
+  insert into public.suivi_contacts (code, email)
+    values (left(replace(gen_random_uuid()::text, '-', ''), 12), e)
+    on conflict (email) do nothing;
+  select code, refus_le into c, r from public.suivi_contacts where email = e;
+  return case when r is null then c end;
+end $$;
+revoke all on function public.suivi_code(text) from public, anon, authenticated;
+grant execute on function public.suivi_code(text) to service_role;
+
+-- Le mail est parti avec ces pages. Serveur seulement. Fait aussi le ménage des 13 mois.
+create or replace function public.suivi_envoi(p_code text, p_pages text[]) returns void
+  language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  insert into public.suivi_envois (code, page)
+    select c.code, p.page
+      from public.suivi_contacts c, (select distinct unnest(p_pages[1:20]) as page) p
+     where c.code = p_code and c.refus_le is null and p.page ~ '^(mediakit/[a-z0-9-]{1,80}|proposition/[0-9a-f]{12})$'
+    on conflict do nothing;
+  delete from public.suivi_contacts c
+   where c.refus_le is null and c.created_at < now() - interval '13 months'
+     and not exists (select 1 from public.suivi_envois l where l.code = c.code and l.envoye_le >= now() - interval '13 months')
+     and not exists (select 1 from public.suivi_ouvertures o where o.code = c.code and o.ouvert_le >= now() - interval '13 months');
+end $$;
+revoke all on function public.suivi_envoi(text, text[]) from public, anon, authenticated;
+grant execute on function public.suivi_envoi(text, text[]) to service_role;
+
+-- La page est ouverte (appelée par le site et la page de vente). Ne répond jamais rien : un code
+-- inconnu, un refus ou un excès ne se voient pas. 40 ouvertures par code et par jour au plus.
+create or replace function public.lien_ouvert(p_code text, p_page text) returns void
+  language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if coalesce(p_code, '') !~ '^[0-9a-f]{12}$' or coalesce(p_page, '') !~ '^(mediakit/[a-z0-9-]{1,80}|proposition/[0-9a-f]{12})$' then return; end if;
+  if not exists (select 1 from public.suivi_contacts where code = p_code and refus_le is null) then return; end if;
+  -- Une vraie page : déjà envoyée à quelqu'un, ou le media kit d'un créateur. Personne n'invente un nom de page.
+  if not exists (select 1 from public.suivi_envois where page = p_page)
+     and not exists (select 1 from public.creators where 'mediakit/' || lower(coalesce(nullif(mediakit->>'slug', ''), split_part(btrim(name), ' ', 1))) = p_page) then return; end if;
+  if (select count(*) from public.suivi_ouvertures where code = p_code and ouvert_le > now() - interval '1 day') >= 40 then return; end if;
+  insert into public.suivi_ouvertures (code, page, tranche)
+    values (p_code, p_page, floor(extract(epoch from now()) / 1800)::bigint)
+    on conflict do nothing;
+end $$;
+revoke all on function public.lien_ouvert(text, text) from public, anon, authenticated;
+grant execute on function public.lien_ouvert(text, text) to anon, authenticated, service_role;
+
+-- La personne refuse : tout ce qui a été compté s'efface, et ses prochains liens partent sans code.
+-- Serveur seulement (page de vente), ou à la main après un mail :
+--   select public.lien_refus(code) from public.suivi_contacts where email = 'adresse@exemple.fr';
+create or replace function public.lien_refus(p_code text) returns void
+  language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if coalesce(p_code, '') !~ '^[0-9a-f]{12}$' then return; end if;
+  update public.suivi_contacts set refus_le = coalesce(refus_le, now()) where code = p_code;
+  delete from public.suivi_ouvertures where code = p_code;
+  delete from public.suivi_envois where code = p_code;
+end $$;
+revoke all on function public.lien_refus(text) from public, anon, authenticated;
+grant execute on function public.lien_refus(text) to service_role;
+
+-- Une ligne par contact et par page : envoyée quand, ouverte ou non, combien de fois. Une page ouverte
+-- sans avoir été envoyée (un créateur vu depuis le media kit de l'agence) a aussi sa ligne.
+-- security_invoker : les règles d'accès des tables s'appliquent à celui qui lit.
+drop view if exists public.suivi_resume;
+create view public.suivi_resume with (security_invoker = true) as
+  with e as (select code, page, min(envoye_le) as premier_envoi, max(envoye_le) as dernier_envoi, count(*)::int as envois
+               from public.suivi_envois group by code, page),
+       o as (select code, page, count(*)::int as ouvertures, min(ouvert_le) as premiere, max(ouvert_le) as derniere
+               from public.suivi_ouvertures group by code, page)
+  select c.email, page, e.premier_envoi, e.dernier_envoi, coalesce(e.envois, 0) as envois,
+         coalesce(o.ouvertures, 0) as ouvertures, o.premiere, o.derniere
+    from e full join o using (code, page) join public.suivi_contacts c using (code);
+revoke all on public.suivi_resume from anon, authenticated;
+grant select on public.suivi_resume to authenticated, service_role;
+
+-- Le bilan d'une période, calculé d'un seul coup par la base : l'app et l'outil ouvertures_liens lisent
+-- les mêmes chiffres. Période : du p_du inclus au p_au exclu.
+--   envois  : les personnes à qui un lien est parti pendant la période. « Ont ouvert » : après cet envoi,
+--             même des mois plus tard. Une personne compte une fois, quel que soit le nombre de mails.
+--   visites : ce qui a été ouvert pendant la période, même envoyé avant.
+-- p_page : « mediakit/agence », « mediakit/ana » (et « ana-… »), ou « proposition ».
+-- Avec les droits de celui qui appelle : un créateur ou un freelance ne reçoit que des zéros.
+create or replace function public.suivi_bilan(p_du timestamptz, p_au timestamptz, p_email text default null, p_page text default null, p_ouvert boolean default null, p_limite int default 60)
+  returns jsonb language plpgsql stable security invoker set search_path = public, pg_temp
+  -- Le calcul s'adapte à chaque période : sans ce réglage, une année de mails prenait plus d'une minute.
+  set plan_cache_mode = force_custom_plan as $$
+begin
+  return (
+  with envois as materialized (
+    select e.code, c.email, e.page, e.envoye_le
+      from public.suivi_envois e join public.suivi_contacts c on c.code = e.code
+     where e.envoye_le >= p_du and e.envoye_le < p_au
+       and (p_email is null or c.email = lower(btrim(p_email)))
+       and (p_page is null or e.page = p_page or e.page like p_page || '-%' or e.page like p_page || '/%')
+  ), personnes as materialized (
+    select code, email, min(envoye_le) as premier, max(envoye_le) as dernier from envois group by code, email
+  ), ouvertures as materialized (
+    select o.code, o.page, count(*)::int as fois, min(o.ouvert_le) as premiere, max(o.ouvert_le) as derniere
+      from public.suivi_ouvertures o join personnes p on p.code = o.code and o.ouvert_le >= p.premier
+     where p_page is null or o.page = p_page or o.page like p_page || '-%' or o.page like p_page || '/%'
+     group by o.code, o.page
+  ), ouvreurs as materialized (
+    select code, sum(fois)::int as fois, min(premiere) as premiere, max(derniere) as derniere from ouvertures group by code
+  ), paires as materialized (
+    select code, page, min(envoye_le) as premier_envoi, max(envoye_le) as dernier_envoi, count(*)::int as envois from envois group by code, page
+  ), pages as (
+    select page, count(*)::int as recues, count(o.code)::int as ouvertes from paires left join ouvertures o using (code, page) group by page
+  ), semaines as (
+    select date_trunc('week', p.premier at time zone 'Europe/Paris')::date as lundi, count(*)::int as personnes, count(o.code)::int as ont_ouvert
+      from personnes p left join ouvreurs o using (code) group by 1
+  ), choisies as materialized (
+    select p.*, o.fois, o.derniere from personnes p left join ouvreurs o using (code)
+     where p_ouvert is null or p_ouvert = (o.code is not null)
+     order by o.derniere desc nulls last, p.dernier desc, p.email limit greatest(0, least(coalesce(p_limite, 60), 1000))
+  ), lignes as (
+    select ch.email, ch.derniere as vu, ch.dernier, x.page, x.premier_envoi, x.dernier_envoi, x.envois, 0 as fois, null::timestamptz as premiere, null::timestamptz as derniere
+      from choisies ch join paires x using (code)
+    union all
+    select ch.email, ch.derniere, ch.dernier, y.page, null, null, 0, y.fois, y.premiere, y.derniere
+      from choisies ch join ouvertures y using (code)
+  ), fusion as (
+    select email, vu, dernier, page, max(premier_envoi) as premier_envoi, max(dernier_envoi) as dernier_envoi, max(envois) as envois,
+           max(fois) as fois, max(premiere) as premiere, max(derniere) as derniere
+      from lignes group by email, vu, dernier, page
+  ), detail as (
+    select email, vu as derniere, dernier, jsonb_agg(jsonb_build_object('email', email, 'page', page, 'premier_envoi', premier_envoi, 'dernier_envoi', dernier_envoi,
+             'envois', envois, 'ouvertures', fois, 'premiere', premiere, 'derniere', derniere) order by derniere desc nulls last, page) as pages
+      from fusion group by email, vu, dernier
+  ), passage as materialized (
+    select c.email, o.page, count(*)::int as fois, max(o.ouvert_le) as derniere
+      from public.suivi_ouvertures o join public.suivi_contacts c on c.code = o.code
+     where o.ouvert_le >= p_du and o.ouvert_le < p_au
+       and (p_email is null or c.email = lower(btrim(p_email)))
+       and (p_page is null or o.page = p_page or o.page like p_page || '-%' or o.page like p_page || '/%')
+     group by c.email, o.page
+  )
+  select jsonb_build_object(
+    'mails', (select count(*) from (select distinct code, envoye_le from envois) m),
+    'personnes', (select count(*) from personnes),
+    'ont_ouvert', (select count(*) from ouvreurs),
+    'sous_7_jours', (select count(*) from ouvreurs o join personnes p using (code) where o.premiere < p.premier + interval '7 days'),
+    'pages', (select coalesce(jsonb_agg(to_jsonb(x) order by x.recues desc, x.page), '[]') from pages x),
+    'semaines', (select coalesce(jsonb_agg(to_jsonb(x) order by x.lundi), '[]') from semaines x),
+    'liste', (select coalesce(jsonb_agg(d.pages order by d.derniere desc nulls last, d.dernier desc, d.email), '[]') from detail d),
+    'visites', (select jsonb_build_object('personnes', count(distinct email), 'fois', coalesce(sum(fois), 0)) from passage),
+    'visites_liste', (select coalesce(jsonb_agg(to_jsonb(x) order by x.derniere desc, x.email, x.page), '[]') from (select * from passage order by derniere desc, email, page limit greatest(0, least(coalesce(p_limite, 60), 1000))) x)
+  )
+  );
+end $$;
+revoke all on function public.suivi_bilan(timestamptz, timestamptz, text, text, boolean, int) from public, anon, authenticated;
+grant execute on function public.suivi_bilan(timestamptz, timestamptz, text, text, boolean, int) to authenticated, service_role;
+
 -- ============================================================================
 -- DES ÉCHANGES PLUS RAPIDES ENTRE L'APP IPHONE ET LA WEBAPP (31/12/2026) : relançable sans risque
 -- ----------------------------------------------------------------------------
@@ -7814,6 +8030,285 @@ begin
     execute format('drop trigger if exists zz_compter_tout_de_suite on %I.%I', t.nspname, t.relname);
     execute format('create trigger zz_compter_tout_de_suite after insert or update or delete on %I.%I for each statement execute function public.compter_tout_de_suite()', t.nspname, t.relname);
   end loop;
+end $$;
+
+-- Mails, réponses et collabs par créateur (sql/2027-01-01-mails-par-createur.sql) : page Objectifs et Alfred.
+create or replace function public.mails_par_createur(p_jours int default 90)
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+with borne as (select now() - make_interval(days => least(greatest(coalesce(p_jours, 90), 7), 365)) as depuis),
+roster as (
+  select name, btrim(regexp_replace(regexp_replace(normalize(lower(name), NFD), '[\u0300-\u036f]', '', 'g'), '[^a-z0-9 -]+', ' ', 'g')) as plie,
+         nullif(regexp_replace(lower(coalesce(handle, '')), '[^a-z0-9._]+', '', 'g'), '') as compte
+  from creators
+),
+-- Le prénom seul s'il n'y en a qu'un au roster, sinon le nom entier ; ou le @.
+mots as (
+  select name, plie,
+         '(^|[^a-z0-9@._-])' || case when length(split_part(plie, ' ', 1)) >= 3 and count(*) over (partition by split_part(plie, ' ', 1)) = 1 then split_part(plie, ' ', 1) else plie end || '(?![a-z0-9_@-])'
+         || coalesce('|@' || replace(compte, '.', '\.') || '(?![a-z0-9_])', '') as motif
+  from roster where plie <> ''
+),
+partis as (
+  select lower(a.contact_email) as adresse, a.thread_id as fil, a.created_at as le,
+         regexp_replace(normalize(lower(coalesce(a.subject, '')), NFD), '[\u0300-\u036f]', '', 'g') as objet,
+         row_number() over (partition by a.thread_id order by a.created_at) as rang,
+         lower(a.contact_email) in (select lower(c.email) from creator_pool c where c.email is not null) as recrue
+  from email_activity a, borne
+  where a.direction = 'out' and a.created_at >= borne.depuis and a.thread_id is not null and a.contact_email is not null
+    and lower(a.contact_email) not like '%@ttpcreators.pro'
+),
+fils as (
+  select p.fil, min(p.le) as le, count(distinct p.le) as mails, max(p.objet) filter (where p.rang = 1) as objet, array_agg(distinct p.adresse) as adresses, bool_or(p.recrue) as recrue
+  from partis p group by p.fil
+),
+prospection as (
+  select f.* from fils f
+  where f.objet !~ '^\s*(re|rép|rep|tr|fwd?|fw|aw)\s*:'
+    and f.objet !~ '^\s*(tes|ton|ta|vos|your) (collab|partenariat|video|compte|contenu|reel|post)'
+    and not f.recrue
+    and not exists (select 1 from email_activity i where i.thread_id = f.fil and i.direction = 'in' and i.created_at < f.le)
+),
+proposes as (select m.name, p.* from prospection p join mots m on p.objet ~ m.motif),
+contacts_par as (
+  select name, adresses[1] as adresse, min(le) as le, sum(mails) as mails, array_agg(fil) as fils
+  from proposes group by name, adresses[1]
+),
+recues as (
+  select c.name, c.adresse, jsonb_agg(jsonb_build_object('objet', i.subject, 'extrait', left(i.snippet, 220), 'de', i.contact_email, 'le', i.created_at) order by i.created_at) as messages
+  from contacts_par c
+  join email_activity i on i.thread_id = any (c.fils) and i.direction = 'in' and i.created_at > c.le
+   and i.source is distinct from 'inbox-rebond' and i.source is distinct from 'inbox-douteux'
+  group by c.name, c.adresse
+)
+select jsonb_build_object(
+  'depuis', (select depuis from borne),
+  'sans_nom', (select count(*) from prospection p where not exists (select 1 from mots m where p.objet ~ m.motif)),
+  'createurs', coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'nom', m.name,
+      'contacts', coalesce((select jsonb_agg(jsonb_build_object('a', c.adresse, 'le', c.le, 'mails', c.mails, 'recus', r.messages) order by c.le)
+                            from contacts_par c left join recues r on r.name = c.name and r.adresse = c.adresse where c.name = m.name), '[]'::jsonb),
+      'collabs', (select count(*) from collabs k, borne where k.created_at >= borne.depuis and position(m.plie in regexp_replace(normalize(lower(coalesce(k.creator, '')), NFD), '[\u0300-\u036f]', '', 'g')) > 0),
+      'discussions', (select count(*) from prospects d where d.collab_id is null and d.stage ~* 'n.gociation' and position(m.plie in regexp_replace(normalize(lower(coalesce(d.creator, '')), NFD), '[\u0300-\u036f]', '', 'g')) > 0)
+    ) order by m.name) from mots m), '[]'::jsonb)
+);
+$$;
+
+revoke all on function public.mails_par_createur(int) from public, anon;
+grant execute on function public.mails_par_createur(int) to authenticated, service_role;
+
+-- Dossier privé et relevés de chaque créateur, fondateurs seulement (sql/2027-01-01-dossiers-createurs.sql).
+create table if not exists public.dossiers_createurs (
+  creator_id uuid primary key references public.creators(id) on delete cascade,
+  contenu    jsonb not null default '{}'::jsonb check (pg_column_size(contenu) < 100000),
+  version    int not null default 1,
+  maj_par    text check (maj_par is null or char_length(maj_par) <= 80),
+  maj_le     timestamptz not null default now()
+);
+create table if not exists public.releves_createurs (
+  id         uuid primary key default gen_random_uuid(),
+  creator_id uuid not null references public.creators(id) on delete cascade,
+  reseau     text not null check (reseau in ('instagram', 'tiktok', 'youtube')),
+  -- Le nom exact : une vue, un compte touché et une interaction ne se mélangent jamais.
+  chiffre    text not null check (chiffre in ('abonnes', 'vues_habituelles', 'vues', 'comptes_touches', 'interactions', 'partages', 'enregistrements', 'vues_story', 'public')),
+  valeur     numeric check (valeur is null or valeur >= 0),
+  -- Pour « public » : { ages: [{nom, pct}], villes: [...], pays: [...], femmes, hommes }.
+  detail     jsonb check (detail is null or pg_column_size(detail) < 8000),
+  -- La période écrite sur la capture (« 30 jours ») ; vide : le chiffre du jour.
+  periode    text check (periode is null or char_length(periode) <= 40),
+  releve_le  date not null,
+  capture    text check (capture is null or char_length(capture) <= 300),
+  saisi_par  text check (saisi_par is null or char_length(saisi_par) <= 80),
+  created_at timestamptz not null default now(),
+  check (valeur is not null or detail is not null)
+);
+create index if not exists releves_createurs_idx on public.releves_createurs (creator_id, chiffre, releve_le desc);
+
+-- `version` avance à chaque écriture : deux personnes qui modifient le même dossier ne s'effacent pas.
+create or replace function public.dossiers_createurs_garde() returns trigger
+  language plpgsql set search_path = public, pg_temp as $$
+begin
+  if tg_op = 'UPDATE' then new.version := old.version + 1; end if;
+  new.maj_le := now();
+  return new;
+end $$;
+revoke execute on function public.dossiers_createurs_garde() from public, anon, authenticated;
+drop trigger if exists dossiers_createurs_garde on public.dossiers_createurs;
+create trigger dossiers_createurs_garde before insert or update on public.dossiers_createurs
+  for each row execute function public.dossiers_createurs_garde();
+
+alter table public.dossiers_createurs enable row level security;
+alter table public.releves_createurs enable row level security;
+revoke all on public.dossiers_createurs, public.releves_createurs from anon, authenticated;
+grant select, insert, update, delete on public.dossiers_createurs, public.releves_createurs to authenticated;
+grant all on public.dossiers_createurs, public.releves_createurs to service_role;
+drop policy if exists dossiers_createurs_fondateurs on public.dossiers_createurs;
+create policy dossiers_createurs_fondateurs on public.dossiers_createurs for all to authenticated
+  using ((select public.is_founder())) with check ((select public.is_founder()));
+drop policy if exists releves_createurs_fondateurs on public.releves_createurs;
+create policy releves_createurs_fondateurs on public.releves_createurs for all to authenticated
+  using ((select public.is_founder())) with check ((select public.is_founder()));
+-- Règle de toute nouvelle table (sql/2026-12-20-acces-freelance.sql) : jamais pour un freelance.
+drop policy if exists sans_freelance on public.dossiers_createurs;
+create policy sans_freelance on public.dossiers_createurs as restrictive for all to authenticated
+  using (not (select public.is_freelance())) with check (not (select public.is_freelance()));
+drop policy if exists sans_freelance on public.releves_createurs;
+create policy sans_freelance on public.releves_createurs as restrictive for all to authenticated
+  using (not (select public.is_freelance())) with check (not (select public.is_freelance()));
+
+-- ============================================================================
+-- 2027-01-01 : les appels de Marc (Duo Calls App), résumé et texte entier, lus par deux comptes seulement.
+-- ----------------------------------------------------------------------------
+-- `appels_resumes` : le compte rendu (l'essentiel, décidé, à faire, à savoir, pas tranché, à vérifier, la suite), déposé par Alfred.
+-- `appels_textes` : le texte entier et le débrief de Marc, envoyés par le programme de l'iMac. Il part avec son résumé.
+-- `chercher_appels` : les appels dont le texte contient ces mots, et les passages. Mêmes droits que la table.
+-- `appels_lecteurs` : les comptes qui ont le droit de les lire, Marc et Gianni. Trois comptes ont le niveau
+--   fondateur : ce niveau ne suffit donc pas. La liste ne se lit et ne se change que dans le SQL Editor.
+-- L'app lit seulement. Rien pour un membre, un créateur, un freelance, un visiteur ou l'autre fondateur.
+-- Ajoute trois tables et deux fonctions. Aucune donnée existante ne change. Relançable sans risque.
+-- ============================================================================
+create table if not exists public.appels_lecteurs (
+  user_id uuid primary key references public.profiles(user_id) on delete cascade
+);
+create table if not exists public.appels_resumes (
+  -- L'identifiant de l'appel dans Duo Calls App : un appel repris remplace son résumé.
+  id         uuid primary key,
+  contact    text not null check (char_length(contact) between 1 and 120),
+  type       text not null constraint appels_resumes_type_check check (type in ('createur', 'marque', 'interne')),
+  creator_id uuid references public.creators(id) on delete set null,
+  contact_id uuid references public.contacts(id) on delete set null,
+  marque     text check (marque is null or char_length(marque) <= 120),
+  jour       date not null,
+  heure      text check (heure is null or heure ~ '^\d{2}:\d{2}$'),
+  duree_min  int check (duree_min is null or duree_min between 0 and 1440),
+  presents   text check (presents is null or char_length(presents) <= 300),
+  -- L'essentiel, en quelques phrases.
+  resume     text not null check (char_length(resume) between 1 and 4000),
+  -- Le reste du compte rendu : [{ a: "12:40", texte }], et [{ a, qui, quoi, pour }] pour ce qui est à faire.
+  decide      jsonb not null default '[]'::jsonb check (jsonb_typeof(decide) = 'array' and pg_column_size(decide) < 20000),
+  promesses   jsonb not null default '[]'::jsonb check (jsonb_typeof(promesses) = 'array' and pg_column_size(promesses) < 20000),
+  a_savoir    jsonb not null default '[]'::jsonb check (jsonb_typeof(a_savoir) = 'array' and pg_column_size(a_savoir) < 20000),
+  pas_tranche jsonb not null default '[]'::jsonb check (jsonb_typeof(pas_tranche) = 'array' and pg_column_size(pas_tranche) < 20000),
+  a_verifier  jsonb not null default '[]'::jsonb check (jsonb_typeof(a_verifier) = 'array' and pg_column_size(a_verifier) < 20000),
+  ensuite     text check (ensuite is null or char_length(ensuite) <= 400),
+  -- Les marques à démarcher : [{ marque, de }], « de » disant qui en a parlé (createur, marc ou autre).
+  pistes     jsonb not null default '[]'::jsonb check (jsonb_typeof(pistes) = 'array' and pg_column_size(pistes) < 8000),
+  partiel    boolean not null default false,
+  cree_le    timestamptz not null default now(),
+  maj_le     timestamptz not null default now()
+);
+-- Le texte, dans une table à part : une liste d'appels ne le lit jamais par mégarde.
+create table if not exists public.appels_textes (
+  id        uuid primary key references public.appels_resumes(id) on delete cascade,
+  texte     text check (texte is null or char_length(texte) <= 1000000),
+  debrief   text check (debrief is null or char_length(debrief) <= 20000),
+  -- Ce qui manque, en une phrase (« la voix de Nova manque à partir de 2:34 ») ; null : appel complet.
+  manque    text check (manque is null or char_length(manque) <= 300),
+  maj_le    timestamptz not null default now(),
+  -- Sans accents ni majuscules, pour la recherche.
+  recherche text generated always as (lower(regexp_replace(normalize(coalesce(debrief, '') || E'\n' || coalesce(texte, ''), NFD), '[\u0300-\u036f]', '', 'g'))) stored,
+  check (texte is not null or debrief is not null)
+);
+create index if not exists appels_resumes_jour_idx on public.appels_resumes (jour desc, heure desc);
+create index if not exists appels_resumes_createur_idx on public.appels_resumes (creator_id) where creator_id is not null;
+create index if not exists appels_resumes_contact_idx on public.appels_resumes (contact_id) where contact_id is not null;
+
+-- Ce compte peut-il lire les appels ? Dans la liste, et toujours fondateur (un accès retiré ferme tout).
+create or replace function public.lit_appels() returns boolean
+  language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.appels_lecteurs l join public.profiles p on p.user_id = l.user_id
+    where l.user_id = (select auth.uid()) and p.role = 'agency' and p.agency_role = 'founder'
+  );
+$$;
+revoke all on function public.lit_appels() from public, anon;
+grant execute on function public.lit_appels() to authenticated, service_role;
+
+-- Les appels dont le texte ou le débrief contient tous ces mots, avec quatre passages au plus (« [12:40] … »).
+-- Droits de celui qui cherche (security invoker) : un autre compte ne trouve rien.
+create or replace function public.chercher_appels(p_mots text) returns table (id uuid, extraits text[])
+  language sql stable security invoker set search_path = '' as $$
+  with cherche as (
+    select array_agg(distinct m) as mots
+    from regexp_split_to_table(lower(regexp_replace(normalize(left(coalesce(p_mots, ''), 120), NFD), '[\u0300-\u036f]', '', 'g')), '[^a-z0-9]+') m
+    where char_length(m) >= 2
+  )
+  select t.id, coalesce((
+    select array_agg(x.ligne order by x.n) from (
+      select left(l.ligne, 300) as ligne, l.n
+      from regexp_split_to_table(t.texte, E'\n') with ordinality l(ligne, n)
+      cross join lateral (
+        select count(*) as trouves from unnest(c.mots) m
+        where strpos(lower(regexp_replace(normalize(l.ligne, NFD), '[\u0300-\u036f]', '', 'g')), m) > 0
+      ) k
+      where l.ligne like '[%' and k.trouves > 0
+      order by k.trouves desc, l.n limit 4
+    ) x), '{}')
+  from public.appels_textes t, cherche c
+  where cardinality(c.mots) > 0 and not exists (select 1 from unnest(c.mots) m where strpos(t.recherche, m) = 0);
+$$;
+revoke all on function public.chercher_appels(text) from public, anon;
+grant execute on function public.chercher_appels(text) to authenticated, service_role;
+
+alter table public.appels_lecteurs enable row level security;
+alter table public.appels_resumes enable row level security;
+alter table public.appels_textes enable row level security;
+revoke all on public.appels_lecteurs, public.appels_resumes, public.appels_textes from anon, authenticated;
+grant select on public.appels_resumes, public.appels_textes to authenticated;
+grant all on public.appels_lecteurs, public.appels_resumes, public.appels_textes to service_role;
+drop policy if exists appels_resumes_lecteurs on public.appels_resumes;
+create policy appels_resumes_lecteurs on public.appels_resumes for select to authenticated
+  using ((select public.lit_appels()));
+drop policy if exists appels_textes_lecteurs on public.appels_textes;
+create policy appels_textes_lecteurs on public.appels_textes for select to authenticated
+  using ((select public.lit_appels()));
+-- Règle de toute nouvelle table (sql/2026-12-20-acces-freelance.sql) : jamais pour un freelance.
+drop policy if exists sans_freelance on public.appels_resumes;
+create policy sans_freelance on public.appels_resumes as restrictive for all to authenticated
+  using (not (select public.is_freelance())) with check (not (select public.is_freelance()));
+drop policy if exists sans_freelance on public.appels_textes;
+create policy sans_freelance on public.appels_textes as restrictive for all to authenticated
+  using (not (select public.is_freelance())) with check (not (select public.is_freelance()));
+drop policy if exists sans_freelance on public.appels_lecteurs;
+create policy sans_freelance on public.appels_lecteurs as restrictive for all to authenticated
+  using (not (select public.is_freelance())) with check (not (select public.is_freelance()));
+
+-- Un résumé déposé ou retiré se voit tout de suite (sql/2026-12-31-echanges-rapides.sql).
+do $$
+begin
+  if to_regprocedure('public.compter_tout_de_suite()') is not null then
+    drop trigger if exists zz_compter_tout_de_suite on public.appels_resumes;
+    create trigger zz_compter_tout_de_suite after insert or update or delete on public.appels_resumes
+      for each statement execute function public.compter_tout_de_suite();
+    drop trigger if exists zz_compter_tout_de_suite on public.appels_textes;
+    create trigger zz_compter_tout_de_suite after insert or update or delete on public.appels_textes
+      for each statement execute function public.compter_tout_de_suite();
+    drop trigger if exists zz_compter_tout_de_suite on public.appels_lecteurs;
+    create trigger zz_compter_tout_de_suite after insert or update or delete on public.appels_lecteurs
+      for each statement execute function public.compter_tout_de_suite();
+  end if;
+end $$;
+
+-- Les deux lecteurs, une seule fois : les comptes fondateurs dont le nom affiché commence par ces prénoms.
+-- Un prénom absent ou porté par deux comptes : la liste reste vide et personne ne lit rien.
+do $$
+declare marc uuid[]; gianni uuid[];
+begin
+  if exists (select 1 from public.appels_lecteurs) then return; end if;
+  select coalesce(array_agg(user_id) filter (where lower(display_name) ~ '^marc\M'), '{}'),
+         coalesce(array_agg(user_id) filter (where lower(display_name) ~ '^gianni\M'), '{}')
+    into marc, gianni
+    from public.profiles where role = 'agency' and agency_role = 'founder';
+  if cardinality(marc) = 1 and cardinality(gianni) = 1 then
+    insert into public.appels_lecteurs (user_id) values (marc[1]), (gianni[1]);
+  else
+    raise warning 'appels_lecteurs reste vide : un compte fondateur par prénom attendu (trouvés : % et %).', cardinality(marc), cardinality(gianni);
+  end if;
 end $$;
 
 -- ============================================================================

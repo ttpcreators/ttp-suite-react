@@ -22,7 +22,7 @@ import {
 import { eurRateOf } from "../_shared/reversements.ts";
 import { estUuid, plageUuid } from "../_shared/idCourt.ts";
 import { verifierCachet } from "../_shared/cachet.ts";
-import { verifierDatePublication } from "../_shared/publication.ts";
+import { manqueDate, verifierDatePublication } from "../_shared/publication.ts";
 import { normaliserTag } from "../_shared/contactTags.ts";
 import { apresCollabSignee, apresFacturePayee } from "../_shared/collabAutoDb.ts";
 import { gagneeHorsBilan, ligneAvance, ligneProspectSigne } from "../_shared/collabAuto.ts";
@@ -39,6 +39,8 @@ import { verifierKitsDuMail } from "./kitGarde.ts";
 import { bloquant, journaliserEnvoi, verifierAvantEnvoi } from "./envois.ts";
 import { nomAuteur } from "../_shared/auteurEnvoi.ts";
 import { tacheEnDouble, texteDejaLa, type TacheOuverte } from "../_shared/todoDoublon.ts";
+import { parDefaut, TAG_ALFRED } from "../_shared/tacheResponsable.ts";
+import { personnesTaches } from "../_shared/tacheResponsableDb.ts";
 import { CHAMPS_INTERNE, alerteTache, nomsEcrits, phraseAVoir, phraseInterne, tacheAgenceLue, verdictModification } from "../_shared/tacheDiscrete.ts";
 import { nomsDuRoster } from "../_shared/tacheDiscreteDb.ts";
 import { nomDuRoster } from "../_shared/nomRoster.ts";
@@ -223,12 +225,15 @@ async function copierExclu(sb: SupabaseClient, row: Json | null | undefined): Pr
 // false (choix de Marc du 24/11/2026), et pas de doublon d'une tâche ouverte. Renvoie le texte « déjà là », ou null.
 async function reglesTache(sb: SupabaseClient, ctx: Ctx, f: Json): Promise<string | null> {
   const texte = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  // Sans responsable donné : la même règle que creer_tache (un suivi est à Alfred, « Gianni : … » à Gianni).
+  const chez = texte(f.tag) || "assignee" in f ? null : parDefaut(ctx, texte(f.text), await personnesTaches(sb));
+  if (chez) Object.assign(f, { assignee: chez.assignee, ...(chez.alfred ? { tag: TAG_ALFRED } : {}) });
   if (!texte(f.tag)) f.tag = ctx.name ? `Claude · ${ctx.name}` : "Claude";
   const noms = [texte(f.creator), ...(Array.isArray(f.creators) ? f.creators.map(texte) : [])].filter(Boolean);
   if (typeof f.visible_createur !== "boolean" && noms.length) f.visible_createur = true;
   if (f.done === true) return null; // tâche notée déjà faite : rien à comparer
   const lire = (cols: string) => sb.from("todos").select(cols).eq("done", false).limit(500);
-  let lu = await lire("id, text, creator, creators, due");
+  let lu = await lire("id, text, creator, creators, due, source, tag, assignee");
   if (lu.error && /creators/i.test(lu.error.message)) lu = await lire("id, text, creator, due");
   const double = tacheEnDouble(texte(f.text), noms, (lu.data as unknown as TacheOuverte[] | null) ?? [], await nomsDuRoster(sb).catch(() => []));
   return double ? texteDejaLa(double, texte(f.due) || null) : null;
@@ -341,9 +346,10 @@ const creerElement: AdminTool = {
     const accord = t.table === "collabs" && (data as Json).status !== "perdue";
     const signe = accord ? await apresCollabSignee(sb, String((data as Json).id)) : null;
     const nego = accord ? await apresAccord(sb, String((data as Json).id)) : "";
+    const date = accord ? manqueDate(data as never) : "";
     const exclu = t.table === "creators" && "exclu" in fields ? await copierExclu(sb, data as Json) : "";
     const vue = t.table === "todos" ? (discrete ? `\n${discrete(String((data as Json).id ?? "") || undefined)}` : vueTache(data as Json)) : "";
-    return ok(`✓ ${rule.label} créé${refused.length ? ` (champs ignorés : ${refused.join(", ")})` : ""}.${signe ? `\n${ligneProspectSigne(signe.brand)}` : ""}${nego ? `\n${nego}` : ""}${vue}\n${json(readableRow(data as Json))}${exclu}`);
+    return ok(`✓ ${rule.label} créé${refused.length ? ` (champs ignorés : ${refused.join(", ")})` : ""}.${signe ? `\n${ligneProspectSigne(signe.brand)}` : ""}${nego ? `\n${nego}` : ""}${date ? `\n${date}` : ""}${vue}\n${json(readableRow(data as Json))}${exclu}`);
   },
 };
 
@@ -452,18 +458,7 @@ const modifierElement: AdminTool = {
 };
 
 // ── 4. Supprimer (Corbeille) ────────────────────────────────────────────────
-/** La tâche a-t-elle été créée par cette connexion (creer_tache, même titre) depuis 7 jours ? */
-async function tacheDeCetteConnexion(sb: SupabaseClient, grantId: string, r: Json): Promise<boolean> {
-  const cree = Date.parse(String(r.created_at ?? ""));
-  if (!Number.isFinite(cree) || Date.now() - cree > 7 * 86400000) return false;
-  const titre = String(r.text ?? "").trim();
-  if (!titre) return false;
-  const { data } = await sb.from("mcp_log").select("summary").eq("grant_id", grantId).eq("tool", "creer_tache").eq("ok", true)
-    .gte("at", new Date(cree - 10 * 60000).toISOString()).lte("at", new Date(cree + 10 * 60000).toISOString()).limit(50);
-  const cle = JSON.stringify(titre.slice(0, 80)).slice(0, -1);
-  return ((data as { summary: string | null }[] | null) ?? []).some((l) => String(l.summary ?? "").includes(`"titre":${cle}`));
-}
-
+// Un agent n'arrive ici qu'avec le oui de Marc, ou pour ce qu'il a ajouté lui même (verrou.ts, ajouteParLui).
 const supprimerElement: AdminTool = {
   name: "supprimer_element",
   title: "Supprimer (vers la Corbeille)",
@@ -478,7 +473,7 @@ const supprimerElement: AdminTool = {
   write: true,
   founder: true,
   destructive: true,
-  run: async (sb, ctx, a) => {
+  run: async (sb, _c, a) => {
     const t = tableOf(a);
     if ("error" in t) return fail(t.error);
     const rule = TABLES[t.table];
@@ -488,12 +483,6 @@ const supprimerElement: AdminTool = {
     if (e1) return fail(`Lecture impossible : ${e1.message}`);
     if (!row) return fail(`${rule.label} introuvable (${id}).`);
     const r = row as Json;
-    // Un agent retire sans validation seulement une tâche qu'il a créée lui même (bouton Annuler du
-    // bilan du soir, 1er décembre 2026) : sa connexion l'a créée (creer_tache, même titre) depuis
-    // 7 jours au plus. Toute autre suppression d'un agent reste validée (verrouAgent.ts).
-    if (ctx.agent && t.table === "todos" && !ctx.validations && !(await tacheDeCetteConnexion(sb, ctx.grantId, r))) {
-      return fail("Cette tâche n'a pas été créée par toi ces 7 derniers jours : propose sa suppression à Marc (proposer_action, outil supprimer_element).");
-    }
     const name = String(r[rule.search[0]] ?? rule.label);
     // Une facture émise ne se supprime pas (numérotation continue) : elle s'annule (règle de l'app).
     if (t.table === "invoices" && r.status !== "brouillon") {
@@ -1034,7 +1023,7 @@ const lienConnexionInstagram: AdminTool = {
   // Connexion unifiée (Facebook Login for Business, IG_CONFIG_ID posé) ou, en secours, l'ancienne
   // connexion Instagram : le texte suit celle qui tourne (_shared/instagram-login.ts).
   description:
-    `Donne le lien (valable 7 jours, pour ce créateur seulement) qui connecte son compte Instagram pro à TTP Suite sans passer par l'app : le créateur l'ouvre sur son téléphone (WhatsApp, Safari), ${unifiee() ? "se connecte avec Facebook, choisit la page Facebook reliée à son Instagram pro et accepte tout" : "se connecte à Instagram et touche « Autoriser »"} ; ses stats privées (vues, couverture, audience) arrivent ensuite toutes seules. Avant la validation de Meta (App Review), son compte doit avoir un rôle sur l'app ou être testeur. Donne aussi l'état actuel (connecté, échecs et leur raison). Le lien ne part jamais tout seul : il va à Marc, qui l'envoie.`,
+    `Seulement si Marc le demande lui-même : depuis le 27 décembre 2026, les stats viennent des captures envoyées sur Telegram, pas de cette connexion. Donne le lien (valable 7 jours, pour ce créateur seulement) qui connecte son compte Instagram pro à TTP Suite sans passer par l'app : le créateur l'ouvre sur son téléphone (WhatsApp, Safari), ${unifiee() ? "se connecte avec Facebook, choisit la page Facebook reliée à son Instagram pro et accepte tout" : "se connecte à Instagram et touche « Autoriser »"} ; ses stats privées (vues, couverture, audience) arrivent ensuite toutes seules. Avant la validation de Meta (App Review), son compte doit avoir un rôle sur l'app ou être testeur. Donne aussi l'état actuel (connecté, échecs et leur raison). Le lien ne part jamais tout seul : il va à Marc, qui l'envoie.`,
   inputSchema: {
     type: "object",
     properties: { createur: { type: "string", description: "Nom du créateur, tel qu'au roster" } },

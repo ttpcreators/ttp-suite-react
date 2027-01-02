@@ -1,7 +1,6 @@
 import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2, Copy, Users, SlidersHorizontal, RotateCcw, Minus, Search, Check, FileText, Handshake, ChevronDown, PenLine, Send, X, Image as ImageIcon, LayoutGrid } from "@/components/icons";
-import { Clapperboard } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { useCreators, type CreatorLite } from "@/lib/useCreators";
 import { formatEuro, getAppState, invalidateAppState, mergeAppStateDiff, parseAmount, useAppState } from "@/lib/appState";
@@ -20,12 +19,11 @@ import { fmtDay } from "@/lib/dates";
 import { DEFAULT_COMMISSION, parseCommissionPct } from "@/lib/commission";
 import {
   INF_PLATFORMS, infFormat, parseFollowers, parseEr, cpmViews,
-  UGC_TYPES, UGC_LEVELS, UGC_USAGE, ugcLevelMult, computeUgc,
-  type PlatKey, type UgcItem, type RateOverrides,
+  type PlatKey, type RateOverrides,
 } from "@/lib/pricing";
-import { deliverablesText, priceRange, quoteInvoiceLines, ugcDeliverablesText } from "@/lib/pricingForm";
+import { deliverablesText } from "@/lib/pricingForm";
 import {
-  CREDIBILITY, PROD_LEVELS, TARIF_FORMATS, creatorFloor, francePctOf, gridDiff, mainAgeOf, pastRates, preChecks, priceTarif, readTarifGrid,
+  CREDIBILITY, PROD_LEVELS, TARIF_FORMATS, creatorFloor, francePctOf, gridDiff, mainAgeOf, pastRates, preChecks, priceTarif, readTarifGrid, textePub,
   splitHT, suggestedCoef, tarifAlerts, tarifCopyText, tarifGaps, tarifQuoteLines, tarifViews, troisOptions,
   type Credibility, type Exclusivity, type ProdLevel,
 } from "@/lib/pricingTTP";
@@ -56,8 +54,7 @@ function StepNum({ n }: { n: number }) {
 }
 const SMALL = "text-[11px] text-muted-foreground";
 
-type Mode = "influence" | "ugc";
-const VUES = ["grille", "influence", "ugc"] as const;
+const VUES = ["grille", "influence"] as const;
 /** Un livrable d'influence : plateforme, format, quantité. L'audience vit par plateforme. */
 type InfRow = { id: string; platform: PlatKey; format: string; qty: number };
 const SRC_LABEL: Record<string, string> = {
@@ -69,7 +66,6 @@ const SRC_LABEL: Record<string, string> = {
   fiche: "Chiffres de la fiche",
   saisie: "Saisi à la main",
 };
-type UgcRow = { id: string; type: string; qty: number };
 type CollabPick = { id: string; brand: string | null; creator: string | null; cachet: string | null; deliverables: string | null };
 
 /** Données du deal (méthode TARIF). */
@@ -82,6 +78,9 @@ type Deal = {
   delay: string;
   rightsBlocks: number;
   paidMonths: number;
+  /** Pour ce devis seulement ; absent : le barème. */
+  paidPct?: number;
+  paidFree?: number;
   exclusivity: Exclusivity;
   exclusivityMonths: number;
   linkOrCode: boolean;
@@ -109,11 +108,9 @@ const monthsLabel = (n: number) => (n ? `${n} mois` : "Aucun");
 export function Pricing() {
   const telephone = useIosPhone();
   const creators = useCreators();
-  // Onglet de la page : grille de prix (roster et scouting), calcul d'un deal influence, UGC.
+  // Onglet de la page : grille de prix (roster et scouting), calcul d'un deal influence. L'UGC se chiffre dans la grille.
   const [vue, setVue] = useStickyState("tarifs:vue", VUES, "grille");
-  const mode: Mode = vue === "ugc" ? "ugc" : "influence";
   const [creatorId, setCreatorId] = useState<string>(NONE);
-  const [level, setLevel] = useState<string>("confirme");
 
   // Audience PAR PLATEFORME, pré-remplie depuis les vraies données du créateur
   // (TikTok connecté, Instagram du jour, media kit), sinon depuis sa fiche.
@@ -135,9 +132,6 @@ export function Pricing() {
   const [floorDraft, setFloorDraft] = useState<string | null>(null);
   // Factures (fondateurs) : tarifs déjà facturés. undefined = en cours, null = pas accessible.
   const [history, setHistory] = useState<InvoiceHistory | null | undefined>(undefined);
-
-  const [ugcRows, setUgcRows] = useState<UgcRow[]>([{ id: rid(), type: "video_court", qty: 2 }]);
-  const [ugcOpts, setUgcOpts] = useState({ usage: "none", exclusivite: false, rushes: false, montage: false, express: false });
 
   // « Ajouter à la collab » : liste des collabs en cours, puis confirmation.
   const [collabs, setCollabs] = useState<CollabPick[] | null>(null);
@@ -223,13 +217,10 @@ export function Pricing() {
   const alerts = tarifAlerts(tarif, past, grid, formatEuro, (d) => fmtDay(d));
   const split = splitHT(tarif.target, commissionPct);
 
-  const ugcItems: UgcItem[] = ugcRows.map((r) => ({ type: r.type, qty: r.qty }));
-  const ugc = useMemo(() => computeUgc(ugcItems, ugcLevelMult(level), ugcOpts), [ugcItems, level, ugcOpts]);
-
-  const hasResult = mode === "influence" ? tarif.priced : ugc.max > 0;
+  const hasResult = tarif.priced;
   const who = selName ? titleCase(selName) : "";
   /** Prix enregistrés ailleurs (proposition, collab) : cible, ancrage, plancher en influence. */
-  const price = mode === "influence" ? { min: tarif.floor, max: tarif.anchor, mid: tarif.target } : { min: ugc.min, max: ugc.max, mid: ugc.mid };
+  const price = { min: tarif.floor, max: tarif.anchor, mid: tarif.target };
 
   // ── Livrables ──
   const setInf = (id: string, patch: Partial<InfRow>) =>
@@ -247,52 +238,26 @@ export function Pricing() {
       return [...rows, { id: rid(), platform, format: INF_PLATFORMS.find((p) => p.key === platform)!.formats[0].key, qty: 1 }];
     });
 
-  const ugcLineLabel = (item: UgcItem) => `${UGC_TYPES.find((t) => t.key === item.type)?.label} × ${item.qty}`;
-
-  // Majorations UGC affichées une par une (leur somme = « Options » du calcul).
-  const ugcUs = UGC_USAGE.find((x) => x.value === ugcOpts.usage);
-  const ugcMajorations: { label: string; pct: number }[] = [
-    ...(ugcUs && ugcUs.m ? [{ label: `Droits · ${ugcUs.label}`, pct: Math.round(ugcUs.m * 100) }] : []),
-    ...(ugcOpts.exclusivite ? [{ label: "Exclusivité", pct: 25 }] : []),
-    ...(ugcOpts.rushes ? [{ label: "Fichiers bruts", pct: 15 }] : []),
-    ...(ugcOpts.montage ? [{ label: "Montage avancé", pct: 20 }] : []),
-    ...(ugcOpts.express ? [{ label: "Livraison express", pct: 20 }] : []),
-  ];
-
   /**
-   * Texte copié. Influence : calcul complet de la méthode, chaque montant « À VÉRIFIER »,
-   * pour validation par Marc. UGC : proposition (lignes, majorations, total), tout HT.
+   * Texte copié. Le calcul complet de la méthode, chaque montant « À VÉRIFIER », pour validation par Marc.
    */
   const copyQuote = () => {
-    let txt: string;
-    if (mode === "influence") {
-      txt = tarifCopyText(tarif, who, formatEuro, {
-        missing: gaps.missing,
-        alerts: alerts.map((a) => a.text),
-        split: { ...split, pct: commissionPct },
-      });
-      const extra = [
-        deal.brand.trim() ? `Marque : ${deal.brand.trim()}` : "",
-        `Production ${PROD_LEVELS.find((p) => p.value === deal.production)?.label.toLowerCase()}, ${deal.includedRetouches} retouche${deal.includedRetouches > 1 ? "s" : ""} incluse${deal.includedRetouches > 1 ? "s" : ""}`,
-      ].filter(Boolean);
-      txt = txt.replace("\n", `\n${extra.join("\n")}\n`);
-    } else {
-      const rng = (r: { min: number; max: number }) => (r.min === r.max ? formatEuro(r.min) : `${formatEuro(r.min)} à ${formatEuro(r.max)}`);
-      const sign = (r: { min: number; max: number }, s: string) => (r.min === r.max ? `${s}${formatEuro(r.min)}` : `${s}${formatEuro(r.min)} à ${s}${formatEuro(r.max)}`);
-      const lines = ugc.itemsPriced.filter((r) => r.max > 0).map(({ item, min, max }) => `• ${ugcLineLabel(item)} : ${rng({ min, max })}`);
-      txt = `Proposition UGC : ${who || "Créateur"}, montants HT\n\n${lines.join("\n")}\n`;
-      if (ugc.options.max > 0) txt += `\nSous-total : ${rng(ugc.sub)}\n• Majorations, ${ugcMajorations.map((m) => m.label.toLowerCase()).join(", ")} : +${ugc.optionsPct} % soit ${sign(ugc.options, "+")}\n`;
-      txt += `\nTotal : ${rng(ugc)} HT, cible ${formatEuro(ugc.mid)} HT.`;
-    }
+    let txt = tarifCopyText(tarif, who, formatEuro, {
+      missing: gaps.missing,
+      alerts: alerts.map((a) => a.text),
+      split: { ...split, pct: commissionPct },
+    });
+    const extra = [
+      deal.brand.trim() ? `Marque : ${deal.brand.trim()}` : "",
+      `Production ${PROD_LEVELS.find((p) => p.value === deal.production)?.label.toLowerCase()}, ${deal.includedRetouches} retouche${deal.includedRetouches > 1 ? "s" : ""} incluse${deal.includedRetouches > 1 ? "s" : ""}`,
+    ].filter(Boolean);
+    txt = txt.replace("\n", `\n${extra.join("\n")}\n`);
     navigator.clipboard?.writeText(txt).then(() => toast("Copié ✓")).catch(() => toast("Copie impossible"));
   };
 
   /** « Créer le devis » : nouveau devis dans Facturation (onglet Devis), au prix cible. */
   const createQuote = () => {
-    const lines = mode === "influence"
-      ? tarifQuoteLines(tarif)
-      : quoteInvoiceLines(ugc.itemsPriced.map((r) => ({ label: ugcLineLabel(r.item), mid: r.mid })), { pct: ugc.optionsPct, mid: ugc.options.mid }, { pct: ugc.discountPct, mid: ugc.discount.mid });
-    const ok = putInvoicePrefill({ creator: selName ?? "", brand: mode === "influence" ? deal.brand.trim() : "", lines, doc: "devis" });
+    const ok = putInvoicePrefill({ creator: selName ?? "", brand: deal.brand.trim(), lines: tarifQuoteLines(tarif), doc: "devis" });
     if (!ok) return toast("Impossible de préparer le devis");
     window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "facturation" }));
   };
@@ -316,7 +281,7 @@ export function Pricing() {
   };
 
   // Livrables et cachet écrits dans la collab (forme lue par la page Collabs).
-  const collabDeliverables = mode === "influence" ? deliverablesText(infRows) : ugcDeliverablesText(ugcRows.map((r) => ({ label: UGC_TYPES.find((t) => t.key === r.type)?.label ?? r.type, qty: r.qty })));
+  const collabDeliverables = deliverablesText(infRows);
   const collabCachet = normaliserCachet(formatEuro(price.mid)) ?? formatEuro(price.mid);
 
   const loadCollabs = () => {
@@ -337,7 +302,7 @@ export function Pricing() {
   }, [collabs, selName]);
   const propose = async (brand: string, contact: string) => {
     const r = await saveProposal(
-      { mode, creator: selName ?? null, deliverables: collabDeliverables, min: price.min, max: price.max, target: price.mid, at: new Date().toISOString() },
+      { mode: "influence", creator: selName ?? null, deliverables: collabDeliverables, min: price.min, max: price.max, target: price.mid, at: new Date().toISOString() },
       brand,
       contact.trim() || null,
     );
@@ -362,24 +327,15 @@ export function Pricing() {
   };
 
   const nMissing = gaps.missing.length;
-  const missingFirst = mode === "influence" ? (infRows.length === 0 ? "Ajoute un livrable" : nMissing ? `${nMissing} donnée${nMissing > 1 ? "s" : ""} manquante${nMissing > 1 ? "s" : ""}` : null) : ugcRows.length === 0 ? "Ajoute un livrable" : null;
+  const missingFirst = infRows.length === 0 ? "Ajoute un livrable" : nMissing ? `${nMissing} donnée${nMissing > 1 ? "s" : ""} manquante${nMissing > 1 ? "s" : ""}` : null;
 
   const priceCard = (
     <>
       <div className="text-[12px] font-medium tracking-wide text-muted-foreground">
-        {[mode === "influence" ? "Influence" : "UGC", who].filter(Boolean).join(" · ")}
+        {["Influence", who].filter(Boolean).join(" · ")}
       </div>
       {hasResult ? (
-        mode === "influence" ? (
-          <TarifPrice r={tarif} />
-        ) : (
-          <>
-            <div className="mt-1 text-[34px] font-extralight leading-none tracking-tight tabular-nums text-foreground lg:mt-2 lg:text-[44px]">{priceRange(ugc.min, ugc.max)}</div>
-            <div className="mt-1 text-[13px] text-muted-foreground">
-              Cible <span className="font-semibold tabular-nums text-foreground">{formatEuro(ugc.mid)} HT</span>
-            </div>
-          </>
-        )
+        <TarifPrice r={tarif} />
       ) : (
         <>
           <div className="mt-1 text-[24px] font-extralight leading-tight tracking-tight text-foreground lg:mt-2 lg:text-[32px]">{missingFirst ?? "Ajoute un livrable"}</div>
@@ -388,20 +344,15 @@ export function Pricing() {
       )}
     </>
   );
-  const warnings = mode === "influence" ? <TarifWarnings missing={gaps.missing} verify={gaps.verify} alerts={alerts} notes={tarif.notes} /> : null;
-  const detail =
-    mode === "influence" ? (
-      hasResult ? <TarifDetail r={tarif} split={split} commissionPct={commissionPct} /> : null
-    ) : (
-      <ResultDetail lines={ugc.itemsPriced.map((r) => ({ label: ugcLineLabel(r.item), min: r.min, max: r.max }))} majorations={ugcMajorations} result={ugc} />
-    );
+  const warnings = <TarifWarnings missing={gaps.missing} verify={gaps.verify} alerts={alerts} notes={tarif.notes} />;
+  const detail = hasResult ? <TarifDetail r={tarif} split={split} commissionPct={commissionPct} /> : null;
   const actions = (
     <>
       <Actions
         disabled={!hasResult}
         onCopy={() => setPendingSend("copy")}
         onQuote={createQuote}
-        onQuote3={mode === "influence" ? createQuote3 : undefined}
+        onQuote3={createQuote3}
         onPropose={() => setPendingSend("propose")}
         collabOpen={collabOpen}
         onCollabOpen={(v) => {
@@ -435,14 +386,13 @@ export function Pricing() {
         </PageHeaderRow>
       )}
 
-      {/* Influence ou UGC : change tout le reste, donc tout en haut. */}
+      {/* Grille ou influence : change tout le reste, donc tout en haut. */}
       <Tabs
         className="mb-4"
         label="Type de package"
         items={[
           { value: "grille", label: "Grille", icon: telephone ? undefined : <LayoutGrid className="h-3.5 w-3.5" /> },
           { value: "influence", label: "Influence", icon: telephone ? undefined : <Users className="h-3.5 w-3.5" /> },
-          { value: "ugc", label: "UGC", icon: telephone ? undefined : <Clapperboard className="h-3.5 w-3.5" /> },
         ]}
         value={vue}
         onValueChange={(v) => setVue(v as (typeof VUES)[number])}
@@ -463,20 +413,12 @@ export function Pricing() {
                 <span className={LBL}>Créateur</span>
                 <CreatorSearch creators={creators} value={creatorId} onChange={setCreatorId} />
               </div>
-              {mode === "influence" ? (
-                <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-1.5">
                   <span className={LBL}><TitreChamp>Crédibilité</TitreChamp></span>
                   <Picker ariaLabel="Crédibilité" value={credibility} onChange={(v) => setCredibility(v as Credibility)} placeholder="À choisir" options={CREDIBILITY.map((c) => ({ value: c.value, label: c.label }))} />
                 </div>
-              ) : (
-                <div className="flex flex-col gap-1.5">
-                  <span className={LBL}><TitreChamp>Niveau</TitreChamp></span>
-                  <Picker ariaLabel="Niveau UGC" value={level} onChange={setLevel} options={UGC_LEVELS.map((l) => ({ value: l.value, label: `${l.label} ×${String(l.m).replace(".", ",")}` }))} />
-                </div>
-              )}
             </div>
-            {mode === "influence" && (
-              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1.5">
                   <span className={cn(LBL, "flex items-center gap-1.5")}>
                     <TitreChamp>Plancher par contenu</TitreChamp>
@@ -506,11 +448,9 @@ export function Pricing() {
                   </span>
                 </div>
               </div>
-            )}
           </section>
 
-          {mode === "influence" && (
-            <section className={BLOCK}>
+          <section className={BLOCK}>
               <div className={BLOCK_TITLE}>
                 <StepNum n={2} />
                 Données du créateur
@@ -582,12 +522,10 @@ export function Pricing() {
                 <PastBlock past={past} who={who} brand={deal.brand.trim()} />
               )}
             </section>
-          )}
 
           <section className={BLOCK}>
-            <div className={BLOCK_TITLE}><StepNum n={mode === "influence" ? 3 : 2} />Livrables</div>
-            {mode === "influence" ? (
-              <>
+            <div className={BLOCK_TITLE}><StepNum n={3} />Livrables</div>
+            <>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {infRows.map((r) => {
                     const plat = INF_PLATFORMS.find((p) => p.key === r.platform)!;
@@ -630,28 +568,11 @@ export function Pricing() {
                   </div>
                 </div>
               </>
-            ) : (
-              <>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {ugcRows.map((r) => (
-                    <div key={r.id} className="flex flex-col gap-2 rounded-xl bg-panel p-3">
-                      <Picker size="sm" ariaLabel="Type de livrable" value={r.type} onChange={(v) => setUgcRows((rows) => rows.map((x) => (x.id === r.id ? { ...x, type: v } : x)))} options={UGC_TYPES.map((t) => ({ value: t.key, label: t.label }))} />
-                      <div className="flex items-center justify-between gap-2">
-                        <Counter value={r.qty} onChange={(qty) => setUgcRows((rows) => rows.map((x) => (x.id === r.id ? { ...x, qty } : x)))} />
-                        {ugcRows.length > 1 && <RemoveButton onClick={() => setUgcRows((rows) => rows.filter((x) => x.id !== r.id))} />}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <AddLine onClick={() => setUgcRows((rows) => [...rows, { id: rid(), type: "video_court", qty: 1 }])} />
-              </>
-            )}
           </section>
 
           <section className={BLOCK}>
-            <div className={BLOCK_TITLE}><StepNum n={mode === "influence" ? 4 : 3} />Conditions</div>
-            {mode === "influence" ? (
-              <>
+            <div className={BLOCK_TITLE}><StepNum n={4} />Conditions</div>
+            <>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="flex flex-col gap-1.5">
                     <span className={LBL}><TitreChamp>Marque</TitreChamp></span>
@@ -675,12 +596,20 @@ export function Pricing() {
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <span className={cn(LBL, "flex items-center gap-1.5")}>
-                      Paid media (+{grid.paidPct} % par mois)
+                      Paid media ({textePub({ paidPct: deal.paidPct ?? grid.paidPct, paidFree: deal.paidFree ?? grid.paidFree })})
                       <HelpTip title="Paid media">
                         <p>La marque paie pour diffuser depuis le compte du créateur. À part dans le devis.</p>
                       </HelpTip>
                     </span>
                     <Stepper label="Paid media" value={deal.paidMonths} onChange={(n) => setD({ paidMonths: n })} max={12} unit={monthsLabel} />
+                    <span className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
+                      {([["% par mois", "paidPct", deal.paidPct ?? grid.paidPct], ["mois offerts", "paidFree", deal.paidFree ?? grid.paidFree]] as const).map(([l, k, v]) => (
+                        <label key={k} className="flex items-center gap-1">
+                          <input key={v} defaultValue={v} inputMode="decimal" aria-label={`Paid media, ${l}, pour ce devis`} onBlur={(e) => { const x = parseFloat(e.target.value.replace(",", ".")); if (Number.isFinite(x) && x >= 0 && x <= 100) setD({ [k]: x }); else e.target.value = String(v); }}
+                            className="h-8 w-14 rounded-md border border-border bg-surface px-1 text-center tabular-nums outline-none focus:border-primary max-md:h-11 max-md:text-[16px]" /> {l}
+                        </label>
+                      ))}
+                    </span>
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <span className={cn(LBL, "flex items-center gap-1.5")}>
@@ -717,27 +646,9 @@ export function Pricing() {
                   </div>
                 </div>
               </>
-            ) : (
-              <>
-                <label className="flex max-w-sm flex-col gap-1.5">
-                  <span className={LBL}><TitreChamp>Droits d'exploitation</TitreChamp></span>
-                  <Picker ariaLabel="Droits d'exploitation" value={ugcOpts.usage} onChange={(v) => setUgcOpts((o) => ({ ...o, usage: v }))}
-                    options={UGC_USAGE.map((u) => ({ value: u.value, label: `${u.label}${u.m ? ` (+${Math.round(u.m * 100)} %)` : ""}` }))} />
-                </label>
-                <div className="mt-4 flex flex-wrap items-center gap-4">
-                  {([["exclusivite", "Exclusivité", "+25 %"], ["rushes", "Fichiers bruts", "+15 %"], ["montage", "Montage avancé", "+20 %"], ["express", "Livraison express", "+20 %"]] as const).map(([k, label, pct]) => (
-                    <label key={k} className="flex cursor-pointer items-center gap-2 text-[13px] text-foreground max-md:min-h-11">
-                      <input type="checkbox" checked={ugcOpts[k]} onChange={(e) => setUgcOpts((o) => ({ ...o, [k]: e.target.checked }))} className="h-4 w-4 accent-[var(--primary)]" />
-                      {label} <span className="text-faint">{pct}</span>
-                    </label>
-                  ))}
-                </div>
-              </>
-            )}
           </section>
 
-          {mode === "influence" && (
-            <section className={BLOCK}>
+          <section className={BLOCK}>
               <div className={BLOCK_TITLE}><StepNum n={5} />Qualité</div>
               <QualityBlock
                 coef={coef}
@@ -753,7 +664,6 @@ export function Pricing() {
                 }}
               />
             </section>
-          )}
         </div>
 
         {/* ============ RÉSULTAT (collé en haut au défilement) ============ */}
@@ -776,7 +686,7 @@ export function Pricing() {
       {pendingSend && (
         <ConfirmDialog
           title="Prix validé par Marc ?"
-          message={`Aucun prix n'est transmis à une marque sans la validation de Marc. ${mode === "influence" ? `Cible ${formatEuro(tarif.target)} HT, à vérifier.` : `Cible ${formatEuro(ugc.mid)} HT.`}`}
+          message={`Aucun prix n'est transmis à une marque sans la validation de Marc. Cible ${formatEuro(tarif.target)} HT, à vérifier.`}
           confirmLabel="Validé"
           onCancel={() => setPendingSend(null)}
           onConfirm={() => {
@@ -790,8 +700,8 @@ export function Pricing() {
 
       {proposeOpen && (
         <ProposeDialog
-          price={mode === "influence" ? `${formatEuro(price.mid)} HT` : priceRange(price.min, price.max)}
-          initialBrand={mode === "influence" ? deal.brand.trim() : ""}
+          price={`${formatEuro(price.mid)} HT`}
+          initialBrand={deal.brand.trim()}
           onClose={() => setProposeOpen(false)}
           onSave={async (brand, contact) => {
             if (await propose(brand, contact)) setProposeOpen(false);
@@ -928,32 +838,6 @@ function CreatorSearch({ creators, value, onChange }: { creators: CreatorLite[];
         </div>
       </PopoverContent>
     </Popover>
-  );
-}
-
-/** Détail du calcul UGC : une ligne par livrable, les majorations, le total. */
-function ResultDetail({ lines, majorations, result }: {
-  lines: { label: string; min: number; max: number }[];
-  majorations: { label: string; pct: number }[];
-  result: { min: number; max: number; sub: { min: number; max: number }; options: { min: number; max: number } };
-}) {
-  return (
-    <div className="mt-4 divide-y divide-border border-t border-border text-[13px]">
-      {lines.map((l, i) => (
-        <div key={i} className="py-2">
-          <Line l={l.label} v={l.max > 0 ? priceRange(l.min, l.max, false) : "—"} />
-        </div>
-      ))}
-      {majorations.length > 0 && <Line l="Sous-total" v={priceRange(result.sub.min, result.sub.max, false)} />}
-      {majorations.map((m) => (
-        <Line key={m.label} l={m.label} v={`+${m.pct} %`} />
-      ))}
-      {result.options.max > 0 && <Line l="Majorations" v={`+${priceRange(result.options.min, result.options.max, false)}`} />}
-      <div className="flex justify-between gap-3 py-2.5">
-        <span className="font-semibold text-foreground">Total</span>
-        <span className="shrink-0 font-semibold tabular-nums text-foreground">{result.max > 0 ? priceRange(result.min, result.max) : "—"}</span>
-      </div>
-    </div>
   );
 }
 
@@ -1150,15 +1034,6 @@ function RatesEditor({ rates, onClose }: { rates: RateOverrides; onClose: () => 
         <button type="button" onClick={onClose} className="rounded-full border border-border px-2.5 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:bg-rowhover">Annuler</button>
         <button type="button" onClick={() => void save(false)} disabled={saving} className="rounded-full bg-primary px-3 py-1.5 text-[11px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50">Enregistrer</button>
       </div>
-    </div>
-  );
-}
-
-function Line({ l, v }: { l: string; v: string }) {
-  return (
-    <div className="flex justify-between gap-3 py-2">
-      <span className="min-w-0 truncate text-muted-foreground">{l}</span>
-      <span className="shrink-0 font-medium tabular-nums text-foreground">{v}</span>
     </div>
   );
 }

@@ -13,7 +13,7 @@
 import type { AdminTool } from "./admin.ts";
 import { str } from "../_shared/texteSur.ts";
 import {
-  PORTEES, STATUTS_DM, blocDm, compteIg, jourParis, jourValide, ligneRegle, preparerDms, reglesPour, trierDms,
+  PORTEES, REGLE_MAX, STATUTS_DM, blocDm, compteIg, jourParis, jourValide, ligneRegle, preparerDms, reglesPour, texteEntier, trierDms,
   type Dm, type Portee, type Regle, type StatutDm,
 } from "../_shared/memoireAgence.ts";
 
@@ -64,7 +64,7 @@ const noterRegle: AdminTool = {
       portee: { type: "string", enum: [...PORTEES] },
       cible: { type: "string", description: "Obligatoire sauf pour la portée « agence »" },
       sujet: { type: "string", description: "Quelques mots (« Pause prospection », « Exclusivité »)" },
-      regle: { type: "string", description: "La règle elle-même, une ou deux phrases" },
+      regle: { type: "string", description: "La règle elle-même, une ou deux phrases (4 000 signes au plus, sinon elle est refusée)" },
       debut: { type: "string", description: "AAAA-MM-JJ (facultatif)" },
       fin: { type: "string", description: "AAAA-MM-JJ, dernier jour (facultatif)" },
       decide_par: { type: "string", description: "Gianni, Marc…" },
@@ -82,7 +82,9 @@ const noterRegle: AdminTool = {
     const cible = str(a.cible, 120);
     if (portee !== "agence" && !cible) return fail("Donne la cible (la marque, le créateur, le contact ou la routine).");
     const sujet = str(a.sujet, 120);
-    const texte = str(a.regle, 1000);
+    const lu = texteEntier(a.regle, REGLE_MAX, "Règle");
+    if ("erreur" in lu) return fail(lu.erreur);
+    const texte = lu.texte;
     const decidePar = str(a.decide_par, 60);
     if (!sujet || texte.length < 5 || !decidePar) return fail("sujet, regle et decide_par sont obligatoires.");
     if (/[—–]/.test(texte) || /[—–]/.test(sujet)) return fail("Pas de tiret long dans une règle (règle d'écriture de l'agence).");
@@ -127,7 +129,9 @@ const changerRegle: AdminTool = {
     if (trouves.length !== 1) return fail(trouves.length ? "Plusieurs règles commencent ainsi : donne l'id complet." : "Aucune règle avec cet id.");
     const patch: Record<string, unknown> = {};
     if (typeof a.regle === "string") {
-      const t = str(a.regle, 1000);
+      const lu = texteEntier(a.regle, REGLE_MAX, "Règle");
+      if ("erreur" in lu) return fail(lu.erreur);
+      const t = lu.texte;
       if (t.length < 5 || /[—–]/.test(t)) return fail("Texte trop court ou avec un tiret long.");
       patch.regle = t;
     }

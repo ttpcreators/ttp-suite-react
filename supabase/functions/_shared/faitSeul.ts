@@ -21,6 +21,8 @@ export const OUTILS_FAIT_SEUL: Record<string, string> = {
   noter_echange_contact: "Échange noté",
   ajouter_au_scouting: "Scouting",
   changer_statut_scouting: "Scouting",
+  noter_candidature: "Candidature notée",
+  noter_echange_createur: "Échange avec un créateur noté",
   sequence_contact: "Séquence",
   noter_droits: "Droits notés",
   creer_espace_createur: "Espace et alias d'un créateur",

@@ -47,11 +47,11 @@ describe("Le message « L'argent » sur Telegram", () => {
 
   it("les boutons qu'Alfred ajoute dessous restent des boutons", () => {
     // Le fichier tel qu'Alfred le dépose : le message de l'app, puis ses boutons.
-    const { sujet, texte } = extraireSujet(`${messageArgent(point())}\nBouton : Facture Nova = oui facture Nova`);
+    const { sujet, texte } = extraireSujet(`${messageArgent(point())}\nBouton : J'ai reversé Zoé = fait tâche 1a2b3c4d`);
     expect(sujet).toBe("L'argent");
     const messages = messagesFor("05-argent.txt", texte);
     expect(messages).toHaveLength(1);
-    expect(messages[0].boutons).toEqual([[{ text: "Facture Nova", callback_data: "oui facture Nova" }]]);
+    expect(messages[0].boutons).toEqual([[{ text: "J'ai reversé Zoé", callback_data: "fait tâche 1a2b3c4d" }]]);
     expect(messages[0].text).not.toContain("Bouton");
     expect(messages[0].text).not.toContain("Sujet");
   });

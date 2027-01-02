@@ -25,7 +25,7 @@ import { ilikeExact } from "../_shared/ilikeExact.ts";
 import { jourParis } from "../_shared/memoireAgence.ts";
 import type { BrouillonLu } from "./gmail.ts";
 import {
-  controlerKit, createursDuMail, kitDeclare, piecesKit, refusProspection, slugsCites,
+  controlerKit, createursDuMail, kitDeclare, kitsEnLigne, lienKitMort, piecesKit, refusProspection, slugsCites,
   type Controle, type FicheRoster, type Mesure, type PieceKit,
 } from "../_shared/mediakitControle.ts";
 
@@ -138,6 +138,13 @@ export async function verifierKitsDuMail(sb: SupabaseClient, m: MailAVerifier, m
   const copies = await copiesInterdites(sb, m);
   if (copies) return refuse(copies);
   const texte = `${m.objet}\n${m.texte}`;
+  // Un lien de media kit qui mène à une page introuvable (« /ana/ » pour « /anamilanovic/ », signalé par une
+  // marque en décembre, revu le 1er janvier 2027). Liste illisible : le mail n'est pas retenu pour ça.
+  if (slugsCites(texte).some((s) => s !== "agence")) {
+    const { data } = await sb.from("public_mediakit").select("name, mediakit, sort_order").order("sort_order").limit(500);
+    const mort = lienKitMort(texte, kitsEnLigne((data as { name: string | null; mediakit?: unknown }[] | null) ?? []));
+    if (mort) return refuse(`${m.envoiBrouillon ? "Rien n'est envoyé" : "Rien n'est préparé"} : ${mort}.`);
+  }
   const prospection = !m.reponse || m.pieces.length > 0 || slugsCites(texte).length > 0;
   // Un brouillon de réponse envoyé hors de la file : Marc vient de le valider, remarque déjà donnée.
   if (!prospection && m.envoiBrouillon && !m.enFile) return PASSE;

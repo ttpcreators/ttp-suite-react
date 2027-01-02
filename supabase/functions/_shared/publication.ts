@@ -44,6 +44,12 @@ export function verifierDatePublication(v: unknown): { valeur: string | null } |
   return { erreur: `Date de publication illisible (« ${s.slice(0, 40)} ») : AAAA-MM-JJ, sans heure.` };
 }
 
+/** Ce que répond un outil qui crée ou avance une collab dont la date manque : sans elle, rien ne prévient d'un retard. */
+export function manqueDate(c: CollabDatee): string {
+  if ((c.step ?? 1) >= ETAPE_PUBLIEE || c.status === "perdue" || c.status === "archivee" || datePublication(c)) return "";
+  return "Sa date de publication manque : cherche la (fil, brief, contrat) et note la (modifier_element, collabs, publication_le), sinon personne ne verra venir un retard.";
+}
+
 type Erreur = { code?: string; message?: string } | null;
 
 /**

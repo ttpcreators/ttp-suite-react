@@ -66,6 +66,14 @@ describe("les posts qui cartonnent", () => {
     expect(postLigne(top[0]).replace(/\s/g, " ")).toContain("2 600 vues (habituel 1 100, ×2,4)");
   });
 
+  it("des « j'aime » cachés ne valent pas zéro : pas de faux carton à côté d'eux", () => {
+    const caches = ["11-01", "11-02", "11-03", "11-04"].map((d) => ({ ...post(d, null, 0), likes: null, comments: 3 }));
+    const notes = noterPosts([...caches, post("11-07", null, 1500)]);
+    expect(notes[4]).toMatchObject({ habituel: 0, ratio: 0 });
+    expect(postsQuiCartonnent([...caches, post("11-07", null, 1500)], now)).toEqual([]);
+    expect(notes[0].score).toBe(0);
+  });
+
   it("passe aux interactions sans vues, et ne juge pas sur trop peu de posts", () => {
     const sansVues = [post("11-01", null, 100), post("11-02", null, 120), post("11-03", null, 90), post("11-08", null, 400)];
     expect(postsQuiCartonnent(sansVues, now)[0]).toMatchObject({ mesure: "interactions", id: "11-08" });

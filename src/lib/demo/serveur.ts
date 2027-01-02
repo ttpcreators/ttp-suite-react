@@ -6,6 +6,8 @@
 import { ASSOCIE_DEMO, COMPTE_DEMO, sessionDemo, type RoleDemo } from "./etat";
 import { donneesDemo, type Ligne, type Tables } from "./donnees";
 import { CHEMIN_DEMO } from "../fichierSur";
+import type { BilanSuivi, LigneSuivi } from "../suiviLiens";
+import type { Brut } from "../../../supabase/functions/_shared/mailsParCreateur.ts";
 
 const json = (corps: unknown, status = 200, entetes: Record<string, string> = {}) =>
   new Response(status === 204 ? null : JSON.stringify(corps), { status, headers: { "content-type": "application/json", ...entetes } });
@@ -150,6 +152,30 @@ function reglages(tables: Tables, a: Ligne): { ok: true } {
   return { ok: true };
 }
 
+/** La fonction SQL suivi_bilan, sur l'exemple : toute période rend les mêmes envois. */
+function bilanDemo(l: LigneSuivi[], veut: boolean | null): BilanSuivi {
+  const par = [...new Set(l.map((x) => x.email))].map((e) => l.filter((x) => x.email === e));
+  const ouvert = (p: LigneSuivi[]) => p.some((x) => x.ouvertures > 0), n = par.filter(ouvert).length;
+  return { mails: par.length, personnes: par.length, ont_ouvert: n, sous_7_jours: 0, pages: [], semaines: [], liste: par.filter((p) => veut === null || ouvert(p) === veut), visites: { personnes: n, fois: l.reduce((t, x) => t + x.ouvertures, 0) }, visites_liste: [] };
+}
+
+/** La fonction SQL mails_par_createur, sur l'exemple : des adresses inventées, une réponse sur quelques-unes. */
+function mailsParCreateurDemo(noms: string[]): Brut {
+  const jour = (j: number) => new Date(Date.now() - j * 86_400_000).toISOString();
+  const OUI = "Bonjour, son profil nous plaît beaucoup, pouvez-vous nous envoyer ses tarifs et son media kit ?";
+  const NON = "Bonjour, malheureusement nous ne sommes pas intéressés pour le moment.";
+  return {
+    depuis: jour(90), sans_nom: 12,
+    createurs: noms.map((nom, i) => ({
+      nom, collabs: [3, 1, 0, 2][i % 4], discussions: [1, 0, 2, 0][i % 4],
+      contacts: Array.from({ length: [46, 38, 31, 24][i % 4] }, (_, k) => ({
+        a: `contact${k}@example.com`, le: jour(12 + k), mails: 1 + (k % 2),
+        recus: k % (4 + i) === 0 ? [{ objet: null, extrait: k % 3 ? NON : OUI, de: `contact${k}@example.com`, le: jour(8 + k) }] : null,
+      })),
+    })),
+  };
+}
+
 export function serveurDemo(role: RoleDemo): (req: Request, url: URL) => Promise<Response> {
   const d = donneesDemo(role, new Date());
   /** Comme la vraie base : un compteur par table, qui bouge à chaque écriture (src/lib/lectures.ts). */
@@ -164,6 +190,11 @@ export function serveurDemo(role: RoleDemo): (req: Request, url: URL) => Promise
       if (nom === "compteurs_tables") return json(Object.fromEntries(Object.keys(d.tables).flatMap((t) => ["public", "agent"].map((s) => [`${s}.${t}`, String(ecrits[t] ?? 0)]))));
       if (nom === "taches_personnes") return json([{ user_id: COMPTE_DEMO.agency, nom: "Camille", genre: "agence" }, { user_id: ASSOCIE_DEMO, nom: "Alex", genre: "agence" }]);
       if (nom === "creator_mails_envoyes") return json({ j30: { mails: 128, marques: 74, reponses: 12 }, j7: { mails: 34, marques: 29, reponses: 3 } });
+      if (nom === "suivi_bilan") {
+        const { p_ouvert } = ((await req.json().catch(() => ({}))) ?? {}) as { p_ouvert?: boolean | null };
+        return json(bilanDemo((d.tables.suivi_resume ?? []) as unknown as LigneSuivi[], p_ouvert ?? null));
+      }
+      if (nom === "mails_par_createur") return json(mailsParCreateurDemo((d.tables.creators ?? []).map((c) => String(c.name))));
       if (nom.startsWith("app_state_")) ecrits.module_rows = (ecrits.module_rows ?? 0) + 1;
       if (nom.startsWith("app_state_")) return json(reglages(d.tables, ((await req.json().catch(() => ({}))) ?? {}) as Ligne));
       return json(null);
