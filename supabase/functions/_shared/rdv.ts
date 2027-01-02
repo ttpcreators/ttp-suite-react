@@ -151,9 +151,13 @@ export function occupeDepuisEvenements(items: readonly EvenementAgenda[] | null 
 }
 
 /** Un rendez-vous du Planning de l'app (table `events`), réduit à ce qui occupe l'agenda. */
-export type RdvApp = { date?: string | null; time?: string | null; type?: string | null; interne?: boolean | null };
-/** Une échéance de l'app (« Tâche : … », « Poster pour… ») ne prend pas la journée. */
-export const estEcheance = (e: RdvApp): boolean => e.type === "deadline" || e.interne === true;
+export type RdvApp = { date?: string | null; time?: string | null; type?: string | null; interne?: boolean | null; source?: string | null; who?: string | null };
+/**
+ * Une journée entière qui ne prend pas celle de Marc : une échéance de l'app (« Tâche : … », « Poster pour… »), ou
+ * la date d'un créateur (ce qu'il note dans son espace, « Absent » compris, sa publication, son voyage).
+ */
+export const estEcheance = (e: RdvApp): boolean =>
+  e.type === "deadline" || e.interne === true || e.source === "creator" || (!!e.who?.trim() && (e.type === "collab" || e.type === "voyage"));
 
 /** Les moments occupés d'après le Planning de l'app : une heure par rendez-vous, la journée sans heure. */
 export function occupeDepuisApp(evs: readonly RdvApp[]): Occupe[] {
@@ -332,7 +336,9 @@ export type CarnetRdv =
   | { etat: "rate" };
 
 /**
- * La tâche interne d'une réservation : titre et description. L'adresse saisie n'est pas confirmée
+ * La tâche interne d'une réservation : titre et description. Rangée tout de suite avec les tâches terminées (Gianni,
+ * 2 janvier 2027 : « une visio déjà dans l'agenda n'a pas besoin d'une tâche en plus »), elle garde la fiche du
+ * contact et compte dans le tableau du lundi, sans rester des jours dans la to-do de Marc. L'adresse saisie n'est pas confirmée
  * par mail, donc une fiche existante n'est pas modifiée (la description dit quoi vérifier), et une
  * tâche « Visio : marque » déjà ouverte n'est jamais réécrite : la réservation fait alors sa propre
  * tâche « Réservation : marque » (`visioOuverte`).
@@ -375,7 +381,7 @@ export function quandFr(jour: string, heure: string): string {
  * Aucun texte du visiteur (nom, marque, besoin), comme pour le push : la page est publique.
  */
 export function texteTelegramRdv(jour: string, heure: string, duree: number): string {
-  return `Visio réservée : ${quandFr(jour, heure)} (${duree} min). La fiche du contact est dans la to-do de l'app.`;
+  return `Visio réservée : ${quandFr(jour, heure)} (${duree} min). La fiche du contact est dans la to-do de l'app, avec les tâches terminées.`;
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -393,7 +399,7 @@ export function mailRdv(o: { nom: string; email: string; marque: string; message
     `<p>${esc(uneLigne(o.nom))}, ${esc(uneLigne(o.marque))}<br>${esc(uneLigne(o.email))}</p>`,
     o.meet ? `<p>Lien Meet : <a href="${esc(o.meet)}">${esc(o.meet)}</a></p>` : "",
     o.message ? `<p>Son message (écrit par le contact) :<br>${esc(o.message).replace(/\r?\n/g, "<br>")}</p>` : "",
-    `<p style="color:#777;font-size:12px">Envoyé par la page de rendez-vous de TTP Suite. La fiche complète est dans la to-do de l'app, le rendez-vous est dans Google Agenda.</p>`,
+    `<p style="color:#777;font-size:12px">Envoyé par la page de rendez-vous de TTP Suite. La fiche complète est dans la to-do de l'app, avec les tâches terminées ; le rendez-vous est dans Google Agenda.</p>`,
   ].filter(Boolean).join("");
   return { subject: `Visio réservée : ${uneLigne(o.marque).slice(0, 60)}, ${quand}`, html };
 }

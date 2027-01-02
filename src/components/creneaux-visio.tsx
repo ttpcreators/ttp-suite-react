@@ -35,7 +35,7 @@ function useRdvs(jusque: string): Rdv[] | null {
   useEffect(() => {
     let vif = true;
     const hier = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-    void supabase.from("events").select("date,time,type,interne,title").gte("date", hier).lte("date", jusque).or("deleted.is.null,deleted.eq.false").limit(1000)
+    void supabase.from("events").select("date,time,type,interne,source,who,title").gte("date", hier).lte("date", jusque).or("deleted.is.null,deleted.eq.false").limit(1000)
       .then(({ data, error }) => { if (vif && !error) setRdvs((data ?? []) as Rdv[]); });
     return () => { vif = false; };
   }, [jusque, live]);

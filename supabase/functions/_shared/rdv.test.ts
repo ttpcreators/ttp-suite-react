@@ -87,6 +87,18 @@ describe("les règles de Marc (2 janvier 2027)", () => {
     expect(occupeDepuisApp([{ date: "2026-11-24", time: "—", type: "deadline" }, { date: "2026-11-24", time: "", type: "call", interne: true }])).toEqual([]);
     expect(heures(ancien, "2026-11-24", occupeDepuisApp([{ date: "2026-11-24", time: "—", type: "voyage" }]))).toEqual([]);
   });
+  it("la journée d'un créateur n'est pas celle de Marc : son absence, sa publication, son voyage", () => {
+    const jour = { date: "2026-11-24", time: "—" };
+    expect(occupeDepuisApp([
+      { ...jour, type: "event", source: "creator", who: "Zoé Testeuse" },
+      { ...jour, type: "collab", source: "agency", who: "Zoé Testeuse" },
+      { ...jour, type: "voyage", source: "agency", who: "Zoé Testeuse" },
+    ])).toEqual([]);
+    // Un évènement noté par l'agence, même avec un créateur : Marc y est peut-être, la journée reste prise.
+    expect(occupeDepuisApp([{ ...jour, type: "event", source: "agency", who: "Zoé Testeuse" }])).toHaveLength(1);
+    // Avec une heure, c'est un vrai rendez-vous de l'agenda.
+    expect(occupeDepuisApp([{ date: "2026-11-24", time: "14:00", type: "shoot", source: "creator", who: "Zoé Testeuse" }])).toHaveLength(1);
+  });
   it("fermer puis rouvrir une heure, en ouvrir une de plus", () => {
     const ferme = basculerHeure(ancien, NOW, "2026-11-24", "15:00", false);
     expect(heures(ferme)).not.toContain("15:00");
@@ -168,7 +180,7 @@ describe("lireRdv et lireReservation", () => {
     expect(m.html).not.toContain("Son message");
   });
   it("texteTelegramRdv : le créneau, sans texte du visiteur", () => {
-    expect(texteTelegramRdv("2026-11-24", "14:30", 30)).toBe("Visio réservée : mardi 24 novembre à 14 h 30 (30 min). La fiche du contact est dans la to-do de l'app.");
+    expect(texteTelegramRdv("2026-11-24", "14:30", 30)).toBe("Visio réservée : mardi 24 novembre à 14 h 30 (30 min). La fiche du contact est dans la to-do de l'app, avec les tâches terminées.");
   });
 });
 

@@ -9,7 +9,8 @@
 //        texte fixes : INVITATION_RDV, rien de ce que le visiteur a écrit), puis titre de
 //        l'agenda changé sans nouveau mail pour dire qui c'est (titreRdv : @ du carnet ou du
 //        scouting, sinon la marque, nettoyés), tâche
-//        « Visio : marque » avec la fiche pour Marc, push générique à l'agence, message Telegram
+//        « Visio : marque » avec la fiche pour Marc, déjà terminée (la visio est dans l'agenda,
+//        il n'y a rien à faire de plus), push générique à l'agence, message Telegram
 //        à Marc (secrets ALFRED_BOT_TOKEN et TELEGRAM_CHAT_ID, comme agent-watchdog ; sans eux,
 //        rien) et mail à la boîte partnerships@ (qui, quand, lien Meet, message du contact).
 //        L'adresse saisie n'est pas confirmée par mail : une fiche du carnet qui a cette adresse
@@ -61,7 +62,7 @@ async function mailAgence(sb: Sb, m: { subject: string; html: string }): Promise
  */
 async function planningApp(sb: Sb, c: RdvConfig, now: Date): Promise<{ echeances: Set<string>; pasEncoreGoogle: Occupe[] }> {
   const jour = (n: number) => new Date(now.getTime() + n * 86_400_000).toISOString().slice(0, 10);
-  const { data, error } = await sb.from("events").select("date,time,type,interne,google_event_id")
+  const { data, error } = await sb.from("events").select("date,time,type,interne,source,who,google_event_id")
     .gte("date", jour(-1)).lte("date", jour(c.horizonJours + 2)).or("deleted.is.null,deleted.eq.false").limit(1000);
   if (error) throw new Error(`planning_${error.code ?? "?"}`);
   const lignes = (data ?? []) as (RdvApp & { google_event_id: string | null })[];
@@ -244,11 +245,11 @@ Deno.serve(async (req: Request) => {
   // jamais réécrite : la réservation fait alors sa propre tâche « Réservation : marque » (tacheRdv).
   const { data: deja } = await sb.from("todos").select("id").eq("text", `Visio : ${couper(r.marque, 80)}`).or("done.is.null,done.eq.false").limit(1);
   const t = tacheRdv({ r, duree: c.duree, meet: meet || undefined, carnet, visioOuverte: (deja ?? []).length > 0 });
-  const tache = await sb.from("todos").insert({ text: t.text, descr: t.descr, priority: "haute", due: r.jour, done: false }).select("id").maybeSingle<{ id: string }>().then((x) => x, () => null);
+  const tache = await sb.from("todos").insert({ text: t.text, descr: t.descr, priority: "haute", due: r.jour, done: true, status: "Fait", done_by: "Page de rendez-vous" }).select("id").maybeSingle<{ id: string }>().then((x) => x, () => null);
   if (tache?.error) console.warn("rdv tâche Visio refusée", tache.error.message);
 
   if (pushReady()) {
-    await sendTo(sb, { agency: true }, makePayload({ kind: "team", title: "Visio réservée", body: "Un contact a réservé une visio. Détail dans la to-do et le planning.", url: deepLinkUrl({ open: "view", view: "todo", ...(tache?.data ? { item: tache.data.id } : {}) }), tag: "ttp-rdv" })).catch(() => {});
+    await sendTo(sb, { agency: true }, makePayload({ kind: "team", title: "Visio réservée", body: "Un contact a réservé une visio. Sa fiche est dans la to-do, le rendez-vous dans le planning.", url: deepLinkUrl({ open: "view", view: "todo", ...(tache?.data ? { item: tache.data.id } : {}) }), tag: "ttp-rdv" })).catch(() => {});
   }
   // Deux traces en plus du push (qui n'arrive que sur un téléphone abonné), envoyées en même
   // temps. Le rendez-vous est déjà pris : un envoi raté ne fait jamais échouer la réservation.
