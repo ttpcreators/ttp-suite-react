@@ -6,7 +6,8 @@
 //     _shared/reponseProspect.ts, audit du 24/11 point M23) et notée dans son journal, et une
 //     tâche est créée : « Visio : [marque] » avec le lien de rendez-vous, « Recontacter » datée
 //     plus tard, ou « Refus » qui propose la liste « ne plus contacter » (rien d'automatique,
-//     aucun mail envoyé) ;
+//     aucun mail envoyé). Intéressé, et sa visio est déjà dans l'agenda : pas de tâche en plus
+//     (Gianni, 2 janvier 2027) ;
 //   - un rebond : l'adresse est marquée « en erreur » sur la fiche et sa séquence s'arrête.
 // Depuis le 28/11 (_shared/mailRecu.ts) : l'expéditeur est l'adresse réelle de l'en-tête From ;
 // un rebond n'est lu que dans un vrai avis de non-remise qui suit un envoi réel de l'agence à
@@ -23,6 +24,7 @@ import { classerReponse, noteReponse, reponseSequence, tacheReponse, textesTache
 import { adresseDe, estRobot, nomAffiche } from "../_shared/mailRecu.ts";
 import { ilikeContient, ilikeExact, lignesExactes } from "../_shared/ilikeExact.ts";
 import { lignesVers } from "../_shared/fileEnvoi.ts";
+import { citeMarque } from "../_shared/ventesAJour.ts";
 
 // deno-lint-ignore no-explicit-any
 type Sb = { from: (t: string) => any };
@@ -68,6 +70,18 @@ async function noterRebondFile(sb: Sb, rebond: string, now: Date): Promise<boole
   if (!ids.length) return false;
   const { data: file } = await sb.from("envoi_file").update({ erreur: `rebond : adresse refusée par le serveur (${rebond})` }).in("id", ids).select("id");
   return Array.isArray(file) && file.length > 0;
+}
+
+/** Un appel à venir avec cette personne est déjà dans le Planning. Lecture ratée : non, la tâche se crée. */
+async function visioPrevue(sb: Sb, c: { marque: string; personne: string; email: string; jour: string }): Promise<boolean> {
+  const { data, error } = await sb.from("events").select("title, description").eq("deleted", false).in("type", ["call", "reunion"]).gte("date", c.jour).limit(300);
+  if (error) return false;
+  const plat = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const nom = /\s/.test(c.personne.trim()) ? plat(c.personne.trim()) : "";
+  return ((data ?? []) as Record<string, unknown>[]).some((e) => {
+    const t = `${e.title ?? ""} ${e.description ?? ""}`;
+    return citeMarque(t, c.marque) || t.toLowerCase().includes(c.email) || (!!nom && plat(t).includes(nom));
+  });
 }
 
 export async function suivreReponses(sb: Sb, mails: Mail[], domaineAgence: string): Promise<{ reponses: number; douteuses: number; rebonds: number }> {
@@ -134,6 +148,7 @@ export async function suivreReponses(sb: Sb, mails: Mail[], domaineAgence: strin
       objet: m.subject, extrait: m.snippet, jour,
       visio: verifie && enSequence && seq ? tacheVisio(fiche, seq, m) : null,
     });
+    if (classe === "interesse" && await visioPrevue(sb, { marque, personne: String(fiche.person ?? ""), email: from, jour })) continue;
     const descr = verifie ? t.descr : `${NON_VERIFIE}\n${t.descr}`;
     const { data: deja } = await sb.from("todos").select("id").eq("text", t.text).or("done.is.null,done.eq.false").limit(1);
     if (!(deja ?? []).length) {

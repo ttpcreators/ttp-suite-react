@@ -217,7 +217,7 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
 
   const suite = role === "agency" ? donneesAgence({ uid, iso, jour, creators }) : { tables: {}, reglages: {} };
   const module_rows: Ligne[] = [
-    { id: uid("b", 1), module: "__app_state__", a: JSON.stringify({ objectifs: null, engagementHistory: mesures, creatorJournal: journal, mailSettings: { signatureHtml: SIGNATURE_DEMO, signatureOn: true, delaySec: 10 }, ...suite.reglages }), created_at: iso(-300) },
+    { id: uid("b", 1), module: "__app_state__", a: JSON.stringify({ objectifs: null, engagementHistory: mesures, creatorJournal: journal, rdvMarc: { actif: true, delaiHeures: 20, horizonJours: 14, plages: [1, 2, 3, 4, 5].map((jour) => ({ jour, debut: "10:00", fin: "18:00" })) }, mailSettings: { signatureHtml: SIGNATURE_DEMO, signatureOn: true, delaySec: 10 }, ...suite.reglages }), created_at: iso(-300) },
     { id: uid("b", 2), module: "__finance_state__", a: JSON.stringify({}), created_at: iso(-300) },
   ];
   const profil = { user_id: COMPTE_DEMO[role], role, creator_name: role === "creator" ? nom(0) : null, agency_role: role === "agency" ? "founder" : null, display_name: role === "creator" ? nom(0) : "Camille", created_at: iso(-300) };
