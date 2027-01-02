@@ -3460,7 +3460,7 @@ create table if not exists public.activity_events (
   updated_at   timestamptz not null default now(),
   target       text not null check (target in ('creator', 'agency')),
   creator      text not null,                 -- créateur concerné (destinataire si target = creator)
-  object_type  text not null check (object_type in ('todo', 'idea', 'brief', 'mail', 'document', 'creator')),
+  object_type  text not null check (object_type in ('todo', 'idea', 'brief', 'mail', 'document', 'creator', 'event', 'gift', 'contact', 'post', 'roadmap')),
   object_id    text not null,
   object_title text,
   what         text not null,                 -- new | text | description | subtask | progress | update | note | status
@@ -3474,7 +3474,7 @@ create index if not exists activity_events_object_idx on public.activity_events 
 -- Dépôts et infos du créateur en plus (sql/2026-11-27-reperes-depots-infos.sql), aussi sur une base créée avant.
 alter table public.activity_events drop constraint if exists activity_events_object_type_check;
 alter table public.activity_events add constraint activity_events_object_type_check
-  check (object_type in ('todo', 'idea', 'brief', 'mail', 'document', 'creator'));
+  check (object_type in ('todo', 'idea', 'brief', 'mail', 'document', 'creator', 'event', 'gift', 'contact', 'post', 'roadmap'));
 
 alter table public.activity_events enable row level security;
 -- Lecture : des deux côtés, un repère n'est lu que si son objet existe encore (tâche, idée,
@@ -3697,6 +3697,12 @@ begin
          and coalesce((j->>'done')::boolean, false) and not coalesce((o->>'done')::boolean, false) then
         changes := changes || array[array['done', title]];
       end if;
+      -- Le créateur dépose un fichier sur une tâche.
+      if actor = 'creator'
+         and (case when jsonb_typeof(j->'attachments') = 'array' then jsonb_array_length(j->'attachments') else 0 end)
+           > (case when jsonb_typeof(o->'attachments') = 'array' then jsonb_array_length(o->'attachments') else 0 end) then
+        changes := changes || array[array['file', title]];
+      end if;
     end if;
     if coalesce(array_length(changes, 1), 0) = 0 then return new; end if;
 
@@ -3785,7 +3791,7 @@ begin
       if changed then
         perform public.log_activity_event('creator', nm, 'brief', new.id::text, title, 'update', who, j->>'deliverables');
       end if;
-    elsif (j - 'updated_at') is distinct from (o - 'updated_at') then
+    elsif pg_trigger_depth() = 1 and (j - 'updated_at') is distinct from (o - 'updated_at') then
       perform public.log_activity_event('agency', nm, 'brief', new.id::text, title, 'update', who, j->>'status');
     end if;
   exception when others then
@@ -8312,10 +8318,6 @@ begin
 end $$;
 
 -- ── Tout ce qu'un créateur fait arrive dans la cloche de l'agence (sql/2027-01-02-actions-createurs-cloche.sql) ──
-alter table public.activity_events drop constraint if exists activity_events_object_type_check;
-alter table public.activity_events add constraint activity_events_object_type_check
-  check (object_type in ('todo', 'idea', 'brief', 'mail', 'document', 'creator', 'event', 'gift', 'contact', 'post', 'roadmap'));
-
 create or replace function public.action_createur_cloche() returns trigger
   language plpgsql security definer set search_path = public, pg_temp as $$
 declare

@@ -1397,7 +1397,7 @@ export function CreatorSpace({
       toast(t("Ça n'a pas marché. Réessaie dans un instant."));
     } else if (!preview && status === "publie" && status !== prev) {
       const g = gifts.find((x) => x.id === id);
-      notifyAgency("nouvelle", name, `Contenu publié pour le cadeau ${(g?.brand || g?.product || "").trim()}`.trim());
+      notifyAgency("nouvelle", name, `Contenu publié pour le cadeau ${(g?.brand || g?.product || "").trim()}`.trim(), id, "gifting");
     }
   };
   const [giOpen, setGiOpen] = useState(false);

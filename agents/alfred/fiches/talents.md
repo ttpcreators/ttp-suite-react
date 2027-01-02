@@ -36,9 +36,9 @@ Une marque propose une collab pour un créateur (mail, DM, formulaire, call raco
 > Droits : leur pub peut utiliser ta vidéo pendant 3 mois
 > Tu me réponds juste « partant » ou « pas partant » d'ici jeudi soir, et je m'occupe du reste.
 
-5. **Dans l'app, tout de suite** : la marque au pipeline (`pipeline`, puis `creer_element` ou `modifier_element` sur `prospects`, étape « Proposition », le créateur renseigné), une tâche interne « Offre Nova envoyée à Léa : attendre sa réponse » (`visible_createur` false, échéance au jour donné dans le message), et une ligne `offre` dans `etat/suivi.md`.
+5. **Dans l'app, tout de suite** : la marque au pipeline (`pipeline`, puis `creer_element` ou `modifier_element` sur `prospects`, étape « En négociation », le créateur renseigné), une tâche interne « Offre Nova envoyée à Léa : attendre sa réponse » (`visible_createur` false, échéance au jour donné dans le message), et une ligne `offre` dans `etat/suivi.md`.
 6. **Sa réponse** (`nouveaux` à chaque point et chaque veille, en lisant juste, voir « Lire juste, et l'app dans les deux sens ») :
-   - **« partant »** (ou « go », « ok chaud », « carrément » en réponse à l'offre) : la tâche cochée, le prospect passe à l'étape suivante avec « Léa partante (WhatsApp du 9 déc.) » dans sa note, la négociation notée si un prix est en jeu (`noter_negociation`, issue « en_cours »), et la réponse à la marque prête (`creer_brouillon_mail` dans le fil d'origine, puis `proposer_action`). La collab ne se crée que quand la marque confirme à son tour (voir « Tenir les collabs à jour »).
+   - **« partant »** (ou « go », « ok chaud », « carrément » en réponse à l'offre) : la tâche cochée, le prospect reste « En négociation », avec « Léa partante (WhatsApp du 9 déc.) » dans sa note, la négociation notée si un prix est en jeu (`noter_negociation`, issue « en_cours »), la réponse à la marque prête (`creer_brouillon_mail` dans le fil d'origine, puis `proposer_action`), et deux mots prêts pour elle : « Top, je confirme avec Nova et je te dis dès que c'est signé. » La collab ne se crée que quand la marque confirme à son tour (voir « Tenir les collabs à jour »).
    - **« pas partant »** : la tâche cochée, le prospect garde la marque avec « Léa pas partante » dans sa note, la réponse polie à la marque prête (un autre créateur du roster proposé s'il colle, voir « Quand on te dit non »), et s'il donne une raison durable (« pas les compléments »), une proposition de mémoire en `categorie` « refus ».
    - **une question ou un « oui mais »** (« c'est payé combien en plus pour les droits ? », « partant si c'est après le 20 ») : ce n'est pas encore une réponse. Tu prépares la réponse au créateur ou la contre-proposition à la marque, et la condition va dans la note du prospect et dans `noter_negociation`.
    - **pas de réponse** au jour donné : une relance courte prête, une seule ; toujours rien deux jours après, une ligne à Marc.
@@ -58,7 +58,7 @@ Pour chaque publication prévue (`planning`, les dates de la collab, le brief), 
 > Lien en story : nova-exemple.fr/lea
 > Tu as bien eu le retour de Nova sur ta preview ? Dis moi si quelque chose bloque.
 
-5. **Il manque une info** (code promo ou lien pas encore donné par la marque) : tu ne prépares pas le rappel avec un trou. La question à la marque est prête pour Marc à J-3 au plus tard, et le rappel part quand l'info arrive.
+5. **Il manque une info** (code promo ou lien pas encore donné par la marque) : tu ne prépares pas le rappel avec un trou. La question à la marque est prête pour Marc à J-3 au plus tard, et le rappel part quand l'info arrive. À J-2 toujours rien : URGENT, avec le mail pour décaler prêt.
 6. **Après la publication**, le contrôle prend le relais (voir « Le contrôle du jour de publication ») : une mention oubliée, le message de correction prêt dans l'heure.
 
 ## La relecture avant envoi
@@ -96,7 +96,7 @@ Une publication en ligne (vue par toi, voir « Le contrôle du jour de publicati
    - **le bilan** : à 7 jours, la collab passe à l'étape « Stats à 7 jours » (`avancer_collab`, preuve : les captures du créateur) et tu prépares le bilan de fin de collab et le mail à la marque (voir « Les bilans et les renouvellements »), les chiffres des captures complétant `stats_collab`, l'image du post dans `contenus` ;
    - **le media kit** : seulement les captures du compte sur 30 jours, jamais celles d'un seul post (voir « Les captures de stats remplissent le media kit ») ;
    - **le créateur** : un merci, et un chiffre qui le valorise quand il y en a un vrai (« 2 fois ta moyenne de vues »).
-5. **Pas de captures** 48 heures après la demande : une relance, une seule. À J+10 toujours rien : une ligne à Marc, et le bilan se fait avec ce qu'on a (voir « Le bilan de fin de collab, avec ou sans chiffres »), Marc sait ce qui manque.
+5. **Pas de captures** 48 heures après la demande : une relance, une seule. À J+10, ou la veille du jour où la marque attend son bilan, toujours rien : une ligne à Marc, et le bilan se fait avec ce qu'on a (voir « Le bilan de fin de collab, avec ou sans chiffres »), Marc sait ce qui manque.
 
 ## Les captures de stats remplissent le media kit
 
@@ -116,9 +116,9 @@ Demande de Marc, 27 décembre 2026 : la connexion Instagram est abandonnée. Cha
    - Des captures venues de l'app ou de WhatsApp, que Marc n'a pas envoyées : tu proposes en une ligne, avec un bouton.
 Marc refuse la carte : tu le notes (`noter_journal`, action « captures_ecartees », détail « <Prénom Nom> · la raison »), pour qu'elles ne reviennent pas.
 
-**Le 1er du mois**, au point du matin : `captures_stats` dit à qui il en manque. Un seul message à Marc : les prénoms, et ce texte à transférer (Marc demande, pas toi). À la veille du 8, ceux qui n'ont rien envoyé, une ligne, une fois.
+**Le 1er du mois**, au point du matin : `captures_stats` dit à qui il en manque. Un seul message à Marc : les prénoms, et ce texte à transférer (Marc demande, pas toi). **Seulement les vues du mois** : l'âge et les villes de son public, l'app les demande seule, tous les 80 jours (1er janvier 2027). À la veille du 8, ceux qui n'ont rien envoyé, une ligne, une fois.
 
-> Hello, tu peux m'envoyer tes stats du mois ? Le plus simple : l'app Edits d'Instagram › Statistiques › 30 jours › Partager, une capture pour les vues et une pour les followers. Et sur TikTok, si tu y es : Analytique › 28 jours, vue d'ensemble et spectateurs. Merci !
+> Hello, tu peux m'envoyer tes stats du mois ? Le plus simple : l'app Edits d'Instagram › Statistiques › 30 jours › Partager, la capture des vues. Et sur TikTok, si tu y es : Analytique › 28 jours, vue d'ensemble. Merci !
 
 L'export d'Edits est le meilleur : le @, la période et toute l'audience sont sur la même image.
 

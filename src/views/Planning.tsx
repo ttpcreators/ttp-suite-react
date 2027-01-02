@@ -18,6 +18,7 @@ import { FolderTabs, type FolderTabItem } from "@/components/ui/folder-tabs";
 import { useVisitedTabs } from "@/lib/useVisitedTabs";
 import { useNavSub, useSetNavSub } from "@/lib/navSub";
 import { requestIntent, useIntent } from "@/lib/openIntent";
+import { CreneauxVisio } from "@/components/creneaux-visio";
 import { IgPlanner } from "@/components/IgPlanner";
 import { KIND_LABEL, type PlanKind } from "@/lib/igPlanner";
 import { useAppState, type AppState } from "@/lib/appState";
@@ -33,8 +34,8 @@ import { LoadingRows } from "@/components/ui/loading";
 import { Accordeon } from "@/components/ui/accordeon";
 
 /**
- * PLANNING = 2 onglets : l'AGENDA (rendez-vous, échéances de briefs / to-do /
- * factures, fins de contrat et d'exclusivité, anniversaires, posts Instagram programmés) et les POSTS INSTAGRAM du compte TTP
+ * PLANNING = 3 onglets : l'AGENDA (rendez-vous, échéances de briefs / to-do /
+ * factures, fins de contrat et d'exclusivité, anniversaires, posts Instagram programmés), les CRÉNEAUX de visio (réservation en ligne) et les POSTS INSTAGRAM du compte TTP
  * (programmation, publiés tout seuls à l'heure). Un clic sur un post de l'agenda
  * ouvre ce post dans l'onglet Posts Instagram.
  */
@@ -66,15 +67,15 @@ function AlerteProches({ proches, prete }: { proches: ReturnType<typeof sponsosR
 }
 
 export function Planning() {
-  const [tab, setTab] = useState<"agenda" | "instagram">("agenda");
+  const [tab, setTab] = useState<Onglet>("agenda");
   const [focus, setFocus] = useState<string | null>(null);
   const [rdv, setRdv] = useState<string | null>(null);
   const sub = useNavSub();
   const setNavSub = useSetNavSub();
   useEffect(() => {
-    if (sub === "agenda" || sub === "instagram") setTab(sub);
+    if (estOnglet(sub)) setTab(sub);
   }, [sub]);
-  const go = (v: "agenda" | "instagram") => {
+  const go = (v: Onglet) => {
     setTab(v);
     setNavSub(v);
   };
@@ -87,7 +88,7 @@ export function Planning() {
   const visited = useVisitedTabs(tab);
   return (
     // Sous-pages en onglets « dossier » (comme Agents), synchronisées avec la sidebar.
-    <FolderTabs label="Sous-pages Planning" items={PLANNING_TABS} value={tab} onValueChange={(v) => go(v === "instagram" ? "instagram" : "agenda")}>
+    <FolderTabs label="Sous-pages Planning" items={PLANNING_TABS} value={tab} onValueChange={(v) => go(estOnglet(v) ? v : "agenda")}>
       {visited.includes("agenda") && (
         <div hidden={tab !== "agenda"}>
           <Agenda
@@ -100,6 +101,11 @@ export function Planning() {
           />
         </div>
       )}
+      {visited.includes("creneaux") && (
+        <div hidden={tab !== "creneaux"}>
+          <CreneauxVisio />
+        </div>
+      )}
       {visited.includes("instagram") && (
         <div hidden={tab !== "instagram"}>
           <IgPlanner focusId={focus} onFocused={() => setFocus(null)} />
@@ -109,9 +115,12 @@ export function Planning() {
   );
 }
 
+type Onglet = "agenda" | "creneaux" | "instagram";
+const estOnglet = (v: unknown): v is Onglet => v === "agenda" || v === "creneaux" || v === "instagram";
 const PLANNING_TABS: FolderTabItem[] = [
   { value: "agenda", label: "Agenda" },
-  { value: "instagram", label: "Posts Instagram" },
+  { value: "creneaux", label: "Créneaux" },
+  { value: "instagram", label: "Posts Instagram", short: "Posts" },
 ];
 
 const CREATOR_FILTER_KEY = "ttp:planning-createur";

@@ -296,7 +296,7 @@ Deno.serve(async (req: Request) => {
       const { data: cr } = await sb.from("creators").select("id").eq("name", rawWho).limit(1);
       creatorId = ((cr ?? []) as { id: string }[])[0]?.id ?? null;
     }
-    const activityTitle = customText(texts, KEYA[aKind] ?? "a_task", DEFA[aKind] ?? "{createur} · nouvelle activité")
+    const activityTitle = customText(texts, KEYA[aKind] ?? "", DEFA[aKind] ?? "{createur} · nouvelle activité")
       .replace(/\{createur\}/g, who)
       .slice(0, 120);
     // Tag STABLE par créateur (pas Date.now()) : deux notifs d'activité du même

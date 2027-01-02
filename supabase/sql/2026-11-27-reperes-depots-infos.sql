@@ -2,6 +2,7 @@
 -- 2026-11-27 · Vague 1 : repères « nouveau » pour les dépôts et les infos du créateur,
 -- plus de pastille pour un objet supprimé, dépôt relié à sa collab
 -- Titre Supabase : « Repères dépôts et infos »
+-- Ne plus relancer après le 2 janvier 2027 : ce fichier remet la contrainte à 6 types.
 -- ----------------------------------------------------------------------------
 -- Pourquoi (audit du 27/11, points W5, W9, WC3, WC4, W17) :
 --   • le contenu, la facture et les captures de stats déposés par un créateur ne laissaient

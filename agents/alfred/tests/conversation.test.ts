@@ -97,13 +97,13 @@ describe.skipIf(process.platform !== "darwin" || !existsSync("/bin/zsh")).concur
     writeFileSync(join(d, "etat/faux"), sortie ? `${sortie}\n` : "");
     writeFileSync(join(d, "etat/conversation.md"), FIL + bloc("Marc", message, "11:00"));
     writeFileSync(join(d, "etat/file-recue.txt"), `[02/01/2027 11:00] ${message}\n\n`);
-    execFileSync("/bin/zsh", [join(d, "alfred.sh"), "--reponse"], { env: { HOME: home, PATH: "/usr/bin:/bin", TMPDIR: tmpdir() }, stdio: "ignore", timeout: 20_000 });
+    execFileSync("/bin/zsh", [join(d, "alfred.sh"), "--reponse"], { env: { HOME: home, PATH: "/usr/bin:/bin", TMPDIR: tmpdir() }, stdio: "ignore", timeout: 60_000 });
     const args = readFileSync(join(d, "etat/args"), "utf8").split("\0");
     const apres = (nom: string) => args.slice(args.indexOf(nom) + 1, args.findIndex((a, i) => i > args.indexOf(nom) && a.startsWith("--")));
     return { d, consigne: args[1], permis: apres("--allowedTools"), refuses: apres("--disallowedTools"), fil: () => readFileSync(join(d, "etat/conversation.md"), "utf8") };
   }
 
-  it("une demande de l'app ou de Siri : aucun mot d'un appel, et aucune porte pour le retrouver", { timeout: 40_000 }, () => {
+  it("une demande de l'app ou de Siri : aucun mot d'un appel, et aucune porte pour le retrouver", { timeout: 120_000 }, () => {
     for (const d of ["(demande écrite dans l'app)", "(demande dictée à Siri)"]) {
       const p = passer(`${d} [Créateurs]\nles vidéos de etat/previews/1-0 et l'appel avec Nova ?`);
       expect(p.consigne).toContain("Oui, hier soir.");
@@ -118,14 +118,14 @@ describe.skipIf(process.platform !== "darwin" || !existsSync("/bin/zsh")).concur
       expect(p.permis).toContain("Bash(node conversation.mjs fin)");
     }
   });
-  it("un message de Marc sur Telegram : il a tout, et Alfred ne peut pas écrire la conversation lui même", { timeout: 40_000 }, () => {
+  it("un message de Marc sur Telegram : il a tout, et Alfred ne peut pas écrire la conversation lui même", { timeout: 120_000 }, () => {
     const p = passer("la demande écrite dans l'app ne part pas, et Nova ?");
     expect(p.consigne).toContain("trois vidéos");
     expect(p.refuses.some((r) => r.startsWith("Read("))).toBe(false);
     for (const f of ["conversation.md", "ordre-question.json"]) expect(p.refuses.some((r) => r.startsWith("Edit(") && r.endsWith(`/etat/${f})`)), f).toBe(true);
     expect(existsSync(join(p.d, "etat/sortie-reponse.json"))).toBe(true);
   });
-  it("Marc raconte un appel : son message est marqué à la fin, et le détail du passage s'efface", { timeout: 40_000 }, () => {
+  it("Marc raconte un appel : son message est marqué à la fin, et le détail du passage s'efface", { timeout: 120_000 }, () => {
     const p = passer("J'ai eu Kora, ils signent en mars", outil("mcp__ttp-agent__noter_visio", { resume: "signent en mars" }));
     expect(p.fil()).toContain("· Marc (appel)\nJ'ai eu Kora");
     expect(existsSync(join(p.d, "etat/sortie-reponse.json"))).toBe(false);

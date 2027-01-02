@@ -75,9 +75,10 @@ function monthsEndingAt(endKey: string, n: number): string[] {
 /** Carte de comparaison : valeur courante + variation vs période de référence (tuile grise : posée dans la carte blanche de la Comparaison). */
 function CompareCard({ label, current, previous, delta, prevLbl }: { label: string; current: string; previous: string; delta: number | null; prevLbl: string }) {
   return (
-    <div className="rounded-[16px] border border-border bg-surface p-4 iphone:rounded-[14px] iphone:border-0 iphone:bg-field iphone:p-3">
-      <div className="flex items-center justify-between gap-2 iphone:flex-wrap">
-        <div className="text-[12px] font-medium text-muted-foreground">{label}</div>
+    // Téléphone : une ligne par chiffre. Sur trois colonnes, « 10 650 € » passait à la ligne avant son « € ».
+    <div className="rounded-[16px] border border-border bg-surface p-4 iphone:grid iphone:grid-cols-[minmax(0,1fr)_auto] iphone:items-baseline iphone:gap-x-3 iphone:rounded-none iphone:border-0 iphone:bg-transparent iphone:px-0 iphone:py-2.5">
+      <div className="flex items-center justify-between gap-2 iphone:justify-start">
+        <div className="text-[12px] font-medium text-muted-foreground iphone:text-[15px] iphone:font-normal iphone:text-foreground">{label}</div>
         {delta != null && (
           <span
             className={
@@ -91,9 +92,9 @@ function CompareCard({ label, current, previous, delta, prevLbl }: { label: stri
           </span>
         )}
       </div>
-      <div className="mt-2 text-2xl font-medium tracking-tight tabular-nums text-foreground iphone:text-[18px]">{current}</div>
+      <div className="mt-2 whitespace-nowrap text-2xl font-medium tracking-tight tabular-nums text-foreground iphone:mt-0 iphone:text-right iphone:text-[17px]">{current}</div>
       {/* Les dates sont écrites une fois, au-dessus des trois cartes. */}
-      <div className="mt-1 text-[12px] text-faint">
+      <div className="mt-1 text-[12px] text-faint iphone:col-span-2 iphone:mt-0.5 iphone:text-right iphone:text-[13px]">
         {prevLbl} : <span className="font-medium text-muted-foreground">{previous}</span>
       </div>
     </div>
@@ -374,7 +375,7 @@ export function Stats() {
           <span className="font-medium text-muted-foreground">{curRange}</span>, comparé à <span className="font-medium text-muted-foreground">{compRange}</span>
         </div>
 
-        <div className="mt-3 grid grid-cols-1 gap-3 iphone:grid-cols-3 iphone:gap-1.5 sm:grid-cols-3">
+        <div className="mt-3 grid grid-cols-1 gap-3 iphone:grid-cols-1 iphone:gap-0 iphone:divide-y iphone:divide-border sm:grid-cols-3">
           <CompareCard label="Facturé HT" current={formatEuro(cmpCur.tot)} previous={formatEuro(cmpPrev.tot)} delta={pctDelta(cmpCur.tot, cmpPrev.tot)} prevLbl={cmpAgainst === "year" ? "L'an dernier" : "Avant"} />
           <CompareCard label="Encaissé HT" current={formatEuro(cmpCur.paid)} previous={formatEuro(cmpPrev.paid)} delta={pctDelta(cmpCur.paid, cmpPrev.paid)} prevLbl={cmpAgainst === "year" ? "L'an dernier" : "Avant"} />
           <CompareCard label="Factures" current={String(cmpCur.count)} previous={String(cmpPrev.count)} delta={pctDelta(cmpCur.count, cmpPrev.count)} prevLbl={cmpAgainst === "year" ? "L'an dernier" : "Avant"} />

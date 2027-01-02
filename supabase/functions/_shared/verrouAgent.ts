@@ -252,7 +252,7 @@ export function besoinValidation(nom: string, a: Args, agence: string): Besoin {
     case "programmer_envoi":
       return { genre: "brouillon", ids: idsBrouillons(a.brouillons) };
     case "envoyer_mail":
-      return { genre: "interdit", raison: "un agent n'envoie un mail que depuis un brouillon validé : creer_brouillon_mail, puis proposer_action (type brouillon_mail, « brouillon <id> · boîte <boîte> » dans contexte) ; une fois validé dans la page Agents, envoyer_brouillon" };
+      return { genre: "interdit", raison: "un agent n'envoie un mail que depuis un brouillon validé : creer_brouillon_mail, puis proposer_action (type brouillon_mail, « brouillon <id> · boîte <boîte> » dans contexte) ; une fois validé, l'app l'envoie elle même (ne le renvoie pas)" };
     case "envoyer_dm":
       return { genre: "interdit", raison: "un agent n'envoie pas de DM : proposer_action (type instagram) avec le texte exact, Marc l'envoie depuis la page Agents" };
     case "modifier_element":

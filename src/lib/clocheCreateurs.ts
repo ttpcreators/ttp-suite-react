@@ -65,17 +65,40 @@ function ligne(e: TraceCreateur): Ligne | null {
   }
 }
 
+/** Plusieurs fichiers envoyés d'un coup (« Contenu MARQUE · 2 janv. (3) ») : une trace chacun, une seule ligne. */
+const sansRang = (nom: string | null) => (nom ?? "").trim().replace(/ \(\d+\)$/, "");
+const estLot = (e: TraceCreateur) => e.object_type === "document" && /^(contenu|stats)$/i.test((e.excerpt ?? "").trim());
+
+/** Un rendez-vous déplacé puis annulé ne fait qu'une ligne : la dernière. */
+const cleDe = (e: TraceCreateur) =>
+  estLot(e) ? `document:${e.creator}:${e.excerpt}:${sansRang(e.object_title)}`
+  : e.object_type === "event" || e.object_type === "roadmap" ? `${e.object_type}:${e.object_id}`
+  : `${e.object_type}:${e.object_id}:${e.what}`;
+
 /** Les lignes de la cloche, la plus récente d'abord. Un même objet changé deux fois n'en fait qu'une. */
 export function lignesCreateurs(traces: readonly TraceCreateur[], quand: (iso: string) => string): NotificationItem[] {
-  const vus = new Set<string>();
+  const vus = new Map<string, { item: NotificationItem; n: number }>();
+  // Des chiffres envoyés avec leur capture : la ligne des chiffres suffit (les captures du mois gardent la leur).
+  const chiffres = traces.filter((e) => e.object_type === "post" && e.what === "stats");
+  const avecChiffres = (e: TraceCreateur) => chiffres.some((c) => c.creator === e.creator
+    && (e.object_title ?? "").startsWith(`Stats ${(c.object_title ?? "").trim()} ·`)
+    && Math.abs(Date.parse(c.updated_at) - Date.parse(e.updated_at)) < 600_000);
   const out: NotificationItem[] = [];
   for (const e of traces) {
-    const cle = `${e.object_type}:${e.object_id}:${e.what}`;
-    if (vus.has(cle)) continue;
+    const lot = estLot(e);
+    if (lot && avecChiffres(e)) continue;
+    const cle = cleDe(e);
+    const deja = vus.get(cle);
+    if (deja) {
+      if (lot) {
+        deja.item.description = [titleCase(e.creator), sansRang(e.object_title), `${++deja.n} fichiers`].filter(Boolean).join(" · ");
+        deja.item.read = deja.item.read && !!e.read_at;
+      }
+      continue;
+    }
     const l = ligne(e);
     if (!l) continue;
-    vus.add(cle);
-    out.push({
+    const item: NotificationItem = {
       // L'heure est dans l'id : effacer la ligne ne cache pas le prochain changement du même objet.
       id: `cre:${e.id}:${e.updated_at}`,
       title: l.title,
@@ -85,7 +108,9 @@ export function lignesCreateurs(traces: readonly TraceCreateur[], quand: (iso: s
       page: l.page,
       ...(l.link ? { link: l.link } : {}),
       ...(S_ETEINT.has(e.object_type) ? { read: !!e.read_at } : {}),
-    });
+    };
+    vus.set(cle, { item, n: 1 });
+    out.push(item);
   }
   return out;
 }
