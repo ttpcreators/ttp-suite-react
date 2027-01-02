@@ -63,6 +63,16 @@ describe("Alfred : le tronc et les fiches", () => {
     for (const n of ["offers", "sales-enablement", "influencer-marketing"]) expect(skills.find(([x]) => x === n)?.[1], n).toContain("fiches/");
   });
 
+  it("le lien suivi et le code promo sont inclus dans le prix, partout pareil (guide de Gianni et Marc, 2 janvier 2027)", () => {
+    const avant = /code promo offert|ni (?:un |de )?code promo|lien (?:en bio )?ou code promo/i;
+    for (const [nom, t] of [...fiches.map((n) => [n, readFileSync(join(ici, "fiches", n), "utf8")]), ["offers", readFileSync(join(ici, "skills", "offers", "SKILL.md"), "utf8")]]) expect(t.match(avant)?.[0], nom).toBeUndefined();
+    for (const f of ["fiches/prix.md", "fiches/vente.md", "skills/offers/SKILL.md"]) {
+      const t = readFileSync(join(ici, f), "utf8");
+      expect(t, f).toMatch(/lien suivi et le code promo au nom du créateur/);
+      expect(t, f).toMatch(/(?:promets jamais|sans promettre|sans promesse) de ventes/);
+    }
+  });
+
   it("jamais un bouton qui mène à une carte : ce que le serveur fait valider arrive en carte, un seul toucher (2 janvier 2027)", () => {
     for (const [nom, t] of [["CLAUDE.md", tronc], ...fiches.map((n) => [n, readFileSync(join(ici, "fiches", n), "utf8")])]) {
       const boutons = [...t.matchAll(/Bouton : ([^=`\n]+?)(?: = |`)/g)].map((m) => m[1]);

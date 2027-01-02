@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_TARIF_GRID, creatorFloor, creatorTarifText, formatOfLabel, gridDiff, gridText, methodText, pastRates, pastRatesText, readTarifGrid } from "./tarif.ts";
+import { DEFAULT_TARIF_GRID, creatorFloor, creatorTarifText, formatOfLabel, gridDiff, gridText, methodText, pastRates, pastRatesText, readTarifGrid, texteLien } from "./tarif.ts";
 
 describe("méthode TARIF (partagée app et Claude)", () => {
   it("valeurs de départ de la méthode", () => {
@@ -8,7 +8,7 @@ describe("méthode TARIF (partagée app et Claude)", () => {
     expect([g.cpm["instagram.reel"], g.cpm["tiktok.video"], g.cpm["instagram.story"], g.cpm["instagram.carrousel"]]).toEqual([25, 18, 12, 20]);
     expect(g.production).toEqual({ simple: 150, moyen: 400, elabore: 900 });
     expect([g.floor, g.rightsPct, g.paidPct, g.exclRestrictedPct, g.exclWidePct, g.rushPct, g.linkPct, g.extraRetouch, g.packPct, g.partnerPct, g.anchorPct, g.minCpm])
-      .toEqual([200, 20, 20, 10, 20, 20, 10, 80, 10, 15, 20, 10]);
+      .toEqual([200, 20, 20, 10, 20, 20, 0, 80, 10, 15, 20, 10]);
   });
   it("barème enregistré : seulement ce qui change, illisible = valeur de départ", () => {
     const g = readTarifGrid({ cpm: { "instagram.reel": 28 }, production: { moyen: "450" }, minCpm: -1 });
@@ -34,6 +34,11 @@ describe("méthode TARIF (partagée app et Claude)", () => {
     expect(t).toContain("- Reel Instagram : 31 €");
     expect(t).toContain("Aucun prix transmis à une marque sans validation de Marc.");
     expect(gridText(DEFAULT_TARIF_GRID)).toContain("Ancrage = cible +20 %");
+  });
+  it("lien suivi et code promo : inclus, sauf si le barème dit autre chose (Gianni, 2 janvier 2027)", () => {
+    expect(texteLien(DEFAULT_TARIF_GRID)).toBe("Lien suivi et code promo au nom du créateur : inclus, sans supplément");
+    expect(texteLien(readTarifGrid({ linkPct: 12 }))).toBe("Lien suivi et code promo au nom du créateur : +12 %");
+    expect(methodText(DEFAULT_TARIF_GRID)).not.toMatch(/\+0 %|lien en bio/i);
   });
   it("docs/methode-tarif.md reprend la méthode avec les valeurs de départ", () => {
     const doc = readFileSync(new URL("../../../docs/methode-tarif.md", import.meta.url), "utf8");

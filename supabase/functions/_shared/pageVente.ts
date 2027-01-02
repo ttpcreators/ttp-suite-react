@@ -206,7 +206,7 @@ export const QUESTIONS: Etape[] = [
   { titre: "Est-ce que les idées peuvent changer ?", texte: "Oui. Elles sont là pour lancer la discussion. On les ajuste ensemble avant le tournage, avec le créateur." },
   { titre: "Qui s'occupe de l'organisation ?", texte: "Marc. Il suit le contrat, le planning, l'envoi des produits et les publications. Vous avez une seule personne à qui écrire." },
   { titre: "Est-ce que je peux réutiliser les vidéos ?", texte: "Oui, avec les options de la campagne : sur vos comptes, ou dans vos publicités. La durée se choisit dans le simulateur." },
-  { titre: "Comment je sais si ça a marché ?", texte: "Vous recevez les résultats de chaque publication 30 jours après sa sortie." },
+  { titre: "Comment je sais si ça a marché ?", texte: "Vous recevez les résultats de chaque publication 30 jours après sa sortie. Un lien suivi et un code promo au nom du créateur sont compris, sans supplément : vous voyez les visites et les ventes qui viennent de la campagne." },
 ];
 export const SUITE: Etape[] = [
   { titre: "Vous répondez au mail", texte: "Une phrase suffit, sans engagement." },

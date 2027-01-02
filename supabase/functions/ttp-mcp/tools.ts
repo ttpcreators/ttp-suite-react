@@ -182,7 +182,7 @@ import { nomsDuRoster } from "../_shared/tacheDiscreteDb.ts";
 import { cleDeContexte, cleMail, propositionsDuMemeMail, refusMailValide } from "../_shared/memeMail.ts";
 import { IGNORES_KEY, controler, ligneProbleme, lireIgnores, sansIgnores, type ControleInput } from "../_shared/controle.ts";
 import { briefDeCollab, planBrief, STATUTS_BRIEF, type ChampsBrief } from "../_shared/remplirBrief.ts";
-import { creatorFloor, creatorTarifText, gridDiff, methodText, pastRates, pastRatesText, readTarifGrid, type CreatorForTarif, type InvoiceItemForPast } from "../_shared/tarif.ts";
+import { creatorFloor, creatorTarifText, gridDiff, methodText, pastRates, pastRatesText, readTarifGrid, texteLien, type CreatorForTarif, type InvoiceItemForPast } from "../_shared/tarif.ts";
 import { designeCreateur, nomDuRoster } from "../_shared/nomRoster.ts";
 import { ORIGINE_AIDE, ORIGINE_CLES, origineAbsente as colonnesOrigineAbsentes } from "../_shared/contactOrigine.ts";
 
@@ -2903,7 +2903,7 @@ const grillePrixTool: Tool = {
   name: "grille_prix",
   title: "Grille de prix d'un créateur",
   description:
-    "Fondateurs. LE prix d'un créateur sur Instagram, calculé exactement comme la page Tarifs › Grille et les media kits : reel, post, carrousel, lot de 3 stories, UGC, les packs, le plancher de négociation, et tout le détail du calcul (abonnés et barème par tranches, engagement lissé, vues, deals déjà signés). Pour un créateur du roster (createur) ou n'importe quel compte relu dans la Base (compte, @). Avec des contenus (reel, post, carrousel, stories en nombre de stories, ugc) et des options (droits, paid media, exclusivité, urgence, lien ou code), renvoie aussi le devis sur mesure : remise de volume, majorations du barème de l'agence, total et plancher. À appeler AVANT tout prix donné, proposé ou négocié (voir la fiche prix d'Alfred). Chaque montant reste à valider par Marc.",
+    "Fondateurs. LE prix d'un créateur sur Instagram, calculé exactement comme la page Tarifs › Grille et les media kits : reel, post, carrousel, lot de 3 stories, UGC, les packs, le plancher de négociation, et tout le détail du calcul (abonnés et barème par tranches, engagement lissé, vues, deals déjà signés). Pour un créateur du roster (createur) ou n'importe quel compte relu dans la Base (compte, @). Avec des contenus (reel, post, carrousel, stories en nombre de stories, ugc) et des options (droits, paid media, exclusivité, urgence), renvoie aussi le devis sur mesure : remise de volume, majorations du barème de l'agence, total et plancher. À appeler AVANT tout prix donné, proposé ou négocié (voir la fiche prix d'Alfred). Chaque montant reste à valider par Marc.",
   inputSchema: {
     type: "object",
     properties: {
@@ -2917,7 +2917,7 @@ const grillePrixTool: Tool = {
       exclusivite: { type: "string", enum: ["aucune", "restreinte", "large"] },
       exclusivite_mois: { type: "integer", minimum: 0, maximum: 24 },
       urgence: { type: "boolean", description: "Délai brief → publication trop court" },
-      lien_code: { type: "boolean", description: "Lien en bio ou code promo" },
+      lien_code: { type: "boolean", description: "Lien suivi ou code promo au nom du créateur : inclus dans le prix, sans supplément, sauf si le barème dit autre chose" },
       ...PROPRES,
       pourquoi: { type: "boolean", description: "true : pour chaque prix, quoi répondre au créateur s'il le trouve trop bas ou haut. « À ne pas dire » reste pour Marc." },
     },
@@ -3000,6 +3000,7 @@ const grillePrixTool: Tool = {
       l.push("", "## Devis demandé", texteDevis(nom, dv, euro));
       if (opts.remisePct !== undefined || Object.keys(opts.propre ?? {}).length) l.push("⚠ Pourcentages propres à ce devis, à la place du barème : seulement s'ils viennent de Marc ou de Gianni.");
       if (dv.remisePct && opts.remisePct === undefined) l.push(`Remise de volume : ${dv.unites.toLocaleString("fr-FR")} contenus publiés → −${dv.remisePct} % (2 contenus −15 %, 3 à 5 −20 %, 6 et plus −25 % ; un lot de 3 stories compte pour un ; l'UGC n'est jamais remisé).`);
+      if (opts.lienCode) l.push(`${texteLien(taux)}.`);
       if (opts.exclusivite !== "aucune" && !opts.exclusiviteMois) l.push("⚠ Exclusivité sans durée : préciser exclusivite_mois, sinon elle n'est pas comptée.");
       if (dv.ugc && (opts.exclusivite !== "aucune" || opts.droitsTranches)) l.push("⚠ UGC : seule la publicité est comptée dessus. L'exclusivité et les droits de republication sur l'UGC se demandent à Marc.");
     }
