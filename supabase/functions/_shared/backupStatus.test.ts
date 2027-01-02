@@ -23,6 +23,13 @@ describe("état de la sauvegarde mensuelle", () => {
     expect(backupStatusLine(s, NOW)).toEqual({ text: "Dernière sauvegarde : 1 nov. à 03:00 · réussie", tone: "ok" });
   });
 
+  it("media kits : dits seulement quand il en manque", () => {
+    const s = statusFromResult(START, END, "relance", { ok: true, drive: "ok" });
+    expect(s.source).toBe("relance");
+    expect(backupStatusLine({ ...s, kits: { copies: 26, total: 26 } }, NOW).text).toBe("Dernière sauvegarde : 1 nov. à 03:00 · réussie");
+    expect(backupStatusLine({ ...s, kits: { copies: 20, total: 26 } }, NOW)).toEqual({ text: "Dernière sauvegarde : 1 nov. à 03:00 · réussie, media kits copiés : 20 sur 26", tone: "muted" });
+  });
+
   it("mail parti mais Drive en échec : erreur en français", () => {
     const s = statusFromResult(START, END, "manuel", { ok: true, drive: "api_desactivee" });
     expect(backupStatusLine(s, NOW)).toEqual({

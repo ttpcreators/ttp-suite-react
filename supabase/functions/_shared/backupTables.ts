@@ -193,6 +193,7 @@ export function texteExclusions(): string {
   }
   for (const t of TABLES_SAUVEES) if (t.note) lignes.push(`- ${fichierCsv(t)} : ${t.note}.`);
   lignes.push("- les fichiers eux-mêmes (contrats, factures, captures) : copiés chaque nuit dans Google Drive, « TTP Suite · Fichiers », sauf les vidéos et les photos de profil.");
+  lignes.push("- les media kits en PDF : copiés chaque mois dans Google Drive, « TTP Suite · Sauvegardes › Media kits ».");
   lignes.push("- les comptes de connexion (profiles.csv dit seulement qui a quel rôle).");
   return lignes.join("\r\n");
 }

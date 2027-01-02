@@ -341,8 +341,8 @@ function VibrationsCard() {
 /** Carte du volet de droite. `anchor` = titre d'origine de la section (ancre « reglage-… »). */
 /**
  * Sauvegarde mensuelle par mail (fonction monthly-backup, cron le 1er du mois) : les
- * fondateurs reçoivent une archive avec les CSV, les réglages (sans le coffre) et les
- * media kits. Bouton pour l'envoyer tout de suite. Sous le titre : l'état du dernier
+ * fondateurs reçoivent une archive avec les CSV et les réglages (sans le coffre) ; les media
+ * kits vont à part dans Drive. Bouton pour l'envoyer tout de suite. Sous le titre : l'état du dernier
  * passage (clé `backupStatus` du blob, écrite par la fonction à chaque passage).
  */
 function BackupCard() {
@@ -386,7 +386,7 @@ function BackupCard() {
   return (
     <Card
       title="Sauvegarde mensuelle"
-      hint="Le 1er de chaque mois, tu reçois par mail une copie de tout : listes, réglages et media kits."
+      hint="Le 1er de chaque mois, tu reçois par mail une copie de tout : listes et réglages. Les media kits sont copiés dans Google Drive."
       right={
         <button
           type="button"

@@ -6,20 +6,25 @@
 // serveur vérifie que l'app, Alfred, Telegram, Instagram et les deux boîtes Gmail répondent.
 // Marc n'a un message que si l'un d'eux est en panne. Le résultat du dernier passage est rangé
 // dans le blob agence (clé `controleMatin`) et lu par la page Diagnostic.
-// « non_regle » : le service n'est pas installé (secret absent) ; ce n'est pas une panne et ça
-// ne déclenche aucun message.
+// « non_regle » : le service n'est pas installé (secret absent), ou rien à en dire encore ; ce
+// n'est pas une panne et ça ne déclenche aucun message.
+// Et la sauvegarde du mois (2 janvier 2027) : celles du 1er décembre et du 1er janvier s'étaient
+// arrêtées en route sans que personne le sache. Pas faite : le contrôle la relance tout seul, et
+// Marc n'a un message que si cette relance rate aussi.
 // ============================================================================
 
+import { backupMonth } from "./backup.ts";
+import { asBackupStatus, backupErrorText, RUNNING_MAX_MS } from "./backupStatus.ts";
 import { parisNow } from "./watchdog.ts";
 
 export const CONTROLE_MATIN_KEY = "controleMatin";
 
-export type Service = "app" | "alfred" | "telegram" | "instagram" | "gmail_partnerships" | "gmail_talent";
+export type Service = "app" | "alfred" | "telegram" | "instagram" | "gmail_partnerships" | "gmail_talent" | "sauvegarde";
 export type EtatService = "ok" | "panne" | "non_regle";
 export type Verif = { service: Service; etat: EtatService; detail: string };
 export type ControleMatin = { at: string; source: "cron" | "manuel"; verifs: Verif[] };
 
-export const SERVICES: readonly Service[] = ["app", "alfred", "telegram", "instagram", "gmail_partnerships", "gmail_talent"];
+export const SERVICES: readonly Service[] = ["app", "alfred", "telegram", "instagram", "gmail_partnerships", "gmail_talent", "sauvegarde"];
 
 export const NOMS_SERVICES: Record<Service, string> = {
   app: "L'app",
@@ -28,6 +33,7 @@ export const NOMS_SERVICES: Record<Service, string> = {
   instagram: "Instagram",
   gmail_partnerships: "Gmail partnerships@",
   gmail_talent: "Gmail talent@",
+  sauvegarde: "Sauvegarde du mois",
 };
 
 /** Le passage du cron tombe à 8 h à Paris (le cron est doublé, 6 h et 7 h UTC, pour l'heure d'été). */
@@ -55,6 +61,31 @@ export function poulsAlfred(vuLe: string | null | undefined, now: Date): { ok: b
   if (Number.isNaN(t)) return { ok: false, detail: "l'iMac n'a jamais donné signe de vie" };
   if (now.getTime() - t <= 20 * 60_000) return { ok: true, detail: "l'iMac répond" };
   return { ok: false, detail: `l'iMac ne répond plus ${depuisQuand(vuLe, now)}` };
+}
+
+/**
+ * La sauvegarde du mois est-elle faite ? Sinon `relancer` : le contrôle de 8 h la reprend. Une
+ * panne (et un message) seulement quand une relance de ce mois-ci a déjà raté.
+ * Le 1er, elle part à 6 h UTC, l'heure du contrôle en été : rien à dire avant 6 h 30 UTC.
+ */
+export function sauvegardeDuMois(valeur: unknown, now: Date): { verif: Verif; relancer: boolean } {
+  const s = asBackupStatus(valeur);
+  if (!s) return { verif: verif("sauvegarde", "non_regle", "aucune encore"), relancer: false };
+  const t = new Date(s.at);
+  const jour = parisNow(t).date.split("-");
+  if (s.running && now.getTime() - t.getTime() < RUNNING_MAX_MS) return { verif: verif("sauvegarde", "ok", "en cours"), relancer: false };
+  const duMois = backupMonth(t) === backupMonth(now);
+  if (s.ok && !s.running && duMois) return { verif: verif("sauvegarde", "ok", `faite le ${jour[2]}/${jour[1]}`), relancer: false };
+  if (now.getUTCDate() === 1 && now.getUTCHours() * 60 + now.getUTCMinutes() < 6 * 60 + 30) return { verif: verif("sauvegarde", "non_regle", "prévue ce matin"), relancer: false };
+  const mois = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: "Europe/Paris" }).format(now);
+  const pourquoi = !duMois ? "pas partie le 1er" : backupErrorText(s.running ? "interrompue" : s.error);
+  const dejaRelancee = duMois && s.source === "relance";
+  return {
+    verif: dejaRelancee
+      ? verif("sauvegarde", "panne", `pas faite en ${mois} malgré une relance, ${pourquoi}`)
+      : verif("sauvegarde", "non_regle", `pas faite en ${mois} (${pourquoi}), relancée à 8 h`),
+    relancer: true,
+  };
 }
 
 /** Une vérification sûre : un texte court, sans retour à la ligne ni « : » qui casserait l'alerte. */
