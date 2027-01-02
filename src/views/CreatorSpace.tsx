@@ -131,7 +131,7 @@ import { ActionsFiche } from "@/components/ui/actions-fiche";
 import { serieMois } from "@/lib/serieMois";
 import { LigneAccueil, ListeAccueil, PhraseAccueil, ProchaineEtape } from "@/components/creator-accueil";
 import { LiensLegaux } from "@/components/liens-legaux";
-import { FenetreInfos, FenetreInstaller, FenetreNotifs, ListeDepart, type LigneDepart } from "@/components/creator-demarrage";
+import { FenetreInfos, FenetreInstaller, FenetreNotifs, ListeDepart, nomInfo, type LigneDepart } from "@/components/creator-demarrage";
 import { aFairePourDepart, carteDepart, etapesDepart, infosManquantes, jamaisDeCollab, phraseDepart, type ChampDepart, type EtapeDepart } from "@/lib/creatorDemarrage";
 import { etapeEnvoieContenu, listeAFaire, montantDevise, partDeCollab, phraseAccueil, type AFaire, type Attente } from "@/lib/creatorAccueil";
 import { contenuDejaEnvoye } from "@/lib/contenuEnvoye";
@@ -3014,7 +3014,7 @@ export function CreatorSpace({
   };
   /** Où en est la mission, en étapes de créatrice (« Contenu envoyé »), jamais « étape 4 sur 11 ». */
   const missionLine = (m: Mission) => {
-    const st = creatorStage(m);
+    const st = etatCollab(m).etape;
     return st < 0 ? t("Brief bientôt") : t(CREATOR_STAGES[st]);
   };
   // ── Accueil (docs/PARCOURS.md, lot 2 ; règles dans src/lib/creatorAccueil.ts) ──
@@ -3214,8 +3214,8 @@ export function CreatorSpace({
   /** « Publié, paiement attendu » ; une fois versé, la date du versement. */
   const etatCollab = (m: Mission) => {
     const lignes = owedForCollab(owed, m.collab?.id)?.lines ?? [];
-    const versee = lignes.length > 0 && lignes.every((l) => l.status === "verse");
-    const etape = versee ? 4 : creatorStage(m); // l'argent est arrivé, même si l'agence n'a pas encore avancé la collab
+    const versee = creatorStage(m) >= 3 && lignes.length > 0 && lignes.every((l) => l.status === "verse");
+    const etape = versee ? 4 : creatorStage(m); // publié et tout versé, même si l'agence n'a pas encore avancé la collab
     const phrase = versee && lignes[0].date ? t("Versé le {date}", { date: shortDay(lignes[0].date) }) : t(phraseCollab(etape, { finie: m.done, payante: !!m.collab }));
     return { etape, phrase };
   };
@@ -3258,6 +3258,16 @@ export function CreatorSpace({
       onValueChange={(v) => setInfoTab(v as "stats" | "coord")}
       items={[{ value: "coord", label: t("Coordonnées") }, { value: "stats", label: t("Statistiques") }]}
     />
+  );
+  /** Ce qui bloque un contrat ou une facture : il le voit ici, et le remplit sans ouvrir toute la fiche. */
+  const infosACompleter = creator && infosManquantes(creator).some((k) => k !== "siren") && (
+    <button type="button" onClick={() => setFenetreDepart("infos")} className="flex min-h-[64px] w-full items-center gap-3 rounded-[20px] border border-border bg-surface py-3 pl-4 pr-3 text-left shadow-card">
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] leading-snug text-foreground">{infosManquantes(creator).map((k) => t(nomInfo(k))).join(", ")}</span>
+        <span className="block text-[13px] text-muted-foreground">{t("À remplir pour tes contrats et factures")}</span>
+      </span>
+      <span className="flex h-9 shrink-0 items-center rounded-full bg-primary px-4 text-[14px] text-primary-foreground">{t("Compléter")}</span>
+    </button>
   );
   const lignesCoord = (
     <>
@@ -4224,7 +4234,7 @@ export function CreatorSpace({
               </InlineForm>
               <div className="flex flex-col gap-3">
                 {contacts.length === 0 ? (
-                  <EmptyState className={CARTE_VIDE} icon={TtpContacts} title={t("Aucun contact")} text={t("Ajoute une marque ou une personne que tu connais.")} />
+                  <EmptyState className={CARTE_VIDE} icon={TtpContacts} title={t("Aucun contact")} text={t("Ajoute une marque ou une personne que tu connais.")} action={{ label: t("Nouveau contact"), onClick: () => setCtOpen(true) }} />
                 ) : (
                   contacts.map((c) =>
                     ctEditId === c.id ? (
@@ -4459,6 +4469,7 @@ export function CreatorSpace({
                         <MissionCard
                           key={m.id}
                           m={m}
+                          etape={etatCollab(m).etape}
                           isNew={!!m.brief && activity.keys.has(`brief:${m.brief.id}`)}
                           // Rien à rendre : le jour de publication, avec son nom dessous.
                           dateText={m.due ? shortDay(m.due) : m.publication ? shortDay(m.publication) : ""}
@@ -4872,14 +4883,14 @@ export function CreatorSpace({
                 )}
                 {natif && carresCollab.length > 0 && <ActionsFiche actions={carresCollab} />}
                 {/* Avant la publication, c'est le brief qui sert ; après, le lien du post et l'argent. */}
-                {natif && (m.done || creatorStage(m) >= 3
+                {natif && (m.done || etatCollab(m).etape >= 3
                   ? <>{blocPaiement}{blocPublication}{blocNouvelles}{blocBrief}</>
                   : <>{blocBrief}{blocNouvelles}{blocPublication}{blocPaiement}</>)}
 
                 {/* Où en est la mission : les 5 étapes créateur */}
                 {!natif && (
                   <div className="rounded-[20px] border border-border bg-surface shadow-card px-2 py-4">
-                    <MissionStages stage={creatorStage(m)} />
+                    <MissionStages stage={etatCollab(m).etape} />
                   </div>
                 )}
 
@@ -5492,7 +5503,10 @@ export function CreatorSpace({
             <div className="flex flex-col gap-4">
               {ongletsInfos}
               {infoTab === "coord" ? (
-                <Card index={0}><div className="-my-2 divide-y divide-border/70">{lignesCoord}</div></Card>
+                <>
+                  {infosACompleter}
+                  <Card index={0}><div className="-my-2 divide-y divide-border/70">{lignesCoord}</div></Card>
+                </>
               ) : abonnesTotal > 0 || encaisse > 0 ? (
                 <>
                   <CarteTotal
@@ -5531,6 +5545,7 @@ export function CreatorSpace({
           )}
           {tab === "infos" && !(natif && !editing) && (
             <div className="flex flex-col gap-4">
+              {!editing && infosACompleter}
               <Card index={0}>
                 <div className="mb-4 flex items-center justify-between gap-3">
                   <div className={cn("text-sm font-medium text-muted-foreground", editing && "max-md:hidden")}>{t("Tout ce que l'agence a sur toi")}</div>
@@ -5849,7 +5864,7 @@ export function CreatorSpace({
               <section>
                 <div className="lignes overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
                   <div data-titre className="border-b border-border px-4 py-3 md:px-5">
-                    <h2 className="text-[17px] font-medium leading-tight text-foreground">{owed ? t("Ce qu'on te doit") : t("Tes versements")}</h2>
+                    <h2 className="text-[17px] font-medium leading-tight text-foreground">{t("Tes versements")}</h2>
                   </div>
                   {owed ? (
                     owed.length === 0 ? (
@@ -6087,7 +6102,7 @@ export function CreatorSpace({
           if (f) sendInvoiceFile(f);
         }}
       />
-      {fenetreDepart === "infos" && etapes && (
+      {fenetreDepart === "infos" && creator && (
         <FenetreInfos manque={infosManquantes(creator ?? {})} apercu={!!preview} onSave={saveDepart} onClose={() => setFenetreDepart(null)} />
       )}
       {fenetreDepart === "installer" && <FenetreInstaller onClose={() => setFenetreDepart(null)} />}
