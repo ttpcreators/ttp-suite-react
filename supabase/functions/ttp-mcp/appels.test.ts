@@ -254,8 +254,8 @@ describe("les appels de Marc (connecteur)", () => {
     for (const t of OUTILS_APPELS) expect(l(t, { nom: "ZZZ Nova", mots: "ZZZ prix" }).summary).toBe("{}");
     expect(l("noter_visio", { rdv: RDV, resultat: "deal", resume: "ZZZ dit oui", suite: "ZZZ" }).summary).not.toContain("ZZZ");
     expect(l("noter_journal", { agent: "Alfred", action: "Appel · ZZZ Nova", detail: "ZZZ dit oui" }).summary).not.toContain("ZZZ");
-    for (const t of ["Appel · ZZZ × ZZZ", "Débrief visio ZZZ", "Visio avec ZZZ", "Compte rendu de l'appel ZZZ", "Retour du rendez-vous ZZZ"]) expect(raconteUnAppel(t), t).toBe(true);
-    for (const t of ["Appel traité", "Point du matin", "Appel d'offres ZZZ", "Débrief de campagne", "Rapport de la semaine", "Compte rendu de la crise"]) expect(raconteUnAppel(t), t).toBe(false);
+    for (const t of ["Appel · ZZZ × ZZZ", "Débrief visio ZZZ", "Visio avec ZZZ", "Compte rendu de l'appel ZZZ", "Retour du rendez-vous ZZZ", "Appel à Julie", "Appel avec Julie de Nova : elle veut une collab en mars", "Visio ZZZ : bilan et campagne de juin", "Débrief de l'appel : la campagne ZZZ"]) expect(raconteUnAppel(t), t).toBe(true);
+    for (const t of ["Appel traité", "Point du matin", "Appel d'offres ZZZ", "Débrief de campagne", "Débrief de la collab ZZZ", "Appel à projets ZZZ", "Rapport de la semaine", "Compte rendu de la crise"]) expect(raconteUnAppel(t), t).toBe(false);
     expect(l("deposer_appel", { id: "ZZZ Nova a dit" }, { isError: true, text: "ZZZ Nova" })).toMatchObject({ summary: "{}", ok: false });
     expect(l("deposer_appel", appel, { isError: true, text: "ZZZ Nova" }).error).not.toContain("ZZZ");
   });

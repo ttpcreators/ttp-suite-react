@@ -28,6 +28,7 @@ import { FiabiliteAlfred } from "@/components/fiabilite-alfred";
 import { avanceCollabOf, deProspection, gesteValider, quandPartent, statutApresValidation, texteModifie, typeAffiche, validablesEnLot } from "@/lib/aValider";
 import { avancerCollabDepuisFile, noterModification } from "@/lib/aValiderDb";
 import { lireConnexionsClaude } from "@/lib/connexionsClaudeDb";
+import { detailJournal, journalVisible, nomJournal } from "@/lib/journalAlfred";
 import { teamNames } from "@/lib/team";
 import { grouperRappels, rangerReportees, type Rappel } from "@/lib/agentRappels";
 import { lireRappels } from "@/lib/agentRappelsDb";
@@ -130,38 +131,6 @@ const CAT_LABELS: Record<string, string> = {
   refus: "Refus",
   envie: "Envie",
 };
-
-/** Libellés lisibles des codes du journal (affichage seulement : les valeurs stockées ne changent pas). */
-const JOURNAL_LABELS: Record<string, string> = {
-  marc_envoye: "Message envoyé",
-  marc_ecarte: "Action écartée",
-  marc_prospect_valide: "Prospect validé",
-  marc_prospect_ecarte: "Prospect écarté",
-  marc_prospect_statut: "Statut du prospect changé",
-  marc_cercle_valide: "Ajouté au cercle",
-  marc_cercle_retire: "Retiré du cercle",
-  marc_memoire_suppr: "Info supprimée",
-  marc_lecon: "Nouvelle leçon",
-  agent_session: "Consignes relues",
-  proposition: "Proposition déposée",
-  lecon: "Leçon retenue",
-  marc_agent: "Agent modifié",
-  marc_valide: "Validé dans l'app",
-  marc_ordre: "Ordre donné à Alfred",
-  marc_modifie: "Texte modifié",
-  marc_etape: "Étape de collab avancée",
-  marc_reporte: "Remis à plus tard",
-  connexion_reglee: "Connexion réglée",
-  visio_notee: "Appel raconté",
-  mot_createur: "Mot proposé à un créateur",
-};
-/** Code inconnu : « mon_code » → « Mon code ». */
-function journalLabel(code: string): string {
-  const known = JOURNAL_LABELS[code];
-  if (known) return known;
-  const t = code.replace(/_/g, " ").trim();
-  return t ? t.charAt(0).toUpperCase() + t.slice(1) : code;
-}
 
 const CERCLE_TYPES: Record<string, string> = {
   marque_cliente: "Marque cliente",
@@ -338,7 +307,8 @@ export function AgentView() {
       setCercle((ce.data as Cercle[]) ?? []);
       setMemoire((me.data as Memoire[]) ?? []);
       setLecons((le.data as Lecon[]) ?? []);
-      setJournal((jo.data as Journal[]) ?? []);
+      // Les notes restées vides (avant le 2 janvier 2027) n'apprennent rien.
+      setJournal(((jo.data as Journal[]) ?? []).filter(journalVisible));
       setNotExposed(false);
       setError(false);
       setLoaded(true);
@@ -1187,8 +1157,8 @@ export function AgentView() {
               <div key={j.id} className="flex items-baseline gap-2.5 rounded-[12px] px-2 py-2 text-[13px] hover:bg-rowhover">
                 <span className="shrink-0 tabular-nums text-faint">{fmtDT(j.cree_le)}</span>
                 {agentOf(j.agent_id) && <span className="shrink-0 self-center" title={agentOf(j.agent_id)!.nom}><AgentAvatar className="h-5 w-5 rounded-[6px]" /></span>}
-                <span className="shrink-0 font-medium text-foreground">{journalLabel(j.action)}</span>
-                {j.detail && <span className="min-w-0 truncate text-muted-foreground">{j.detail}</span>}
+                <span className="shrink-0 font-medium text-foreground">{nomJournal(j.action)}</span>
+                {j.detail && <span className="min-w-0 truncate text-muted-foreground">{detailJournal(j.detail)}</span>}
               </div>
             ))}
           </div>

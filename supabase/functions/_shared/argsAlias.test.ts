@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nomTable, normaliserArgs, normaliserChamps } from "./argsAlias.ts";
+import { argumentsIgnores, nomTable, normaliserArgs, normaliserChamps, texteIgnores } from "./argsAlias.ts";
 
 describe("normaliserArgs", () => {
   it("recopie un autre nom sous le nom attendu (cas relevés dans mcp_log)", () => {
@@ -55,6 +55,40 @@ describe("cas relevés le 26 décembre 2026", () => {
     expect(nomTable("Rendez-vous")).toBe("events");
     expect(nomTable("collabs")).toBe("collabs");
     expect(nomTable("inconnue")).toBe("inconnue");
+  });
+});
+
+describe("relevé du 2 janvier 2027 : ce qui se perdait sans un mot", () => {
+  const n = (props: string[], a: Record<string, unknown>, outil = "") => normaliserArgs(props, a, outil).args;
+  it("une note du journal écrite sous « titre » et « texte » arrive entière", () => {
+    const p = ["agent", "action", "detail"];
+    for (const [titre, texte] of [["titre", "texte"], ["titre", "contenu"], ["titre", "details"], ["sujet", "resume"]]) {
+      expect(n(p, { agent: "Alfred", [titre]: "Mail envoyé", [texte]: "Nova a répondu" }, "noter_journal")).toEqual({ agent: "Alfred", action: "Mail envoyé", detail: "Nova a répondu" });
+    }
+    expect(n(p, { agent: "Alfred", resume: "Nova a répondu" }, "noter_journal")).toEqual({ agent: "Alfred", detail: "Nova a répondu" });
+  });
+  it("une recherche, quel que soit son nom", () => {
+    expect(n(["faites", "createur", "recherche"], { q: "Nova" }, "taches")).toEqual({ recherche: "Nova" });
+    expect(n(["recherche", "max"], { marque: "Nova" }, "contacts")).toEqual({ recherche: "Nova" });
+    expect(n(["cible", "portee"], { nom: "Nova" }, "regles")).toEqual({ cible: "Nova" });
+    // `marque` et `recherche` tous deux lus : chacun garde le sien.
+    expect(n(["marque", "recherche"], { marque: "Nova" })).toEqual({ marque: "Nova" });
+  });
+  it("un texte à noter ne devient pas une recherche, ni un nombre d'abonnés une limite", () => {
+    expect(normaliserArgs(["contact", "recherche", "note"], { contact: "c1", texte: "répond vite" }, "noter_favori").args).toEqual({ contact: "c1", note: "répond vite" });
+    expect(normaliserArgs(["niche", "limite"], { min: 5000, max: 50000 }, "base_createurs").args).toEqual({ min: 5000, max: 50000 });
+  });
+  it("dit ce qui n'a pas été lu ; un doublon ou un nom vide ne perd rien", () => {
+    const p = ["boite", "a", "cci", "message"];
+    expect(argumentsIgnores(p, { boite: "talent", a: "a@b.fr", message: "Bonjour", cc: "c@b.fr" })).toEqual(["cc"]);
+    expect(argumentsIgnores(["requete"], { requete: "Nova", q: "Nova" })).toEqual([]);
+    expect(argumentsIgnores(["requete"], { requete: "Nova", q: "Velta", vide: " ", rien: null, _noop: true })).toEqual(["q"]);
+    expect(argumentsIgnores([], {})).toEqual([]);
+  });
+  it("la phrase nomme l'oubli et les bons noms, sans pousser à recréer", () => {
+    expect(texteIgnores("creer_brouillon_mail", ["cc"], ["a", "cci"], true)).toBe("\n\n⚠️ Pas lu : « cc ». creer_brouillon_mail ne lit que : a, cci. Si ça compte, corrige ce qui vient d'être écrit, sans le recréer.");
+    expect(texteIgnores("planning", ["jours"], ["du", "au"], false)).toMatch(/Pas lu : « jours »\. planning ne lit que : du, au\. Si ça compte, refais l'appel/);
+    expect(texteIgnores("planning", [], ["du"], false)).toBe("");
   });
 });
 

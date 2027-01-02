@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { EMPTY, fmtDay } from "@/lib/dates";
 import { useMailsMarque } from "@/lib/ficheMarqueDb";
-import { citeMarque, filDossier, NOM_GENRE, type ActionFil, type ContactFil, type DocumentFil, type EtapeFil, type EvenementFil, type JournalFil, type TacheFil } from "@/lib/filDossier";
+import { citeMarque, filDossier, motifMarque, NOM_GENRE, type ActionFil, type ContactFil, type DocumentFil, type EtapeFil, type EvenementFil, type JournalFil, type TacheFil } from "@/lib/filDossier";
+import { DOUBLONS_DU_FIL } from "@/lib/journalAlfred";
 import { requestIntent } from "@/lib/openIntent";
 import { supabase } from "@/lib/supabase";
 import { nextKind, parseTouches, touchId } from "@/lib/touches";
@@ -26,16 +27,18 @@ const lignes = <T,>(r: { data: unknown; error: unknown }): T[] => (!r.error && A
 
 async function charger(marque: string, collabId?: string): Promise<Donnees> {
   const nom = sansJoker(marque);
+  // La base cherche la marque : les 300 dernières lignes de tout le journal ne couvraient que quatre jours.
+  const motif = JSON.stringify(motifMarque(marque) ?? `%${nom}%`);
   const ids = collabId ? [collabId] : lignes<{ id: string }>(await supabase.from("collabs").select("id").ilike("brand", nom)).map((c) => c.id);
   const parCollab = ids.length > 0;
   const [contacts, tachesCollab, tachesTexte, documents, etapes, actions, journal] = await Promise.all([
     supabase.from("contacts").select("id,person,email,touches,last_contacted").ilike("brand", nom),
-    parCollab ? supabase.from("todos").select("id,text,status,done,created_at,done_at").in("collab_id", ids) : Promise.resolve({ data: [], error: null }),
-    supabase.from("todos").select("id,text,status,done,created_at,done_at").ilike("text", `%${nom}%`).limit(100),
+    parCollab ? supabase.from("todos").select("id,text,descr,due,status,done,created_at,done_at").in("collab_id", ids) : Promise.resolve({ data: [], error: null }),
+    supabase.from("todos").select("id,text,descr,due,status,done,created_at,done_at").ilike("text", `%${nom}%`).limit(100),
     parCollab ? supabase.from("documents").select("id,name,path,created_at,creator").in("collab_id", ids) : Promise.resolve({ data: [], error: null }),
     parCollab ? supabase.from("collab_steps").select("id,collab_id,step,reached_at").in("collab_id", ids) : Promise.resolve({ data: [], error: null }),
-    supabase.schema("agent").from("actions").select("id,type,cible,contexte,statut,cree_le,traite_le").order("cree_le", { ascending: false }).limit(300),
-    supabase.schema("agent").from("journal").select("id,action,detail,cree_le").neq("action", "taches_montrees").order("cree_le", { ascending: false }).limit(300),
+    supabase.schema("agent").from("actions").select("id,type,cible,contexte,statut,cree_le,traite_le").or(`cible.ilike.${motif},contexte.ilike.${motif}`).order("cree_le", { ascending: false }).limit(300),
+    supabase.schema("agent").from("journal").select("id,action,detail,cree_le").or(`action.ilike.${motif},detail.ilike.${motif}`).not("action", "in", `(${DOUBLONS_DU_FIL.map((x) => JSON.stringify(x)).join(",")})`).order("cree_le", { ascending: false }).limit(300),
   ]);
   const taches = new Map<string, TacheFil>();
   for (const t of lignes<TacheFil>(tachesCollab)) taches.set(t.id, t);

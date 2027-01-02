@@ -16,8 +16,12 @@ import { supabase } from "@/lib/supabase";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { alfredEnLigne, heuresTexte, lireReglages, type ReglagesAlfred } from "@/lib/alfredApp";
+import { STEPS } from "@/lib/collabs";
 import { collabDeepLink } from "@/lib/deepLink";
+import { citeMarque, etatTache, motifMarque } from "@/lib/filDossier";
+import { DOUBLONS_DU_FIL, ligneDuFil } from "@/lib/journalAlfred";
 import { usePageActive } from "@/lib/useLive";
+import { activityText } from "../../supabase/functions/_shared/activityText";
 import { useIsPhone } from "@/lib/iosUi";
 import { IosSwitch } from "@/components/mobile/ios-shell";
 import { GroupeChiffres } from "@/components/ui/lignes-chiffres";
@@ -383,29 +387,44 @@ export function AlfredSurFiche({ contexte, lien, exemple }: { contexte: string; 
   return <DemanderAlfred contexte={contexte} lien={lien} exemple={exemple} />;
 }
 
+const TACHE = "text, descr, due, created_at, done, done_at, done_by";
+type TacheLue = { text: string; descr: string | null; due: string | null; created_at: string; done: boolean; done_at: string | null; done_by: string | null };
+
 export function DossierCollab({ collab }: { collab: { id: string; brand: string; creator: string | null; created_at?: string | null } }) {
   const [lignes, setLignes] = useState<Ligne[] | null>(null);
   useEffect(() => {
     let vivant = true;
     const marque = collab.brand.replace(/[%_,()]/g, " ").trim();
     const like = `%${marque}%`;
+    const motif = motifMarque(collab.brand) ?? like;
+    const cite = JSON.stringify(motif);
     void Promise.all([
-      supabase.from("agency_activity").select("created_at, actor_name, verb, entity, label").ilike("label", like).order("created_at", { ascending: false }).limit(40),
-      supabase.schema("agent").from("journal").select("cree_le, action, detail").ilike("detail", like).order("cree_le", { ascending: false }).limit(40),
-      supabase.from("todos").select("text, created_at, done, done_at, done_by").eq("collab_id", collab.id).limit(40),
+      supabase.from("agency_activity").select("created_at, actor_name, verb, entity, label, detail").neq("entity", "todos").ilike("label", like).order("created_at", { ascending: false }).limit(40),
+      supabase.schema("agent").from("journal").select("cree_le, action, detail").or(`action.ilike.${cite},detail.ilike.${cite}`).not("action", "in", `(${DOUBLONS_DU_FIL.map((x) => JSON.stringify(x)).join(",")})`).order("cree_le", { ascending: false }).limit(60),
+      // Leur état vient d'ici : le journal de l'équipe dirait « terminée » d'un suivi. Celles de la collab, puis celles qui citent la marque.
+      supabase.from("todos").select(TACHE).eq("collab_id", collab.id).order("created_at", { ascending: false }).limit(60),
+      supabase.from("todos").select(TACHE).ilike("text", motif).or(`collab_id.is.null,collab_id.neq.${collab.id}`).order("created_at", { ascending: false }).limit(60),
       supabase.from("invoices").select("ref, status, created_at, paid_at").eq("collab_id", collab.id).limit(10),
       supabase.from("contacts").select("brand, touches").ilike("brand", like).limit(3),
       supabase.schema("agent").from("demandes").select("cree_le, texte, auteur, reponse, repondu_le").eq("lien", collabDeepLink(collab.id)).limit(20),
-    ]).then(([act, jr, td, inv, ct, dm]) => {
+    ]).then(([act, jr, td, tm, inv, ct, dm]) => {
       if (!vivant) return;
       const out: Ligne[] = [];
-      for (const a of (act.data as { created_at: string; actor_name: string | null; verb: string; entity: string; label: string | null }[] | null) ?? [])
-        out.push({ quand: a.created_at, quoi: `${a.label ?? a.entity} (${a.verb})`, qui: a.actor_name });
-      for (const j of (jr.data as { cree_le: string; action: string; detail: string | null }[] | null) ?? [])
-        if (!/^marc_/.test(j.action)) out.push({ quand: j.cree_le, quoi: `${j.action} : ${String(j.detail ?? "").slice(0, 280)}`, qui: "Alfred" });
-      for (const t of (td.data as { text: string; created_at: string; done: boolean; done_at: string | null; done_by: string | null }[] | null) ?? []) {
-        out.push({ quand: t.created_at, quoi: `Tâche créée : ${t.text}` });
-        if (t.done && t.done_at) out.push({ quand: t.done_at, quoi: `Tâche faite : ${t.text}`, qui: t.done_by });
+      for (const a of (act.data as { created_at: string; actor_name: string | null; verb: string; entity: string; label: string | null; detail: string | null }[] | null) ?? []) {
+        const qui = a.actor_name?.trim() || "L'équipe";
+        const etape = a.entity === "collabs" && a.verb === "step" ? STEPS.find((x) => x.n === Number(a.detail))?.label : undefined;
+        const t = activityText({ ...a, label: a.label ?? "" });
+        out.push({ quand: a.created_at, quoi: etape ? `${qui} a fait avancer la collab : ${etape}` : `${qui} ${t.action}${t.what ? ` : ${t.what}` : ""}` });
+      }
+      for (const j of (jr.data as { cree_le: string; action: string; detail: string | null }[] | null) ?? []) {
+        const l = ligneDuFil(j, (t) => citeMarque(t, collab.brand));
+        if (l) out.push({ quand: j.cree_le, quoi: l.detail ? `${l.titre} : ${l.detail.slice(0, 280)}` : l.titre, qui: "Alfred" });
+      }
+      for (const t of [...((td.data as TacheLue[] | null) ?? []), ...((tm.data as TacheLue[] | null) ?? []).filter((x) => citeMarque(x.text, collab.brand))]) {
+        const etat = etatTache(t);
+        const creee = etat.startsWith("Tâche créée");
+        out.push({ quand: t.created_at, quoi: `${creee ? etat : "Tâche créée"} : ${t.text}` });
+        if (!creee) out.push({ quand: t.done_at ?? t.created_at, quoi: `${etat} : ${t.text}`, qui: etat === "Tâche faite" ? t.done_by : null });
       }
       for (const f of (inv.data as { ref: string; status: string; created_at: string; paid_at: string | null }[] | null) ?? []) {
         out.push({ quand: f.created_at, quoi: f.ref ? `Facture ${f.ref} créée` : "Brouillon de facture créé" });

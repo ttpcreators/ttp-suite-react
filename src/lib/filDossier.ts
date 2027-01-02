@@ -3,7 +3,9 @@
 // et ce qu'Alfred a fait. Tout le monde de l'agence lit la même chose (Marc comme Gianni) : un
 // appel noté par l'un apparaît chez l'autre. Logique PURE (ni React ni Supabase), testée.
 
+import { ditReprise, estSuivi, reprise } from "../../supabase/functions/_shared/suiviClaude.ts";
 import { STEPS } from "./collabs";
+import { ligneDuFil } from "./journalAlfred";
 
 export type GenreFil = "mail" | "whatsapp" | "appel" | "message" | "tache" | "contenu" | "etape" | "alfred";
 
@@ -19,7 +21,7 @@ export type EvenementFil = {
 
 export type MailFil = { threadId: string; box: string; subject: string; name: string; ts: number; direction: "in" | "out"; kind?: string };
 export type ContactFil = { id: string; person?: string | null; touches?: unknown };
-export type TacheFil = { id: string; text: string; status?: string | null; done?: boolean | null; created_at?: string | null; done_at?: string | null };
+export type TacheFil = { id: string; text: string; status?: string | null; done?: boolean | null; created_at?: string | null; done_at?: string | null; descr?: string | null; due?: string | null };
 export type DocumentFil = { id: string; name: string; path?: string | null; created_at?: string | null; creator?: string | null };
 export type EtapeFil = { id: string; collab_id: string; step: number; reached_at?: string | null };
 export type ActionFil = { id: string; type: string; cible?: string | null; contexte?: string | null; statut?: string | null; cree_le?: string | null; traite_le?: string | null };
@@ -54,6 +56,13 @@ export function citeMarque(texte: string | null | undefined, marque: string): bo
   return t.includes(` ${m} `);
 }
 
+/** Le motif de la base pour lire les lignes qui citent la marque (citeMarque tranche ensuite), ou null si son nom est trop court. */
+export function motifMarque(marque: string): string | null {
+  // Un seul caractère à la place d'un accent, d'une espace ou d'une apostrophe : « C&A » ne doit pas attraper toute la table.
+  const nom = marque.normalize("NFC").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+  return nom.replace(/[^A-Za-z0-9]/g, "").length < 2 ? null : `%${nom.replace(/[^A-Za-z0-9&]/gu, "_")}%`;
+}
+
 const CANAUX: Record<string, { genre: GenreFil; nom: string }> = {
   tel: { genre: "appel", nom: "Appel" },
   whatsapp: { genre: "whatsapp", nom: "WhatsApp" },
@@ -78,6 +87,15 @@ const STATUTS: Record<string, string> = {
   modifie_envoye: "parti après retouche",
   ecarte: "écarté",
 };
+
+/** Où en est une tâche. Un suivi du Claude de Gianni est coché dans la base, mais pas fait ; une tâche fermée au tri non plus. */
+export function etatTache(t: { done?: boolean | null; status?: string | null; descr?: string | null; due?: string | null; done_at?: string | null }): string {
+  if (estSuivi({ done: t.done, descr: t.descr })) return `En suivi${reprise(t) ? `, ${ditReprise(t)}` : ""}`;
+  if (!t.done && t.status !== "Fait") return "Tâche créée";
+  // Faite, mais quand ? La ligne est à la date de sa création : elle le dit.
+  if (t.done_at === null) return "Tâche créée, faite depuis";
+  return /Fermée au tri/.test(t.descr ?? "") ? "Fermée au tri" : "Tâche faite";
+}
 
 /** Toute la frise, la plus récente en haut. */
 export function filDossier(s: SourcesFil): EvenementFil[] {
@@ -116,10 +134,10 @@ export function filDossier(s: SourcesFil): EvenementFil[] {
   }
 
   for (const t of s.taches ?? []) {
-    const fait = t.done || t.status === "Fait";
-    const ts = ms(fait ? (t.done_at ?? t.created_at) : t.created_at);
+    const etat = etatTache(t);
+    const ts = ms(/faite|Fermée/.test(etat) ? (t.done_at ?? t.created_at) : t.created_at);
     if (ts === null) continue;
-    out.push({ id: `k:${t.id}`, ts, genre: "tache", titre: court(t.text, 70) || "Tâche", detail: fait ? "Tâche faite" : "Tâche créée" });
+    out.push({ id: `k:${t.id}`, ts, genre: "tache", titre: court(t.text, 70) || "Tâche", detail: etat });
   }
 
   for (const d of s.documents ?? []) {
@@ -150,10 +168,10 @@ export function filDossier(s: SourcesFil): EvenementFil[] {
   }
 
   for (const j of s.journal ?? []) {
-    if (!citeMarque(`${j.action} ${j.detail ?? ""}`, s.marque)) continue;
+    const l = ligneDuFil(j, (t) => citeMarque(t, s.marque));
     const ts = ms(j.cree_le);
-    if (ts === null) continue;
-    out.push({ id: `j:${j.id}`, ts, genre: "alfred", titre: court(j.action, 70), detail: court(j.detail, 120) || undefined });
+    if (!l || ts === null) continue;
+    out.push({ id: `j:${j.id}`, ts, genre: "alfred", titre: court(l.titre, 70), detail: court(l.detail, 120) || undefined });
   }
 
   return out.sort((a, b) => b.ts - a.ts);

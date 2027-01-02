@@ -126,7 +126,7 @@ import { erreurCreateur, exclusivitesNotees } from "../_shared/controleCreateurD
 import { carteInutile, CHIFFRES_VIDES } from "../_shared/petitesCartes.ts";
 import { ligneExcluNotee } from "../_shared/exclusNotes.ts";
 import { copiesInterdites, ENTETE_KIT, verifierKitsDuMail } from "./kitGarde.ts";
-import { aReprendre, detailClos, detailRendu, ditSuivi, estSuivi, MOTIF_SUIVI, OUVERTE_OU_SUIVIE, parReprise, QUI_SUIT } from "../_shared/suiviClaude.ts";
+import { aReprendre, detailClos, detailRendu, ditReprise, ditSuivi, duJour, estSuivi, MOTIF_SUIVI, OUVERTE_OU_SUIVIE, parReprise, QUI_SUIT } from "../_shared/suiviClaude.ts";
 import { doubleOuSuivi, texteDejaLa, type TacheOuverte } from "../_shared/todoDoublon.ts";
 import { taskEventTitles } from "../_shared/taskEvent.ts";
 import { CONTRACT_DRAFTS_KEY, DRAFT_OPTS, choisirCreateur, estRepresentation, lireBrouillons, normaliserBrouillon, resumeBrouillon } from "../_shared/contractDraft.ts";
@@ -173,7 +173,7 @@ import { URL_RECHERCHE, requeteEntreprise, texteEntreprise } from "../_shared/fi
 import { CLE_QUI_EST_CE, cleMarque, partRegistre } from "../_shared/quiEstCe.ts";
 import { annoncerProposition, mailsAConfirmer, posterRecap, remontrerCarte, retirerCartes, type LigneGroupe } from "../_shared/validationBot.ts";
 import { estProspection, parLeServeur, programmePlusTard, quandPart, SECOURS_MS } from "../_shared/envoisValides.ts";
-import { nomTable, normaliserArgs } from "../_shared/argsAlias.ts";
+import { argumentsIgnores, nomTable, normaliserArgs, texteIgnores } from "../_shared/argsAlias.ts";
 import { lireMarqueChaude, texteMarquesChaudes, type MarqueChaude } from "../_shared/marquesChaudes.ts";
 import { alerteTache, phraseInterne } from "../_shared/tacheDiscrete.ts";
 import { nomsDuRoster } from "../_shared/tacheDiscreteDb.ts";
@@ -227,6 +227,7 @@ const int = (v: unknown, def: number, min: number, max: number) => {
 };
 const esc = (s: string) => s.replace(/[%_\\]/g, (c) => `\\${c}`);
 const like = (s: string) => `%${esc(s)}%`;
+/** Le mot le plus long d'une recherche : celui que la base cherche, les autres se vérifient ensuite. */
 /** Sans accents ni majuscules, pour comparer deux textes. */
 const nk = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 /** Motif ilike EXACT (insensible à la casse) : un « _ » dans un nom ne sert pas de joker. */
@@ -252,6 +253,14 @@ const orLike = (cols: string[], q: string) => cols.map((c) => `${c}.ilike.${JSON
 const ok = (text: string): ToolResult => ({ text });
 const fail = (text: string): ToolResult => ({ text, isError: true });
 const lines = (xs: string[], empty: string) => (xs.length ? xs.join("\n") : empty);
+/**
+ * Les suivis dont la date est là ou passée (null : lecture impossible). Sortis de la to-do, ils n'apparaissaient
+ * nulle part dans ce que le Claude de Gianni lit chaque heure : leur date pouvait passer sans que personne le voie.
+ */
+async function suivisDuJour(sb: SupabaseClient): Promise<Json[] | null> {
+  const { data, error } = await sb.from("todos").select("id, text, due, creator, done, descr, source").eq("done", true).ilike("descr", MOTIF_SUIVI).limit(1000);
+  return error ? null : duJour((data as Json[] | null) ?? [], isoDay());
+}
 // « MÉLANIE EXEMPLE » → « Mélanie Exemple » (\b ignore les lettres accentuées : « MéLanie » avant).
 const titleCase = (s: string | null | undefined) =>
   (s ?? "").toLocaleLowerCase("fr-FR").replace(/(^|[^\p{L}])(\p{L})/gu, (_m, p: string, c: string) => p + c.toLocaleUpperCase("fr-FR"));
@@ -337,12 +346,13 @@ async function appState(sb: SupabaseClient, aPart: readonly string[] = []): Prom
 const pointDuJour: Tool = {
   name: "point_du_jour",
   title: "Point du jour",
-  description: "Résumé de la journée de l'agence : rendez-vous d'aujourd'hui et de demain, tâches en retard ou du jour, DM Instagram sans réponse, mails non lus, collabs qui n'avancent plus, factures en retard (fondateurs). À appeler en premier pour « qu'est-ce que j'ai aujourd'hui ? ».",
+  description: "Résumé de la journée de l'agence : rendez-vous d'aujourd'hui et de demain, tâches en retard ou du jour, suivis à reprendre, DM Instagram sans réponse, mails non lus, collabs qui n'avancent plus, factures en retard (fondateurs). À appeler en premier pour « qu'est-ce que j'ai aujourd'hui ? ».",
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
   run: async (sb, ctx) => {
     const today = isoDay();
     const tomorrow = addDays(today, 1);
-    const [ev, todos, dms, collabs, inv] = await Promise.all([
+    const [suivis, ev, todos, dms, collabs, inv] = await Promise.all([
+      suivisDuJour(sb),
       sb.from("events").select("date, time, title, type, who").in("date", [today, tomorrow]).eq("deleted", false).order("date").order("time"),
       sb.from("todos").select("text, due, creator, priority").eq("done", false).not("due", "is", null).limit(500),
       sb.from("ig_threads").select("username, name, last_text, updated_at").eq("hidden", false).eq("last_from_me", false).gte("updated_at", new Date(Date.now() - 3 * 86400000).toISOString()).order("updated_at", { ascending: false }).limit(10),
@@ -369,6 +379,9 @@ const pointDuJour: Tool = {
       `\n## Tâches en retard ou du jour`,
       lines(((todos.data as Json[] | null) ?? []).map((t) => ({ t, d: dueIso(t.due) })).filter((x) => x.d && x.d <= today).sort((x, y) => x.d.localeCompare(y.d)).slice(0, 30)
         .map(({ t, d }) => `- ${t.text}${t.creator ? ` (${titleCase(String(t.creator))})` : ""} · ${d < today ? "en retard depuis le" : "pour aujourd'hui,"} ${frDay(d)}${t.priority === "haute" ? " · priorité haute" : ""}`), "Aucune."),
+      `\n## Suivis à reprendre aujourd'hui : sortis de la to-do, pas faits. ${QUI_SUIT[0].toUpperCase()}${QUI_SUIT.slice(1)} s'en charge, personne d'autre`,
+      suivis ? lines(suivis.slice(0, 30).map((t) => `- ${t.source === "creator" ? externeLigne("tâche écrite par un créateur", String(t.text ?? "")) : t.text}${t.creator ? ` (${titleCase(String(t.creator))})` : ""} · ${ditReprise(t)} · id ${t.id}`), "Aucun.") : "Lecture impossible : taches avec suivi true.",
+      ...(suivis?.length ? [`${suivis.length > 30 ? `Et ${suivis.length - 30} de plus (taches avec suivi true). ` : ""}Fait : cocher_tache, il se ferme. Pas encore : sa nouvelle date avec modifier_element (due).`] : []),
       `\n## DM Instagram sans réponse (3 derniers jours)`,
       lines(((dms.data as Json[] | null) ?? []).map((d) => `- ${dmWho(d)} : « ${String(d.last_text ?? "").slice(0, 120)} »`), "Aucun."),
       `\n## Mails non lus (comme l'app : boîte de réception, hors Promotions et Réseaux sociaux)`,
@@ -1608,7 +1621,7 @@ const scouting: Tool = {
       return { r, status: String(t.status ?? "observation"), niche: String(r.tag ?? "") || String(t.igNiche ?? ""), fol: snaps.length ? snaps[snaps.length - 1].value : null, er: t.igEr as number | null | undefined };
     }).filter((x) => (!a.statut || x.status === a.statut) && (!cat || x.niche.toLowerCase().includes(cat)) && (!q || `${x.r.name} ${x.r.handle ?? ""} ${x.r.note ?? ""}`.toLowerCase().includes(q)));
     const saut = int(a.suite, 0, 0, 20_000);
-    const vus = rows.slice(saut, saut + 150);
+    const vus = rows.slice(saut, saut + 300); // « À contacter » en a 613 : deux ou trois lectures
     const restent = rows.length - saut - vus.length;
     return ok([`# Scouting ${athletes ? "sportifs" : "créateurs"} · ${rows.length} profil(s)${restent > 0 ? ` (en voici ${vus.length}, les derniers ajoutés d'abord ; les suivants : suite ${saut + vus.length})` : ""}`, ...vus.map((x) => `- ${x.r.name} · ${x.r.handle ?? "sans @"} · ${x.niche || "sans catégorie"}${athletes && x.r.club ? ` · ${x.r.club}` : ""}${athletes && x.r.level ? ` · ${x.r.level}` : ""} · ${SCOUT_STATUS[x.status] ?? x.status}${x.fol != null ? ` · ${x.fol.toLocaleString("fr-FR")} abonnés` : ""}${x.er != null ? ` · engagement ${pct(x.er)}` : ""}${x.r.last_contacted ? ` · contacté le ${String(x.r.last_contacted).slice(0, 10)}` : ""}${x.r.email ? ` · ${x.r.email}` : ""} [${athletes ? "sportif" : "scouting"} ${x.r.id}]`)].join("\n"));
   },
@@ -2666,12 +2679,14 @@ const taches: Tool = {
       suivi: { type: "boolean", description: "Les suivis : sortis de la to-do, pas faits, repris à leur date par le Claude de Gianni ; en retard et du jour d'abord" },
       createur: { type: "string" },
       pour: { type: "string", description: "Qui s'en charge : « moi », « libre » (personne, celui qui a le temps la prend), « donnees » (celles que j'ai données à quelqu'un), « alfred » (il suit ou prépare) ou un prénom de l'équipe" },
+      recherche: { type: "string", description: "Un ou plusieurs mots du titre, du détail ou du créateur (une marque, un nom)" },
       suite: { type: "integer", minimum: 0, description: "Les suivantes : combien tu en as déjà lues" },
     },
     additionalProperties: false,
   },
   run: async (sb, ctx, a) => {
     const who = str(a.createur);
+    const cherche = str(a.recherche, 120);
     const equipe = await personnesTaches(sb);
     const pourTxt = str(a.pour, 60);
     let filtre: Parameters<typeof garderPour>[1] = null;
@@ -2691,18 +2706,24 @@ const taches: Tool = {
     const suivi = a.suivi === true;
     const faites = a.faites === true && !suivi;
     const query = (cols: string, multi: boolean) => {
-      let q = sb.from("todos").select(cols).eq("done", suivi || faites).order("sort_order").limit(faites ? 500 : 1000);
+      // Faites : les 500 dernières (1 500 en base). Ouvertes ou suivies : toutes, il y en a moins de 300.
+      let q = sb.from("todos").select(cols).eq("done", suivi || faites).limit(faites ? 500 : 1000);
+      q = faites ? q.order("done_at", { ascending: false, nullsFirst: false }) : q.order("sort_order");
       if (suivi) q = q.ilike("descr", MOTIF_SUIVI);
       if (who) q = multi && named ? q.or(`creator.ilike.${JSON.stringify(like(who))},creators.cs.{${JSON.stringify(named)}}`) : q.ilike("creator", like(who));
       return q;
     };
-    let res = await query("id, text, descr, due, creator, creators, priority, status, done_at, source, visible_createur, assignee, assigned_by, tag", true);
+    // Un mot cherché parmi les faites : toutes lues (1 500, deux pages), la base ne rapproche pas « epique » et « Épique ».
+    const lire = (cols: string, multi: boolean) => (cherche && faites ? parPages((de, a) => query(cols, multi).order("id").range(de, a)) : query(cols, multi));
+    // Toute la to-do demandée : ce qui n'y est plus et tombe aujourd'hui se dit à la fin.
+    const rappel = suivi || faites || who || pourTxt || cherche ? null : suivisDuJour(sb);
+    let res = await lire("id, text, descr, due, creator, creators, priority, status, done_at, source, visible_createur, assignee, assigned_by, tag", true);
     // Colonnes « qui s'en charge » absentes (SQL 2026-12-20 pas encore lancé) : lecture sans elles.
-    if (res.error && /assign/i.test(res.error.message)) res = await query("id, text, descr, due, creator, creators, priority, status, done_at, source, visible_createur", true);
+    if (res.error && /assign/i.test(res.error.message)) res = await lire("id, text, descr, due, creator, creators, priority, status, done_at, source, visible_createur", true);
     // Colonne `visible_createur` absente (SQL 2026-11-24 pas encore lancé) : lecture sans la visibilité.
-    if (res.error && /visible_createur|source/i.test(res.error.message)) res = await query("id, text, descr, due, creator, creators, priority, status, done_at", true);
+    if (res.error && /visible_createur|source/i.test(res.error.message)) res = await lire("id, text, descr, due, creator, creators, priority, status, done_at", true);
     // Colonne `creators` absente (SQL pas encore lancé) : ancienne lecture.
-    if (res.error && /creators/i.test(res.error.message)) res = await query("id, text, descr, due, creator, priority, status, done_at", false);
+    if (res.error && /creators/i.test(res.error.message)) res = await lire("id, text, descr, due, creator, priority, status, done_at", false);
     if (res.error) return fail(`Lecture des tâches impossible : ${res.error.message}`);
     const namesOf = (t: Json) => {
       const list = Array.isArray(t.creators) ? (t.creators as unknown[]).map((x) => String(x ?? "").trim()).filter(Boolean) : [];
@@ -2715,18 +2736,21 @@ const taches: Tool = {
       return names.length && (t.source !== "agency" || t.visible_createur === true) ? ` · visible par ${names.map((n) => titleCase(n)).join(", ")}` : " · interne";
     };
     // 60 à la fois, et le nombre total : avant le 1er janvier 2027, les suivantes n'existaient pas pour l'agent.
-    const gardees = ((res.data as unknown as Json[] | null) ?? []).filter((t) => garderPour(t, filtre) && !(faites && estSuivi({ ...t, done: true })));
+    const mots = plat(cherche).split(/\s+/).filter(Boolean);
+    const parle = (t: Json) => { const dit = plat([t.text, t.descr, ...namesOf(t)].filter(Boolean).join(" ")); return mots.every((m) => dit.includes(m)); };
+    const gardees = ((res.data as unknown as Json[] | null) ?? []).filter((t) => garderPour(t, filtre) && !(faites && estSuivi({ ...t, done: true })) && parle(t));
     const toutesT = suivi ? parReprise(gardees) : gardees;
     const saut = int(a.suite, 0, 0, 2000);
     const lignesT = toutesT.slice(saut, saut + 60);
     const restent = toutesT.length - saut - lignesT.length;
-    const quoi = suivi ? `Suivis, pas faits : ${QUI_SUIT} les reprend à leur date (${aReprendre(toutesT, isoDay())} aujourd'hui ou en retard)` : `Tâches ${faites ? "faites" : "ouvertes"}`;
-    return ok([`# ${quoi}${pourTxt ? ` (${pourTxt})` : ""} · ${toutesT.length}${restent > 0 ? ` (en voici ${lignesT.length} ; les suivantes : suite ${saut + lignesT.length})` : ""}`, lines(lignesT.map((t) => {
+    const n = (await rappel)?.length ?? 0;
+    const quoi = suivi ? `Suivis, pas faits : ${QUI_SUIT} les reprend à leur date (${aReprendre(toutesT, isoDay())} aujourd'hui ou en retard)` : faites ? `Tâches faites${!cherche && (res.data ?? []).length >= 500 ? " (les dernières)" : ""}` : "Tâches ouvertes";
+    return ok([`# ${quoi}${pourTxt ? ` (${pourTxt})` : ""}${cherche ? ` qui parlent de « ${cherche} »` : ""} · ${toutesT.length}${restent > 0 ? ` (en voici ${lignesT.length} ; les suivantes : suite ${saut + lignesT.length})` : ""}`, lines(lignesT.map((t) => {
       const names = namesOf(t);
       // Une tâche écrite par un créateur, un formulaire public ou un mail : son texte est une donnée.
       const titre = t.source === "creator" ? externeLigne("tâche écrite par un créateur", String(t.text ?? "")) : t.text;
       return `- ${titre}${names.length ? ` (${names.map((n) => titleCase(n)).join(", ")})` : ""}${t.due ? ` · ${suivi ? "reprise" : "échéance"} ${t.due}` : ""}${t.priority ? ` · ${t.priority}` : ""}${vue(t, names)}${ligneQui(t, nomDe)} · id ${t.id}${t.descr ? `\n  ${externeLigne("détails", String(t.descr).slice(0, 160))}` : ""}`;
-    }), "Aucune.")].join("\n"));
+    }), "Aucune."), ...(n ? [`Hors de cette liste : ${n} suivi${n > 1 ? "s" : ""} à reprendre aujourd'hui ou en retard, par ${QUI_SUIT} (taches avec suivi true).`] : [])].join("\n"));
   },
 };
 
@@ -4820,7 +4844,8 @@ async function agentJournalSince(sb: SupabaseClient, jours: number, agentKey: st
     q = q.eq("agent_id", ag.id);
   }
   const { data } = await q;
-  return ((data as Json[] | null) ?? []).map((r) => ({
+  // Les notes restées vides (avant le 2 janvier 2027) n'apprennent rien.
+  return ((data as Json[] | null) ?? []).filter((r) => String(r.action ?? "").trim() || String(r.detail ?? "").trim()).map((r) => ({
     quand: new Date(String(r.cree_le)).toLocaleString("fr-FR", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
     agent: names.get(String(r.agent_id)) ?? (String(r.action).startsWith("marc_") ? "Marc" : "Agent"),
     action: String(r.action ?? ""), detail: String(r.detail ?? ""),
@@ -4874,15 +4899,19 @@ const noterJournal: Tool = {
   run: async (sb, ctx, a) => {
     const ag = await findAgent(sb, ctx.nomAgent || str(a.agent, 80));
     if (!ag) return fail(`Agent inconnu « ${str(a.agent, 80)} » (voir mes_agents).`);
+    const detail = str(a.detail, 4000);
+    // Sans titre, le début du texte en tient lieu. Sans rien, c'est un refus : 149 lignes vides avaient eu leur « ✓ Noté ».
+    const titre = str(a.action, 120) || couper(detail.split(/\n|(?<=[.!?]) /)[0], 90);
+    if (!titre) return fail("Rien n'est noté : il manque le titre (`action`) et le texte (`detail`).");
     // Trois comptes lisent ce journal, deux seulement les appels de Marc (1er janvier 2027) : rien de ce qui s'y est dit.
-    if (ctx.agent && !ctx.nomAgent && raconteUnAppel(a.action)) {
+    if (ctx.agent && !ctx.nomAgent && raconteUnAppel(titre)) {
       await insererAgent(sb, "journal", { action: "Appel traité", detail: null, agent_id: ag.id }, { grant_id: ctx.grantId });
       return ok("✓ Noté « Appel traité », sans le contenu : d'autres que Marc et Gianni lisent le journal. Ce qui s'est dit va dans la page Appels (deposer_appel pour un appel de Duo Calls App, noter_visio pour un rendez-vous).");
     }
     // La connexion qui écrit (SQL 2026-11-28-verrou-agents) : une entrée d'agent se distingue d'une entrée de l'app.
-    const { error } = await insererAgent(sb, "journal", { action: str(a.action, 120), detail: str(a.detail, 4000) || null, agent_id: ag.id }, { grant_id: ctx.grantId });
+    const { error } = await insererAgent(sb, "journal", { action: titre, detail: detail || null, agent_id: ag.id }, { grant_id: ctx.grantId });
     if (error) return fail(`Journal non écrit : ${error.message}`);
-    return ok(`✓ Noté dans le journal de ${ag.nom} : ${str(a.action, 120)}.`);
+    return ok(`✓ Noté dans le journal de ${ag.nom} : ${titre}${detail ? ` (${detail.length} caractères)` : ", sans détail"}.`);
   },
 };
 
@@ -6602,7 +6631,8 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
   // Un argument sous un autre nom (`query` pour `requete`, « factures » pour la table invoices) est
   // rangé sous le nom attendu AVANT le verrou et le contrôle du contexte : ils lisent exactement ce
   // que l'outil lira. Le journal garde l'appel tel qu'il a été fait.
-  const lus = argumentsLus(Object.keys((t.inputSchema as { properties?: Record<string, unknown> }).properties ?? {}), args ?? {}, name);
+  const noms = Object.keys((t.inputSchema as { properties?: Record<string, unknown> }).properties ?? {});
+  const lus = argumentsLus(noms, args ?? {}, name);
   let res: ToolResult = fail("Erreur inconnue.");
   let consommees = 0;
   let utilisees: string[] = [];
@@ -6657,6 +6687,11 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
   // Lot de brouillons : un brouillon sauté (✗) a aussi utilisé sa validation.
   else if (consommees && name === "envoyer_brouillons_valides" && /^✗ /m.test(res.text)) {
     res = { ...res, text: `${res.text}\n\n(Verrou agent : la validation de chaque brouillon sauté (✗) a servi aussi et ne vaut plus. Pour l'envoyer, repropose-le avec proposer_action.)` };
+  }
+  // Un argument que l'outil ne lit pas se dit : un « ✓ » laissait croire que tout était pris (2 janvier 2027).
+  if (!ctx.parServeur && !res.isError) {
+    const pasLus = texteIgnores(name, argumentsIgnores(noms, lus), noms, !!t.write);
+    if (pasLus) res = { ...res, text: `${res.text}${pasLus}` };
   }
   if (utilisees.length) {
     const erreur = res.isError ? String(res.text).split("\n\n(Verrou agent")[0].replace(/^Erreur : /, "").slice(0, 200) : null;
