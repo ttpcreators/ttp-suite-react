@@ -117,7 +117,10 @@ async function google(entree: string | URL | Request, init?: RequestInit): Promi
     });
   }
   const [, apres, avant] = /after:(\d+) before:(\d+)/.exec(u.searchParams.get("q") ?? "")!.map(Number);
-  return rep({ messages: mails.filter((m) => Date.parse(m.le) / 1000 >= apres && Date.parse(m.le) / 1000 < avant).map((m) => ({ id: m.id })) });
+  // Comme le vrai Gmail : sans résultat, pas de « messages » ; et si « fields » ne garde que la liste, aucun texte du tout.
+  const trouves = mails.filter((m) => Date.parse(m.le) / 1000 >= apres && Date.parse(m.le) / 1000 < avant).map((m) => ({ id: m.id }));
+  const entiere = !u.searchParams.has("fields");
+  return trouves.length || entiere ? rep({ ...(trouves.length ? { messages: trouves } : {}), ...(entiere ? { resultSizeEstimate: trouves.length } : {}) }) : new Response("");
 }
 
 const acces = (o: Partial<Acces> = {}): Acces => ({ sb: base, drive: "jeton", boites: { partnerships: () => Promise.resolve("jeton") }, domaine: "agence.test", maintenant: NUIT, ...o });
@@ -286,6 +289,13 @@ describe("quand ça coince", () => {
     horloge.mockRestore();
     expect(tours).toBeGreaterThan(1);
     expect(rangement()).toHaveLength(8);
+  });
+
+  it("une année sans aucun fichier dans les mails : ce n'est pas une panne, la lecture va jusqu'à aujourd'hui", async () => {
+    const e = await passage(acces(), null);
+    expect(e).toMatchObject({ ok: true, mails: { partnerships: "2026-12-30" } });
+    expect(e.boitesEnPanne).toBeUndefined();
+    expect(e.complet).toBeTruthy();
   });
 
   it("une boîte mail muette : les fichiers de l'app sont copiés, et c'est dit", async () => {

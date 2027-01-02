@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { depuisQuand, heureDuControle, lireControle, messageControle, pannes, poulsAlfred, sauvegardeDuMois, verif } from "./controleMatin.ts";
+import { depuisQuand, heureDuControle, lireControle, messageControle, pannes, poulsAlfred, sauvegardeDuMois, sur, verif, type Verif } from "./controleMatin.ts";
 
 // 13 décembre 2026 : heure d'hiver, Paris = UTC + 1.
 const a = (iso: string) => new Date(iso);
@@ -10,6 +10,26 @@ describe("contrôle du matin", () => {
     expect(heureDuControle(a("2026-12-13T06:00:00Z"))).toBe(false); // 7 h l'hiver
     expect(heureDuControle(a("2026-07-13T06:00:00Z"))).toBe(true); // 8 h l'été
     expect(heureDuControle(a("2026-07-13T07:00:00Z"))).toBe(false); // 9 h l'été
+  });
+
+  it("une panne se vérifie deux fois : un appel raté n'alerte personne", async () => {
+    const essais = async (reponses: (Verif | Error)[], max?: number) => {
+      let n = 0;
+      const v = await sur("telegram", async () => {
+        const r = reponses[n++];
+        if (r instanceof Error) throw r;
+        return r;
+      }, max, 0);
+      return [v.etat, v.detail, n];
+    };
+    const ok = verif("telegram", "ok", "répond"), muet = verif("telegram", "panne", "ne répond pas");
+    expect(await essais([ok])).toEqual(["ok", "répond", 1]);
+    expect(await essais([muet, ok])).toEqual(["ok", "répond", 2]);
+    expect(await essais([new Error("connection reset"), ok])).toEqual(["ok", "répond", 2]);
+    expect(await essais([muet, muet, ok])).toEqual(["panne", "ne répond pas", 2]);
+    expect(await essais([new Error("The signal has been aborted"), new Error("connection reset")])).toEqual(["panne", "injoignable", 2]);
+    expect(await essais([muet, ok], 1)).toEqual(["panne", "ne répond pas", 1]); // la sauvegarde, qui relance
+    expect(await essais([verif("telegram", "non_regle", "aucun bot"), ok])).toEqual(["non_regle", "aucun bot", 1]);
   });
 
   it("aucun message quand tout répond ou n'est pas réglé", () => {

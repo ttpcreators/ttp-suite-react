@@ -11,6 +11,8 @@
  * 3. `testMessage` : l'erreur de test du bouton « Tester l'alerte » (Diagnostic).
  */
 
+import { absencePrevue } from "../../supabase/functions/_shared/absencesPrevues.ts";
+
 /** Refus de la base qui veulent dire « le code de l'app est faux ». */
 const BUG_CODES = new Set([
   "42703", // colonne inconnue
@@ -37,16 +39,6 @@ const BUG_CODES = new Set([
 /** Erreurs serveur passagères (connexion, délai, verrou) : du bruit, pas un bug du code. */
 const TRANSIENT_CODES = new Set(["57014", "40001", "40P01", "53300", "53400", "PGRST000", "PGRST001", "PGRST002", "PGRST003"]);
 const TRANSIENT_STATUS = new Set([502, 503, 504, 520, 521, 522, 523, 524]);
-
-/**
- * Absences prévues : une fonction ou une colonne dont le SQL attend encore l'accord de Marc, et dont l'app se
- * passe. Ce n'est pas un bug, l'alerte se répétait chaque jour. Liste fermée, et pour l'absence seulement :
- * toute autre panne au même endroit est signalée. À retirer d'ici quand le SQL est lancé.
- */
-const ABSENCES_PREVUES: { codes: string[]; ressource: string; mot?: string }[] = [
-  { codes: ["PGRST202"], ressource: "rpc/nouvelles_vues" }, // sql/2026-12-29-mail-du-soir.sql
-  { codes: ["42703", "PGRST204"], ressource: "creators", mot: "mail_du_soir" }, // même fichier
-];
 
 /** Fichier de l'app introuvable après une mise en ligne : l'app se recharge, ce n'est pas un bug du code. */
 const FICHIER_PERIME =
@@ -76,7 +68,7 @@ export function dbBugMessage(f: DbFailure): string | null {
   const isBug = BUG_CODES.has(code) || (f.status >= 500 && code !== "P0001");
   if (!isBug) return null;
   let msg = typeof b.message === "string" ? b.message.trim() : "";
-  if (ABSENCES_PREVUES.some((a) => a.ressource === res && a.codes.includes(code) && (!a.mot || new RegExp(`\\b${a.mot}\\b`).test(msg)))) return null;
+  if (absencePrevue(code, res, msg)) return null; // un SQL pas encore lancé, dont l'app se passe
   if (code.startsWith("22")) msg = msg.replace(/:\s*[\s\S]*$/, "");
   const method = (f.method || "GET").toUpperCase();
   return `${code || `HTTP ${f.status}`}${msg ? ` ${msg.slice(0, 300)}` : ""} · ${method} ${res}`;

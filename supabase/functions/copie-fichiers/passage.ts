@@ -270,8 +270,10 @@ export async function passage(a: Acces, avant: Partial<EtatCopie> | null): Promi
   async function identifiants(jeton: string, q: string): Promise<string[]> {
     const ids: string[] = [];
     let page = "";
+    // Sans « fields » exprès : filtrée sur la seule liste, une semaine sans aucun fichier revenait de Gmail sans texte
+    // du tout. La lecture cassait, et aucun mail n'a été copié du 31 décembre 2026 au 2 janvier 2027.
     do {
-      const d = await gmail(jeton, `/messages?${new URLSearchParams({ q, maxResults: "200", fields: "messages/id,nextPageToken", ...(page ? { pageToken: page } : {}) })}`);
+      const d = await gmail(jeton, `/messages?${new URLSearchParams({ q, maxResults: "200", ...(page ? { pageToken: page } : {}) })}`);
       ids.push(...((d?.messages ?? []) as { id: string }[]).map((m) => m.id));
       page = String(d?.nextPageToken ?? "");
     } while (page && ids.length < 5000);

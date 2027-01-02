@@ -218,7 +218,9 @@ begin
     select string_agg('null', ', ') into args from generate_series(1, r.na);
     begin
       execute format('select coalesce((select json_agg(x)::text from (select %I.%I(%s) as x) z), '''')', r.s, r.f, coalesce(args, '')) into res;
-      -- Une structure vide ({"contrats": [], "j7": {"mails": 0}, …}) ne contient aucune donnée.
+      -- Une structure vide ({"contrats": [], "j7": {"mails": 0}, …}) ne contient aucune donnée, même avec
+      -- la date de début de la période (« depuis »).
+      res := regexp_replace(res, '"depuis":\s*"[0-9T:.+-]+"', '"depuis": null');
       if regexp_replace(res, '"[a-z_0-9]+":\s*', '', 'g') ~ '^([\[\]{},\s]|null|0|false)*$' or res in ('', '[null]', '[[]]', '[{}]', '[""]', '[0]', '[false]', '[true]') then
         insert into resultats (ok, test) values (true, format('fonction %s(%s) : rien', r.f, r.ia));
       else

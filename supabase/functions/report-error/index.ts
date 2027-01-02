@@ -11,6 +11,7 @@
 
 import { getServiceClient, corsHeaders } from "../_shared/google.ts";
 import { loadNotifPrefs, makePayload, pushReady, sendTo } from "../_shared/push.ts";
+import { signalementPrevu } from "../_shared/absencesPrevues.ts";
 import { couper } from "../_shared/texteSur.ts";
 
 /** notifPrefs depuis le blob agence (tout activé par défaut). */
@@ -35,6 +36,8 @@ Deno.serve(async (req: Request) => {
   // refuse la ligne, et le bug disparaît sans trace (ni Diagnostic, ni cloche).
   const message = couper(String(body.message ?? ""), 500).trim();
   if (!message) return jsonRes({ error: "empty" }, 400);
+  // Un SQL qui attend encore l'accord de Marc : une app iPhone déjà installée le signale toujours, ce n'est pas un bug.
+  if (signalementPrevu(message)) return jsonRes({ ok: true, logged: false, prevu: true });
   const page = couper(String(body.page ?? ""), 80);
   const stack = couper(String(body.stack ?? ""), 4000);
   const componentStack = couper(String(body.componentStack ?? ""), 4000);

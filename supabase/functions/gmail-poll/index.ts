@@ -180,7 +180,8 @@ async function unreadIds(token: string): Promise<Set<string> | null> {
   let pageToken = "";
   let pages = 0;
   do {
-    const params = new URLSearchParams({ q: "is:unread newer_than:7d", maxResults: "500", fields: "messages/id,nextPageToken" });
+    // Sans « fields » exprès : filtrée, la réponse d'une boîte où tout est lu revient sans texte, et passait pour un échec.
+    const params = new URLSearchParams({ q: "is:unread newer_than:7d", maxResults: "500" });
     if (pageToken) params.set("pageToken", pageToken);
     const r = await gfetch(`${GMAIL}/messages?${params}`, auth, { timeoutMs: 10_000 });
     if (!r.ok) return null;
