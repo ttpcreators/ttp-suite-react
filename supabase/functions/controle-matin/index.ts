@@ -26,7 +26,7 @@ import { CRON_SECRET, corsHeaders, getServiceClient, timingSafeEqualStr, waitUnt
 import { readAppState } from "../_shared/appState.ts";
 import { boxError, boxToken, type Box } from "../_shared/gmailBox.ts";
 import { GRAPH, META_IG_ID, META_TOKEN, metaReady } from "../_shared/instagram.ts";
-import { BACKUP_STATUS_KEY } from "../_shared/backupStatus.ts";
+import { asBackupStatus, BACKUP_STATUS_KEY, derniereReussie } from "../_shared/backupStatus.ts";
 import { makePayload, pushReady, sendTo } from "../_shared/push.ts";
 import { envoyerAlerte } from "../_shared/validationBot.ts";
 import {
@@ -123,8 +123,14 @@ async function gmail(sb: Sb, box: Box): Promise<Verif> {
 
 /** La sauvegarde du mois. Pas faite : relancée en arrière plan au passage du matin, jamais par le bouton. */
 async function sauvegarde(sb: Sb, relance: boolean): Promise<Verif> {
-  const { verif: v, relancer } = sauvegardeDuMois((await readAppState(sb))[BACKUP_STATUS_KEY], new Date());
+  const etat = (await readAppState(sb))[BACKUP_STATUS_KEY];
+  const { verif: v, relancer } = sauvegardeDuMois(etat, new Date());
   if (relancer && relance) {
+    // La relance se note ici, avant de partir : si monthly-backup ne démarre même pas (mauvais déploiement,
+    // secret refusé), le contrôle de demain le voit et prévient Marc au lieu de réessayer sans un mot.
+    const okLe = derniereReussie(asBackupStatus(etat));
+    const { error } = await sb.rpc("app_state_set", { p_key: BACKUP_STATUS_KEY, p_value: { at: new Date().toISOString(), running: true, source: "relance", ...(okLe ? { okLe } : {}) } });
+    if (error) console.error("controle-matin relance", error.message);
     waitUntil(fetch(`${Deno.env.get("SUPABASE_URL") ?? ""}/functions/v1/monthly-backup`, {
       method: "POST",
       headers: { Authorization: `Bearer ${CRON_SECRET}`, "Content-Type": "application/json" },

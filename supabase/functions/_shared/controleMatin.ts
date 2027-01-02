@@ -14,7 +14,7 @@
 // ============================================================================
 
 import { backupMonth } from "./backup.ts";
-import { asBackupStatus, backupErrorText, RUNNING_MAX_MS } from "./backupStatus.ts";
+import { asBackupStatus, backupErrorText, derniereReussie, RUNNING_MAX_MS } from "./backupStatus.ts";
 import { parisNow } from "./watchdog.ts";
 
 export const CONTROLE_MATIN_KEY = "controleMatin";
@@ -77,14 +77,22 @@ export function sauvegardeDuMois(valeur: unknown, now: Date): { verif: Verif; re
   const duMois = backupMonth(t) === backupMonth(now);
   if (s.ok && !s.running && duMois) return { verif: verif("sauvegarde", "ok", `faite le ${jour[2]}/${jour[1]}`), relancer: false };
   if (now.getUTCDate() === 1 && now.getUTCHours() * 60 + now.getUTCMinutes() < 6 * 60 + 30) return { verif: verif("sauvegarde", "non_regle", "prévue ce matin"), relancer: false };
+  // Réussie ce mois-ci, puis « Envoyer maintenant » a raté : le mois reste fait, rien à refaire.
+  const reussie = derniereReussie(s);
+  if (reussie && backupMonth(new Date(reussie)) === backupMonth(now)) {
+    const [, m, j] = parisNow(new Date(reussie)).date.split("-");
+    return { verif: verif("sauvegarde", "ok", `faite le ${j}/${m}`), relancer: false };
+  }
   const mois = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: "Europe/Paris" }).format(now);
   const pourquoi = !duMois ? "pas partie le 1er" : backupErrorText(s.running ? "interrompue" : s.error);
   const dejaRelancee = duMois && s.source === "relance";
+  // Un réglage à corriger : une relance n'y change rien, et chacune recopie tout vers Drive.
+  const reglage = ["destinataires_inconnus", "aucun_destinataire"].includes(s.error ?? "");
   return {
     verif: dejaRelancee
       ? verif("sauvegarde", "panne", `pas faite en ${mois} malgré une relance, ${pourquoi}`)
-      : verif("sauvegarde", "non_regle", `pas faite en ${mois} (${pourquoi}), relancée à 8 h`),
-    relancer: true,
+      : verif("sauvegarde", "non_regle", `pas faite en ${mois} (${pourquoi}), relance au contrôle de 8 h`),
+    relancer: !(dejaRelancee && reglage),
   };
 }
 

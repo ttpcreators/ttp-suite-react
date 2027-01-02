@@ -4,9 +4,10 @@ import { copierKits, KIT_MAX, kitsPublies } from "./kits.ts";
 const SITE = "https://site.example";
 
 /** Un faux site et un faux Drive. `pdf` : ce que répond chaque adresse de PDF. */
-function faux(pdf: Record<string, () => Response>) {
+function faux(pdf: Record<string, () => Response>, pages: Record<string, () => Response> = {}) {
   const vu = { enCours: 0, ensemble: 0, ranges: [] as string[] };
   vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
+    if (url in pages) return pages[url]();
     if (url === `${SITE}/sitemap.xml`) {
       return new Response(["nova", "nova/en", "lou"].map((p) => `<url><loc>${SITE}/mediakit/${p}/</loc></url>`).join(""));
     }
@@ -55,6 +56,16 @@ describe("media kits de la sauvegarde", () => {
     });
     expect(await copierKits("jeton", "racine", await kitsPublies(SITE))).toEqual({ copies: 1, total: 3 });
     expect(casse.ranges).toEqual(["lou.pdf"]);
+  });
+
+  it("le site répond mal : la copie ne dit jamais que tout y est", async () => {
+    const panne = () => new Response("", { status: 503 });
+    faux({}, { [`${SITE}/sitemap.xml`]: panne });
+    await expect(kitsPublies(SITE)).rejects.toThrow("503");
+    faux({ [`${SITE}/kits/lou.pdf`]: pdf() }, { [`${SITE}/mediakit/nova/`]: panne, [`${SITE}/mediakit/nova/en/`]: () => { throw new Error("coupé"); } });
+    const kits = await kitsPublies(SITE);
+    expect(kits.map((k) => [k.nom, !!k.url])).toEqual([["nova.pdf", false], ["nova-en.pdf", false], ["lou.pdf", true]]);
+    expect(await copierKits("jeton", "racine", kits)).toEqual({ copies: 1, total: 3 });
   });
 
   it("un PDF trop lourd est laissé sans être chargé, et la copie s'arrête à l'heure", async () => {

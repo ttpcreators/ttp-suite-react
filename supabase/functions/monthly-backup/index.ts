@@ -43,9 +43,9 @@ import { Archive, type OutilsZip } from "../_shared/archive.ts";
 import { backupMonth, destinatairesSauvegarde, mimeMessage, safeAppState, toCsv } from "../_shared/backup.ts";
 import { DriveFail, ensureFolder, putFile, type DriveError } from "../_shared/drive.ts";
 import { envoyerMime } from "../_shared/gmailBox.ts";
-import { BACKUP_STATUS_KEY, type SourceSauvegarde, statusFromResult, type BackupResult, type BackupStatus } from "../_shared/backupStatus.ts";
+import { asBackupStatus, BACKUP_STATUS_KEY, derniereReussie, type SourceSauvegarde, statusFromResult, type BackupResult, type BackupStatus } from "../_shared/backupStatus.ts";
 import { fichierCsv, type Ligne, lireTable, nomTable, type Schema, TABLES_SAUVEES, tablesDeLApi, tablesNonClassees, type TableSauvee, texteExclusions } from "../_shared/backupTables.ts";
-import { copierKits, kitsPublies } from "./kits.ts";
+import { copierKits, type Kit, type Kits, kitsPublies } from "./kits.ts";
 
 const SITE = "https://ttpcreators.pro";
 const AGENCY_DOMAIN = (Deno.env.get("AGENCY_MAIL_DOMAIN") ?? "ttpcreators.pro").toLowerCase();
@@ -133,10 +133,17 @@ type Out = { status: number; body: BackupResult & Record<string, unknown>; drive
 
 /** Les media kits, une fois la sauvegarde faite et son état écrit. L'état dit combien sont copiés. */
 async function rangerKits(sb: Sb, etat: BackupStatus, { token, dossier }: { token: string; dossier: string }): Promise<void> {
-  const kits = await kitsPublies(SITE);
-  if (!kits.length) return;
-  await recordStatus(sb, { ...etat, kits: { copies: 0, total: kits.length } });
-  await recordStatus(sb, { ...etat, kits: await copierKits(token, dossier, kits) });
+  // Un passage plus récent (second clic) a déjà écrit son état : le sien reste.
+  const noter = async (kits: Kits) => {
+    const enBase = asBackupStatus((await readAppState(sb).catch((): Record<string, unknown> => ({})))[BACKUP_STATUS_KEY]);
+    if (enBase?.at === etat.at) await recordStatus(sb, { ...etat, kits });
+  };
+  const kits = await kitsPublies(SITE).catch((e): Kit[] => {
+    console.error("monthly-backup media kits", String(e).slice(0, 200));
+    return [];
+  });
+  await noter({ copies: 0, total: kits.length });
+  if (kits.length) await noter(await copierKits(token, dossier, kits));
 }
 
 Deno.serve(async (req: Request) => {
@@ -155,7 +162,8 @@ Deno.serve(async (req: Request) => {
   const { relance } = (await req.json().catch(() => ({}))) as { relance?: unknown };
   const source: SourceSauvegarde = who !== "cron" ? "manuel" : relance === true ? "relance" : "cron";
   const startedAt = new Date();
-  await recordStatus(sb, { at: startedAt.toISOString(), running: true, source });
+  const okLe = derniereReussie(asBackupStatus((await readAppState(sb).catch((): Record<string, unknown> => ({})))[BACKUP_STATUS_KEY]));
+  await recordStatus(sb, { at: startedAt.toISOString(), running: true, source, ...(okLe ? { okLe } : {}) });
   let out: Out;
   try {
     out = await runBackup(sb, startedAt);
@@ -164,6 +172,7 @@ Deno.serve(async (req: Request) => {
     out = { status: 500, body: { error: "erreur_inattendue" } };
   }
   const etat = statusFromResult(startedAt, new Date(), source, out.body);
+  if (!etat.ok && okLe) etat.okLe = okLe;
   await recordStatus(sb, etat);
   if (out.drive) waitUntil(rangerKits(sb, etat, out.drive));
   return json(out.body, out.status);
@@ -270,7 +279,7 @@ async function runBackup(sb: Sb, now: Date): Promise<Out> {
   }
   const driveNote =
     drive === "ok"
-      ? `<p>Rangée aussi dans ton Google Drive : dossier « TTP Suite · Sauvegardes » (les contacts à part dans « Contacts », les media kits dans « Media kits »).</p>`
+      ? `<p>Rangée aussi dans ton Google Drive : dossier « TTP Suite · Sauvegardes » (les contacts à part dans « Contacts » ; les media kits suivent dans « Media kits »).</p>`
       : drive === "api_desactivee"
         ? `<p style="color:#b00020">Pas rangée dans Google Drive : l'API Google Drive n'est pas activée pour l'app (console Google Cloud).</p>`
         : drive === "autorisation_manquante"

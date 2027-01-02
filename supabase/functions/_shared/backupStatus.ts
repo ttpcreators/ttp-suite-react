@@ -23,6 +23,8 @@ export type BackupStatus = {
   running?: boolean;
   /** Archive envoyée par mail aux fondateurs. */
   ok?: boolean;
+  /** Début de la dernière sauvegarde réussie, gardé quand un passage suivant rate (un clic de trop). */
+  okLe?: string;
   /** Code d'erreur quand le mail n'est pas parti (ou que la fonction a planté). */
   error?: string;
   /** Google Drive : "ok" ou code d'erreur (api_desactivee, autorisation_manquante…). */
@@ -65,6 +67,11 @@ export function asBackupStatus(v: unknown): BackupStatus | null {
   const o = v as Record<string, unknown>;
   if (typeof o.at !== "string" || Number.isNaN(Date.parse(o.at))) return null;
   return o as unknown as BackupStatus;
+}
+
+/** La dernière sauvegarde réussie que cet état connaît (la sienne, ou celle d'avant). */
+export function derniereReussie(s: BackupStatus | null): string | undefined {
+  return s?.ok && !s.running ? s.at : s?.okLe;
 }
 
 /** Le plus récent des deux états (fin du passage, ou début s'il tourne encore). */
@@ -122,6 +129,7 @@ export function backupStatusLine(value: unknown, now: Date = new Date()): Backup
   const n = s.missing?.length ?? 0;
   if (n) return { text: `${head} · incomplète : ${n} liste${n > 1 ? "s" : ""} non lue${n > 1 ? "s" : ""}`, tone: "fail" };
   const k = s.kits;
+  if (k && !k.total) return { text: `${head} · réussie, media kits pas copiés`, tone: "muted" };
   if (k && k.copies < k.total) return { text: `${head} · réussie, media kits copiés : ${k.copies} sur ${k.total}`, tone: "muted" };
   return { text: `${head} · réussie`, tone: "ok" };
 }

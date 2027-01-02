@@ -13,7 +13,7 @@ type Flux = { push(octets: Uint8Array, fin?: boolean): void };
 type Sortie = (erreur: unknown, octets: Uint8Array, fin: boolean) => void;
 export type OutilsZip = {
   Zip: new (sortie: Sortie) => { add(f: never): void; end(): void };
-  ZipDeflate: new (nom: string, o: { level: 6 }) => Flux;
+  ZipDeflate: new (nom: string, o: { level: 3; mem: 4 }) => Flux;
 };
 
 /** Morceau donné à la compression : en dessous de sa fenêtre, elle n'agrandit jamais son tampon. */
@@ -37,7 +37,10 @@ export class Archive {
 
   /** Compresse un fichier tout de suite. Après l'appel, `octets` n'est plus gardé ici. */
   ajouter(nom: string, octets: Uint8Array): void {
-    const f = new this.#outils.ZipDeflate(nom, { level: 6 });
+    // mem 4 : l'archive garde le compresseur de chaque fichier jusqu'à la fin, et sa table pèse 2 Mo sans ce
+    // réglage. À 60 tables, la mémoire d'une fonction était pleine ; ainsi, elle ne bouge plus avec leur nombre.
+    // Niveau 3 : deux fois moins de calcul que le 6 (une fonction a 2 secondes), pour une archive à peine plus grosse.
+    const f = new this.#outils.ZipDeflate(nom, { level: 3, mem: 4 });
     this.#zip.add(f as never);
     let i = 0;
     do {

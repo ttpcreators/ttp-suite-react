@@ -60,7 +60,7 @@ describe("contrôle du matin", () => {
     });
     it("coupée en route : relancée sans message ; la relance rate aussi : panne, et encore une relance", () => {
       const coupee = { at: "2027-01-01T06:00:06Z", source: "cron", running: true };
-      expect(juger(coupee)).toEqual(["non_regle", "pas faite en janvier (interrompue avant la fin), relancée à 8 h", true]);
+      expect(juger(coupee)).toEqual(["non_regle", "pas faite en janvier (interrompue avant la fin), relance au contrôle de 8 h", true]);
       expect(messageControle([sauvegardeDuMois(coupee, le2).verif])).toBeNull();
       const v = sauvegardeDuMois({ at: "2027-01-02T07:00:10Z", source: "relance", running: true }, a("2027-01-03T07:00:00Z"));
       expect(v.relancer).toBe(true);
@@ -68,7 +68,24 @@ describe("contrôle du matin", () => {
       expect(juger({ at: "2027-01-02T07:00:10Z", source: "relance", error: "google_non_connecte" }, a("2027-01-03T07:00:00Z"))[1]).toContain("Google n'est pas connecté");
     });
     it("celle du mois n'est jamais partie : relancée, même si celle d'avant avait été une relance", () => {
-      expect(juger({ at: "2026-12-02T07:00:00Z", source: "relance", ok: true })).toEqual(["non_regle", "pas faite en janvier (pas partie le 1er), relancée à 8 h", true]);
+      expect(juger({ at: "2026-12-02T07:00:00Z", source: "relance", ok: true })).toEqual(["non_regle", "pas faite en janvier (pas partie le 1er), relance au contrôle de 8 h", true]);
+    });
+    it("réussie, puis « Envoyer maintenant » rate : le mois reste fait, rien n'est refait", () => {
+      const rate = { at: "2027-01-15T10:00:00Z", source: "manuel", error: "envoi_echoue", okLe: "2027-01-01T06:00:06Z" };
+      expect(juger(rate, a("2027-01-16T07:00:00Z"))).toEqual(["ok", "faite le 01/01", false]);
+      expect(juger(rate, a("2027-02-02T07:00:00Z"))).toEqual(["non_regle", "pas faite en février (pas partie le 1er), relance au contrôle de 8 h", true]);
+    });
+    it("la relance n'a même pas démarré : le contrôle l'avait notée, Marc est prévenu le lendemain", () => {
+      const notee = { at: "2027-02-01T07:00:05Z", source: "relance", running: true, okLe: "2027-01-01T06:00:06Z" };
+      const { verif: v, relancer } = sauvegardeDuMois(notee, a("2027-02-02T07:00:00Z"));
+      expect(messageControle([v])).toContain("pas faite en février malgré une relance, interrompue avant la fin");
+      expect(relancer).toBe(true);
+    });
+    it("un réglage à corriger : une seule relance, puis l'alerte sans tout recopier chaque matin", () => {
+      const s = (source: string, error: string) => sauvegardeDuMois({ at: "2027-01-02T07:00:10Z", source, error, drive: "ok" }, a("2027-01-03T07:00:00Z"));
+      expect(s("cron", "destinataires_inconnus").relancer).toBe(true);
+      for (const code of ["destinataires_inconnus", "aucun_destinataire"]) expect([s("relance", code).verif.etat, s("relance", code).relancer], code).toEqual(["panne", false]);
+      expect(s("relance", "envoi_echoue").relancer).toBe(true);
     });
     it("le 1er en été, elle part à la même minute que le contrôle : pas de double", () => {
       expect(juger({ at: "2027-06-01T06:00:05Z", source: "cron", ok: true }, a("2027-07-01T06:00:05Z"))).toEqual(["non_regle", "prévue ce matin", false]);

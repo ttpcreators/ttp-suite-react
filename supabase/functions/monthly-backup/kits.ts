@@ -20,13 +20,18 @@ export const KITS_DELAI = 180_000;
 
 /** Les PDF à copier : un par page de media kit (français, anglais, agence), sans deux fois la même adresse. */
 export async function kitsPublies(site: string): Promise<Kit[]> {
-  const xml = await (await fetch(`${site}/sitemap.xml`, { signal: AbortSignal.timeout(15_000) })).text();
-  const pages = mediakitPages(xml, site);
+  const plan = await fetch(`${site}/sitemap.xml`, { signal: AbortSignal.timeout(15_000) });
+  if (!plan.ok) throw new Error(`plan du site : ${plan.status}`);
+  const pages = mediakitPages(await plan.text(), site);
   if (!pages.some((p) => p.includes("/mediakit/agence"))) pages.push(`${site}/mediakit/agence/`);
   const kits: Kit[] = [];
   for (const page of pages) {
-    const html = await fetch(page, { signal: AbortSignal.timeout(15_000) }).then((r) => (r.ok ? r.text() : "")).catch(() => "");
+    const html = await fetch(page, { signal: AbortSignal.timeout(15_000) }).then((r) => (r.ok ? r.text() : r.status >= 500 ? null : "")).catch(() => null);
     const slug = mediakitSlug(page);
+    if (html === null) {
+      kits.push({ nom: `${slug}.pdf`, url: "" }); // page injoignable : comptée, pas copiée
+      continue;
+    }
     for (const [i, url] of pdfLinksIn(html, page).entries()) {
       if (!kits.some((k) => k.url === url)) kits.push({ nom: `${slug}${i ? `-${i + 1}` : ""}.pdf`, url });
     }
@@ -43,6 +48,7 @@ export async function copierKits(token: string, racine: string, kits: readonly K
   const dossier = await ensureFolder(token, "Media kits", racine);
   for (const k of kits) {
     if (maintenant() > fin) break;
+    if (!k.url) continue;
     try {
       const r = await fetch(k.url, { signal: AbortSignal.timeout(30_000) });
       if (!r.ok || Number(r.headers.get("content-length") ?? 0) > KIT_MAX) {
