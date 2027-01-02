@@ -354,10 +354,12 @@ export function Documents() {
       toast("Fichier indisponible");
       return;
     }
-    const external = isExternalUrl(row.path);
-    let url = row.path;
+    // Contenu rendu par lien : on partage ce lien, pas la note interne qui le porte.
+    const depose = await lienDepose(row.path);
+    const external = !!depose || isExternalUrl(row.path);
+    let url = depose ?? row.path;
     if (!external) {
-      // Lien signé longue durée (7 j) — partageable
+      // Lien signé de 7 jours, à partager
       const lien = await lienPartage(row.path, row.name);
       if (!lien) {
         toast("Lien de partage indisponible");

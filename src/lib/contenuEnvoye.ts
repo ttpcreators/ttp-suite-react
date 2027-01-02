@@ -23,7 +23,7 @@ export type ContenuEnvoi = { via: "lien"; url: string } | { via: "mail" };
 export function lienContenu(raw: string | null | undefined): string | null {
   const s = String(raw ?? "").trim();
   const m = /https?:\/\/\S+/i.exec(s);
-  return normalizeLink(m ? m[0].replace(/[)\].,;:!?»"'’]+$/, "") : s);
+  return normalizeLink(m ? m[0].replace(/[)\]>.,;:!?»"'’]+$/, "") : s);
 }
 
 /** Service reconnu d'après l'adresse, pour nommer le dépôt (« lien » sinon). */

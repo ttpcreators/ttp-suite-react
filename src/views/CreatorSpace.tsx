@@ -135,6 +135,7 @@ import { aFairePourDepart, carteDepart, etapesDepart, infosManquantes, jamaisDeC
 import { etapeEnvoieContenu, listeAFaire, montantDevise, partDeCollab, phraseAccueil, type AFaire, type Attente } from "@/lib/creatorAccueil";
 import { contenuDejaEnvoye } from "@/lib/contenuEnvoye";
 import { deposerContenuEnvoye } from "@/lib/contenuEnvoyeDb";
+import { lienDepose } from "@/lib/contenusRecusDb";
 import { sharedWithText } from "@/lib/todoCreators";
 import { selectTodosFor } from "@/lib/todoCreatorsDb";
 import { evenementInterne, pourCreateurColumnMissing, pourToi, visibiliteColumnMissing, visibleDansSonEspace } from "@/lib/todoVisibility";
@@ -1802,7 +1803,9 @@ export function CreatorSpace({
     if (lourds) {
       const msg = messageTropLourd(lourds.plusLourd, DOCUMENTS_MAX_OCTETS, locale, lourds.nombre);
       haptic("erreur");
-      setLienPour({ ...m, note: t(msg.key, msg.vars) }); // pourquoi, et la solution juste dessous : coller le lien
+      const note = t(msg.key, msg.vars);
+      if (preview) toast(note, { variant: "error", duration: 8000 }); // l'agence qui regarde n'envoie rien à sa place
+      else setLienPour({ ...m, note }); // pourquoi, et la solution juste dessous : coller le lien
       return;
     }
     const refuse = files.find((f) => !extensionDepot(f));
@@ -2062,6 +2065,8 @@ export function CreatorSpace({
     }
     // Onglet ouvert dans le clic, avant l'await (sinon bloqué sur iPhone).
     const ok = await openLater(async () => {
+      const lien = await lienDepose(path); // son contenu rendu par lien : le lien lui-même
+      if (lien) return lien;
       const { data, error } = await supabase.storage.from("documents").createSignedUrl(path, 3600);
       return error || !data?.signedUrl ? null : data.signedUrl;
     });
@@ -4846,7 +4851,7 @@ export function CreatorSpace({
                     onAction={() => (geste === "content" ? pickContent(m) : pickInvoice(m.collab ? { id: m.collab.id, brand: m.brand } : null))}
                   />
                 )}
-                {natif && carresCollab.length > 0 && <ActionsFiche actions={carresCollab} />}
+                {natif && carresCollab.length > 0 && <ActionsFiche actions={carresCollab} className={carresCollab.length > 5 ? "grid-cols-3!" : undefined} />}
                 {/* Avant la publication, c'est le brief qui sert ; après, le lien du post et l'argent. */}
                 {natif && (m.done || etatCollab(m).etape >= 3
                   ? <>{blocPaiement}{blocPublication}{blocNouvelles}{blocBrief}</>
