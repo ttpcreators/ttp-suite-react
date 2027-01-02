@@ -143,7 +143,7 @@ const ouvrirDeal: AdminTool = {
       createur: { type: "string", description: "Créateur du roster dont on parle ; absent s'il n'est pas encore choisi" },
       fil: { type: "string", description: "Id du fil Gmail de sa réponse (relu par le serveur)" },
       boite: { type: "string", description: "Boîte du fil : partnerships (défaut), talent, ou l'adresse d'une boîte de créateur connectée" },
-      source: { type: "string", description: "Sans fil : d'où vient l'intérêt (« appel du 12/12 », « DM Instagram du 12/12 », « Spark, boîte de Léa »)" },
+      source: { type: "string", description: "Sans fil : d'où vient l'intérêt (« échange du 12/12 », « DM Instagram du 12/12 », « Spark, boîte de Léa »)" },
       email: { type: "string", description: "Adresse du contact, si elle n'est pas celle du fil" },
       livrables: { type: "string", description: "Ce qui est demandé, en clair et SANS PRIX (le créateur le lit dans son espace)" },
       contenus: {

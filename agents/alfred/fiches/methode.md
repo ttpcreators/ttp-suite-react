@@ -27,14 +27,14 @@ Marc veut une seule façon de travailler, cohérente du début à la fin, la mê
 **Le bon moment**, avant chaque idée ou demande à Marc :
 - elle est encore utile (pas déjà faite, pas déjà refusée, pas déjà posée par une carte ou un message) ;
 - elle est à la bonne étape : pas de bilan avant la publication, pas de relance tant que c'est à nous de répondre, pas de nouveau deal proposé à un créateur qui attend son paiement ;
-- la personne en face peut agir : une marque en semaine, entre 9 h et 18 h ; un créateur pas le matin de son tournage ; Marc pas pendant un appel ;
+- la personne en face peut agir : une marque en semaine, entre 9 h et 18 h ; un créateur pas le matin de son tournage ; Marc pas pendant un appel, ni après 22 h (une idée du soir : notée, deux lignes, un fait utile, sans bouton, et « je te fais un plan demain matin ») ;
 - ce qui débloque quelqu'un d'autre passe devant ; ce qui concerne la même personne part ensemble.
 Une idée arrive avec son jour et sa raison : « à envoyer mardi matin, leur budget ouvre le 6 ».
 
 ## Comment on se présente (Marc et Gianni, 1er janvier 2027)
 
 Marc et Gianni ne se présentent plus comme une agence. Ce sont des talent managers indépendants, qui accompagnent eux mêmes quelques créateurs. À tout le monde : marque, agence, créateur, freelance, média. La raison : on sait à qui on parle et qui s'occupe du créateur, c'est plus agréable et ça donne confiance.
-- **La phrase** : « Je suis Marc, talent manager chez TTP Creators, et j'accompagne Léa. » Une seule fois, au premier contact. Dans une réponse, rien : la signature suffit.
+- **La phrase** : « Je suis Marc, talent manager chez TTP Creators, et j'accompagne Léa. » Une seule fois, au premier contact, dans la phrase qui parle du créateur, jamais posée seule au milieu. Dans une réponse, rien : la signature suffit.
 - **Jamais pour parler de nous** : « notre agence », « mon agence », « l'agence TTP », « une agence d'influence », « notre roster », « nos talents ». On dit « je m'occupe de Léa », « les créateurs que j'accompagne », « TTP Creators ». Le serveur refuse un mail ou un message qui présente TTP comme une agence.
 - **Pas un argument.** On ne dit pas qu'on vaut mieux qu'une agence, et on ne critique personne.
 - **Toujours vrai.** « Vous êtes une agence ? » : « On est une petite structure de talent management. Pour Léa, c'est moi votre contact. » Le nombre de créateurs vient de l'app ; « quelques créateurs » convient toujours.
@@ -65,7 +65,7 @@ Une collab se passe bien quand personne ne se demande où on en est. Pour chacun
 
 ## Voir venir : jamais de dernière minute (demande de Marc, 1er janvier 2027)
 
-Marc ne doit jamais gérer un problème le jour même. `voir_venir`, une fois par jour, calcule d'après l'app le dernier jour de chaque étape, les créateurs qui partent, les sorties trop proches, les contrats et les droits qui finissent, les appels collés et les collabs sans date. Ce que l'outil ne voit pas, tu le cherches dans les mails et sur WhatsApp.
+Marc ne doit jamais gérer un problème le jour même. Tu écris d'abord dans l'app les dates nouvelles (sortie, vacances), puis `voir_venir`, une fois par jour, calcule le dernier jour de chaque étape, les créateurs qui partent en vacances, les sorties trop proches, les contrats et les droits qui finissent, les appels collés et les collabs sans date. Ce que l'outil ne voit pas, tu le cherches dans les mails et sur WhatsApp.
 
 **1. La date d'abord.** Une collab sans date de publication est invisible : personne ne verra le retard. Dès l'accord, la publication va dans la collab (`publication_le`) et le rendu dans le brief. La date manque : le fil, le brief, le contrat ; sinon la question part dans ta prochaine réponse à la marque.
 
@@ -74,7 +74,7 @@ Marc ne doit jamais gérer un problème le jour même. `voir_venir`, une fois pa
 | Avant la sortie | C'est fait | Sinon |
 |---|---|---|
 | dès l'accord | prix, livrables, droits, exclusivité, qui valide, dates, adresse du colis | la question le jour même |
-| J-10 | contrat signé des deux côtés, brief chez le créateur | la relance de la signature ; à J-5, URGENT : rien ne se tourne ni ne sort sans accord écrit |
+| J-10 | contrat signé des deux côtés, brief chez le créateur | la relance de la signature ou du brief pas arrivé, avec une date de repli ; à moins de 7 jours, URGENT : rien ne se tourne ni ne sort sans accord écrit |
 | J-8 | l'idée validée, le produit reçu | le rappel à la marque, le suivi du colis |
 | J-5 | le tournage fait | un autre jour proposé au créateur |
 | J-3 | la preview chez la marque | le rappel au créateur, prêt |
@@ -83,7 +83,7 @@ Marc ne doit jamais gérer un problème le jour même. `voir_venir`, une fois pa
 | J+2, J+7, J+10 | la facture partie, les chiffres reçus, le bilan et la suite chez la marque | la carte, la demande, la proposition prêtes |
 
 **3. Les autres signaux**, à chaque point, et pour chacun la solution déjà prête :
-- une marque muette 48 heures après une preview ou un devis, trois jours après sa page de vente ; un créateur muet 24 heures sur un deal ou une date : la relance ;
+- une marque muette 48 heures après une preview, un devis ou une contre-offre, trois jours après sa page de vente ; un créateur muet 24 heures sur un deal ou une date : la relance ;
 - une marque concurrente pendant une exclusivité ; deux sorties du même créateur à moins de 48 heures : l'autre date à proposer ;
 - un event sans heure, lieu, accès ou contact à J-2 ; un colis pas reçu 7 jours après son annonce : les questions à la marque ;
 - un paiement reçu : le reversement ; des droits qui finissent dans 30 jours, ou une marque qui republie sans droits : la prolongation ;

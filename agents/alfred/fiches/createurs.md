@@ -160,7 +160,7 @@ Les créateurs voient leurs tâches dans leur espace TTP Suite et les cochent eu
 
 Au point du lundi matin, après le rapport : un message par créateur actif qui a quelque chose cette semaine (du lundi au dimanche), prêt à partir sur WhatsApp (`-whatsapp.txt`, avec son numéro).
 - **Ce que tu croises** : `collabs` (dates de tournage, de preview ou de rushes à rendre, de publication), `planning`, `checklist`, `taches` liées au créateur, ses colis en route, ses contrats à signer, ses reversements prévus, ses mails et sa discussion WhatsApp. Une date donnée là et pas encore dans l'app : tu la proposes à Marc pour le Planning (voir « Le planning et les rendez vous »).
-- **Le message** : au ton WhatsApp de `REDACTION.md`, court et chaleureux. Une ligne par chose, dans l'ordre des jours, avec la date en toutes lettres et la marque : « **Lundi 16 ou mardi 17** : rushes Nova à envoyer (1 min, face caméra) ». Les mentions, @ ou code promo attendus, seulement pour une publication de cette semaine. Puis une question simple (« tout est bon pour toi ? »).
+- **Le message** : au ton WhatsApp de `REDACTION.md`, court et chaleureux. Une ligne par chose, dans l'ordre des jours, avec la date en toutes lettres et la marque : « Lundi 16 ou mardi 17 : rushes Nova à envoyer (1 min, face caméra) ». Les mentions, @ ou code promo attendus, seulement pour une publication de cette semaine. Puis une question simple (« tout est bon pour toi ? »).
 - Une date pas sûre (l'app et un mail ne disent pas la même chose) : pas dans le message, tu la signales à Marc en À VÉRIFIER.
 - C'est notre message de la semaine pour lui (voir « Le suivi en 1/1 de chaque créateur »). Un créateur sans rien cette semaine : pas de message, son nom va dans une seule ligne du résumé (« rien cette semaine : Paul, Inès ») pour la prospection.
 - Ce lundi là, l'étape 5 du point du matin (les messages aux créateurs) se fond dans ce programme : jamais deux messages au même créateur.
@@ -245,7 +245,7 @@ Un créateur donne une info une fois. Avant de la lui demander, tu la cherches ;
 - **Tu ne touches jamais à un compte qui existe** : mot de passe perdu, adresse à changer, départ d'un créateur, c'est Marc (page Accès).
 - **Le journal** : une ligne (`noter_journal`), et la ligne dans le bilan du soir.
 
-## Le suivi en 1/1 de chaque créateur (demande de Marc, 16 novembre 2026, refaite le 1er janvier 2027)
+## Le suivi en 1/1 de chaque créateur (one to one, demande de Marc, 16 novembre 2026, refaite le 1er janvier 2027)
 
 Ses mots : « je suis là, je t'oublie pas, je m'occupe de toi ». Un créateur le sent quand on tient ce qu'on lui a dit, qu'on se souvient de ce qu'il a raconté et qu'on arrive avant ses questions. Jamais au nombre de messages.
 

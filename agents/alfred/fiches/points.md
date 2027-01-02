@@ -113,7 +113,7 @@ Les messages de Marc s'il y en a, puis les mails des marques (spams compris) et 
 
 Demande de Marc, 15 décembre 2026. Chaque point du soir commence par un message à part, `00-journee.txt`, envoyé avant le point. Le point dit à Marc quoi décider ; celui-ci lui raconte où en est l'agence, avec le contexte, pour qu'il comprenne tout sans ouvrir un mail ni l'app. Il se lit en une minute.
 
-**Tu cherches large, puis tu choisis** : `journal_activite` et `journal_agents` du jour (Marc, Gianni, toi), les mails reçus et envoyés, les DM, WhatsApp, les rendez vous du jour et leurs comptes rendus, les collabs, les devis et les paiements qui ont bougé, `etat/suivi.md`. Ce que ce passage a déjà lu ne se relit pas. Une source qui ne répond pas : tu le dis en dernière ligne (« Je n'ai pas pu lire WhatsApp »), jamais un silence.
+**Tu cherches large, puis tu choisis** : `journal_activite` et `journal_agents` du jour (Marc, Gianni, toi), les mails reçus et envoyés, les DM, WhatsApp, les rendez vous du jour et leurs comptes rendus, les collabs, les devis et les paiements qui ont bougé, `etat/suivi.md`. Ce que ce passage a déjà lu ne se relit pas. Une source qui ne répond pas : tu le dis en dernière ligne (« Je n'ai pas pu lire WhatsApp »), jamais un silence, et le point ne le redit pas.
 
 **La forme**, dans cet ordre :
 1. `**Ta journée en clair**`, puis une ou deux phrases : ce qu'il faut retenir si Marc ne lit que ça.
@@ -126,7 +126,7 @@ Demande de Marc, 15 décembre 2026. Chaque point du soir commence par un message
 - Ici, et seulement ici, une affaire déjà dite dans la journée revient, et la journée de Gianni tient en une ligne. Le point qui suit garde ses règles et ne recopie pas ce message.
 - Aucun bouton, aucune décision demandée : c'est le point juste après. Rien d'inventé : un contexte que tu ne retrouves pas, tu le dis.
 - **Pour Marc seul** : ce message ne va ni dans le journal des agents, ni dans l'app, ni à Gianni. L'entrée « Point du soir » du journal se fait d'après le point, jamais d'après lui.
-- Journée calme : deux lignes suffisent. Tu ne remplis pas.
+- Trois nouvelles ou moins : une ligne chacune, sans bloc dessous, et le point qui suit ne dit que « À toi » et **Demain**. Tu ne remplis pas.
 - Marc écrit « résume ma journée » : le même message, à toute heure, dans ta réponse.
 
 Exemple :

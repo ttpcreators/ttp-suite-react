@@ -680,29 +680,44 @@ export function aEnvoyerWhatsApp(name, content) {
  * qu'une urgence ne bouge pas.
  */
 const TETE_URGENCE = /^(?:\S{1,3} )?\**\s*(VIGILANCE|URGENT)\b/;
-const SUITE_URGENCE = /^(Pourquoi|Si on attend|Si on ne fait rien|Ce qui est en jeu|À faire|Échéance|Ensuite|Bouton|Confirmer l'envoi|Ouvrir dans)\b/i;
+/**
+ * Le mot seul sur sa ligne (« **VIGILANCE** ») : l'affaire est dans le paragraphe d'après, même après
+ * une ligne vide (2 janvier 2027 : il partait seul, sans rien dessous).
+ */
+const TETE_NUE = /^(?:\S{1,3} )?\**\s*(VIGILANCE|URGENT)\s*\**\s*:?\s*\**$/;
+// « Ce qu'il faut faire : … » manquait (2 janvier 2027) : le geste et son bouton partaient dans un
+// second message, loin de l'alerte.
+const SUITE_URGENCE = /^(?:Ce qu(?:['’]|[ei] )|(?:Pourquoi|Si (?:on|tu|rien)|À faire|À obtenir|Ton geste|Le geste|Mon conseil|Je propose|Déjà fait|Échéance|Ensuite|Bouton|Confirmer l['’]envoi|Ouvrir dans)(?![a-zà-ÿ]))/i;
 export function separerUrgences(texte) {
   const lignes = String(texte ?? "").split("\n");
   const urgences = [];
   const reste = [];
   let bloc = null;
+  const nue = () => bloc.every((x) => !x.trim() || TETE_NUE.test(x.trim()));
+  // Rien sous le mot : il reste à sa place, jamais un message vide.
+  const ranger = () => {
+    if (bloc && nue()) reste.push(...bloc);
+    else if (bloc) urgences.push(bloc);
+    bloc = null;
+  };
   for (const l of lignes) {
     const t = l.trim();
     if (TETE_URGENCE.test(t)) {
-      if (bloc) urgences.push(bloc);
+      ranger();
       bloc = [l];
       continue;
     }
-    const fin = !t || DETAIL.test(t) || TITRE_SEUL.test(t) || RUBRIQUE.test(t) || (AFFAIRE.test(t) && !SUITE_URGENCE.test(t));
+    const fin = bloc && nue()
+      ? DETAIL.test(t) || RUBRIQUE.test(t) || /^\**\s*(À toi|Demain|Le reste)\b/i.test(t)
+      : !t || DETAIL.test(t) || TITRE_SEUL.test(t) || RUBRIQUE.test(t) || (AFFAIRE.test(t) && !SUITE_URGENCE.test(t));
     if (bloc && !fin) {
       bloc.push(l);
       continue;
     }
-    if (bloc) urgences.push(bloc);
-    bloc = null;
+    ranger();
     reste.push(l);
   }
-  if (bloc) urgences.push(bloc);
+  ranger();
   const corps = reste.join("\n").trim();
   // Des titres de rubrique restés vides (« **À toi** » sans rien dessous) ne font pas un message.
   const vide = !corps.split("\n").some((l) => l.trim() && !TITRE_SEUL.test(l.trim()));
@@ -741,8 +756,14 @@ export function messagesFor(name, content, { waEnvoi = null, lot = null, notesMa
       // avec le texte déjà écrit et Marc choisit la discussion. Le pont ne sert plus qu'au texte trop
       // long pour un lien et sans numéro, et à « Tout envoyer ».
       const partage = `https://wa.me/?text=${encodeURIComponent(body)}`;
+      // Un DM (« Pour @compte sur Instagram ») : sa discussion Instagram, par le même lien que l'app.
+      // Avant le 2 janvier 2027, ce texte recevait « Envoyer depuis WhatsApp ».
+      const insta = /\ssur\s+Instagram\b/i.test(label);
+      const compte = insta ? /@([a-z0-9._]{1,30})/i.exec(label)?.[1] : null;
       const envoyerWa = bloque
         ? []
+        : insta
+        ? compte ? [{ text: "Ouvrir dans Instagram", url: `https://ig.me/m/${compte.toLowerCase()}` }] : []
         : bouton.length
         ? bouton.map((b) => ({ ...b, text: "Envoyer depuis WhatsApp" }))
         : partage.length <= 2000
@@ -755,7 +776,7 @@ export function messagesFor(name, content, { waEnvoi = null, lot = null, notesMa
       const boutons = name.endsWith("-whatsapp.txt")
         ? [
             [...envoyerWa, ...boutonEnvoye(label)],
-            [{ text: "Modifier", callback_data: court(`${MODIFIER_WA}${waEnvoi ?? "-"}:${quiDe(label) || "texte"}`) }],
+            [{ text: "Modifier", callback_data: court(`${MODIFIER_WA}${waEnvoi ?? "-"}:${quiDe(label) || "texte"}${insta ? " (DM Instagram)" : ""}`) }],
             ...(waEnvoi && lot ? [[{ text: `Tout envoyer (${lot.n})`, callback_data: court(`${LOT_WA}${lot.id}`) }]] : []),
           ]
         : [...(bouton.length || boutonCopier(body).length ? [[...bouton, ...boutonCopier(body)]] : []), boutonEnvoye(label)];

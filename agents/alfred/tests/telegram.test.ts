@@ -335,6 +335,13 @@ describe("raccourcis des créateurs", () => {
     expect(aEnvoyerWhatsApp("02-whatsapp.txt", brut)).toBe("Pour Léa sur WhatsApp · 33600000000\nCoucou Léa !\n");
     expect(aEnvoyerWhatsApp("02-copier.txt", brut)).toBeNull();
     expect(aEnvoyerWhatsApp("02-whatsapp.txt", "Pour @lea sur Instagram\nHello")).toBeNull();
+    // Un DM : sa discussion Instagram, jamais un bouton WhatsApp (2 janvier 2027).
+    const [dm] = messagesFor("02-whatsapp.txt", "Pour @Lea.Exemple sur Instagram\nHello");
+    expect(dm.boutons).toEqual([
+      [{ text: "Ouvrir dans Instagram", url: "https://ig.me/m/lea.exemple" }, { text: "J'ai envoyé", callback_data: "envoye:@Lea.Exemple" }],
+      [{ text: "Modifier", callback_data: "modifier:wa:-:@Lea.Exemple (DM Instagram)" }],
+    ]);
+    expect(messagesFor("02-whatsapp.txt", "Pour Léa sur Instagram\nHello")[0].boutons[0]).toEqual([{ text: "J'ai envoyé", callback_data: "envoye:Léa" }]);
     expect(aEnvoyerWhatsApp("02-whatsapp.txt", "Pour Léa sur WhatsApp\nCoucou [prénom]")).toBeNull();
     expect(aEnvoyerWhatsApp("02-whatsapp.txt", "Pour Léa sur WhatsApp\nCoucou — Léa")).toBeNull();
     const [m] = messagesFor("02-whatsapp.txt", "Pour Léa (groupe LÉA X TTP) sur WhatsApp\nCoucou Léa !", { waEnvoi: "ab12cd34" });
@@ -1396,6 +1403,24 @@ describe("une urgence, un message (demande de Marc, 18 décembre 2026)", () => {
     expect(separerUrgences("VIGILANCE : Spark ne répond plus.\nPourquoi c'est urgent : aucun mail ne part.")).toHaveLength(1);
     expect(messagesFor("01-resume.txt", "URGENT : la vidéo de Léa ce soir.")).toHaveLength(1);
     expect(separerUrgences("Nova : tout va bien.")).toEqual(["Nova : tout va bien."]);
+  });
+  it("l'exemple de la fiche reste entier : le geste et son bouton ne quittent pas l'alerte (2 janvier 2027)", () => {
+    const fiche = readFileSync(join(import.meta.dirname, "../fiches/telegram.md"), "utf8");
+    const exemple = /```\n(URGENT · [\s\S]*?)\n```/.exec(fiche)![1];
+    expect(exemple).toContain("Ce qu'il faut faire : ");
+    expect(separerUrgences(exemple)).toEqual([exemple]);
+    const [u, reste] = separerUrgences(`${exemple.replace("qu'il", "qu’il")}\n\n**À toi**\nZoé : choisir sa miniature.`);
+    expect(u.split("\n")).toHaveLength(5);
+    expect(u).toContain("Confirmer l'envoi");
+    expect(reste).toBe("**À toi**\nZoé : choisir sa miniature.");
+  });
+  it("le mot seul sur sa ligne prend l'affaire d'après, et ne part jamais tout seul", () => {
+    const [u, reste] = separerUrgences("**VIGILANCE**\n\nKora : une adresse inconnue réclame notre RIB.\nCe qu'il faut faire : confirmer la question.\n\n**À toi**\nZoé : choisir sa miniature.");
+    expect(u).toBe("**VIGILANCE**\n\nKora : une adresse inconnue réclame notre RIB.\nCe qu'il faut faire : confirmer la question.");
+    expect(reste).toBe("**À toi**\nZoé : choisir sa miniature.");
+    expect(separerUrgences("**VIGILANCE**\n\n**À toi**\nZoé : choisir sa miniature.")).toHaveLength(1);
+    // Une marque dont le nom commence comme une suite reste une autre affaire.
+    expect(separerUrgences("URGENT · Nova : la relance attend.\nCelia : sa miniature est prête.")).toHaveLength(2);
   });
 });
 
