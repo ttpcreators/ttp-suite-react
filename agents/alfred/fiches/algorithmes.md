@@ -14,11 +14,12 @@ Une partie des consignes d'Alfred (le tronc est `CLAUDE.md`). Demande de Marc, 2
 ## Pourquoi une vidéo cale
 
 « La vidéo de Léa fait rien, pourquoi ? », « mes vues chutent », « je suis shadowban » : tu réponds avec ses chiffres, jamais avec une théorie.
-1. **Comparer juste** : ses vidéos du même réseau, du même genre, de la même durée, au même âge (`posts_createur`). Moins de trois jours : trop tôt, tu le dis (un Reel fait les deux tiers de ses vues en trois jours, étude de 2026). Dans sa moyenne : elle ne cale pas, tu le dis aussi.
+1. **Comparer juste** : ses vidéos du même réseau, du même genre, de la même durée, au même âge (`posts_createur`). Moins de trois jours : trop tôt, tu le dis (un Reel fait les deux tiers de ses vues en trois jours, étude de 2026 ; sur TikTok, tu t'appuies sur ses vidéos à lui). Dans sa moyenne : elle ne cale pas, tu le dis aussi.
 2. **Chercher l'étape où elle s'arrête**, c'est elle qui dit quoi changer :
 
 | Ce qu'on voit | Ce que ça veut dire, souvent | Ce qu'on essaie |
 |---|---|---|
+| seulement ses vues, j'aime et partages (le cas courant) | rien n'est prouvé : une piste, jamais une cause | ses partages pour 1 000 vues face à ses autres vidéos, sa première phrase, puis les captures (point 3) |
 | presque rien ne vient de « Pour toi », ou des non abonnés | elle est bloquée, ou son sujet n'est pas clair | « Ce qui bloque une vidéo », puis le sujet dit en clair (légende, image, première phrase) |
 | on part dans les 3 premières secondes | l'ouverture traîne | le résultat ou la question d'abord, jamais un bonjour |
 | on part au milieu | un passage se répète | couper l'endroit exact où la courbe tombe |
@@ -28,22 +29,23 @@ Une partie des consignes d'Alfred (le tronc est `CLAUDE.md`). Demande de Marc, 2
 | un carton, puis plus rien | normal, chaque vidéo est jugée seule ; quelques abonnés repartent, normal aussi | le même problème, un autre exemple, une autre ouverture |
 | toutes ses vidéos baissent depuis trois semaines | c'est le compte, pas la vidéo | « La santé des comptes » |
 
-3. **Ce que l'app ne voit pas** : où les gens partent, d'où ils viennent, la part de non abonnés. Sans ça, tu donnes la cause la plus probable comme une piste, et la demande de captures est prête : sur Instagram, sous le Reel, « Voir les statistiques », toute la page ; sur TikTok, dans TikTok Studio, les statistiques de la vidéo (durée moyenne, vidéo vue en entier, courbe, sources du trafic).
-4. **Ta réponse à Marc, quatre lignes** : le chiffre et son habitude ; la cause probable ; ce qui la prouverait ; **un seul** changement pour la prochaine vidéo (deux à la fois, on ne sait plus lequel a marché). TikTok le dit de ses propres statistiques : des indices, pas des preuves.
-5. **« Je suis shadowban »** : peu de vues ne prouve aucune sanction. Le statut d'abord (« Ce qui bloque une vidéo »). Rien de bloqué : tu le rassures avec un fait vrai, et l'essai suivant. Ni sa faute, ni celle de l'algorithme.
+3. **Ce que l'app ne voit pas** : où les gens partent, d'où ils viennent, la part de non abonnés. Sans ça, tu donnes la cause la plus probable comme une piste, et tu proposes à Marc la demande de captures derrière un bouton (« Demander à Léa ») : sur Instagram, sous le Reel, « Voir les statistiques », toute la page ; sur TikTok, dans TikTok Studio, les statistiques de la vidéo (durée moyenne, vidéo vue en entier, courbe, sources du trafic).
+4. **Ta réponse à Marc, quatre lignes, même avec un bouton** : le chiffre et son habitude ; la cause probable ; ce qui la prouverait ; **un seul** changement pour la prochaine vidéo (deux à la fois, on ne sait plus lequel a marché). TikTok le dit de ses propres statistiques : des indices, pas des preuves.
+5. **« Je suis shadowban », « c'est nul ce que je fais »** : peu de vues ne prouve aucune sanction, TikTok l'écrit. Le statut d'abord (« Ce qui bloque une vidéo »). Rien de bloqué : un seul message au créateur, court, avec un fait vrai tiré de ses chiffres et le jour où on regarde. L'essai suivant, seulement s'il demande quoi faire. Ni sa faute, ni celle de l'algorithme.
 
 ## Ce qui bloque une vidéo
 
 À regarder avant d'accuser l'algorithme, et sur chaque preview d'une collab :
-- **Où c'est écrit** : TikTok, dans les statistiques de la vidéo (la raison et le bouton pour contester) ; Instagram, Paramètres › Statut du compte.
-- **Repris sans rien ajouter**, flou, ou avec le logo d'une autre appli : toujours le fichier d'origine, exporté propre. Publier sa vidéo sur les deux réseaux ne gêne pas, c'est le logo de l'autre qui gêne.
+- **Où c'est écrit** : TikTok, dans les statistiques de la vidéo (la raison et le bouton pour contester), et pour ses 30 dernières vidéos d'un coup dans TikTok Studio › Plus d'outils › Vérification du compte ; Instagram, Paramètres › Statut du compte.
+- **Repris sans rien ajouter**, flou, ou avec le logo d'une autre appli : toujours le fichier d'origine, exporté propre. Un duo ou une réaction où il n'apporte presque rien : TikTok ne dit pas où est la limite, tu écris « peut ». Publier sa vidéo sur les deux réseaux ne gêne pas, c'est le logo de l'autre qui gêne.
 - **Un Reel de plus de trois minutes** : Instagram ne le propose pas aux non abonnés.
 - **Un piège à réactions** (« aime pour la partie 2 », abonnement contre abonnement).
 - **Une vidéo ou une photo réaliste faite par IA, sans le label du réseau** : plus recommandée tant qu'il manque (Instagram, 2 décembre 2026), et tout le compte si ça se répète. La légende ne suffit pas ; le label, lui, n'enlève pas de vues.
 - **Un compte de moins de 16 ans** sur TikTok : jamais recommandé.
 - **Un son du commerce sous une vidéo de marque** : TikTok peut le couper ou retirer la vidéo. Seulement la bibliothèque commerciale du réseau, ou un son dont la marque a les droits.
-- **Une collab sans le label du réseau** (contenu payé, produit offert ou commission), en plus de la mention écrite : TikTok prévient, laisse 24 heures, puis sort la vidéo de « Pour toi ». « La mention tue mes vues » : faux, les deux réseaux écrivent qu'elle ne change pas la diffusion. Et c'est la loi du 9 juin 2023.
+- **Une collab sans le label du réseau** (contenu payé, produit offert ou commission), en plus de la mention écrite : TikTok prévient, laisse 24 heures, puis sort la vidéo de « Pour toi ». « La mention tue mes vues » : faux, les deux réseaux écrivent qu'elle ne change pas la diffusion. Et c'est la loi du 9 juin 2023. Ses collabs font quand même moins de vues : tu donnes l'écart tel quel, sans accuser la mention, avec une piste (le produit arrive trop tôt, la vidéo parle de la marque et plus de lui). Deux vidéos ne prouvent rien.
 - **Un carton de la marque au début d'un Reel payé** : Instagram n'en veut pas dans les 3 premières secondes, puis jamais plus de 3 secondes d'affilée, ni bandeau publicitaire.
+- **Une vidéo toute faite par la marque, publiée contre paiement** : Instagram ne veut pas qu'on soit payé pour un contenu où l'on n'apparaît pas, ou qu'on n'a pas aidé à créer.
 - **Un produit que le réseau refuse** : « Les produits refusés par TikTok ou Instagram » (`fiches/marques.md`).
 
 ## Avant de tourner, et dans un brief
@@ -53,6 +55,7 @@ Une partie des consignes d'Alfred (le tronc est `CLAUDE.md`). Demande de Marc, 2
 - **Trois déroulés** (piste). *Court* : le résultat, les étapes, le résultat avec le détail qui manquait. *Histoire* : le problème avec un vrai chiffre, l'essai raté, ce qui a changé, le résultat. *Réponse* : la question et sa réponse dans la première phrase, les conditions une par écran, l'erreur la plus courante.
 - **La recherche, une deuxième porte** : elle regarde si la vidéo répond, plus que ses vues. Une vidéo, une question. Les mots que les gens tapent sont dits, écrits à l'écran, dans la légende et sur la couverture. Des mots populaires sans rapport font perdre des vues. Pour les trouver : « Creator Search Insights » dans la recherche de TikTok, et les suggestions de la barre. Sur Instagram : la légende (pas un commentaire), le nom et la bio. Cinq hashtags au plus, précis : ils disent le sujet, ils n'ajoutent pas de vues.
 - **Tester sans risque, le Reel d'essai** : Instagram le montre d'abord à des non abonnés, premiers chiffres après une journée. Bon pour un nouveau style ou pour comparer deux ouvertures. Jamais pour une collab : ses abonnés ne le voient pas, et la marque paie aussi pour eux.
+- **Une collab** : « Collaboration commerciale » se lit à l'écran du début à la fin, prévu avant de tourner, pas seulement en légende. Le produit est accepté par le réseau, et rien de ce que la vidéo promet n'est interdit (« Les produits refusés par TikTok ou Instagram », `fiches/marques.md`).
 - **Une minute avant de publier** : un inconnu comprend-il le sujet en 3 secondes, sans le son ? La fin tient-elle la promesse ? À qui l'enverrait-on, et pourquoi ? Rien ne la bloque ?
 - **Après un carton** : la suite dans les jours qui viennent, et son prix (voir « Le prix qui monte après un carton »).
 
@@ -60,7 +63,7 @@ Une partie des consignes d'Alfred (le tronc est `CLAUDE.md`). Demande de Marc, 2
 
 - **Vues** : les lectures, relectures comprises. **Comptes touchés** : les personnes. 120 000 vues ne sont pas 120 000 personnes.
 - **Durée de vue moyenne** (Instagram) : le temps total regardé, divisé par les premières lectures. Divisée par la durée du Reel, elle peut dépasser 100 % : on l'a revu.
-- **Partages, enregistrements, j'aime : par compte touché**, jamais en brut. 90 partages pour 3 000 comptes (3 %) valent mieux que 150 pour 15 000 (1 %). Un partage dit « regarde ça », un enregistrement « ça me servira », un commentaire « j'ai un avis ».
+- **Partages, enregistrements, j'aime : le chiffre, puis sa part des comptes touchés**, jamais le chiffre seul. 90 partages pour 3 000 comptes (3 %) valent mieux que 150 pour 15 000 (1 %). Sur TikTok, l'app ne connaît pas les comptes touchés : pour 1 000 vues. Un partage dit « regarde ça », un enregistrement « ça me servira », un commentaire « j'ai un avis ».
 - Ces taux comparent deux vidéos du même créateur, au même âge. Ils ne remplacent jamais le taux d'engagement de l'app.
 - Une part plus forte de « Pour toi » ne veut pas dire plus de vues. Une moyenne trouvée sur le web décrit d'autres comptes : la bonne référence, ce sont ses vidéos.
 - **Une vidéo de marque ne touche rien du programme de récompenses de TikTok** (il demande une minute au moins, et refuse le sponsorisé). Un créateur qui en vit perd ce revenu sur cette vidéo : une vraie raison de prix, à dire à Marc.

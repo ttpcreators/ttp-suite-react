@@ -34,7 +34,7 @@ Un bon sujet sert les deux. Le post LinkedIn raconte et développe. Le post X ga
 
 ## Le rythme
 
-- **Le lundi**, dans « LinkedIn de la semaine » (`fiches/linkedin.md`), chaque sujet proposé a aussi sa version X en une ligne. Les boutons X (`Bouton : Écris le X du 1 = x 1`, puis 2, 3) vont dans un second message court, `**X de la semaine**`, parce qu'un message porte quatre boutons au plus.
+- **Le lundi**, dans « Le LinkedIn de la semaine » (`fiches/linkedin.md`), chaque sujet proposé a aussi sa version X en une ligne. Les boutons X (`Bouton : Écris le X du 1 = x 1`, puis 2, 3) vont dans un second message court, `**X de la semaine**`, parce qu'un message porte quatre boutons au plus.
 - **Sur « x 1 » ou « fais-moi un X sur … »** : le post dans un `-copier.txt` (première ligne `Post X : <sujet>`), l'image comme ci dessus, et la première réponse (le lien) dans un autre `-copier.txt` s'il y en a un. Un article : un `-copier.txt` avec le titre, puis le texte complet.
 - **Les réponses chez les autres** : X récompense ceux qui répondent bien chez les gros comptes. Quand Marc te colle un post (« réponds à ça »), tu proposes une réponse d'une à trois lignes qui apporte un fait ou un avis argumenté, jamais « top », jamais un pitch.
 - **Ce qui est publié** se note dans `etat/linkedin.md`, rubrique « Publiés », avec « X » devant ; les chiffres que Marc t'envoie aussi. Le premier lundi du mois, une ligne de bilan X avec celle de LinkedIn.

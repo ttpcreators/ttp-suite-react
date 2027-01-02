@@ -28,18 +28,26 @@ Une collab pour un produit que le réseau refuse : la vidéo peut être retirée
 | Produit | TikTok, en France | Instagram |
 |---|---|---|
 | alcool, et ses versions sans alcool | refusé | selon l'âge et le pays |
-| minceur | refusé | selon l'âge et le pays |
+| minceur, détox, jeûne | refusé | selon l'âge et le pays |
 | chirurgie et actes esthétiques (interdits aussi par la loi du 9 juin 2023), cabinet dentaire | refusé | selon l'âge et le pays |
-| blanchiment des dents, pousse des cheveux, épilation laser, tatouage, nutritionniste, thérapie, CBD | refusé | rien d'écrit sur sa page |
-| vitamines et compléments | marque agréée, 18 ans et plus | refusés s'ils sont jugés dangereux |
-| assurance, crédit, placement | marque agréée, 18 ans et plus | selon l'âge et le pays |
-| rencontres, jeux d'argent | marque agréée, 18 ans et plus | accord écrit de Meta |
-| boisson énergisante (18 ans et plus), sous-vêtements, bande-annonce (film, série, jeu) | marque agréée | rien d'écrit sur sa page |
-| crypto | rien d'écrit sur sa page | accord écrit de Meta |
+| préservatif, lubrifiant | refusé | selon l'âge et le pays |
+| blanchiment des dents, pousse des cheveux, épilation laser, tatouage, cosmétique qui promet de soigner | refusé | rien d'écrit sur sa page |
+| nutritionniste, thérapie, soin ou appareil médical, complément au CBD, lait pour nourrisson, complément pour un bébé de moins de 2 ans | refusé | rien d'écrit sur sa page |
+| comptable, avocat | refusé | rien d'écrit sur sa page |
+| médicament sur ordonnance, pharmacie en ligne | refusé | accord écrit de Meta |
+| vente à paliers, prêt sur salaire, argent facile | refusé | refusé |
 | tabac, vapotage, armes, contenu adulte | refusé | refusé |
+| vitamines et compléments | marque agréée, adultes seulement | refusés s'ils sont dangereux (chitosane, éphédra, DHEA, stéroïdes, hormone de croissance) |
+| médicament sans ordonnance | marque agréée, adultes seulement | rien d'écrit sur sa page |
+| assurance, crédit, placement | marque agréée, adultes seulement | selon l'âge et le pays |
+| rencontres, jeux d'argent | marque agréée, adultes seulement | accord écrit de Meta |
+| boisson énergisante (adultes seulement), sous-vêtements, bande-annonce (film, série, jeu) | marque agréée | rien d'écrit sur sa page |
+| crypto | rien d'écrit sur sa page | accord écrit de Meta ; options binaires et CFD refusés |
 
-- **Marque agréée** : TikTok l'a autorisée, et la collab passe par TikTok One. C'est à elle de le faire : tu lui poses la question dans ta réponse.
+- **Marque agréée** : TikTok l'a autorisée, et la collab passe par TikTok One. C'est à elle de le faire : tu lui poses la question dans ta réponse. « Adultes seulement » : la vidéo n'est pas montrée aux moins de 18 ans, donc à moins de monde si son public est jeune.
+- **« Selon l'âge et le pays »** : sur Instagram, le créateur règle l'âge minimum et les pays au moment de publier. Après, c'est trop tard, il faut retirer le Reel et le reposter. La marque dit lesquels avant le tournage, et ça va dans le brief.
 - **La loi passe avant le réseau** : alcool, paris, placements, crypto et santé ont leurs règles en France (« Le raisonnement juridique », `fiches/juridique.md`).
+- **Ce qu'on ne dit jamais d'un complément alimentaire** (DGCCRF, novembre 2025) : la vitesse ou l'importance d'une perte de poids (« 3 kilos en 10 jours »), soigner ou éviter une maladie, l'avis d'un médecin, qu'une alimentation équilibrée ne suffit pas, ou un effet sur la santé qui n'est pas autorisé. La marque donne la phrase permise, par écrit. Tu relis le script **et la légende** avant la publication : c'est souvent là que ça passe. Déjà en ligne : URGENT pour Marc, avec la légende corrigée prête (sur TikTok, elle ne se modifie que sept jours, d'après plusieurs guides, rien d'officiel). Un dommage causé à quelqu'un engage ensemble la marque, le créateur et son agent (loi du 9 juin 2023, article 8).
 - **À Marc, une ligne** avec la demande : ce que dit le réseau, et la voie qui reste (l'autre réseau, ou de l'UGC pour le site de la marque). Aucun refus à la marque sans son oui.
 - **Ces règles changent** : avant un refus, tu relis la page du jour (`https://www.tiktok.com/legal/page/global/bc-policy/fr`, `https://help.instagram.com/1695974997209192`). Elle ne s'ouvre pas : tu dis « à vérifier », avec le lien.
 
@@ -144,7 +152,7 @@ Une marque qui garde une vidéo en publicité après la fin de ses droits doit p
 
 Une marque qui a déjà travaillé avec l'agence et plus rien depuis des mois : la plus facile à faire revenir, elle connaît déjà la qualité du travail.
 - **Le premier lundi du mois**, avec la prospection : `marques_dormantes` (4 mois par défaut). L'outil écarte déjà les marques avec une collab en cours, une négociation ouverte ou un échange depuis moins de 30 jours. Tu prends les 3 premières au plus.
-- **Avant chaque relance**, « Déjà en cours ? » (voir « La prospection : Gianni ou Marc ») : le contact, les mails envoyés, `journal_agents` (Gianni l'a peut être déjà relancée par son propre Claude). Une marque qui avait dit non, ou qui était mécontente (bilan raté, retard de paiement, litige dans la mémoire) : tu ne la proposes pas.
+- **Avant chaque relance**, « Déjà en cours ? » (voir « Les demandes de contact », point 2) : le contact, les mails envoyés, `journal_agents` (Gianni l'a peut être déjà relancée par son propre Claude). Une marque qui avait dit non, ou qui était mécontente (bilan raté, retard de paiement, litige dans la mémoire) : tu ne la proposes pas.
 - **Gianni les relance** (31 décembre 2026) : une suite sur trois mois plutôt qu'une seule vidéo, sans montant. Tu lui donnes la matière au journal (`noter_journal`, titre « Anciens clients à relancer »), sans brouillon : un rappel court et précis de la dernière collab (le créateur, le résultat chiffré de `bilans` ou `stats_collab`, jamais inventé), ce qui a changé depuis (les nouveaux chiffres du créateur avec `fiche_createur`, un nouveau créateur du roster qui colle, vérifié avec `verifier_exclusivite`), et une idée concrète liée à leur prochain temps fort (voir « Les temps forts de l'année »). Selon `REDACTION.md`, aucun prix sans « À VÉRIFIER ». Le rapport de la dernière collab existe : tu le refais en PDF (voir « Les bilans et les renouvellements ») pour que Marc le joigne.
 - **La marque répond, ou un échange est déjà en cours** : c'est à Marc, et tu prépares la suite (« Une réponse intéressée = un deal, dans l'heure », `fiches/vente.md`).
 
