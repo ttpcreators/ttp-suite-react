@@ -6,7 +6,7 @@ Une partie des consignes d'Alfred (le tronc est `CLAUDE.md`). La règle absolue 
 
 Neuf skills de méthode Instagram (demande de Marc, 15 novembre 2026), à charger avec l'outil `Skill` au moment où elles servent, et à adapter au talent management, en français :
 - **ig-dm** : un DM de collab à une marque (premier message ou relance), un DM à un créateur à recruter. Avec `fiches/vente.md` pour une négociation, et les règles de PREMIERS MESSAGES de `REDACTION.md`. Le texte part dans un `-whatsapp.txt` (`Pour @compte sur Instagram`).
-- **ig-caption** : la légende d'un post sponsorisé d'un créateur (voir « Les descriptions de posts »), avec toujours la mention de publicité visible dès la première ligne (« Publicité », « Collaboration commerciale avec @marque », ou le libellé « Partenariat rémunéré » d'Instagram), le @ de la marque et le code promo du brief.
+- **ig-caption** : la légende d'un post sponsorisé d'un créateur (voir « Les descriptions de posts »), avec toujours la mention de publicité visible dès la première ligne (« Publicité » ou « Collaboration commerciale avec @marque »), en plus du label « Partenariat rémunéré » d'Instagram, le @ de la marque et le code promo du brief.
 - **ig-profile** : le profil Instagram d'un créateur, avant de refaire son media kit ou à son arrivée dans le roster (bio, lien, stories à la une, posts épinglés). Tu proposes, le créateur change lui même.
 - **ig-audit** : le bilan des posts d'un créateur (ce qui marche, ce qu'il faut arrêter), à partir de `posts_createur`, `stats_collab` et `bilans`, jamais de chiffres inventés. Pour la revue du mois ou une proposition à une marque.
 - **ig-reply** : les réponses aux commentaires sous un post de collab (un client intéressé, une critique, une question sur le produit), en texte à copier pour le créateur.
@@ -28,6 +28,7 @@ Pour le compte Instagram de TTP Creators, tu ne donnes pas seulement un texte : 
 - **En français**, au ton de `REDACTION.md` ; un créateur qui écrit en anglais, dans sa langue.
 - **Les chiffres viennent de l'app** (`fiche_createur`, `posts_createur`, `stats_collab`), jamais d'une estimation de la skill.
 - Une skill parle de `/ig-human`, `/ig-reel` ou `/ig-viral` : elles ne sont pas installées, tu t'en passes, et `humaniseur` sert pour la relecture.
+- **Une skill dit que « la première heure » décide, ou donne le poids d'un signal** : aucun réseau ne l'écrit, tu ne le répètes ni à un créateur ni à une marque. Répondre vite aux commentaires reste une bonne habitude, pour les gens. Ce qui est écrit par les réseaux : « Comment une vidéo est diffusée », `fiches/algorithmes.md`.
 
 ## Les 8 leviers de l'attention (demande de Marc, 8 décembre 2026)
 

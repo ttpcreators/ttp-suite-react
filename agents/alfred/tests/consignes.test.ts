@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 import { refusEnvoi } from "../whatsapp.mjs";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
 import { ticsIA } from "../texte.mjs";
+// @ts-expect-error : module JavaScript d'Alfred, sans types.
+import { plat } from "../fiche.mjs";
 import { refusMot } from "../../../supabase/functions/_shared/teteATete.ts";
 import { refusMessage } from "../../../supabase/functions/_shared/ticsIA.ts";
 import { tonFamilier } from "../../../supabase/functions/_shared/tonPro.ts";
@@ -38,6 +40,13 @@ describe("Alfred : le tronc et les fiches", () => {
     const renvois = textes.flatMap((t) => [...t.matchAll(/voir « ([^»]+?) »/g)].map((m) => m[1])).filter((r) => r !== "…");
     expect(renvois.length).toBeGreaterThan(20);
     for (const r of renvois) expect(titres.some((t) => t.startsWith(r)), r).toBe(true);
+  });
+
+  it("« Titre », `fiches/x.md` mène à une section de cette fiche (2 janvier 2027 : sept renvois ne menaient nulle part)", () => {
+    const sections = (f: string) => [...readFileSync(join(ici, "fiches", f), "utf8").matchAll(/^## (?:\d+(?: bis)?\. )?(.+)$/gm)].map((m) => plat(m[1]) as string);
+    const renvois = textes.flatMap((t) => [...t.matchAll(/« ([^«»\n]{4,110}) »(?:, | \()`fiches\/([a-z-]+\.md)`/g)]).filter(([, titre]) => !titre.endsWith("…"));
+    expect(renvois.length).toBeGreaterThan(100);
+    for (const [, titre, fiche] of renvois) expect(sections(fiche).some((s) => s.startsWith(plat(titre))), `« ${titre} » (${fiche})`).toBe(true);
   });
 
   it("aucune section en double", () => {

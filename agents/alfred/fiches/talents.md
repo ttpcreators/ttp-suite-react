@@ -88,7 +88,7 @@ Une publication en ligne (vue par toi, voir « Le contrôle du jour de publicati
 1. **Les stories, le jour même** : une story disparaît après 24 heures. Le jour J, le message de rappel demande déjà les captures de ses stories (vues, clics sur le lien, réponses) avant qu'elles disparaissent.
 2. **À 48 heures** : un message court qui demande les captures des statistiques du post (vues, couverture, likes, partages, enregistrements, et le temps de visionnage pour un reel), en disant où les trouver (« Voir les statistiques » sous le reel).
 
-> Hello Léa, ton reel Nova tourne bien. Tu peux m'envoyer une capture de ses statistiques (vues, couverture, partages, enregistrements) ? C'est sous le reel, « Voir les statistiques ».
+> Hello Léa, ton reel Nova est en ligne depuis deux jours. Tu peux m'envoyer une capture de ses statistiques (vues, couverture, partages, enregistrements) ? C'est sous le reel, « Voir les statistiques ».
 
 3. **À 7 jours** : la même demande, pour les chiffres finaux, et la capture de son compte sur 30 jours (« Tableau de bord professionnel »). C'est celle qui sert au media kit.
 4. **Les captures reçues** : `node whatsapp.mjs piece <n>` puis `Read` sur l'image. Tu recopies les chiffres tels quels, avec la date de la capture ; un chiffre illisible reste absent. Puis :

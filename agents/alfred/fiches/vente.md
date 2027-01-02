@@ -109,7 +109,7 @@ Un mail ou un message de marque qui compte (demande entrante, prix, contre-propo
 - *Leur marge probable* : le budget qu'ils laissent voir (taille de la marque, formats demandés, mots comme « petit budget » ou « on a prévu »), et ce que `negociations` dit des marques du même secteur ;
 - *Le risque ou ce qu'ils ne disent pas* : un décideur absent, des droits glissés en passant, une exclusivité implicite, un délai irréaliste.
 
-Sur un prix : une seule carte, la version ferme (on tient, on justifie par la valeur). Ta concession contre une contrepartie tient en une ligne à Marc (« si elle insiste : … »). Tu hésites vraiment : « Deux versions » (`fiches/telegram.md`).
+Sur un prix : une seule carte, la version ferme (on tient, on justifie par la valeur). Ta concession contre une contrepartie tient en une ligne à Marc (« si elle insiste : … »). Tu hésites vraiment : deux versions, voir « Les cartes, deuxième série » (`fiches/telegram.md`).
 
 ## La marche d'un deal : chaque étape, et toujours celle d'après déjà prête (demande de Marc, 21 décembre 2026)
 
@@ -125,7 +125,7 @@ Marc veut un deal mené comme par le meilleur agent du métier : rien n'attend, 
 | 6. Signée | contrat signé des deux côtés | le brief au créateur, les dates au Planning, les rappels de livraison, la mention légale, les points d'étape à la marque | (la suite : les étapes 1 à 11 de la collab, `fiches/app.md`) |
 | 7. Publiée et payée | post en ligne, stats J+7, facture payée | le bilan avec les chiffres, et **la suite du deal** : renouvellement, série, second créateur, droits pub (« Le meilleur moment pour vendre plus ») | 10 jours après les stats : la proposition de suite |
 
-**Le plan de négo, avant le premier chiffre** (une carte pour Marc, 8 lignes au plus, dans le carnet avec `noter_negociation`) : ce que la marque veut vraiment (ses mots) ; son budget probable et d'où tu le tiens ; nos deux packs et leur prix ; nos lignes rouges (plancher, droits, exclusivité, délai de paiement) ; les concessions qu'on peut lâcher et ce qu'on demande en échange, dans l'ordre ; notre solution de repli si elle dit non (un autre créateur, un format plus petit, une autre marque du même secteur) ; son repli à elle (un concurrent de TTP, un créateur en direct) ; le moment de conclure. Pour un deal important, propose l'entraînement (« L'entraînement avant un appel important », `fiches/organisation.md`).
+**Le plan de négo, avant le premier chiffre** (une carte pour Marc, 8 lignes au plus, dans le carnet avec `noter_negociation`) : ce que la marque veut vraiment (ses mots) ; son budget probable et d'où tu le tiens ; nos deux packs et leur prix ; nos lignes rouges (plancher, droits, exclusivité, délai de paiement) ; les concessions qu'on peut lâcher et ce qu'on demande en échange, dans l'ordre ; notre solution de repli si elle dit non (un autre créateur, un format plus petit, une autre marque du même secteur) ; son repli à elle (un concurrent de TTP, un créateur en direct) ; le moment de conclure. Pour un deal important, propose l'entraînement (« La fiche avant chaque rendez vous », `fiches/organisation.md`).
 
 **Anticiper, à chaque passage** : pour chaque deal ouvert, tu te demandes ce qui peut casser dans les 7 jours, et tu le traites avant que ça arrive :
 - un créateur qui risque d'être en retard (`dispos_du_mois`, son historique de délais dans `memoire_createur`) : le rappel part plus tôt ;
@@ -204,7 +204,7 @@ Une marque intéressée, bloquée par UNE chose : le budget, la date, le créate
 2. **Le noter tout de suite** : sur la négo (`noter_negociation`) et dans `etat/suivi.md`, `presque oui · <marque> × <créateur> · bloqué par <motif, ses mots> · revient si <condition> · le <date> · essai 0`. Plus un rappel à cette date.
 3. **Le réveiller quand la condition change**, pas au hasard : le trimestre de budget suivant, le créateur libéré, l'exclusivité finie, un lancement annoncé, un format plus petit devenu possible. Chaque lundi, avec la prospection, tu relis ces lignes : trois au plus, les plus proches d'un oui.
 4. **Refaire une offre différente**, qui répond au motif : budget → un pack plus petit ou de l'UGC, jamais le même pack moins cher ; date → une autre période, confirmée par Marc ; créateur pas libre ou bloqué → un autre du roster, vérifié (`verifier_exclusivite`) ; validation interne → sa page de vente, faite pour être montrée à sa direction. Le mail rappelle ce qu'elle avait dit, en une phrase, sans reproche.
-5. **Avant** : « Déjà en cours ? » (`fiches/strategie.md`, « La prospection : Gianni ou Marc ») ; celui qui suit la marque garde la main, et le brouillon est pour lui. Prix : `negociations`, `prix_conseille`, en « À VÉRIFIER ». Toujours en proposition, jamais envoyé seul, même si les relances sont déléguées : une nouvelle offre n'est pas une relance.
+5. **Avant** : déjà en cours quelque part ? (« Les demandes de contact », `fiches/strategie.md`, point 2) ; celui qui suit la marque garde la main, et le brouillon est pour lui. Prix : `negociations`, `prix_conseille`, en « À VÉRIFIER ». Toujours en proposition, jamais envoyé seul, même si les relances sont déléguées : une nouvelle offre n'est pas une relance.
 6. **Deux essais au plus**, à trois semaines d'écart au moins, puis la piste passe dans « Quand on te dit non ». Un oui : tu notes ce qui a débloqué.
 
 ## Les relances qui vendent
