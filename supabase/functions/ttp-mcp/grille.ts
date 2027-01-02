@@ -8,12 +8,10 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { lireCachet } from "../_shared/cachet.ts";
 import { titleCase } from "../_shared/controle.ts";
-import { nomCle, reelsSignes, type CollabPrix, type Composition, type EntreeGrille, type Options, type PostIg } from "../_shared/prixGrille.ts";
+import { entreeRoster, nomCle, reelsSignes, type CollabPrix, type Composition, type EntreeGrille, type Options } from "../_shared/prixGrille.ts";
 
 type Json = Record<string, unknown>;
 export type LectureGrille = { nom: string; entree: EntreeGrille; source: string; kit: { label?: unknown; price?: unknown }[] };
-
-const positif = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
 
 /** Les chiffres d'un créateur (nom exact du roster) pour `grillePrix`, ou la raison de l'échec. */
 export async function grilleDuRoster(sb: SupabaseClient, nomExact: string, maintenant: number): Promise<LectureGrille | { erreur: string }> {
@@ -25,14 +23,11 @@ export async function grilleDuRoster(sb: SupabaseClient, nomExact: string, maint
   const c = (data as Json[] | null)?.[0];
   if (!c) return { erreur: `Aucun créateur du roster ne correspond à « ${nomExact} ».` };
   const ig = (c.ig && typeof c.ig === "object" ? c.ig : {}) as Json;
-  const brut = Array.isArray(ig.recents) && ig.recents.length ? ig.recents : Array.isArray(ig.feed) ? ig.feed : null;
-  const posts: PostIg[] | null = brut ? (brut as Json[]).map((p) => ({ at: typeof p?.at === "string" ? p.at : null, likes: typeof p?.likes === "number" ? p.likes : null, comments: typeof p?.comments === "number" ? p.comments : null })) : null;
-  const insights = (ig.insights && typeof ig.insights === "object" ? ig.insights : {}) as Json;
   const deals = co.error ? [] : (reelsSignes((co.data as CollabPrix[]) ?? [], maintenant, lireCachet).get(nomCle(String(c.name))) ?? []);
   const mk = (c.mediakit && typeof c.mediakit === "object" ? c.mediakit : {}) as Json;
   return {
     nom: titleCase(String(c.name)),
-    entree: { abonnes: positif(ig.followers), posts, vues: ig.link ? positif(insights.reelViews) : null, deals, maintenant },
+    entree: entreeRoster(ig, deals, maintenant),
     source: `roster, chiffres Instagram relevés le ${typeof ig.ok === "string" ? ig.ok.slice(0, 10) : "?"}${co.error ? " (collabs illisibles : garde-fou des deals non appliqué)" : ""}`,
     kit: Array.isArray(mk.rates) ? (mk.rates as Json[]) : [],
   };
