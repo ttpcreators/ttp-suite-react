@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asBackupStatus, backupErrorText, backupStatusLine, backupWhen, latestStatus, statusFromResult } from "./backupStatus.ts";
+import { asBackupStatus, backupErrorText, backupStatusLine, backupWhen, derniereReussie, latestStatus, statusFromResult } from "./backupStatus.ts";
 
 const NOW = new Date("2026-11-18T10:00:00Z");
 const START = new Date("2026-11-01T02:00:00Z"); // 03:00 à Paris
@@ -21,6 +21,23 @@ describe("état de la sauvegarde mensuelle", () => {
     const s = statusFromResult(START, END, "cron", { ok: true, drive: "ok", month: "2026-11", files: 30, bytes: 1200, missing: [] });
     expect(s).toEqual({ at: START.toISOString(), endedAt: END.toISOString(), source: "cron", ok: true, drive: "ok", month: "2026-11", files: 30, bytes: 1200 });
     expect(backupStatusLine(s, NOW)).toEqual({ text: "Dernière sauvegarde : 1 nov. à 03:00 · réussie", tone: "ok" });
+  });
+
+  it("garde la date de la dernière réussie quand un passage suivant rate", () => {
+    const at = "2026-11-01T02:00:00Z";
+    expect(derniereReussie(null)).toBeUndefined();
+    expect(derniereReussie({ at, ok: true })).toBe(at);
+    expect(derniereReussie({ at: "2026-11-15T10:00:00Z", running: true, okLe: at })).toBe(at);
+    expect(derniereReussie({ at: "2026-11-15T10:00:00Z", error: "envoi_echoue", okLe: at })).toBe(at);
+    expect(derniereReussie({ at, error: "envoi_echoue" })).toBeUndefined();
+  });
+
+  it("media kits : dits seulement quand il en manque", () => {
+    const s = statusFromResult(START, END, "relance", { ok: true, drive: "ok" });
+    expect(s.source).toBe("relance");
+    expect(backupStatusLine({ ...s, kits: { copies: 26, total: 26 } }, NOW).text).toBe("Dernière sauvegarde : 1 nov. à 03:00 · réussie");
+    expect(backupStatusLine({ ...s, kits: { copies: 20, total: 26 } }, NOW)).toEqual({ text: "Dernière sauvegarde : 1 nov. à 03:00 · réussie, media kits copiés : 20 sur 26", tone: "muted" });
+    expect(backupStatusLine({ ...s, kits: { copies: 0, total: 0 } }, NOW).text).toBe("Dernière sauvegarde : 1 nov. à 03:00 · réussie, media kits pas copiés");
   });
 
   it("mail parti mais Drive en échec : erreur en français", () => {
