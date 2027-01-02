@@ -175,6 +175,8 @@ if [[ "$1" == "--sans-horaires" ]]; then
   echo "Alfred copié dans $DEST (rien de programmé)."
   exit 0
 fi
+source "$SRC/verrou.sh"
+rate=0
 for nom in com.ttp.alfred com.ttp.alfred.ecoute com.ttp.alfred.maj; do
   avant=$(cat "$AGENTS/$nom.plist" 2>/dev/null || true)
   sed "s#__HOME__#$HOME#g" "$SRC/lancement/$nom.plist" > "$AGENTS/$nom.plist"
@@ -186,9 +188,11 @@ for nom in com.ttp.alfred com.ttp.alfred.ecoute com.ttp.alfred.maj; do
   [[ "$nom" == com.ttp.alfred && "$avant" == "$(cat "$AGENTS/$nom.plist")" ]] && launchctl print "gui/$(id -u)/$nom" >/dev/null 2>&1 && continue
   # Un arrêt voulu : il ne compte pas comme un redémarrage en boucle (pannes.mjs).
   [[ "$nom" == com.ttp.alfred.ecoute && -d "$DEST/etat" ]] && print -rn -- "mise à jour" > "$DEST/etat/ecoute-arret.txt"
-  launchctl bootout "gui/$(id -u)/$nom" 2>/dev/null || true
-  launchctl bootstrap "gui/$(id -u)" "$AGENTS/$nom.plist"
+  # Un raté n'empêche pas de lancer les autres.
+  relancer_service "$nom" || rate=1
 done
+# 3 : tout est copié, seul macOS refuse de lancer (mise-a-jour.sh réessaie).
+(( rate )) && { echo "macOS refuse de lancer une partie d'Alfred : redémarre ce Mac, puis relance ./installer.sh." >&2; exit 3; }
 echo "Alfred installé : il écoute Telegram en continu, fait le point à 9 h et 17 h en semaine, envoie tes rappels à l'heure, et se met à jour tout seul chaque nuit."
 (( neuf )) && { (cd "$DEST" && node sauvegarde.mjs bilan) || true; }
 exit 0
