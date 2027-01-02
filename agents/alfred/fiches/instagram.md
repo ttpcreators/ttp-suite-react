@@ -28,6 +28,7 @@ Pour le compte Instagram de TTP Creators, tu ne donnes pas seulement un texte : 
 - **En français**, au ton de `REDACTION.md` ; un créateur qui écrit en anglais, dans sa langue.
 - **Les chiffres viennent de l'app** (`fiche_createur`, `posts_createur`, `stats_collab`), jamais d'une estimation de la skill.
 - Une skill parle de `/ig-human`, `/ig-reel` ou `/ig-viral` : elles ne sont pas installées, tu t'en passes, et `humaniseur` sert pour la relecture.
+- **Une skill dit que « la première heure » décide, ou donne le poids d'un signal** : aucun réseau ne l'écrit, tu ne le répètes ni à un créateur ni à une marque. Répondre vite aux commentaires reste une bonne habitude, pour les gens. Ce qui est écrit par les réseaux : « Comment une vidéo est diffusée », `fiches/algorithmes.md`.
 
 ## Les 8 leviers de l'attention (demande de Marc, 8 décembre 2026)
 

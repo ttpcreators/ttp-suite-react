@@ -43,6 +43,7 @@ Une collab pour un produit que le réseau refuse : la vidéo peut être retirée
 | rencontres, jeux d'argent | marque agréée, adultes seulement | accord écrit de Meta |
 | boisson énergisante (adultes seulement), sous-vêtements, bande-annonce (film, série, jeu) | marque agréée | rien d'écrit sur sa page |
 | crypto | rien d'écrit sur sa page | accord écrit de Meta ; options binaires et CFD refusés |
+| service avec abonnement (appli, box) | rien d'écrit sur sa page | selon l'âge et le pays |
 
 - **Marque agréée** : TikTok l'a autorisée, et la collab passe par TikTok One. C'est à elle de le faire : tu lui poses la question dans ta réponse. « Adultes seulement » : la vidéo n'est pas montrée aux moins de 18 ans, donc à moins de monde si son public est jeune.
 - **« Selon l'âge et le pays »** : sur Instagram, le créateur règle l'âge minimum et les pays au moment de publier. Après, c'est trop tard, il faut retirer le Reel et le reposter. La marque dit lesquels avant le tournage, et ça va dans le brief.
