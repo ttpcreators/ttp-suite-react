@@ -1,6 +1,6 @@
 // Les vrais outils du connecteur, de bout en bout, avec un faux Gmail et une fausse base en
 // mémoire. Aucun réseau : toute adresse inconnue fait échouer le test, un envoi aussi.
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ENV: Record<string, string> = { VALIDATION_COMPTE_ID: "11111111-1111-4111-8111-111111111111", VALIDATION_BOT_TOKEN: "jeton-test", VALIDATION_CHAT_ID: "-1", VALIDATION_WEBHOOK_SECRET: "secret-test", TELEGRAM_CHAT_ID: "7" };
 let webhook: (r: Request) => Promise<Response>;
@@ -24,6 +24,8 @@ let sourd = false;
 /** Les écritures ou lectures que la base refuse. */
 let pannes: (table: string, op: string, val: L | null) => boolean = () => false;
 let n = 0;
+/** Le contrôle du domaine traîne, et voici ce qui arrive pendant ce temps. */
+let pendantLeDns: (() => void) | null = null;
 /** Les lectures (base et Gmail) qui partent ensemble font une vague ; null : rien n'est compté. */
 let vagues: number | null = null;
 let enAttente: (() => void)[] = [];
@@ -105,6 +107,7 @@ async function faux(url: string, init: RequestInit = {}): Promise<Response> {
     groupe.push({ methode: u.pathname.split("/").pop()!, corps: JSON.parse(String(init.body)) });
     return rep({ ok: true, result: { message_id: 900 + groupe.length } });
   }
+  if (/dns/.test(u.hostname) && pendantLeDns) { await new Promise((ok) => setTimeout(ok, 20)); pendantLeDns(); }
   if (/dns/.test(u.hostname)) return rep({ Status: 0, Answer: [{ type: 15, data: "10 mx.test." }] });
   if (u.hostname !== "gmail.googleapis.com") throw new Error(`réseau interdit en test : ${url}`);
   if (sourd) return rep({ error: { message: "x" } }, 503);
@@ -160,6 +163,7 @@ beforeEach(() => {
   envoi = "interdit";
   sourd = false;
   vagues = null;
+  pendantLeDns = null;
   pannes = () => false;
   tables = {
     mcp_grants: [{ id: ctx.grantId, user_id: ENV.VALIDATION_COMPTE_ID, agent: true, revoked_at: null, client_id: "c" }],
@@ -200,6 +204,31 @@ describe("un brouillon rapide (2 janvier 2027 : 35 lectures l'une après l'autre
     expect(await refus(poli)).toContain("comme une agence");
     expect(await refus({ ...poli, message: poli.message.replace("Notre agence vous envoie", "Voici") })).toContain("pièce jointe");
     expect(drafts.size).toBe(0);
+  });
+});
+
+describe("un contrôle qui traîne ne laisse rien passer", () => {
+  const apres4s = (arrive: () => void) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const t = Date.now();
+    pendantLeDns = () => { vi.setSystemTime(t + 4000); arrive(); };
+  };
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("l'autre mail qu'un second passage vient de préparer", async () => {
+    apres4s(() => { tables.mcp_log = [{ user_id: ENV.VALIDATION_COMPTE_ID, tool: "creer_brouillon_mail", ok: true, summary: '{"a":"julie@nova.test","objet":"Autre"}', at: new Date().toISOString() }]; });
+    expect((await outil("creer_brouillon_mail", MAIL)).texte).toContain("tu as déjà préparé un autre mail");
+    expect(drafts.size).toBe(0);
+  });
+
+  it("le oui de Marc donné pendant ce temps : son mail n'est pas retouché", async () => {
+    const r = await creer();
+    await outil("proposer_action", { agent: "Alfred", type: "brouillon_mail", contenu: "x", boite: "talent", brouillon: r.id });
+    const avant = JSON.stringify(drafts.get(r.id));
+    apres4s(() => { tables.actions[0].statut = "valide"; });
+    const retouche = await outil("creer_brouillon_mail", { ...MAIL, message: "Bonjour,\n\nVoici la vidéo, version corrigée.\n\nBelle journée" });
+    expect(retouche.texte).toContain("Marc a déjà validé ce mail");
+    expect(JSON.stringify(drafts.get(r.id))).toBe(avant);
   });
 });
 

@@ -3926,11 +3926,13 @@ const brouillonMail: Tool = {
     const cibles = ciblesEchange(to);
     // Les lectures qui n'attendent rien partent toutes en même temps (2 janvier 2027 : 35 l'une après
     // l'autre, 5 s pour un brouillon d'Alfred). Les contrôles, eux, gardent leur ordre plus bas.
+    const depart = Date.now();
+    const autreMail = () => doublonDeMoi(sb, ctx.userId, dests, fil, str(a.objet, 300));
     const lectures = {
       domaines: enAvance(adressesInvalides(sb, dests)),
       bloque: enAvance(bloquant(sb, dests, !!fil)),
       equipe: a.forcer === true ? null : enAvance(doublonDansEquipe(sb, ctx, dests, fil)),
-      moi: a.forcer === true || a.autre_sujet === true ? null : enAvance(doublonDeMoi(sb, ctx.userId, dests, fil, str(a.objet, 300))),
+      moi: a.forcer === true || a.autre_sujet === true ? null : enAvance(autreMail()),
       fiches: enAvance(sb.from("contacts").select("email, person, brand, tag, role").in("email", dests).limit(20)),
       createurs: enAvance(sb.from("creators").select("*")),
       reglages: enAvance(appState(sb)),
@@ -3941,10 +3943,6 @@ const brouillonMail: Tool = {
       // Garde-fou anti doublon (cas du 17/11/2026) : derniers échanges avec ce destinataire
       // dans TOUTES les boîtes, celles des créateurs comprises, cherchés AVANT le brouillon.
       echanges: cibles.length ? enAvance(searchThreads(sb, PARTOUT, requeteEchange(cibles), 6, ctx.founder).catch(() => ({ threads: [] }))) : null,
-      // Les mails déjà validés par Marc (voir plus bas : ils ne se retouchent pas).
-      valides: ctx.agent && ctx.grantId
-        ? enAvance(sb.schema("agent").from("actions").select("id, statut, contexte, outil").eq("type", "brouillon_mail").eq("statut", "valide").eq("grant_id", ctx.grantId).limit(100))
-        : null,
     };
     // Domaine vérifié (MX) avant de préparer : une adresse impossible est signalée sur la fiche.
     const invalide = await lectures.domaines;
@@ -3963,7 +3961,9 @@ const brouillonMail: Tool = {
     {
       const d = await lectures.equipe;
       if (d) return fail(texteDoublon(d, dests, fil));
-      const moi = await lectures.moi;
+      // Le contrôle d'avant a traîné (un domaine lent, 100 brouillons rouverts) : un autre passage a pu
+      // préparer ce mail entre temps, le journal est relu.
+      const moi = lectures.moi && Date.now() - depart > 1000 ? await autreMail() : await lectures.moi;
       if (moi) return fail(`Brouillon non créé : tu as déjà préparé un autre mail à ${dests.join(", ")} aujourd'hui, le ${new Date(moi.at).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} (${ligneActionEquipe(moi.tool, moi.summary)}). Même sujet : reprends ce brouillon-là (même objet, même fil) au lieu d'en faire un second. Vraiment un autre sujet : rappelle avec autre_sujet: true.`);
     }
     // Un champ du modèle resté vide (« [prénom] », « la team , ») est remplacé par la valeur de la
@@ -4007,6 +4007,11 @@ const brouillonMail: Tool = {
     const kitsJoints = piecesKit(a.pieces_jointes);
     const faits = ctx.agent ? enAvance(faitsDuMail(sb, { marque: marqueDest, createurs: [str(a.concerne, 80), str(a.createur, 80)].filter(Boolean), fil: reponse ? fil : "", dests })) : null;
     const debut = ctx.agent ? enAvance(debutDejaPris(sb, texte, dests)) : null;
+    // Les mails déjà validés par Marc (voir plus bas : ils ne se retouchent pas). Lus ici et pas au
+    // début : s'il valide pendant un contrôle lent, sa validation est vue.
+    const valides = ctx.agent && ctx.grantId
+      ? enAvance(sb.schema("agent").from("actions").select("id, statut, contexte, outil").eq("type", "brouillon_mail").eq("statut", "valide").eq("grant_id", ctx.grantId).limit(100))
+      : null;
     const notees = ctx.agent && concernes.length && !lecteurs.length ? enAvance(exclusivitesNotees(sb, concernes.map((c) => c.name), lectures.reglages).catch(() => [])) : null;
     // Media kit faux (cas du 20 novembre 2026 : 210 K annoncés pour 5,9 K réels, joint à 16 mails) :
     // le brouillon de prospection n'est pas préparé (kitGarde.ts, _shared/mediakitControle.ts).
@@ -4084,13 +4089,13 @@ const brouillonMail: Tool = {
     }
     // Un mail déjà validé par Marc ne se retouche pas (journal des 7 et 8 décembre 2026 : la
     // validation tombait et Marc devait revalider) : l'agent l'envoie tel quel (_shared/memeMail.ts).
-    if (lectures.valides) {
+    if (valides) {
       const cle = cleMail(box, objet, to);
-      const { data: valides } = await lectures.valides;
-      const lignes = ((valides as Json[] | null) ?? []).map((r) => ({ id: String(r.id), statut: String(r.statut), contexte: r.contexte ? String(r.contexte) : null }));
+      const mails = ((await valides).data as Json[] | null) ?? [];
+      const lignes = mails.map((r) => ({ id: String(r.id), statut: String(r.statut), contexte: r.contexte ? String(r.contexte) : null }));
       const { validee } = propositionsDuMemeMail(cle, lignes);
       if (validee) {
-        const ligne = ((valides as Json[] | null) ?? []).find((r) => String(r.id) === validee);
+        const ligne = mails.find((r) => String(r.id) === validee);
         const b = ligne ? brouillonDe({ type: "brouillon_mail", outil: ligne.outil }) : null;
         return fail(refusMailValide(validee, b?.brouillon ?? null, b?.boite ?? String(box)));
       }
