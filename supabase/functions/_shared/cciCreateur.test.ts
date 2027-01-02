@@ -77,8 +77,18 @@ describe("la ligne du media kit commun n'en fait pas un mail de roster", () => {
     expect(sujetRoster("Nos créateurs pour Velta", corps(AGENCE))).toBe(true);
     expect(sujetRoster("Zoé x Velta", corps(`Mes autres créateurs : ${AGENCE}`), ["Zoé Test", "Léo Test"])).toBe(true);
     // Un contact trouvé grâce à Zoé, à qui on propose tout le monde : Zoé n'a pas à le voir (1er décembre 2026).
-    for (const t of [`Suite à votre échange avec Zoé, je vous présente notre roster : ${AGENCE}`, `Suite à votre échange avec Zoé, voici tous nos créateurs :\n${AGENCE}`]) expect(sujetRoster("Pour Velta", t), t).toBe(true);
-    expect(sujetRoster("Zoé x Velta", `Voici Zoé. Mes autres créateurs : ${AGENCE}`)).toBe(false);
+    const KIT = "https://ttpcreators.pro/mediakit/zoe-test/";
+    for (const t of [
+      `Suite à votre échange avec Zoé, je vous présente notre roster : ${AGENCE}`,
+      `Suite à votre échange avec Zoé, voici tous nos créateurs :\n${AGENCE}`,
+      `Suite à votre échange avec Zoé, je vous présente mes autres créateurs : ${AGENCE}`,
+      `Following your chat with Zoé, here are the people I work with: ${AGENCE}en/`,
+      `Je vous présente tous nos créateurs : ${AGENCE}\nParmi eux, Zoé : ${KIT}`,
+      `Deux idées pour vous :\n${KIT}\nhttps://ttpcreators.pro/mediakit/leo-test/`,
+    ]) {
+      expect(sujetRoster("Pour Velta", t), t).toBe(true);
+      expect(cciAvecCreateurs({ ...base, objet: "Pour Velta", texte: t, cites: ["Zoé Test"] }).cci, t).toEqual([]);
+    }
   });
 });
 

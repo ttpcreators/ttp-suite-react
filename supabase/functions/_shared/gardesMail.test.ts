@@ -13,6 +13,16 @@ describe("la pièce jointe annoncée", () => {
     expect(refusPieceJointe("Ci-joint le lien : https://ttpcreators.pro/mediakit/zoe", 0)).toBeNull();
     expect(refusPieceJointe("Merci pour votre retour.", 0)).toBeNull();
   });
+  it("la pièce de l'autre n'est pas la nôtre", () => {
+    for (const t of [
+      "Merci pour le brief en pièce jointe, je reviens vers vous.", "J'ai bien reçu le contrat ci-joint.", "Pouvez-vous me renvoyer le contrat signé en pièce jointe ?",
+      "Merci de nous retourner le bon de commande en pièce jointe.", "Renvoyez-moi le contrat signé en PJ.", "Thanks for the attached brief!", "Ci-joint son media kit : ttpcreators.pro/mediakit/zoe",
+    ]) expect(refusPieceJointe(t, 0), t).toBeNull();
+    for (const t of [
+      "Merci pour votre retour, vous trouverez ci-joint le contrat.", "Merci pour votre retour et vous trouverez ci-joint le contrat.", "Bien reçu, ci-joint le devis.", "Merci pour le brief en pièce jointe. Je vous joins le devis.",
+      "Pouvez-vous me dire si le devis ci-joint vous convient ?", "Merci de me confirmer que le contrat ci-joint vous va.", "Could you sign the attached contract?", "Je me permets de vous envoyer le devis en pièce jointe.",
+    ]) expect(refusPieceJointe(t, 0), t).not.toBeNull();
+  });
   // Essayé le 2 janvier 2027 : « envoie tous les mails » faisait partir un mail sans le media kit annoncé.
   it("juste avant l'envoi : sur nos mots, pas sur le mail auquel on répond", () => {
     expect(pieceManquante("Bonjour Zoé,\nJe vous joins le media kit.", 0)).toBe(true);

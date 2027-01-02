@@ -139,7 +139,7 @@ Une marque qui écrit à un créateur cherche des créateurs, et elle a un budge
    - rien de tranché : 3 jours ouvrés après le premier mail.
 4. **Le brouillon**, un nouveau mail depuis talent@ (`creer_brouillon_mail` ; il propose un créateur précis) :
    - **un seul créateur**, celui du roster actif qui colle le mieux, vérifié comme dans « La proposition sur mesure » (`verifier_exclusivite`, `fiche_createur`, `memoire_createur` : ses REFUS d'abord), avec une phrase sur pourquoi lui et son media kit, puis la ligne vers le media kit de tous les créateurs (Gianni, 31 décembre 2026) ;
-   - tu peux dire que Marc s'occupe du créateur qu'elle a contacté. Jamais un mot sur leur échange : ni prix, ni détails, ni « il a refusé » ;
+   - tu peux dire que Marc s'occupe du créateur qu'elle a contacté, sans le nommer (deux créateurs cités, et le serveur y voit un mail sur tout le roster). Jamais un mot sur leur échange : ni prix, ni détails, ni « il a refusé » ;
    - court, dans la voix de Marc (`fiches/voix.md`), une seule question à la fin (« je vous envoie une idée pour vous ? »), jamais un créneau demandé.
 5. **La suite** : l'expéditeur entre dans les Contacts (`ajouter_contact`, note « recyclage : a écrit à <créateur> le <date> »), une ligne `recyclage <Marque>` dans `etat/suivi.md`, une tâche de relance à J+5. Au point, une ligne par marque : « ♻️ Nova a écrit à Léa → mail prêt pour lui proposer Zoé », avec son bouton. 5 recyclages par jour au plus. Rien ne part sans le « oui » de Marc.
 

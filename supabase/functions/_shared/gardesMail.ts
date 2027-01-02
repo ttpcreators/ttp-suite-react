@@ -14,15 +14,25 @@ import { motsDuProspect } from "./reponseProspect.ts";
 const plie = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 // ── 1. La pièce jointe annoncée ────────────────────────────────────────────
-const ANNONCE_PJ = /\b(ci[- ]?jointe?s?|en pieces? jointes?|en pj|je (vous |te )?joins|vous trouverez joint|tu trouveras joint|attached)\b/;
+const ANNONCE = "ci[- ]?jointe?s?|en pieces? jointes?|en pj|je (?:vous |te )?joins|vous trouverez joint|tu trouveras joint|attached";
+const ANNONCE_PJ = new RegExp(`\\b(?:${ANNONCE})\\b`);
+// La pièce de l'autre, pas la nôtre : « merci pour le brief en pièce jointe », « bien reçu le contrat ci-joint »,
+// « pouvez-vous me renvoyer le contrat signé en pièce jointe ? ». « Merci pour votre retour, ci-joint le devis »
+// reste une annonce : la virgule (ou « vous trouverez ») sépare les deux.
+const ENVOYER = "(?:me |nous |m')?(?:le |la |les )?(?:(?:r|re)?envoyer|transmettre|retourner|adresser|partager)";
+const PIECE_DE_L_AUTRE = new RegExp(
+  `\\b(?:merci pour|recue?s?|thanks for|thank you for|received|merci de ${ENVOYER}|(?:pouvez|pourriez|pourrez|peux|pourrais)[- ](?:vous|tu) ${ENVOYER}|(?:r|re)?envoyez[- ](?:moi|nous)|(?:could|can|would) you (?:please )?(?:re)?send|please send)\\b` +
+    `(?:(?!\\b(?:je|trouverez|trouveras|trouver|voici|find|here)\\b)[^.,;:!?\\n]){0,80}?\\b(?:${ANNONCE})\\b`,
+  "g",
+);
 
 export function refusPieceJointe(texte: string, nbPieces: number): string | null {
   if (nbPieces > 0) return null;
-  const t = plie(texte);
+  const t = plie(texte).replace(/’/g, "'").replace(PIECE_DE_L_AUTRE, " ");
   const m = t.match(ANNONCE_PJ);
   if (!m) return null;
   // « ci-joint le lien : https://… » : le lien tient lieu de pièce jointe.
-  if (/https?:\/\//.test(texte)) return null;
+  if (/https?:\/\/|\bttpcreators\.pro\//i.test(texte)) return null;
   return `Brouillon non créé : le mail annonce une pièce jointe (« ${m[0]} ») mais aucune n'est jointe. Ajoute pieces_jointes, ou retire la phrase.`;
 }
 

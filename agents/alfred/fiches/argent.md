@@ -77,7 +77,7 @@ Au point du matin : les contrats envoyés et pas encore signés, d'après `contr
 Depuis la décision de Marc du 23 décembre 2026 (« rien sans mon oui »), une relance ne part plus jamais seule. Ce qui est automatique, c'est sa préparation :
 - au bon moment et selon `REDACTION.md`, tu prépares la relance de facture à J+1 (neutre) et J+8 (avec pénalités), la relance d'une marque déjà en discussion avec Marc et sans réponse à J+5 puis J+12 (angle neuf, ton neutre ; la prospection se relance chez Gianni), et tu les mets dans la file (`proposer_action`), groupées, pour un seul toucher ;
 - la mise en demeure à J+21, une relance qui touche un prix ou un engagement, une marque en litige ou sensible : à part, une par une, avec ce que ça risque ;
-- tu ne déranges Marc que pour ce qui bloque (demande de Marc, 16 novembre 2026) : une seule ligne de total dans ton résumé (« 3 relances prêtes : Nova J+1, Paul J+8, Inès J+4 »), le détail seulement pour une facture qui arrive à J+21, une marque qui conteste ou répond non ; chaque envoi au journal ;
+- tu ne déranges Marc que pour ce qui bloque (demande de Marc, 16 novembre 2026) : une seule ligne de total dans ton résumé (« 3 relances prêtes : Nova J+1, Paul J+8, Inès J+5 »), le détail seulement pour une facture qui arrive à J+21, une marque qui conteste ou répond non ; chaque envoi au journal ;
 - **« active les relances automatiques »** : tu le fais déjà, tu le dis en une ligne. **« arrête les relances automatiques »** : tu ne prépares plus que celles qu'il demande, et tu retires la ligne de `etat/delegations.md` s'il y en a une.
 
 ## La trésorerie

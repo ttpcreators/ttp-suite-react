@@ -37,18 +37,20 @@ const ROSTER = mot(
   "(notre|le|tout le) roster|nos (cr[ée]ateur(rice)?s|cr[ée]atrices|talents|profils|influenceu(r|se)s|athl[eè]tes|sportifs)|nos media ?kits|(plusieurs|d'autres|autres) (cr[ée]ateur(rice)?s|cr[ée]atrices|talents|profils)|(s[ée]lection|catalogue) de (cr[ée]ateur(rice)?s|talents|profils)|l'agence et (ses|nos) talents",
 );
 
-// La ligne du media kit commun, en bas d'un mail sur UN créateur (son media kit à lui au dessus, ou « Mes
-// autres créateurs : <lien> ») : elle accompagne, elle n'en fait pas un mail de roster. Le créateur y perdait
-// sa copie, et le mail était refusé depuis talent@. Le lien seul sur sa ligne : celle qui l'annonce suit.
-// « Je vous présente notre roster : <lien> », sans media kit personnel, reste un mail de roster.
-const LIEN_COMMUN = /(?:^[^\n]*:[ \t]*\r?\n\s*)?^[^\n]*ttpcreators\.pro\/mediakit\/agence[^\n]*$/gimu;
-const KIT_PERSONNEL = /ttpcreators\.pro\/mediakit\/(?!agence(?![a-z0-9-]))[a-z0-9]/i;
-const LES_AUTRES = mot("autres (cr[ée]ateur(rice)?s|cr[ée]atrices|talents|profils)");
+// La ligne du media kit commun, en bas d'un mail sur UN créateur (son media kit à lui, un seul, au dessus) :
+// elle accompagne, elle n'en fait pas un mail de roster. Le créateur y perdait sa copie, et le mail était
+// refusé depuis talent@. Le lien seul sur sa ligne : celle qui l'annonce suit.
+// Sans ce media kit personnel avant lui, le lien commun présente tout le monde, en français ou en anglais :
+// « suite à votre échange avec Zoé, voici mes autres créateurs : <lien> » ne part jamais chez Zoé.
+const LIEN_COMMUN = /(?:^[^\n]*:[ \t]*\r?\n\s*)?^[^\n]*ttpcreators\.pro\/mediakit\/agence(?![a-z0-9-])[^\n]*$/gimu;
+const MEDIA_KITS = /ttpcreators\.pro\/mediakit\/([a-z0-9-]+)/gi;
 
 /** Le mail parle du roster ou de plusieurs créateurs : personne n'est mis en copie automatiquement. */
 export function sujetRoster(objet: string, texte: string, cites: string[] = []): boolean {
-  const personnel = KIT_PERSONNEL.test(texte);
-  return new Set(cites).size >= 2 || ROSTER.test(`${objet}\n${texte.replace(LIEN_COMMUN, (l) => (personnel || LES_AUTRES.test(l) ? "" : l))}`);
+  const kits = [...texte.matchAll(MEDIA_KITS)].map((m) => m[1].toLowerCase());
+  const commun = kits.indexOf("agence");
+  if (new Set(cites).size >= 2 || commun === 0 || new Set(kits.filter((k) => k !== "agence")).size >= 2) return true;
+  return ROSTER.test(`${objet}\n${texte.replace(LIEN_COMMUN, "")}`);
 }
 
 /**
