@@ -40,9 +40,3 @@ export async function saveCollabPostStats(id: string, stats: Record<PostMetric, 
   if (error) return { ok: false, reason: postsTableMissing(error) ? "missing" : "error" };
   return data ? { ok: true, post: data as CollabPost } : { ok: false, reason: "error" };
 }
-
-/** Retire un lien envoyé par erreur. */
-export async function deleteCollabPost(id: string): Promise<boolean> {
-  const { data, error } = await supabase.from("collab_posts").delete().eq("id", id).select("id");
-  return !error && (data?.length ?? 0) > 0;
-}

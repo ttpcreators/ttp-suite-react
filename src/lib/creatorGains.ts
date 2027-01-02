@@ -211,13 +211,6 @@ export function partyBrand(party: string | null | undefined, creatorName: string
   return (m ? chars.slice(0, m.index).join("").trim() : p) || p;
 }
 
-/** Libellé et couleur d'un statut de versement (mêmes mots que `payoutStatus`). */
-export const PAYOUT_LABEL: Record<PayoutKey, { label: string; tone: StatusTone }> = {
-  avenir: { label: "À venir", tone: "closed" },
-  encours: { label: "En cours", tone: "progress" },
-  verse: { label: "Versé", tone: "ok" },
-};
-
 // ── « Dernière facture » de l'Accueil créateur ──────────────────────────────
 /*
  * La « facture » est celle de l'AGENCE à la MARQUE (table `invoices`, client = `party`,

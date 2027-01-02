@@ -33,18 +33,6 @@ export interface NotificationItem {
   lien?: () => Promise<string>;
 }
 
-/** Types de notifications (ordre d'affichage des filtres). */
-export const NOTIF_KINDS: { value: NotifKind; label: string }[] = [
-  { value: "team", label: "Équipe" },
-  { value: "creator", label: "Créateurs" },
-  { value: "email", label: "Mails" },
-  { value: "facture", label: "Factures" },
-  { value: "brief", label: "Briefs" },
-  { value: "event", label: "Agenda" },
-  { value: "contrat", label: "Contrats" },
-  { value: "bug", label: "Bugs" },
-];
-
 /** Bouton d'activation des notifications push (par téléphone), au-dessus de la liste. `discret` : rien quand elles marchent déjà. */
 function PushRow({ discret }: { discret?: boolean }) {
   const { state, busy, enable, disable, sendTest } = usePush();

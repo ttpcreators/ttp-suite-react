@@ -173,18 +173,6 @@ export class SpiderEngine {
   }
 }
 
-/** Pour la vidéo : rejoue la simulation image par image, de façon identique à chaque rendu. */
-export function simulateSpider(frames: number, fps: number, targetAt: (frame: number) => Pt, opts: SpiderOptions = {}): SpiderPose[] {
-  const sp = new SpiderEngine(targetAt(0), { ...opts, seed: opts.seed ?? 11 });
-  const out: SpiderPose[] = [];
-  const sub = 2; // deux pas de calcul par image, plus fluide
-  for (let f = 0; f < frames; f++) {
-    for (let k = 0; k < sub; k++) sp.update(1 / fps / sub, targetAt(f));
-    out.push(sp.pose());
-  }
-  return out;
-}
-
 /** Les couleurs de la vidéo de référence. */
 export const SPIDER_COLORS = {
   ink: "#111111",

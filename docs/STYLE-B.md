@@ -32,11 +32,6 @@ calme, l'usage réel de chaque page reste au centre (ce n'est pas un simple tabl
 |---|---|
 | `BigStat` | Grand chiffre fin avec son libellé ; avec `onClick`, c'est un filtre (`active`). `late` le passe en orange. |
 | `CardB` | Carte blanche très arrondie. |
-| `OpenButton` | Bouton rond ↗ qui ouvre une page. |
-| `SideCard` | Carte de colonne avec titre et bouton ↗ (droite sur ordinateur, sous la liste sur téléphone). |
-| `MiniTile` | Petite tuile grise avec un chiffre moyen. |
-| `HatchBar` | Barre de progression : fait en noir, reste en hachures, repère orange. |
-| `HATCH` | Le motif de hachures, pour un anneau ou une autre forme. |
 
 Deux briques plus anciennes ont été passées en style B (décembre 2026), ce qui habille d'un coup
 les pages qui s'en servent :

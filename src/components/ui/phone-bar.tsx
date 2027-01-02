@@ -1,6 +1,5 @@
 import { createPortal } from "react-dom";
 import { ActionMenu, type ActionItem } from "@/components/ui/action-menu";
-import { useIosPhone } from "@/components/mobile/ios-sheet";
 import { useNavActionSlot } from "@/lib/navAction";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +52,3 @@ export function PhoneStrip({ items, className }: { items: StripItem[]; className
     </div>
   );
 }
-
-/** Vrai sur téléphone : pratique pour choisir entre la version compacte et celle d'ordinateur. */
-export const usePhoneLayout = useIosPhone;
