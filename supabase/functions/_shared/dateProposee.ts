@@ -37,7 +37,9 @@ const PERSO = /\b(je suis|je serai|je serais|i am|i'm|i'll be) (\w+ )?(disponibl
 const LIMITE = /\b(a partir d[eu]|des|depuis|avant|jusqu'(au?|a)|from|starting|before|until|by|since)\s+(le |the )?$/;
 const JOURS = Object.keys(DAYS).join("|");
 // Des horaires d'ouverture, une absence, un « pas disponible » : jamais une proposition.
-const JAMAIS = new RegExp(`\\b(du (${JOURS}) au|from (${JOURS}) to|(${JOURS}) (to|through|-) (${JOURS})|horaires|opening hours|business hours|service client|customer (service|care)|ferme[es]*|closed|absente?|conges?|out of office|de retour|back on|indisponible|unavailable|(pas|plus|not|n't) (etre |be )?(disponible|dispo|available))\\b`);
+const FERMETURE = `du (${JOURS}) au|from (${JOURS}) to|(${JOURS}) (to|through|-) (${JOURS})|opening hours|business hours|service client|customer (service|care)|ferme[es]*|closed|absente?|conges?|out of office|de retour|back on`;
+const LIGNES_FERMETURE = new RegExp(`\\b(${FERMETURE})\\b`);
+const JAMAIS = new RegExp(`\\b(${FERMETURE}|horaires|indisponible|unavailable|(pas|plus|not|n't) (etre |be )?(disponible|dispo|available))\\b`);
 const REPONSE_AGENDA = /^\s*((re|tr|fwd?)\s*:\s*)*(invitation( mise a jour)?|updated invitation|accepte\w*|accepted|refuse\w*|declined|annule\w*|cancell?ed|peut-etre|tentative|proposition de nouvel horaire|new time proposed)\b.*[:@]/;
 
 const MOIS = Object.keys(MONTHS).sort((a, b) => b.length - a.length).join("|");
@@ -72,18 +74,21 @@ function datesDe(t: string, jour: Date): (Place & { jour: string })[] {
   return out.sort((x, y) => x.a - y.a);
 }
 
+/** « Décaler l'appel de 15 h à 18 h » : l'ancienne heure, puis la nouvelle. Pas une fourchette. */
+const DEPLACE = /\b(decal\w*|deplac\w*|report(er|e|ons|ez)|repouss\w*|avanc(er|ons|ez)|recul(er|e|ons|ez)|pass(er|e|ons)|recal\w*|chang\w*|move|moving|push|reschedul\w*|shift)\b/;
 const hhmm = (h: number, m: number) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+const heureParis = (ts: number) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(new Date(ts));
 function heuresDe(t: string): (Place & { heure: string })[] {
   const out: (Place & { heure: string })[] = [];
-  // Une durée (« un appel de 2 h », « sous 24 h ») n'est pas une heure de rendez-vous.
-  const duree = (i: number) => /\b(sous|dans|pendant|durant|within|for|duree|de|d')\s*$/.test(t.slice(Math.max(0, i - 12), i)) && !/\bpartir de\s*$/.test(t.slice(Math.max(0, i - 14), i));
+  // Une durée (« un appel de 2 h », « sous 24 h ») n'est pas une heure de rendez-vous ; « de 14 h à 16 h » commence à 14 h.
+  const duree = (i: number, fin: number) => (DEPLACE.test(t.slice(0, i)) || !/^\s*(a|-|–|—|jusqu'a)\s*\d{1,2}\s*[h:]/.test(t.slice(fin, fin + 14))) && /\b(sous|dans|pendant|durant|within|for|duree|de|d')\s*$/.test(t.slice(Math.max(0, i - 12), i)) && !/\bpartir de\s*$/.test(t.slice(Math.max(0, i - 14), i));
   for (const m of t.matchAll(/\b(1[0-2]|[1-9])(?:[:.]([0-5]\d))?\s*(a\.?m|p\.?m)\b/g)) {
     const h = (Number(m[1]) % 12) + (m[3].startsWith("p") ? 12 : 0);
     out.push({ a: m.index, b: m.index + m[0].length, heure: hhmm(h, Number(m[2] ?? 0)) });
   }
   for (const m of t.matchAll(/\b([01]?\d|2[0-3])(?:\s*h(?:eures?)?\s*([0-5]\d)?|:([0-5]\d))(?![\d\p{L}])/gu)) {
     const h = Number(m[1]);
-    if (h < 7 || h > 21 || duree(m.index) || out.some((x) => m.index < x.b && m.index + m[0].length > x.a)) continue;
+    if (h < 7 || h > 21 || duree(m.index, m.index + m[0].length) || out.some((x) => m.index < x.b && m.index + m[0].length > x.a)) continue;
     out.push({ a: m.index, b: m.index + m[0].length, heure: hhmm(h, Number(m[2] ?? m[3] ?? 0)) });
   }
   for (const m of t.matchAll(/\b(midi|noon)\b/g)) if (!/apres[- ]$/.test(t.slice(0, m.index))) out.push({ a: m.index, b: m.index + 4, heure: "12:00" });
@@ -94,7 +99,7 @@ function heuresDe(t: string): (Place & { heure: string })[] {
 export function rdvProposes(o: { subject: string; body: string; receivedAt: number }): { options: Creneau[]; phrase: string } | null {
   if (REPONSE_AGENDA.test(fold(o.subject))) return null;
   const jour = parisDay(o.receivedAt);
-  const recu = { jour: iso(jour), heure: new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(new Date(o.receivedAt)) };
+  const recu = { jour: iso(jour), heure: heureParis(o.receivedAt) };
   const limite = iso(addDays(jour, HORIZON_JOURS));
   // L'objet d'une réponse est souvent le nôtre : il dit le sujet, jamais la date.
   const objet = fold(o.subject);
@@ -129,6 +134,101 @@ export function rdvProposes(o: { subject: string; body: string; receivedAt: numb
   if (!options.length) return null;
   options.sort((a, b) => `${a.jour} ${a.heure}`.localeCompare(`${b.jour} ${b.heure}`));
   return { options, phrase: phrase.length > 160 ? `${couper(phrase, 159).trimEnd()}…` : texteSur(phrase) };
+}
+
+// ── 1 bis. Les heures d'un mail à envoyer ───────────────────────────────────
+// Une heure refusée n'est pas proposée : « je ne suis plus libre à 11 h », « mardi 18 h, c'est trop tard ».
+const REFUS = /\b((pas|plus|not) (etre |be )?(libre|disponible|dispo|possible|available|free)|(peux|peut|pouvons|pourrai|pourrais|pourra|pourrons|convient|conviendra|va|ira|marche|fonctionne|fonctionnera|colle|arrange|passe) (pas|plus)\b|impossible|indisponible|unavailable|empechement|deja pris|(suis|serai) prise?\b|occupee?|entrain\w+|(?<!pas )trop (tard|tot)\b|annul\w+|cancel\w*|can't|cannot|can not|couldn't|won't be|unable to|isn't (available|free|possible)|doesn't work|does not work|(already|fully) booked)/;
+// Là où la phrase change d'avis : « pas mardi à 18 h, je vous propose mercredi ».
+const TOURNANT = /\b(mais|en revanche|par contre|plutot(?! que)|sinon|donc|alors|du coup|si|propos\w+|on (peut|pourrait|se|fait|dit|cale|decale|recale|deplace|part|passe)|peut-on|pouvez|pourriez|je (peux|prefere|(suis|serai) (libre|dispo\w*))|est-ce qu\w*|but|however|how about|what about|would|could|instead(?! of)|otherwise|if|so|shall we|let's|can we)\b/g;
+// Ce qui a une heure sans être un rendez-vous de Marc, sauf si le mail parle d'un appel juste à côté.
+const AUTRE_HEURE = /\b(story|stories|reels?|videos?|live|soiree|evenement|event|match|cours|seance|competition|course|diffus\w+|inauguration|vernissage|lancement|launch|au plus tard|dernier delai)\b/;
+// « Je suis dispo mardi à 18 h pour parler du tournage » propose un échange, pas un tournage.
+const ECHANGE = /\b(echanger|se parler|se voir|se rencontrer|(en|pour|de) parler|faire (le|un) point|creneaux?|slots?|to chat|to talk|catch up)\b/;
+const SAUF = /\b((avant|jusqu'a|before|until|by)\s+(les\s+)?|(sauf|hors|hormis|except)\s+(entre |de |a |between |from )?)$/;
+// « 18 h au lieu de 16 h », « plutôt 15 h que mardi 18 h » : seule l'heure qui suit ces mots est l'ancienne.
+const REMPLACEE = new RegExp(`(\\b(au lieu|a la place|plutot que|instead of|rather than)|^\\s*que)(\\s+(de|du|la|le|l'appel|a|at|on|the|rendez-vous|rdv|visio|appel|call|creneau|demain|tomorrow|\\d{1,2}|${JOURS}|${MOIS}))*\\s*$`);
+// « l'appel de mardi 15 h est décalé à mercredi 14 h » : le report est écrit entre les deux heures.
+const DEPLACEE = /\b(decal\w*|deplac\w*|report\w*|repouss\w*|avanc\w*|recul\w*|recal\w*|passe|moved|pushed|rescheduled)\s+(a|au|pour|to)\b[^,;]*$/;
+/** « entre 14 et 18h », « 17-18h », « from 5 to 8pm » : la première heure retrouve son « h ». Jamais « mardi 5 à 18h ». */
+const completer = (t: string) => t
+  .replace(/\b(entre|de|between|from)\s+(\d{1,2})\s*(et|a|and|to|-|–|—)\s*(\d{1,2})\s*(h|[ap]\.?m\b)/g, (_m, p, a, l, b, x) => `${p} ${a}${x} ${l} ${b}${x}`)
+  .replace(new RegExp(`(?<!(?:${JOURS})\\s{0,2})(?<![\\d/.:h-])\\b(\\d{1,2})\\s*([-–—])\\s*(\\d{1,2})\\s*(h|[ap]\\.?m\\b)`, "g"), (_m, a, l, b, x) => `${a}${x} ${l} ${b}${x}`);
+const LISTE = new RegExp(`^\\s*([-•*·–]|\\d{1,2}[.)]|(le )?(${JOURS})\\b)`);
+const enMinutes = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+
+/** « ce soir » : aujourd'hui. « le 6 à 18 h », sans jour ni mois : le prochain 6. */
+function autreJour(t: string, jour: Date): (Place & { jour: string })[] {
+  const soir = /\b(ce (soir|matin|midi)|cet apres-midi|tonight|this (morning|afternoon|evening))\b/.exec(t);
+  if (soir) return [{ a: soir.index, b: soir.index + soir[0].length, jour: iso(jour) }];
+  const m = /\b(?:le|the)\s+(\d{1,2})(?:er|st|nd|rd|th)?\b(?!\s*(?:h\b|h\d|:\d|%|€|eur|k\b|am\b|pm\b))/.exec(t);
+  for (let n = 0; m && n <= 62; n++) {
+    const d = addDays(jour, n);
+    if (d.getUTCDate() === Number(m[1])) return [{ a: m.index, b: m.index + m[0].length, jour: iso(d) }];
+  }
+  return [];
+}
+
+/**
+ * Toutes les heures de rendez-vous qu'un mail À ENVOYER propose. rdvProposes, pour un mail reçu, garde une heure par
+ * jour et veut un mot comme « visio » ; ici on veut n'en oublier aucune : « mardi à 11 h, 15 h ou 18 h », « on décale
+ * à 17 h 15 le même jour », une liste de dates, chaque heure d'une fourchette. Une heure refusée n'en est pas une.
+ */
+export function heuresDuBrouillon(o: { subject: string; body: string; at: number }): Creneau[] {
+  const jour = parisDay(o.at), auj = iso(jour), limite = iso(addDays(jour, HORIZON_JOURS)), maintenant = heureParis(o.at);
+  const plates = sentences("", stripQuoted(o.body)).map((x) => completer(fold(x)));
+  const dates = plates.map((t) => { const d = datesDe(t, jour); return d.length ? d : autreJour(t, jour); });
+  const out = new Map<string, Creneau>();
+  /** Le titre d'une liste (« Les dates de publication : ») dit de quoi parlent ses lignes. */
+  const titreDe = (i: number) => {
+    let n = i - 1;
+    while (n > 0 && LISTE.test(plates[n]) && !/:\s*$/.test(plates[n])) n--;
+    return LISTE.test(plates[i]) && /:\s*$/.test(plates[n] ?? "") ? plates[n] : "";
+  };
+  const autreChose = (i: number) => {
+    const dit = `${titreDe(i)} ${plates[i]}`, echange = FORT.test(dit) || ECHANGE.test(dit) || PERSO.test(dit);
+    return (!echange && (LIGNES_FERMETURE.test(plates[i]) || AUTRE_DATE.test(dit))) ||
+      (AUTRE_HEURE.test(dit) && !echange && !FORT.test([dit, plates[i - 1], plates[i + 1], fold(o.subject)].join(" ")));
+  };
+  plates.forEach((t, i) => {
+    const heures = heuresDe(t);
+    if (!heures.length || autreChose(i)) return;
+    // « Lundi 4, je ne suis plus libre. On décale à 17 h 15 ? » : le jour est dans une des deux phrases d'avant.
+    const avant = [i - 1, i - 2].find((n) => dates[n]?.length);
+    const jours = dates[i].length ? dates[i] : avant !== undefined && !autreChose(avant) ? [{ a: -1, b: 0, jour: dates[avant].at(-1)!.jour }] : [];
+    const tournants = [...t.matchAll(TOURNANT)].map((m) => m.index);
+    const refusee = (a: number) => {
+      const bout = t.slice(tournants.filter((x) => x <= a).at(-1) ?? 0, tournants.find((x) => x > a) ?? t.length);
+      return REFUS.test(bout) && !/^(si|if)\b/.test(bout);
+    };
+    /** « 14 h à 18 h », « entre 14 h et 18 h » : la deuxième heure finit la première. « 14 h et 18 h » en fait deux. */
+    const fourchette = (n: number) => {
+      const mot = heures[n + 1] ? t.slice(heures[n].b, heures[n + 1].a).trim() : "";
+      return (/^([-–—]|a|to)$/.test(mot) && !DEPLACE.test(t.slice(0, heures[n].a))) || (/^(et|and)$/.test(mot) && /\b(entre|between)\s*$/.test(t.slice(0, heures[n].a)));
+    };
+    // « à 18 h mardi, à 15 h mercredi » : l'heure vient avant son jour. Sinon, elle suit le sien.
+    const heureDevant = !!jours.length && heures[0].a < jours[0].a;
+    heures.forEach((h, n) => {
+      // « décaler de mardi 15 h à mercredi 18 h » : 15 h est l'ancienne.
+      const suite = heures[n + 1] ? t.slice(h.b, heures[n + 1].a) : "";
+      const ancienne = (DEPLACE.test(t.slice(0, h.a)) && /^\s*(a|au|vers|to)\b(?! (la place|lieu)\b)/.test(suite)) || (DEPLACEE.test(suite) && !/\b(ou|sinon|or|otherwise)\b/.test(suite));
+      if (ancienne || REMPLACEE.test(t.slice(n ? heures[n - 1].b : 0, h.a)) || refusee(h.a) || SAUF.test(t.slice(0, h.a)) || (n > 0 && fourchette(n - 1))) return;
+      let k = heureDevant ? jours.findIndex((x) => x.a >= h.b) : jours.findLastIndex((x) => x.b <= h.a);
+      if (k < 0) k = heureDevant ? jours.length - 1 : 0;
+      if (!jours[k] || /\b(avant|d'ici|jusqu'a|before|until|by)\s+(le |the |a )?$/.test(t.slice(0, jours[k].a))) return;
+      // « lundi 11 ou mardi 12 à 14 h » : la même heure, les deux jours.
+      const memes = [jours[k].jour];
+      for (let p = k; !heureDevant && p > 0 && /^\s*(,|ou|et|or|and)(\s+le)?\s*$/.test(t.slice(jours[p - 1].b, jours[p].a)); p--) memes.push(jours[p - 1].jour);
+      const debut = enMinutes(h.heure), fin = fourchette(n) ? enMinutes(heures[n + 1].heure) : debut;
+      for (let m = debut; m === debut || m + 60 <= fin; m += 60) {
+        for (const j of memes) {
+          const c = { jour: j, heure: hhmm(Math.floor(m / 60), m % 60) };
+          if (j >= auj && j <= limite && (j > auj || c.heure > maintenant)) out.set(`${j} ${c.heure}`, c);
+        }
+      }
+    });
+  });
+  return [...out.keys()].sort().map((k) => out.get(k)!);
 }
 
 // ── 2. La ligne du journal ──────────────────────────────────────────────────

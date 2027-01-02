@@ -25,6 +25,7 @@
 import { APP_TIMEZONE, CALENDAR_ID, gcalFetch, getAccessToken, getServiceClient, triggerSync } from "../_shared/google.ts";
 import { mimeMessage } from "../_shared/backup.ts";
 import { envoyerMime } from "../_shared/gmailBox.ts";
+import { lireAgenda } from "../_shared/agendaOccupe.ts";
 import { readAppState } from "../_shared/appState.ts";
 import { meetEventBody, meetLinkOf } from "../_shared/meetEvent.ts";
 import { deepLinkUrl, makePayload, pushReady, sendTo } from "../_shared/push.ts";
@@ -33,10 +34,9 @@ import { LEAD_TAG } from "../_shared/siteLead.ts";
 import { envoyerAlerte } from "../_shared/validationBot.ts";
 import { ilikeExact, lignesExactes } from "../_shared/ilikeExact.ts";
 import {
-  INVITATION_RDV, INVITATION_RDV_EN, RDV_ORIGINS, compteInsta, comptesPossibles, creneauOk, creneauxLibres, estEcheance, lireReservation, mailRdv, occupeDepuisApp, occupeDepuisEvenements, quandFr, reglageRdv, tacheRdv, texteTelegramRdv, titreRdv,
-  type CarnetRdv, type EvenementAgenda, type Occupe, type RdvApp, type RdvConfig,
+  INVITATION_RDV, INVITATION_RDV_EN, RDV_ORIGINS, compteInsta, comptesPossibles, creneauOk, creneauxLibres, lireReservation, mailRdv, quandFr, reglageRdv, tacheRdv, texteTelegramRdv, titreRdv,
+  type CarnetRdv, type Occupe, type RdvConfig,
 } from "../_shared/rdv.ts";
-import { aEnvoyer } from "../_shared/synchroAgenda.ts";
 import { couper } from "../_shared/texteSur.ts";
 
 type Sb = ReturnType<typeof getServiceClient>;
@@ -56,50 +56,9 @@ async function mailAgence(sb: Sb, m: { subject: string; html: string }): Promise
   if (!res.ok) console.error("rdv mail agence", res.status);
 }
 
-/**
- * Le Planning de l'app, pour deux choses que Google Agenda ne dit pas : quelles journées entières sont de
- * simples échéances, et les rendez-vous tout juste écrits que la synchro n'a pas encore envoyés.
- * Lecture ratée : on ne propose rien plutôt qu'une heure déjà prise.
- */
-async function planningApp(sb: Sb, c: RdvConfig, now: Date): Promise<{ echeances: Set<string>; pasEncoreGoogle: Occupe[] }> {
-  const jour = (n: number) => new Date(now.getTime() + n * 86_400_000).toISOString().slice(0, 10);
-  const { data, error } = await sb.from("events").select("date,time,type,interne,source,who,title,google_event_id,sync_source,updated_at,last_synced_at")
-    .gte("date", jour(-1)).lte("date", jour(c.horizonJours + 2)).or("deleted.is.null,deleted.eq.false").limit(1000);
-  if (error) throw new Error(`planning_${error.code ?? "?"}`);
-  const lignes = (data ?? []) as (RdvApp & { google_event_id: string | null; sync_source: string | null; updated_at: string; last_synced_at: string | null })[];
-  return {
-    echeances: new Set(lignes.filter((e) => e.google_event_id && estEcheance(e)).map((e) => e.google_event_id as string)),
-    // Déplacé dans l'app depuis la dernière synchro : sa nouvelle heure est prise aussi.
-    pasEncoreGoogle: occupeDepuisApp(lignes.filter((e) => !e.google_event_id || aEnvoyer(e))),
-  };
-}
-
-async function occupe(sb: Sb, c: RdvConfig, now: Date): Promise<Occupe[]> {
-  // La liste des évènements, pas freeBusy : la connexion Google de l'app a le droit
-  // `calendar.events`, que freeBusy refuse (403 : la page n'affichait aucun créneau).
-  // Les règles de freeBusy sont refaites dans occupeDepuisEvenements.
-  const app = await planningApp(sb, c, now);
-  const items: EvenementAgenda[] = [];
-  let page = "";
-  for (let i = 0; i < 6; i++) {
-    const q = new URLSearchParams({
-      timeMin: now.toISOString(),
-      timeMax: new Date(now.getTime() + (c.horizonJours + 1) * 86_400_000).toISOString(),
-      singleEvents: "true",
-      maxResults: "250",
-      fields: "nextPageToken,items(id,status,transparency,eventType,start,end,attendees(self,responseStatus))",
-    });
-    if (page) q.set("pageToken", page);
-    const res = await gcalFetch(sb, `/calendars/${encodeURIComponent(CALENDAR_ID)}/events?${q.toString()}`, {}, { maxRetries: 2 });
-    if (!res.ok) throw new Error(`agenda_${res.status}`);
-    const j = await res.json() as { items?: EvenementAgenda[]; nextPageToken?: string };
-    items.push(...(j.items ?? []));
-    page = j.nextPageToken ?? "";
-    if (!page) return [...occupeDepuisEvenements(items, app.echeances), ...app.pasEncoreGoogle];
-  }
-  // Agenda lu en partie seulement : mieux vaut ne rien proposer qu'un créneau déjà pris.
-  throw new Error("agenda_trop_long");
-}
+/** Ce qui occupe l'agenda de Marc jusqu'à l'horizon. Lecture ratée : on ne propose rien plutôt qu'une heure déjà prise. */
+const occupe = async (sb: Sb, c: RdvConfig, now: Date): Promise<Occupe[]> =>
+  (await lireAgenda(sb, now, new Date(now.getTime() + (c.horizonJours + 1) * 86_400_000))).occupe;
 
 /**
  * Le compte Instagram de la personne : sa fiche du carnet, sinon le scouting (même adresse, ou

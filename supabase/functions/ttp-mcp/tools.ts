@@ -40,6 +40,8 @@ import { ORIGINES, ORIGINE_LABEL, STATUTS_IDEE, completerCommentaire, ideeEnDoub
 import { readAppState } from "../_shared/appState.ts";
 import { listCreatorBoxes } from "../_shared/creatorBox.ts";
 import { enAvance } from "../_shared/enAvance.ts";
+import { alerteHeure, alerteMail, heuresLibres, memeCreneau } from "./agendaMarc.ts";
+import { rdvDeMarc } from "../_shared/visioLibre.ts";
 import { numeroAffiche } from "../_shared/factureNumero.ts";
 import { aVerifierLine, alertesExclu, excluLine, excluState, foldName, memeCreateur, readExclusivites, sameBrand, texteAlerte, trouverCreateur, type Exclusivite } from "../_shared/exclusivites.ts";
 import { CONTACT_TAGS } from "../_shared/contactTags.ts";
@@ -2215,7 +2217,7 @@ const profilContact: Tool = {
 const dossierCreateurTool: Tool = {
   name: "dossier_createur",
   title: "Dossier d'un créateur (tout en un appel)",
-  description: "TOUT sur un créateur en UN appel, à utiliser AVANT de lui écrire, de parler de lui à une marque ou de faire avancer sa collab : sa langue, ce qu'il aime ou refuse (REFUS, PRÉFÉRENCE) et sa mémoire, ses collabs en cours avec leur étape et leur id, ses briefs ouverts, ses tâches ouvertes, ses rendez-vous et publications à venir, ses derniers posts déjà publiés (Instagram et TikTok), ses comptes exacts, ses 5 derniers mails notés par l'app (fil et boîte), son suivi éditorial (piliers, cadence, derniers mois, journal d'accompagnement), ses derniers messages avec l'agence, ses notes « Écrire à mon manager », et les collabs où son nom est écrit autrement (à corriger). Pour un fondateur : cachets et commission (internes). Lecture en base seulement. Ses WhatsApp (iMac) et ce qui s'est dit dans ses appels (lire_appels) ne sont pas ici.",
+  description: "TOUT sur un créateur en UN appel, à utiliser AVANT de lui écrire, de parler de lui à une marque ou de faire avancer sa collab : sa langue, ce qu'il aime ou refuse (REFUS, PRÉFÉRENCE) et sa mémoire, ses collabs en cours avec leur étape et leur id, ses briefs ouverts, ses tâches ouvertes, ses rendez-vous et publications à venir, ses derniers posts déjà publiés (Instagram et TikTok), ses comptes exacts, ses 5 derniers mails notés par l'app (fil et boîte), son suivi éditorial (piliers, cadence, derniers mois, journal d'accompagnement), ses derniers messages avec l'agence, ses notes « Écrire à mon manager », ce qu'il a fait dans son espace depuis 30 jours, ses cadeaux en cours, et les collabs où son nom est écrit autrement (à corriger). Pour un fondateur : cachets et commission (internes). Lecture en base seulement. Ses WhatsApp (iMac) et ce qui s'est dit dans ses appels (lire_appels) ne sont pas ici.",
   inputSchema: { type: "object", properties: { createur: { type: "string", description: "Nom du créateur (roster)" } }, required: ["createur"], additionalProperties: false },
   run: async (sb, ctx, a) => {
     const found = await rosterName(sb, str(a.createur, 80));
@@ -2248,10 +2250,13 @@ const dossierCreateurTool: Tool = {
     // collabs au nom écrit autrement. Chaque lecture ratée est dite, sans faire échouer le dossier.
     const cle = nom.trim().toLowerCase();
     const notesDe = (cols: string) => sb.from("creator_mail_notes").select(cols).ilike("creator", exact(nom)).order("created_at", { ascending: false }).limit(5);
-    const [blob, msg, notes0, approche] = await Promise.all([
+    const [blob, msg, notes0, gestes, cadeaux, approche] = await Promise.all([
       appState(sb).catch(() => null),
       sb.from("messages").select("sender, body, created_at").ilike("creator", exact(nom)).order("created_at", { ascending: false }).limit(6),
       notesDe("body, created_at, thread_id, by_role, agency_read_at"),
+      // Ce qu'il fait dans son espace arrivait dans la cloche de l'app, pas chez Alfred (2 janvier 2027).
+      sb.from("activity_events").select("updated_at, object_type, object_title, what, excerpt").eq("target", "agency").ilike("creator", exact(nom)).gte("updated_at", new Date(Date.now() - 30 * 86_400_000).toISOString()).order("updated_at", { ascending: false }).limit(6),
+      sb.from("gifting").select("brand, product, status, received_on, content_expected, source").ilike("creator", exact(nom)).not("status", "in", "(publie,clos,refuse)").order("created_at", { ascending: false }).limit(4),
       collabsNomApproche(sb, nom, "id, brand, creator, step, status, cachet").catch(() => null),
     ]);
     // Colonne `by_role` absente (ancien SQL) : relecture sans elle.
@@ -2267,6 +2272,7 @@ const dossierCreateurTool: Tool = {
       notesManager: notes.error ? undefined : lignes(notes),
       approches: approche ?? undefined,
       posts: derniersPosts(fiche ?? {}),
+      gestes: lignes(gestes), cadeaux: lignes(cadeaux),
     }));
   },
 };
@@ -2635,11 +2641,12 @@ const planning: Tool = {
   name: "planning",
   title: "Planning",
   description: "Rendez-vous, tournages, calls et deadlines de l'agenda entre deux dates (défaut : les 7 prochains jours), avec les publications prévues, lues sur les collabs. 80 lignes par page : « depuis » pour la page suivante (indiqué en tête quand il en reste). Quand la période commence aujourd'hui, ajoute en tête les échéances à surveiller : idées en retard ou dues d'ici 2 jours (pas encore publiées), à dire à Marc et à Gianni.",
-  inputSchema: { type: "object", properties: { du: { type: "string", description: "AAAA-MM-JJ" }, au: { type: "string", description: "AAAA-MM-JJ" }, depuis: { type: "number", description: "Position de départ (pagination, défaut 0)" } }, additionalProperties: false },
+  inputSchema: { type: "object", properties: { du: { type: "string", description: "AAAA-MM-JJ" }, au: { type: "string", description: "AAAA-MM-JJ" }, depuis: { type: "number", description: "Position de départ (pagination, défaut 0)" }, creneaux: { type: "boolean", description: "true, AVANT de proposer une visio ou un appel à quelqu'un : les heures où Marc est libre, déjà calculées (une heure par appel, jamais pendant son entraînement ni sur une autre visio). Prends dedans, ne les devine pas." } }, additionalProperties: false },
   run: async (sb, _c, a) => {
     const from = /^\d{4}-\d{2}-\d{2}$/.test(str(a.du)) ? str(a.du) : isoDay();
     const to = /^\d{4}-\d{2}-\d{2}$/.test(str(a.au)) ? str(a.au) : addDays(from, 7);
     const depuis = int(a.depuis, 0, 0, 100000);
+    const libres = a.creneaux === true ? enAvance(heuresLibres(sb, from, to)) : [];
     // Une ligne de plus que la page pour savoir s'il reste une suite (lot 5).
     const { data } = await sb.from("events").select("date, time, title, type, who, description").gte("date", from).lte("date", to).eq("deleted", false).order("date").order("time").range(depuis, depuis + 80);
     const page = pageDe((data as Json[] | null) ?? [], depuis, 80);
@@ -2664,7 +2671,7 @@ const planning: Tool = {
       if (cs.error) publications = ["(Publications des collabs illisibles : à vérifier avec collabs.)", ""];
       else if (l.length) publications = ["## Publications des collabs", ...l.map(({ collab: c, date }) => `- ${frDay(date)} · ${c.brand} × ${titleCase(String(c.creator ?? ""))} · étape ${c.step}/11 [collab ${c.id}]`), ""];
     }
-    return ok([`# Planning du ${frDay(from)} au ${frDay(to)}`, ...alertes, ...publications, ...(page.entete ? [page.entete] : []), lines(page.lignes.map((e) => `- ${frDay(String(e.date))} ${timeOf(e.time) || "(journée)"} · ${e.title}${e.who ? ` · ${titleCase(String(e.who))}` : ""} [${e.type}]${e.description ? `\n  ${String(e.description).slice(0, 200)}` : ""}`), publications.length ? "Aucun rendez-vous." : "Rien de prévu.")].join("\n"));
+    return ok([`# Planning du ${frDay(from)} au ${frDay(to)}`, ...(await libres), ...alertes, ...publications, ...(page.entete ? [page.entete] : []), lines(page.lignes.map((e) => `- ${frDay(String(e.date))} ${timeOf(e.time) || "(journée)"} · ${e.title}${e.who ? ` · ${titleCase(String(e.who))}` : ""} [${e.type}]${e.description ? `\n  ${String(e.description).slice(0, 200)}` : ""}`), publications.length ? "Aucun rendez-vous." : "Rien de prévu.")].join("\n"));
   },
 };
 
@@ -3286,6 +3293,13 @@ const creerEvenement: Tool = {
       if ("error" in found) return fail(found.error);
       who = found.name;
     }
+    const choisi = ["call", "reunion", "collab", "shoot", "event", "voyage", "deadline"].includes(str(a.type));
+    const type = choisi ? str(a.type) : guessEventKind(str(a.titre, 200));
+    // Interne (SQL 2026-11-24) : demandé, ou recopié d'une tâche (« Tâche : … »).
+    const interne = a.interne === true || /^\s*t[âa]che\s*:/i.test(str(a.titre, 200));
+    // Un appel : à une heure où Marc est libre (_shared/visioLibre.ts).
+    const appel = !interne && (choisi ? ["call", "reunion"].includes(type) : rdvDeMarc({ type, title: str(a.titre, 200), who }));
+    const heure = time && appel ? enAvance(alerteHeure(sb, { jour: date, heure: time }, { titre: str(a.titre, 200) })) : "";
     const check = await verifierPlanning(sb, { date, time, title: str(a.titre, 200), who });
     if (check.doublon && a.forcer !== true) return ok(`Déjà au planning, rien à ajouter : ${check.doublon}. Une heure ou un détail à changer : modifier_element (table events). Si c'est bien un autre rendez-vous, rappelle avec forcer: true.`);
     // Relié à une collab ou à une idée (demande de Marc, 18/12/2026) : vérifiées avant d'écrire.
@@ -3303,10 +3317,9 @@ const creerEvenement: Tool = {
       if (!who && (i as Json).creator) who = String((i as Json).creator);
     }
     const ligne = {
-      date, time, title: str(a.titre, 200), type: ["call", "reunion", "collab", "shoot", "event", "voyage", "deadline"].includes(str(a.type)) ? str(a.type) : guessEventKind(str(a.titre, 200)),
+      date, time, title: str(a.titre, 200), type,
       who, description: str(a.details, 2000) || null, source: "agency", sync_source: "agence",
-      // Interne (SQL 2026-11-24) : demandé, ou recopié d'une tâche (« Tâche : … »).
-      ...(a.interne === true || /^\s*t[âa]che\s*:/i.test(str(a.titre, 200)) ? { interne: true } : {}),
+      ...(interne ? { interne: true } : {}),
     };
     let { data: pose, error } = await sb.from("events").insert({ ...ligne, ...liens }).select("id").maybeSingle();
     // Colonne idea_id absente (SQL 2026-12-18 pas encore lancé) : enregistré sans le lien à l'idée.
@@ -3317,7 +3330,7 @@ const creerEvenement: Tool = {
     } catch {
       /* la synchro horaire le poussera vers Google */
     }
-    return ok(`Ajouté au planning : « ${str(a.titre, 200)} » le ${frDay(date)}${time ? ` à ${time}` : ""}.${(pose as Json | null)?.id ? ` [rdv ${(pose as Json).id}]` : ""}${check.chevauche ? `\n⚠ Même créneau que ${check.chevauche}.` : ""}`);
+    return ok(`Ajouté au planning : « ${str(a.titre, 200)} » le ${frDay(date)}${time ? ` à ${time}` : ""}.${(pose as Json | null)?.id ? ` [rdv ${(pose as Json).id}]` : ""}${memeCreneau(check.chevauche, await heure)}${await heure}`);
   },
 };
 
@@ -3630,6 +3643,7 @@ const creerMeet: Tool = {
     if ("error" in r) return fail(`Rendez-vous non créé : ${r.error.replace(/_/g, " ")}.`);
     if (inviter && !r.guests.length) return fail("Pour envoyer l'invitation, donne au moins une adresse dans `invites`.");
     const emails = Array.isArray(a.invites) ? a.invites.map((x) => String(x ?? "")) : [];
+    const heure = enAvance(alerteHeure(sb, { jour: r.date, heure: r.time, duree: r.duration }, { titre: r.title }));
     const check = await verifierPlanning(sb, { date: r.date, time: r.time, title: r.title, who, emails });
     if (check.doublon && a.forcer !== true) return fail(`Déjà au planning : ${check.doublon}. Rien n'est créé (aucune invitation envoyée). Si c'est bien un autre rendez-vous, rappelle avec forcer: true.`);
     const cal = `/calendars/${encodeURIComponent(CALENDAR_ID)}/events`;
@@ -3664,8 +3678,7 @@ const creerMeet: Tool = {
       `✓ Rendez-vous « ${r.title} » le ${frDay(r.date)} à ${r.time} (${r.duration} min), dans le Planning.`,
       meetUrl ? `Lien Google Meet : ${meetUrl}` : "Lien Meet pas encore prêt : il apparaîtra dans le Planning d'ici une minute.",
       r.invite ? `Invitation envoyée par Google à ${r.guests.join(", ")}.` : "Aucune invitation envoyée : donne le lien dans ta réponse.",
-      ...(check.chevauche ? [`⚠ Même créneau que ${check.chevauche}.`] : []),
-    ].join("\n"));
+    ].join("\n") + memeCreneau(check.chevauche, await heure) + await heure);
   },
 };
 
@@ -4144,6 +4157,8 @@ const brouillonMail: Tool = {
       ? enAvance(sb.schema("agent").from("actions").select("id, statut, contexte, outil").eq("type", "brouillon_mail").eq("statut", "valide").eq("grant_id", ctx.grantId).limit(100))
       : null;
     const notees = ctx.agent && concernes.length && !lecteurs.length ? enAvance(exclusivitesNotees(sb, concernes.map((c) => c.name), lectures.reglages).catch(() => [])) : null;
+    // Une heure proposée où Marc n'est pas libre : dite avec le brouillon (2 janvier 2027).
+    const heures = enAvance(alerteMail(sb, { objet, texte, qui: [...dests, ...lecteurs, ...fd.flatMap((c) => [c.person, c.brand]).map((x) => String(x ?? "").trim()).filter(Boolean)], createurs: roster.map((c) => String(c.name ?? "")).filter((n) => !lecteurs.includes(n)) }, lectures.reglages));
     // Media kit faux (cas du 20 novembre 2026 : 210 K annoncés pour 5,9 K réels, joint à 16 mails) :
     // le brouillon de prospection n'est pas préparé (kitGarde.ts, _shared/mediakitControle.ts).
     const kit = await verifierKitsDuMail(sb, {
@@ -4333,7 +4348,7 @@ const brouillonMail: Tool = {
       if (maj.retires.length) noteCci += `\nRetiré de la copie cachée : ${maj.retires.map((x) => `${x.adresse} (${x.pourquoi})`).join(", ")}.`;
       if (ccPerdu) noteCci += `\n⚠ Le brouillon d'avant avait une copie visible (Cc : ${ccPerdu}), absente de cette version : à remettre à la main dans Gmail si elle compte.`;
       if (cartes.length) noteCci += `\nLa carte à valider montrait l'ancien texte : marquée périmée (${cartes.join(", ")}). Repropose ce brouillon avec proposer_action.`;
-      return ok(`${how}${pieces.liste.length ? ` avec ${pieces.liste.length} pièce(s) jointe(s) : ${pieces.liste.map((x) => x.nom).join(", ")}` : ""} : « ${objet} ». À relire et envoyer depuis Gmail, Spark ou l'app (Mails, dossier Brouillons).${r.id ? ` Id du brouillon : ${r.id}.` : ""}${liens}${noteCci}${noteChamps}${noteBoite}${dejaVu}${kit.note}`);
+      return ok(`${how}${pieces.liste.length ? ` avec ${pieces.liste.length} pièce(s) jointe(s) : ${pieces.liste.map((x) => x.nom).join(", ")}` : ""} : « ${objet} ». À relire et envoyer depuis Gmail, Spark ou l'app (Mails, dossier Brouillons).${r.id ? ` Id du brouillon : ${r.id}.` : ""}${liens}${noteCci}${noteChamps}${noteBoite}${dejaVu}${kit.note}${await heures}`);
     } catch (e) {
       return fail(`Brouillon non créé : ${(e as Error).message}`);
     }
