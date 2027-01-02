@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ADRESSE_PAGE, aRepublier, alerteOuverture, avertissements, blocCreateur, cleOuverture, depuisUnites, etatPage, ficheDepuisPage, lienPage, lireEnvoi, lireFiche, lireLien, lirePage, media, modifier, nouvellePage, pagePublique, problemes, rafraichir, resumeSuivi, tarif, unitesChangees, type IdeeCreateur, type PageVente } from "./pageVente.ts";
+import { ADRESSE_PAGE, aRepublier, alerteOuverture, avertissements, blocCreateur, cleOuverture, depuisUnites, etatPage, ficheDepuisPage, lienPage, lireEnvoi, lireFiche, lireLien, lirePage, media, modifier, nouvellePage, pagePublique, pagesASuivre, problemes, rafraichir, resumeSuivi, tarif, unitesChangees, type IdeeCreateur, type PageVente } from "./pageVente.ts";
 
 // Marque, créateurs, chiffres et prix inventés.
 const IMG = "https://exemple.supabase.co/storage/v1/object/public/pages-vente/a/b.jpg";
@@ -200,6 +200,12 @@ describe("mise en ligne", () => {
     expect(t).toContain("date de fin est passée");
     expect(t).toContain("« commission » est un mot interne");
   });
+  it("bloque une page qui présente TTP comme une agence, pas celle de la marque (1er janvier 2027)", () => {
+    const essai = (accroche: string) => { const p = page(); p.createurs[0].accroche = accroche; return problemes(p, J0).join(" | "); };
+    expect(essai("Notre agence suit Nour depuis un an.")).toContain("« Notre agence » présente TTP comme une agence");
+    expect(essai("Votre agence reçoit les chiffres en même temps que vous.")).not.toContain("présente TTP");
+    expect(problemes(page(), J0).join(" | ")).not.toContain("présente TTP");
+  });
   it("bloque un chiffre sans source, sans date, trop vieux, ou caché dans une phrase", () => {
     const essai = (f: (p: PageVente) => void) => { const p = prete(); f(p); return problemes(p, J0).join(" | "); };
     expect(essai((p) => { p.createurs[0].chiffres[0].source = ""; })).toContain("il manque sa source");
@@ -315,4 +321,30 @@ describe("ce que la page envoie", () => {
 
 it("résumé du suivi", () => {
   expect(resumeSuivi([{ type: "ouverture", created_at: "2026-12-28T09:00:00Z" }, { type: "ouverture", created_at: "2026-12-29T09:00:00Z" }])).toEqual({ ouvertures: 2, derniere: "2026-12-29T09:00:00Z" });
+});
+
+describe("les pages à suivre, pour le point du matin", () => {
+  const J = "2027-01-04";
+  const publiee = (validite: string) => ({ ...prete(), validite });
+  const enLigne = (marque: string, validite: string, derniere?: string) => ({ marque, publie: publiee(validite), publie_le: "2026-12-30T10:00:00Z", coupe_le: null, brouillon: publiee(validite), derniere });
+  const texte = (...a: Parameters<typeof pagesASuivre>) => pagesASuivre(...a).join("\n").replace(/\s/g, " ");
+  it("une marque intéressée sans page, par son deal ou par son nom ; rien à dire : rien", () => {
+    const deals = [{ id: "n1", brand: "Nova", creator: "Léa" }, { id: "n2", brand: "Halto" }, { id: "n3", brand: "Kora" }, { id: "n4", brand: "" }];
+    const pages = [{ ...enLigne("HALTO", "2027-02-01"), prospect_id: null }, { ...enLigne("Kora Paris", "2027-02-01"), prospect_id: "n3" }];
+    expect(pagesASuivre(pages, deals, J)).toEqual(["- Marques intéressées sans page : Nova (Léa). À préparer, sauf si le devis est déjà parti."]);
+    expect(pagesASuivre(pages, deals.slice(1), J)).toEqual([]);
+  });
+  it("un brouillon prêt attend Marc, un brouillon à finir attend Alfred", () => {
+    const fini = { marque: "Solvi", publie: null, brouillon: { ...prete(), validite: "2027-01-25" } };
+    expect(problemes(lirePage(fini.brouillon), J0)).toEqual([]);
+    const t = texte([{ marque: "Solvi", publie: null, brouillon: fini.brouillon }, { marque: "Orli", publie: null, brouillon: page() }], [], J0);
+    expect(t).toContain("Pages prêtes, il manque le oui de Marc : Solvi.");
+    expect(t).toMatch(/Pages à finir : Orli \(\d+ points\)\./);
+  });
+  it("ouverte depuis trois jours sans suite, ou qui expire dans la semaine ; jamais une page coupée", () => {
+    const t = texte([enLigne("Vardon", "2027-02-01", "2027-01-01T20:00:00Z"), enLigne("Brio", "2027-02-01", "2027-01-02T08:00:00Z"), enLigne("Lumio", "2027-01-11"), { ...enLigne("Velta", "2027-01-06", "2026-12-31T08:00:00Z"), coupe_le: "2027-01-02T08:00:00Z" }], [], J);
+    expect(t).toContain("Ouvertes sans suite depuis trois jours ou plus : Vardon (le 1 janvier 2027).");
+    expect(t).toContain("Expirent dans la semaine : Lumio (le 11 janvier 2027).");
+    expect(t).not.toMatch(/Brio|Velta/);
+  });
 });

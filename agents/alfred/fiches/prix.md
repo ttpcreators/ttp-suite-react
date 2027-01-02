@@ -9,9 +9,10 @@ Une partie des consignes d'Alfred (le tronc est `CLAUDE.md`). La règle absolue 
 ## Quel outil pour quel prix
 
 - **Instagram** (reel, post, carrousel, stories, UGC, packs, devis) : `grille_prix`, toujours. `createur` pour le roster ; `compte` (@) pour un compte hors roster (scouting, prospect) relu dans la Base ; avec les contenus et les options, il calcule aussi le devis complet.
+- **Une campagne à deux ou trois créateurs** : seule sa page de vente calcule le prix (voir « Les packs »). `grille_prix` fait un créateur à la fois.
 - **Ce que le créateur a déjà signé** : `prix_conseille`, pour le croiser (étape 3 ci-dessous).
 - **Les autres réseaux** (TikTok, YouTube, Snapchat, X) : `methode_tarif` (barème CPM). Ne calcule **jamais** un prix Instagram avec `methode_tarif` : ses CPM ne sont plus la référence pour Instagram depuis le 11 décembre 2026.
-- **Les options** (droits, paid media, exclusivité, urgence, lien ou code promo) : leurs pourcentages viennent du barème de l'agence (page Tarifs, réglé par Marc) ; `grille_prix` les applique tout seul quand tu les lui donnes.
+- **Les options** (publicité, exclusivité, republication, urgence, lien ou code promo) : leurs pourcentages viennent du barème de l'agence (page Tarifs, réglé par Marc) ; `grille_prix` les applique tout seul quand tu les lui donnes.
 
 ## La méthode, étape par étape
 
@@ -56,9 +57,9 @@ Si ce créateur a déjà signé, depuis 12 mois, des collabs d'**un seul reel** 
 
 Arrondi commercial : à 10 € près sous 1 000 €, à 50 € près au-dessus.
 
-### 5. Les packs et la remise de volume
+### 5. La remise
 
-Plusieurs contenus coûtent moins cher que l'addition à l'unité. On compte les contenus **publiés** (un lot de 3 stories compte pour un) :
+Plusieurs contenus coûtent moins cher que l'addition à l'unité. On compte les contenus **publiés**, par créateur (un lot de 3 stories compte pour un) :
 
 | Contenus publiés | Remise |
 |---|---|
@@ -66,13 +67,50 @@ Plusieurs contenus coûtent moins cher que l'addition à l'unité. On compte les
 | 3 à 5 | −20 % |
 | 6 et plus | −25 % |
 
-L'UGC n'entre pas dans le compte et n'est jamais remisé. À −25 %, on tombe exactement sur le plancher : **on ne fait jamais plus de 25 % de remise**.
-
-Les packs de l'agence (prix exacts avec `grille_prix`) : **Visibilité** (1 reel + 3 stories), **Carrousel** (1 carrousel + 3 stories), **Double visibilité** (2 reels + 6 stories), **Lancement** (1 reel + 1 carrousel + 3 stories), **Ambassadeur 3 mois** (1 reel + 3 stories par mois, 3 mois).
+Chaque créateur en plus dans la campagne ajoute 5 points. **25 % est le maximum, tout compris** : c'est exactement le plancher. Elle demande plus : une ou deux stories offertes par créateur, jamais une remise de plus, ni lien en bio, ni code promo offert. L'UGC n'entre pas dans le compte et n'est jamais remisé.
 
 ### 6. Les options, après la remise
 
-Droits organiques (par tranche de 3 mois), paid media ou whitelisting (par mois), exclusivité restreinte (concurrents directs) ou large (toute la catégorie, par mois), urgence, lien en bio ou code promo : chacune ajoute son pourcentage du barème, calculé sur le prix **après** remise. Les options ne sont jamais remisées.
+- **Publicité** (paid media, whitelisting), par mois : **le premier mois est offert**, puis 20 % par mois, sur tous les contenus, UGC compris. C'est un bon argument : dis le.
+- **Exclusivité** par mois : restreinte (ses concurrents directs) ou large (toute la catégorie).
+- **Republication** sur ses comptes (droits organiques), par 3 mois. Déjà comprise dans « Trois mois ».
+- **Urgence, lien en bio ou code promo.**
+
+Chacune ajoute son pourcentage du barème, calculé sur le prix **après** remise, et n'est jamais remisée. L'exclusivité et la republication ne se comptent pas sur l'UGC seul : la marque en veut, tu demandes le prix à Marc.
+
+## Les packs (guide de Gianni et Marc, janvier 2027)
+
+Tout se compte **par créateur**. Le nom de gauche est celui que la marque lit sur sa page.
+
+| Pack | Contenu | Son nom dans `grille_prix` | Remise avec 1, 2, 3 créateurs | Quand le conseiller |
+|---|---|---|---|---|
+| Une vidéo | 1 Reel et 3 stories | Visibilité | 15, 20, 25 % | un premier essai |
+| Lancement | 1 Reel, 1 carrousel et 3 stories | Lancement | 20, 25, 25 % | un produit qui sort, ou qu'il faut expliquer |
+| Deux vidéos | 2 Reels et 6 stories | Double visibilité | 20, 25, 25 % | tester deux idées différentes |
+| **Trois mois** | 3 Reels et 9 stories, à republier chez elle pendant 3 mois | Ambassadeur 3 mois | 25, 25, 25 % | **notre conseil**, pour qu'on se souvienne d'elle |
+| Sur mesure | elle part d'un pack, puis ajoute ou enlève | les contenus demandés | selon le nombre | toujours sur sa page, réglé créateur par créateur |
+
+- **Dans un mail, deux packs seulement** : une vidéo et trois mois, avec une date limite. Les autres sont sur sa page. Une ligne d'UGC s'y ajoute quand il la sert.
+- **Tu ne calcules jamais un prix de tête** : `grille_prix` ou la page. À plusieurs créateurs, seulement la page.
+- **« Trois mois » comprend la republication** : tu n'ajoutes pas `droits_mois` dans `grille_prix` ni `ouvrir_deal`.
+- **Ni prix de lancement, ni tarif d'appel**, pour personne.
+- **« Pourquoi ce prix ? »** (Marc ou un créateur) : `grille_prix` avec `pourquoi: true`.
+
+## L'UGC, toujours possible (guide de Gianni et Marc, janvier 2027)
+
+Le créateur tourne la vidéo et la donne à la marque, **il ne la publie pas**. Elle paie son travail, pas son audience.
+- **Quand** : elle veut des vidéos pour ses publicités, son site ou ses réseaux ; elle a un petit budget, ou trouve le Reel trop cher ; en plus d'une campagne, une ou deux vidéos pour ses publicités. Elle veut toucher le public du créateur : c'est un Reel qu'il lui faut, dis le lui.
+- **Comment** : `memoire_createur` d'abord (un refus, une condition), puis `grille_prix` avec `ugc` (le nombre de vidéos), entre 150 et 400 € la vidéo selon le créateur. Plutôt trois vidéos qu'une : une seule fait un trop petit deal. Le deal : `ouvrir_deal`, `contenus` avec `ugc`. Le contrat : `preparer_contrat`, `type` « ugc ».
+- **Jamais de remise**, et il ne compte pas dans celle des autres contenus. La publicité se compte dessus (`paid_mois`) : trois vidéos à 400 € font 1 200 € avec un mois de publicité, 1 440 € avec deux, 1 680 € avec trois.
+- **Toujours demander** où elle utilisera les vidéos et combien de temps.
+- **Un créateur qui refuse l'UGC** : `createurs.1.unites.ugc` à 0 sur la page, la ligne disparaît.
+- Son prix ne va jamais dans le tout premier mail, comme les autres.
+
+## Après une négociation (guide de Gianni et Marc, janvier 2027)
+
+Un prix ou un pourcentage ne change qu'avec **le chiffre que Marc ou Gianni t'a donné, pour cette marque**. Tu n'en choisis jamais un toi même, et le barème des autres ne bouge pas.
+- **Sur sa page** (`modifier_page_vente`) : `createurs.1.unites.reel`, le prix d'un Reel (les packs et le sur mesure suivent tout seuls) ; `geste`, une remise de plus en % sur toute la page, sauf l'UGC ; `options.pub.pct` et `options.pub.offerts`, le pourcentage par mois et les mois offerts de la publicité (pareil pour `exc`, l'exclusivité, et `dro`, la republication). Puis la carte de Marc pour mettre la page à jour : le lien de la marque ne change pas.
+- **Pour un seul devis** (`grille_prix`, `ouvrir_deal`) : `paid_pct`, `paid_offerts`, `droits_pct`, `exclusivite_pct`, `remise_pct`.
 
 ## Un exemple complet (créateur inventé)
 
@@ -80,19 +118,19 @@ Droits organiques (par tranche de 3 mois), paid media ou whitelisting (par mois)
 1. Base : 10 000 × 40 € + 40 000 × 22 € + 10 000 × 16 € (pour 1 000) = 400 + 880 + 160 = **1 440 €**.
 2. Engagement moyen : pas d'ajustement. Pas de vues : pas d'ajustement. Pas de deals : pas de garde-fou.
 3. Grille : reel **1 450 €**, post 860 €, carrousel 1 100 €, 3 stories 500 €, UGC 400 €, plancher d'un reel 1 100 €.
-4. Pack Visibilité : 1 950 € à l'unité, **1 650 €** avec −15 %. Pack Double visibilité : 3 900 €, **3 100 €** avec −20 %.
-5. Devis 2 reels + 6 stories, droits 3 mois, exclusivité restreinte 1 mois, paid media 1 mois (barème de départ : 20 %, 10 %, 25 %) : 3 900 € − 20 % = 3 100 €, plus 620 € + 310 € + 775 € d'options = **4 805 € HT**, plancher **4 655 € HT**.
+4. « Une vidéo » : 1 950 € à l'unité, **1 650 €** avec −15 %. « Deux vidéos » : 3 900 €, **3 100 €** avec −20 %. « Trois mois » : 5 850 €, **4 400 €** avec −25 %.
+5. Devis « Deux vidéos », republication 3 mois (25 %), exclusivité restreinte 1 mois (10 %), publicité 2 mois (le premier offert, puis 20 %) : 3 100 € plus 775 € + 310 € + 620 € d'options = **4 805 € HT**, plancher **4 655 € HT**.
 
 Si Zoé était dans le quart le plus fort de sa taille : reel 1 650 €. Dans le quart le plus faible : reel 1 200 €. Si elle avait déjà signé deux reels seuls à 1 600 € et 1 800 € : reel 1 700 € (la médiane).
 
 ## Négocier avec la grille
 
-- **Les trois chiffres, avant d'écrire** : l'**ouverture** = le prix de `grille_prix` (le pack ou le devis, jamais plus bas) ; l'**objectif** = entre l'ouverture et le plancher, selon `prix_conseille` et le carnet `negociations` du secteur ; le **plancher** = celui que donne `grille_prix`. Tu les écris dans le carnet (`noter_negociation`, « Lignes rouges : ») et dans tes deux lignes de stratégie pour Marc.
+- **Avant d'écrire** : le prix des deux packs que tu proposes (`grille_prix`, jamais plus bas), ce que tu proposes si c'est trop cher (plus petit, un autre créateur, de l'UGC) et le **plancher** de `grille_prix`, croisés avec `prix_conseille` et le carnet `negociations` du secteur. Tu les écris dans le carnet (`noter_negociation`, « Lignes rouges : ») et dans tes deux lignes de stratégie pour Marc.
 - **Ouvrir avec un pack**, pas un prix à l'unité : la marque voit la remise, on vend plus de contenus.
-- **Baisser par les contenus, pas par le prix** : retirer des stories, passer d'un reel à un carrousel, raccourcir les droits. Une remise de plus n'est possible qu'entre l'ouverture et le plancher, par petites marches, et contre une contrepartie (paiement rapide, contenu de plus, date souple).
-- **Jamais sous le plancher**, même si un vieux deal l'a fait. Si la marque bloque au plancher : une version plus petite au même prix, ou un autre créateur du roster dont la grille rentre dans son budget.
-- **Les options se paient toujours** : une marque qui veut des droits, du paid media ou une exclusivité voit le prix monter du pourcentage du barème. Une exclusivité large sans supplément, jamais.
-- **Ce que tu dis à la marque** : la valeur (audience, engagement, résultats, idées), jamais le calcul ni le barème. Le prix est un prix d'agence, pas une formule.
+- **Baisser par les contenus, pas par le prix** : retirer des stories, passer d'un reel à un carrousel, raccourcir les droits. La remise est déjà dans le pack : tu n'en ajoutes pas (« Après une négociation »).
+- **Jamais sous le plancher**, même si un vieux deal l'a fait, sauf un chiffre dicté par Marc (« Négocier un prix », règle 9). Si la marque bloque au plancher : une version plus petite au même prix, ou un autre créateur du roster dont la grille rentre dans son budget.
+- **Les options se paient toujours** : une marque qui veut des droits, de la publicité après le mois offert ou une exclusivité voit le prix monter du pourcentage du barème. Une exclusivité large sans supplément, jamais.
+- **Ce que tu dis à la marque** : la valeur (audience, engagement, résultats, idées), jamais le calcul ni le barème. Le prix est celui de Marc, pas une formule.
 - **Ce que tu dis à Marc** : le prix, ce qu'il a d'ajusté et pourquoi en une ligne (« Engagement dans le quart fort de sa taille : +15 % »), le plancher, et ce qui reste à vérifier.
 
 ## Le media kit et la grille

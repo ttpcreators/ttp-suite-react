@@ -5,6 +5,9 @@ import { describe, expect, it } from "vitest";
 import { refusEnvoi } from "../whatsapp.mjs";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
 import { ticsIA } from "../texte.mjs";
+import { refusMot } from "../../../supabase/functions/_shared/teteATete.ts";
+import { refusMessage } from "../../../supabase/functions/_shared/ticsIA.ts";
+import { tonFamilier } from "../../../supabase/functions/_shared/tonPro.ts";
 
 // Les consignes d'Alfred : un tronc court (CLAUDE.md) et des fiches par sujet (fiches/), lues à la demande.
 const ici = new URL("..", import.meta.url).pathname.replace(/%20/g, " ");
@@ -50,6 +53,23 @@ describe("Alfred : le tronc et les fiches", () => {
     for (const t of textes) expect(t).not.toMatch(/[—–]/);
   });
 
+  it("on ne demande plus son budget à une marque, on ne pousse plus une visio (guide de Gianni et Marc, janvier 2027)", () => {
+    const anciennes = /quelle enveloppe|le budget d'abord|le budget en premier|trois formules|(?<!2 ou )\b3 options|on demande (?:le |leur )?budget|budget, droits|visio proposée sous 7 jours|15 min(?:utes)? cette semaine|cale 15 minutes|nos dispos de la semaine/i;
+    const skills = readdirSync(join(ici, "skills")).flatMap((n) => {
+      try { return [[n, readFileSync(join(ici, "skills", n, "SKILL.md"), "utf8").split("\n## Pour Alfred")[1] ?? ""]]; } catch { return []; }
+    });
+    for (const [nom, t] of [["CLAUDE.md", tronc], ...fiches.map((n) => [n, readFileSync(join(ici, "fiches", n), "utf8")]), ...skills]) expect(t.match(anciennes)?.[0], nom).toBeUndefined();
+    // Les trois skills de vente, écrites pour des logiciels en anglais, ont leur note.
+    for (const n of ["offers", "sales-enablement", "influencer-marketing"]) expect(skills.find(([x]) => x === n)?.[1], n).toContain("fiches/");
+  });
+
+  it("jamais un bouton qui mène à une carte : ce que le serveur fait valider arrive en carte, un seul toucher (2 janvier 2027)", () => {
+    for (const [nom, t] of [["CLAUDE.md", tronc], ...fiches.map((n) => [n, readFileSync(join(ici, "fiches", n), "utf8")])]) {
+      const boutons = [...t.matchAll(/Bouton : ([^=`\n]+?)(?: = |`)/g)].map((m) => m[1]);
+      expect(boutons.filter((b) => /factur|pay[ée]|invit|supprim|retiens|retenir|leçon|corbeille/i.test(b)), nom).toEqual([]);
+    }
+  });
+
   it("l'examen : une réponse attendue pour chaque question, des noms fictifs", () => {
     const q = readFileSync(join(ici, "examen", "questions.md"), "utf8");
     const r = readFileSync(join(ici, "examen", "attendu.md"), "utf8");
@@ -64,6 +84,16 @@ describe("Alfred : le tronc et les fiches", () => {
     const exemples = [...fiche.matchAll(/(?:^> .*\n?)+/gm)].map((m) => m[0].replace(/^> /gm, "").trim());
     expect(exemples.length).toBeGreaterThanOrEqual(5);
     for (const e of exemples) expect(refusEnvoi(e), e).toBeNull();
+  });
+
+  it("un mot à un créateur : les exemples « Oui » passent le contrôle, les « Non » sont refusés", () => {
+    const section = readFileSync(join(ici, "fiches", "createurs.md"), "utf8").split("\n## Un mot pour lui")[1].split("\n## ")[0];
+    const exemples = (sorte: string) => [...(section.match(new RegExp(`^${sorte} : (.+)$`, "m"))?.[1] ?? "").matchAll(/« ([^»]+) »/g)].map((m) => m[1]);
+    const juge = (t: string) => refusMessage(t, tonFamilier) ?? refusMot(t, { cle: "léa", jour: "2027-01-05", mots: [] });
+    expect(exemples("Oui").length).toBeGreaterThanOrEqual(3);
+    expect(exemples("Non").length).toBeGreaterThanOrEqual(3);
+    for (const t of exemples("Oui")) expect(juge(t), t).toBe("");
+    for (const t of exemples("Non")) expect(juge(t), t).not.toBe("");
   });
 
   it("la voix de Marc (voix.md) : chaque « Avant » est repéré, chaque « Après » peut partir", () => {

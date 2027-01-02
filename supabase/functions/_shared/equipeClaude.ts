@@ -9,7 +9,7 @@
 export const OUTILS_EQUIPE = [
   "creer_brouillon_mail", "envoyer_brouillon", "envoyer_mail", "programmer_envoi", "ajouter_contact", "ajouter_contacts",
   "noter_echange_contact", "ne_plus_contacter", "creer_tache", "cocher_tache", "creer_element", "modifier_element",
-  "sequence_contact", "proposer_action", "ajouter_au_scouting", "changer_statut_scouting", "noter_contact_createur",
+  "sequence_contact", "proposer_action", "ajouter_au_scouting", "changer_statut_scouting", "noter_contact_createur", "noter_candidature", "noter_echange_createur",
   "creer_evenement",
   // Envois faits hors du connecteur, notés par alfred-pont (lot 4, 6 décembre 2026) : un WhatsApp
   // parti par le pont de l'iMac, un brouillon fait par spark.mjs dans une boîte.
@@ -89,6 +89,12 @@ export function ligneActionEquipe(tool: string, summary: string | null | undefin
       const p = court(a.profil, 60);
       const fiche = /^[0-9a-f-]{36}$/i.test(p) ? `fiche Scouting ${p}` : p;
       return `contact créateur noté${a.canal ? ` (${a.canal === "email" ? "mail" : "DM"})` : ""} : ${fiche || "?"}`;
+    }
+    case "noter_echange_createur":
+      return `${a.type === "mot" ? "mot proposé pour" : "échange noté avec"} ${court(a.createur, 60) || "?"}`;
+    case "noter_candidature": {
+      const p = court(a.profil ?? a.nom ?? a.compte, 60);
+      return `candidature notée : ${/^[0-9a-f-]{36}$/i.test(p) ? `fiche Scouting ${p}` : p || "?"}`;
     }
     case "creer_tache":
       return `tâche créée : ${court(a.texte ?? a.titre ?? a.text, 80)}`;

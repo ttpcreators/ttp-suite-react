@@ -141,12 +141,16 @@ le journal automatique des appels (`mcp_log`).
 
 | Fichier | Contenu | Visible dans l'app ? |
 |---|---|---|
-| `memoire.md` | deals, qui est qui, décisions de Marc | non (copie de secours seulement) |
-| `whatsapp/<créateur>.md` | ce que chaque créateur dit sur WhatsApp | non, pas même sauvegardé |
-| `createurs/*.md` | notes par créateur | non, pas même sauvegardé |
+| `memoire.md` | deals, qui est qui, décisions de Marc | non (sauvegardé) |
+| `whatsapp/<créateur>.md` | ce que chaque créateur dit sur WhatsApp | non (sauvegardé) |
+| `createurs/*.md`, `marques/*.md`, `cartes/*.md` | une fiche par personne, marque ou sujet | non (sauvegardé) |
 | `rappels.md`, `delegations.md` | rappels et délégations en cours | non : Gianni ne voit pas qu'une délégation « envoi autorisé » est en cours |
 | `a-valider.md` | ce que Marc a remis à plus tard | non : l'app le montre encore à valider |
 | `vigie.md`, `veille-creative.md`, `suivi.md`, `annulations.md` | veille, brouillons suivis, codes Annuler | non |
+
+Depuis le 1er janvier 2027, tout ce tableau est sauvegardé chaque heure dans le stockage privé
+(`agents/alfred/sauvegarde.mjs`, `_shared/sauvegardeAgent.ts`) ; rien n'est perdu si l'iMac casse
+(`docs/alfred-changer-d-appareil.md`).
 
 Deux autres trous :
 - un WhatsApp envoyé par le pont (`whatsapp.mjs:681-721`) n'appelle jamais l'app ;
@@ -263,7 +267,9 @@ Fait le 6 déc. 2026.
 
 15. Ajouter à des outils existants (pas de nouvel accès général au blob) :
     - `collabs` : `contact`, `note`, `brief_id`, apporteur, origine du deal, conformité ;
-    - `dossier_createur` : suivi éditorial (`creatorProfiles`, `creatorMonthly`, `creatorJournal`),
+    - `dossier_createur` : suivi éditorial (`creatorProfiles`, `creatorMonthly`, `creatorJournal` ;
+      ce journal est aussi écrit par `noter_visio`, `deposer_appel` et `noter_echange_createur` depuis le
+      1er janvier 2027 : la date d'un appel et celle du prochain point, jamais ce qui s'y est dit),
       messages agence ↔ créateur, notes « Écrire à mon manager » ;
     - `pipeline` : raison de la perte et relais ;
     - `factures` : relances déjà faites ;

@@ -1473,7 +1473,7 @@ function CreatorFinder({ paused }: { paused: boolean }) {
           instagram={contact.data?.platform === "youtube" ? undefined : contact.username}
           contactName={contact.data?.name || `@${contact.username}`}
           subject={`TTP Creators × ${firstName(contact.data, contact.username)}`}
-          body={`Bonjour ${firstName(contact.data, contact.username)},\n\nJe te contacte de la part de TTP Creators, une agence qui accompagne des créateurs de contenu dans leurs partenariats avec les marques.\n\nJ'aime beaucoup ton contenu${contact.data?.deals?.length ? ` et tes collaborations (${contact.data.deals.slice(0, 2).map((b) => `@${b}`).join(", ")})` : ""} : je pense qu'on pourrait faire de belles choses ensemble.\n\nÇa te dirait qu'on en parle ?\n\nBelle journée,`}
+          body={`Bonjour ${firstName(contact.data, contact.username)},\n\nMoi c'est Marc, talent manager chez TTP Creators. J'accompagne quelques créateurs de près : je leur trouve des marques, et je m'occupe des contrats et des paiements.\n\nJ'ai regardé ton contenu${contact.data?.deals?.length ? ` et tes collabs avec ${contact.data.deals.slice(0, 2).map((b) => `@${b}`).join(" et ")}` : ""}, et j'aimerais bien en parler avec toi.\n\nTu bosses déjà avec quelqu'un là-dessus ?\n\nBelle journée,`}
           onSent={() =>
             // Pas de question ici : un nouveau compte va dans la liste suggérée, dite dans le toast.
             void ensurePool(contact, true).then((r) => r && toast(r.created ? `Ajouté au ${KIND_LIST[r.kind]}, noté « contacté » ✓` : "Noté « contacté » dans le Scouting ✓"))}
@@ -2132,8 +2132,8 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
             contactName={brandName}
             subject={`TTP Creators × ${brandName}`}
             body={post.roster && !post.paid
-              ? `Bonjour,\n\n${who}, que nous représentons chez TTP Creators, parle déjà de ${brandName} spontanément : ${post.url}\n\nUne collaboration officielle aurait du sens : sa communauté connaît et apprécie déjà votre marque.\n\nJe vous envoie son media kit ?\n\nBelle journée,`
-              : `Bonjour,\n\nJ'ai vu votre collaboration avec @${post.c} : ${post.url}\n\nChez TTP Creators, nous représentons des créateurs qui correspondent à votre univers et pourraient porter vos prochaines campagnes.\n\nJe vous envoie notre sélection ?\n\nBelle journée,`}
+              ? `Bonjour,\n\n${who} parle déjà de ${brandName} sans que personne ne le lui demande : ${post.url}\n\nJe suis Marc, talent manager chez TTP Creators, et je m'occupe de ses collabs. Sa communauté connaît votre marque, alors autant en faire quelque chose ensemble.\n\nJe vous envoie son media kit ?\n\nBelle journée,`
+              : `Bonjour,\n\nJ'ai vu votre collab avec @${post.c} : ${post.url}\n\nJe suis Marc, talent manager chez TTP Creators. J'accompagne quelques créateurs qui pourraient vous plaire pour la suite.\n\nVous avez quelque chose de prévu dans les prochains mois ? Je vous envoie le media kit de celui qui colle.\n\nBelle journée,`}
             onSent={() => void toPipeline(row, { stage: "Contact", silent: true }).then((ok) => ok && toast("La marque passe au Pipeline (étape Contact) : personne ne la recontactera"))}
             onClose={() => setMailFor(null)}
           />

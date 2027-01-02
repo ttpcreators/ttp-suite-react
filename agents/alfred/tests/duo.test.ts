@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { SANS_NOM } from "../../../supabase/functions/_shared/appels";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
 import * as duo from "../duo.mjs";
 
@@ -212,7 +213,7 @@ describe("duo.mjs : l'écoute, minute par minute", () => {
     here = join(base, "alfred");
     racine = join(base, "Duo Calls App");
     for (const d of [join(here, "etat"), join(racine, "Pour Alfred"), join(racine, "Textes/2027-01 Janvier")]) mkdirSync(d, { recursive: true });
-    for (const f of ["duo.mjs", "alarmes.mjs"]) copyFileSync(join(source, f), join(here, f));
+    for (const f of ["duo.mjs", "alarmes.mjs", "conversation.mjs"]) copyFileSync(join(source, f), join(here, f));
     envoyes = [];
     passages = 0;
     connexion({ vu: 1, etat: "ok" }); // déjà dit : les autres essais comptent leurs propres messages
@@ -274,7 +275,7 @@ describe("duo.mjs : l'écoute, minute par minute", () => {
   });
   it("le rendez-vous a déjà reçu sa question : le message dit ce qui manque, sans redemander", async () => {
     poser(PERDUE);
-    writeFileSync(join(here, "etat/rdv-debriefs.txt"), "2027-01-07 14:00 · ZZZ Nova\n");
+    writeFileSync(join(here, "etat/alarmes.json"), JSON.stringify({ "2027-01-07 debrief:x": { demande: fin, heure: "14:00" } }));
     await creer()(fin + MIN);
     expect(envoyes[0]).not.toContain("Envoie-moi");
   });
@@ -454,9 +455,12 @@ describe("duo.mjs : l'écoute, minute par minute", () => {
     poser();
     duo.noter(here, A, { traite: { le: 5, contact: "ZZZ Nova", type: "Marque" }, retenu: "ZZZ secret", debrief: { le: 1, texte: "ZZZ secret" } });
     poser({ etat: "supprime" });
+    writeFileSync(join(here, "etat/conversation.md"), "\n### 10:00 · Alfred\nsalut\n\n### 10:05 · Alfred (appel)\nZZZ secret\n");
     await creer()(fin);
     expect(passages).toBe(1);
     expect(readFileSync(join(here, "etat/duo", `${A}.json`), "utf8")).not.toContain("ZZZ");
+    expect(readFileSync(join(here, "etat/conversation.md"), "utf8")).toMatch(/salut[\s\S]*page Appels/);
+    expect(readFileSync(join(here, "etat/conversation.md"), "utf8")).not.toContain("ZZZ");
     expect(commande("lire", A).texte).toContain("Refusé");
     expect(commande("prendre").texte).toContain(`RETIRER ${A}`);
     commande("fait", A);
@@ -529,6 +533,19 @@ describe("duo.mjs : l'écoute, minute par minute", () => {
     expect(commande("couvre", "2027-01-07 16:00").code).toBe(1);
     poser({ ancien: true });
     expect(commande("couvre", "2027-01-07 14:00").code).toBe(1);
+  });
+  it("des appels qui s'enchaînent : celui d'après ne fait pas oublier celui d'avant", () => {
+    expect([...duo.SANS_NOM]).toEqual([...SANS_NOM]);
+    const q = (titre: string, autres: { quand: string; titre: string }[] = [], quand = "2027-01-07 13:30") => duo.rdvCouvert(quand, racine, { titre, autres });
+    const voisin = [{ quand: "2027-01-07 14:00", titre: "Point Kora" }];
+    poser({ contact: "Kora" }); // enregistré à 14 h
+    expect([q("Visio Nova", voisin), q("Visio Nova"), q("Visio Kora"), q("Point Kora", [{ quand: "2027-01-07 13:30", titre: "Visio Nova" }], "2027-01-07 14:00")]).toEqual([false, false, true, true]);
+    // Un prénom que l'agenda ne dit pas, à l'heure pile : le même appel. Pas encore nommé : on ne demande pas deux fois.
+    poser({ contact: "Julie" });
+    expect([q("Visio Nova", [], "2027-01-07 14:00"), q("Visio Nova")]).toEqual([true, false]);
+    poser({ contact: undefined, type: undefined });
+    expect(q("Visio Nova")).toBe(true);
+    expect([commande("couvre", "2027-01-07 13:30", "Visio Nova").code, commande("couvre", "2027-01-07").code]).toEqual([0, 1]);
   });
   it("refuse un identifiant inventé, un chemin, un ancien appel à débriefer ou à traiter", () => {
     poser({ ancien: true });

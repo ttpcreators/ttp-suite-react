@@ -81,6 +81,10 @@ describe("resumeWidget", () => {
     expect(resumeWidget(many, [], NOW).taches.liste).toHaveLength(12);
     expect(resumeWidget(many, [], NOW).taches.ouvertes).toBe(30);
   });
+  it("les tâches qu'Alfred prend en charge ne sont ni montrées ni comptées", () => {
+    const r = resumeWidget([{ text: "Relancer Nova", tag: "Claude · Alfred s'en charge", assignee: null }, { text: "Appeler Nova", tag: null, assignee: "u1" }], [], NOW).taches;
+    expect([r.ouvertes, r.liste.map((t) => t.t)]).toEqual([1, ["Appeler Nova"]]);
+  });
   it("rend un JSON léger (le widget le lit en entier)", () => {
     expect(JSON.stringify(r).length).toBeLessThan(4000);
   });

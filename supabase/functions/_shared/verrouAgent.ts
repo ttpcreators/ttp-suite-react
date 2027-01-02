@@ -35,11 +35,12 @@ type Args = Record<string, unknown>;
 /**
  * Un appel libre sous une condition que seule la base peut vérifier (ttp-mcp/verrou.ts, 26 décembre
  * 2026) : la facture est encore un brouillon, la collab n'est pas encore facturée, les chiffres sont
- * ceux que l'app a relevés. Condition fausse, ligne introuvable ou base muette : la validation
- * reste demandée, comme avant.
+ * ceux que l'app a relevés, la tâche ou la date a été ajoutée par lui. Condition fausse, ligne
+ * introuvable ou base muette : la validation reste demandée, comme avant.
  */
 export type LibreSi =
   | { quoi: "facture_brouillon"; id: string; ref: string }
+  | { quoi: "ajoute_par_lui"; table: "todos" | "events"; id: string }
   | { quoi: "etape_collab"; id: string; min: number; max: number }
   | { quoi: "chiffres_mesures"; createur: string; plateforme: string; abonnes?: unknown; engagement?: unknown; vues_moyennes?: unknown };
 
@@ -293,9 +294,14 @@ export function besoinValidation(nom: string, a: Args, agence: string): Besoin {
       // Ajouter une adresse arrête des envois : libre. La retirer, ou bloquer toute une société, non.
       if (str(a.action, 10) === "lister") return null;
       return str(a.action, 10) === "ajouter" && rempli(a.email) && !rempli(a.domaine) ? null : VALIDER;
-    case "supprimer_element":
-      // Une tâche : le serveur vérifie qu'elle vient de cette connexion (admin.ts), sinon refus.
-      return nomTable(str(a.table, 40)) === "todos" ? null : { genre: "outil" };
+    case "supprimer_element": {
+      // Ce qu'il a ajouté lui même depuis 7 jours se retire d'un « Annuler » (verrou.ts le vérifie en
+      // base). Le reste attend le oui de Marc, et ce oui suffit : jusqu'au 2 janvier 2027, la
+      // suppression d'une autre tâche était refusée même une fois validée.
+      const table = nomTable(str(a.table, 40)), id = str(a.id, 200);
+      if (table !== "todos" && table !== "events") return VALIDER;
+      return UUID.test(id) ? { genre: "outil", libreSi: { quoi: "ajoute_par_lui", table, id } } : { genre: "interdit", raison: "donne l'id entier de la ligne (36 caractères)" };
+    }
     case "prevenir_createur":
       return notificationSure(a) ? null : { genre: "outil" };
     case "memoire_createur":
@@ -398,6 +404,7 @@ export type BrouillonComplet = {
   texte: string; // le texte lisible montré dans la page Agents
   pieces: { nom: string; type: string; taille: number }[];
   claude: boolean;
+  fil?: string; // le fil Gmail où il répond (hors empreinte)
 };
 
 /**
@@ -473,6 +480,9 @@ export type Validation = {
   valide_le: string | null;
   /** Connexion qui a déposé la proposition (SQL 2026-11-27-verrou-connexions) ; absente avant. */
   grant_id?: string | null;
+  /** Le serveur s'en occupe (bail dans le futur) ou l'enverra plus tard (envoisValides.ts). */
+  traite_le?: string | null;
+  reporte_jusqu?: string | null;
 };
 
 /** La proposition vient de cette connexion (une validation ne sert qu'à la connexion qui l'a proposée). */
@@ -601,7 +611,7 @@ export function refusBrouillons(nom: string, manquants: { id: string; pourquoi: 
   return [
     `${ENTETE} ${nom} demande que chaque brouillon soit validé dans l'app, par ${qui}.`,
     ...manquants.map((m) => `- ${m.id} : ${m.pourquoi}`),
-    `Pour chacun : proposer_action (type brouillon_mail, un seul brouillon par proposition : paramètres brouillon et boite, ou « brouillon <id> · boîte <boîte> » dans contexte ; le serveur lit lui même le brouillon et le montre tel quel), ${qui} le valide dans la page Agents, puis tu l'envoies sans le modifier. Un « oui » sur Telegram ne suffit pas pour ce connecteur.`,
+    `Pour chacun : proposer_action (type brouillon_mail, un seul brouillon par proposition : paramètres brouillon et boite, ou « brouillon <id> · boîte <boîte> » dans contexte ; le serveur lit lui même le brouillon et le montre tel quel), ${qui} le valide dans la page Agents ou dans le groupe TTP Validation, et l'app l'envoie elle même dans la minute : ne le renvoie pas. Seule la prospection te revient, avec programmer_envoi, une fois validée.`,
     NE_PAS_REESSAYER,
     ...(note ? [note] : []),
   ].join("\n");
@@ -614,7 +624,7 @@ export function refusOutil(nom: string, a: Args, valideur: string | null = null)
   return [
     `${ENTETE} ${nom} demande une validation dans l'app pour cet appel précis, par ${qui}.`,
     `Dépose-le avec proposer_action : type « alerte », outil = { "nom": "${nom}", "arguments": ${canonique(a)} }, et en contenu pourquoi (avec la preuve).`,
-    `Quand ${qui} l'a validé dans la page Agents, tu rappelles l'outil avec exactement les mêmes arguments, une seule fois (la validation sert à cet appel, même s'il échoue : reproposer alors). Un « oui » sur Telegram ne suffit pas pour ce connecteur.`,
+    `Quand ${qui} l'a validé dans la page Agents ou dans le groupe TTP Validation, l'app fait l'appel elle même dans la minute et te donne le résultat (nouvelle « action faite ») : ne rappelle pas l'outil.`,
     NE_PAS_REESSAYER,
     ...(note ? [note] : []),
   ].join("\n");

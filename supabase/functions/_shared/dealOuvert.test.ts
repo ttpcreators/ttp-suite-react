@@ -53,12 +53,12 @@ describe("le devis", () => {
   it("les montants sont écrits avec des espaces simples", () => expect(euros(1500)).toBe("1 500 €"));
 });
 
-it("la question à la marque : 3 points au plus, les plus utiles", () => {
+it("la question à la marque : ce qu'il manque, jamais son budget", () => {
   expect(questionPourMarque([])).toBe("");
-  expect(questionPourMarque(["budget"])).toBe("Pour vous faire la proposition la plus juste, pouvez-vous me préciser l'enveloppe prévue ?");
-  const q = questionPourMarque(["droits", "date", "budget", "contenus"]);
-  expect(q).toMatch(/contenus.*, l'enveloppe prévue et la date/);
-  expect(q).not.toMatch(/réutiliser/);
+  expect(questionPourMarque(["date"])).toBe("Pour vous faire la proposition la plus juste, pouvez-vous me préciser la date de publication souhaitée ?");
+  const q = questionPourMarque(["droits", "date", "contenus"]);
+  expect(q).toMatch(/contenus.*, la date de publication souhaitée et où vous voulez utiliser les vidéos/);
+  expect(q).not.toMatch(/budget|enveloppe/);
 });
 
 describe("les réponses restées sans suite", () => {

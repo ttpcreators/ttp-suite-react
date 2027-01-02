@@ -2,7 +2,7 @@
 // _shared/siteLead.ts : formulaires publics du site (ttpcreators.pro).
 // 1. Une marque demande le roster, stratégie du 20 nov. 2026 (« sur le site, un formulaire
 //    recevoir le roster ») : la demande devient un contact « Lead site » du carnet, avec une
-//    touche « réponse » datée, et une tâche de tri pour Gianni (question du budget).
+//    touche « réponse » datée, et une tâche de tri pour Gianni.
 // 2. Un créateur veut rejoindre l'agence (formulaire « Rejoindre l'agence » de l'accueil
 //    Bureau, 27 nov. 2026) : la candidature devient un profil du scouting créateurs
 //    (creator_pool), avec une tâche de tri.
@@ -59,7 +59,7 @@ export function toucheLead(lead: Lead, now: Date) {
 
 /** La tâche de tri : format fixe, la marque seule vient du visiteur (nettoyée, courte). */
 export function tacheLead(lead: Lead): string {
-  return `Lead site : ${couper(lead.marque, 60)} demande le roster (tri : question du budget)`;
+  return `Lead site : ${couper(lead.marque, 60)} demande le roster (deal à ouvrir, puis sa page de vente)`;
 }
 
 // ── Candidature d'un créateur : POST { type: "createur", nom, email, compte, reseau?, niche?, message?, site? } ──
@@ -130,12 +130,13 @@ export function noteCandidature(c: Candidature, now: Date, autreReseau = false):
 
 /** La ligne ajoutée à un profil DÉJÀ au scouting : courte, le message est dans la tâche. */
 export function ligneCandidature(c: Candidature, now: Date): string {
-  return `${CANDIDATURE_NOTE} le ${jourParis(now)} : ${c.nom}, ${c.email} (${nomReseau(c)}), message dans la tâche`;
+  return `${CANDIDATURE_NOTE} le ${jourParis(now)} : ${c.nom}, ${c.email} (${c.compte} sur ${nomReseau(c)}), message dans la tâche`;
 }
 
-/** La ligne ajoutée au profil du même compte sur l'AUTRE réseau : la candidature a créé son propre profil. */
+/** La ligne ajoutée au profil du même compte sur l'AUTRE réseau : la candidature a créé son propre profil. Ne commence
+ *  pas comme une candidature : elle compterait deux fois (_shared/candidature.ts). */
 export function ligneAutreReseau(c: Candidature, now: Date): string {
-  return `${CANDIDATURE_NOTE} le ${jourParis(now)} avec son compte ${nomReseau(c)} : ${c.nom}, ${c.email}, profil ${nomReseau(c)} ajouté au scouting${c.message ? ", message dans la tâche" : ""}`;
+  return `Même compte sur ${nomReseau(c)} : sa candidature du ${jourParis(now)} (${c.nom}, ${c.email}) a son propre profil au scouting${c.message ? ", message dans la tâche" : ""}`;
 }
 
 /** La note de l'agence reste entière et en tête ; la ligne n'est ajoutée qu'une fois. */
@@ -147,7 +148,19 @@ export function noteFusionnee(ancienne: unknown, ligne: string): string {
 
 /** Une page des lignes proches du scouting (filtre ilike de la base), dans l'ordre des id : `apres` = dernier id lu. */
 export type LirePageProfils = (apres: string | null, taille: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
-export type ProfilScouting = { id: string; note: string | null; handle: string | null };
+export type ProfilScouting = { id: string; note: string | null; handle: string | null; name?: string | null; email?: string | null; created_at?: string | null };
+
+/**
+ * La même personne que ce profil, même sous un autre compte : même adresse (et même nom, ou un profil sans compte), ou
+ * même compte sur l'autre réseau et même nom. Un manager qui écrit pour deux créateurs avec son adresse garde deux profils.
+ */
+export function memePersonne(p: ProfilScouting, c: Candidature): boolean {
+  const plat = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const memeNom = !!plat(c.nom) && plat(p.name) === plat(c.nom);
+  const sonCompte = compteNettoye(p.handle);
+  const memeCompte = !!sonCompte && sonCompte === c.compte.slice(1).toLowerCase();
+  return String(p.email ?? "").trim().toLowerCase() === c.email ? memeNom || memeCompte || !sonCompte : memeCompte && memeNom;
+}
 export const PROFILS_PAR_PAGE = 500;
 /** 20 pages pleines de 500 (10 000 lignes proches), plus la page vide qui confirme la fin. Le scouting compte une
  *  centaine de profils en novembre 2026. */
@@ -170,7 +183,7 @@ export async function chercherProfil(lirePage: LirePageProfils, c: Candidature):
     for (const r of lignes) {
       const l = lireCompte(r.handle);
       if (!l || l.compte.toLowerCase() !== compte) continue;
-      const p = { id: r.id, note: r.note, handle: r.handle };
+      const p = { id: r.id, note: r.note, handle: r.handle, name: r.name, email: r.email, created_at: r.created_at };
       if (l.reseau === c.reseau) return { profil: p };
       autre ??= p;
     }
@@ -188,5 +201,5 @@ export function ligneScouting(c: Candidature, now: Date, autreReseau = false) {
 
 /** La tâche de tri : format fixe, le nom et le compte viennent du visiteur (nettoyés, courts). */
 export function tacheCandidature(c: Candidature): string {
-  return `${CANDIDATURE_TACHE}${couper(c.nom, 60)} (${c.compte}, ${nomReseau(c)}) veut rejoindre l'agence`;
+  return `${CANDIDATURE_TACHE}${couper(c.nom, 60)} (${c.compte}, ${nomReseau(c)}) veut nous rejoindre`;
 }

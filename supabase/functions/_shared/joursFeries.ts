@@ -32,3 +32,16 @@ export function jourFerie(jour: string): string | null {
   if (jour === decale(p, 50)) return "lundi de Pentecôte";
   return null;
 }
+
+const plusUn = (jour: string) => new Date(Date.parse(`${jour}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+/** Un jour où l'on travaille : du lundi au vendredi, et pas férié. */
+export const jourOuvre = (jour: string): boolean => ![0, 6].includes(new Date(`${jour}T12:00:00Z`).getUTCDay()) && !jourFerie(jour);
+
+/** `n` jours ouvrés après `jour` (0 : ce jour là s'il est ouvré, sinon le suivant qui l'est). */
+export function plusOuvres(jour: string, n: number): string {
+  let j = jour;
+  while (!jourOuvre(j)) j = plusUn(j);
+  for (let i = 0; i < n; i++) do j = plusUn(j); while (!jourOuvre(j));
+  return j;
+}

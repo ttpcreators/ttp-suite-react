@@ -20,7 +20,10 @@ protégée : on n'y pousse jamais directement (voir « Travailler à deux »).
 
 ## Le produit en bref
 
-TTP Creators est une agence de talents (créateurs de contenu et sportifs). Une seule app,
+TTP Creators accompagne des créateurs de contenu et des sportifs : Marc et Gianni, talent
+managers indépendants. Depuis le 1er janvier 2027 ils ne se présentent plus comme une agence,
+dans aucun texte vu par une marque, un créateur ou un freelance (`_shared/talentManager.ts`).
+« Agence » reste un mot interne : le rôle, le code, les contrats et les factures. Une seule app,
 deux espaces, choisis à la connexion par `profiles.role` :
 
 - **Espace agence** (`role = 'agency'`) : roster, scouting et sourcing, contacts et
@@ -467,6 +470,15 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
     `libreSi`, `LIBRES_SELON_APPEL`) ; ce qui sort de l'agence, l'argent, une facture neuve, les
     accès, les réglages, les leçons et les suppressions gardent la validation. Actif pour Alfred,
     et obligatoire depuis le 1er décembre 2026 : sans son connecteur, `alfred.sh` ne démarre pas.
+  - **Ce que Marc valide part tout seul** (1er janvier 2027) : la carte touchée sur Telegram, la page
+    Agents, ou un ordre direct de Marc (écrit, ou dit dans SON vocal : `_shared/ordreMarc.ts`,
+    `alfred-pont/ordre.ts`), et le serveur envoie le brouillon (`ttp-mcp/envoisValides.ts`, règles
+    `_shared/envoisValides.ts`). La prospection garde la file d'envoi. Un mail, un texte transféré ou un
+    fichier audio n'est jamais un ordre.
+  - **Les textes d'un agent** sont refusés par le serveur s'ils font IA (`_shared/ticsIA.ts`), présentent
+    TTP en agence (`_shared/talentManager.ts`) ou commencent comme les mails d'avant
+    (`_shared/repetition.ts`). Les deux premières listes ont une copie dans `agents/alfred/texte.mjs`,
+    pour WhatsApp : un test vérifie qu'elles restent égales.
   - Pour un membre, un mail n'est jamais envoyé : brouillon seulement. Les fondateurs ont
     en plus des outils qui envoient vraiment (`envoyer_mail`, `envoyer_brouillon`,
     `envoyer_dm` depuis le 2026-10-28, puis `envoyer_brouillons_valides` et `programmer_envoi` ;
@@ -531,7 +543,8 @@ Plusieurs audits adversariaux menés (identité et privilège, OWASP). Détail d
   `agents/alfred/duo.mjs` et dépose un compte rendu (`appels_resumes`, page « Appels ») ; le texte entier suit par `alfred-pont`
   (`appels_textes`). Un fichier de plus qui lit ces tables fait échouer `src/lib/appelsAcces.test.ts`. Lus par deux comptes
   seulement, Marc et Gianni (`appels_lecteurs`, `lit_appels()`) : `is_founder()` ne suffit pas. Leur contenu ne
-  va jamais dans un journal, une sauvegarde ou la recherche. Ce qui sert à l'équipe (une promesse, une absence, un anniversaire,
+  va jamais dans un journal, une sauvegarde ou la recherche. Un appel que Duo n'a pas enregistré, raconté par Marc, va
+  au même endroit (`deposer_appel` sans `id`). Ce qui sert à l'équipe (une promesse, une absence, un anniversaire,
   un projet, une idée) est rangé à sa place dans l'app, en une phrase neutre, et `deposer_appel` refuse une information sans place.
 - **« Rédiger avec Claude » / « Résumer avec Claude »** : aucune clé API, on passe par
   l'abonnement Claude et le connecteur.

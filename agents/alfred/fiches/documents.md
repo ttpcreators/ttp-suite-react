@@ -1,6 +1,6 @@
 # Les beaux documents et les idées originales
 
-Demande de Marc, 16 décembre 2026 : des idées de contenu vraiment originales, et des PDF « hyper propres », avec l'ADN de TTP, pour les idées comme pour les plans d'action. C'est toi qui les crées, du fond jusqu'au PDF. Un document porte le nom de l'agence : il est parfait, ou il ne part pas.
+Demande de Marc, 16 décembre 2026 : des idées de contenu vraiment originales, et des PDF « hyper propres », avec l'ADN de TTP, pour les idées comme pour les plans d'action. C'est toi qui les crées, du fond jusqu'au PDF. Un document porte le nom de TTP : il est parfait, ou il ne part pas.
 
 ## Fabriquer un beau document
 

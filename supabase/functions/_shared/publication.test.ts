@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aPublier, datePublication, lireAvecPublication, publicationAttendue, verifierDatePublication } from "./publication.ts";
+import { aPublier, datePublication, lireAvecPublication, manqueDate, publicationAttendue, verifierDatePublication } from "./publication.ts";
 
 const c = (step: number, publication_le: string | null = "2027-01-12", status = "active") => ({ step, status, publication_le });
 
@@ -19,6 +19,12 @@ describe("date de publication d'une collab", () => {
 
   it("à publier seulement quand la marque a validé", () => {
     expect([4, 5, 6].map((n) => aPublier(c(n)))).toEqual(["", "2027-01-12", ""]);
+  });
+
+  it("sa date manque : dit tant que rien n'est publié, jamais pour une collab perdue", () => {
+    expect([1, 5, 6].map((n) => !!manqueDate(c(n, null)))).toEqual([true, true, false]);
+    expect(manqueDate(c(2))).toBe("");
+    expect(manqueDate(c(2, null, "perdue"))).toBe("");
   });
 
   it("colonne pas encore créée : relit sans elle ; autre erreur : la rend telle quelle", async () => {

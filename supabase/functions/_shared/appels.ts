@@ -45,6 +45,50 @@ const pistesDe = (v: unknown): Piste[] => liste(v, 40).map((p): Piste => ({ marq
 const promesseDe = (p: Record<string, unknown>): Promesse => ({ a: minute(p.a), qui: str(p.qui, 80), quoi: str(p.quoi, 300), pour: str(p.pour, 60), ...(str(p.suite, 40) ? { suite: str(p.suite, 40).toLowerCase() } : {}) });
 const jourValide = (j: string) => /^\d{4}-\d{2}-\d{2}$/.test(j) && !Number.isNaN(Date.parse(j));
 
+/**
+ * L'id d'un appel que Duo Calls App n'a pas enregistré et qui n'est pas au Planning : toujours le même pour la même
+ * personne, le même jour et la même heure. Rangé deux fois, il se remplace.
+ */
+export async function idRaconte(contact: string, jour: string, heure: string): Promise<string> {
+  const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`appel|${plat(contact)}|${jour}|${heure}`)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+const minutesDe = (h: unknown) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(h ?? "")); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+/** Un appel commence de 20 minutes avant à une heure après l'heure prévue, comme dans agents/alfred/duo.mjs. */
+export const memeHeure = (appel: unknown, prevu: unknown): boolean => { const [a, p] = [minutesDe(appel), minutesDe(prevu)]; return a !== null && p !== null && a >= p - 20 && a <= p + 60; };
+type Range = { id?: unknown; contact?: unknown; marque?: unknown; heure?: unknown };
+/** L'appel déjà rangé ce jour là avec la même personne, à une heure près : l'heure est donnée de mémoire. */
+export const appelDejaLa = (duJour: readonly Range[], o: { id: string; heure: string; contact: string }): string => {
+  const deja = duJour.find((x) => {
+    const [a, b] = [minutesDe(x.heure), minutesDe(o.heure)];
+    return String(x.id).toLowerCase() !== o.id && (dansLesMots(o.contact, String(x.contact ?? "")) || dansLesMots(String(x.contact ?? ""), o.contact)) && a !== null && b !== null && Math.abs(a - b) <= 60;
+  });
+  return deja ? String(deja.id) : "";
+};
+// Des mots de titre qui ne nomment personne. La même liste vit dans agents/alfred/duo.mjs (essai commun : tests/duo.test.ts).
+export const SANS_NOM = new Set("appel call visio meet zoom teams reunion point rdv rendez vous avec brief debrief suivi decouverte collab collaboration partenariat campagne projet agence marque ttp creators marc gianni intro introduction presentation test les des une pour sur the with and".split(" "));
+const nomsDans = (v: unknown): string[] => plat(v).split(" ").filter((m) => m.length >= 3 && !SANS_NOM.has(m));
+/** Un nom en commun : « Julie (Nova) » et « Visio Nova ». */
+export const memesGens = (a: unknown, b: unknown): boolean => { const l = nomsDans(b); return nomsDans(a).some((m) => l.includes(m)); };
+/** Un appel commencé à un quart d'heure près de l'heure prévue est celui du rendez-vous, même sous un autre nom : Marc n'en a qu'un à la fois. */
+const PILE_MIN = 15;
+/**
+ * L'appel déjà rangé pour ce rendez-vous. La même heure ne suffit pas quand les appels s'enchaînent : celui qui porte un nom
+ * du rendez-vous d'abord ; sinon le plus proche, sauf s'il porte le nom d'un `autres` rendez-vous du jour ou en est plus près.
+ * `sur` à false : commencé plus tard et sous un autre nom, c'est peut-être quelqu'un d'autre. Rien ne se perd : on range à part, et on le dit.
+ */
+export function appelDuRdv(duJour: readonly Range[], o: { id: string; heure: string; noms: readonly unknown[] }, autres: readonly { heure: unknown; noms: readonly unknown[] }[] = []): { id: string; sur: boolean } | null {
+  const ecart = (x: Range, h: unknown) => Math.abs((minutesDe(x.heure) ?? 0) - (minutesDe(h) ?? 0));
+  const porte = (x: Range, noms: readonly unknown[]) => noms.some((n) => memesGens(x.contact, n) || memesGens(x.marque, n));
+  // À la même heure, deux lignes de l'agenda sont le même rendez-vous (l'invitation Google et celle de l'app).
+  const voisins = autres.filter((r) => minutesDe(r.heure) !== minutesDe(o.heure));
+  const [l] = duJour.filter((x) => String(x.id).toLowerCase() !== o.id && memeHeure(x.heure, o.heure))
+    .map((x) => ({ id: String(x.id), sien: porte(x, o.noms), ecart: ecart(x, o.heure), pris: voisins.some((r) => memeHeure(x.heure, r.heure) && (porte(x, r.noms) || ecart(x, r.heure) < ecart(x, o.heure))) }))
+    .filter((x) => x.sien || !x.pris)
+    .sort((a, b) => Number(b.sien) - Number(a.sien) || a.ecart - b.ecart);
+  return l ? { id: l.id, sur: l.sien || l.ecart <= PILE_MIN } : null;
+}
+
 const ESSENTIEL = 1000;
 /** Ce qu'Alfred dépose, vérifié. Une phrase dit ce qui manque ; rien n'est complété à sa place. */
 export function lireDepot(a: Record<string, unknown>, aujourdhui: string): Omit<Appel, "creator_id" | "contact_id"> | { erreur: string } {

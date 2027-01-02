@@ -296,8 +296,8 @@ The AI-readiness fixes are usually high-impact, low-effort (put prices in text, 
 
 ## Pour Alfred (TTP Creators)
 
-- Tu écris en français, pour une agence de talents (TTP Creators : des créateurs sport et lifestyle, des marques qui les paient), pas pour un éditeur de logiciels : adapte les exemples (abonnements, essais gratuits, pages de prix) à des collabs, des cachets et des droits d'utilisation.
+- Tu écris en français, pour des talent managers (Marc et Gianni, TTP Creators : des créateurs sport et lifestyle, des marques qui les paient), pas pour un éditeur de logiciels : adapte les exemples (abonnements, essais gratuits, pages de prix) à des collabs, des cachets et des droits d'utilisation.
 - `REDACTION.md` et la règle absolue de ton `CLAUDE.md` passent avant : rien ne part sans le « oui » de Marc, et un prix ou une date que tu proposes est toujours marqué À VÉRIFIER dans ton message à Marc.
 - Les chiffres viennent de l'app (`fiche_createur`, `methode_tarif`, `stats_collab`, `bilans`), jamais d'une estimation.
-- Pour toi, « pricing » veut dire : le tarif d'un créateur (`methode_tarif`, son media kit, ses collabs passées), les formules à proposer à une marque (voir « Négocier un prix » de `fiches/vente.md`) et la revue des tarifs du 1er du mois (« La revue des tarifs du mois »).
-- Trois formules quand c'est possible (essentielle, recommandée, complète), la recommandée au milieu, et l'ancrage par le prix du media kit ; jamais sous le plancher du créateur (`methode_tarif`) sans l'accord de Marc.
+- Pour toi, « pricing » veut dire : le tarif d'un créateur (`methode_tarif`, son media kit, ses collabs passées), les packs à proposer à une marque (voir « Les packs » de `fiches/prix.md`) et la revue des tarifs du 1er du mois (« La revue des tarifs du mois »).
+- Deux packs dans un mail, une vidéo et trois mois (notre conseil), les autres sur sa page de vente, avec une date limite. 25 % de remise au plus, déjà dans les packs, et jamais sous le plancher du créateur (`grille_prix`) sans l'accord de Marc. On ne demande pas son budget à la marque.

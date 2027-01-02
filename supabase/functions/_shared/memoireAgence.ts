@@ -74,6 +74,15 @@ export function reglesPour(rows: Regle[], o: { cible?: string; portee?: Portee |
     .sort((a, b) => String(b.decide_le ?? "").localeCompare(String(a.decide_le ?? "")));
 }
 
+/** La longueur d'une règle et d'une leçon. Au delà : refus clair. Trois règles du 1er janvier 2027 avaient perdu leur fin, coupées à 1 000 signes sans que personne ne le voie. */
+export const REGLE_MAX = 4000;
+export const LECON_MAX = 1000;
+/** Le texte entier, ou pourquoi il n'est pas noté : jamais un texte coupé en silence. */
+export function texteEntier(v: unknown, max: number, quoi: string): { texte: string } | { erreur: string } {
+  const t = typeof v === "string" ? v.trim() : "";
+  return t.length > max ? { erreur: `${quoi} trop longue : ${t.length} signes, ${max} au plus. Rien n'est noté : fais en deux, une idée chacune.` } : { texte: t };
+}
+
 const jourFr = (j: string) => new Date(`${j}T12:00:00Z`).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "short", year: "numeric" });
 
 /** Une ligne lisible : « [marque · Prepmymeal] Aucun mail… (jusqu'au 16 févr. 2027 ; Gianni, 16 déc. 2026) ». */

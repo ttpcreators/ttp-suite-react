@@ -316,6 +316,17 @@ export function rdvDuJour(lignes: readonly Record<string, unknown>[]): RdvDuJour
 /** Minutes entre deux heures du même jour (« 14:50 » → « 15:00 » : 10). */
 export const minutesEntre = (de: string, a: string) => (Number(a.slice(0, 2)) - Number(de.slice(0, 2))) * 60 + Number(a.slice(3, 5)) - Number(de.slice(3, 5));
 
+/**
+ * L'heure de fin à l'agenda Google (« 15:00 »), pour ne pas demander à Marc de raconter un appel qui dure encore.
+ * Rien si elle manque, ou au delà de trois heures : ce n'est plus la durée d'un appel.
+ */
+export function finPrevue(ev: { start?: { dateTime?: string | null }; end?: { dateTime?: string | null } } | null): string {
+  const [de, a] = [Date.parse(ev?.start?.dateTime ?? ""), Date.parse(ev?.end?.dateTime ?? "")];
+  if (!(a > de) || a - de > 3 * 3_600_000) return "";
+  const [d, f] = [de, a].map((t) => new Date(t).toLocaleString("sv-SE", { timeZone: "Europe/Paris" }));
+  return d.slice(0, 10) === f.slice(0, 10) ? f.slice(11, 16) : "";
+}
+
 const HOTES_VISIO = /(^|\.)(meet\.google\.com|zoom\.us|teams\.microsoft\.com|teams\.live\.com|whereby\.com)$/;
 /**
  * Le lien de la visio : le Meet de l'évènement, sinon un lien Zoom, Teams ou Whereby écrit dans le

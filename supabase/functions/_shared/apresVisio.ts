@@ -4,11 +4,11 @@
 // Pourquoi : des visios finissaient sans devis ni suite. La question « comment ça s'est
 // passé ? » partait une fois ; sans réponse, la visio était oubliée. Ce fichier dit :
 //   • quelles visios passées n'ont pas de résultat noté (`noter_visio`, ttp-mcp/visio.ts) ;
-//   • lesquelles redemander ce soir (l'iMac, agents/alfred/alarmes.mjs) : trois soirs de semaine
-//     au plus, puis elles attendent le point du lundi, sans insister tous les jours ;
+//   • lesquelles demander juste après, puis redemander le soir (l'iMac, agents/alfred/alarmes.mjs) :
+//     trois soirs de semaine au plus, puis elles attendent le point du lundi, sans insister tous les jours ;
 //   • quelles visios « deal » n'ont encore ni devis, ni ligne au pipeline.
 // Le résultat vit dans le journal d'Alfred (action ACTION_VISIO, « rdv <id> » à la fin du détail) :
-// rien ne s'écrit dans l'agenda, que le créateur peut lire.
+// rien ne s'écrit dans l'agenda, que le créateur peut lire. Ce qui s'est dit va dans la page Appels (appels.ts).
 // Règles PURES, testées par apresVisio.test.ts.
 // ============================================================================
 
@@ -29,6 +29,7 @@ export const RESULTATS = {
   a_suivre: "à suivre",
   non: "pas de suite",
   recrutement: "recrutement",
+  point_createur: "point avec un créateur",
   interne: "rien à suivre",
   pas_eu_lieu: "pas eu lieu",
 } as const;
@@ -94,6 +95,10 @@ export function joursOuvres(de: string, a: string): number {
   for (let t = Date.parse(`${de}T12:00:00Z`) + 86_400_000; t <= Date.parse(`${a}T12:00:00Z`); t += 86_400_000) if (![0, 6].includes(new Date(t).getUTCDay())) n++;
   return n;
 }
+
+/** Les appels d'aujourd'hui, finis et pas racontés : la première question, dès que Marc est libre (alarmes.mjs). */
+export const finiesDuJour = (visios: readonly VisioPassee[], jour: string): { id: string; jour: string; heure: string; titre: string }[] =>
+  visios.filter((v) => v.jour === jour && v.heure).reverse().slice(0, 8).map(({ id, jour: j, heure, titre }) => ({ id, jour: j, heure, titre }));
 
 /** Ce que l'iMac redemande ce soir : jamais le week-end, trois soirs au plus par visio. */
 export function aRedemander(visios: readonly VisioPassee[], jour: string): { id: string; jour: string; heure: string; titre: string }[] {

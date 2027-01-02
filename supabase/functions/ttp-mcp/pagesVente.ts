@@ -22,8 +22,8 @@ import { alertesExclu, foldName, readExclusivites, texteAlerte } from "../_share
 import { lignePage } from "../_shared/lienApp.ts";
 import { nomDuRoster } from "../_shared/nomRoster.ts";
 import {
-  aRepublier, avertissements, changerLanguePage, COMPOS, depuisUnites, etatPage, euros, ficheDepuisPage, jourFr, lienPage, lireFiche, lirePage, modifier, nouvellePage, problemes, rafraichir, resumeSuivi, unitesChangees, unitesGrille,
-  type LigneCreateur, type LigneSuivi, type Modification, type PageVente,
+  aRepublier, avertissements, changerLanguePage, COMPOS, depuisUnites, etatPage, euros, ficheDepuisPage, jourFr, lienPage, lireFiche, lirePage, modifier, nouvellePage, pagesASuivre, problemes, rafraichir, resumeSuivi, unitesChangees, unitesGrille,
+  type DealOuvert, type LigneCreateur, type LigneSuivi, type Modification, type PageVente,
 } from "../_shared/pageVente.ts";
 import type { ReleveLu } from "../_shared/pointsCreateur.ts";
 import { composer, grillePrix } from "../_shared/prixGrille.ts";
@@ -101,7 +101,7 @@ const pagesVente: AdminTool = {
   name: "pages_vente",
   title: "Pages de vente",
   description:
-    "Les pages de vente privées, une par marque. Sans rien : la liste (état, ouvertures). Avec `page` (id ou marque) : tout son contenu, avec les noms de champs que modifier_page_vente attend. Avec `createur` seul : son dossier de vente, repris dans chaque nouvelle page. Une ouverture n'est comptée que si le lien est parti dans un mail de l'app : « aucune » ne veut pas dire qu'elle n'est pas venue, ne le dis jamais.",
+    "Les pages de vente privées, une par marque. Sans rien : la liste (état, ouvertures, date de fin), puis ce qui demande un geste (marques intéressées sans page, pages à finir, prêtes, ouvertes sans suite, bientôt expirées). Avec `page` (id ou marque) : tout son contenu, avec les noms de champs que modifier_page_vente attend. Avec `createur` seul : son dossier de vente, repris dans chaque nouvelle page. Une ouverture n'est comptée que si le lien est parti dans un mail de l'app : « aucune » ne veut pas dire qu'elle n'est pas venue, ne le dis jamais.",
   inputSchema: { type: "object", properties: { page: { type: "string", description: "Id de la page, ou nom de la marque" }, createur: { type: "string", description: "Créateur du roster : son dossier de vente" } }, additionalProperties: false },
   founder: true,
   run: async (sb, _c, a) => {
@@ -128,17 +128,21 @@ const pagesVente: AdminTool = {
         JSON.stringify(p, null, 1),
       ].join("\n"));
     }
-    const [p, s] = await Promise.all([
+    const [p, s, n] = await Promise.all([
       sb.from("propositions").select("*").order("created_at", { ascending: false }).limit(60),
       sb.from("propositions_suivi").select("proposition_id, type, created_at").order("created_at", { ascending: false }).limit(1000),
+      sb.from("prospects").select("id, brand, creator").eq("stage", "Négociation").order("updated_at", { ascending: false }).limit(200),
     ]);
     if (p.error || s.error) return muette(p.error ?? s.error);
-    const lignes = (p.data as Ligne[]) ?? [];
-    if (!lignes.length) return ok("Aucune page de vente. preparer_page_vente en crée une.");
-    return ok(lignes.map((l) => {
-      const r = resumeSuivi(((s.data as (LigneSuivi & { proposition_id: string })[]) ?? []).filter((x) => x.proposition_id === l.id));
-      return `- ${l.marque} (${lirePage(l.brouillon).createurs.map((c) => c.nom).join(", ")}) · ${ETAT[etatPage(l, jour)]}${r.ouvertures ? ` · ouverte ${r.ouvertures} fois` : ""} · version ${l.version} · id ${l.id}`;
-    }).join("\n"));
+    const lignes = ((p.data as Ligne[]) ?? []).map((l) => ({ ...l, ...resumeSuivi(((s.data as (LigneSuivi & { proposition_id: string })[]) ?? []).filter((x) => x.proposition_id === l.id)) }));
+    const suite = [
+      ...pagesASuivre(lignes, ((n.data as DealOuvert[] | null) ?? []).map((d) => ({ ...d, creator: d.creator ? titleCase(d.creator) : null })), jour),
+      ...(n.error ? ["- Négociations pas lues cette fois : ne dis pas que toutes les marques intéressées ont leur page."] : []),
+    ];
+    return ok([
+      ...(lignes.length ? lignes.map((l) => `- ${l.marque} (${lirePage(l.brouillon).createurs.map((c) => c.nom).join(", ")}) · ${ETAT[etatPage(l, jour)]}${etatPage(l, jour) === "en_ligne" ? ` jusqu'au ${jourFr(lirePage(l.publie).validite)}` : ""}${l.ouvertures ? ` · ouverte ${l.ouvertures} fois, la dernière le ${jourFr(l.derniere!.slice(0, 10))}` : ""} · version ${l.version} · id ${l.id}`) : ["Aucune page de vente. preparer_page_vente en crée une."]),
+      ...(suite.length ? ["", "À suivre :", ...suite] : []),
+    ].join("\n"));
   },
 };
 

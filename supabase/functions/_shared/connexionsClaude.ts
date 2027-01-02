@@ -79,6 +79,17 @@ export function secondAgent(c: { nom?: string | null; agent?: boolean | null }):
   return c.agent === true && !!nom && !/claude|chatgpt|alfred/i.test(nom);
 }
 
+/** Le compte pour qui Alfred travaille : celui de Marc ("" : pas trouvé). */
+export const compteDAlfred = (connexions: Iterable<ConnexionClaude>) => [...connexions].find((c) => c.agent && !c.coupeeLe && /alfred/i.test(c.nom))?.compte ?? "";
+
+/**
+ * `par` n'est pas Marc, et c'est Alfred qui a préparé l'envoi ou l'action pour lui : il manque son « oui »
+ * (règle du 23 décembre 2026 : aucun envoi sans lui). Gianni valide la prospection, à part, et ce que
+ * prépare sa propre connexion ; un valideur choisi dans les Paramètres passe devant. `marc` : son compte.
+ */
+export const attendMarc = (par: string | null | undefined, cx: { compte: string; agent?: boolean | null; valideur?: string | null }, marc: string) =>
+  !!marc && cx.agent === true && !cx.valideur && cx.compte === marc && par !== marc;
+
 /** Titre d'une connexion : « Claude de Gianni ». */
 export function titreConnexion(c: Pick<ConnexionClaude, "nom" | "compteNom">): string {
   return `${c.nom || "Claude"} de ${prenom(c.compteNom)}`;

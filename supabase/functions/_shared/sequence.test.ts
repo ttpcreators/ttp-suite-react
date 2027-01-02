@@ -241,5 +241,7 @@ describe("mails reçus", () => {
     expect(t.descr).toMatch(/Créateur proposé : Ana/);
     expect(t.descr).toMatch(/2026-11-10 · email · contact/);
     expect(t.descr).toMatch(/Avec plaisir/);
+    expect(t.descr).toMatch(/ouvrir_deal\), puis sa page de vente/);
+    expect(t.descr).not.toMatch(/demander le budget/);
   });
 });

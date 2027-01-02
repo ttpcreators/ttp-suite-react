@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { chercher, KITS, lireFiches, PASSAGES, plat, reglesDuPassage, rendre, trouver } from "../fiche.mjs";
+import { chercher, KITS, lireFiches, PASSAGES, plat, reglesDuPassage, rendre, sectionsDuJour, trouver } from "../fiche.mjs";
 
 // Un Alfred plus léger (27 décembre 2026) : il lit la section utile, plus la fiche entière, et le
 // programme lui colle d'office les règles de son passage.
@@ -22,7 +22,7 @@ describe("fiche.mjs : une section à la fois", () => {
 
   it("le titre court, sans accent, sans la date, par numéro ou par nom de fiche", () => {
     expect(trouver("la boite zero", fiches)[0].titre).toMatch(/^La boîte zéro/);
-    expect(trouver("reactivite:3", fiches).map((s: Section) => s.titre)).toEqual([expect.stringMatching(/^3\. Un « oui »/)]);
+    expect(trouver("reactivite:3", fiches).map((s: Section) => s.titre)).toEqual([expect.stringMatching(/^3\. Ses ordres/)]);
     expect(trouver("reactivite:3 bis", fiches)).toHaveLength(1);
     expect(trouver("fiches/voix.md", fiches)).toHaveLength(fiches.find((f) => f.fiche === "voix")!.sections.length);
   });
@@ -78,13 +78,49 @@ describe("les règles collées à chaque passage", () => {
     // Les demandes en cours, reprises aux points ; le vocabulaire des vocaux, réécrit le matin.
     for (const m of ["la réponse à Marc", "le point du matin", "le point du soir", "la veille"]) expect(regles(m), m).toContain("etat/demandes.md");
     expect(regles("le point du matin")).toContain("etat/vocabulaire.txt");
-    // Un mail validé « pour demain 9 h » ou annulé ne part pas dans la minute.
-    expect(regles("les nouvelles de l'app")).toMatch(/pour DEMAIN 9 h/);
+    // Ce que Marc valide part tout seul (1er janvier 2027) : seule la prospection, ou un échec, revient à Alfred.
+    expect(regles("les nouvelles de l'app")).toMatch(/Mail parti[\s\S]*programmer_envoi[\s\S]*Pas parti/);
     expect(tronc).toContain("s'ajoute à `REDACTION.md`");
   });
 
   it("une réponse rapide reste légère, tronc compris", () => {
     expect(tronc.length + reglesDuPassage("la réponse à Marc", fiches).texte.length).toBeLessThan(66_000);
+  });
+
+  it("le lundi et le début du mois n'arrivent au point du matin que le bon jour (1er janvier 2027)", () => {
+    const du = (jour?: string) => sectionsDuJour("le point du matin", jour);
+    const lundi = ["Le lundi, en plus", "Le regard d'un patron"];
+    const mois = "Le début du mois, en plus";
+    expect(du("2027-01-12")).toEqual([]); // un mardi ordinaire
+    expect(du("2027-01-11")).toEqual(lundi);
+    expect(du("2027-02-02")).toEqual([mois]); // un mardi 2
+    expect(du("2027-02-01")).toEqual([...lundi, mois]); // un lundi 1er
+    expect(du("2027-03-08")).toEqual(lundi); // le deuxième lundi du mois
+    expect(du("2027-06-07")).toEqual([...lundi, mois]); // le premier lundi tombe le 7
+    // Sans date, ou avec une date illisible : tout, plutôt qu'un oubli.
+    for (const x of [undefined, "", "demain", "2027-13-45"]) expect(du(x), String(x)).toEqual([...lundi, mois]);
+    expect(sectionsDuJour("le point du soir", "2027-01-11")).toEqual([]);
+    expect(reglesDuPassage("le point du matin", fiches, { jour: "2027-01-11" }).texte).toContain("\n## Le lundi, en plus");
+    expect(reglesDuPassage("le point du matin", fiches, { jour: "2027-01-12" }).texte).not.toContain("\n## Le lundi, en plus");
+    expect(programme).toMatch(/fiche\.mjs passage "\$mode" --jour/);
+  });
+
+  it("le dimanche à 22 h, sa semaine se relit ; l'examen de 10 h n'a aucun outil de l'app (2 janvier 2027)", () => {
+    const nuit = (jour?: string) => sectionsDuJour("la préparation de nuit", jour);
+    expect(nuit("2027-01-10")).toEqual(["Ton bilan du dimanche soir"]);
+    for (const j of ["2027-01-04", "2027-01-07"]) expect(nuit(j), j).toEqual([]);
+    expect(nuit(undefined)).toEqual(["Ton bilan du dimanche soir"]);
+    const dimanche = reglesDuPassage("la préparation de nuit", fiches, { jour: "2027-01-10" });
+    expect(dimanche.manque).toEqual([]);
+    for (const x of ["qualite_alfred", "pages_vente", "etat/suivi.md", "Le carnet de phrases"]) expect(dimanche.texte, x).toContain(x);
+    expect(programme).toContain("Ton bilan du dimanche soir");
+  });
+
+  it("avant une page de vente, un seul kit : le deal, la page, l'idée, la réponse (guide de Gianni et Marc, janvier 2027)", () => {
+    const { texte, manque } = rendre(KITS.page, fiches);
+    expect(manque).toEqual([]);
+    for (const x of ["`ouvrir_deal`", "`preparer_page_vente`", "`mettre_en_ligne_page_vente`", "Deux ou trois idées par créateur", "Ce qui nous intéresse", "zéro erreur"]) expect(texte, x).toContain(x);
+    expect(tronc).toContain("`kit page`");
   });
 
   it("alfred.sh les colle, et revient aux fiches entières si la commande échoue", () => {

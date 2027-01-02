@@ -6,16 +6,20 @@
 // qui est dit dans un appel ne va dans un journal : mcp_log garde l'identifiant seul
 // (_shared/mcpJournal.ts), le journal des agents « Appel traité ». Règles pures : _shared/appels.ts.
 // Le texte entier n'entre pas par ici : le programme de l'iMac l'envoie lui même (alfred-pont, action « appel »).
+// Un appel que Duo Calls App n'a pas enregistré (raconté par Marc, transcription, copilote) se dépose pareil, sans id.
+// Avec un créateur du roster, l'appel compte aussi comme un point avec lui : sa date et la suivante vont dans son
+// journal d'accompagnement (teteATeteDb.ts), jamais ce qui s'est dit.
 // ============================================================================
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import type { AdminTool } from "./admin.ts";
 import type { Ctx } from "./oauth.ts";
 import { ACTION_VISIO, detailVisio, estResultat, RESULTATS } from "../_shared/apresVisio.ts";
-import { type ActionAppel, type Appel, chercherAppels, COLONNES_APPEL, compteActions, type Fiches, ID_APPEL, lireActions, lireAppel, lireDepot, promessesSansSuite, rangerPoints, quiEstCe, texteAppel } from "../_shared/appels.ts";
+import { type ActionAppel, type Appel, appelDejaLa, appelDuRdv, chercherAppels, COLONNES_APPEL, compteActions, type Fiches, ID_APPEL, idRaconte, lireActions, lireAppel, lireDepot, memeHeure, promessesSansSuite, rangerPoints, quiEstCe, texteAppel } from "../_shared/appels.ts";
 import { ilikeExact } from "../_shared/ilikeExact.ts";
 import { lignePage } from "../_shared/lienApp.ts";
 import { nomDuRoster } from "../_shared/nomRoster.ts";
+import { enleverPoint, noterPoint } from "../_shared/teteATeteDb.ts";
 import { str } from "../_shared/texteSur.ts";
 import { toutLire } from "../_shared/toutLire.ts";
 
@@ -27,13 +31,31 @@ const jourParis = () => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Par
 const pasEncore = (e: { code?: string } | null) => e?.code === "42P01" || e?.code === "PGRST205";
 const rate = (e: { code?: string } | null): Rate => fail(pasEncore(e) ? "Les appels ne sont pas encore ouverts dans TTP Suite : le SQL du 1er janvier 2027 n'est pas lancé." : "Base illisible pour le moment, réessaie dans un instant.");
 
+/** Ce compte lit-il les appels ? `panne` : la base n'a pas répondu, on ne sait donc pas. */
+export async function lecteurAppels(sb: SupabaseClient, ctx: Ctx): Promise<{ oui: boolean; panne?: { code?: string } }> {
+  if (!ctx.founder || ctx.nomAgent) return { oui: false };
+  const { data, error } = await sb.from("appels_lecteurs").select("user_id").eq("user_id", ctx.userId).maybeSingle();
+  return error ? { oui: false, panne: error } : { oui: !!data };
+}
 /** null : ce compte a le droit. Le service passe outre les règles de la base : c'est ici que la porte se ferme. */
 export async function refusAppels(sb: SupabaseClient, ctx: Ctx): Promise<Rate | null> {
-  const ferme = fail("Les appels sont réservés à Marc et Gianni.");
-  if (!ctx.founder || ctx.nomAgent) return ferme;
-  const { data, error } = await sb.from("appels_lecteurs").select("user_id").eq("user_id", ctx.userId).maybeSingle();
-  return error ? rate(error) : data ? null : ferme;
+  const l = await lecteurAppels(sb, ctx);
+  return l.oui ? null : l.panne ? rate(l.panne) : fail("Les appels sont réservés à Marc et Gianni.");
 }
+
+/** L'appel déjà rangé pour ce rendez-vous, et le doute s'il y en a un (appelDuRdv, _shared/appels.ts). `panne` : rien n'est sûr. */
+export async function appelDeCeRdv(sb: SupabaseClient, o: { id: string; jour: string; heure: string; noms: readonly unknown[] }): Promise<{ id: string; sur: boolean } | { panne: { code?: string } } | null> {
+  const [ranges, rdvs] = await Promise.all([
+    sb.from("appels_resumes").select("id, contact, marque, heure").eq("jour", o.jour),
+    sb.from("events").select("id, time, title, who").eq("date", o.jour).in("type", ["call", "reunion"]).eq("deleted", false).limit(100),
+  ]);
+  const panne = ranges.error ?? rdvs.error;
+  if (panne) return { panne };
+  const autres = ((rdvs.data as Json[] | null) ?? []).filter((e) => String(e.id).toLowerCase() !== o.id).map((e) => ({ heure: e.time, noms: [e.title, e.who] }));
+  return appelDuRdv((ranges.data as Json[] | null) ?? [], o, autres);
+}
+/** Un appel rangé à cette heure là sous un autre nom : peut-être le même. Alfred le vérifie, rien n'est perdu. */
+export const DOUTE = (id: string) => `Un autre appel est rangé vers cette heure là [appel ${id}], sous un autre nom. Lis le (lire_appels) : si c'est le même, réunis les deux comptes rendus sous ce premier id et retire celui ci (retirer_appel).`;
 
 /** Le contact désigné par son id, son adresse ou sa marque ; null s'il n'y en a pas un seul. */
 async function contactDe(sb: SupabaseClient, v: string): Promise<string | null> {
@@ -45,7 +67,32 @@ async function contactDe(sb: SupabaseClient, v: string): Promise<string | null> 
   return data?.length === 1 ? String((data[0] as Json).id) : null;
 }
 
-const enMinutes = (h: unknown) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(h ?? "")); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+/**
+ * L'id et l'heure d'un appel que Duo Calls App n'a pas enregistré : ceux de son rendez-vous, sinon un id tiré de la
+ * personne, du jour et de l'heure. S'il est déjà là (enregistré, ou raconté une première fois), on le complète.
+ */
+async function appelRaconte(sb: SupabaseClient, a: Json, rdv: string): Promise<{ id: string; heure: string; doute?: string } | Rate> {
+  const jour = str(a.date, 10), contact = str(a.contact, 120);
+  const dejaLa = (x: string) => fail(`Cet appel est déjà dans la page Appels [appel ${x}] : lis le (lire_appels), ajoute ce qui manque sans rien enlever, et redonne cet \`id\`.`);
+  let id = "", heure = str(a.heure, 5);
+  if (rdv) {
+    const { data, error } = ID_APPEL.test(rdv) ? await sb.from("events").select("id, date, time, title, who").eq("id", rdv).maybeSingle() : { data: null, error: null };
+    if (error) return rate(error);
+    const ev = data as Json | null;
+    if (!ev || String(ev.date ?? "").slice(0, 10) !== jour) return fail("`rdv` n'est pas un rendez-vous de ce jour là : planning donne son id. Pas de rendez-vous : sans `rdv`, avec `heure`.");
+    id = rdv;
+    heure ||= String(ev.time ?? "").slice(0, 5);
+    const deja = await appelDeCeRdv(sb, { id, jour, heure, noms: [contact, a.marque, ev.title, ev.who] });
+    if (deja && "panne" in deja) return rate(deja.panne);
+    return deja?.sur ? dejaLa(deja.id) : { id, heure, ...(deja ? { doute: DOUTE(deja.id) } : {}) };
+  }
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(heure)) return fail("Un appel sans enregistrement ni rendez-vous : donne `heure` (HH:MM, même à peu près), sinon il serait rangé deux fois.");
+  id = await idRaconte(contact, jour, heure);
+  const { data: duJour, error } = await sb.from("appels_resumes").select("id, contact, heure").eq("jour", jour);
+  if (error) return rate(error);
+  const deja = appelDejaLa((duJour as Json[] | null) ?? [], { id, heure, contact });
+  return deja ? dejaLa(deja) : { id, heure };
+}
 
 /** Ce qu'il faut pour savoir avec qui était l'appel : créateurs, scouting, contacts, planning de cette heure là. */
 async function fichesPour(sb: SupabaseClient, type: string, jour: string, heure: string): Promise<Fiches | null> {
@@ -57,12 +104,10 @@ async function fichesPour(sb: SupabaseClient, type: string, jour: string, heure:
   ]);
   // Une lecture ratée cacherait un second « Yoan » : on ne conclut rien.
   if ([createurs, pool, sportifs, contacts, ev].some((x) => x.error)) return null;
-  const h = enMinutes(heure);
   return {
     createurs: createurs.data.map((c) => ({ id: String(c.id), nom: String(c.name ?? "") })), scouting: [...pool.data, ...sportifs.data].map((c) => ({ nom: String(c.name ?? "") })),
     contacts: contacts.data.map((c) => ({ id: String(c.id), marque: String(c.brand ?? ""), personne: String(c.person ?? "") })),
-    // L'appel commence de 20 minutes avant à une heure après le rendez-vous, comme dans duo.mjs.
-    rdvs: ((ev.data as Json[] | null) ?? []).filter((e) => { const m = enMinutes(e.time); return h !== null && m !== null && h >= m - 20 && h <= m + 60; }).map((e) => ({ id: String(e.id), titre: [e.title, e.who].filter(Boolean).join(" · ") })),
+    rdvs: ((ev.data as Json[] | null) ?? []).filter((e) => memeHeure(heure, e.time)).map((e) => ({ id: String(e.id), titre: [e.title, e.who].filter(Boolean).join(" · ") })),
   };
 }
 
@@ -116,15 +161,15 @@ const deposer: AdminTool = {
   name: "deposer_appel",
   title: "Déposer le compte rendu d'un appel",
   description:
-    "Range le compte rendu d'un appel enregistré par Duo Calls App dans la page Appels, lue par Marc et Gianni seulement. Comme celui d'une réunion : quelqu'un qui n'a pas entendu l'appel le comprend, une page au plus pour une heure, chaque point avec son moment, une partie vide absente. Même id : il est remplacé en entier. Chaque promesse porte sa `suite` : l'id de sa tâche, de son rendez-vous ou de sa carte, pris dans `actions`, ou « a_verifier ». Chaque information de `a_savoir` aussi : l'id de sa note de mémoire, de son rendez-vous, de son idée…, ou « ici ». Sinon c'est refusé : l'appel n'est pas terminé. La réponse donne le compte exact à recopier dans le message à Marc. Le texte entier part tout seul, jamais ici. Jamais une confidence personnelle (santé, famille, argent privé). Un appel interne (entre Marc et Gianni) se dépose aussi, relié à aucune fiche. Un appel pas encore nommé est refusé. `rdv` et `resultat` notent aussi que la visio de l'agenda a eu lieu, sans rien écrire de ce qui s'est dit.",
+    "Range le compte rendu d'un appel dans la page Appels, lue par Marc et Gianni seulement : enregistré par Duo Calls App (son `id`), ou non (raconté par Marc, transcription, compte rendu transféré : sans `id`, avec `rdv` ou `heure`). Comme celui d'une réunion : quelqu'un qui n'a pas entendu l'appel le comprend, une page au plus pour une heure, chaque point avec son moment, une partie vide absente. Même id : il est remplacé en entier. Chaque promesse porte sa `suite` : l'id de sa tâche, de son rendez-vous ou de sa carte, pris dans `actions`, ou « a_verifier ». Chaque information de `a_savoir` aussi : l'id de sa note de mémoire, de son rendez-vous, de son idée…, ou « ici ». Sinon c'est refusé : l'appel n'est pas terminé. La réponse donne le compte exact à recopier dans le message à Marc. Le texte entier part tout seul, jamais ici. Jamais une confidence personnelle (santé, famille, argent privé). Un appel interne (entre Marc et Gianni) se dépose aussi, relié à aucune fiche. Un appel pas encore nommé est refusé. `rdv` et `resultat` notent aussi que la visio de l'agenda a eu lieu, sans rien écrire de ce qui s'est dit. Avec un créateur du roster, son point est noté chez lui, avec la date du prochain.",
   inputSchema: {
     type: "object",
     properties: {
-      id: { type: "string", description: "Identifiant de l'appel (node duo.mjs)" },
+      id: { type: "string", description: "Identifiant de l'appel (node duo.mjs, ou [appel …] de lire_appels). Absent seulement si Duo Calls App ne l'a pas enregistré" },
       contact: { type: "string", description: "Le nom écrit par Marc, sans « call avec »" },
       type: { type: "string", enum: ["createur", "marque", "interne"] },
       date: { type: "string", description: "AAAA-MM-JJ" },
-      heure: { type: "string", description: "HH:MM, heure de Paris" },
+      heure: { type: "string", description: "HH:MM, heure de Paris ; à peu près si Marc raconte un appel hors Planning" },
       duree_min: { type: "integer", minimum: 0, maximum: 1440 },
       presents: { type: "string", description: "Marc, Léa (Nova)" },
       resume: { type: "string", description: "L'essentiel, cinq phrases au plus" },
@@ -142,8 +187,9 @@ const deposer: AdminTool = {
       fiche: { type: "string", description: "La fiche contact : son id, son adresse ou sa marque exacte" },
       rdv: { type: "string", description: "Id du rendez-vous de l'agenda à cette heure là" },
       resultat: { type: "string", enum: Object.keys(RESULTATS), description: "Ce que ce rendez-vous a donné" },
+      prochain_point: { type: "string", description: "AAAA-MM-JJ, appel avec un créateur du roster : quand ils se reparlent. Pas dit : rien (le point déjà prévu reste, sinon dans 4 semaines)" },
     },
-    required: ["id", "contact", "type", "date", "resume"],
+    required: ["contact", "type", "date", "resume"],
     additionalProperties: false,
   },
   write: true,
@@ -151,7 +197,11 @@ const deposer: AdminTool = {
   run: async (sb, ctx, a) => {
     const non = await refusAppels(sb, ctx);
     if (non) return non;
-    const lu = lireDepot(a, jourParis());
+    const aujourdhui = jourParis(), rdv = str(a.rdv, 40).toLowerCase(), point = str(a.prochain_point, 10);
+    if (point && (!/^\d{4}-\d{2}-\d{2}$/.test(point) || Number.isNaN(Date.parse(point)))) return fail("`prochain_point` : AAAA-MM-JJ.");
+    const raconte = str(a.id, 40) ? null : await appelRaconte(sb, a, rdv);
+    if (raconte && "text" in raconte) return raconte;
+    const lu = lireDepot({ ...a, ...raconte }, aujourdhui);
     if ("erreur" in lu) return fail(lu.erreur);
     const actions = lireActions(a.actions);
     if ("erreur" in actions) return fail(actions.erreur);
@@ -162,7 +212,7 @@ const deposer: AdminTool = {
     lu.a_savoir = savoir.points;
     const souci = await controlerActions(sb, actions);
     if (souci) return fail(souci);
-    const notes: string[] = [];
+    const notes: string[] = raconte?.doute ? [raconte.doute] : [];
     // Un appel interne parle de plusieurs personnes : il ne s'affiche sur la fiche d'aucune.
     const interne = lu.type === "interne";
     let creator_id: string | null = null, contact_id = interne ? null : await contactDe(sb, str(a.fiche, 200));
@@ -180,24 +230,34 @@ const deposer: AdminTool = {
       if (!q.sur) notes.push(`Relié à aucune fiche : ${q.pourquoi}. Demande à Marc de qui il s'agit.`);
     }
     if (!interne && str(a.fiche, 200) && !contact_id) notes.push("Pas relié à une fiche contact : aucune, ou plusieurs.");
-    const { data: avant, error: eA } = await sb.from("appels_resumes").select("id").eq("id", lu.id).maybeSingle();
+    const { data: avant, error: eA } = await sb.from("appels_resumes").select("id, creator_id").eq("id", lu.id).maybeSingle();
     if (eA) return rate(eA);
     const { error } = await sb.from("appels_resumes").upsert({ ...lu, creator_id, contact_id, maj_le: new Date().toISOString() });
     if (interne && error?.code === "23514") return fail("Les appels internes ne sont pas encore ouverts dans la base : le compte rendu à Marc seulement, et préviens-le.");
     if (error) return rate(error);
     // Le journal des agents est lu par d'autres : ni nom, ni sujet.
     if (!avant) await sb.schema("agent").from("journal").insert({ action: "Appel traité" }).then(() => {}, () => {});
-    const rdv = str(a.rdv, 40).toLowerCase(), resultat = a.resultat;
+    // Chez le créateur, lu par toute l'équipe : la date et le prochain point, rien d'autre.
+    const avecLui = lu.type === "createur" && creator_id, ligne = ID_APPEL.test(rdv) ? `rdv-${rdv}` : `appel-${lu.id}`, autre = (avant as Json | null)?.creator_id;
+    if (autre && (autre !== creator_id || !avecLui)) {
+      const { data: c } = await sb.from("creators").select("name").eq("id", String(autre)).maybeSingle();
+      if (c) await enleverPoint(sb, String((c as Json).name), [ligne, `appel-${lu.id}`]).catch(() => notes.push("L'ancien nom garde un point qui n'était pas le sien : dis-le à Marc, il le retire de sa fiche."));
+    }
+    if (avecLui) {
+      const r = await noterPoint(sb, lu.contact, { id: ligne, date: lu.jour, type: "reunion", prochainPoint: point >= aujourdhui ? point : "" }, aujourdhui);
+      notes.push("erreur" in r ? `Point PAS noté chez ${lu.contact} : réessaie.` : `Point noté chez lui, le prochain le ${r.prochain.slice(8, 10)}/${r.prochain.slice(5, 7)}.`);
+    }
+    const resultat = a.resultat;
     if (rdv && estResultat(resultat)) {
       const { data: ev } = ID_APPEL.test(rdv) ? await sb.from("events").select("id, date").eq("id", rdv).maybeSingle() : { data: null };
       if (!ev || String((ev as Json).date ?? "").slice(0, 10) !== lu.jour) notes.push("Résultat du rendez-vous pas noté : cet id n'est pas un rendez-vous de ce jour là.");
       else {
-        const { error: eJ } = await sb.schema("agent").from("journal").insert({ action: ACTION_VISIO, detail: detailVisio({ rdv, resultat, marque: lu.marque ?? "", createur: "", resume: "Appel enregistré, compte rendu dans la page Appels", suite: "", date: "" }) });
+        const { error: eJ } = await sb.schema("agent").from("journal").insert({ action: ACTION_VISIO, detail: detailVisio({ rdv, resultat, marque: lu.marque ?? "", createur: "", resume: "compte rendu dans la page Appels", suite: "", date: "" }) });
         notes.push(eJ ? "Résultat du rendez-vous PAS noté : réessaie." : `Rendez-vous noté : ${RESULTATS[resultat]}.`);
       }
     }
     const sansMoment = [...lu.decide, ...lu.promesses, ...lu.a_savoir, ...lu.pas_tranche].filter((p) => !p.a).length;
-    return ok([`✓ Compte rendu ${avant ? "mis à jour" : "déposé"} dans la page Appels, visible par Marc et Gianni seulement.`, `Compte pour Marc : ${compteActions(actions)}.`, ...(sansMoment ? [`${sansMoment} point(s) sans moment : retrouve-les dans le texte et dépose de nouveau, sauf s'ils viennent du débrief de Marc.`] : []), ...(lu.pistes.length ? [`Lien de l'appel, pour la tâche de Gianni : ${lignePage("appels", lu.id)}`] : []), ...notes].join("\n"));
+    return ok([`✓ Compte rendu ${avant ? "mis à jour" : "déposé"} dans la page Appels, visible par Marc et Gianni seulement.`, `Compte pour Marc : ${compteActions(actions)}.`, ...(raconte ? [`Pour le corriger : \`id\` ${lu.id}.`] : []), ...(sansMoment && !raconte ? [`${sansMoment} point(s) sans moment : retrouve-les dans le texte et dépose de nouveau, sauf s'ils viennent du débrief de Marc.`] : []), ...(lu.pistes.length ? [`Lien de l'appel, pour la tâche de Gianni : ${lignePage("appels", lu.id)}`] : []), ...notes].join("\n"));
   },
 };
 

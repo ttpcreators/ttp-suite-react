@@ -204,10 +204,8 @@ export function AValiderFile({ items, alfredId, meta, agentBadge, origine, copie
   /** Ce que fait « Valider » pour cette proposition (infobulle). */
   const titreValiderDe = (a: FileItem) => {
     const geste = gesteValider(a, alfredId);
-    // Proposé par Alfred, ou par une autre connexion « agent autonome » (le texte le dit).
-    const parAlfred = !!alfredId && a.agent_id === alfredId;
-    return geste === "alfred_envoie" ? (parAlfred ? "Alfred l'envoie dans la minute (V)" : "L'agent l'envoie à son prochain passage (V)")
-      : geste === "alfred_fait" ? (parAlfred ? "Alfred fait exactement cette action (V)" : "L'agent fait exactement cette action (V)")
+    return geste === "alfred_envoie" ? "Le mail part dans la minute (V)"
+      : geste === "alfred_fait" ? "Exactement cette action, dans la minute (V)"
       : geste === "avancer_collab" ? "La collab avance à cette étape (V)"
       : geste === "copier_envoye" ? "Copie le message et le marque envoyé (V)"
       : "Marque comme fait (V)";

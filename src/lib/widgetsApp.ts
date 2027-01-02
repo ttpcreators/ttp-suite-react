@@ -12,7 +12,7 @@ import { buildDeepLink } from "./deepLink";
 import type { MailsPourToi } from "./mailsPourToi";
 import { formatEuro } from "./money";
 import { publicationEcheances, type PubliCollab } from "./planningEcheances";
-import { tacheDuCreateur, type AvecResponsable } from "./todoResponsable";
+import { estAAlfred, tacheDuCreateur, type AvecResponsable } from "./todoResponsable";
 import { evenementInterne, pourToi } from "./todoVisibility";
 
 /**
@@ -150,7 +150,7 @@ export function etatAgence(x: {
   now: Date;
 }): EtatWidgets {
   const jour = localISO(x.now);
-  const taches = tachesDe(x.todos.filter((t) => !tacheDuCreateur(t) && (!x.moi || !t.assignee || t.assignee === x.moi)));
+  const taches = tachesDe(x.todos.filter((t) => !tacheDuCreateur(t) && !estAAlfred(t) && (!x.moi || !t.assignee || t.assignee === x.moi)));
   let argent: EtatWidgets["argent"] = null;
   if (x.invoices) {
     const dues = x.invoices.filter((i) => ["wait", "late"].includes(invoiceTone(i, x.now).tone));

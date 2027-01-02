@@ -31,8 +31,8 @@ export const DEFAULT_TEMPLATES: Template[] = [
     title: "Contre-proposition tarif",
     body:
       "Bonjour {marque},\n\n" +
-      "Merci pour votre retour. Pour ce format, {créateur} est à [Montant], droits et exclusivité compris.\n\n" +
-      "Sur plusieurs contenus ou une diffusion plus courte, on peut bouger. Vous visez quel budget ?\n\n" +
+      "Merci pour votre retour. Pour ce format, {créateur} est à [Montant].\n\n" +
+      "Si c'est trop pour cette fois, on peut partir sur plus petit : une seule vidéo avec ses stories, ou des vidéos que {créateur} tourne pour vous et que vous publiez vous-même. Dites-moi ce qui vous parle le plus.\n\n" +
       "Marc",
   },
   {

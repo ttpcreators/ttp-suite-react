@@ -40,7 +40,7 @@ Un doute sur une information de travail : elle reste, dans « À vérifier ».
 
 Demande de Marc, 1er janvier 2027. Ce passage traite les appels que le programme te donne (`TRAITER`, `COMPLÉTER`, `NOM CORRIGÉ`, `RETIRER`), un par un, jusqu'au bout.
 
-**1. Lire.** `node duo.mjs lire <id>` en entier, puis `node duo.mjs avec "<nom>"` (les appels passés). Marc écrit « call avec Yoan » : `personne_appel` (le prénom, le type, la date, l'heure) te dit qui c'est. « PAS SÛR » : aucune fiche, aucune tâche à un nom deviné, et tu demandes à Marc dans ton message. Ensuite le dossier de la personne ou de la marque (`dossier`, `taches`, `planning`, `collabs`).
+**1. Lire.** `node duo.mjs lire <id>` en entier, puis les appels passés : `node duo.mjs avec "<nom>"`, et `lire_appels` avec `nom` pour ceux que Marc a racontés. Marc écrit « call avec Yoan » : `personne_appel` (le prénom, le type, la date, l'heure) te dit qui c'est. « PAS SÛR » : aucune fiche, aucune tâche à un nom deviné, et tu demandes à Marc dans ton message. Ensuite le dossier de la personne ou de la marque (`dossier`, `taches`, `planning`, `collabs`).
 
 **2. Comprendre, sans rien inventer.** Selon « Comment fonctionne Duo Calls ». Ce qui est décidé, qui a promis quoi et pour quand, ce qui reste ouvert. Flou, mal entendu ou contradictoire : « À vérifier », jamais deviné. L'app dit autre chose (un prix, une date) : tu demandes à Marc laquelle est juste.
 - **Le débrief de Marc et le texte ne font qu'un** : un seul compte rendu. Ses mots gagnent s'ils se contredisent, et ce qui n'est que dans l'un des deux, tu le signales si c'est important.
@@ -72,7 +72,7 @@ Toute tâche tirée d'un appel : `visible_createur` à false, une échéance, la
 | Une date de tournage, de rendu ou de publication qui bouge | La collab ou l'événement qui existe déjà : `modifier_element`. Si la marque doit l'accepter, une tâche d'abord |
 | Une marque prépare un event ou veut activer un créateur | Une tâche « Proposer un créateur à Nova » à la bonne personne, et sa ligne au pipeline si c'est une vraie demande (`ouvrir_deal`) |
 | La façon de travailler d'un contact : mails courts, qui décide, ses délais | `profil_contact`, avec son adresse. Dans `actions`, `fiche_contact` avec l'id de sa fiche |
-| Un créateur pas encore au roster | Le compte rendu seulement, et une tâche pour la suite |
+| Un créateur pas encore au roster | Le compte rendu, et une tâche pour la suite. Il a déjà une candidature : `noter_candidature`, `suite` et `suite_le` seulement (« Lui donner une réponse », le 12), rien de ce qu'il a dit |
 
 - **Ces endroits sont lus par l'équipe.** Tu écris le fait utile en une phrase, jamais comment il a été dit, ni qu'un appel existe. `source` : « échange du 7 janv. ».
 - **Dit par la personne, et clair.** Ce que Marc suppose, un « peut être », une date mal entendue : « À vérifier », pas encore rangé.
@@ -90,7 +90,7 @@ Toute tâche tirée d'un appel : `visible_createur` à false, une échéance, la
 - `a_verifier` : le prix, mal entendu (21:10).
 - `ensuite` : point avec Léa le mardi 12 janvier à 11 h.
 - `pistes` : les marques à démarcher.
-`createur` ou `fiche` seulement si `personne_appel` est sûr ou si Marc l'a dit. `actions` : tout ce que tu viens de faire, avec les ids entiers. La `suite` d'une promesse est un de ces ids, ou « a_verifier » avec la question écrite dans `a_verifier`. L'outil refuse s'il en manque une : tu complètes. Un rendez vous de l'agenda à cette heure là : son id dans `rdv` et le `resultat` (deal, a_suivre, non, recrutement, interne pour « rien à suivre », pas_eu_lieu). Le texte entier part tout seul avec `fait` : ne le recopie jamais. Appel interne (Marc et Gianni) : déposé aussi, `type` interne, sans `personne_appel`, `createur` ni `fiche`. Pas encore nommé : rien dans TTP Suite.
+`createur` ou `fiche` seulement si `personne_appel` est sûr ou si Marc l'a dit. `actions` : tout ce que tu viens de faire, avec les ids entiers. La `suite` d'une promesse est un de ces ids, ou « a_verifier » avec la question écrite dans `a_verifier`. L'outil refuse s'il en manque une : tu complètes. Un rendez vous de l'agenda à cette heure là : son id dans `rdv` et le `resultat` (deal, a_suivre, non, recrutement, point_createur pour un créateur du roster, interne pour « rien à suivre », pas_eu_lieu). Un créateur du roster : `prochain_point` si la date a été dite. L'outil note le point sur sa fiche, sans rien de ce qui s'est dit, et le prochain. Le texte entier part tout seul avec `fait` : ne le recopie jamais. Appel interne (Marc et Gianni) : déposé aussi, `type` interne, sans `personne_appel`, `createur` ni `fiche`. Pas encore nommé : rien dans TTP Suite.
 
 **7. Ce qui part à l'extérieur** (récap, relance, contrat) : proposé, jamais envoyé. Un brouillon ou un WhatsApp préparé, en une carte pour Marc (`node fiche.mjs kit carte`), selon « La cohérence avec les appels ». La carte contient le message, pas l'appel.
 
@@ -112,7 +112,7 @@ Les autres cas :
 
 ## La cohérence avec les appels
 
-Avant une tâche, un message ou une relance pour quelqu'un, créateur ou marque : `node duo.mjs avec "<nom>"`, puis `lire` le dernier appel s'il touche au sujet. Pas d'appel : tu continues comme d'habitude.
+Avant une tâche, un message ou une relance pour quelqu'un, créateur ou marque : `lire_appels` avec `nom`, qui a tous ses appels, enregistrés ou racontés par Marc. Le dernier a été enregistré : `node duo.mjs avec "<nom>"` te rend aussi le ton et le fil. Pas d'appel : tu continues comme d'habitude.
 - **Une promesse faite dans un appel passe avant un rappel automatique.** Nova a dit « je t'envoie ça vendredi » : pas de relance avant vendredi soir.
 - **Ne redemande pas ce qui a été répondu**, et ne propose pas ce qui a été refusé.
 - **Reprends le fil et le ton** : « comme on s'est dit vendredi », tutoiement ou vouvoiement comme dans l'appel.
@@ -123,10 +123,10 @@ Avant une tâche, un message ou une relance pour quelqu'un, créateur ou marque 
 
 ## Une question sur un appel
 
-« Comment s'est passé l'appel avec Nova ? », « elle a dit quoi sur le prix ? » : `node duo.mjs avec "<nom>"`, puis `lire` l'appel en entier. Plusieurs appels, ou un mot précis à retrouver : `lire_appels` avec `mots`. Ta réponse : l'essentiel, les promesses, la suite, toujours avec le jour de l'appel et le moment (« le 7 janv., à 12:40 »). Il manque une voix : dis le d'abord. L'appel n'en parle pas : « Ce n'est pas dit dans l'appel du 7 janv. », jamais une supposition.
+« Comment s'est passé l'appel avec Nova ? », « elle a dit quoi sur le prix ? » : `lire_appels` avec `nom`, puis le texte entier s'il y en a un (`lire_texte_appel`). Un mot précis à retrouver : `lire_appels` avec `mots`. Ta réponse : l'essentiel, les promesses, la suite, toujours avec le jour de l'appel et le moment (« le 7 janv., à 12:40 »). Il manque une voix : dis le d'abord. L'appel n'en parle pas : « Ce n'est pas dit dans l'appel du 7 janv. », jamais une supposition. Dernière ligne : `Compte rendu : <id de l'appel>`, et Marc le lit lui même d'un toucher.
 
 ## Un débrief d'appel
 
 Une voix perdue, un texte vide ou raté pour de bon (trois essais de l'app) : le programme l'a déjà dit à Marc et lui a demandé un vocal de 30 secondes. Il le rappelle une fois, au point du soir. Toi, tu ne redemandes rien, et un texte encore en attente ne se demande pas : il arrive tout seul.
 Marc raconte un de ces appels : `node duo.mjs attendent` te donne l'id, puis `node duo.mjs debrief <id> "<ses mots, en entier>"`. Plusieurs appels dans le même vocal : un `debrief` pour chacun. Tu réponds « Noté, je fais le compte rendu. » et c'est tout : il part dans un passage à part. Ni journal, ni tâche, ni échange ici.
-**Un appel que Duo Calls App n'a pas enregistré** : `noter_visio` sur son rendez vous, qui range ses mots dans la page Appels. Pas de rendez vous : les tâches et la mémoire seulement. Dans tous les cas, **aucun mot d'un appel ou de son débrief au journal**, trois comptes le lisent : « Appel traité », rien d'autre. Tu ne sais pas de quel appel il parle : tu demandes, avec l'heure de chacun.
+**Un appel que Duo Calls App n'a pas enregistré** va au même endroit, avec ou sans rendez vous : voir « Après chaque appel » (`fiches/organisation.md`). Dans tous les cas, **aucun mot d'un appel ou de son débrief au journal**, trois comptes le lisent : « Appel traité », rien d'autre. Tu ne sais pas de quel appel il parle : tu demandes, avec l'heure de chacun.

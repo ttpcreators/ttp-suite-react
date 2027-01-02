@@ -342,7 +342,7 @@ For headlines and CTAs, provide 2-3 options:
 
 Adaptation pour Alfred (ajoutée le 20 décembre 2026, à la demande de Marc). Elle passe avant tout ce qui précède :
 - Tu t'en sers pour ce qui doit **vendre** : une proposition à une marque, le texte d'un media kit, la page d'un créateur, un cas client. Pas pour un mail ordinaire ni un message à Marc.
-- La forme : une accroche qui parle du problème de la marque (pas de TTP), les preuves (vrais chiffres de l'app, cas clients avec accord écrit, avis de marques), puis un seul appel à l'action clair (« on cale 15 minutes jeudi ? »).
+- La forme : une accroche qui parle du problème de la marque (pas de TTP), les preuves (vrais chiffres de l'app, cas clients avec accord écrit, avis de marques), puis un seul appel à l'action clair (« dites-moi si l'idée vous plaît »), jamais un créneau demandé.
 - Chaque chiffre vient de l'app (`fiche_createur`, `stats_collab`, `cas_clients`) ; un chiffre douteux : « À VÉRIFIER ». Jamais de promesse de résultat.
 - En français, la voix de Marc (`fiches/voix.md`) ; `REDACTION.md` et la règle absolue de ton `CLAUDE.md` passent avant. La liste `references/ai-tells.md` vaut aussi en français : pas de « ce n'est pas X, c'est Y », pas de listes de trois négations.
 - Le document lui même : « Fabriquer un beau document » (`fiches/documents.md`), aux couleurs de TTP.

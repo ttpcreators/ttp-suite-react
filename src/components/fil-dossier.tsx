@@ -35,7 +35,7 @@ async function charger(marque: string, collabId?: string): Promise<Donnees> {
     parCollab ? supabase.from("documents").select("id,name,path,created_at,creator").in("collab_id", ids) : Promise.resolve({ data: [], error: null }),
     parCollab ? supabase.from("collab_steps").select("id,collab_id,step,reached_at").in("collab_id", ids) : Promise.resolve({ data: [], error: null }),
     supabase.schema("agent").from("actions").select("id,type,cible,contexte,statut,cree_le,traite_le").order("cree_le", { ascending: false }).limit(300),
-    supabase.schema("agent").from("journal").select("id,action,detail,cree_le").order("cree_le", { ascending: false }).limit(300),
+    supabase.schema("agent").from("journal").select("id,action,detail,cree_le").neq("action", "taches_montrees").order("cree_le", { ascending: false }).limit(300),
   ]);
   const taches = new Map<string, TacheFil>();
   for (const t of lignes<TacheFil>(tachesCollab)) taches.set(t.id, t);

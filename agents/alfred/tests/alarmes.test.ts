@@ -1,12 +1,13 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 // @ts-expect-error module .mjs sans types
-import { alarmesDues, boutonAlarme, boutonDate, boutonVisio, cleDate, creerAlarmes, datesARappeler, demandeRetard, fusionRdv, lireFaits, lireReperees, messageAlarme, messageDate, messageVisios, noterFait, parisMaintenant, rdvDuFichier, visiosDuSoir } from "../alarmes.mjs";
+import { alarmesDues, boutonAlarme, boutonDate, boutonVisio, cleDate, clesDuClavier, creerAlarmes, datesARappeler, demandeRetard, fusionRdv, lireFaits, lireReperees, messageAlarme, messageDate, messageVisios, noterFait, parisMaintenant, rdvDuFichier, visiosDuSoir, prochainSoir, suiteVisio, visiosFinies } from "../alarmes.mjs";
+import { bonMoment } from "../moments.mjs";
 // @ts-expect-error module .mjs sans types
-import { dueReminders, remettreRappel } from "../telegram.mjs";
+import { dossierPiece, dueReminders, remettreRappel } from "../telegram.mjs";
 
 const JOUR = "2026-12-29";
 const visio = { heure: "15:00", titre: "Visio Marque Exemple", lien: "https://meet.google.com/abc-defg-hij" };
@@ -39,7 +40,7 @@ describe("l'alarme avant un rendez-vous", () => {
 describe("les rendez-vous de l'app et du fichier", () => {
   it("l'app a raison quand un rendez-vous est décalé, le fichier complète", () => {
     const fichier = rdvDuFichier(`${JOUR} 14:00 · Visio Marque Exemple\n${JOUR} 9:30 · Appel ajouté\n2026-12-28 10:00 · Hier`, JOUR);
-    expect(fusionRdv([visio], fichier)).toEqual([visio, { heure: "09:30", titre: "Appel ajouté" }]);
+    expect(fusionRdv([visio], fichier)).toMatchObject([visio, { heure: "09:30", titre: "Appel ajouté" }]);
     expect(fusionRdv(undefined, fichier)).toHaveLength(2);
   });
   it("lit l'heure de Paris", () => {
@@ -79,6 +80,12 @@ describe("le tour d'alarme", () => {
     await tour(at("14:01"));
     expect(partis).toHaveLength(1);
   });
+  it("un créneau noté pour dans trois semaines n'efface pas ce qui a déjà sonné aujourd'hui ; hier, si", () => {
+    noterFait(here, "2026-12-28 09:00", "avant", 1, "2026-12-28");
+    noterFait(here, `${JOUR} 15:00`, "la", 1, JOUR);
+    noterFait(here, "2027-01-20 agenda:abcd", "vu", 1, JOUR);
+    expect(Object.keys(lireFaits(here))).toEqual([`${JOUR} 15:00`, "2027-01-20 agenda:abcd"]);
+  });
   it("sans l'app, le fichier de l'iMac suffit ; un envoi raté sera retenté", async () => {
     writeFileSync(join(here, "etat/rdv-du-jour.txt"), `${JOUR} 15:00 · Visio Marque Exemple\n`);
     let panne = true;
@@ -108,17 +115,21 @@ describe("la question du soir : une visio finie sans résultat", () => {
   });
   it("le message se lit d'un coup d'œil, le titre de l'invitation est échappé, les boutons tiennent dans Telegram", () => {
     const m = messageVisios([v], JOUR);
-    expect(m.text).toContain("<b>TA VISIO, ELLE A DONNÉ QUOI ?</b>\nVisio &lt;Marque&gt; &amp; Co (aujourd'hui à 15:00)");
+    expect(m.text).toContain("<b>TON APPEL, IL A DONNÉ QUOI ?</b>\nVisio &lt;Marque&gt; &amp; Co (aujourd'hui à 15:00)");
     expect(m.plain).toContain("Visio <Marque> & Co");
     expect(m.boutons).toEqual([[{ text: "Pas eu lieu", callback_data: `visio-non:${ID}` }, { text: "Rien à suivre", callback_data: `visio-rien:${ID}` }]]);
     const deux = messageVisios([v, { ...v, jour: "2026-12-28", titre: "Call une agence au nom très long" }], JOUR);
-    expect(deux.plain).toMatch(/TES 2 VISIOS[\s\S]*le 28\/12 à 15:00/);
+    expect(deux.plain).toMatch(/TES 2 APPELS[\s\S]*le 28\/12 à 15:00/);
     for (const b of deux.boutons.flat()) expect(Buffer.byteLength(b.callback_data)).toBeLessThanOrEqual(64);
   });
-  it("les boutons disent à Alfred quoi noter", () => {
-    expect(boutonVisio(`visio-non:${ID}`)).toMatch(new RegExp(`rdv ${ID}.*pas_eu_lieu`));
-    expect(boutonVisio(`visio-rien:${ID}`)).toMatch(/interne/);
-    expect(boutonVisio("rdv-la:2026-12-29 15:00")).toBeNull();
+  it("un toucher est noté par l'app ; Alfred ne travaille que pour recaler, ou si l'app n'a pas pu", () => {
+    const non = boutonVisio(`visio-non:${ID}`)!;
+    const rien = boutonVisio(`visio-rien:${ID}`)!;
+    expect([non, rien, boutonVisio("visio-tard"), boutonVisio("rdv-la:2026-12-29 15:00")]).toEqual([{ geste: "non", id: ID }, { geste: "rien", id: ID }, { geste: "tard" }, null]);
+    expect(suiteVisio(non, true)).toMatch(/déjà noté.*recaler/);
+    expect(suiteVisio(non, false)).toMatch(new RegExp(`rdv ${ID}.*pas_eu_lieu`));
+    expect(suiteVisio(rien, true)).toBeNull();
+    expect(suiteVisio(rien, false)).toMatch(/interne/);
   });
   it("part une fois, revient si l'envoi rate, et se tait en vacances", async () => {
     const here = mkdtempSync(join(tmpdir(), "visios-"));
@@ -138,6 +149,86 @@ describe("la question du soir : une visio finie sans résultat", () => {
   });
 });
 
+describe("juste après un appel", () => {
+  const ID = "00000000-0000-4000-8000-000000000001";
+  const ici = (heure: string) => ({ jour: JOUR, heure });
+  const v = (heure: string, n = 1) => ({ id: ID.replace(/1$/, String(n)), jour: JOUR, heure, titre: `Call ${n}` });
+  it("des appels qui s'enchaînent : une seule question, quand le dernier est fini", () => {
+    const rdvs = ["10:00", "10:30", "11:00", "11:30"].map((heure) => ({ heure, titre: heure }));
+    const finies = [v("10:00", 1), v("10:30", 2), v("11:00", 3)];
+    for (const h of ["10:45", "11:50", "12:14"]) expect(visiosFinies(finies, rdvs, {}, ici(h)), h).toEqual([]);
+    expect(visiosFinies(finies, rdvs, {}, ici("12:15"))).toHaveLength(3);
+    // Un autre appel dans 10 minutes : on attend sa fin. Dans 11 : il a le temps de répondre.
+    expect(visiosFinies(finies, [...rdvs, { heure: "12:30", titre: "x" }], {}, ici("12:20"))).toEqual([]);
+    expect(visiosFinies(finies, [...rdvs, { heure: "12:31", titre: "x" }], {}, ici("12:20"))).toHaveLength(3);
+  });
+  it("un appel prévu pour une heure n'est pas fini après 45 minutes : la fin de l'agenda compte, avec 5 minutes de marge", () => {
+    const rdvs = [{ heure: "14:00", titre: "Call 1", fin: "15:00" }];
+    const q = (h: string, r: object[] = rdvs, fini?: number) => visiosFinies([v("14:00")], r, {}, ici(h), fini).length;
+    expect([q("14:45"), q("15:00"), q("15:04"), q("15:05")]).toEqual([0, 0, 0, 1]);
+    // Prévu pour 30 minutes, ou sans fin connue : la règle d'avant.
+    expect([q("14:44", [{ heure: "14:00", titre: "x", fin: "14:30" }]), q("14:45", [{ heure: "14:00", titre: "x", fin: "14:30" }]), q("14:45", [{ heure: "14:00", titre: "x" }])]).toEqual([0, 1, 1]);
+    // Duo relié : 60 minutes au moins, et toujours la fin prévue.
+    expect([q("15:05", [{ heure: "14:00", titre: "x", fin: "15:30" }], 60), q("15:35", [{ heure: "14:00", titre: "x", fin: "15:30" }], 60)]).toEqual([0, 1]);
+    expect(bonMoment(ici("15:10"), { vu: 0, maintenant: 0, rdvs: [{ heure: "14:00", fin: "15:30" }] }, { auPlusTard: "10:00" })).toBe(false);
+  });
+  it("une fois par appel, ni la nuit ni tôt le matin ; un rendez-vous que l'app ne connaît pas compte aussi", () => {
+    expect(visiosFinies([v("15:00")], [], { [`${JOUR} debrief:${ID}`]: { demande: 1 } }, ici("16:00"))).toEqual([]);
+    expect(visiosFinies([v("20:30")], [], {}, ici("21:30"))).toEqual([]);
+    const hors = [{ heure: "15:00", titre: "Call Nova", horsApp: true }];
+    expect(visiosFinies([], hors, {}, ici("15:44"))).toEqual([]);
+    const m = messageVisios(visiosFinies([], hors, {}, ici("15:45")), JOUR, false);
+    expect(m.boutons[0].map((b) => b.callback_data)).toEqual(["debrief 15:00 : pas eu lieu", "debrief 15:00 : rien à suivre"]);
+    expect(visiosFinies([], hors, {}, ici("18:00"))).toEqual([]);
+  });
+  it("« plus tard » revient le soir même, et le soir ne redemande pas ce qui vient de l'être", () => {
+    const m = messageVisios([v("17:30")], JOUR, false);
+    expect(m.plain).toContain("Partage-le ici");
+    expect(m.boutons.at(-1)).toEqual([{ text: "Plus tard", callback_data: "visio-tard" }]);
+    const [cle] = clesDuClavier(m.boutons, JOUR);
+    const t = Date.parse("2026-12-29T18:00:00Z");
+    const soir = (f: object) => visiosDuSoir([v("17:30")], { [cle]: f }, ici("19:00"), t).length;
+    expect([soir({ demande: t - 45 * 60_000 }), soir({ demande: t - 121 * 60_000 }), soir({ demande: t - 45 * 60_000, tard: 1 })]).toEqual([0, 1, 1]);
+    expect(["2026-12-29 14:00", "2026-12-29 18:30", "2027-01-01 19:00", "2027-01-02 15:00"].map((x) => prochainSoir({ jour: x.slice(0, 10), heure: x.slice(11) }))).toEqual(["Ce soir, 19 h", "Demain, 19 h", "Lundi, 19 h", "Lundi, 19 h"]);
+  });
+  it("le jour de la mise à jour, ce que l'ancien programme a demandé ne se redemande pas", async () => {
+    const here = mkdtempSync(join(tmpdir(), "debrief-"));
+    mkdirSync(join(here, "etat"));
+    writeFileSync(join(here, "etat/rdv-debriefs.txt"), `${JOUR} 15:00 · Call 1\n`);
+    const partis: string[] = [];
+    const tour = creerAlarmes({ here, lireApp: async () => ({ jour: JOUR, rdv: [], finies: [v("15:00"), v("15:30", 2)] }), envoyer: async (m: { plain: string }) => void partis.push(m.plain) });
+    await tour(new Date("2026-12-29T15:30:00Z"));
+    expect(partis).toHaveLength(1);
+    expect(partis[0]).toContain("Call 2");
+    expect(partis[0]).not.toContain("Call 1");
+    rmSync(here, { recursive: true, force: true });
+  });
+  it("la liste est relue juste avant : Marc vient de raconter, rien ne part ; occupé ou compte rendu du copilote, rien", async () => {
+    const here = mkdtempSync(join(tmpdir(), "debrief-"));
+    mkdirSync(join(here, "etat/appels"), { recursive: true });
+    const a = (h: string) => new Date(`2026-12-29T${h}:00Z`); // Paris : une heure de plus
+    const partis: string[] = [];
+    let finies: object[] = [v("15:00")];
+    let occupe = true;
+    const tour = creerAlarmes({ here, lireApp: async () => ({ jour: JOUR, rdv: [], finies }), envoyer: async (m: { plain: string }) => void partis.push(m.plain), occupe: () => occupe });
+    await tour(a("14:46"));
+    [occupe, finies] = [false, []];
+    await tour(a("14:48"));
+    expect(partis).toEqual([]);
+    finies = [v("15:00")];
+    writeFileSync(join(here, "etat/appels/x.md"), "compte rendu");
+    utimesSync(join(here, "etat/appels/x.md"), a("14:30"), a("14:30"));
+    await tour(a("14:53"));
+    expect(partis).toEqual([]);
+    utimesSync(join(here, "etat/appels/x.md"), a("09:00"), a("09:00"));
+    await tour(a("14:54"));
+    await tour(a("15:30"));
+    expect(partis).toHaveLength(1);
+    expect(partis[0]).toContain("Call 1 (aujourd'hui à 15:00)");
+    rmSync(here, { recursive: true, force: true });
+  });
+});
+
 describe("les rappels à la minute", () => {
   it("un rappel de 15 h 45 est dû à 15 h 45, pas à 16 h, et revient si l'envoi rate", () => {
     const t = `- [ ] ${JOUR} 15:45 · Valider le mail à l'agence avant 16 h\n- [ ] ${JOUR} 18:00 · Autre`;
@@ -146,6 +237,11 @@ describe("les rappels à la minute", () => {
     expect(r.due).toEqual(["Valider le mail à l'agence avant 16 h"]);
     expect(remettreRappel(r.text, r.due[0])).toBe(t);
   });
+});
+
+it("deux audios de la même seconde ont chacun leur dossier, rangés par date", () => {
+  const at = new Date("2026-12-29T14:00:07Z");
+  expect([dossierPiece({ at, id: 41 }, 0), dossierPiece({ at, id: 42 }, 0), dossierPiece({ at, id: 42 }, 0, "lien"), dossierPiece({ at }, 3)]).toEqual(["20261229-140007-41", "20261229-140007-42", "20261229-140007-lien42", "20261229-140007-3"]);
 });
 
 describe("l'installation sur l'iMac", () => {

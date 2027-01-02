@@ -55,6 +55,17 @@ describe("les pages de vente d'Alfred", () => {
     expect((await b.lance("preparer_page_vente", { marque: "Nova", createurs: ["Inconnue"] })).isError).toBe(true);
   });
 
+  it("la liste dit quelle marque intéressée n'a pas encore sa page", async () => {
+    const b = base();
+    b.t.prospects.push({ id: "n2", brand: "Nova", creator: "LÉA EXEMPLE", stage: "Négociation" }, { id: "n3", brand: "Kora", stage: "Contact" });
+    expect((await b.lance("pages_vente", {})).text).toBe("Aucune page de vente. preparer_page_vente en crée une.\n\nÀ suivre :\n- Marques intéressées sans page : Nova (Léa Exemple). À préparer, sauf si le devis est déjà parti.");
+    await b.lance("preparer_page_vente", { marque: "Nova", createurs: ["Léa Exemple"] });
+    const r = await b.lance("pages_vente", {});
+    expect(r.text).toMatch(/^- Nova \(Léa Exemple\) · brouillon · version 1/);
+    expect(r.text).toMatch(/Pages à finir : Nova \(\d+ points?\)/);
+    expect(r.text).not.toMatch(/sans page|Kora/);
+  });
+
   it("une exclusivité en cours bloque la préparation", async () => {
     const b = base([{ id: "x", creator: "LÉA EXEMPLE", brand: "Rival", scope: "", competitors: ["Halto"], start: "2026-01-01", end: "2099-01-01" }]);
     const r = await b.lance("preparer_page_vente", { marque: "Rival", createurs: ["Zoé Test"] });

@@ -104,3 +104,13 @@ export function carteAction(a: { cible?: string | null; contexte?: string | null
     `<blockquote expandable>L'appel exact\n${esc(exact.length > max ? `${exact.slice(0, max)}…\n(suite dans la page Agents)` : exact)}</blockquote>`,
   ].filter(Boolean).join("\n\n");
 }
+
+/** Une action décidée tient en une ligne : l'état (HTML), ce qu'elle fait, pour qui ; le reste est replié. */
+export function carteActionDecidee(a: { cible?: string | null; contenu?: string | null }, etat: string, detail = ""): string {
+  const exact = String(a.contenu ?? "").trim();
+  const titre = [lireAction(a.contenu)?.titre, String(a.cible ?? "").trim()].filter(Boolean).join(" · ");
+  return [
+    `${etat}${titre ? ` · ${esc(coupe(titre, 160))}` : ""}${detail ? `\n${esc(detail)}` : ""}`,
+    exact ? `<blockquote expandable>${esc(exact.length > 3000 ? `${exact.slice(0, 3000)}…\n(suite dans la page Agents)` : exact)}</blockquote>` : "",
+  ].filter(Boolean).join("\n");
+}

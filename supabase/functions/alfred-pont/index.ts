@@ -48,14 +48,28 @@
 //       par l'iMac quand ils changent (lot 4 de docs/DONNEES-ET-ALFRED.md). Table absente (SQL
 //       2026-12-06 pas lancé) : { ok: false, absente: true }, rien ne casse
 //   { action: "rdv" }                     → les rendez-vous d'aujourd'hui où Marc est attendu
-//       ({ jour, rdv: [{ heure, titre, lien? }] }), pour l'alarme de l'iMac 10 minutes avant (23
+//       ({ jour, rdv: [{ heure, titre, lien?, fin? }] }), pour l'alarme de l'iMac 10 minutes avant (23
 //       décembre 2026) ; le lien Meet, lu dans Google Agenda, seulement pour ceux qui approchent.
-//       Vers 19 h, en plus : aDebriefer [{ id, jour, heure, titre }], les visios finies dont le
-//       résultat n'est pas noté, à redemander à Marc (27 décembre 2026, _shared/apresVisio.ts)
+//       Dès qu'un appel du jour est fini et pas raconté : finies [{ id, jour, heure, titre }] ; vers 19 h,
+//       en plus : aDebriefer, ceux à redemander à Marc (27 décembre 2026, _shared/apresVisio.ts)
 //       En journée, en plus : aCaler, les dates proposées par mail ou repérées par Alfred
 //       ({ reperees: [lignes de etat/dates-a-caler.txt] }) absentes de l'agenda (_shared/dateProposee.ts)
 //   { action: "verifier_texte", pour, texte } → { erreur } : ce qui est faux sur un créateur dans un texte
 //       WhatsApp (abonnés, compte, lien de connexion d'un autre, _shared/controleCreateur.ts), sinon null
+//   { action: "ordre", texte, at, carte?, dernier?, whatsapp? } → un ordre de Marc, écrit ou dit (« envoie tous
+//       les mails », « stop », 1er janvier 2027) : { fait, texte, important, reste, whatsapp }, voir ordre.ts.
+//       fait false : ce n'en est pas un, ou rien de sûr ; le message va à Alfred
+//   { action: "mail", fil, boite?, rang? } → le vrai mail, à montrer à Marc sous la réponse d'Alfred
+//       (1er janvier 2027, mail.ts) : { de, ts, objet, texte, pieces, url }, lecture seule
+//   { action: "candidatures", sansAttendre? } → les créateurs qui veulent nous rejoindre, à présenter à Marc
+//       aujourd'hui (trois au plus), et ceux qu'Alfred doit d'abord lire ; { action: "candidature", geste, id
+//       ou ids } → vue par Marc, ou sa réponse d'un toucher (1er janvier 2027, candidatures.ts)
+//   { action: "visio", geste, id }        → « Pas eu lieu » ou « Rien à suivre » touché par Marc : noté tout de
+//       suite, comme noter_visio (1er janvier 2027, visio.ts)
+//   { action: "retour", depuis }          → Marc revient après plusieurs heures : ce qui a bougé sans lui et
+//       la première chose à faire ; { neuf: false } : rien à dire (1er janvier 2027, retour.ts)
+//   { action: "sauvegarde", etape }       → sa mémoire, chaque heure : deposer { paquet, vu, repris }, reprendre
+//       { jour? }, archiver { nom, paquet }, etat (1er janvier 2027, sauvegarde.ts ; _shared/sauvegardeAgent.ts)
 //   { action: "appel", id, texte?, debrief?, manque? } → le texte entier d'un appel de Marc (agents/alfred/duo.mjs, 1er
 //       janvier 2027), rangé dans appels_textes une fois son résumé déposé, sinon { ok: false, absent: true } ;
 //       { action: "appel", id, retirer: true } → Marc a supprimé l'appel : résumé et texte effacés.
@@ -78,18 +92,25 @@ import { SANS_CLE } from "../_shared/cleAgent.ts";
 import { CALENDAR_ID, gcalFetch, getServiceClient, timingSafeEqualStr } from "../_shared/google.ts";
 import { meetLinkOf } from "../_shared/meetEvent.ts";
 import { paris } from "../_shared/rdv.ts";
-import { capturesDuKit, createurNomme, nouvellesCaptures, CLE_WHATSAPP_ATTENTE, LIEN_JOURS, STATUTS_OUVERTS, attenteWhatsApp, TYPES_A_COPIER, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, lienVisio, lireSuiviWhatsApp, minutesEntre, placeCapture, poserCapture, propositionDeRef, rappelsPropres, rdvDuJour, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
-import { ACTION_VISIO, aRedemander, visiosSansSuite } from "../_shared/apresVisio.ts";
+import { capturesDuKit, createurNomme, nouvellesCaptures, CLE_WHATSAPP_ATTENTE, LIEN_JOURS, STATUTS_OUVERTS, attenteWhatsApp, TYPES_A_COPIER, bucketDuChemin, cibleDePhoto, commandesGagnantes, depotLien, envoiHorsConnecteur, finPrevue, lienVisio, lireSuiviWhatsApp, minutesEntre, placeCapture, poserCapture, propositionDeRef, rappelsPropres, rdvDuJour, reglagesPropres, typeLien, typePhoto } from "../_shared/alfredPont.ts";
+import { ACTION_VISIO, aRedemander, finiesDuJour, visiosSansSuite } from "../_shared/apresVisio.ts";
 import { ACTION_DATE, datesACaler, datesDuJournal, datesReperees } from "../_shared/dateProposee.ts";
 import { capturable } from "../_shared/capturesStats.ts";
 import { PANNES_JOURS, TECHNIQUE_OR, pannesOutils, type AppelJournal } from "../_shared/pannesOutils.ts";
 import { DriveFail } from "../_shared/drive.ts";
 import { fichierAgence } from "./fichier.ts";
+import { executerOrdre } from "./ordre.ts";
+import { mailPourMarc } from "./mail.ts";
+import { candidatureTouchee, candidaturesDuMoment } from "./candidatures.ts";
+import { retourDeMarc } from "./retour.ts";
+import { visioTouchee } from "./visio.ts";
+import { sauvegarde } from "./sauvegarde.ts";
 import { creerLien } from "../_shared/lienCourtDb.ts";
 import { ligneJournal } from "../_shared/mcpJournal.ts";
 import { attachmentFromThread, fichiersDuFil, ouvrirPiece } from "../ttp-mcp/gmail.ts";
 import { enBase64, nomPropre, tailleBase64, typeAccepte, typeDuNom } from "../_shared/piecesJointes.ts";
 import { couper, texteSur } from "../_shared/texteSur.ts";
+import { actionDeLaNouvelle, nouvellesALivrer, type MailValide } from "../_shared/envoisValides.ts";
 import { BUCKET_PAGES } from "../_shared/pageVente.ts";
 
 const SECRET = Deno.env.get("ALFRED_PONT_SECRET") ?? "";
@@ -119,6 +140,28 @@ Deno.serve(async (req: Request) => {
   if (body.action === "vivant") {
     await db.from("agents").update({ vu_le: maintenant }).eq("id", alfred.id);
     return json({ ok: true });
+  }
+
+  if (body.action === "ordre") return json(await executerOrdre(getServiceClient(), body));
+
+  // Le vrai mail, replié sous la réponse d'Alfred (1er janvier 2027).
+  if (body.action === "mail") {
+    const r = await mailPourMarc(getServiceClient(), body);
+    return json(r, r.ok ? 200 : 404);
+  }
+
+  // Les candidatures, présentées par le programme jusqu'à la réponse de Marc (candidatures.ts), et son
+  // toucher sous la question après un appel (visio.ts) ; son retour après une absence (retour.ts) ; la mémoire
+  // d'Alfred, sauvegardée ou remise en place (sauvegarde.ts).
+  const geste = body.action === "candidatures" ? candidaturesDuMoment : body.action === "candidature" ? candidatureTouchee : body.action === "visio" ? visioTouchee : body.action === "retour" ? retourDeMarc : body.action === "sauvegarde" ? sauvegarde : null;
+  if (geste) {
+    try {
+      const r = await geste(getServiceClient(), body);
+      return json(r, "error" in r ? 400 : 200);
+    } catch (e) {
+      console.warn("alfred-pont", body.action, (e as Error).message);
+      return json({ error: (e as Error).message }, 500);
+    }
   }
 
   if (body.action === "passage") {
@@ -349,31 +392,38 @@ Deno.serve(async (req: Request) => {
   if (body.action === "rdv") {
     const sb = getServiceClient();
     const { jour, heure } = paris(new Date());
-    const { data, error } = await sb.from("events").select("time, title, type, google_event_id").eq("date", jour).eq("deleted", false).not("time", "is", null).limit(100);
+    const { data, error } = await sb.from("events").select("id, date, time, title, type, google_event_id").eq("date", jour).eq("deleted", false).not("time", "is", null).limit(100);
     if (error) return json({ error: error.message }, 500);
     const rdv = await Promise.all(rdvDuJour((data as Record<string, unknown>[] | null) ?? []).map(async ({ heure: h, titre, googleId }) => {
       const dans = minutesEntre(heure, h);
-      // Le lien ne sert qu'au moment de sonner : Google n'est pas relu toute la journée.
-      if (!googleId || dans < -10 || dans > 25) return { heure: h, titre };
+      // Le lien ne sert qu'au moment de sonner, l'heure de fin jusqu'à la fin : Google n'est pas relu toute la journée.
+      if (!googleId || dans < -180 || dans > 25) return { heure: h, titre };
       try {
         const res = await gcalFetch(sb, `/calendars/${encodeURIComponent(CALENDAR_ID)}/events/${encodeURIComponent(googleId)}`, {}, { maxRetries: 1 });
         const ev = res.ok ? await res.json() : null;
         const lien = ev ? lienVisio(meetLinkOf(ev), ev.location, ev.description) : "";
-        return { heure: h, titre, ...(lien ? { lien } : {}) };
+        const fin = finPrevue(ev);
+        return { heure: h, titre, ...(lien ? { lien } : {}), ...(fin ? { fin } : {}) };
       } catch {
         return { heure: h, titre }; // sans lien : l'alarme sonne quand même
       }
     }));
-    // Autour de 19 h seulement : le reste du temps, l'iMac n'en a pas besoin.
+    // Un appel fini aujourd'hui, ou la question de 19 h : le reste du temps, rien à lire de plus.
     let aDebriefer: ReturnType<typeof aRedemander> | undefined;
-    if (heure >= "18:50" && heure < "20:00") {
+    let finies: ReturnType<typeof finiesDuJour> = [];
+    const soir = heure >= "18:50" && heure < "20:00";
+    if (soir || visiosSansSuite((data as Record<string, unknown>[] | null) ?? [], [], { jour, heure }).length) {
       const il_y_a = (jours: number) => new Date(Date.now() - jours * 86_400_000);
       const [passes, notes] = await Promise.all([
         sb.from("events").select("id, date, time, title, type, deleted").gte("date", paris(il_y_a(6)).jour).lte("date", jour).in("type", ["call", "reunion"]).eq("deleted", false).limit(300),
         db.from("journal").select("action, detail, cree_le").eq("action", ACTION_VISIO).gte("cree_le", il_y_a(7).toISOString()).limit(500),
       ]);
       // Une lecture ratée : rien à redemander, plutôt qu'une question sur une visio déjà racontée.
-      if (!passes.error && !notes.error) aDebriefer = aRedemander(visiosSansSuite((passes.data as Record<string, unknown>[] | null) ?? [], (notes.data as Record<string, unknown>[] | null) ?? [], { jour, heure }), jour);
+      if (!passes.error && !notes.error) {
+        const visios = visiosSansSuite((passes.data as Record<string, unknown>[] | null) ?? [], (notes.data as Record<string, unknown>[] | null) ?? [], { jour, heure });
+        finies = finiesDuJour(visios, jour);
+        if (soir) aDebriefer = aRedemander(visios, jour);
+      }
     }
     // Les dates proposées par mail (ou repérées par Alfred) qui ne sont pas à l'agenda : l'iMac le redit.
     let aCaler: ReturnType<typeof datesACaler> = [];
@@ -386,7 +436,7 @@ Deno.serve(async (req: Request) => {
       if (agenda.error || proposees.error) console.warn("alfred-pont dates à caler", agenda.error?.message ?? proposees.error?.message);
       else aCaler = datesACaler([...datesDuJournal((proposees.data as Record<string, unknown>[] | null) ?? []), ...datesReperees(body.reperees)], (agenda.data as Record<string, unknown>[] | null) ?? [], { jour, heure });
     }
-    return json({ ok: true, jour, rdv, ...(aDebriefer?.length ? { aDebriefer } : {}), ...(aCaler.length ? { aCaler } : {}) });
+    return json({ ok: true, jour, rdv, ...(finies.length ? { finies } : {}), ...(aDebriefer?.length ? { aDebriefer } : {}), ...(aCaler.length ? { aCaler } : {}) });
   }
 
   // Le texte entier d'un appel, envoyé par l'iMac (agents/alfred/duo.mjs). Seul l'état de l'envoi est rendu.
@@ -403,7 +453,9 @@ Deno.serve(async (req: Request) => {
     const { data, error } = await sb.from("appels_resumes").select("id").eq("id", t.id).maybeSingle();
     if (error) return json({ error: "base" }, 500);
     if (!data) return json({ ok: false, absent: true });
-    const { error: e } = await sb.from("appels_textes").upsert({ ...t, maj_le: maintenant });
+    // Ce qui manque dans l'envoi n'efface pas ce qui est déjà là (un Mac neuf n'a plus les mots du débrief).
+    const neuf = { id: t.id, manque: t.manque, ...(t.texte ? { texte: t.texte } : {}), ...(t.debrief ? { debrief: t.debrief } : {}) };
+    const { error: e } = await sb.from("appels_textes").upsert({ ...neuf, maj_le: maintenant });
     return e ? json({ error: "base" }, 500) : json({ ok: true });
   }
 
@@ -465,10 +517,15 @@ Deno.serve(async (req: Request) => {
   // « * » : la colonne silencieux (nouvelle discrète, SQL 2026-12-06-alfred-evenements.sql) part
   // dès qu'elle existe, sans casser la lecture avant le SQL. L'iMac garde une nouvelle discrète
   // pour son passage suivant au lieu de se réveiller.
-  const { data: ev, error: eEv } = await db.from("evenements").select("*").is("livre_le", null).order("cree_le").limit(50);
+  const { data: ev, error: eEv } = await db.from("evenements").select("*").is("livre_le", null).order("cree_le").limit(200);
   if (eEv) erreurs.push(`evenements : ${eEv.message}`);
-  const evenements = (ev as Record<string, any>[] | null) ?? [];
-  if (evenements.length) await db.from("evenements").update({ livre_le: maintenant }).in("id", evenements.map((e) => e.id));
+  // Ce que Marc valide, le serveur le fait lui même (1er janvier 2027, _shared/envoisValides.ts) :
+  // Alfred n'apprend que le résultat, ou reprend la main si rien n'est fait après 5 minutes.
+  const nouvelles = (ev as Record<string, any>[] | null) ?? [];
+  const validees = nouvelles.filter((e) => e.type === "valide_dans_app").map((e) => actionDeLaNouvelle(e.detail)).filter((x): x is string => !!x);
+  const { data: va } = validees.length ? await db.from("actions").select("id, type, statut, contexte, outil, valide_par, valide_le, traite_le, reporte_jusqu, grant_id").in("id", validees) : { data: [] };
+  const { donner: evenements, livres } = nouvellesALivrer(nouvelles as { id: string; [k: string]: any }[], new Map(((va as MailValide[] | null) ?? []).map((a) => [a.id, a])), Date.now());
+  if (livres.length) await db.from("evenements").update({ livre_le: maintenant }).in("id", livres);
   const { data: dm, error: eDm } = await db.from("demandes").select("id, texte, contexte, lien, auteur, cree_le").eq("statut", "nouvelle").order("cree_le").limit(10);
   if (eDm) erreurs.push(`demandes : ${eDm.message}`);
   const demandes = (dm as Record<string, any>[] | null) ?? [];

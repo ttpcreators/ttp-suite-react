@@ -16,6 +16,7 @@ import { enLangue, languePage, type LanguePage } from "./pageVenteLangue.ts";
 import { pointsDuCreateur, type Donnees, type ReleveLu } from "./pointsCreateur.ts";
 import { arrondi } from "./prixGrille.ts";
 import { prixCampagne, prixEnsemble, REMISES_ENSEMBLE } from "./prixEnsemble.ts";
+import { presenteEnAgence } from "./talentManager.ts";
 import { couper } from "./texteSur.ts";
 
 type Json = Record<string, unknown>;
@@ -429,6 +430,8 @@ export function problemes(p: PageVente, jour: string): string[] {
   for (const [ou, t] of textes(pub)) {
     const m = INTERNE.exec(t);
     if (m) out.push(`« ${m[2]} » est un mot interne (${ou})`);
+    const agence = presenteEnAgence(t);
+    if (agence) out.push(`« ${agence} » présente TTP comme une agence (${ou}) : écris « Marc, talent manager », « les créateurs que j'accompagne »`);
   }
   return [...new Set(out)];
 }
@@ -704,6 +707,33 @@ export type Suivi = { ouvertures: number; derniere: string | null };
 export function resumeSuivi(lignes: readonly LigneSuivi[]): Suivi {
   const o = lignes.filter((l) => l.type === "ouverture").map((l) => l.created_at).sort();
   return { ouvertures: o.length, derniere: o[o.length - 1] ?? null };
+}
+
+/** Une négociation ouverte du pipeline : la marque a montré un vrai intérêt. */
+export type DealOuvert = { id: string; brand: string | null; creator?: string | null };
+export type PageSuivie = LignePage & { marque: string; prospect_id?: string | null; derniere?: string | null };
+
+/**
+ * Ce qui demande un geste sur les pages de vente, et rien d'autre (guide de vente de Gianni, janvier
+ * 2027) : une marque intéressée sans page, un brouillon prêt, un brouillon à finir, un lien ouvert sans
+ * suite depuis trois jours, un lien qui expire dans la semaine. Vide : rien à en dire.
+ */
+export function pagesASuivre(pages: readonly PageSuivie[], deals: readonly DealOuvert[], jour: string): string[] {
+  const nom = (d: DealOuvert) => `${d.brand}${d.creator ? ` (${d.creator})` : ""}`;
+  const sans = deals.filter((d) => plier(d.brand) && !pages.some((p) => p.prospect_id === d.id || plier(p.marque) === plier(d.brand)));
+  const neuves = pages.filter((p) => etatPage(p, jour) === "brouillon").map((p) => ({ marque: p.marque, manque: problemes(lirePage(p.brouillon), jour).length }));
+  const ici = pages.filter((p) => etatPage(p, jour) === "en_ligne");
+  const calmes = ici.filter((p) => p.derniere && p.derniere.slice(0, 10) <= plusJours(jour, -3));
+  const fin = (p: PageSuivie) => lirePage(p.publie).validite;
+  const expirent = ici.filter((p) => fin(p) <= plusJours(jour, 7));
+  const ligne = (titre: string, l: string[], suite = "") => (l.length ? [`- ${titre} : ${l.slice(0, 8).join(", ")}${l.length > 8 ? ` et ${l.length - 8} autres` : ""}.${suite}`] : []);
+  return [
+    ...ligne("Marques intéressées sans page", sans.map(nom), " À préparer, sauf si le devis est déjà parti."),
+    ...ligne("Pages prêtes, il manque le oui de Marc", neuves.filter((x) => !x.manque).map((x) => x.marque)),
+    ...ligne("Pages à finir", neuves.filter((x) => x.manque).map((x) => `${x.marque} (${x.manque} point${x.manque > 1 ? "s" : ""})`)),
+    ...ligne("Ouvertes sans suite depuis trois jours ou plus", calmes.map((p) => `${p.marque} (le ${jourFr(p.derniere!.slice(0, 10))})`), " Vérifie d'abord qu'elle n'a pas répondu. Jamais un mot à la marque sur son ouverture."),
+    ...ligne("Expirent dans la semaine", expirent.map((p) => `${p.marque} (le ${jourFr(fin(p))})`)),
+  ];
 }
 
 /** L'alerte de Marc (Telegram). */

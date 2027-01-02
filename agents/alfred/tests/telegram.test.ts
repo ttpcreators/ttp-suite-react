@@ -383,9 +383,9 @@ describe("raccourcis des créateurs", () => {
 
     it("ajoute une seule fois les nouvelles commandes", () => {
       const a = ajouterCommandes("/point = Où j'en suis\n", "");
-      expect(a.nouvelles).toEqual(["/valider", "/createurs", "/maj", "/ou", "/calme", "/ecoute", "/appel", "/raccroche", "/tri", "/tour"]);
+      expect(a.nouvelles).toEqual(["/valider", "/createurs", "/maj", "/ou", "/calme", "/ecoute", "/appel", "/raccroche", "/tri", "/tour", "/sauvegarde"]);
       expect(a.texte).toContain("/valider = ");
-      const b = ajouterCommandes("/point = Où j'en suis\n", "/valider\n/createurs\n/maj\n/ou\n/calme\n/ecoute\n/appel\n/raccroche\n/tri\n/tour\n");
+      const b = ajouterCommandes("/point = Où j'en suis\n", "/valider\n/createurs\n/maj\n/ou\n/calme\n/ecoute\n/appel\n/raccroche\n/tri\n/tour\n/sauvegarde\n");
       expect(b.nouvelles).toEqual([]);
       expect(b.texte).toBe("/point = Où j'en suis\n");
     });
@@ -400,6 +400,9 @@ describe("raccourcis des créateurs", () => {
       const perso = "/whatsapp = Seulement les créateurs\n";
       expect(changerCommandes(perso)).toEqual({ texte: perso, changees: [] });
       expect(COMMANDES_DE_BASE).toContain("/whatsapp = Réponds à tous ceux qui attendent ma réponse sur WhatsApp");
+      // /taches (1er janvier 2027) : même règle, et son nouveau texte est celui de la liste de base.
+      expect(changerCommandes("/taches = Mes tâches du jour et en retard\n/argent = Factures\n").texte).toBe("/taches = Ce que je dois faire, dans l'ordre\n/argent = Factures\n");
+      expect(COMMANDES_DE_BASE).toContain("/taches = Ce que je dois faire, dans l'ordre");
     });
 
     it("range un mail remis à plus tard dans la liste à valider", () => {
@@ -453,6 +456,18 @@ describe("raccourcis des créateurs", () => {
       expect(mediaOf({ document: { file_id: "a", file_name: "m.eml", mime_type: "application/octet-stream" } })?.kind).toBe("mail");
       expect(mediaOf({ document: { file_id: "a", file_name: "notes.txt", mime_type: "text/plain" } })?.kind).toBe("texte");
       expect(mediaOf({ document: { file_id: "a", file_name: "x.xlsx", mime_type: "application/vnd.ms-excel" } })?.kind).toBe("autre");
+    });
+
+    it("un fichier audio est un enregistrement, jamais la voix de Marc ; un vocal transféré porte sa marque", () => {
+      const recu = (m: object) => marcMessages([{ update_id: 1, message: { message_id: 5, date: 1, chat: { type: "private" }, from: { id: 42 }, ...m } }], 42).kept[0];
+      const appel = recu({ audio: { file_id: "a", file_name: "appel.m4a", duration: 1260, file_size: 9_000_000 } });
+      expect(appel.voice).toBeUndefined();
+      expect(appel.media).toMatchObject({ kind: "son", name: "appel.m4a", duree: 1260 });
+      expect(mediaOf({ document: { file_id: "a", file_name: "Call Nova.MP3", mime_type: "application/octet-stream" } })?.kind).toBe("son");
+      expect(mediaOf({ document: { file_id: "a", file_name: "x", mime_type: "audio/mp4" } })?.kind).toBe("son");
+      expect(recu({ voice: { file_id: "v" } })).toMatchObject({ voice: "v" });
+      expect(recu({ voice: { file_id: "v" } }).transfert).toBeUndefined();
+      expect(recu({ voice: { file_id: "v" }, forward_origin: { type: "hidden_user", sender_user_name: "Julie" } })).toMatchObject({ voice: "v", transfert: true });
     });
 
     it("marque un message transféré comme une information", () => {
@@ -945,7 +960,7 @@ describe("Les trois niveaux d'alerte (13 décembre 2026)", () => {
 });
 
 describe("Les trois niveaux dans la boucle d'envoi (13 décembre 2026)", () => {
-  const ENV = ["ALFRED_MODE", "ALFRED_SOIR_A_VENIR", "ALFRED_H_SOIR", "ALFRED_RECU", "ALFRED_RECU_IDS"] as const;
+  const ENV = ["ALFRED_MODE", "ALFRED_SOIR_A_VENIR", "ALFRED_H_SOIR", "ALFRED_RECU", "ALFRED_RECU_IDS", "ALFRED_ENVOI"] as const;
   const avant: Record<string, string | undefined> = {};
   beforeEach(() => {
     for (const k of ENV) avant[k] = process.env[k];
@@ -1032,6 +1047,17 @@ describe("Les trois niveaux dans la boucle d'envoi (13 décembre 2026)", () => {
     err.mockRestore();
     expect(existsSync(join(here, "etat/envoi/.echec"))).toBe(true);
     rmSync(here, { recursive: true, force: true });
+  });
+
+  it("il a lu un appel pour répondre : son message porte « (appel) » dans la conversation, sauf pour une demande de l'app", async () => {
+    const sortie = `${JSON.stringify({ message: { content: [{ type: "tool_use", id: "a", name: "mcp__ttp_alfred__lire_appels" }] } })}\n${JSON.stringify({ message: { content: [{ type: "tool_result", tool_use_id: "a", content: "Nova : trois vidéos" }] } })}\n`;
+    for (const [recu, entete] of [["Nova veut quoi ?", "· Alfred (appel)\nTrois"], ["(demande écrite dans l'app)\nNova veut quoi ?", "· Alfred\nTrois"]]) {
+      const { here, envoyer } = preparer({ "01-resume.txt": "Trois vidéos." }, { ALFRED_MODE: "la réponse à Marc", ALFRED_RECU: "etat/recu.txt", ALFRED_ENVOI: "etat/envoi" }, `[sam. 2 janv., 10:59] (message n° 1) ${recu}\n`);
+      writeFileSync(join(here, "etat/sortie.json"), sortie);
+      await envoyer();
+      expect(readFileSync(join(here, "etat/conversation.md"), "utf8")).toContain(entete);
+      rmSync(here, { recursive: true, force: true });
+    }
   });
 
   it("une veille qui a pris un toucher « J'ai envoyé » envoie quand même son travail", async () => {

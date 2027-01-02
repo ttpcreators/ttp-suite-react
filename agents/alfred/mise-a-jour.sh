@@ -81,7 +81,13 @@ neuf="$tmp/alfred"
 for f in installer.sh alfred.sh verrou.sh ecoute.sh telegram.mjs spark.mjs passage.mjs contrats.mjs texte.mjs photo.mjs fiche.mjs CLAUDE.md mise-a-jour.sh fiches/points.md; do
   [ -s "$neuf/$f" ] || { note "version $sha incomplète ($f manquant), pas installée"; dire_si_demande "Cette mise à jour est incomplète, je ne l'installe pas. Je reste sur ma version actuelle."; exit 0; }
 done
-zsh -n "$neuf/alfred.sh" && zsh -n "$neuf/verrou.sh" && zsh -n "$neuf/installer.sh" && node --check "$neuf/telegram.mjs" && node --check "$neuf/spark.mjs" && node --check "$neuf/passage.mjs" && node --check "$neuf/contrats.mjs" && node --check "$neuf/texte.mjs" && node --check "$neuf/photo.mjs" && node --check "$neuf/fiche.mjs" && { [ ! -f "$neuf/whatsapp.mjs" ] || node --check "$neuf/whatsapp.mjs"; } && { [ ! -f "$neuf/alarmes.mjs" ] || node --check "$neuf/alarmes.mjs"; } && { [ ! -f "$neuf/duo.mjs" ] || node --check "$neuf/duo.mjs"; } && { [ ! -f "$neuf/araignee.mjs" ] || node --check "$neuf/araignee.mjs"; } && { [ ! -f "$neuf/formulaires.mjs" ] || node --check "$neuf/formulaires.mjs"; } || { note "version $sha illisible, pas installée"; dire_si_demande "Cette mise à jour contient une erreur, je ne l'installe pas. Je reste sur ma version actuelle."; exit 0; }
+# Tous les scripts, pas une liste à la main : un module ajouté plus tard est vérifié aussi (1er janvier 2027).
+lisible() {
+  local f
+  for f in "$neuf"/*.sh(N); do zsh -n "$f" || return 1; done
+  for f in "$neuf"/*.mjs(N); do node --check "$f" || return 1; done
+}
+lisible || { note "version $sha illisible, pas installée"; dire_si_demande "Cette mise à jour contient une erreur, je ne l'installe pas. Je reste sur ma version actuelle."; exit 0; }
 
 # On attend qu'Alfred ait fini, puis on prend tous ses verrous le temps de l'installation : un passage
 # qui démarre à ce moment-là patiente au lieu d'être coupé. Tous ou aucun : pendant l'attente, Marc a

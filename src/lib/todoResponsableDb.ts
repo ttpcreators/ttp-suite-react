@@ -4,7 +4,8 @@
  */
 import { supabase } from "./supabase";
 import { pokeTeam } from "./team";
-import { erreurResponsable, LIBRE, type Personne } from "./todoResponsable";
+import { TAG_ALFRED } from "../../supabase/functions/_shared/tacheResponsable.ts";
+import { ALFRED, erreurResponsable, LIBRE, type Personne } from "./todoResponsable";
 
 let personnes: Personne[] | null = null;
 let chargement: Promise<Personne[]> | null = null;
@@ -22,10 +23,17 @@ export function chargerPersonnes(): Promise<Personne[]> {
   return chargement;
 }
 
-/** Désigne quelqu'un (user_id), ou Libre (null / LIBRE). Renvoie null si c'est fait, sinon le message. */
-export async function designer(id: string, qui: string | null): Promise<string | null> {
-  const assignee = !qui || qui === LIBRE ? null : qui;
-  const { error } = await supabase.from("todos").update({ assignee }).eq("id", id);
+/** Ce que « Qui s'en charge » écrit : un compte, personne (Libre), ou l'étiquette d'Alfred, retirée quand il ne s'en charge plus. */
+export function champsResponsable(qui: string | null, tagActuel?: string | null): { assignee: string | null; tag?: string } {
+  if (qui === ALFRED) return { assignee: null, tag: TAG_ALFRED };
+  return { assignee: !qui || qui === LIBRE ? null : qui, ...(tagActuel === TAG_ALFRED ? { tag: "Claude" } : {}) };
+}
+
+/** Désigne quelqu'un (user_id), Alfred, ou Libre (null / LIBRE). Renvoie null si c'est fait, sinon le message. */
+export async function designer(id: string, qui: string | null, tagActuel?: string | null): Promise<string | null> {
+  const champs = champsResponsable(qui, tagActuel);
+  const { assignee } = champs;
+  const { error } = await supabase.from("todos").update(champs).eq("id", id);
   if (error) return erreurResponsable(error.message);
   pokeTeam("todos", { assignee });
   return null;

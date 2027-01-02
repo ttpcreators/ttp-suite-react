@@ -153,6 +153,11 @@ export const FORMULES_IA = [
   "plonge[rz]? (au c(oe|œ)ur|dans l'univers)",
   "(parfaite|parfaitement) (align[ée]e?s?|en phase) avec",
   "(une|cette) (belle|superbe|magnifique) (opportunit[ée]|aventure)",
+  "je pr[ée]f[eè]re [êe]tre (franc|franche|honn[êe]te|transparente?|claire?)",
+  "pour [êe]tre (tout [àa] fait |totalement |parfaitement )?(franc|franche|honn[êe]te|transparente?)",
+  "en toute (transparence|franchise|honn[êe]tet[ée])",
+  "merci d'avoir pris le temps de",
+  "je comprends (tout [àa] fait|parfaitement|totalement)",
 ];
 const FORMULE_IA = new RegExp(`(^|[^\\p{L}])(${FORMULES_IA.join("|")})(?=$|[^\\p{L}])`, "iu");
 const EMOJI = /\p{Extended_Pictographic}/gu;
@@ -169,10 +174,44 @@ export function ticsIA(texte) {
   return null;
 }
 
-/** Ce qui empêche un texte de partir au nom de Marc (ton familier ou tic IA), en clair, ou null. */
+// ── Talent managers, pas une agence (Marc et Gianni, 1er janvier 2027) ───────────────────────────
+// Un WhatsApp qui présente TTP comme une agence ne part pas. COPIE de _shared/talentManager.ts.
+const PETITE = "(petite |jeune |vraie )?";
+const AUTRE = "(?! (partenaire|amie|cliente|concurrente|immobili|bancaire|postale|web|de voyages?|de com|de pub))";
+const AGENCY = "((talent|creator|influencer|influence|management|small|young|french|sports?) )*agency(?! (partner|friend|contact|client))";
+export const PRESENTATION_AGENCE = [
+  `(notre|mon) ${PETITE}agence${AUTRE}`,
+  "agence ttp",
+  `ttp( creators)?\\s*[,:(]?\\s*(est |c'est )?(une |notre )?${PETITE}agence`,
+  "ttp( creators)?\\s*[,:(]?\\s*(est |c'est )?l'agence(?= (qui|de|des|du|d')( |\\p{L}))",
+  `j'ai (une|mon) ${PETITE}agence${AUTRE}((?=[^.!?\\n]{0,40} qui (g[eè]re|s'occupe|accompagne|repr[ée]sente|manage))|(?! (pour|avec|en face|int[ée]ress)|[^.!?\\n]{0,40} (qui|dont) ))`,
+  `j'ai (cr[ée]{2}|mont[ée]|fond[ée]|lanc[ée]) (une|mon|notre) ${PETITE}agence`,
+  `je (dirige|g[eè]re) (une |l'|cette )${PETITE}agence`,
+  `(on est|nous sommes|on forme|nous formons) une ${PETITE}agence`,
+  `(our|my) ${AGENCY}`,
+  `ttp( creators)?\\s*[,:(]?\\s*(is )?(a|an|the|our) ${AGENCY}`,
+  `(we are|we're|we run|i run) (a|an) ${AGENCY}`,
+];
+const EN_AGENCE = new RegExp(`(^|[^\\p{L}])(${PRESENTATION_AGENCE.join("|")})(?=$|[^\\p{L}])`, "iu");
+
+/** Sans ce qu'on cite de quelqu'un d'autre, sauf si tout le texte est entre guillemets. */
+function sansCitation(t) {
+  const r = t.replace(/^\s*>.*$/gm, " ").replace(/«[^»]{0,300}»|"[^"\n]{0,300}"/g, " ");
+  return (r.match(/\p{L}{2,}/gu)?.length ?? 0) > 3 ? r : t;
+}
+
+/** Le passage qui présente TTP comme une agence, tel qu'écrit, ou null. */
+export function presenteEnAgence(texte) {
+  const t = sansCitation(String(texte ?? "")).replace(/[’ʼ]/g, "'").replace(/\S+@\S+|\b(?:https?:\/\/|www\.)\S+/gi, " ").replace(/[ \t\u00a0]+/g, " ");
+  return EN_AGENCE.exec(t)?.[2] ?? null;
+}
+
+/** Ce qui empêche un texte de partir au nom de Marc (ton familier, tic IA, TTP présenté en agence), en clair, ou null. */
 export function tonAReprendre(texte) {
   const familier = tonFamilier(texte);
   if (familier) return `ton trop familier, ${familier}`;
   const tic = ticsIA(texte);
-  return tic ? `ça fait IA, ${tic}` : null;
+  if (tic) return `ça fait IA, ${tic}`;
+  const agence = presenteEnAgence(texte);
+  return agence ? `« ${agence} », alors que Marc se présente en talent manager` : null;
 }
