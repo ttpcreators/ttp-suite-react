@@ -1,8 +1,8 @@
 /**
- * Les appels de Marc, compte rendu et texte, pour Marc et Gianni seulement : la liste de la page « Appels », et le bloc
- * des fiches créateur et contact. La base ne les donne qu'à ces deux comptes (src/lib/appelsDb.ts).
+ * Les appels de Marc, compte rendu et texte, pour Marc et Gianni seulement : le bloc
+ * des fiches créateur et contact, et ce que la page « Appels » (appel-fiche.tsx) montre avec les mêmes mots. La base ne les donne qu'à ces deux comptes (src/lib/appelsDb.ts).
  */
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { Accordeon } from "@/components/ui/accordeon";
 import { HelpTip } from "@/components/ui/help-tip";
@@ -17,19 +17,19 @@ import { fmtDay } from "@/lib/dates";
 import { useAppels, useNotesAppels, useTexteAppel, type NoteAppel } from "@/lib/appelsDb";
 import { matchWords } from "@/lib/search";
 import { useRestrictedViews } from "@/lib/restrictedViews";
-import { appelsDeLaMarque, compteRendu, LIEUX, parolesDe, type Appel, type Point } from "../../supabase/functions/_shared/appels.ts";
+import { appelsDeLaMarque, compteRendu, LIEUX, type Appel, type Point } from "../../supabase/functions/_shared/appels.ts";
 
 /** Lignes montrées d'abord : les autres s'ouvrent par « Voir plus ». */
-const PAR_PAGE = 30;
-const PLUS = "inline-flex min-h-11 items-center self-center rounded-full bg-field px-4 text-[14px] font-semibold text-foreground transition-colors hover:bg-rowhover sm:min-h-9";
+const PAR_PAGE = 5;
+export const PLUS = "inline-flex min-h-11 items-center self-center rounded-full bg-field px-4 text-[14px] font-semibold text-foreground transition-colors hover:bg-rowhover sm:min-h-9";
 
 type Ligne = { cle: string; texte: string; a?: string; sous?: string };
 /** Une partie du compte rendu : chaque point, son moment dans l'appel, et dessous qui et pour quand, ou l'endroit où c'est rangé. */
-function Partie({ titre, lignes }: { titre: string; lignes: Ligne[] }) {
+export function Partie({ titre, lignes }: { titre?: string; lignes: Ligne[] }) {
   if (!lignes.length) return null;
   return (
     <div>
-      <h4 className="mb-1.5 text-[13px] font-semibold text-foreground">{titre}</h4>
+      {titre && <h4 className="mb-1.5 text-[13px] font-semibold text-foreground">{titre}</h4>}
       <ul className="flex flex-col gap-2">
         {lignes.map((l) => (
           <li key={l.cle} className="flex items-baseline gap-3 [overflow-wrap:anywhere]">
@@ -44,15 +44,15 @@ function Partie({ titre, lignes }: { titre: string; lignes: Ligne[] }) {
     </div>
   );
 }
-const points = (l: readonly Point[]): Ligne[] => l.map((p, i) => ({ cle: `${i}`, a: p.a, texte: p.texte, sous: p.ou && LIEUX[p.ou] }));
+export const points = (l: readonly Point[]): Ligne[] => l.map((p, i) => ({ cle: `${i}`, a: p.a, texte: p.texte, sous: p.ou && LIEUX[p.ou] }));
 
 const BOUTON = "inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 sm:min-h-9";
 const SECOND = "inline-flex min-h-11 items-center rounded-full bg-field px-4 text-[14px] font-medium text-foreground transition-colors hover:bg-rowhover sm:min-h-9";
 const DETAIL = (a: Appel) => [fmtDay(a.jour), a.heure, a.duree_min ? `${a.duree_min} min` : ""].filter(Boolean).join(" · ");
-const majuscule = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
+export const majuscule = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 
 /** Le texte entier : chaque phrase avec son moment et qui parle. Chargé à l'ouverture, jamais gardé sur l'appareil. */
-function TexteEntier({ a, manque, onClose }: { a: Appel; manque: string | null; onClose: () => void }) {
+export function TexteEntier({ a, manque, onClose }: { a: Appel; manque: string | null; onClose: () => void }) {
   const { etat, paroles, brut } = useTexteAppel(a.id);
   const [mots, setMots] = useState("");
   const visibles = mots.trim() ? paroles.filter((p) => matchWords(mots, p.qui, p.dit, p.a)) : paroles;
@@ -96,12 +96,11 @@ function TexteEntier({ a, manque, onClose }: { a: Appel; manque: string | null; 
 }
 
 /** Une voix manque : dit avant tout le reste, pour ne pas prendre ce que Marc propose pour l'avis de l'autre. */
-function Manque({ texte }: { texte: string }) {
+export function Manque({ texte }: { texte: string }) {
   return <p className="text-[14px] font-medium text-foreground">{majuscule(texte)}.</p>;
 }
 
-type Ajouts = { note?: NoteAppel; passages?: string[] };
-function Contenu({ a, note, passages, onTexte }: { a: Appel; onTexte: () => void } & Ajouts) {
+function Contenu({ a, note, onTexte }: { a: Appel; note?: NoteAppel; onTexte: () => void }) {
   const manque = note?.manque ?? (a.partiel ? "Une partie de cet appel manque" : null);
   const pistes = (["createur", "marc", "autre"] as const).map((de) => ({ de, noms: a.pistes.filter((p) => p.de === de).map((p) => p.marque) })).filter((x) => x.noms.length);
   const copier = () => navigator.clipboard.writeText(compteRendu(a, note?.manque ?? null)).then(() => toast("Compte rendu copié ✓"), () => toast("Copie impossible"));
@@ -109,7 +108,6 @@ function Contenu({ a, note, passages, onTexte }: { a: Appel; onTexte: () => void
     <div className="flex flex-col gap-4">
       {manque && <Manque texte={manque} />}
       <p className="text-[13px]">{[a.type === "interne" ? "Interne" : "", a.heure, a.duree_min ? `${a.duree_min} min` : "", a.marque && a.marque !== a.contact ? a.marque : "", a.presents ?? ""].filter(Boolean).join(" · ")}</p>
-      {!!passages?.length && <Partie titre="Dans le texte" lignes={parolesDe(passages.join("\n")).map((p, i) => ({ cle: `${i}`, a: p.a, texte: p.dit, sous: p.qui }))} />}
       <TexteRepliable lignes={12} className="whitespace-pre-line text-foreground [overflow-wrap:anywhere]">{a.resume}</TexteRepliable>
       <Partie titre="Décidé" lignes={points(a.decide)} />
       <Partie titre="À faire" lignes={a.promesses.map((p, i) => ({ cle: `${i}`, a: p.a, texte: majuscule(p.quoi), sous: [p.qui, p.pour].filter(Boolean).join(" · ") }))} />
@@ -133,30 +131,23 @@ function Contenu({ a, note, passages, onTexte }: { a: Appel; onTexte: () => void
 }
 const MARQUES = { createur: "Marques voulues par le créateur", marc: "Marques suggérées par Marc", autre: "Autres marques citées" } as const;
 
-/** `ouvrir` : l'appel visé par un lien ; il s'ouvre, même loin dans la liste. `passages` : les phrases trouvées par la recherche. */
-export function ListeAppels({ appels, max = PAR_PAGE, ouvrir = null, passages }: { appels: Appel[]; max?: number; ouvrir?: string | null; passages?: ReadonlyMap<string, string[]> }) {
-  const [montres, setMontres] = useState(max);
+function ListeAppels({ appels }: { appels: Appel[] }) {
+  const [montres, setMontres] = useState(PAR_PAGE);
   const [lu, setLu] = useState<string | null>(null);
   const notes = useNotesAppels(true);
-  const place = ouvrir ? appels.findIndex((a) => a.id === ouvrir) : -1;
-  const nb = Math.max(montres, place + 1);
-  const liste = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (place >= 0) liste.current?.querySelector(`[aria-controls$="-${ouvrir}"]`)?.scrollIntoView({ block: "center" });
-  }, [ouvrir, place]);
   const appel = lu ? appels.find((a) => a.id === lu) : undefined;
   return (
-    <div ref={liste} className="flex flex-col gap-3">
-      <Accordeon ouvrir={place >= 0 ? ouvrir : null} lignes={appels.slice(0, nb).map((a) => {
-        const note = notes.get(a.id), trouve = passages?.get(a.id);
+    <div className="flex flex-col gap-3">
+      <Accordeon lignes={appels.slice(0, montres).map((a) => {
+        const note = notes.get(a.id);
         return {
           cle: a.id,
-          titre: <><span className="block truncate">{a.contact}</span>{!!trouve?.length && <span className="block truncate text-[13px] text-muted-foreground">{parolesDe(trouve[0])[0]?.dit ?? trouve[0]}</span>}</>,
+          titre: <span className="block truncate">{a.contact}</span>,
           droite: <span className="flex items-center gap-2">{(a.partiel || note?.manque) && <StatusPill tone="wait">Incomplet</StatusPill>}{fmtDay(a.jour)}</span>,
-          contenu: <Contenu a={a} note={note} passages={trouve} onTexte={() => setLu(a.id)} />,
+          contenu: <Contenu a={a} note={note} onTexte={() => setLu(a.id)} />,
         };
       })} />
-      {appels.length > nb && <button type="button" className={PLUS} onClick={() => setMontres(nb + PAR_PAGE)}>Voir plus</button>}
+      {appels.length > montres && <button type="button" className={PLUS} onClick={() => setMontres(montres + 30)}>Voir plus</button>}
       {appel && <TexteEntier a={appel} manque={notes.get(appel.id)?.manque ?? null} onClose={() => setLu(null)} />}
     </div>
   );
@@ -174,7 +165,7 @@ export function AppelsFiche({ creatorId, marque }: { creatorId?: string; marque?
         <h2 className="text-[17px] font-medium leading-tight text-foreground">Appels</h2>
         <HelpTip title="Appels"><p>Seuls Marc et Gianni les voient. N'en parle jamais par écrit à la personne.</p></HelpTip>
       </div>
-      <ListeAppels appels={siens} max={5} />
+      <ListeAppels appels={siens} />
     </section>
   );
 }
