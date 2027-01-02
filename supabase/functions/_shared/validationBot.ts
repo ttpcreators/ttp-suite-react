@@ -362,14 +362,15 @@ export async function majMessage(sb: Sb, action: string): Promise<"modifie" | "r
  * Une alerte du serveur pour Marc (paiement, deal signé, mail en erreur, Alfred hors ligne,
  * réservation) : dans le groupe par TTP Validation, sinon (bot pas réglé) dans la discussion
  * privée avec le bot d'Alfred, comme avant. Titre en gras, sans emoji, tout échappé (alerteHtml).
+ * `muette` : elle arrive sans sonner, pour ce qui part en pleine nuit et peut attendre le réveil.
  * Vrai si elle est partie.
  */
-export async function envoyerAlerte(texte: string): Promise<boolean> {
+export async function envoyerAlerte(texte: string, o: { muette?: boolean } = {}): Promise<boolean> {
   const t = alerteHtml(String(texte ?? "").slice(0, 3500));
   if (!t.trim()) return false;
   const groupe = groupeValidation();
   if (jeton() && groupe) {
-    const r = await apiValidation("sendMessage", { chat_id: groupe, text: t, parse_mode: "HTML", disable_web_page_preview: true });
+    const r = await apiValidation("sendMessage", { chat_id: groupe, text: t, parse_mode: "HTML", disable_web_page_preview: true, disable_notification: !!o.muette });
     if (r.ok) return true;
   }
   const bot = Deno.env.get("ALFRED_BOT_TOKEN") ?? "";
@@ -379,7 +380,7 @@ export async function envoyerAlerte(texte: string): Promise<boolean> {
     const r = await fetch(`https://api.telegram.org/bot${bot}/sendMessage`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chat_id: chat, text: t, parse_mode: "HTML", disable_web_page_preview: true }),
+      body: JSON.stringify({ chat_id: chat, text: t, parse_mode: "HTML", disable_web_page_preview: true, disable_notification: !!o.muette }),
       signal: AbortSignal.timeout(6000),
     });
     return r.ok;

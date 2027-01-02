@@ -102,8 +102,10 @@ Deno.serve(async (req: Request) => {
 
   const maintenant = new Date();
   if (who === "cron" && aAlerter(etat, maintenant)) {
-    const pourquoi = etat.ok ? `la boîte ${etat.boitesEnPanne!.join(" et ")}@ n'a pas répondu` : raisonArret(etat.drive);
-    if (await envoyerAlerte(`Copie des fichiers dans Drive : à l'arrêt depuis plus d'un jour, ${pourquoi}. Rien n'est perdu, la copie reprendra où elle en était.`)) etat.alerte = maintenant.toISOString();
+    const muettes = (etat.boitesEnPanne ?? []).map((b) => `${b}@`), plusieurs = muettes.length > 1;
+    const pourquoi = etat.ok ? `${plusieurs ? "les boîtes" : "la boîte"} ${muettes.join(" et ")} ${plusieurs ? "n'ont" : "n'a"} pas répondu` : raisonArret(etat.drive);
+    // Muette : ce passage tourne entre 2 h et 6 h du matin.
+    if (await envoyerAlerte(`Copie des fichiers dans Drive : à l'arrêt depuis plus d'un jour, ${pourquoi}. Rien n'est perdu, la copie reprendra où elle en était.`, { muette: true })) etat.alerte = maintenant.toISOString();
   }
   const ecrit = await sb.rpc("app_state_set", { p_key: COPIE_FICHIERS_KEY, p_value: etat });
   if (ecrit.error) console.error("copie-fichiers app_state_set", ecrit.error.message);

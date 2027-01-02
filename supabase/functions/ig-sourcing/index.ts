@@ -133,7 +133,11 @@ async function sitePage(raw: string): Promise<{ emails: string[]; debut: string 
       await r.body?.cancel();
       return null;
     }
-    const html = new TextDecoder().decode((await r.arrayBuffer()).slice(0, MAX_OCTETS));
+    // Le site coupe en pleine lecture : la fiche se garde sans lui. Avant, elle était perdue, et le profil relu
+    // chez Meta au passage suivant, pour rien (environ 25 fois par jour).
+    const octets = await r.arrayBuffer().catch(() => null);
+    if (!octets) return null;
+    const html = new TextDecoder().decode(octets.slice(0, MAX_OCTETS));
     const pro = /(collab|contact|booking|partenariat|business|hello|pr)/;
     // Sans les adresses de robots, techniques ou d'exemple (noreply@, test@test.com).
     const emails = adressesDans(html).filter((e) => genreEmail(e) !== null).sort((a, b) => Number(pro.test(b)) - Number(pro.test(a)));

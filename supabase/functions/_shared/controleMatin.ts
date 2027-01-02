@@ -99,6 +99,24 @@ export function verif(service: Service, etat: EtatService, detail: string): Veri
   return { service, etat, detail: String(detail ?? "").replace(/\s+/g, " ").replace(/ : /g, ", ").trim().slice(0, 160) };
 }
 
+/**
+ * Une vérification qui ne lève jamais : une erreur inattendue devient une panne. Une panne se vérifie une
+ * seconde fois, cinq secondes après : le 1er janvier 2027, un seul appel raté a fait dire « TTP Validation ne
+ * répond pas » par TTP Validation lui-même. `essais` à 1 pour ce qui ne doit pas être refait.
+ */
+export async function sur(service: Service, f: () => Promise<Verif>, essais = 2, pauseMs = 5_000): Promise<Verif> {
+  let v: Verif;
+  try {
+    v = await f();
+  } catch (e) {
+    const m = String((e as Error)?.message ?? e);
+    v = verif(service, "panne", /timeout|aborted/i.test(m) ? "pas de réponse en 10 secondes" : "injoignable");
+  }
+  if (v.etat !== "panne" || essais < 2) return v;
+  await new Promise((r) => setTimeout(r, pauseMs));
+  return await sur(service, f, essais - 1, pauseMs);
+}
+
 /** Les vérifications en panne, dans l'ordre des services. */
 export function pannes(verifs: readonly Verif[]): Verif[] {
   return SERVICES.flatMap((s) => verifs.filter((v) => v.service === s && v.etat === "panne"));

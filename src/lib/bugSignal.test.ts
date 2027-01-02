@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TEST_PREFIX, dbBugMessage, estFichierPerime, reportRole, testMessage } from "./bugSignal";
+import { signalementPrevu } from "../../supabase/functions/_shared/absencesPrevues.ts";
 import sql from "../../supabase/sql/2026-12-13-controle-matin-sauvegarde-semaine.sql?raw";
 import nav from "./nav.tsx?raw";
 import setup from "../../supabase/SETUP.sql?raw";
@@ -57,6 +58,20 @@ describe("dbBugMessage : refus de la base qui trahissent un bug du code", () => 
     expect(fail(500, { code: "XX000", message: "boom" }, "rpc/nouvelles_vues", "POST")).not.toBeNull();
     expect(fail(400, { code: "42703", message: "column creators.mail_du_soir does not exist" }, "creators?select=mail_du_soir&limit=1")).toBeNull();
     expect(fail(400, { code: "42703", message: "column creators.foo does not exist" }, "creators?select=foo")).not.toBeNull();
+  });
+
+  it("la même liste à l'arrivée (report-error) : une app iPhone déjà installée n'alerte plus, tout le reste passe", () => {
+    expect(signalementPrevu("[base] PGRST202 Could not find the function public.nouvelles_vues without parameters in the schema cache · POST rpc/nouvelles_vues")).toBe(true);
+    expect(signalementPrevu("[base] 42703 column creators.mail_du_soir does not exist · GET creators")).toBe(true);
+    for (const vrai of [
+      "[base] PGRST202 Could not find the function public.compteurs_tables without parameters in the schema cache · POST rpc/compteurs_tables",
+      "[base] 42703 column creators.foo does not exist · GET creators",
+      "[base] XX000 boom · POST rpc/nouvelles_vues",
+      "[base] HTTP 500 · POST rpc/nouvelles_vues",
+      "[écran] column creators.mail_du_soir does not exist",
+      "nouvelles_vues",
+      "",
+    ]) expect(signalementPrevu(vrai), vrai).toBe(false);
   });
 
   it("hors de /rest/v1/ (fonctions, connexion, fichiers) ou réponse réussie : rien", () => {

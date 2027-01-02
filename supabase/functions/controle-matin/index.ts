@@ -2,7 +2,7 @@
 // controle-matin/index.ts : chaque matin vers 8 h, le serveur vérifie que tout répond.
 // Demande de Marc du 13 décembre 2026 (idée 6).
 // ----------------------------------------------------------------------------
-// Vérifié, en parallèle, 10 secondes au plus par service :
+// Vérifié, en parallèle, 10 secondes au plus par essai, et deux essais avant de parler de panne :
 //   • l'app : app.ttpcreators.pro/version.json ;
 //   • Alfred : son connecteur (ttp-mcp) répond, et l'iMac donne son pouls (agent.agents.vu_le) ;
 //   • Telegram : les bots TTP Validation et Alfred répondent (getMe) ;
@@ -30,7 +30,7 @@ import { asBackupStatus, BACKUP_STATUS_KEY, derniereReussie } from "../_shared/b
 import { makePayload, pushReady, sendTo } from "../_shared/push.ts";
 import { envoyerAlerte } from "../_shared/validationBot.ts";
 import {
-  CONTROLE_MATIN_KEY, type ControleMatin, heureDuControle, messageControle, poulsAlfred, sauvegardeDuMois, type Service, verif, type Verif,
+  CONTROLE_MATIN_KEY, type ControleMatin, heureDuControle, messageControle, poulsAlfred, sauvegardeDuMois, type Service, sur, verif, type Verif,
 } from "../_shared/controleMatin.ts";
 
 type Sb = ReturnType<typeof getServiceClient>;
@@ -46,16 +46,6 @@ async function authorize(req: Request, sb: Sb): Promise<"cron" | "founder" | nul
   if (error || !data?.user) return null;
   const { data: prof } = await sb.from("profiles").select("role, agency_role").eq("user_id", data.user.id).maybeSingle<{ role: string; agency_role: string | null }>();
   return prof?.role === "agency" && prof.agency_role === "founder" ? "founder" : null;
-}
-
-/** Une vérification qui ne lève jamais : une erreur inattendue devient une panne. */
-async function sur(service: Service, f: () => Promise<Verif>): Promise<Verif> {
-  try {
-    return await f();
-  } catch (e) {
-    const m = String((e as Error)?.message ?? e);
-    return verif(service, "panne", /timeout|aborted/i.test(m) ? "pas de réponse en 10 secondes" : "injoignable");
-  }
 }
 
 async function app(): Promise<Verif> {
@@ -159,7 +149,7 @@ Deno.serve(async (req: Request) => {
     sur("instagram", () => instagram(sb)),
     sur("gmail_partnerships", () => gmail(sb, "partnerships")),
     sur("gmail_talent", () => gmail(sb, "talent")),
-    sur("sauvegarde", () => sauvegarde(sb, who === "cron")),
+    sur("sauvegarde", () => sauvegarde(sb, who === "cron"), 1), // elle relance : une seule fois
   ]);
   const resultat: ControleMatin = { at: new Date().toISOString(), source: who === "cron" ? "cron" : "manuel", verifs };
   try {
