@@ -175,7 +175,7 @@ import { URL_RECHERCHE, requeteEntreprise, texteEntreprise } from "../_shared/fi
 import { CLE_QUI_EST_CE, cleMarque, partRegistre } from "../_shared/quiEstCe.ts";
 import { annoncerProposition, mailsAConfirmer, posterRecap, remontrerCarte, retirerCartes, type LigneGroupe } from "../_shared/validationBot.ts";
 import { estProspection, parLeServeur, programmePlusTard, quandPart, SECOURS_MS } from "../_shared/envoisValides.ts";
-import { argumentsIgnores, nomTable, normaliserArgs, texteIgnores } from "../_shared/argsAlias.ts";
+import { argumentsIgnores, nomTable, normaliserArgs, texteIgnores, typerArgs } from "../_shared/argsAlias.ts";
 import { lireMarqueChaude, texteMarquesChaudes, type MarqueChaude } from "../_shared/marquesChaudes.ts";
 import { alerteTache, phraseInterne } from "../_shared/tacheDiscrete.ts";
 import { nomsDuRoster } from "../_shared/tacheDiscreteDb.ts";
@@ -1131,10 +1131,11 @@ const aValider: Tool = {
 };
 
 /** L'id complet d'une proposition encore ouverte, à partir de l'id ou de ses 8 premiers caractères au moins. */
-/** Les arguments sous les noms (et la table) que l'outil attend : la même lecture pour le verrou, la carte et l'outil. */
-function argumentsLus(props: string[], args: Json, outil: string): Json {
-  const lus = normaliserArgs(props, args, outil).args as Json;
-  return props.includes("table") && typeof lus.table === "string" ? { ...lus, table: nomTable(lus.table) } : lus;
+/** Les arguments sous les noms, les types (et la table) que l'outil attend : la même lecture pour le verrou, la carte et l'outil. */
+export function argumentsLus(t: Pick<Tool, "name" | "inputSchema">, args: Json): Json {
+  const props = (t.inputSchema.properties as Json | undefined) ?? {};
+  const lus = typerArgs(props, normaliserArgs(Object.keys(props), args, t.name).args) as Json;
+  return "table" in props && typeof lus.table === "string" ? { ...lus, table: nomTable(lus.table) } : lus;
 }
 
 /** Le refus « contexte d'abord », ou null (dossier ouvert à temps, ou rien à vérifier). */
@@ -5278,7 +5279,7 @@ const proposerAction: Tool = {
       const vise = p ? TOOLS.find((t) => t.name === p.nom) : undefined;
       const props = vise ? Object.keys((vise.inputSchema.properties as Json | undefined) ?? {}) : null;
       // Rangé sous les noms attendus, comme l'appel qui suivra (callTool) : les deux restent égaux.
-      if (p && props) p.arguments = argumentsLus(props, p.arguments, p.nom);
+      if (p && vise) p.arguments = argumentsLus(vise, p.arguments);
       const pb = problemeOutilPropose(p, props);
       if (pb || !p || !vise) return fail(`Proposition non déposée : ${pb ?? "outil introuvable"}.`);
       if (ctx.agent && (LIBRES_SELON_APPEL as readonly string[]).includes(p.nom) && await appelLibre(sb, p.nom, p.arguments, ctx.grantId)) {
@@ -6648,7 +6649,7 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
   // rangé sous le nom attendu AVANT le verrou et le contrôle du contexte : ils lisent exactement ce
   // que l'outil lira. Le journal garde l'appel tel qu'il a été fait.
   const noms = Object.keys((t.inputSchema as { properties?: Record<string, unknown> }).properties ?? {});
-  const lus = argumentsLus(noms, args ?? {}, name);
+  const lus = argumentsLus(t, args ?? {});
   let res: ToolResult = fail("Erreur inconnue.");
   let consommees = 0;
   let utilisees: string[] = [];

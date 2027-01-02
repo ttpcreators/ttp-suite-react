@@ -47,6 +47,22 @@ beforeEach(() => {
 });
 const note = () => tables.journal.map(({ action, detail }) => ({ action, detail }));
 
+describe("une valeur envoyée en texte (session ouverte avant l'ajout du paramètre)", () => {
+  it("l'outil la lit avec le type qu'il annonce", async () => {
+    const { TOOLS, argumentsLus } = await import("./tools.ts");
+    const lu = (nom: string, a: L) => argumentsLus(TOOLS.find((t) => t.name === nom)!, a);
+    expect(lu("planning", { du: "2027-01-04", creneaux: "true", depuis: "80" })).toEqual({ du: "2027-01-04", creneaux: true, depuis: 80 });
+    expect(lu("grille_prix", { createur: "Zoé", reel: "2", lien_code: "false" })).toEqual({ createur: "Zoé", reel: 2, lien_code: false });
+  });
+  it("le verrou aussi : inviter quelqu'un de l'extérieur demande toujours l'accord de Marc", async () => {
+    for (const inviter of [true, "true"]) {
+      const r = await appeler("creer_meet", { titre: "Visio Nova", date: "2027-01-12", heure: "11:00", inviter, invites: ["julie@nova.test"] });
+      expect(r.erreur, String(inviter)).toBe(true);
+      expect(r.texte).toMatch(/valid|accord/i);
+    }
+  });
+});
+
 describe("noter_journal", () => {
   it("garde la note, sous n'importe lequel des noms qu'il a employés", async () => {
     for (const a of [{ titre: "Mail envoyé", texte: "Nova a répondu" }, { titre: "Mail envoyé", contenu: "Nova a répondu" }, { action: "Mail envoyé", details: "Nova a répondu" }]) {

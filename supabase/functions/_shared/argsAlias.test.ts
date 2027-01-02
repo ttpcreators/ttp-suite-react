@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { argumentsIgnores, nomTable, normaliserArgs, normaliserChamps, texteIgnores } from "./argsAlias.ts";
+import { argumentsIgnores, nomTable, normaliserArgs, normaliserChamps, texteIgnores, typerArgs } from "./argsAlias.ts";
 
 describe("normaliserArgs", () => {
   it("recopie un autre nom sous le nom attendu (cas relevés dans mcp_log)", () => {
@@ -21,6 +21,21 @@ describe("normaliserArgs", () => {
   });
   it("un autre nom ne sert qu'une fois", () => {
     expect(normaliserArgs(["fil", "brief"], { id: "x" }).args).toEqual({ fil: "x" });
+  });
+});
+
+describe("typerArgs : une valeur envoyée en texte prend le type annoncé", () => {
+  const props = { oui: { type: "boolean" }, nb: { type: "integer" }, prix: { type: "number" }, liste: { type: "array" }, champs: { type: "object" }, texte: { type: "string" } };
+  it("vrai, faux, nombres, listes et objets", () => {
+    expect(typerArgs(props, { oui: "true", nb: "12", prix: " 99.5 ", liste: '["a","b"]', champs: '{"due":"2027-01-05"}' }))
+      .toEqual({ oui: true, nb: 12, prix: 99.5, liste: ["a", "b"], champs: { due: "2027-01-05" } });
+    expect(typerArgs(props, { oui: "False", nb: "-3" })).toEqual({ oui: false, nb: -3 });
+  });
+  it("rien d'autre ne bouge : un texte reste un texte, un doute reste tel quel", () => {
+    const a = { texte: "true", oui: "peut-être", nb: "12 h", prix: "1 200", liste: "a, b", champs: "{pas du json", inconnu: "12" };
+    expect(typerArgs(props, a)).toEqual(a);
+    expect(typerArgs(props, { texte: "0612345678", nb: "", oui: true, liste: "[1, 2" })).toEqual({ texte: "0612345678", nb: "", oui: true, liste: "[1, 2" });
+    expect(typerArgs({}, { oui: "true" })).toEqual({ oui: "true" });
   });
 });
 

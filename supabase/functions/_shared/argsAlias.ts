@@ -100,6 +100,30 @@ export function normaliserArgs(proprietes: string[], args: Record<string, unknow
 }
 
 /**
+ * Une valeur envoyée en texte prend le type que l'outil annonce : « "true" » devient vrai, « "12" » un nombre,
+ * « "[…]" » une liste. Une session ouverte avant l'ajout d'un paramètre l'envoie ainsi, et l'outil l'ignorait sans
+ * un mot (`planning` et ses `creneaux`, 2 janvier 2027). Tout le reste passe tel quel : l'outil dira ce qui ne va pas.
+ */
+export function typerArgs(proprietes: Record<string, unknown>, args: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...(args ?? {}) };
+  for (const [nom, p] of Object.entries(proprietes ?? {})) {
+    const v = out[nom], type = (p as { type?: unknown } | null)?.type;
+    if (typeof v !== "string") continue;
+    const t = v.trim();
+    if (type === "boolean" && /^(?:true|false)$/i.test(t)) out[nom] = t.toLowerCase() === "true";
+    else if ((type === "number" || type === "integer") && /^-?\d{1,15}(?:\.\d+)?$/.test(t)) out[nom] = Number(t);
+    else if (type === "object") out[nom] = objetEnTexte(v);
+    else if (type === "array" && t.startsWith("[")) {
+      try {
+        const l: unknown = JSON.parse(t);
+        if (Array.isArray(l)) out[nom] = l;
+      } catch { /* pas une liste : l'outil le dira */ }
+    }
+  }
+  return out;
+}
+
+/**
  * Ce que l'appel donnait et que l'outil ne lit pas, une fois les autres noms rangés : une information perdue
  * sans un mot, avec un « ✓ » pour réponse. La même valeur déjà lue sous le bon nom ne perd rien, et un nom qui
  * commence par « _ » n'en est pas une.
