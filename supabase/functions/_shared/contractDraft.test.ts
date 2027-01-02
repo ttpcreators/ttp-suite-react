@@ -70,6 +70,11 @@ describe("Brouillons de contrat préparés par Claude", () => {
     expect(resumeBrouillon(r.brouillon)).toContain("représentation de Léa (non exclusif), pas encore dans le roster");
     expect(lireBrouillons([r.brouillon])).toHaveLength(1);
     expect(normaliserBrouillon({ type: "representation", representation: { iban: "x" } }, base)).toEqual({ erreur: expect.stringMatching(/Réglage inconnu.*iban/) });
+    // Une fin qui tombe avant le début (celle d'un ancien contrat) : refusée, avec la bonne date.
+    const avecFin = (dateFin: string) => normaliserBrouillon({ type: "representation", representation: { dateDebut: "2027-01-03", dureeMois: 3, dateFin } }, base);
+    expect(avecFin("2026-08-03")).toEqual({ erreur: expect.stringMatching(/avant de commencer.*2 avril 2027.*dateFin/) });
+    expect(avecFin("2027-04-02")).toHaveProperty("brouillon");
+    expect(avecFin("")).toHaveProperty("brouillon");
     const defaut = normaliserBrouillon({ type: "repr" }, base);
     expect("brouillon" in defaut && defaut.brouillon.config).toEqual({ variante: "exclusif", talentNom: "Léa" });
   });

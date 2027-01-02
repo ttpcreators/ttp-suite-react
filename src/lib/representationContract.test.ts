@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RC_FIELDS, joursEnLettres, representationText } from "./representationContract";
+import { RC_FIELDS, finIncoherente, joursEnLettres, rcDefaultConfig, representationText } from "./representationContract";
 
 const base = Object.fromEntries(RC_FIELDS.map((f) => [f.key, f.default]));
 
@@ -64,5 +64,32 @@ describe("mention « Contrat test » : le PDF suit le réglage", () => {
     expect(representationHTML(cfg)).toContain("Contrat test");
     expect(representationHTML({ ...cfg, contratTest: "false" })).not.toContain("Contrat test");
     expect(representationHTML({ ...cfg, contratTest: "false" })).toContain("Nora Fictive");
+  });
+});
+
+describe("date de fin saisie (2 janvier 2027 : un contrat « du 3 août au 3 août »)", () => {
+  const c = { ...rcDefaultConfig("exclusif"), modeDuree: "determinee", dureeMois: "5", dateDebut: "2026-08-03" };
+
+  it("le jour du début ou avant : refusée, avec la bonne date", () => {
+    expect(finIncoherente({ ...c, dateFin: "2026-08-03" })).toEqual({ bloque: true, texte: "Le contrat finirait le jour où il commence. Avec 5 mois, la fin est le 2 janvier 2027." });
+    // L'ancien contrat rouvert pour trois mois de plus : la fin de l'ancien est restée.
+    expect(finIncoherente({ ...c, dateDebut: "2027-01-03", dureeMois: "3", dateFin: "2026-08-03" })).toEqual({ bloque: true, texte: "Le contrat finirait avant de commencer. Avec 3 mois, la fin est le 2 avril 2027." });
+    expect(finIncoherente({ ...c, dateDebut: "", dateSignature: "2026-08-03", dateFin: "2026-08-03" })?.bloque).toBe(true);
+    expect(finIncoherente({ ...c, dureeMois: "", dateFin: "2026-08-01" })).toEqual({ bloque: true, texte: "Le contrat finirait avant de commencer." });
+  });
+
+  it("après le début mais pas à la durée écrite : un rappel, la date reste permise", () => {
+    expect(finIncoherente({ ...c, dateFin: "2027-01-31" })).toEqual({ bloque: false, texte: "Avec 5 mois, la fin est le 2 janvier 2027, pas le 31 janvier 2027." });
+  });
+
+  it("rien à dire : vide, juste, sans début, durée tacite ou indéterminée", () => {
+    const justes: Record<string, string>[] = [{ dateFin: "" }, { dateFin: "2027-01-02" }, { dateDebut: "", dateSignature: "", dateFin: "2027-01-02" }, { modeDuree: "reconductible", dateFin: "2026-08-03" }, { art6Souple: "true", dateFin: "2026-08-03" }, { dureeMois: "", dateFin: "2027-01-02" }];
+    for (const bon of justes)
+      expect(finIncoherente({ ...c, ...bon }), JSON.stringify(bon)).toBeNull();
+  });
+
+  it("le texte du contrat, lui, ne change pas : un contrat déjà signé se relit tel quel", () => {
+    expect(representationText({ ...c, dateFin: "2026-08-03" })).toContain("du 3 août 2026 au 3 août 2026 inclus");
+    expect(representationText({ ...c, dateFin: "" })).toContain("du 3 août 2026 au 2 janvier 2027 inclus");
   });
 });

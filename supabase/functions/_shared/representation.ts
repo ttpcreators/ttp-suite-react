@@ -193,6 +193,22 @@ export function addMonthsMinusDay(iso: string, months: number): string {
 }
 
 const is = (c: Record<string, string>, k: string) => c[k] === "true";
+
+/**
+ * La date de fin saisie contredit-elle le début ou la durée ? Un contrat rangé disait « du 3 août au 3 août » :
+ * date touchée par erreur, ou gardée d'un ancien contrat qu'on rouvre pour le renouveler. `bloque` : la fin
+ * tombe le jour du début ou avant, le contrat ne se fait pas. Sinon un rappel, la date saisie reste.
+ */
+export function finIncoherente(c: Record<string, string>): { bloque: boolean; texte: string } | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(c.dateFin ?? "") || (c.modeDuree || "determinee") !== "determinee" || is(c, "art6Souple")) return null;
+  const debut = c.dateDebut || c.dateSignature || "";
+  const attendue = addMonthsMinusDay(debut, Number(c.dureeMois || "0"));
+  if (!attendue || c.dateFin === attendue) return null;
+  // Durée vide : aucune date juste à donner.
+  const juste = attendue > debut ? `Avec ${c.dureeMois} mois, la fin est le ${frLong(attendue)}` : "";
+  if (c.dateFin <= debut) return { bloque: true, texte: `Le contrat finirait ${c.dateFin === debut ? "le jour où il commence" : "avant de commencer"}.${juste && ` ${juste}.`}` };
+  return juste ? { bloque: false, texte: `${juste}, pas le ${frLong(c.dateFin)}.` } : null;
+}
 /** Réglages absents (anciens contrats) : comme avant, la clause est là. */
 const approches = (c: Record<string, string>) => c.declarationApproches !== "false";
 const avantages = (c: Record<string, string>) => c.avantagesNatureInclus !== "false";
