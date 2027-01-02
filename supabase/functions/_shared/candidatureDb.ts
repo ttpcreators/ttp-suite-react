@@ -20,7 +20,7 @@ const lignes = (r: Lu): Json[] => {
   return (r.data as Json[] | null) ?? [];
 };
 
-export const lireSuivis = async (sb: SupabaseClient): Promise<Record<string, Json>> => ((await readAppState(sb)).poolTracking ?? {}) as Record<string, Json>;
+export const lireSuivis = async (sb: SupabaseClient): Promise<Record<string, Json>> => ((await readAppState(sb, ["poolTracking"])).poolTracking ?? {}) as Record<string, Json>;
 
 const candDe = (r: Json, t: Json): SuiviCand | null => lireCand(t.cand) ?? candDeLaNote(r.note, String(r.created_at ?? ""), jourParis(new Date()));
 

@@ -215,7 +215,7 @@ async function runBackup(sb: Sb, now: Date): Promise<Out> {
   let state: Record<string, unknown> = {};
   let reglagesLus = true; // sinon on ne sait pas à qui envoyer (backupRecipients) : pas de mail
   try {
-    state = await readAppState(sb); // ligne commune + ligne argent des fondateurs
+    state = await readAppState(sb, "tout"); // ligne commune, ligne argent des fondateurs et clés à part
   } catch {
     state = {};
     reglagesLus = false;

@@ -13,7 +13,8 @@ import { checkCronSecret, getServiceClient, waitUntil } from "../_shared/google.
 import { traiterFile } from "./envois.ts";
 import { consignesACote, lireJeton } from "../_shared/cleAgent.ts";
 import { approve, asMetadata, authenticate, check, creerCle, FN_URL, register, resourceMetadata, revoke, token } from "./oauth.ts";
-import { callTool, toolList } from "./tools.ts";
+import { callTool, outilEcrit, toolList } from "./tools.ts";
+import { creerRelais } from "./relais.ts";
 import { lancerValides, posterManquees } from "./envoisValides.ts";
 import { OUTILS_A_VALIDER, OUTILS_BROUILLONS } from "../_shared/verrouAgent.ts";
 
@@ -79,6 +80,9 @@ const INSTRUCTIONS_AGENT =
   "Ce que Marc doit faire : a_faire, un seul appel, dans l'ordre et au bon rythme ; un suivi que tu te notes est à toi, pas sur sa liste. Les créateurs du roster : suivi_createurs dit qui a besoin de Marc en premier ; un appel du Planning se note avec noter_visio (point_createur), tout autre vrai échange avec noter_echange_createur. Un mot court sur leur contenu passe toujours par lui (type mot) avant d'être proposé. " +
   "Une visio finie : noter_visio dès que son résultat est connu, puis la suite qu'il donne ; à chaque passage, visios_sans_suite, puis ranger_ventes (pipeline et prix à jour). " +
   "Le reste de l'app est à toi, sans carte : collabs avec leur cachet jusqu'à « Facture envoyée », pipeline, planning, tâches, contacts, briefs, droits, tes fichiers dans Documents, la correction d'une facture encore en brouillon, un media kit avec les chiffres relevés par l'app, une note de mémoire avec sa source. Fais le, puis dis le en une ligne avec la preuve.";
+
+/** Loin de la base (claude.ai, servi depuis les États-Unis), l'appel est refait près d'elle (relais.ts). */
+const relayer = creerRelais({ url: FN_URL, region: Deno.env.get("SB_REGION"), ecrit: outilEcrit, entetes: CORS });
 
 /** Outils dont un appel d'agent consomme une validation (verrou.ts). */
 const SOUS_VERROU = new Set<string>([...OUTILS_A_VALIDER, ...OUTILS_BROUILLONS]);
@@ -161,12 +165,16 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "methode" }, 405);
 
   const bearer = lireJeton(req.headers.get("Authorization"));
-  const ctx = bearer ? await authenticate(sb, bearer) : null;
+  if (!bearer) return unauthorized();
+  const corps = await req.text();
+  const relaye = await relayer(req, corps);
+  if (relaye) return relaye;
+  const ctx = await authenticate(sb, bearer);
   if (!ctx) return unauthorized();
 
   let payload: unknown;
   try {
-    payload = await req.json();
+    payload = JSON.parse(corps);
   } catch {
     return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "JSON illisible" } }, 400);
   }

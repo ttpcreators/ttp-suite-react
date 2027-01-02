@@ -32,6 +32,42 @@ Quatre index et une condition de plus dans la fonction ; même résultat avant e
 Les durées bougent beaucoup avec la charge de la base : pour comparer, regarder aussi le nombre de blocs lus
 (`explain (analyze, buffers)`), passé de 58 000 à 11 300 pour les marques chaudes.
 
+## Alfred et Claude (connecteur `ttp-mcp`), 2 janvier 2027
+
+La base est à Londres. Une fonction tourne près de celui qui l'appelle : claude.ai appelle depuis les États-Unis,
+Alfred depuis Zurich. Une petite lecture de la base coûte 111 ms des États-Unis, 39 ms de Zurich, 26 ms de Londres,
+et un outil en fait de 5 à 35.
+
+| Région (24 heures avant la correction) | Appels | Médian | 9 sur 10 sous | Plus de 6 s |
+|---|---|---|---|---|
+| États-Unis (`us-east-1`) | 3 171 | 1,9 s | 5,1 s | 235 |
+| Zurich (`eu-central-2`) | 1 440 | 0,6 s | 2,4 s | 29 |
+
+Corrections :
+
+- **Réglages** (`_shared/appState.ts`) : chaque outil relisait 1,3 Mo, dont 1,2 Mo d'historiques qui ne servent qu'à
+  quatre outils. `readAppState(sb)` ne les lit plus ; un outil qui en a besoin les demande
+  (`readAppState(sb, ["poolTracking"])`). Les lire sans les avoir demandés est une erreur, pas une liste vide.
+- **Relais** (`ttp-mcp/relais.ts`) : servi hors d'Europe, un appel passe aussitôt à la même fonction à Londres.
+  Essai avec deux serveurs locaux et les mêmes délais : carnet de contacts 1,18 s puis 0,39 s, exclusivités 0,92 s puis
+  0,33 s. Une écriture n'est jamais refaite dans le doute.
+- **Journal des appels** : deux index (`2027-01-02-journal-appels-rapide.sql`). Sur une base locale de 96 000 lignes :
+  la recherche d'un mail déjà parti passe de 43 à 88 ms à 5 ms, celle d'une connexion de 15 à 52 ms à 0,5 ms.
+
+Pour refaire la mesure : Supabase › Logs (24 heures au plus). Un appel relayé y compte deux fois, une par région ; le
+nombre d'appels se compte dans `mcp_log`.
+
+```sql
+select log_attributes['response.headers.x_sb_edge_region'] as region, count(*) as appels,
+  round(quantile(0.5)(toFloat64OrZero(log_attributes['execution_time_ms']))) as median_ms,
+  round(quantile(0.9)(toFloat64OrZero(log_attributes['execution_time_ms']))) as p90_ms,
+  countIf(toFloat64OrZero(log_attributes['execution_time_ms']) > 6000) as plus_de_6s
+from logs
+where source = 'function_edge_logs' and log_attributes['request.pathname'] = '/functions/v1/ttp-mcp'
+  and log_attributes['request.method'] = 'POST'
+group by region order by appels desc
+```
+
 ## Ajouter une page à la préparation
 
 Donner une clé à son `lazyImport` dans `src/App.tsx`, puis l'ajouter à `PAGES` dans

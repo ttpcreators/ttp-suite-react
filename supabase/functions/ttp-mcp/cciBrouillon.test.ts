@@ -156,6 +156,12 @@ beforeEach(() => {
   };
 });
 
+it("le relais (relais.ts) ne refait jamais un outil qui écrit, ni « à faire » et « à valider », qui notent ce qu'ils montrent", async () => {
+  const { outilEcrit } = await import("./tools.ts");
+  expect(["creer_brouillon_mail", "creer_tache", "a_faire", "a_valider"].map(outilEcrit)).toEqual([true, true, true, true]);
+  expect(["contacts", "dossier", "rechercher_mails", "outil_inconnu"].map(outilEcrit)).toEqual([false, false, false, false]);
+});
+
 describe("le Cci d'un brouillon, du brouillon à la carte", () => {
   it("un brouillon avec Cci : relu dans Gmail, comparé à la fiche", async () => {
     const r = await creer({ concerne: "Zoé Test" });
