@@ -9,8 +9,6 @@
  */
 export type StatusTone = "ok" | "progress" | "info" | "wait" | "late" | "closed";
 
-export const STATUS_TONES: StatusTone[] = ["ok", "progress", "info", "wait", "late", "closed"];
-
 /**
  * Petite pastille de statut (« Payée », « En attente »…) : pleine, texte blanc (Marc, 30 déc. 2026).
  * « En attente » y est en ambre.
@@ -52,16 +50,6 @@ export const TONE_TEXT: Record<StatusTone, string> = {
   wait: "text-wait",
   late: "text-late",
   closed: "text-closed",
-};
-
-/** Contour seul (ronds à cocher d'une tâche, anneaux). */
-export const TONE_RING: Record<StatusTone, string> = {
-  ok: "border-ok",
-  progress: "border-progress",
-  info: "border-info",
-  wait: "border-wait",
-  late: "border-late",
-  closed: "border-closed",
 };
 
 /** Aplat plein + texte lisible dessus (boutons de choix, disques). */

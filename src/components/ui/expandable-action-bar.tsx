@@ -3,7 +3,7 @@
 // le nom de chaque action. Au doigt : le 1er tap déplie, le 2e agit.
 
 import { LayoutGroup, motion, type Transition, useReducedMotion } from "motion/react";
-import { type FocusEvent, type MouseEvent, type PointerEvent, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type FocusEvent, type MouseEvent, type PointerEvent, type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useDismiss } from "@/lib/hooks/use-dismiss";
 import { useHoverGesture } from "@/lib/hooks/use-hover-gesture";
 import { useTapGesture } from "@/lib/hooks/use-tap-gesture";
@@ -269,11 +269,4 @@ export function ExpandableActionBar({
       </motion.div>
     </LayoutGroup>
   );
-}
-
-export function useExpandableActionBar(items: ExpandableActionBarItem[]) {
-  const [expanded, setExpanded] = useState(false);
-  const [activeId, setActiveId] = useState(items[0]?.id);
-  const activeItem = useMemo(() => items.find((item) => item.id === activeId), [activeId, items]);
-  return useMemo(() => ({ expanded, setExpanded, activeId, setActiveId, activeItem }), [activeId, activeItem, expanded]);
 }

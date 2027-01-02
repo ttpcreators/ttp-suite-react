@@ -104,9 +104,14 @@ export function addressParts(value: string): { name: string; email: string }[] {
 }
 
 let load: Promise<Recipient[]> | null = null;
-/** Créateurs du Roster (sauf inactifs) puis contacts, avec au moins une adresse. Lu une fois par visite. */
+let luA = 0;
+/** Au delà, la liste est relue : un contact ajouté par l'autre fondateur ou par Alfred doit être proposé sans rouvrir l'app. */
+const FRAIS_MS = 30_000;
+/** Créateurs du Roster (sauf inactifs) puis contacts, avec au moins une adresse. Rien n'est retéléchargé si les tables n'ont pas bougé (`lectures.ts`). */
 export function getRecipients(): Promise<Recipient[]> {
-  load ??= (async () => {
+  if (load && Date.now() - luA < FRAIS_MS) return load;
+  luA = Date.now();
+  load = (async () => {
     const [{ data: cs }, { data: st }, { data: ct }] = await Promise.all([
       supabase.from("creators").select("name,email_pro,photo_url,status").order("sort_order"),
       // « * » : avec `aliases` quand la colonne existe, sans sinon.
@@ -132,9 +137,4 @@ export function getRecipients(): Promise<Recipient[]> {
     return [];
   });
   return load;
-}
-
-/** Après l'ajout d'un contact ou d'un créateur : relire la liste à la prochaine saisie. */
-export function invalidateRecipients() {
-  load = null;
 }

@@ -139,12 +139,6 @@ ul.ticks li::before{content:"—";position:absolute;left:0;color:var(--accent)}
 .money .roi{margin-left:auto;text-align:right}
 .money .roi b{color:var(--accent)}
 
-/* Annexe de captures */
-.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}
-.shots figure{margin:0;border:.5pt solid var(--soft);border-radius:1.5mm;overflow:hidden;
-  height:56mm;display:grid;place-items:center;background:#fafaf8;break-inside:avoid}
-.shots img{width:100%;height:100%;object-fit:contain;display:block}
-
 /* Pied de document */
 .foot{margin-top:12mm;padding-top:3.5mm;border-top:.5pt solid var(--soft);display:flex;justify-content:space-between;
   gap:6mm;font-size:6.8pt;letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
@@ -363,9 +357,4 @@ export function pdfTicks(items: string[]): string {
   const keep = items.filter(Boolean);
   if (!keep.length) return "";
   return `<ul class="ticks">${keep.map((h) => `<li>${esc(h)}</li>`).join("")}</ul>`;
-}
-
-export function pdfShots(urls: string[]): string {
-  if (!urls.length) return "";
-  return `<div class="shots">${urls.map((u) => `<figure><img src="${esc(u)}" alt=""></figure>`).join("")}</div>`;
 }

@@ -35,15 +35,6 @@ export function monthsBetween(start: string, end: string): string[] {
   return out;
 }
 
-/** Variation % du dernier point vs l'avant-dernier (null si non calculable honnêtement). */
-export function momDelta(series: number[]): number | null {
-  if (series.length < 2) return null;
-  const prev = series[series.length - 2];
-  const last = series[series.length - 1];
-  if (prev <= 0) return null;
-  return ((last - prev) / prev) * 100;
-}
-
 /** Clé "YYYY-MM" → libellé de mois FR abrégé. */
 export function monthLabel(key: string): string {
   const [, m] = key.split("-").map(Number);

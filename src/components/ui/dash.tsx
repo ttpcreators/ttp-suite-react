@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowRight, ArrowUp, type LucideIcon } from "@/components/icons";
+import { ArrowDown, ArrowUp, type LucideIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useLang, useT } from "@/lib/i18n";
 
@@ -16,19 +16,6 @@ export function DashSectionTitle({ icon: Icon, children, right }: { icon: Lucide
       <h2 className="text-[15px] font-semibold text-foreground">{children}</h2>
       {right && <div className="ml-auto">{right}</div>}
     </div>
-  );
-}
-
-/** Bouton plein largeur « Voir … → » de l'Aperçu. */
-export function DashWideLink({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex w-full items-center justify-center gap-1.5 rounded-full bg-muted px-4 py-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-input/60"
-    >
-      {label} <ArrowRight className="h-3.5 w-3.5" />
-    </button>
   );
 }
 
