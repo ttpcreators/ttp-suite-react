@@ -430,7 +430,7 @@ export function EventCalendar({
         : monthTitle(cursor, lang);
   // Ordinateur : colonne de gauche (mini-calendrier, « Mes agendas ») et grille horaire.
   const pro = !phone;
-  const marks = useMemo(() => new Set(visibleEvents.map((e) => e.date)), [visibleEvents]);
+  const marks = useMemo(() => new Set(byDay.keys()), [byDay]); // une absence marque chacun de ses jours
   const kindFilters = KIND_META.filter((k) => !(OPTIONAL_KINDS.includes(k.id) && !events.some((e) => evKind(e) === k.id)));
 
   return (
