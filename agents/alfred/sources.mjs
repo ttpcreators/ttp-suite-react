@@ -64,14 +64,14 @@ export async function chercherSources(demandes, { mail, whatsapp, maintenant = D
       if (d.sorte === "whatsapp") {
         const w = await whatsapp(d.nom);
         if (!w?.lignes?.length) return { erreur: `Pas de discussion WhatsApp à montrer pour ${d.nom}.`, journal: `(discussion WhatsApp non montrée : ${d.nom} n'est pas dans les discussions autorisées, ou rien dedans)` };
-        return { titre: "LES DERNIERS MESSAGES", sous: `${w.nom}, WhatsApp`, texte: w.lignes.join("\n\n"), journal: `(ses derniers messages WhatsApp montrés à Marc, repliés sous ce message : ${w.nom})` };
+        return { icone: "💬", titre: "LES DERNIERS MESSAGES", sous: `${w.nom}, WhatsApp`, texte: w.lignes.join("\n\n"), journal: `(ses derniers messages WhatsApp montrés à Marc, repliés sous ce message : ${w.nom})` };
       }
       if (d.sorte === "appel") return { bouton: { text: "Lire le compte rendu", url: `https://app.ttpcreators.pro/?open=view&view=appels&item=${d.id}` }, journal: `(bouton vers le compte rendu montré à Marc [appel ${d.id}])` };
       const r = await mail(d);
       if (!r?.ok) return { erreur: `Le mail ne s'affiche pas ici${d.boite ? `, il est dans la boîte ${d.boite.includes("@") ? d.boite : `${d.boite}@`}` : ""}.`, journal: `(mail non montré : fil ${d.fil}, ${net(r?.error, 120) || "pont muet"} ; vérifie le fil et la boîte avec rechercher_mails)` };
       const qui = expediteur(r.de), objet = net(r.objet, 90), pieces = (r.pieces ?? []).map((p) => net(p, 60)).filter(Boolean);
       return {
-        titre: "LE MAIL", sous: [qui, quand(r.ts, maintenant)].filter(Boolean).join(", "),
+        icone: "✉️", titre: "LE MAIL", sous: [qui, quand(r.ts, maintenant)].filter(Boolean).join(", "),
         detail: [objet && `« ${objet} »`, r.total > 1 && `message ${r.rang} sur ${r.total}`, pieces.length && `${pieces.length > 1 ? `${pieces.length} pièces jointes` : "pièce jointe"} : ${pieces.slice(0, 3).join(", ")}`].filter(Boolean).join(" · "),
         texte: String(r.texte ?? "").trim() || "(mail sans texte)",
         bouton: /^https:\/\//.test(String(r.url ?? "")) ? { text: "Ouvrir le mail", url: String(r.url) } : null, qui: net(String(r.de).replace(/<.*/, "").replace(/"/g, ""), 20),
@@ -114,7 +114,7 @@ export function avecSources(messages, sources, { limite, decouper, echapper }) {
       boutons.push(s.bouton);
       continue;
     }
-    const tete = `<b>${s.titre}</b> · ${echapper(s.sous)}${s.detail ? `\n<i>${echapper(s.detail)}</i>` : ""}`;
+    const tete = `${s.icone ? `${s.icone} ` : ""}<b>${s.titre}</b> · ${echapper(s.sous)}${s.detail ? `\n<i>${echapper(s.detail)}</i>` : ""}`;
     let place = limite - visible(out.at(-1).text) - visible(tete) - 80;
     // Trop peu de place pour que ça vaille la peine : un message rien que pour lui.
     if (place < Math.min(900, s.texte.length) && visible(out.at(-1).text)) {

@@ -42,7 +42,7 @@ poser() {
     mv -f "$tmp" "$DEST/${f:t}"
   done
 }
-poser "$SRC/CLAUDE.md" "$SRC/alfred.sh" "$SRC/verrou.sh" "$SRC/ecoute.sh" "$SRC/installer-whatsapp.sh" "$SRC/telegram.mjs" "$SRC/whatsapp.mjs" "$SRC/spark.mjs" "$SRC/duo.mjs" "$SRC/passage.mjs" "$SRC/contrats.mjs" "$SRC/texte.mjs" "$SRC/araignee.mjs" "$SRC/formulaires.mjs" "$SRC/appel.mjs" "$SRC/alarmes.mjs" "$SRC/tri.mjs" "$SRC/ordres.mjs" "$SRC/conversation.mjs" "$SRC/sources.mjs" "$SRC/moments.mjs" "$SRC/candidatures.mjs" "$SRC/retour.mjs" "$SRC/sauvegarde.mjs" "$SRC/cartes.mjs" "$SRC/enregistrements.mjs" "$SRC/photo.mjs" "$SRC/fiche.mjs" "$SRC/pdf.mjs" "$SRC/pieces.mjs" "$SRC/pannes.mjs" "$SRC/mise-a-jour.sh" "$SRC/relais.sh"
+poser "$SRC/CLAUDE.md" "$SRC/alfred.sh" "$SRC/verrou.sh" "$SRC/ecoute.sh" "$SRC/installer-whatsapp.sh" "$SRC/mise-en-page.mjs" "$SRC/telegram.mjs" "$SRC/whatsapp.mjs" "$SRC/spark.mjs" "$SRC/duo.mjs" "$SRC/passage.mjs" "$SRC/contrats.mjs" "$SRC/texte.mjs" "$SRC/araignee.mjs" "$SRC/formulaires.mjs" "$SRC/appel.mjs" "$SRC/alarmes.mjs" "$SRC/tri.mjs" "$SRC/ordres.mjs" "$SRC/conversation.mjs" "$SRC/sources.mjs" "$SRC/moments.mjs" "$SRC/candidatures.mjs" "$SRC/retour.mjs" "$SRC/sauvegarde.mjs" "$SRC/cartes.mjs" "$SRC/enregistrements.mjs" "$SRC/photo.mjs" "$SRC/fiche.mjs" "$SRC/pdf.mjs" "$SRC/pieces.mjs" "$SRC/pannes.mjs" "$SRC/mise-a-jour.sh" "$SRC/relais.sh"
 # Ses fiches (consignes détaillées par sujet, lues à la demande) : toujours la version du dépôt.
 [ -d "$SRC/fiches" ] && rsync -a --delete "$SRC/fiches/" "$DEST/fiches/"
 # L'oreille du copilote d'appel (16 décembre 2026) : le code seulement ; appel.mjs fabrique l'app au premier /appel.
@@ -117,7 +117,7 @@ PY
 # Le dossier reste propre (demande de Marc le 2026-11-24) : ce qui traîne à la racine et n'est plus
 # au programme (anciennes versions, essais) part dans archives/rangement-<date>, jamais supprimé ;
 # les fichiers temporaires oubliés dans etat/ depuis plus d'un jour sont retirés.
-garde=(CLAUDE.md appel appel.mjs alarmes.mjs tri.mjs ordres.mjs conversation.mjs sources.mjs moments.mjs candidatures.mjs retour.mjs sauvegarde.mjs cartes.mjs enregistrements.mjs photo.mjs fiche.mjs pdf pdf.mjs pieces.mjs pannes.mjs alfred.sh verrou.sh relais.sh ecoute.sh installer-whatsapp.sh telegram.mjs whatsapp.mjs spark.mjs duo.mjs passage.mjs
+garde=(CLAUDE.md appel appel.mjs alarmes.mjs tri.mjs ordres.mjs conversation.mjs sources.mjs moments.mjs candidatures.mjs retour.mjs sauvegarde.mjs cartes.mjs enregistrements.mjs photo.mjs fiche.mjs pdf pdf.mjs pieces.mjs pannes.mjs alfred.sh verrou.sh relais.sh ecoute.sh installer-whatsapp.sh mise-en-page.mjs telegram.mjs whatsapp.mjs spark.mjs duo.mjs passage.mjs
   contrats.mjs texte.mjs araignee.mjs formulaires.mjs mise-a-jour.sh config.env REDACTION.md .mcp.json .claude
   etat fiches charte examen voix legifrance archives)
 rangement="$DEST/archives/rangement-$(date +%Y-%m-%d)"

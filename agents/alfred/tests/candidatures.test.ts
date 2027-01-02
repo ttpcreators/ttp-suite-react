@@ -20,7 +20,7 @@ afterEach(() => rmSync(here, { recursive: true, force: true }));
 it("le message tient en quelques lignes, la lecture est repliée, trois réponses et son compte", () => {
   const m = messageCandidature(cand());
   expect(m.text).toBe([
-    "<b>CANDIDATURE · ZOÉ TEST</b>", `@zoe.test · ${(12400).toLocaleString("fr-FR")} abonnés · Fitness`,
+    "🙋 <b>CANDIDATURE · ZOÉ TEST</b>", `@zoe.test · ${(12400).toLocaleString("fr-FR")} abonnés · Fitness`,
     "Reçue le 28 décembre par mail. Je ne retrouve aucune réponse de notre part.", "",
     "<b>Mon avis : oui.</b> Personne sur ce créneau.", "<blockquote expandable>Lyon, fitness.\nSix marques payées.</blockquote>",
   ].join("\n"));
@@ -28,6 +28,8 @@ it("le message tient en quelques lignes, la lecture est repliée, trois réponse
   for (const b of m.boutons.flat() as { callback_data?: string }[]) expect(Buffer.byteLength(b.callback_data ?? "")).toBeLessThanOrEqual(64);
   const plus = messageCandidature(cand({ montrees: 2, ecrit: "2027-01-01", compte: "@zoe.test", lien: "https://www.tiktok.com/@zoe.test" }), 9);
   expect(plus.plain).toContain("@zoe.test (TikTok)");
+  // Pas de compte dans sa candidature : Marc le lit (demande du 2 janvier 2027, « que tu me mettes le arrobase »).
+  expect(messageCandidature(cand({ compte: null, lien: null })).plain.split("\n")[1]).toMatch(/^@ pas encore trouvé · /);
   expect(plus.plain).toContain("elle attend toujours ta réponse. Notre dernier message : le 1er janvier.");
   expect(plus.plain).toContain("9 autres attendent derrière.");
   expect(messageCandidature(cand({ avant: "refusée le 20 novembre : trop tôt." })).plain).toContain("Reçue le 28 décembre par mail. Déjà refusée le 20 novembre : trop tôt. Je ne retrouve");

@@ -57,7 +57,7 @@ export function tourDesPannes(pannes, etats, { maintenant = new Date(), dejaDite
   const lignes = [
     ...(aDire.length ? [`TECHNIQUE : ${aDire.length > 1 ? `${aDire.length} choses ne marchent pas.` : "une chose ne marche pas."}`] : []),
     ...aDire.map(([, p]) => `• **${p.nom}**, ${depuisQuand(p.depuis, maintenant)}. ${p.geste}`),
-    ...(reparees.length ? [`Réparé : ${reparees.join(", ")}.`] : []),
+    ...(reparees.length ? [`**Réparé** : ${reparees.join(", ")}.`] : []),
   ];
   return { pannes: suite, message: lignes.length ? lignes.join("\n") : null };
 }

@@ -152,7 +152,7 @@ const frJour = (j, jour) => (j === jour ? "aujourd'hui" : `le ${j.slice(8, 10)}/
 /** La question : courte, à répondre en vocal, un bouton quand il n'y a rien à raconter. `soir` : elle revient à 19 h. */
 export function messageVisios(visios, jour, soir = true) {
   const une = visios.length === 1;
-  const quand = (v) => `${frJour(v.jour, jour)}${v.heure ? ` à ${v.heure}` : ""}`;
+  const quand = (v) => `${frJour(v.jour, jour)}${heureFr(v.heure)}`;
   const court = (t) => (t.length > 22 ? `${t.slice(0, 21).trimEnd()}…` : t);
   const titre = une ? "TON APPEL, IL A DONNÉ QUOI ?" : `TES ${visios.length} APPELS, ILS ONT DONNÉ QUOI ?`;
   const quoi = une
@@ -160,7 +160,7 @@ export function messageVisios(visios, jour, soir = true) {
     : "Un seul vocal suffit, une phrase pour chacun.";
   const corps = `${une ? `${visios[0].titre} (${quand(visios[0])})` : visios.map((v) => `• ${v.titre} (${quand(v)})`).join("\n")}\n\n${quoi}${soir ? "" : "\nTu as le compte rendu ou l'audio de ton appli ? Partage-le ici."}`;
   return {
-    text: `<b>${titre}</b>\n${html(corps)}`,
+    text: `📞 <b>${titre}</b>\n${html(corps)}`,
     plain: `${titre}\n${corps}`,
     html: true,
     boutons: [
@@ -231,7 +231,7 @@ export function messageDate(d) {
   const titre = "PAS DANS TON AGENDA";
   const corps = [`${d.qui} propose :`, ...lignes, ...(d.phrase ? ["", `« ${d.phrase} »`] : [])].join("\n");
   return {
-    text: `<b>${titre}</b>\n${html(corps)}`,
+    text: `🗓️ <b>${titre}</b>\n${html(corps)}`,
     plain: `${titre}\n${corps}`,
     html: true,
     boutons: [

@@ -6,6 +6,7 @@
 import { CRON_SECRET, waitUntil } from "./google.ts";
 import { mapPool } from "./gfetch.ts";
 import { enCours, GRACE_MS, misDeCote } from "./envoisValides.ts";
+import { habiller } from "./miseEnPageTelegram.ts";
 import { VALIDATION_JOURS } from "./verrouAgent.ts";
 import { alerteHtml, lotDe, messageDecide, messageLot, messageProposition, type ActionGroupe, type Proposition } from "./validationTelegram.ts";
 
@@ -15,7 +16,10 @@ export const groupeValidation = () => Deno.env.get("VALIDATION_CHAT_ID") ?? "";
 /** Telegram refuse au delà de 20 messages par minute dans un groupe, et dit combien attendre : jusqu'à 15 secondes, on attend. */
 const PATIENCE_S = 15;
 
-/** Un appel à l'API du bot ; jamais d'exception (le jeton n'apparaît dans aucun message d'erreur). */
+/**
+ * Un appel à l'API du bot ; jamais d'exception (le jeton n'apparaît dans aucun message d'erreur). Tout texte
+ * mis en forme prend ici sa dernière main (miseEnPageTelegram.ts) : le @ d'un créateur ouvre son profil.
+ */
 export async function apiValidation(methode: string, corps: Record<string, unknown>, reessai = true): Promise<{ ok: boolean; result?: unknown; description?: string }> {
   const t = jeton();
   if (!t) return { ok: false, description: "bot de validation non réglé" };
@@ -23,7 +27,7 @@ export async function apiValidation(methode: string, corps: Record<string, unkno
     const r = await fetch(`https://api.telegram.org/bot${t}/${methode}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(corps),
+      body: JSON.stringify(corps.parse_mode === "HTML" && typeof corps.text === "string" ? { ...corps, text: habiller(corps.text) } : corps),
       signal: AbortSignal.timeout(8000),
     });
     const j = (await r.json().catch(() => null)) as { ok?: boolean; result?: unknown; description?: string; parameters?: { retry_after?: number } } | null;
@@ -361,7 +365,7 @@ export async function majMessage(sb: Sb, action: string): Promise<"modifie" | "r
 /**
  * Une alerte du serveur pour Marc (paiement, deal signé, mail en erreur, Alfred hors ligne,
  * réservation) : dans le groupe par TTP Validation, sinon (bot pas réglé) dans la discussion
- * privée avec le bot d'Alfred, comme avant. Titre en gras, sans emoji, tout échappé (alerteHtml).
+ * privée avec le bot d'Alfred, comme avant. Une icône, le titre en gras, tout échappé (alerteHtml).
  * `muette` : elle arrive sans sonner, pour ce qui part en pleine nuit et peut attendre le réveil.
  * Vrai si elle est partie.
  */
@@ -380,7 +384,7 @@ export async function envoyerAlerte(texte: string, o: { muette?: boolean } = {})
     const r = await fetch(`https://api.telegram.org/bot${bot}/sendMessage`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chat_id: chat, text: t, parse_mode: "HTML", disable_web_page_preview: true, disable_notification: !!o.muette }),
+      body: JSON.stringify({ chat_id: chat, text: habiller(t), parse_mode: "HTML", disable_web_page_preview: true, disable_notification: !!o.muette }),
       signal: AbortSignal.timeout(6000),
     });
     return r.ok;

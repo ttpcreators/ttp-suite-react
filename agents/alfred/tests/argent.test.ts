@@ -36,12 +36,12 @@ describe("Le message « L'argent » sur Telegram", () => {
     const messages = messagesFor("05-argent.txt", texte);
     expect(messages).toHaveLength(1);
     const html: string = messages[0].text;
-    expect(html.startsWith("💰 <b>ARGENT</b> : 3 700 € dorment (3 factures à créer, 1 à envoyer, 1 en retard)\n\n")).toBe(true);
-    for (const rubrique of ["Nouveau depuis vendredi", "À facturer", "À envoyer", "En retard", "À encaisser", "À déclarer", "Trésorerie"]) {
-      expect(html, rubrique).toContain(`\n\n<b>${rubrique}</b> : `);
+    expect(html.startsWith("💰 <b>ARGENT</b>\n3 700 € dorment (3 factures à créer, 1 à envoyer, 1 en retard)\n\n")).toBe(true);
+    for (const rubrique of ["🆕 Nouveau depuis vendredi", "🧾 À facturer", "📤 À envoyer", "⏰ En retard", "💶 À encaisser", "🏛️ À déclarer", "🏦 Trésorerie"]) {
+      expect(html, rubrique).toContain(`\n\n${rubrique.replace(" ", " <b>")}</b> : `);
     }
-    // À partir de trois lignes, une liste qui reste groupée.
-    expect(html).toContain("<b>À facturer</b> : 3 collabs, 1 900 € HT\n\n• Nova × Zoé Test, 900 € HT, publiée depuis 19 j\n• Orbite × Tom Test, 600 € HT, publiée depuis 3 j\n• Lune × Zoé Test, 400 € HT, publiée depuis 18 j\n\n");
+    // À partir de trois lignes, une liste qui reste groupée, sous la ligne qui l'annonce.
+    expect(html).toContain("<b>À facturer</b> : 3 collabs, 1 900 € HT\n• Nova × Zoé Test, 900 € HT, publiée depuis 19 j\n• Orbite × Tom Test, 600 € HT, publiée depuis 3 j\n• Lune × Zoé Test, 400 € HT, publiée depuis 18 j\n\n");
     expect(html).not.toContain("Sujet");
   });
 

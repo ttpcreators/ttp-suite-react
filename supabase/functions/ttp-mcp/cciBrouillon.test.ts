@@ -105,7 +105,8 @@ async function faux(url: string, init: RequestInit = {}): Promise<Response> {
   const u = new URL(url);
   const methode = init.method ?? "GET";
   if (u.hostname === "api.telegram.org") {
-    groupe.push({ methode: u.pathname.split("/").pop()!, corps: JSON.parse(String(init.body)) });
+    // Les espaces insécables (miseEnPageTelegram.ts) se lisent comme les autres.
+    groupe.push({ methode: u.pathname.split("/").pop()!, corps: JSON.parse(String(init.body).replace(/\u00a0/g, " ")) });
     return rep({ ok: true, result: { message_id: 900 + groupe.length } });
   }
   if (/dns/.test(u.hostname) && pendantLeDns) { await new Promise((ok) => setTimeout(ok, 20)); pendantLeDns(); }
@@ -289,6 +290,14 @@ describe("le Cci d'un brouillon, du brouillon à la carte", () => {
     expect(groupe.at(-1)!.corps.text).toContain("\nCci : aucun (créateur non indiqué)\n");
   });
 
+  it("un mail à un créateur du Scouting : le serveur met son @ sur la carte (Marc, 2 janvier 2027)", async () => {
+    tables.creator_pool = [{ id: "p1", name: "Maé Test", handle: "@mae.test", email: "mae@exemple.test" }];
+    const r = await creer({ a: "mae@exemple.test" });
+    await outil("proposer_action", { agent: "Alfred", type: "brouillon_mail", contenu: "x", boite: "talent", brouillon: r.id, contexte: "Réponse à Maé | Je propose un appel." });
+    expect(tables.actions[0].contexte).toContain("Réponse à Maé | Qui : Maé Test (@mae.test) | Je propose un appel.");
+    expect(groupe.at(-1)!.corps.text).toContain('👤 Maé Test (<a href="https://www.instagram.com/mae.test/">@mae.test</a>)');
+  });
+
   it("un mail qui parle de budget : pas de Cci automatique", async () => {
     const r = await creer({ concerne: "Zoé Test", message: BUDGET });
     expect(bcc(r.id)).toBeNull();
@@ -411,12 +420,12 @@ describe("le Cci d'un brouillon, du brouillon à la carte", () => {
     await toucher(tout.callback_data, carte);
     expect(validations.map((v) => v.p_action)).toEqual(actions.map((a) => a.id));
     expect(groupe.find((x) => x.methode === "answerCallbackQuery")!.corps.text).toBe("3 mails partent dans 20 secondes.");
-    expect(dernierTexte(carte).text).toMatch(/^⏳ <b>3 mails partent<\/b>/);
+    expect(dernierTexte(carte).text).toMatch(/^⏳ <b>3 MAILS PARTENT<\/b>/);
     expect(envois).toEqual([]); // rien ne part avant les 20 secondes
     expect(await ensuite()).toMatchObject({ faits: 3, restent: false });
     expect(envois.sort()).toEqual([...ids].sort());
     expect(actions.map((a) => a.statut)).toEqual(["envoye", "envoye", "envoye"]);
-    expect(dernierTexte(carte).text.split("\n")[0]).toBe("✅ <b>3 mails envoyés</b>");
+    expect(dernierTexte(carte).text.split("\n")[0]).toBe("✅ <b>3 MAILS ENVOYÉS</b>");
     expect(dernierTexte(carte).reply_markup.inline_keyboard).toEqual([]);
     // Aucun message de plus dans le groupe, et les deux autres cartes n'y sont plus.
     expect(groupe.filter((x) => x.methode === "sendMessage")).toEqual([]);
@@ -442,7 +451,7 @@ describe("le Cci d'un brouillon, du brouillon à la carte", () => {
     expect(actions.map((a) => a.statut)).toEqual(["envoye", "ecarte", "envoye"]);
     expect(tables.demandes[0].texte).toContain(ids[1]);
     const t = dernierTexte(actions[2].telegram_message_id).text;
-    expect(t).toContain("✅ <b>2 mails envoyés</b>");
+    expect(t).toContain("✅ <b>2 MAILS ENVOYÉS</b>");
     expect(t).toContain("1 pas parti");
   });
 
@@ -566,7 +575,7 @@ describe("le Cci d'un brouillon, du brouillon à la carte", () => {
     expect(envois).toEqual([]);
     expect(action.statut).toBe("valide");
     expect(Date.parse(action.reporte_jusqu)).toBeGreaterThan(Date.now());
-    expect(dernierTexte(action.telegram_message_id).text).toMatch(/^🕘 <b>Part /);
+    expect(dernierTexte(action.telegram_message_id).text).toMatch(/^🕘 <b>PART /);
   });
 
   // ── Ce que trois relecteurs ont trouvé avant la mise en ligne (2 janvier 2027) ──
@@ -614,7 +623,7 @@ describe("le Cci d'un brouillon, du brouillon à la carte", () => {
     await toucher(tout.callback_data, carte);
     await toucher(tout.callback_data, carte);
     expect(groupe.at(-1)!.corps.reply_markup?.inline_keyboard).not.toEqual([]);
-    expect(dernierTexte(carte)).toMatchObject({ text: expect.stringMatching(/^⏳ <b>3 mails partent<\/b>/), reply_markup: { inline_keyboard: [[{ text: "Annuler" }]] } });
+    expect(dernierTexte(carte)).toMatchObject({ text: expect.stringMatching(/^⏳ <b>3 MAILS PARTENT<\/b>/), reply_markup: { inline_keyboard: [[{ text: "Annuler" }]] } });
   });
 
   it("« demain 9 h » que la base n'a pas écrit : rien n'est validé, sinon ça partirait tout de suite", async () => {
@@ -636,7 +645,7 @@ describe("le Cci d'un brouillon, du brouillon à la carte", () => {
     await ensuite();
     expect(envois.sort()).toEqual([ids[0], ids[2]].sort());
     expect(actions[1].statut).toBe("reporte");
-    expect(dernierTexte(950).text).toContain("2 mails envoyés</b> (1 remis à plus tard)");
+    expect(dernierTexte(950).text).toContain("2 MAILS ENVOYÉS</b> (1 remis à plus tard)");
   });
 
   const GIANNI = "33333333-3333-4333-8333-333333333333";
@@ -650,7 +659,7 @@ describe("le Cci d'un brouillon, du brouillon à la carte", () => {
     await ensuite();
     expect(envois).toEqual([]);
     expect(actions.map((a) => a.statut)).toEqual(["a_valider", "a_valider", "a_valider"]);
-    expect(groupe.filter((g) => g.methode === "sendMessage").map((g) => g.corps.text)).toEqual(["<b>Gianni est d'accord</b>\nMail à julie@nova.test, Mail à paul@nova.test. Il manque ton oui."]);
+    expect(groupe.filter((g) => g.methode === "sendMessage").map((g) => g.corps.text)).toEqual(["👍 <b>GIANNI EST D'ACCORD</b>\nMail à julie@nova.test, Mail à paul@nova.test. Il manque ton oui."]);
     expect(dernierTexte(actions[0].telegram_message_id).reply_markup.inline_keyboard.flat().map((b: L) => b.text)).toContain("Confirmer l'envoi");
     // Alfred ne peut pas s'en servir non plus, et le « oui » de Marc suffit ensuite.
     gianni(actions[0]);
@@ -692,7 +701,7 @@ describe("le Cci d'un brouillon, du brouillon à la carte", () => {
       await (await import("./envoisValides.ts")).faireValides(sb);
       expect(envois).toEqual([brouillon]);
       expect(action.statut).toBe("envoye");
-      expect(dernierTexte(action.telegram_message_id).text).toMatch(/^✅ <b>Envoyé/);
+      expect(dernierTexte(action.telegram_message_id).text).toMatch(/^✅ <b>ENVOYÉ/);
     } finally {
       vi.useRealTimers();
     }

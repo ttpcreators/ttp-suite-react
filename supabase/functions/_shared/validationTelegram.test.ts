@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { DONNEE_TOUT, DONNEE_TOUT_ICI, DONNEE_ANNULER_LOT, DONNEE_RELIRE, donneeTout, lotDe, libelleTout, messageDecide, messageLot, consigneRapide, donneeModifier, lireConsignes, questionModifier, alerteHtml, demandeId, donneeBouton, lireClic, memeSecret, messageProposition, propositionAvecMail, texteResultat, texteTout, donneeNePasRepondre, demandeNePasRepondre, PHRASE_LECON, texteDemandeModifier, donneePasClair, demandePasClair, clavierPlus, clavierApres, demandeDemain, demandePrevenir } from "./validationTelegram.ts";
 import { contextePasParti } from "./envoisValides.ts";
 import { contextePerime } from "./cciLecture.ts";
+import { ligneOuvrir } from "./lienApp.ts";
+import { alerteOuverture } from "./pageVente.ts";
+import { texteTelegramRdv } from "./rdv.ts";
 
 const ID = "0a263cc9-6bb4-4c8c-9a10-bc2b4bd16af4";
 const cfg = { marcId: "42", groupeId: "-1001" };
@@ -68,7 +71,8 @@ describe("textes", () => {
     expect([m.boutons[0][0].style, m.boutons[1][0].style, m.boutons[1][1].style]).toEqual(["success", undefined, "danger"]);
     expect(Buffer.byteLength(m.boutons[0][0].callback_data)).toBeLessThanOrEqual(64);
     expect(m.boutons.slice(0, 2).flat().map((b) => b.text)).toEqual(["Confirmer l'envoi", "Modifier", "Refuser"]);
-    expect(m.text).not.toMatch(/[✉⚙✅❌]|\u{FE0F}/u);
+    // Une seule icône, en tête du titre (2 janvier 2027) : « pas surchargé en emojis » tient toujours.
+    expect(m.text.match(/\p{Extended_Pictographic}/gu)).toEqual(["✉"]);
   });
 });
 
@@ -111,40 +115,40 @@ describe("plusieurs mails dans un seul message (1er janvier 2027)", () => {
   const mail = (i: number, o: Record<string, unknown> = {}) => ({ id: `${String(i).padStart(8, "0")}-6bb4-4c8c-9a10-bc2b4bd16af4`, type: "brouillon_mail", cible: `À : m${i}@exemple.fr`, contenu: "Bonjour", contexte: null, statut: "a_valider", ...o });
   it("à confirmer : une ligne chacun, ce qui engage se voit, deux boutons", () => {
     const m = messageLot([mail(1), mail(2, { contenu: "Ce serait 800 € HT." })], { maintenant });
-    expect(m.text).toContain("<b>2 mails à confirmer</b>");
+    expect(m.text).toContain("✉️ <b>2 MAILS À CONFIRMER</b>");
     expect(m.text).toMatch(/• m2@exemple\.fr · ⚠️ un prix/);
     expect(m.boutons.flat().map((b) => b.text)).toEqual(["Tout envoyer (2, dont 1 avec un prix)", "Les relire une par une"]);
     expect(m.fini).toBe(false);
   });
   it("après le toucher : ils partent, et on peut encore annuler", () => {
     const m = messageLot([mail(1, { statut: "valide" }), mail(2, { statut: "valide" })], { maintenant });
-    expect(m.text).toMatch(/^⏳ <b>2 mails partent<\/b>/);
+    expect(m.text).toMatch(/^⏳ <b>2 MAILS PARTENT<\/b>/);
     expect(m.boutons.flat().map((b) => b.text)).toEqual(["Annuler"]);
   });
   it("partis : une seule ligne, le détail replié, plus de bouton", () => {
     const m = messageLot(Array.from({ length: 26 }, (_, i) => mail(i, { statut: "envoye" })), { maintenant });
-    expect(m.text.split("\n")[0]).toBe("✅ <b>26 mails envoyés</b>");
+    expect(m.text.split("\n")[0]).toBe("✅ <b>26 MAILS ENVOYÉS</b>");
     expect(m.text).toContain("<blockquote expandable>");
     expect(m.boutons).toEqual([]);
     expect(m.fini).toBe(true);
   });
   it("ce qui n'est pas parti est nommé, avec la raison, et Alfred s'en occupe", () => {
     const m = messageLot([mail(1, { statut: "envoye" }), mail(2, { statut: "ecarte", contexte: contextePasParti(null, "une place est restée vide dans le mail") })], { maintenant });
-    expect(m.text).toContain("✅ <b>1 mail envoyé</b>");
+    expect(m.text).toContain("✅ <b>1 MAIL ENVOYÉ</b>");
     expect(m.text).toContain("⚠️ 1 pas parti : m2@exemple.fr (une place est restée vide dans le mail). Alfred s'en occupe.");
   });
   it("la prospection validée part à part, aux heures de bureau", () => {
     const m = messageLot([mail(1, { statut: "valide" }), mail(2, { statut: "valide", contexte: "Prospection · relance" })], { maintenant });
-    expect(m.text).toContain("⏳ <b>1 mail part</b> (1 de prospection part aux heures de bureau)");
+    expect(m.text).toContain("⏳ <b>1 MAIL PART</b> (1 de prospection part aux heures de bureau)");
   });
   it("remis à plus tard : dit, mais ni compté ni envoyé avec les autres", () => {
     const cote = mail(3, { statut: "reporte", reporte_jusqu: new Date(maintenant + 3_600_000).toISOString() });
     const m = messageLot([mail(1), mail(2), cote], { maintenant });
-    expect(m.text).toContain("<b>2 mails à confirmer</b> (1 remis à plus tard)");
+    expect(m.text).toContain("<b>2 MAILS À CONFIRMER</b> (1 remis à plus tard)");
     expect(m.text).not.toContain("m3@exemple.fr");
     expect(m.boutons.flat().map((b) => b.text)).toEqual(["Tout envoyer (2)", "Les relire une par une"]);
     // Son heure est venue : il compte de nouveau.
-    expect(messageLot([mail(1), mail(2), { ...cote, reporte_jusqu: new Date(maintenant - 1000).toISOString() }], { maintenant }).text).toContain("<b>3 mails à confirmer</b>");
+    expect(messageLot([mail(1), mail(2), { ...cote, reporte_jusqu: new Date(maintenant - 1000).toISOString() }], { maintenant }).text).toContain("<b>3 MAILS À CONFIRMER</b>");
   });
   it("cent mails aux longs titres : toujours sous la limite, balises fermées", () => {
     const rows = Array.from({ length: 100 }, (_, i) => mail(i, { cible: `À : ${"très long nom ".repeat(10)}${i} <&>` }));
@@ -176,11 +180,28 @@ describe("Modifier", () => {
 });
 
 describe("alerteHtml", () => {
-  it("sans emoji, le titre en gras, tout échappé", () => {
-    expect(alerteHtml("💶 Facture payée : F-2026-012 · Nova <SAS> · 1 500 € HT")).toBe("<b>Facture payée</b>\nF-2026-012 · Nova &lt;SAS&gt; · 1 500 € HT");
-    expect(alerteHtml("🔴 Alfred ne répond plus depuis 21 h 30 : l'iMac est peut-être éteint.")).toBe("<b>Alfred ne répond plus depuis 21 h 30</b>\nL'iMac est peut-être éteint.");
-    expect(alerteHtml("⚠️ Mail revenu en erreur : julie@nova.fr")).toBe("<b>Mail revenu en erreur</b>\njulie@nova.fr");
+  it("une icône, le titre en capitales, le montant en gras, tout échappé", () => {
+    expect(alerteHtml("💶 Facture payée : F-2026-012 · Nova <SAS> · 1 500 € HT")).toBe("💶 <b>FACTURE PAYÉE</b>\nF-2026-012 · Nova &lt;SAS&gt; · <b>1 500 € HT</b>");
+    expect(alerteHtml("🔴 Alfred ne répond plus depuis 21 h 30 : l'iMac est peut-être éteint.")).toBe("🔴 <b>ALFRED NE RÉPOND PLUS DEPUIS 21 h 30</b>\nL'iMac est peut-être éteint.");
+    expect(alerteHtml("⚠️ Mail revenu en erreur : julie@nova.fr")).toBe("⚠️ <b>MAIL REVENU EN ERREUR</b>\njulie@nova.fr");
     expect(alerteHtml("Rien à mettre en titre")).toBe("Rien à mettre en titre");
+  });
+  it("une seule icône, même quand le texte en porte plusieurs, ou celle de son sujet quand il n'en a pas", () => {
+    expect(alerteHtml("💶🎉 Facture payée : Nova ✅ · 480,00 €")).toBe("💶 <b>FACTURE PAYÉE</b>\nNova · <b>480,00 €</b>");
+    expect(alerteHtml("Gianni est d'accord : Nova. Il manque ton oui.")).toBe("👍 <b>GIANNI EST D'ACCORD</b>\nNova. Il manque ton oui.");
+    expect(alerteHtml(texteTelegramRdv("2027-01-06", "14:00", 30))).toMatch(/^📅 <b>VISIO RÉSERVÉE<\/b>\n/);
+  });
+  it("les alertes écrites sans deux-points ont aussi leur titre", () => {
+    expect(alerteHtml("🐞 Bug dans l'app (page Agenda, espace créateur), détail dans Diagnostic.")).toBe("🐞 <b>BUG DANS L'APP</b>\nPage Agenda, espace créateur. Détail dans Diagnostic.");
+    expect(alerteHtml("🐞 Bug dans l'app, détail dans Diagnostic.")).toBe("🐞 <b>BUG DANS L'APP</b>\nDétail dans Diagnostic.");
+  });
+  it("une page de vente ouverte : la marque en titre, et le lien de l'app se touche", () => {
+    const lien = ligneOuvrir("/?open=view&view=pagesvente&item=1");
+    const ouvrir = `<a href="https://app.ttpcreators.pro/?open=view&amp;view=pagesvente&amp;item=1">Ouvrir dans l'app</a>`;
+    expect(alerteHtml(`${alerteOuverture("Halto", 1)}\n${lien}`)).toBe(`👀 <b>HALTO VIENT D'OUVRIR SA PAGE DE VENTE</b>\n${ouvrir}`);
+    expect(alerteHtml(`${alerteOuverture("Halto", 3)}\n${lien}`)).toBe(`👀 <b>HALTO A ROUVERT SA PAGE DE VENTE</b>\n3 fois en tout. C'est un bon moment pour lui écrire, sans dire que tu l'as vu.\n${ouvrir}`);
+    // Une autre adresse que celle de l'app ne devient jamais un lien posé par nous.
+    expect(alerteHtml("Nova : vu. Ouvrir dans l'app : https://autre.exemple/x")).not.toContain("<a ");
   });
 });
 
@@ -200,9 +221,9 @@ describe("Ne pas répondre (histoire 5, 5 décembre 2026)", () => {
   });
   it("le message devient « Pas de réponse », sans boutons", () => {
     const m = messageDecide({ ...a, statut: "ecarte" }, { nePasRepondre: true });
-    expect(m?.text).toMatch(/^🚫 <b>Pas de réponse<\/b> · Nova/);
+    expect(m?.text).toMatch(/^🚫 <b>PAS DE RÉPONSE<\/b> · Nova/);
     expect(m?.boutons).toEqual([]);
-    expect(messageDecide({ ...a, statut: "ecarte" })?.text).toMatch(/^❌ <b>Refusé<\/b>/);
+    expect(messageDecide({ ...a, statut: "ecarte" })?.text).toMatch(/^❌ <b>REFUSÉ<\/b>/);
   });
   it("la demande pour Alfred : le mail compte comme traité, ne plus le remonter", () => {
     const d = demandeNePasRepondre({ id: ID, cible: "Nova", contexte: "Brouillon r-123 · boîte partnerships", contenu: "Bonjour" });
@@ -237,12 +258,12 @@ describe("le message du groupe suit l'état, par n'importe quel chemin (1er janv
   const a = { id: ID, type: "brouillon_mail", cible: "Nova", contexte: "Relance", contenu: "Bonjour <équipe>" };
   const tete = (o: Record<string, unknown>, p = {}) => messageDecide({ ...a, ...o }, { maintenant, ...p })?.text.split("\n")[0];
   it("une ligne : en cours, programmé, envoyé, refusé, modifié, retiré", () => {
-    expect(tete({ statut: "valide" })).toBe("⏳ <b>Envoi en cours</b> · Nova");
-    expect(tete({ statut: "valide", reporte_jusqu: "2027-01-05T08:00:00Z" })).toBe("🕘 <b>Part demain à 9 h</b> · Nova");
-    expect(tete({ statut: "envoye" })).toBe("✅ <b>Envoyé</b> · Nova");
-    expect(tete({ statut: "ecarte" })).toBe("❌ <b>Refusé</b> · Nova");
-    expect(tete({ statut: "ecarte" }, { modifie: true })).toBe("✏️ <b>Modifié</b> · Nova");
-    expect(messageDecide({ ...a, statut: "ecarte" }, { retire: "déjà fait" })?.text).toMatch(/^➖ <b>Retiré<\/b> · Nova\nDéjà fait\./);
+    expect(tete({ statut: "valide" })).toBe("⏳ <b>ENVOI EN COURS</b> · Nova");
+    expect(tete({ statut: "valide", reporte_jusqu: "2027-01-05T08:00:00Z" })).toBe("🕘 <b>PART DEMAIN À 9 h</b> · Nova");
+    expect(tete({ statut: "envoye" })).toBe("✅ <b>ENVOYÉ</b> · Nova");
+    expect(tete({ statut: "ecarte" })).toBe("❌ <b>REFUSÉ</b> · Nova");
+    expect(tete({ statut: "ecarte" }, { modifie: true })).toBe("✏️ <b>MODIFIÉ</b> · Nova");
+    expect(messageDecide({ ...a, statut: "ecarte" }, { retire: "déjà fait" })?.text).toMatch(/^➖ <b>RETIRÉ<\/b> · Nova\nDéjà fait\./);
   });
   it("annuler tant que ce n'est pas parti, puis plus de bouton", () => {
     expect(messageDecide({ ...a, statut: "valide" }, { maintenant })?.boutons.flat().map((b) => b.text)).toEqual(["Annuler l'envoi"]);
@@ -250,18 +271,17 @@ describe("le message du groupe suit l'état, par n'importe quel chemin (1er janv
   });
   it("une action : en cours, puis faite, ou pas faite avec la raison", () => {
     const x = { ...a, type: "alerte", contexte: null };
-    expect(messageDecide({ ...x, statut: "valide" })?.text).toMatch(/^⏳ <b>En cours<\/b>/);
+    expect(messageDecide({ ...x, statut: "valide" })?.text).toMatch(/^⏳ <b>EN COURS<\/b>/);
     expect(messageDecide({ ...x, statut: "valide" })?.boutons.flat().map((b) => b.text)).toEqual(["Annuler"]);
-    expect(messageDecide({ ...x, statut: "envoye" })?.text).toMatch(/^✅ <b>Fait<\/b>/);
-    expect(messageDecide({ ...x, statut: "ecarte", contexte: contextePasParti(null, "Gmail ne répond pas") })?.text).toMatch(/^⚠️ <b>Pas fait<\/b> · Nova\nGmail ne répond pas\. Alfred s'en occupe\./);
+    expect(messageDecide({ ...x, statut: "envoye" })?.text).toMatch(/^✅ <b>FAIT<\/b>/);
+    expect(messageDecide({ ...x, statut: "ecarte", contexte: contextePasParti(null, "Gmail ne répond pas") })?.text).toMatch(/^⚠️ <b>PAS FAIT<\/b> · Nova\nGmail ne répond pas\. Alfred s'en occupe\./);
   });
   it("un mail de prospection ne dit jamais « envoyé » : il part aux heures de bureau", () => {
     for (const statut of ["valide", "envoye"]) expect(messageDecide({ ...a, contexte: "Prospection · relance", statut })?.text).toContain("Il part aux heures de bureau.");
   });
   it("un brouillon changé après la carte : rien n'est parti, Alfred renvoie la carte", () => {
     const t = messageDecide({ ...a, statut: "ecarte", contexte: contextePerime("Relance", "change") })?.text ?? "";
-    expect(t).toMatch(/^⌛ <b>/);
-    expect(t).toContain("Alfred te renvoie la carte à jour.");
+    expect(t).toMatch(/^⌛ <b>PÉRIMÉE<\/b> · Nova\nLe brouillon a changé\. Alfred te renvoie la carte à jour\./);
   });
   it("rien tant que la proposition attend, ni pour un état vide", () => {
     for (const statut of ["a_valider", "", "reporte"]) expect(messageDecide({ ...a, statut })).toBeNull();

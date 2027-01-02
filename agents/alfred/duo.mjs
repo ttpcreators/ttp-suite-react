@@ -241,7 +241,8 @@ const VOIX_AUTRE = ["voixAutreManquante", "aucuneVoix"];
 export const autreMuet = (f) => ["autre", "lesDeux"].includes(f.manque?.voix) || VOIX_AUTRE.includes(f.qualite);
 
 const boutonRien = (f, texte = "Rien à ajouter") => [{ text: texte, callback_data: `duo-rien:${f.id}` }];
-const message = (titre, corps, boutons) => ({ text: `<b>${html(titre)}</b>\n${html(corps)}`, plain: `${titre}\n${corps}`, html: true, ...(boutons?.length ? { boutons } : {}) });
+const icone = (titre) => (/^VIGILANCE/.test(titre) ? "🔴" : /branché\.$/.test(titre) ? "🟢" : "📞");
+const message = (titre, corps, boutons) => ({ text: `${icone(titre)} <b>${html(titre)}</b>\n${html(corps)}`, plain: `${titre}\n${corps}`, html: true, ...(boutons?.length ? { boutons } : {}) });
 
 /** Le message tout de suite : avec qui, ce qui manque et depuis quand, un vocal de 30 secondes. */
 export function messageAlerte(f, genre, now = Date.now(), { dejaDemande = false } = {}) {

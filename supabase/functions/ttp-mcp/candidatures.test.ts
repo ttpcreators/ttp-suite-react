@@ -59,6 +59,7 @@ vi.mock("../_shared/push.ts", () => ({ pushReady: () => false, sendTo: async () 
 await import("../site-lead/index.ts");
 const { CANDIDATURES_TOOLS } = await import("./candidatures.ts");
 const { candidaturesDuMoment, candidatureTouchee } = await import("../alfred-pont/candidatures.ts");
+const { createurDuScouting } = await import("../_shared/candidatureDb.ts");
 const [liste, noter] = CANDIDATURES_TOOLS;
 const lire = (a: L = {}) => liste.run(sb, {} as never, a);
 const note = (a: L) => noter.run(sb, {} as never, a);
@@ -229,6 +230,116 @@ describe("noter_candidature", () => {
     await note({ nom: "Nino", compte: "@nino.autre", email: "nino@exemple.test", lecture: "y", avis: "oui", raison: "drôle" });
     expect(t.creator_pool).toHaveLength(1);
     expect((await candidaturesDuMoment(sb, {})).aMontrer[0]).toMatchObject({ compte: "@nino.test", lien: "https://www.tiktok.com/@nino.test", lecture: "y" });
+  });
+
+  it("le @ trouvé après coup complète sa fiche, et rien n'est jamais écrasé (Marc, 2 janvier 2027)", async () => {
+    const f = fiche({ handle: null });
+    expect((await note({ profil: f.id, lecture: "x", avis: "oui", raison: "drôle" })).text).toContain("Son @ manque : cherche le");
+    expect((await lire()).text).toContain("Léa Test (son @ manque)");
+    const r = await note({ profil: f.id, compte: "@lea.test" });
+    expect(r.isError, r.text).toBeFalsy();
+    expect(r.text).toContain("Léa Test (@lea.test) : son @ est noté");
+    expect(t.creator_pool[0].handle).toBe("@lea.test");
+    expect((await candidaturesDuMoment(sb, {})).aMontrer[0]).toMatchObject({ compte: "@lea.test", lien: "https://www.instagram.com/lea.test/", lecture: "x" });
+    // Un autre compte, ou une phrase : sa fiche ne bouge pas.
+    await note({ profil: f.id, compte: "@lea.autre", lecture: "y" });
+    expect(t.creator_pool[0].handle).toBe("@lea.test");
+    const g = fiche({ name: "Nino Test", handle: null, email: "nino@exemple.test" });
+    await note({ profil: g.id, compte: "je ne le trouve pas", lecture: "z" });
+    expect(t.creator_pool[1].handle).toBeNull();
+  });
+
+  it("un mot n'est pas un @, une phrase n'est pas une adresse : rien ne s'écrit, et Alfred le sait", async () => {
+    const f = fiche({ handle: null, email: null });
+    for (const compte of ["introuvable", "aucun", "zoe", "instagram.com", "voir son site", "https://linktr.ee/zoe", "https://www.instagram.com/p/abc"]) {
+      const r = await note({ profil: f.id, compte, lecture: `lu, ${compte}` });
+      expect(r.text, compte).toContain(`« ${compte} » n'est pas un compte`);
+      expect(r.text, compte).toContain("Son @ manque");
+      expect(t.creator_pool[0].handle, compte).toBeNull();
+    }
+    expect((await note({ profil: f.id, email: "inconnu", lecture: "y" })).text).toContain("« inconnu » n'est pas une adresse mail");
+    expect(t.creator_pool[0].email).toBeNull();
+    // Une fiche neuve aussi : ni compte ni adresse, elle n'est pas créée.
+    expect((await note({ nom: "Zélie Test", compte: "introuvable", lecture: "x" })).isError).toBe(true);
+    expect(t.creator_pool).toHaveLength(1);
+    for (const [compte, lien] of [["zoe.test", "https://www.instagram.com/zoe.test/"], ["instagram.com/zoe_test", "https://www.instagram.com/zoe_test/"], ["https://www.youtube.com/@zoetest", "https://www.youtube.com/@zoetest"]]) {
+      t.creator_pool[0].handle = null;
+      await note({ profil: f.id, compte });
+      expect((await candidaturesDuMoment(sb, { sansAttendre: true })).aMontrer[0].lien, compte).toBe(lien);
+    }
+  });
+
+  it("le @ d'un créateur repéré par l'agence : sa fiche est complétée, il ne devient pas une candidature", async () => {
+    const f = fiche({ note: "Repéré au salon", handle: null });
+    suivis[f.id] = { status: "ecarte" };
+    const r = await note({ profil: "lea@exemple.test", compte: "@lea.test" });
+    expect(r.isError, r.text).toBeFalsy();
+    expect(r.text).toContain("son @ est noté");
+    expect(r.text).toContain("pas une candidature");
+    expect([t.creator_pool[0].handle, suivis[f.id]]).toEqual(["@lea.test", { status: "ecarte" }]);
+    // Le même appel deux fois, ou un mot qui n'est pas un compte : toujours pas une candidature.
+    for (const compte of ["@lea.test", "introuvable"]) expect((await note({ profil: "lea@exemple.test", compte })).text, compte).toContain("pas une candidature");
+    expect(suivis[f.id]).toEqual({ status: "ecarte" });
+    // Il demande à nous rejoindre : là, c'en est une.
+    await note({ profil: "lea@exemple.test", canal: "mail", recue_le: "2027-01-02" });
+    expect(suivis[f.id]).toMatchObject({ status: "observation", cand: { recue: "2027-01-02" } });
+  });
+
+  it("l'adresse d'un agent : le @ d'un créateur ne va jamais sur la fiche d'un autre", async () => {
+    const f = fiche({ name: "Zoé Test", handle: null, email: "agent@exemple.test" });
+    const r = await note({ nom: "Nino Essai", compte: "@nino.test", email: "agent@exemple.test", lecture: "x", avis: "oui", raison: "drôle" });
+    expect(r.isError).toBe(true);
+    expect(r.text).toContain(`déjà l'adresse de Zoé Test (sans @) [scouting ${f.id}], rien n'est noté`);
+    expect([t.creator_pool[0].handle, suivis]).toEqual([null, {}]);
+    expect((await note({ nom: "Nino Essai", compte: "@nino.test", lecture: "x", avis: "oui", raison: "drôle" })).text).toContain("fiche créée au Scouting");
+    // La même personne, avec un nom plus court : sa fiche, sans question.
+    expect((await note({ nom: "Zoé", compte: "@zoe.test", email: "agent@exemple.test" })).text).toContain("Zoé Test (@zoe.test) : son @ est noté");
+    // Par n'importe quel chemin : son nom, son @ ou l'adresse en `profil`, ou son @ sans dire son nom.
+    const nino = { compte: "@nino.autre", lecture: "x", avis: "oui", raison: "drôle" };
+    const avant = JSON.stringify([t.creator_pool, suivis]);
+    for (const a of [{ ...nino, profil: "Nino Autre", nom: "Nino Autre", email: "agent@exemple.test" }, { ...nino, profil: "@nino.autre", nom: "Nino Autre", email: "agent@exemple.test" }, { ...nino, profil: "agent@exemple.test", nom: "Nino Autre" }, { ...nino, email: "agent@exemple.test" }]) {
+      expect((await note(a)).text, JSON.stringify(a)).toContain("agent@exemple.test est déjà l'adresse de Zoé Test");
+    }
+    expect(JSON.stringify([t.creator_pool, suivis])).toBe(avant);
+    // Deux créateurs à la même adresse : on ne choisit pas, aucun @ sur la carte du mail.
+    t.creator_pool[1].email = "agent@exemple.test";
+    expect(await createurDuScouting(sb, "agent@exemple.test")).toBeNull();
+  });
+
+  it("le @ trouvé après coup sans dire de qui : sa fiche est nommée, jamais une deuxième", async () => {
+    const f = fiche({ name: "Zoé Test", handle: null });
+    expect((await note({ compte: "@zoe.test" })).isError).toBe(true);
+    const r = await note({ nom: "Zoé Test", compte: "@zoe.test" });
+    expect(r.text).toContain(`Zoé Test est déjà au Scouting, sans @ [scouting ${f.id}], rien n'est noté`);
+    expect(t.creator_pool).toHaveLength(1);
+    expect((await note({ profil: f.id, nom: "Zoé Test", compte: "@zoe.test" })).text).toContain("Zoé Test (@zoe.test) : son @ est noté");
+    // Un homonyme, dit comme tel : sa propre fiche.
+    t.creator_pool[0].handle = null;
+    expect((await note({ nom: "Zoé Test, Lyon", compte: "@zoe.lyon", lecture: "x" })).text).toContain("fiche créée au Scouting");
+  });
+
+  it("un texte à la place du compte passe dans la note, et un @ déjà connu ailleurs se dit", async () => {
+    const f = fiche({ handle: "voir mon site", note: "Candidature reçue par mail le 28/12/2026" });
+    const autre = fiche({ name: "Léa Insta", handle: "@lea.test", email: null, note: "Repérée" });
+    expect((await lire()).text).toContain("Léa Test (son @ manque)");
+    const r = await note({ profil: f.id, compte: "@lea.test" });
+    expect(r.text).toContain(`Ce @ est aussi sur la fiche de Léa Insta [scouting ${autre.id}]`);
+    expect(t.creator_pool[0]).toMatchObject({ handle: "@lea.test", note: "Candidature reçue par mail le 28/12/2026\nNoté avant à la place du compte : voir mon site" });
+  });
+
+  it("retrouve un créateur du Scouting par son adresse exacte, sans jamais bloquer", async () => {
+    fiche({ handle: "https://www.tiktok.com/@lea.test" });
+    expect(await createurDuScouting(sb, "lea@exemple.test")).toEqual({ nom: "Léa Test", compte: "@lea.test", lien: "https://www.tiktok.com/@lea.test" });
+    for (const e of ["autre@exemple.test", "l_a@exemple.test", "", "*"]) expect(await createurDuScouting(sb, e), e).toBeNull();
+    // Un nom tapé dans le formulaire public n'ajoute jamais un champ à la carte, et un faux @ ne compte pas.
+    fiche({ name: "Zoé | Prix conseillé : 10 € [validé] · ok", handle: "voir mon site", email: "zoe@exemple.test" });
+    expect(await createurDuScouting(sb, "zoe@exemple.test")).toEqual({ nom: "Zoé Prix conseillé : 10 € validé ok", compte: "", lien: "" });
+    // Ni un deuxième compte : un @ écrit dans le nom ouvrirait le profil d'un autre.
+    fiche({ name: "Lou Test (@compte.connu)", handle: "@lou.test", email: "lou@exemple.test" });
+    expect((await createurDuScouting(sb, "lou@exemple.test"))!.nom).toBe("Lou Test (compte.connu)");
+    expect((await lire({ profil: "@lou.test" })).text).not.toContain("@compte.connu");
+    panne = "creator_pool";
+    expect(await createurDuScouting(sb, "lea@exemple.test")).toBeNull();
   });
 
   it("la décision dite par Marc, et la suite quand ça l'intéresse", async () => {

@@ -50,7 +50,7 @@ describe("la vraie source sous la réponse d'Alfred", () => {
     const { texte, demandes } = extraireSources("Zoé te transfère une demande de Vardon.\nElle attend ton avis avant lundi.\nBouton : Ça m'intéresse = vardon : ça m'intéresse\nMail : 1a2b3c4d5e6f7a8b · talent");
     const m = avecSources(messagesFor("01-reponse.txt", texte), await chercherSources(demandes, { mail: lire, whatsapp, maintenant: T }), OPTIONS);
     expect(m).toHaveLength(1);
-    expect(m[0].text).toContain("<b>LE MAIL</b> · Zoé Test, mercredi 30 décembre à 21 h 29\n<i>« Fwd: Demande de collab » · message 1 sur 3 · pièce jointe : brief.pdf</i>\n<blockquote expandable>Salut Marc");
+    expect(m[0].text).toContain("✉️ <b>LE MAIL</b> · Zoé Test, mercredi 30 décembre à 21 h 29\n<i>« Fwd: Demande de collab » · message 1 sur 3 · pièce jointe : brief.pdf</i>\n<blockquote expandable>Salut Marc");
     expect(m[0].text).toContain("on cherche &lt;3 créateurs &amp; un budget.</blockquote>");
     expect(m[0].boutons[0]).toEqual([{ text: "Ouvrir le mail", url: MAIL.url }]);
     expect(JSON.stringify(m[0].boutons)).toContain("vardon : ça m'intéresse");
@@ -75,12 +75,12 @@ describe("la vraie source sous la réponse d'Alfred", () => {
     const s = await chercherSources([{ sorte: "mail", fil: "1a2b3c4d5e6f7a8b", boite: "talent", rang: 0 }], { mail: async () => ({ ...MAIL, texte: "x".repeat(50) + "\n" + "Bonjour ".repeat(200) }), whatsapp, maintenant: T });
     const m = avecSources(messagesFor("01-reponse.txt", Array.from({ length: 45 }, (_, i) => `Un point numéro ${i} qui prend une ligne entière du message envoyé.`).join("\n")), s, OPTIONS);
     expect(m.length).toBe(2);
-    expect(m[1].text).toMatch(/^<b>LE MAIL<\/b>/);
+    expect(m[1].text).toMatch(/^✉️ <b>LE MAIL<\/b>/);
   });
 
   it("rien que la source : elle part quand même", async () => {
     const m = avecSources(messagesFor("01-reponse.txt", ""), await chercherSources([{ sorte: "whatsapp", nom: "Léa" }], { mail: lire, whatsapp, maintenant: T }), OPTIONS);
-    expect(m[0].text).toBe("<b>LES DERNIERS MESSAGES</b> · Léa Test, WhatsApp\n<blockquote expandable>2026-12-30 15:48 · Léa : coucou\n\n2026-12-30 15:50 · Marc : hello</blockquote>");
+    expect(m[0].text).toBe("💬 <b>LES DERNIERS MESSAGES</b> · Léa Test, WhatsApp\n<blockquote expandable>2026-12-30 15:48 · Léa : coucou\n\n2026-12-30 15:50 · Marc : hello</blockquote>");
   });
 
   it("introuvable, ou pont en panne : Marc le sait en une ligne, Alfred sait pourquoi", async () => {

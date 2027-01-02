@@ -5,6 +5,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import type { AdminTool } from "./admin.ts";
 import { readAppState } from "../_shared/appState.ts";
+import { createurDuScouting } from "../_shared/candidatureDb.ts";
 import { titleCase } from "../_shared/controle.ts";
 import { adresseGratuite, dernierExterne, domaineDe, ligneQuiEcrit, lireAdresse, texteQuiEcrit, type ContactLu, type DossierPersonne } from "../_shared/quiEcrit.ts";
 import { CLE_QUI_EST_CE, cleMarque } from "../_shared/quiEstCe.ts";
@@ -14,16 +15,17 @@ type Json = Record<string, unknown>;
 const exact = (s: string) => s.replace(/[\\%_]/g, "\\$&");
 const lignes = (r: { data: unknown }) => ((r.data as Json[] | null) ?? []);
 
-/** La fiche, le profil et le créateur de cette adresse. */
+/** La fiche, le profil et le créateur de cette adresse (du roster, ou du Scouting avec son @). */
 async function personne(sb: SupabaseClient, email: string) {
-  const [c, p, k1, k2] = await Promise.all([
+  const [c, p, k1, k2, scouting] = await Promise.all([
     sb.from("contacts").select("id, person, brand, role, linkedin").ilike("email", exact(email)).limit(1),
     sb.schema("agent").from("profils_contacts").select("style, delai, decideur, leviers, freins, note:notes").eq("email", email).limit(1),
     sb.from("creators").select("name").ilike("email", exact(email)).limit(1),
     sb.from("creators").select("name").ilike("email_pro", exact(email)).limit(1),
+    createurDuScouting(sb, email),
   ]);
   const nom = str((lignes(k1)[0] ?? lignes(k2)[0])?.name, 80);
-  return { contact: (lignes(c)[0] as (ContactLu & Json) | undefined) ?? null, profil: lignes(p)[0] ?? null, createur: nom ? titleCase(nom) : null };
+  return { contact: (lignes(c)[0] as (ContactLu & Json) | undefined) ?? null, profil: lignes(p)[0] ?? null, createur: nom ? titleCase(nom) : null, scouting };
 }
 
 /** La ligne à mettre en tête d'un fil lu ; "" si rien à dire ou au moindre souci (lire le mail passe avant). */
@@ -31,7 +33,7 @@ export async function enteteQuiEcrit(sb: SupabaseClient, fil: string, deNous: (d
   try {
     const qui = dernierExterne(fil, deNous);
     if (!qui) return "";
-    const l = ligneQuiEcrit(qui.email, await personne(sb, qui.email));
+    const l = ligneQuiEcrit(qui.email, { nom: qui.nom, ...(await personne(sb, qui.email)) });
     return l ? `${l}\n` : "";
   } catch {
     return "";

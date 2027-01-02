@@ -126,6 +126,7 @@ Dans le dépôt (`agents/alfred/`, public, aucun secret) :
 | `tests/` | Les tests (`npm test`), jamais copiés sur l'iMac |
 | `alfred.sh` | Un passage (point, réponse, nouvelles, examen) et les droits d'Alfred : chaque outil du connecteur est classé dans une liste (`lire`, `agir`, `sur_oui`, `interdits`), ce que vérifie `tests/outils.test.ts` |
 | `ecoute.sh`, `telegram.mjs` | L'écoute et tout Telegram |
+| `mise-en-page.mjs` | L'allure de chaque message (2 janvier 2027) : titres en capitales et leur icône, une ligne vide entre deux sujets, une case devant une tâche, un numéro devant une priorité, le message épinglé, et le @ d'un créateur qui ouvre son profil d'un toucher. Alfred écrit simplement, sans emoji ; tout le reste se règle là |
 | `whatsapp.mjs`, `installer-whatsapp.sh` | La lecture de WhatsApp Desktop et le pont d'envoi |
 | `spark.mjs` | Sa seule porte vers Spark |
 | `duo.mjs` | Sa seule porte vers les appels de Duo Calls App ; où en est chaque appel : `etat/duo/` |

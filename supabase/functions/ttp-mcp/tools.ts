@@ -69,7 +69,7 @@ import { OUTIL_BROUILLON, brouillonCite, brouillonDe, LIBRES_SELON_APPEL, VALIDA
 import { lireBrouillonComplet } from "./brouillonVerrou.ts";
 import { perimerCartesDuBrouillon, relireCartes, type CarteMail } from "./cartesMail.ts";
 import { adressesEntete, cciApresMaj, cciCarte, cciDetaille, cciManquants, createurDeAdresse, indicesDuJournal, motifPerime, raisonSansCci, type CciMaj } from "../_shared/cciLecture.ts";
-import { lireEntete } from "../_shared/carteMail.ts";
+import { lireEntete, noteAvecCompte } from "../_shared/carteMail.ts";
 import { lireConnexion, origineProposition, type ConnexionClaude } from "../_shared/connexionsClaude.ts";
 import { adressesDe, adressesInvalides } from "./prospection.ts";
 import { addressList, mailHtml, sparkLink } from "../_shared/mcpAdmin.ts";
@@ -148,13 +148,14 @@ import { objetTransfere } from "../_shared/mailFil.ts";
 import { APPELS_TOOLS } from "./appels.ts";
 import { raconteUnAppel } from "../_shared/appels.ts";
 import { QUI_ECRIT_TOOLS, enteteQuiEcrit } from "./quiEcrit.ts";
-import { completerContact, lienLinkedin, type ContactLu } from "../_shared/quiEcrit.ts";
+import { completerContact, lienLinkedin, lireAdresse, type ContactLu } from "../_shared/quiEcrit.ts";
 import { annonceTache, detailsTache } from "../_shared/annonceTache.ts";
 import { FICHE_TOOLS } from "./fiche.ts";
 import { SIGNATURE_TOOLS, carteSignature } from "./signature.ts";
 import { CANDIDATURES_TOOLS } from "./candidatures.ts";
 import { etatCand } from "../_shared/candidature.ts";
-import { COLONNES_FICHE, versCandidat } from "../_shared/candidatureDb.ts";
+import { nomEtCompte } from "../_shared/candidature.ts";
+import { COLONNES_FICHE, createurDuScouting, versCandidat } from "../_shared/candidatureDb.ts";
 import { TETE_A_TETE_TOOLS } from "./teteATete.ts";
 import { A_FAIRE_TOOLS } from "./aFaire.ts";
 import { VOIR_VENIR_TOOLS } from "./voirVenir.ts";
@@ -5247,9 +5248,11 @@ const proposerAction: Tool = {
         if (meme) return fail(`Déjà proposé tel quel (proposition ${meme.id}) : attends la validation dans la page Agents.`);
         // Le contexte de l'agent (« Prospection · », raisons, tâche) suit l'en-tête du serveur.
         // La ligne Cci est toujours là : « Léa (adresse) », ou « aucun » avec la raison.
-        const roster = await rosterCci(sb);
+        // Un mail à un créateur du Scouting : son @ est sur la carte, même si l'agent l'a oublié.
+        const [roster, repere] = await Promise.all([rosterCci(sb), createurDuScouting(sb, lireAdresse(lu.to)?.email ?? "").catch(() => null)]);
         const raison = await raisonDuBrouillon(sb, ctx, pb.box, lu, roster).catch(() => undefined);
-        const vu = propositionBrouillon(lu, String(pb.box), cite.brouillon, str(a.contexte, 1000), cciCarte(lu.bcc, roster, raison));
+        const note = noteAvecCompte(str(a.contexte, 1000), repere && nomEtCompte(repere));
+        const vu = propositionBrouillon(lu, String(pb.box), cite.brouillon, note, cciCarte(lu.bcc, roster, raison));
         if ("erreur" in vu) return fail(`Proposition non déposée : ${vu.erreur}.`);
         cible = vu.cible;
         contexte = vu.contexte;

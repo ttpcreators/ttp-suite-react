@@ -31,7 +31,7 @@ describe("Alfred : le texte à envoyer ne contient que le message", () => {
     const copie = m.boutons?.[0]?.find((b: { copy_text?: { text: string } }) => b.copy_text)?.copy_text.text;
     expect(copie).toBe("Hello [prénom] !\nNova aimerait un Reel.");
     const [wa] = messagesFor("02-whatsapp.txt", "Pour Léa sur WhatsApp\n" + SALE);
-    const bloc = wa.text.split("```")[1];
+    const bloc = wa.text.split(/<\/?pre>/)[1];
     expect(bloc).toContain("Nova aimerait un Reel");
     expect(bloc).not.toContain("Note pour Marc");
     expect(wa.plain).toContain("À compléter avant d'envoyer : [prénom]");

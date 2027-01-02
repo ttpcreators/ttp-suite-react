@@ -11,8 +11,8 @@
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import type { AdminTool } from "./admin.ts";
-import { AVIS_DIT, CANAL_DIT, CANAUX, LECTURE_MAX, etatCand, frJour, ligneCand, lireCand, rouvrirCand, type Avis, type Canal, type Candidat, type SuiviCand } from "../_shared/candidature.ts";
-import { COLONNES_FICHE, deciderCand, ecrireCand, lireCandidatures, lireSuivis, versCandidat, type Geste } from "../_shared/candidatureDb.ts";
+import { AVIS_DIT, CANAL_DIT, CANAUX, LECTURE_MAX, etatCand, frJour, ligneCand, lireCand, memeNom, nomEtCompte, rouvrirCand, SANS_COMPTE, type Avis, type Canal, type Candidat, type SuiviCand } from "../_shared/candidature.ts";
+import { COLONNES_FICHE, compteDeFiche, deciderCand, ecrireCand, lireCandidatures, lireSuivis, versCandidat, type Geste } from "../_shared/candidatureDb.ts";
 import { externe } from "../_shared/contenuExterne.ts";
 import { ilikeContient, ilikeExact } from "../_shared/ilikeExact.ts";
 import { paris } from "../_shared/rdv.ts";
@@ -24,6 +24,15 @@ const ok = (text: string) => ({ text });
 const fail = (text: string) => ({ text, isError: true });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const JOUR = /^\d{4}-\d{2}-\d{2}$/;
+const ADRESSE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
+/** Le lien d'un profil, pas celui d'un site ni d'une page de liens. */
+const PROFIL = /^https?:\/\/(?:www\.|m\.)?(?:instagram\.com|tiktok\.com|youtube\.com|twitch\.tv|snapchat\.com|threads\.(?:net|com)|facebook\.com|x\.com|twitter\.com|linkedin\.com|pinterest\.[a-z.]{2,6})\/\S+$/i;
+/** Un @compte ou le lien d'un profil. Un mot sans @ (« introuvable ») ou un site n'est le compte de personne. */
+function vraiCompte(v: string): boolean {
+  if (/^https?:/i.test(v)) return PROFIL.test(v) && (!!lireCompte(v) || !/(?:instagram|tiktok)\.com\//i.test(v));
+  if (!lireCompte(v)) return false;
+  return /^(?:@|(?:www\.|m\.)?(?:instagram|tiktok)\.com\/)/i.test(v) || (/[\d._]/.test(v) && !/\.(?:com|fr|net|org|eu|be|ch|io|co)$/i.test(v));
+}
 const lignesDe = (v: unknown) => (v as Json[] | null) ?? [];
 const GESTES: Record<string, Geste> = { interesse: "oui", pas_interesse: "non", plus_tard: "plus_tard" };
 const jourPasse = (le: string, n: number) => new Date(Date.parse(`${le}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -41,7 +50,7 @@ async function trouverFiches(sb: SupabaseClient, cle: string): Promise<Json[]> {
     if (error) throw new Error(error.message);
     return lignesDe(data);
   }
-  if (/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(cle)) return await fiches("email", ilikeExact(cle));
+  if (ADRESSE.test(cle)) return await fiches("email", ilikeExact(cle));
   const c = lireCompte(cle);
   if (c) {
     const memes = (await fiches("handle", ilikeContient(c.compte))).filter((r) => lireCompte(r.handle)?.compte.toLowerCase() === c.compte.toLowerCase());
@@ -121,7 +130,7 @@ const noterCandidature: AdminTool = {
     properties: {
       profil: { type: "string", description: "Id du Scouting, @compte, adresse mail ou nom exact" },
       nom: { type: "string", description: "Pour créer la fiche, avec compte ou email" },
-      compte: { type: "string", description: "@compte Instagram, ou lien du profil (TikTok : toujours le lien)" },
+      compte: { type: "string", description: "@compte Instagram, ou lien du profil (TikTok : toujours le lien). Trouvé après coup : avec profil, il complète la fiche" },
       email: { type: "string" },
       categorie: { type: "string", description: "Sa niche" },
       canal: { type: "string", enum: [...CANAUX], description: "Par où il nous a écrit" },
@@ -141,8 +150,11 @@ const noterCandidature: AdminTool = {
   run: async (sb, _ctx, a) => {
     const { jour } = paris(new Date());
     for (const k of ["recue_le", "revoir_le", "suite_le"]) if (a[k] != null && !(JOUR.test(str(a[k], 20)) && !Number.isNaN(Date.parse(str(a[k], 20))))) return fail(`${k} : une date AAAA-MM-JJ.`);
-    const [nom, compte, email] = [str(a.nom, 120), str(a.compte, 200), str(a.email, 200).toLowerCase()];
-    const cle = str(a.profil, 200) || compte || email || nom;
+    const [nom, dit, mail] = [str(a.nom, 120), str(a.compte, 200), str(a.email, 200).toLowerCase()];
+    // Seul un vrai compte ou une vraie adresse s'écrit sur une fiche ; le reste se dit, jamais en silence.
+    const [compte, email] = [vraiCompte(dit) ? dit : "", ADRESSE.test(mail) ? mail : ""];
+    const pasLu = `${dit && !compte ? ` « ${dit.slice(0, 60)} » n'est pas un compte : donne un @compte ou le lien du profil.` : ""}${mail && !email ? ` « ${mail.slice(0, 60)} » n'est pas une adresse mail.` : ""}`;
+    const cle = str(a.profil, 200) || dit || mail || nom;
     if (!cle) return fail("Dis quel créateur : profil (id, @compte, adresse ou nom exact), ou nom avec compte ou email pour créer sa fiche.");
     const suiteQuoi = str(a.suite, 200);
     const suiteLe = str(a.suite_le, 20);
@@ -150,14 +162,22 @@ const noterCandidature: AdminTool = {
     const canal = (CANAUX as readonly string[]).includes(str(a.canal)) ? (str(a.canal) as Canal) : null;
     const geste = GESTES[str(a.decision)];
     try {
-      let fiches = await trouverFiches(sb, cle);
-      // Un autre compte, même adresse : la même personne, une seule fiche.
-      if (!fiches.length && email && cle !== email) fiches = await trouverFiches(sb, email);
+      let fiches: Json[] = [];
+      let par = "";
+      // Son compte, puis son adresse (un autre compte, même adresse : la même personne) : une seule fiche.
+      for (const k of new Set([cle, compte, email])) if (k && !fiches.length) [fiches, par] = [await trouverFiches(sb, k), k];
+      // Trouvée par une adresse, qui peut être celle de son agent : un autre nom, ou un @ donné sans nom, ce n'est pas lui.
+      if (fiches.length === 1 && ADRESSE.test(par) && (nom ? !memeNom(nom, fiches[0].name) : par !== cle)) {
+        return fail(`${par} est déjà l'adresse de ${fiches[0].name} (${fiches[0].handle || "sans @"}) [scouting ${fiches[0].id}], rien n'est noté. La même personne : redonne tout avec profil et cet id. Un autre créateur du même agent : redonne tout sans email.`);
+      }
       if (fiches.length > 1) return fail(`Plusieurs fiches pour « ${cle} », rien n'est noté. Donne l'id :\n${fiches.slice(0, 8).map((r) => `- ${r.name} · ${r.handle ?? "sans @"} [scouting ${r.id}]`).join("\n")}`);
       const recue = str(a.recue_le, 20) || jour;
       let creee = false;
       if (!fiches.length) {
-        if (!nom || !(compte || email)) return fail(`« ${cle} » n'est pas au Scouting. Pour créer sa fiche : nom, avec compte ou email.`);
+        if (!nom || !(compte || email)) return fail(`« ${cle} » n'est pas au Scouting. Pour créer sa fiche : nom, avec compte ou email.${pasLu}`);
+        // Le @ trouvé après coup, sans dire de qui : sa fiche existe déjà, à son nom et sans compte.
+        const sansCompte = (await trouverFiches(sb, nom)).find((f) => !compteDeFiche(f.handle).compte);
+        if (sansCompte) return fail(`${sansCompte.name} est déjà au Scouting, sans @ [scouting ${sansCompte.id}], rien n'est noté. C'est lui : redonne tout avec profil et cet id. Un homonyme : précise son nom (« ${nom}, sa ville »).`);
         const { data: top } = await sb.from("creator_pool").select("sort_order").not("sort_order", "is", null).order("sort_order", { ascending: false }).limit(1);
         const { data, error } = await sb.from("creator_pool").insert({
           name: nom, handle: compte || null, email: email || null, tag: str(a.categorie, 60) || null,
@@ -170,7 +190,26 @@ const noterCandidature: AdminTool = {
       }
       const r = fiches[0];
       const suivi = (await lireSuivis(sb))[String(r.id)] ?? {};
+      // Une case vide de sa fiche se remplit (le @ trouvé après coup) ; rien n'est jamais perdu : un texte qui n'était
+      // pas un compte (« voir mon site ») passe dans la note.
+      const manque = !creee && !!compte && !compteDeFiche(r.handle).compte;
+      const ajouts: Json = {
+        ...(manque ? { handle: compte } : {}), ...(manque && str(r.handle) ? { note: [str(r.note, 20_000), `Noté avant à la place du compte : ${str(r.handle, 200)}`].filter(Boolean).join("\n") } : {}),
+        ...(!creee && email && !str(r.email) ? { email } : {}),
+      };
+      const complete = Object.keys(ajouts).length > 0;
+      const jumelle = manque ? (await trouverFiches(sb, compte)).find((f) => f.id !== r.id) : null;
+      if (complete) {
+        const { error } = await sb.from("creator_pool").update(ajouts).eq("id", r.id);
+        if (error) return fail(`Fiche non complétée : ${error.message}. Réessaie.`);
+        Object.assign(r, ajouts);
+      }
+      const tete = `${nomEtCompte({ nom: str(r.name, 120) || "Sans nom", ...compteDeFiche(r.handle) })}${creee ? " : fiche créée au Scouting" : manque ? " : son @ est noté" : ""} [scouting ${r.id}].${jumelle ? ` Ce @ est aussi sur la fiche de ${jumelle.name} [scouting ${jumelle.id}] : sans doute la même personne.` : ""}${pasLu}${compteDeFiche(r.handle).compte ? "" : ` ${SANS_COMPTE}`}`;
       const connu = versCandidat(r, suivi);
+      // Le @ d'un créateur repéré par l'agence : sa fiche est complétée, il ne devient pas une candidature pour autant.
+      if ((dit || mail) && !creee && !connu && ["canal", "recue_le", "abonnes", "lecture", "avis", "revoir_le", "decision", "suite"].every((k) => a[k] == null)) {
+        return ok(`${tete} Ce n'est pas une candidature, rien d'autre ne change. Il demande à nous rejoindre : redonne canal et recue_le.`);
+      }
       // Refusé avant, il nous réécrit (le jour de son nouveau message est donné) : à trancher de nouveau.
       const rouverte = !geste && (a.recue_le || !connu) ? rouvrirCand(connu?.cand ?? null, String(suivi.status ?? ""), recue, canal ?? "mail") : null;
       const t = rouverte ? { ...suivi, status: "observation" } : suivi;
@@ -184,11 +223,9 @@ const noterCandidature: AdminTool = {
         ...(lecture ? { lecture } : {}), ...(avis ? { avis, raison: str(a.raison, 160) || undefined, revoir: str(a.revoir_le, 20) || undefined } : {}),
         ...(suiteQuoi ? { suite: { quoi: suiteQuoi, le: suiteLe } } : {}),
       })!;
-      const rien = !creee && !geste && !rouverte && JSON.stringify(neuf) === JSON.stringify(avant) && !!connu;
-      if (rien) return fail("Rien à noter : donne ta lecture et ton avis, la décision de Marc, ou la prochaine étape.");
+      const rien = !creee && !complete && !geste && !rouverte && JSON.stringify(neuf) === JSON.stringify(avant) && !!connu;
+      if (rien) return fail(`Rien à noter : donne ta lecture et ton avis, la décision de Marc, ou la prochaine étape.${pasLu}`);
       const x: Candidat = versCandidat(r, { ...t, cand: neuf })!;
-      const qui = `${x.nom}${x.compte ? ` (${x.compte})` : ""}`;
-      const tete = creee ? `${qui} : fiche créée au Scouting [scouting ${x.id}].` : `${qui} [scouting ${x.id}].`;
       if (geste) {
         const c = await deciderCand(sb, x, geste, { jour, pourquoi: str(a.pourquoi, 200) || undefined, voulu: str(a.revoir_le, 20) || null, suite: neuf.suite });
         const dit = geste === "oui" ? "Ça l'intéresse, c'est noté." : geste === "non" ? "Pas pour nous, c'est noté." : `L'app la lui remontre le ${frJour(c.prochain!)}.`;

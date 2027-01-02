@@ -9,6 +9,7 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parisMaintenant } from "./alarmes.mjs";
 import { jourFr } from "./candidatures.mjs";
+import { enCapitales } from "./mise-en-page.mjs";
 import { enRendezVous } from "./moments.mjs";
 
 /** Au delà, il est déjà passé à autre chose. */
@@ -77,9 +78,9 @@ export function messageRetour(r, { depuis, maintenant = Date.now(), rdv = null, 
   ].filter(Boolean);
   const p = r.premier?.texte ? r.premier : null;
   const premier = p ? `${enSuite(String(p.texte))}${p.raison ? ` (${p.raison})` : ""}.` : "";
-  const titre = `DEPUIS ${quand(depuis, maintenant)}`.toLocaleUpperCase("fr-FR");
+  const titre = enCapitales(`Depuis ${quand(depuis, maintenant)}`);
   return {
-    text: `<b>${html(titre)}</b>\n${lignes.map(html).join("\n")}${premier ? `\n\n<b>En premier :</b> ${html(premier)}` : ""}`,
+    text: `👋 <b>${html(titre)}</b>\n${lignes.map(html).join("\n")}${premier ? `\n\n👉 <b>En premier :</b> ${html(premier)}` : ""}`,
     plain: [titre, ...lignes, ...(premier ? ["", `En premier : ${premier}`] : [])].join("\n"),
     journal: `(Marc est revenu : résumé envoyé, depuis ${quand(depuis, maintenant)} : ${marques.length} marque(s), ${createurs.length} créateur(s), ${whatsapp.length} sur WhatsApp, ${oui} carte(s) à valider${p ? ", et sa première tâche" : ""}. Ne le redis pas.)`,
     html: true,

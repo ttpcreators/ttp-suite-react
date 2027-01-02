@@ -600,6 +600,7 @@ commandes en base contiennent le secret des crons : ne jamais les recopier dans 
 | `auteurEnvoi.ts` | « Envoyé par » : qui de l'équipe a envoyé un mail (`email_activity.envoye_par`) | `gmail-send`, `ttp-mcp` |
 | `mailFil.ts` | Lire un long fil sans perdre la fin (citations retirées, messages récents d'abord) ; un mail transféré reste lisible en entier, et le mail à montrer à Marc (le dernier reçu) | `ttp-mcp` (`gmail.ts`) |
 | `mailDeplie.ts` | « Lire son mail » : le mail auquel on répond, replié au bas de la carte à valider | `validationTelegram.ts`, `validation-telegram/mail.ts` |
+| `miseEnPageTelegram.ts` | L'allure des messages du groupe « TTP Validation » : titres en capitales, le @ d'un créateur qui ouvre son profil, des nombres jamais coupés de leur unité. Copie des règles de `agents/alfred/mise-en-page.mjs` : un test d'Alfred vérifie que les deux rendent la même chose | `carteMail.ts`, `validationTelegram.ts`, `validationBot.ts` |
 | `mailIgnore.ts` | Expéditeurs « Pas à traiter » (blob `mailIgnoredSenders`) | `gmail-poll`, `widget`, app (`mailIgnored.ts`, Mails) |
 | `mailKind.ts` | Fil qui n'attend pas de réponse (absence, notification, newsletter, transfert) ; `EN_TETE_APP`, l'en-tête des mails écrits par l'app | `gmail-history`, `creator-mail`, `gmail-reconcile`, `gmail-poll/soir.ts` |
 | `mailLu.ts` | Un mail ouvert dans Gmail ou Spark devient « lu » dans l'app | `gmail-poll` |
