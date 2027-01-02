@@ -33,13 +33,13 @@ describe("scouting", () => {
     expect(await scouting({ recherche: `@profil${N}` })).toMatch(new RegExp(`^# Scouting créateurs · 1 profil\\(s\\)\\n- Profil ${N} · `));
   });
 
-  it("montre les derniers ajoutés d'abord, 150 à la fois, et dit comment lire la suite", async () => {
+  it("montre les derniers ajoutés d'abord, 300 à la fois, et dit comment lire la suite", async () => {
     const un = await scouting({});
-    expect(un).toContain(`# Scouting créateurs · ${N} profil(s) (en voici 150, les derniers ajoutés d'abord ; les suivants : suite 150)\n- Profil ${N} · `);
-    expect(un.match(/^- Profil /gm)).toHaveLength(150);
-    const suite = await scouting({ suite: 150 });
-    expect(suite).toContain(`\n- Profil ${N - 150} · `);
-    expect(suite).toContain("suite 300");
+    expect(un).toContain(`# Scouting créateurs · ${N} profil(s) (en voici 300, les derniers ajoutés d'abord ; les suivants : suite 300)\n- Profil ${N} · `);
+    expect(un.match(/^- Profil /gm)).toHaveLength(300);
+    const suite = await scouting({ suite: 300 });
+    expect(suite).toContain(`\n- Profil ${N - 300} · `);
+    expect(suite).toContain("suite 600");
   });
 
   it("les derniers : plus de suite annoncée", async () => {

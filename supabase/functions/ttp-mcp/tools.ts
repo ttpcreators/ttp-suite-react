@@ -1610,7 +1610,7 @@ const scouting: Tool = {
       return { r, status: String(t.status ?? "observation"), niche: String(r.tag ?? "") || String(t.igNiche ?? ""), fol: snaps.length ? snaps[snaps.length - 1].value : null, er: t.igEr as number | null | undefined };
     }).filter((x) => (!a.statut || x.status === a.statut) && (!cat || x.niche.toLowerCase().includes(cat)) && (!q || `${x.r.name} ${x.r.handle ?? ""} ${x.r.note ?? ""}`.toLowerCase().includes(q)));
     const saut = int(a.suite, 0, 0, 20_000);
-    const vus = rows.slice(saut, saut + 150);
+    const vus = rows.slice(saut, saut + 300); // « À contacter » en a 613 : deux ou trois lectures
     const restent = rows.length - saut - vus.length;
     return ok([`# Scouting ${athletes ? "sportifs" : "créateurs"} · ${rows.length} profil(s)${restent > 0 ? ` (en voici ${vus.length}, les derniers ajoutés d'abord ; les suivants : suite ${saut + vus.length})` : ""}`, ...vus.map((x) => `- ${x.r.name} · ${x.r.handle ?? "sans @"} · ${x.niche || "sans catégorie"}${athletes && x.r.club ? ` · ${x.r.club}` : ""}${athletes && x.r.level ? ` · ${x.r.level}` : ""} · ${SCOUT_STATUS[x.status] ?? x.status}${x.fol != null ? ` · ${x.fol.toLocaleString("fr-FR")} abonnés` : ""}${x.er != null ? ` · engagement ${pct(x.er)}` : ""}${x.r.last_contacted ? ` · contacté le ${String(x.r.last_contacted).slice(0, 10)}` : ""}${x.r.email ? ` · ${x.r.email}` : ""} [${athletes ? "sportif" : "scouting"} ${x.r.id}]`)].join("\n"));
   },
@@ -2695,9 +2695,9 @@ const taches: Tool = {
     const suivi = a.suivi === true;
     const faites = a.faites === true && !suivi;
     const query = (cols: string, multi: boolean) => {
-      let q = sb.from("todos").select(cols).eq("done", suivi || faites);
-      // Faites : les dernières d'abord (1 500 en base, 500 lues).
-      q = faites ? q.order("done_at", { ascending: false, nullsFirst: false }).limit(500) : q.order("sort_order").limit(1000);
+      // Faites : les 500 dernières (1 500 en base). Ouvertes ou suivies : toutes, il y en a moins de 300.
+      let q = sb.from("todos").select(cols).eq("done", suivi || faites).limit(faites ? 500 : 1000);
+      q = faites ? q.order("done_at", { ascending: false, nullsFirst: false }) : q.order("sort_order");
       if (suivi) q = q.ilike("descr", MOTIF_SUIVI);
       // Les faites sont trop nombreuses pour être toutes lues : la base cherche le mot le plus long, le reste se vérifie ici.
       if (cherche && faites) q = q.or([...new Set([motLong(cherche), motLong(plat(cherche))])].flatMap((m) => ["text", "descr", "creator"].map((c) => `${c}.ilike.${JSON.stringify(like(m))}`)).join(","));
