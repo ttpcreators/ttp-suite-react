@@ -3214,8 +3214,8 @@ export function CreatorSpace({
   /** « Publié, paiement attendu » ; une fois versé, la date du versement. */
   const etatCollab = (m: Mission) => {
     const lignes = owedForCollab(owed, m.collab?.id)?.lines ?? [];
-    const versee = lignes.length > 0 && lignes.every((l) => l.status === "verse");
-    const etape = versee ? 4 : creatorStage(m); // l'argent est arrivé, même si l'agence n'a pas encore avancé la collab
+    const versee = creatorStage(m) >= 3 && lignes.length > 0 && lignes.every((l) => l.status === "verse");
+    const etape = versee ? 4 : creatorStage(m); // publié et tout versé, même si l'agence n'a pas encore avancé la collab
     const phrase = versee && lignes[0].date ? t("Versé le {date}", { date: shortDay(lignes[0].date) }) : t(phraseCollab(etape, { finie: m.done, payante: !!m.collab }));
     return { etape, phrase };
   };
@@ -3260,7 +3260,7 @@ export function CreatorSpace({
     />
   );
   /** Ce qui bloque un contrat ou une facture : il le voit ici, et le remplit sans ouvrir toute la fiche. */
-  const infosACompleter = creator && infosManquantes(creator).length > 0 && (
+  const infosACompleter = creator && infosManquantes(creator).some((k) => k !== "siren") && (
     <button type="button" onClick={() => setFenetreDepart("infos")} className="flex min-h-[64px] w-full items-center gap-3 rounded-[20px] border border-border bg-surface py-3 pl-4 pr-3 text-left shadow-card">
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] leading-snug text-foreground">{infosManquantes(creator).map((k) => t(nomInfo(k))).join(", ")}</span>

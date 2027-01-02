@@ -11,7 +11,7 @@ import { fmtAgoSince, fmtDay, fmtDayTime, fmtTime } from "@/lib/dates";
 import { haptic } from "@/lib/haptics";
 import { cn, titleCase } from "@/lib/utils";
 import { TONE_TEXT } from "@/lib/statusTone";
-import { ETATS_NOUVELLE, absenceValide, ecrireNouvelle, lireNouvelle, rangerNouvelles, type EtatNouvelle, type Nouvelle } from "@/lib/nouvelles";
+import { ETATS_NOUVELLE, absenceValide, descriptionAbsence, ecrireNouvelle, lireNouvelle, rangerNouvelles, type EtatNouvelle, type Nouvelle } from "@/lib/nouvelles";
 import { envoyerNouvelle, useNouvelles } from "@/lib/nouvellesDb";
 import { dbInsert } from "@/lib/db";
 import { TexteRepliable } from "@/components/ui/texte-repliable";
@@ -67,7 +67,6 @@ export function FenetreNouvelles({ creator, sujets, depart, onClose, onEnvoye }:
   const t = useT();
   const [sujet, setSujet] = useState<string | null>(depart.sujet ?? (sujets.length === 1 ? sujets[0] : null));
   const [etat, setEtat] = useState<EtatNouvelle | null>(depart.etat ?? null);
-  const locale = useLocale();
   const [texte, setTexte] = useState("");
   const [du, setDu] = useState("");
   const [au, setAu] = useState("");
@@ -79,11 +78,11 @@ export function FenetreNouvelles({ creator, sujets, depart, onClose, onEnvoye }:
     if (busy || incomplet) return;
     setBusy(true);
     const fin = au && au !== du ? au : null;
-    const dates = absent ? (fin ? t("Du {du} au {au}", { du: fmtDay(du, locale), au: fmtDay(fin, locale) }) : t("Le {du}", { du: fmtDay(du, locale) })) : "";
-    const ok = await envoyerNouvelle(creator, "createur", ecrireNouvelle({ sujet: absent ? null : sujet, etat, texte: [dates, texte.trim()].filter(Boolean).join(" · ") }));
+    const dates = absent ? (fin ? `Du ${fmtDay(du)} au ${fmtDay(fin)}` : `Le ${fmtDay(du)}`) : ""; // en français : l'agence et Alfred le lisent
+    const ok = await envoyerNouvelle(creator, "createur", ecrireNouvelle({ sujet: absent ? null : sujet, etat, texte: [dates, texte.trim()].filter(Boolean).join(" : ") }));
     // Une absence va aussi dans le planning : c'est là que l'agence regarde avant de caler un tournage.
     const note = ok && absent
-      ? await dbInsert("events", { day: Number(du.slice(8)) || 1, date: du, time: "—", title: fin ? `Absent jusqu'au ${fmtDay(fin)}` : "Absent", type: "event", who: creator, description: texte.trim() || null, source: "creator" })
+      ? await dbInsert("events", { day: Number(du.slice(8)) || 1, date: du, time: "—", title: `${titleCase(creator).split(" ")[0]} : absence${fin ? ` jusqu'au ${fmtDay(fin)}` : ""}`, type: "event", who: creator, description: descriptionAbsence(du, fin, texte) || null, source: "creator" })
       : null;
     setBusy(false);
     if (!ok) return toast(t("Ça n'a pas marché. Réessaie dans un instant."));

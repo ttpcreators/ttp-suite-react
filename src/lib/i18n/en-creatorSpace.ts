@@ -1015,7 +1015,6 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Je serai absent": "I'll be away",
   "À partir du": "From",
   "Jusqu'au": "Until",
-  "Le {du}": "On {du}",
   "C'est envoyé, et noté dans ton planning ✓": "Sent, and added to your calendar ✓",
   "Ajouter à l'agenda": "Add to calendar",
   "Ajouté à ton agenda ✓": "Added to your calendar ✓",

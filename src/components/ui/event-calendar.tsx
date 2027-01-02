@@ -9,6 +9,7 @@ import { CreatorPicker } from "@/components/ui/creator-picker";
 import { ConfirmDialog } from "@/components/ui/action-menu";
 import { cn, titleCase } from "@/lib/utils";
 import { fmtDay } from "@/lib/dates";
+import { finAbsence } from "@/lib/nouvelles";
 import { teinteRdv, traitRdv } from "@/lib/couleurRdv";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
@@ -280,9 +281,14 @@ export function EventCalendar({
   const byDay = useMemo(() => {
     const m = new Map<string, Ev[]>();
     for (const e of visibleEvents) {
-      const arr = m.get(e.date) ?? [];
-      arr.push(e);
-      m.set(e.date, arr);
+      // Une absence occupe chaque jour, jusqu'au dernier.
+      const fin = finAbsence(e.description);
+      for (let j = e.date, n = 0; n === 0 || (j <= fin && n < 366); n++) {
+        const arr = m.get(j) ?? [];
+        arr.push(e);
+        m.set(j, arr);
+        j = toKey(addDays(new Date(`${j}T12:00:00`), 1));
+      }
     }
     for (const arr of m.values()) arr.sort((a, b) => a.time.localeCompare(b.time));
     return m;

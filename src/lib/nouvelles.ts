@@ -1,3 +1,5 @@
+import { frDate, toISODate } from "./dates";
+
 /*
  * « Donner des nouvelles » : le créateur dit où il en est en deux touches, l'agence lui répond.
  * Logique pure, testée. Rangé dans la table `messages` (fil `nouvelles:<nom>`), qu'Alfred lit déjà
@@ -32,6 +34,13 @@ export function ecrireNouvelle(o: { sujet?: string | null; etat: EtatNouvelle | 
 
 /** Ses dates d'absence : la fin est facultative, et jamais avant le début. */
 export const absenceValide = (du: string, au: string) => /^\d{4}-\d{2}-\d{2}$/.test(du) && (!au || au >= du);
+
+/** La note d'une absence au planning : ses deux dates d'abord, pour que le calendrier la montre chaque jour, puis son mot. */
+export const descriptionAbsence = (du: string, fin: string | null, mot: string) =>
+  [fin ? `Du ${frDate(du)} au ${frDate(fin)}` : "", mot.trim()].filter(Boolean).join("\n");
+
+/** Le dernier jour d'une absence, relu dans sa note ; vide pour tout autre rendez-vous. */
+export const finAbsence = (note?: string | null) => toISODate(/^Du \d\d\/\d\d\/\d{4} au (\d\d\/\d\d\/\d{4})/.exec(note ?? "")?.[1]);
 
 /** Retrouve la collab, l'état et le mot du créateur dans le texte enregistré. */
 export function lireNouvelle(body: string): { sujet: string | null; etat: EtatNouvelle | null; texte: string } {
