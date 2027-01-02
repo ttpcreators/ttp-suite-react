@@ -168,6 +168,9 @@ describe("le nom d'un créateur", () => {
     base.creators = (a) => (a.find(([k]) => k === "ilike")![1][1].startsWith("%") ? { data: null, error: { message: "délai" } } : { data: [], error: null });
     const r = await outil("prix_conseille", { createur: "Léa", format: "reel" });
     expect(r.texte).toMatch(/Lecture du roster impossible : délai/);
+    // Les deux recherches par nom répondent « rien », la liste entière ne répond pas.
+    base.creators = (a) => (a.some(([k]) => k === "ilike") ? { data: [], error: null } : { data: null, error: { message: "délai" } });
+    expect((await outil("prix_conseille", { createur: "Lea", format: "reel" })).texte).toMatch(/Lecture du roster impossible : délai/);
   });
 });
 

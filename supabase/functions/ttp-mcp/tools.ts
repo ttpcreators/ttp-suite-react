@@ -240,7 +240,8 @@ async function rosterName(sb: SupabaseClient, n: string): Promise<{ name: string
   const list = (part as Json[] | null) ?? [];
   if (list.length === 1) return { name: String(list[0].name) };
   // « Léa » est aussi dans « Cléa », et « Lea » n'est dans aucun nom : le mot entier, sans accents, tranche.
-  const { data: tous } = await sb.from("creators").select("name").limit(500);
+  const { data: tous, error: errTous } = await sb.from("creators").select("name").limit(500);
+  if (errTous && !list.length) return { error: `Lecture du roster impossible : ${errTous.message}` };
   const mot = nomDuRoster(n, ((tous as Json[] | null) ?? []).map((x) => String(x.name ?? "")));
   if (mot && "nom" in mot) return { name: mot.nom };
   return { error: list.length ? `Plusieurs créateurs correspondent à « ${n} » : ${list.map((x) => titleCase(String(x.name))).join(", ")}. Précise le nom.` : `Aucun créateur du roster ne correspond à « ${n} ».` };
