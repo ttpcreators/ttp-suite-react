@@ -634,7 +634,7 @@ export function Pricing() {
                 </div>
                 <div className="mt-3 flex flex-col">
                   <CheckRow checked={deal.linkOrCode} onChange={(v) => setD({ linkOrCode: v })}>
-                    Lien en bio ou code promo <span className="text-faint">+{grid.linkPct} %</span>
+                    Lien en bio ou code promo <span className="text-faint">{grid.linkPct > 0 ? `+${grid.linkPct} %` : "inclus"}</span>
                   </CheckRow>
                   <CheckRow checked={deal.partnership} onChange={(v) => setD({ partnership: v, volumeWritten: v ? deal.volumeWritten : false })}>
                     Partenariat de {grid.partnerMonths} mois ou plus <span className="text-faint">−{grid.partnerPct} %</span>

@@ -461,7 +461,7 @@ function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, onFiche, kitB
             ))}
             {opts.exclusivite !== "aucune" && ligne("Durée", null, <Stepper serre label="Durée de l'exclusivité" value={opts.exclusiviteMois} min={1} max={12} unit={(n) => `${n} mois`} onChange={(n) => setO({ exclusiviteMois: n })} />)}
             {ligne("Urgence", `Publication sous ${taux.rushDays} jours`, <IosSwitch label="Urgence" checked={opts.urgence} onChange={(v) => setO({ urgence: v })} />)}
-            {ligne("Lien ou code promo", null, <IosSwitch label="Lien en bio ou code promo" checked={opts.lienCode} onChange={(v) => setO({ lienCode: v })} />)}
+            {ligne("Lien ou code promo", taux.linkPct > 0 ? null : "Inclus dans le prix", <IosSwitch label="Lien en bio ou code promo" checked={opts.lienCode} onChange={(v) => setO({ lienCode: v })} />)}
           </div>
           <details className={cn(carte, "mt-3")}>
             <summary className="flex min-h-14 cursor-pointer items-center justify-between text-[15px] text-foreground">Pourcentages de ce devis{propres && <span className="text-[13px] text-primary">Modifiés</span>}</summary>
@@ -625,7 +625,7 @@ function Detail({ l, taux, vues, onVues, onCopier, onDevis, onKit, onFiche, kitB
                 {opts.exclusivite !== "aucune" && <Stepper label="Exclusivité" value={opts.exclusiviteMois} min={1} max={12} unit={(n) => `${n} mois`} onChange={(n) => setO({ exclusiviteMois: n })} />}
               </div>
               <CheckRow checked={opts.urgence} onChange={(v) => setO({ urgence: v })}>Urgence, publication sous {taux.rushDays} jours</CheckRow>
-              <CheckRow checked={opts.lienCode} onChange={(v) => setO({ lienCode: v })}>Lien en bio ou code promo</CheckRow>
+              <CheckRow checked={opts.lienCode} onChange={(v) => setO({ lienCode: v })}>Lien en bio ou code promo{taux.linkPct > 0 ? "" : ", inclus"}</CheckRow>
             </div>
             <details className="mt-3 rounded-xl bg-panel p-3 text-[13px]">
               <summary className="cursor-pointer text-foreground">Pourcentages de ce devis{propres && <span className="ml-2 text-primary">Modifiés</span>}</summary>
