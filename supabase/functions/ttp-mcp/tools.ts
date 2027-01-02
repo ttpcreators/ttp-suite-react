@@ -179,7 +179,7 @@ import { cleDeContexte, cleMail, propositionsDuMemeMail, refusMailValide } from 
 import { IGNORES_KEY, controler, ligneProbleme, lireIgnores, sansIgnores, type ControleInput } from "../_shared/controle.ts";
 import { briefDeCollab, planBrief, STATUTS_BRIEF, type ChampsBrief } from "../_shared/remplirBrief.ts";
 import { creatorFloor, creatorTarifText, gridDiff, methodText, pastRates, pastRatesText, readTarifGrid, type CreatorForTarif, type InvoiceItemForPast } from "../_shared/tarif.ts";
-import { designeCreateur } from "../_shared/nomRoster.ts";
+import { designeCreateur, nomDuRoster } from "../_shared/nomRoster.ts";
 import { ORIGINE_AIDE, ORIGINE_CLES, origineAbsente as colonnesOrigineAbsentes } from "../_shared/contactOrigine.ts";
 
 type Json = Record<string, unknown>;
@@ -230,14 +230,19 @@ const nk = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toL
 /** Motif ilike EXACT (insensible à la casse) : un « _ » dans un nom ne sert pas de joker. */
 const exact = esc;
 
-/** Nom officiel d'un créateur du roster (tel qu'en base) : exact d'abord, sinon partiel unique. */
+/** Nom officiel d'un créateur du roster (tel qu'en base) : exact, sinon partiel unique, sinon le prénom entier sans accents. */
 async function rosterName(sb: SupabaseClient, n: string): Promise<{ name: string } | { error: string }> {
   const { data: same, error } = await sb.from("creators").select("name").ilike("name", exact(n)).limit(1);
   if (error) return { error: `Lecture du roster impossible : ${error.message}` };
   if (same?.[0]) return { name: String((same[0] as Json).name) };
-  const { data: part } = await sb.from("creators").select("name").ilike("name", like(n)).limit(3);
+  const { data: part, error: errPart } = await sb.from("creators").select("name").ilike("name", like(n)).limit(3);
+  if (errPart) return { error: `Lecture du roster impossible : ${errPart.message}` };
   const list = (part as Json[] | null) ?? [];
   if (list.length === 1) return { name: String(list[0].name) };
+  // « Léa » est aussi dans « Cléa », et « Lea » n'est dans aucun nom : le mot entier, sans accents, tranche.
+  const { data: tous } = await sb.from("creators").select("name").limit(500);
+  const mot = nomDuRoster(n, ((tous as Json[] | null) ?? []).map((x) => String(x.name ?? "")));
+  if (mot && "nom" in mot) return { name: mot.nom };
   return { error: list.length ? `Plusieurs créateurs correspondent à « ${n} » : ${list.map((x) => titleCase(String(x.name))).join(", ")}. Précise le nom.` : `Aucun créateur du roster ne correspond à « ${n} ».` };
 }
 const orLike = (cols: string[], q: string) => cols.map((c) => `${c}.ilike.${JSON.stringify(like(q))}`).join(",");
@@ -1273,9 +1278,13 @@ const ecarterProposition: Tool = {
     const row = (data as Json[] | null)?.[0];
     if (!row) {
       // Un appel d'outil validé est marqué envoyé par le serveur dès qu'il a réussi (verrou des agents).
-      const { data: deja } = await db.from("actions").select("statut, type, cible").eq("id", id).maybeSingle();
-      if (statut === "envoye" && (deja as Json | null)?.statut === "envoye") return ok(`Proposition déjà marquée envoyée : ${(deja as Json).type} · ${(deja as Json).cible ?? ""}.`);
-      return fail("Proposition introuvable ou déjà traitée.");
+      const { data } = await db.from("actions").select("statut, type, cible, traite_le").eq("id", id).maybeSingle();
+      const deja = data as Json | null;
+      const carte = deja ? `${deja.type} · ${deja.cible ?? ""}${deja.traite_le ? `, le ${quandDit(deja.traite_le)}` : ""}` : "";
+      if (deja?.statut === statut) return ok(`Proposition déjà ${statut === "envoye" ? "marquée envoyée" : "écartée"} : ${carte}. Rien à faire.`);
+      if (deja?.statut === "envoye") return fail(`Trop tard pour l'écarter : cette proposition est déjà partie (${carte}). Tiens en compte avant d'en préparer une autre.`);
+      if (deja?.statut === "ecarte") return fail(`Cette proposition a été écartée (${carte}) : rien n'est parti par elle.`);
+      return fail("Proposition introuvable : a_valider donne celles qui attendent encore.");
     }
     await db.from("journal").insert({ action: statut === "envoye" ? "marc_envoye" : "marc_ecarte", detail: `${row.type} · ${row.cible ?? ""} (via Claude)` }).then(() => {}, () => {});
     // Sa carte du groupe : remplacée, elle disparaît (la nouvelle est là) ; sinon une ligne dit pourquoi.
@@ -1429,12 +1438,15 @@ async function traceDuFil(sb: SupabaseClient, ctx: Ctx, id: string): Promise<str
   return ((data as Json[] | null) ?? []).map((m) => `- ${new Date(String(m.created_at)).toLocaleString("fr-FR", { timeZone: TZ, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${m.direction === "out" ? "envoyé à" : "reçu de"} ${m.contact_email} : ${externeLigne("mail", `${m.subject ?? "(sans objet)"} : ${m.snippet ?? ""}`)}`).join("\n");
 }
 
+/** « 1er janvier à 14:02 », à l'heure de Paris. */
+const quandDit = (iso: unknown) => new Date(String(iso)).toLocaleString("fr-FR", { timeZone: TZ, day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).replace(/^1 /, "1er ");
+
 /** Ce qu'est devenu un brouillon qui n'existe plus, d'après sa carte ; vide si on ne sait pas. */
 async function cartePartie(sb: SupabaseClient, id: string): Promise<string> {
   const { data } = await sb.schema("agent").from("actions").select("cible, traite_le").eq("type", "brouillon_mail").eq("statut", "envoye").eq("outil->arguments->>brouillon", id).order("traite_le", { ascending: false }).limit(1);
   const c = (data as Json[] | null)?.[0];
   if (!c?.traite_le) return "";
-  return `Ce brouillon n'existe plus : sa carte « ${String(c.cible ?? "").slice(0, 80)} » est marquée envoyée depuis le ${new Date(String(c.traite_le)).toLocaleString("fr-FR", { timeZone: TZ, day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}. Rien à refaire. Pour relire le mail parti : rechercher_mails avec « in:sent ».`;
+  return `Ce brouillon n'existe plus : sa carte « ${String(c.cible ?? "").slice(0, 80)} » est marquée envoyée depuis le ${quandDit(c.traite_le)}. Rien à refaire. Pour relire le mail parti : rechercher_mails avec « in:sent ».`;
 }
 
 const lireMail: Tool = {

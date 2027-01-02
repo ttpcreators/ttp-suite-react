@@ -128,7 +128,7 @@ describe("un fil ou un brouillon pas dans la boîte demandée", () => {
     };
     const r = await outil("lire_brouillon", { brouillon: "r-12", boite: "partnerships" });
     expect(r.erreur).toBe(false);
-    expect(r.texte).toMatch(/carte « Nova » est marquée envoyée depuis le 1 janvier à 14:02/);
+    expect(r.texte).toMatch(/carte « Nova » est marquée envoyée depuis le 1er janvier à 14:02/);
   });
   it("un brouillon dans l'autre boîte est relu, avec sa vraie boîte ; sans trace, une erreur claire", async () => {
     gmail["talent/r1"] = { message: { id: "m1", threadId: "f1", payload: corps("Bonjour Julie") } };
@@ -136,5 +136,53 @@ describe("un fil ou un brouillon pas dans la boîte demandée", () => {
     expect(r.texte).toMatch(/PAS ENVOYÉ[\s\S]*Boîte : talent@[\s\S]*Bonjour Julie/);
     const s = await outil("lire_brouillon", { brouillon: "r2", boite: "partnerships" });
     expect([s.erreur, /aucune boîte.*in:sent/.test(s.texte)]).toEqual([true, true]);
+  });
+});
+
+describe("le nom d'un créateur", () => {
+  const ROSTER = ["Léa Martin", "Cléa Dubois", "Zoé Petit"];
+  /** Comme la base : « ilike » ignore la casse, pas les accents. */
+  const roster = (a: [string, any[]][]) => {
+    const motif = a.find(([k]) => k === "ilike")?.[1][1] as string | undefined;
+    const m = (n: string) => motif === undefined || (motif.startsWith("%") ? n.toLowerCase().includes(motif.slice(1, -1).toLowerCase()) : n.toLowerCase() === motif.toLowerCase());
+    return { data: ROSTER.filter(m).map((name) => ({ name })), error: null };
+  };
+  const qui = async (createur: string) => {
+    let lu = "";
+    base.creators = roster;
+    base.collabs = (a) => { lu = a.find(([k]) => k === "ilike")![1][1]; return { data: [], error: null }; };
+    const r = await outil("prix_conseille", { createur, format: "reel" });
+    return r.erreur ? r.texte : lu;
+  };
+  it("un prénom contenu dans un autre, ou écrit sans accent, est trouvé quand même", async () => {
+    expect(await qui("Léa")).toBe("%Léa Martin%"); // aussi dans « Cléa »
+    expect(await qui("lea")).toBe("%Léa Martin%");
+    expect(await qui("zoe petit")).toBe("%Zoé Petit%");
+    expect(await qui("Dub")).toBe("%Cléa Dubois%"); // un morceau qui n'est que dans un nom : comme avant
+  });
+  it("il ne devine jamais : plusieurs noms, ou aucun, c'est dit", async () => {
+    expect(await qui("éa")).toMatch(/Plusieurs créateurs correspondent à « éa » : Léa Martin, Cléa Dubois\. Précise/);
+    expect(await qui("Inès")).toMatch(/Aucun créateur du roster ne correspond à « Inès »/);
+  });
+  it("une lecture ratée n'est jamais « aucun créateur »", async () => {
+    base.creators = (a) => (a.find(([k]) => k === "ilike")![1][1].startsWith("%") ? { data: null, error: { message: "délai" } } : { data: [], error: null });
+    const r = await outil("prix_conseille", { createur: "Léa", format: "reel" });
+    expect(r.texte).toMatch(/Lecture du roster impossible : délai/);
+  });
+});
+
+describe("une proposition déjà traitée", () => {
+  const ID = "0e13857f-0000-4000-8000-000000000001";
+  const ecarter = async (carte: L | null, statut: string) => {
+    base.actions = (a) => (a.some(([k]) => k === "update") ? { data: [], error: null } : a.some(([k]) => k === "maybeSingle") ? { data: carte, error: null } : { data: [{ id: ID }], error: null });
+    return await outil("ecarter_proposition", { proposition: ID, statut, raison: "doublon" });
+  };
+  const carte = (statut: string) => ({ statut, type: "brouillon_mail", cible: "Nova", traite_le: "2027-01-01T13:02:00Z" });
+  it("le bon état n'est pas une erreur ; une carte déjà partie est dite, avec son heure", async () => {
+    expect(await ecarter(carte("ecarte"), "ecarte")).toMatchObject({ erreur: false, texte: expect.stringMatching(/déjà écartée : brouillon_mail · Nova, le 1er janvier à 14:02/) });
+    expect(await ecarter(carte("envoye"), "envoye")).toMatchObject({ erreur: false });
+    expect(await ecarter(carte("envoye"), "ecarte")).toMatchObject({ erreur: true, texte: expect.stringMatching(/déjà partie \(brouillon_mail · Nova, le 1er janvier à 14:02\)/) });
+    expect(await ecarter(carte("ecarte"), "envoye")).toMatchObject({ erreur: true, texte: expect.stringMatching(/a été écartée .* rien n'est parti/) });
+    expect(await ecarter(null, "ecarte")).toMatchObject({ erreur: true, texte: expect.stringMatching(/introuvable : a_valider/) });
   });
 });
