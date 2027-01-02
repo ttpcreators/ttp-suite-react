@@ -1,3 +1,4 @@
+import { TONE_PILL } from "@/lib/statusTone";
 import { useStickyState } from "@/lib/useStickyState";
 import { fmtCompact } from "@/lib/timeSeries";
 import { useMemo, useState } from "react";
@@ -223,7 +224,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
                 <span
                   className={cn(
                     "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium",
-                    x.verdict === "Moyen" ? "bg-muted text-muted-foreground" : "bg-signalsoft text-signaltext",
+                    TONE_PILL[x.verdict === "Moyen" ? "closed" : "ok"],
                   )}
                 >
                   {t(x.verdict)}
