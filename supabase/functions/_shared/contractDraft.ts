@@ -8,6 +8,8 @@
  * le test vérifie qu'elles y existent toujours.
  */
 
+import { finIncoherente } from "./representation.ts";
+
 export const CONTRACT_DRAFTS_KEY = "contractDrafts";
 
 export const DRAFT_OPTS = {
@@ -181,6 +183,8 @@ function brouillonRepresentation(
   if (clauses.length) config.conditionsParticulieres = texteLibre([config.conditionsParticulieres ?? "", ...clauses].filter(Boolean).join("\n\n"));
   config.variante = config.variante === "nonexclusif" ? "nonexclusif" : "exclusif";
   if (!config.talentNom) config.talentNom = ctName;
+  const fin = finIncoherente(config);
+  if (fin?.bloque) return { erreur: `${fin.texte} Sans \`dateFin\`, l'app la calcule avec \`dateDebut\` et \`dureeMois\`.` };
   return {
     brouillon: { id, ts, by: txt(by, 40) || "Claude", ctType: "repr", ctName, ...(externe ? { externe: true } : {}), brand: "", note: txt(a.note, 800), config },
   };

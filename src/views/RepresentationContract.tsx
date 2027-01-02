@@ -19,6 +19,7 @@ import {
   representationHTML,
   buildRepresentation,
   RC_REGLAGES_KEY,
+  finIncoherente,
 } from "@/lib/representationContract";
 import { copieReglages, txtKey, useContractSettings } from "@/lib/contractModeles";
 import { Overlay } from "@/components/mobile/ios-sheet";
@@ -227,7 +228,15 @@ export function RepresentationContract({ initial = null, draftId, circuit, onRan
 
   const variantMeta = RC_VARIANTS.find((x) => x.key === config.variante) ?? RC_VARIANTS[0];
 
+  // Une fin qui tombe avant le début : le contrat ne s'enregistre pas, ne s'imprime pas, ne se copie pas.
+  const fin = finIncoherente(config);
+  const finRefusee = () => {
+    if (fin?.bloque) toast("Date de fin à corriger, dans « Durée »");
+    return !!fin?.bloque;
+  };
+
   const copy = async () => {
+    if (finRefusee()) return;
     try {
       await navigator.clipboard.writeText(representationText(config, effectifs));
       setCopied(true);
@@ -248,6 +257,7 @@ export function RepresentationContract({ initial = null, draftId, circuit, onRan
   const rangementDe = (e: ContractHist | undefined, c: Cfg) => aRanger(e, { memesReglages: memeValeur(e?.config, c), memeTexte: !!e?.config && representationHTML(e.config) === representationHTML(c) });
   const change = !!avant && rangementDe(avant, aGarder()) !== "garder";
   const downloadPDF = () => {
+    if (finRefusee()) return;
     // Ouvre la boîte d'impression → « Enregistrer au format PDF » (vrai PDF, texte net).
     printHtml(htmlOf(config));
     aideImpression();
@@ -308,6 +318,7 @@ export function RepresentationContract({ initial = null, draftId, circuit, onRan
       toast("Renseigne le nom du Talent avant d'enregistrer");
       return null;
     }
+    if (finRefusee()) return null;
     savingRef.current = true;
     setSaving(true);
     try {
@@ -524,7 +535,16 @@ export function RepresentationContract({ initial = null, draftId, circuit, onRan
     return (
       <div key={f.key} className={cn("min-w-0", fieldWide(f) && "sm:col-span-2")}>
         {field}
-        {f.help && <p className="mt-1 text-[11.5px] text-faint">{f.help}</p>}
+        {f.key === "dateFin" && fin ? (
+          <p role="alert" className={cn("mt-1 text-[12.5px] leading-snug", fin.bloque ? "text-danger" : "text-muted")}>
+            {fin.texte}{" "}
+            <button type="button" className="font-medium underline underline-offset-2" onClick={() => set("dateFin", "")}>
+              Laisser l'app la calculer
+            </button>
+          </p>
+        ) : (
+          f.help && <p className="mt-1 text-[11.5px] text-faint">{f.help}</p>
+        )}
       </div>
     );
   };
