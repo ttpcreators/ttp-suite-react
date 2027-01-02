@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { FicheAppel, LigneAppel, useCreateursAppels } from "@/components/appel-fiche";
 import { PLUS } from "@/components/appels-liste";
 import { ChevronLeft, Phone } from "@/components/icons";
@@ -48,6 +48,7 @@ export function Appels() {
     setVise(id?.toLowerCase() ?? null);
   });
   const mots = lit ? pageQ || query : "";
+  const detail = useRef<HTMLDivElement>(null);
   const passages = usePassages(mots);
   const notes = useNotesAppels(lit);
   const createurs = useCreateursAppels();
@@ -72,6 +73,15 @@ export function Appels() {
       </div>
     );
   }
+  const ouvrir = (id: string) => {
+    if (!large) return glisser("avant", () => setVise(id));
+    setVise(id);
+    // Choisi tout en bas d'une longue liste : l'appel se lit depuis son début.
+    requestAnimationFrame(() => {
+      const el = detail.current;
+      if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start" });
+    });
+  };
   const nb = Math.max(montres, visibles.findIndex((a) => a.id === vise) + 1);
   const groupes = parMoment(visibles.slice(0, nb), todayISO());
   const liste = (
@@ -98,7 +108,7 @@ export function Appels() {
           <h2 className="mb-2 text-[17px] font-medium leading-tight text-foreground">{g.titre}</h2>
           <div className={cn(GROUPE_LIGNES, "iphone:[--retrait:70px]")}>
             {g.appels.map((a) => (
-              <LigneAppel key={a.id} a={a} createur={a.creator_id ? createurs.get(a.creator_id) : undefined} note={notes.get(a.id)} trouve={passages.get(a.id)?.[0]} choisi={large && choisi?.id === a.id} heure={g.titre === "Aujourd'hui" || g.titre === "Hier"} onOuvrir={() => (large ? setVise(a.id) : glisser("avant", () => setVise(a.id)))} />
+              <LigneAppel key={a.id} a={a} createur={a.creator_id ? createurs.get(a.creator_id) : undefined} note={notes.get(a.id)} trouve={passages.get(a.id)?.[0]} choisi={large && choisi?.id === a.id} heure={g.titre === "Aujourd'hui" || g.titre === "Hier"} onOuvrir={() => ouvrir(a.id)} />
             ))}
           </div>
         </section>
@@ -111,7 +121,7 @@ export function Appels() {
   return (
     <div className="grid grid-cols-[minmax(320px,400px)_minmax(0,1fr)] items-start gap-5">
       {liste}
-      {fiche(choisi, false)}
+      <div ref={detail} className="min-w-0 scroll-mt-5">{fiche(choisi, false)}</div>
     </div>
   );
 }

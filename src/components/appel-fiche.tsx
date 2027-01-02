@@ -78,7 +78,7 @@ export function FicheAppel({ a, createur, note, passages, tel }: { a: Appel; cre
       aller("contacts");
     } : null;
   const noms = (de: Appel["pistes"][number]["de"]) => a.pistes.filter((p) => p.de === de).map((p) => p.marque).join(", ");
-  const marques = ([["Voulues par le créateur", noms("createur")], ["Suggérées par Marc", noms("marc")], ["Citées", noms("autre")]] as const).filter(([, n]) => n).map(([sous, n]) => ({ cle: sous, texte: n, sous }));
+  const marques = ([["Souhait du créateur", noms("createur")], ["Idée de Marc", noms("marc")], ["Dans la conversation", noms("autre")]] as const).filter(([, n]) => n).map(([sous, n]) => ({ cle: sous, texte: n, sous }));
   const aFaire = a.promesses.map((p, i) => ({ cle: `${i}`, a: p.a, texte: majuscule(p.quoi), sous: [p.qui, p.pour].filter(Boolean).join(" · ") }));
   const parties = [
     { titre: "Dans le texte", lignes: (passages ?? []).flatMap((p) => parolesDe(p)).map((p, i) => ({ cle: `${i}`, a: p.a, texte: p.dit, sous: p.qui })) },
@@ -99,13 +99,13 @@ export function FicheAppel({ a, createur, note, passages, tel }: { a: Appel; cre
         </div>
         {!tel && (
           <div className="flex shrink-0 gap-2">
-            {fiche && <button type="button" onClick={fiche} className={cn(BOUTON, "bg-field text-foreground hover:bg-rowhover")}>Voir la fiche</button>}
-            <button type="button" onClick={copier} className={cn(BOUTON, "bg-field text-foreground hover:bg-rowhover")}>Copier</button>
+            {fiche && <button type="button" onClick={fiche} className={cn(BOUTON, "border border-border bg-surface text-foreground hover:bg-rowhover")}>Voir la fiche</button>}
+            <button type="button" onClick={copier} className={cn(BOUTON, "border border-border bg-surface text-foreground hover:bg-rowhover")}>Copier</button>
             {note && <button type="button" onClick={() => setTexte(true)} className={cn(BOUTON, "bg-primary text-primary-foreground hover:opacity-90")}>Lire le texte</button>}
           </div>
         )}
       </header>
-      <section aria-label="L'essentiel" className={cn(CARTE, "tuile-verre tuile-mate iphone:rounded-[24px]")}>
+      <section aria-label="L'essentiel" className={cn(CARTE, tel && "tuile-verre tuile-mate rounded-[24px]")}>
         {manque && <Manque texte={manque} />}
         <TexteRepliable lignes={10} className="text-[17px] leading-[1.45] text-foreground">{a.resume}</TexteRepliable>
         {a.ensuite && <p className="mt-3 text-[15px] leading-snug text-muted-foreground">{a.ensuite}</p>}
