@@ -137,8 +137,8 @@ export function rdvProposes(o: { subject: string; body: string; receivedAt: numb
 }
 
 // ── 1 bis. Les heures d'un mail à envoyer ───────────────────────────────────
-// Une heure refusée n'est pas proposée : « je ne suis plus libre à 11 h », « au lieu de 18 h ».
-const REFUS = /\b((pas|plus|not) (etre |be )?(libre|disponible|dispo|possible|available|free)|(peux|peut|pouvons|pourrai|pourrais|pourra|pourrons|convient|conviendra|va|ira|marche|fonctionne|fonctionnera|colle|arrange|passe) (pas|plus)\b|impossible|indisponible|unavailable|empechement|deja pris|(suis|serai) prise?\b|occupee?|entrainement|annul\w+|cancel\w*|can't|cannot|can not|couldn't|won't be|unable to|isn't (available|free|possible)|doesn't work|does not work|(already|fully) booked|au lieu d[eu']|a la place d[eu']|plutot que|instead of|rather than)/;
+// Une heure refusée n'est pas proposée : « je ne suis plus libre à 11 h », « mardi 18 h, c'est trop tard ».
+const REFUS = /\b((pas|plus|not) (etre |be )?(libre|disponible|dispo|possible|available|free)|(peux|peut|pouvons|pourrai|pourrais|pourra|pourrons|convient|conviendra|va|ira|marche|fonctionne|fonctionnera|colle|arrange|passe) (pas|plus)\b|impossible|indisponible|unavailable|empechement|deja pris|(suis|serai) prise?\b|occupee?|entrain\w+|(?<!pas )trop (tard|tot)\b|annul\w+|cancel\w*|can't|cannot|can not|couldn't|won't be|unable to|isn't (available|free|possible)|doesn't work|does not work|(already|fully) booked)/;
 // Là où la phrase change d'avis : « pas mardi à 18 h, je vous propose mercredi ».
 const TOURNANT = /\b(mais|en revanche|par contre|plutot(?! que)|sinon|donc|alors|du coup|si|propos\w+|on (peut|pourrait|se|fait|dit|cale|decale|recale|deplace|part|passe)|peut-on|pouvez|pourriez|je (peux|prefere|(suis|serai) (libre|dispo\w*))|est-ce qu\w*|but|however|how about|what about|would|could|instead(?! of)|otherwise|if|so|shall we|let's|can we)\b/g;
 // Ce qui a une heure sans être un rendez-vous de Marc, sauf si le mail parle d'un appel juste à côté.
@@ -146,6 +146,10 @@ const AUTRE_HEURE = /\b(story|stories|reels?|videos?|live|soiree|evenement|event
 // « Je suis dispo mardi à 18 h pour parler du tournage » propose un échange, pas un tournage.
 const ECHANGE = /\b(echanger|se parler|se voir|se rencontrer|(en|pour|de) parler|faire (le|un) point|creneaux?|slots?|to chat|to talk|catch up)\b/;
 const SAUF = /\b((avant|jusqu'a|before|until|by)\s+(les\s+)?|(sauf|hors|hormis|except)\s+(entre |de |a |between |from )?)$/;
+// « 18 h au lieu de 16 h », « plutôt 15 h que mardi 18 h » : seule l'heure qui suit ces mots est l'ancienne.
+const REMPLACEE = new RegExp(`(\\b(au lieu|a la place|plutot que|instead of|rather than)|^\\s*que)(\\s+(de|du|la|le|l'appel|a|at|on|the|rendez-vous|rdv|visio|appel|call|creneau|demain|tomorrow|\\d{1,2}|${JOURS}|${MOIS}))*\\s*$`);
+// « l'appel de mardi 15 h est décalé à mercredi 14 h » : le report est écrit entre les deux heures.
+const DEPLACEE = /\b(decal\w*|deplac\w*|report\w*|repouss\w*|avanc\w*|recul\w*|recal\w*|passe|moved|pushed|rescheduled)\s+(a|au|pour|to)\b[^,;]*$/;
 /** « entre 14 et 18h », « 17-18h », « from 5 to 8pm » : la première heure retrouve son « h ». Jamais « mardi 5 à 18h ». */
 const completer = (t: string) => t
   .replace(/\b(entre|de|between|from)\s+(\d{1,2})\s*(et|a|and|to|-|–|—)\s*(\d{1,2})\s*(h|[ap]\.?m\b)/g, (_m, p, a, l, b, x) => `${p} ${a}${x} ${l} ${b}${x}`)
@@ -206,8 +210,9 @@ export function heuresDuBrouillon(o: { subject: string; body: string; at: number
     const heureDevant = !!jours.length && heures[0].a < jours[0].a;
     heures.forEach((h, n) => {
       // « décaler de mardi 15 h à mercredi 18 h » : 15 h est l'ancienne.
-      const ancienne = !!heures[n + 1] && DEPLACE.test(t.slice(0, h.a)) && /^\s*(a|au|vers|to)\b/.test(t.slice(h.b, heures[n + 1].a));
-      if (ancienne || refusee(h.a) || SAUF.test(t.slice(0, h.a)) || (n > 0 && fourchette(n - 1))) return;
+      const suite = heures[n + 1] ? t.slice(h.b, heures[n + 1].a) : "";
+      const ancienne = (DEPLACE.test(t.slice(0, h.a)) && /^\s*(a|au|vers|to)\b(?! (la place|lieu)\b)/.test(suite)) || (DEPLACEE.test(suite) && !/\b(ou|sinon|or|otherwise)\b/.test(suite));
+      if (ancienne || REMPLACEE.test(t.slice(n ? heures[n - 1].b : 0, h.a)) || refusee(h.a) || SAUF.test(t.slice(0, h.a)) || (n > 0 && fourchette(n - 1))) return;
       let k = heureDevant ? jours.findIndex((x) => x.a >= h.b) : jours.findLastIndex((x) => x.b <= h.a);
       if (k < 0) k = heureDevant ? jours.length - 1 : 0;
       if (!jours[k] || /\b(avant|d'ici|jusqu'a|before|until|by)\s+(le |the |a )?$/.test(t.slice(0, jours[k].a))) return;

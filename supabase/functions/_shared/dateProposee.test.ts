@@ -131,6 +131,16 @@ describe("les heures qu'un mail à envoyer propose", () => {
     ["On décale de 15h à 18h mardi ?", ["2027-01-05 18:00"]],
     ["On reporte l'appel de mardi 15 h à mercredi 6 à 18 h ?", ["2027-01-06 18:00"]],
     ["Can we push our call on Tuesday from 3pm to 6pm?", ["2027-01-05 18:00"]],
+    ["Notre appel de mardi 15 h est décalé à mercredi 6 à 14 h.", ["2027-01-06 14:00"]],
+    ["Mardi à 15 h, ou on décale à mercredi 6 à 18 h ?", ["2027-01-05 15:00", "2027-01-06 18:00"]],
+    // L'heure remplacée suit « au lieu de » ; l'autre est bien proposée.
+    ["On décale à 18 h au lieu de 16 h mardi ?", ["2027-01-05 18:00"]],
+    ["Est-ce qu'on peut faire 18 h à la place de 16 h mardi 5 janvier ?", ["2027-01-05 18:00"]],
+    ["Au lieu de lundi 11 h, je te propose mardi à 18 h.", ["2027-01-05 18:00"]],
+    ["Plutôt 15 h que 18 h mardi, ça te va ?", ["2027-01-05 15:00"]],
+    ["Plutôt que de s'écrire, on s'appelle mardi à 18 h ?", ["2027-01-05 18:00"]],
+    ["Can we do 6pm instead of 4pm on Tuesday?", ["2027-01-05 18:00"]],
+    ["Mardi à 18 h, c'est pas trop tard pour toi ?", ["2027-01-05 18:00"]],
     // Le tournage ou la facture n'est que le sujet de l'échange.
     ["Je vous propose mardi à 18h pour faire le point sur le tournage.", ["2027-01-05 18:00"]],
     ["Je suis dispo mardi à 18h pour parler de la publication.", ["2027-01-05 18:00"]],
@@ -153,5 +163,5 @@ describe("les heures qu'un mail à envoyer propose", () => {
     expect(dit("Voici deux créneaux :\nmardi 5 janvier à 16 h 30\njeudi 7 janvier à 14 h", "Lumio × Zoé")).toEqual(["2027-01-05 16:30", "2027-01-07 14:00"]);
     expect(dit(`Les dates de publication :\n${liste}`, "Lumio × Zoé")).toEqual([]);
   });
-  it.each(["La vidéo sera publiée le 12 janvier à 18 h.", "Nous serons fermés mardi 5 janvier à partir de 18 h.", "On se fait une visio la semaine prochaine ?", "L'appel du 15 décembre à 18 h était top.", "Le 5 juin à 18 h, une visio ?", "Il nous faut ton retour avant mardi 18 h.", "Désolé pour mardi, notre appel de 11 h n'a pas eu lieu.", "Mardi 18h ne fonctionne pas de notre côté.", "18h est impossible pour moi mardi.", "J'ai un empêchement mardi à 18h.", "Je dois annuler notre visio de mardi 5 janvier à 18h."])("aucune : %s", (texte) => expect(dit(texte)).toEqual([]));
+  it.each(["La vidéo sera publiée le 12 janvier à 18 h.", "Nous serons fermés mardi 5 janvier à partir de 18 h.", "On se fait une visio la semaine prochaine ?", "L'appel du 15 décembre à 18 h était top.", "Le 5 juin à 18 h, une visio ?", "Il nous faut ton retour avant mardi 18 h.", "Désolé pour mardi, notre appel de 11 h n'a pas eu lieu.", "Mardi 18h ne fonctionne pas de notre côté.", "18h est impossible pour moi mardi.", "J'ai un empêchement mardi à 18h.", "Mardi 18 h, c'est trop tard pour moi.", "Je dois annuler notre visio de mardi 5 janvier à 18h."])("aucune : %s", (texte) => expect(dit(texte)).toEqual([]));
 });
