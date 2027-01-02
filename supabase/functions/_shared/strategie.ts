@@ -24,11 +24,11 @@ export const CIBLES_MENSUELLES: { mois: string; montantHT: number }[] = [
   { mois: "2027-03", montantHT: 15000 },
 ];
 
-/** Volumes d'une semaine. */
+/** Volumes d'une semaine (règles de Gianni, décembre 2026 : 160 mails et 20 DM à des marques par jour ouvré). */
 export const VOLUMES_SEMAINE = {
-  mailsOneToOne: 145,
+  mailsOneToOne: 800,
   invitationsLinkedIn: 100,
-  dmInstagramMarques: 75,
+  dmInstagramMarques: 100,
   whatsappRelations: "10 à 15",
   approchesCreatrices: 25,
   objectif: "10 à 12 réponses positives et 6 à 8 visios",

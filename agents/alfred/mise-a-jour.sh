@@ -155,7 +155,10 @@ if (( installe == 0 )); then
   (( muette )) || dire "${ALFRED_MAJ_DEMANDEE:+✅ }Mis à jour. Nouveauté : ${titre:-version du $(date '+%d/%m')}."
 else
   note "installation ratée ($sha)"
-  (( muette )) || dire "Ma mise à jour n'est pas passée. Je continue comme avant, et je réessaie au prochain passage de 4 h."
+  if (( muette )); then :
+  elif service_charge com.ttp.alfred; then dire "Ma mise à jour n'est pas passée. Je continue comme avant, et je réessaie au prochain passage de 4 h."
+  else dire "Ma mise à jour n'est pas passée : je t'entends, mais mes points de la journée sont arrêtés. Redémarre l'iMac pour les relancer."
+  fi
 fi
 (( muette )) && dire "Ma mise à jour s'est mal finie : je n'entends plus tes messages. Je réessaie à chaque heure pile. Pour aller plus vite, redémarre l'iMac."
 
