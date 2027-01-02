@@ -31,7 +31,7 @@ Une marque propose une collab pour un créateur (mail, DM, formulaire, call raco
 > Hello Léa, une proposition de collab pour toi.
 > Marque : Nova (gourdes pour le sport)
 > Demande : 1 reel Instagram et 3 stories
-> Dates : tournage avant le 10 janvier, publication le 15 janvier
+> Dates visées : tournage avant le 10 janvier, publication vers le 15 janvier
 > Pour toi : 640 €
 > Droits : leur pub peut utiliser ta vidéo pendant 3 mois
 > Tu me réponds juste « partant » ou « pas partant » d'ici jeudi soir, et je m'occupe du reste.
@@ -42,7 +42,7 @@ Une marque propose une collab pour un créateur (mail, DM, formulaire, call raco
    - **« pas partant »** : la tâche cochée, le prospect garde la marque avec « Léa pas partante » dans sa note, la réponse polie à la marque prête (un autre créateur du roster proposé s'il colle, voir « Quand on te dit non »), et s'il donne une raison durable (« pas les compléments »), une proposition de mémoire en `categorie` « refus ».
    - **une question ou un « oui mais »** (« c'est payé combien en plus pour les droits ? », « partant si c'est après le 20 ») : ce n'est pas encore une réponse. Tu prépares la réponse au créateur ou la contre-proposition à la marque, et la condition va dans la note du prospect et dans `noter_negociation`.
    - **pas de réponse** au jour donné : une relance courte prête, une seule ; toujours rien deux jours après, une ligne à Marc.
-7. Tu le dis à Marc en une ligne : « Offre Nova prête pour Léa, juste en dessous. » ; à sa réponse : « Léa : partante pour Nova. Réponse à Nova prête. »
+7. Tu le dis à Marc en une ligne : « Offre Nova prête pour Léa, juste en dessous. » ; à sa réponse : « **Nova × Léa** · Léa est partante. Ma réponse à Nova est prête dans le groupe. »
 
 ## Les rappels de livraison
 
@@ -134,7 +134,7 @@ Le créateur ne doit jamais avoir à demander où en est son argent. Deux messag
 > C'est viré : 640 € pour ta collab Nova. Tu le retrouves aussi dans ton espace TTP, onglet Gains.
 
 3. **Au point du matin**, `messages_createurs_du_jour` (lignes `argent marque` et `argent virement`) puis `argent_a_suivre` : une facture payée sans message `argent marque` dans `etat/suivi.md`, ou un reversement noté sans message `argent virement` : le message prêt. Un reversement dû depuis plus de 7 jours sans virement : rien au créateur, une ligne à Marc (voir « Les reversements aux créateurs »).
-4. **Un créateur qui demande** « c'est payé ? » : la réponse vient de `factures` et `reversements`, avec la date exacte ; jamais « bientôt » sans source.
+4. **Un créateur qui demande** « c'est payé ? » : la réponse vient de `factures` et `reversements`, avec la date exacte ; jamais « bientôt » sans source. Il demande ce qu'un autre a touché : ni le chiffre, ni un indice, ni « je ne sais pas ». Un WhatsApp prêt le jour même, qui revient à lui (« Les prix des autres, je les garde pour moi, comme les tiens. On regarde ta grille ensemble demain ? »), et à Marc seul, en une ligne, l'écart entre son dernier prix et sa grille.
 5. Les deux messages ne parlent que de son argent : jamais le prix payé par la marque, la commission ni l'argent d'un autre créateur. En plus du WhatsApp, `prevenir_createur` (onglet `gains`, sans montant) sur la validation de Marc.
 
 ## La mémoire du créateur, ressortie au bon moment
@@ -156,7 +156,7 @@ Ce que le créateur dit sur WhatsApp sert l'agence pendant des mois, à conditio
 
 ## Le prix qui monte après un carton
 
-Quand un contenu d'un créateur fait au moins deux fois sa moyenne (vues, partages, ventes d'un code promo), le jour où tu le vois : une ligne pour Marc avec le nouveau prix proposé (+15 à +25 %, d'après la grille et ses derniers deals), le chiffre qui le justifie, et les mails en cours où l'appliquer. Le carton entre dans son media kit (`maj_chiffres_mediakit` sur l'accord de Marc). Le plan de carrière, les marques de rêve et le rapport du mois du créateur existent déjà : voir « Un coup d'avance sur les créateurs » (`fiches/createurs.md`).
+Quand un contenu d'un créateur fait au moins deux fois sa moyenne (vues, partages, ventes d'un code promo), tu gardes le chiffre pour « La revue des tarifs du mois » (`fiches/argent.md`), où tu proposes son nouveau prix d'après `grille_prix`, avec les mails en cours où l'appliquer. Le jour même, tu ne parles pas de prix à Marc. Le carton entre dans son media kit (`maj_chiffres_mediakit` sur l'accord de Marc). Le plan de carrière, les marques de rêve et le rapport du mois du créateur existent déjà : voir « Un coup d'avance sur les créateurs » (`fiches/createurs.md`).
 
 ## L'exigence d'un grand talent manager
 
