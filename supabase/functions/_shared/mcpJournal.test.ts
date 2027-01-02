@@ -41,6 +41,14 @@ describe("journal du connecteur Claude", () => {
     expect(() => encodeURIComponent(`${l.summary}${l.error}`)).not.toThrow();
   });
 
+  it("le récit d'un appel n'y entre pas, même sous un autre nom ou sans titre", () => {
+    const l = (args: Record<string, unknown>) => ligneJournal({ userId: "u1", grantId: "g1", tool: "noter_journal", args, res: { text: "" } }).summary;
+    for (const a of [{ agent: "Alfred", titre: "Appel avec Julie", texte: "ZZZ" }, { agent: "Alfred", sujet: "Visio Nova", contenu: "ZZZ" }, { agent: "Alfred", resume: "Appel avec Julie : ZZZ" }]) {
+      expect(l(a)).toBe('{"agent":"Alfred","action":"Appel traité"}');
+    }
+    expect(l({ agent: "Alfred", titre: "Mail envoyé", texte: "ZZZ" })).toContain("ZZZ");
+  });
+
   it("retire la raison pour le repli d'avant le SQL", () => {
     const l = ligneJournal({ userId: "u1", grantId: "g1", tool: "envoyer_mail", args: {}, res: { text: "Message vide.", isError: true } });
     expect(sansErreur(l)).toEqual({ user_id: "u1", grant_id: "g1", tool: "envoyer_mail", summary: "{}", ok: false });

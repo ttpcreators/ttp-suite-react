@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { citeMarque, filDossier } from "./filDossier";
+import { citeMarque, filDossier, motifMarque } from "./filDossier";
 
 describe("citeMarque", () => {
   it("mot entier, sans accents ni casse", () => {
@@ -7,6 +7,17 @@ describe("citeMarque", () => {
     expect(citeMarque("Novacorp", "Nova")).toBe(false);
     expect(citeMarque("Café Épique", "cafe epique")).toBe(true);
     expect(citeMarque("x", "")).toBe(false);
+  });
+});
+
+describe("motifMarque", () => {
+  it("la base trouve la marque quelles que soient la casse, la ponctuation et les accents", () => {
+    expect(motifMarque("Nova")).toBe("%Nova%");
+    expect(motifMarque("Café Épique")).toBe("%Caf%pique%");
+    expect(motifMarque("L'Atelier & Co.")).toBe("%L%Atelier%Co%");
+    // Trop court, ou un autre alphabet : l'appelant garde le nom tel quel.
+    expect(motifMarque("É")).toBeNull();
+    expect(motifMarque("Ж")).toBeNull();
   });
 });
 
@@ -51,5 +62,24 @@ describe("filDossier", () => {
   it("ignore ce qui ne cite pas la marque et les dates illisibles", () => {
     expect(fil.some((e) => e.id === "a:a2")).toBe(false);
     expect(filDossier({ marque: "Nova", taches: [{ id: "x", text: "t", created_at: "pas une date" }] })).toEqual([]);
+  });
+
+  it("un suivi coché dans la base n'est pas une tâche faite, une tâche fermée au tri non plus", () => {
+    const t = (o: Record<string, unknown>) => filDossier({ marque: "Nova", taches: [{ id: "k", text: "Relancer Nova", done: true, status: "Fait", created_at: "2026-12-01T09:00:00Z", done_at: "2027-01-02T00:20:00Z", ...o }] })[0];
+    const suivi = t({ descr: "Devis envoyé.\n[SUIVI CLAUDE] Sortie de la to-do. Pas encore faite : Claude la reprend à son échéance.", due: "2027-01-12" });
+    expect(suivi.detail).toBe("En suivi, reprise le 12/01");
+    expect(suivi.ts).toBe(Date.parse("2026-12-01T09:00:00Z"));
+    expect(t({ descr: "[SUIVI CLAUDE] Pas encore faite.", due: "—" }).detail).toBe("En suivi");
+    expect(t({ descr: "Fermée au tri du 2 janvier. Peut se rouvrir." }).detail).toBe("Fermée au tri");
+    expect(t({}).detail).toBe("Tâche faite");
+  });
+
+  it("le journal d'Alfred parle français et ne répète ni une carte ni une tâche", () => {
+    const j = (id: string, action: string, detail?: string) => ({ id, action, detail, cree_le: "2026-12-17T09:00:00Z" });
+    const f = filDossier({ marque: "Nova", journal: [
+      j("1", "marc_valide", "brouillon_mail · Nova"), j("2", "Tâche cochée", "Relancer Nova"), j("3", "deal_ouvert", "Nova × Léa · Négociation · fil 19ab34cd"),
+      j("4", "Point du matin", "Nova, Velta"), j("5", "Appel · Nova", "ils disent oui"), j("6", "3 mails partis", "Velta : relance. Nova : devis envoyé."), j("7", "", ""),
+    ] });
+    expect(f.map((e) => [e.titre, e.detail])).toEqual([["Deal ouvert", "Nova × Léa · Négociation"], ["3 mails partis", "Nova : devis envoyé."]]);
   });
 });

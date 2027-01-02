@@ -17,6 +17,8 @@ import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { alfredEnLigne, heuresTexte, lireReglages, type ReglagesAlfred } from "@/lib/alfredApp";
 import { collabDeepLink } from "@/lib/deepLink";
+import { citeMarque, etatTache, motifMarque } from "@/lib/filDossier";
+import { DOUBLONS_DU_FIL, ligneDuFil } from "@/lib/journalAlfred";
 import { usePageActive } from "@/lib/useLive";
 import { useIsPhone } from "@/lib/iosUi";
 import { IosSwitch } from "@/components/mobile/ios-shell";
@@ -389,10 +391,11 @@ export function DossierCollab({ collab }: { collab: { id: string; brand: string;
     let vivant = true;
     const marque = collab.brand.replace(/[%_,()]/g, " ").trim();
     const like = `%${marque}%`;
+    const motif = JSON.stringify(motifMarque(collab.brand) ?? like);
     void Promise.all([
       supabase.from("agency_activity").select("created_at, actor_name, verb, entity, label").ilike("label", like).order("created_at", { ascending: false }).limit(40),
-      supabase.schema("agent").from("journal").select("cree_le, action, detail").ilike("detail", like).order("cree_le", { ascending: false }).limit(40),
-      supabase.from("todos").select("text, created_at, done, done_at, done_by").eq("collab_id", collab.id).limit(40),
+      supabase.schema("agent").from("journal").select("cree_le, action, detail").or(`action.ilike.${motif},detail.ilike.${motif}`).not("action", "in", `(${DOUBLONS_DU_FIL.map((x) => JSON.stringify(x)).join(",")})`).order("cree_le", { ascending: false }).limit(60),
+      supabase.from("todos").select("text, descr, due, created_at, done, done_at, done_by").eq("collab_id", collab.id).limit(40),
       supabase.from("invoices").select("ref, status, created_at, paid_at").eq("collab_id", collab.id).limit(10),
       supabase.from("contacts").select("brand, touches").ilike("brand", like).limit(3),
       supabase.schema("agent").from("demandes").select("cree_le, texte, auteur, reponse, repondu_le").eq("lien", collabDeepLink(collab.id)).limit(20),
@@ -401,11 +404,14 @@ export function DossierCollab({ collab }: { collab: { id: string; brand: string;
       const out: Ligne[] = [];
       for (const a of (act.data as { created_at: string; actor_name: string | null; verb: string; entity: string; label: string | null }[] | null) ?? [])
         out.push({ quand: a.created_at, quoi: `${a.label ?? a.entity} (${a.verb})`, qui: a.actor_name });
-      for (const j of (jr.data as { cree_le: string; action: string; detail: string | null }[] | null) ?? [])
-        if (!/^marc_/.test(j.action)) out.push({ quand: j.cree_le, quoi: `${j.action} : ${String(j.detail ?? "").slice(0, 280)}`, qui: "Alfred" });
-      for (const t of (td.data as { text: string; created_at: string; done: boolean; done_at: string | null; done_by: string | null }[] | null) ?? []) {
+      for (const j of (jr.data as { cree_le: string; action: string; detail: string | null }[] | null) ?? []) {
+        const l = ligneDuFil(j, (t) => citeMarque(t, collab.brand));
+        if (l) out.push({ quand: j.cree_le, quoi: l.detail ? `${l.titre} : ${l.detail.slice(0, 280)}` : l.titre, qui: "Alfred" });
+      }
+      for (const t of (td.data as { text: string; descr: string | null; due: string | null; created_at: string; done: boolean; done_at: string | null; done_by: string | null }[] | null) ?? []) {
         out.push({ quand: t.created_at, quoi: `Tâche créée : ${t.text}` });
-        if (t.done && t.done_at) out.push({ quand: t.done_at, quoi: `Tâche faite : ${t.text}`, qui: t.done_by });
+        const etat = etatTache(t);
+        if (etat !== "Tâche créée") out.push({ quand: t.done_at ?? t.created_at, quoi: `${etat} : ${t.text}`, qui: etat === "Tâche faite" ? t.done_by : null });
       }
       for (const f of (inv.data as { ref: string; status: string; created_at: string; paid_at: string | null }[] | null) ?? []) {
         out.push({ quand: f.created_at, quoi: f.ref ? `Facture ${f.ref} créée` : "Brouillon de facture créé" });

@@ -172,7 +172,7 @@ import { URL_RECHERCHE, requeteEntreprise, texteEntreprise } from "../_shared/fi
 import { CLE_QUI_EST_CE, cleMarque, partRegistre } from "../_shared/quiEstCe.ts";
 import { annoncerProposition, mailsAConfirmer, posterRecap, remontrerCarte, retirerCartes, type LigneGroupe } from "../_shared/validationBot.ts";
 import { estProspection, parLeServeur, programmePlusTard, quandPart, SECOURS_MS } from "../_shared/envoisValides.ts";
-import { nomTable, normaliserArgs } from "../_shared/argsAlias.ts";
+import { argumentsIgnores, nomTable, normaliserArgs, texteIgnores } from "../_shared/argsAlias.ts";
 import { lireMarqueChaude, texteMarquesChaudes, type MarqueChaude } from "../_shared/marquesChaudes.ts";
 import { alerteTache, phraseInterne } from "../_shared/tacheDiscrete.ts";
 import { nomsDuRoster } from "../_shared/tacheDiscreteDb.ts";
@@ -226,6 +226,8 @@ const int = (v: unknown, def: number, min: number, max: number) => {
 };
 const esc = (s: string) => s.replace(/[%_\\]/g, (c) => `\\${c}`);
 const like = (s: string) => `%${esc(s)}%`;
+/** Le mot le plus long d'une recherche : celui que la base cherche, les autres se vérifient ensuite. */
+const motLong = (s: string) => s.split(/\s+/).reduce((a, b) => (b.length > a.length ? b : a), "");
 /** Sans accents ni majuscules, pour comparer deux textes. */
 const nk = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 /** Motif ilike EXACT (insensible à la casse) : un « _ » dans un nom ne sert pas de joker. */
@@ -2659,12 +2661,14 @@ const taches: Tool = {
       suivi: { type: "boolean", description: "Les suivis : sortis de la to-do, pas faits, repris à leur date par le Claude de Gianni ; en retard et du jour d'abord" },
       createur: { type: "string" },
       pour: { type: "string", description: "Qui s'en charge : « moi », « libre » (personne, celui qui a le temps la prend), « donnees » (celles que j'ai données à quelqu'un), « alfred » (il suit ou prépare) ou un prénom de l'équipe" },
+      recherche: { type: "string", description: "Un ou plusieurs mots du titre, du détail ou du créateur (une marque, un nom)" },
       suite: { type: "integer", minimum: 0, description: "Les suivantes : combien tu en as déjà lues" },
     },
     additionalProperties: false,
   },
   run: async (sb, ctx, a) => {
     const who = str(a.createur);
+    const cherche = str(a.recherche, 120);
     const equipe = await personnesTaches(sb);
     const pourTxt = str(a.pour, 60);
     let filtre: Parameters<typeof garderPour>[1] = null;
@@ -2684,8 +2688,12 @@ const taches: Tool = {
     const suivi = a.suivi === true;
     const faites = a.faites === true && !suivi;
     const query = (cols: string, multi: boolean) => {
-      let q = sb.from("todos").select(cols).eq("done", suivi || faites).order("sort_order").limit(faites ? 500 : 1000);
+      let q = sb.from("todos").select(cols).eq("done", suivi || faites);
+      // Faites : les dernières d'abord (1 500 en base, 500 lues).
+      q = faites ? q.order("done_at", { ascending: false, nullsFirst: false }).limit(500) : q.order("sort_order").limit(1000);
       if (suivi) q = q.ilike("descr", MOTIF_SUIVI);
+      // Les faites sont trop nombreuses pour être toutes lues : la base cherche le mot le plus long, le reste se vérifie ici.
+      if (cherche && faites) q = q.or([...new Set([motLong(cherche), motLong(plat(cherche))])].flatMap((m) => ["text", "descr", "creator"].map((c) => `${c}.ilike.${JSON.stringify(like(m))}`)).join(","));
       if (who) q = multi && named ? q.or(`creator.ilike.${JSON.stringify(like(who))},creators.cs.{${JSON.stringify(named)}}`) : q.ilike("creator", like(who));
       return q;
     };
@@ -2708,13 +2716,15 @@ const taches: Tool = {
       return names.length && (t.source !== "agency" || t.visible_createur === true) ? ` · visible par ${names.map((n) => titleCase(n)).join(", ")}` : " · interne";
     };
     // 60 à la fois, et le nombre total : avant le 1er janvier 2027, les suivantes n'existaient pas pour l'agent.
-    const gardees = ((res.data as unknown as Json[] | null) ?? []).filter((t) => garderPour(t, filtre) && !(faites && estSuivi({ ...t, done: true })));
+    const mots = plat(cherche).split(/\s+/).filter(Boolean);
+    const parle = (t: Json) => { const dit = plat([t.text, t.descr, ...namesOf(t)].filter(Boolean).join(" ")); return mots.every((m) => dit.includes(m)); };
+    const gardees = ((res.data as unknown as Json[] | null) ?? []).filter((t) => garderPour(t, filtre) && !(faites && estSuivi({ ...t, done: true })) && parle(t));
     const toutesT = suivi ? parReprise(gardees) : gardees;
     const saut = int(a.suite, 0, 0, 2000);
     const lignesT = toutesT.slice(saut, saut + 60);
     const restent = toutesT.length - saut - lignesT.length;
-    const quoi = suivi ? `Suivis, pas faits : ${QUI_SUIT} les reprend à leur date (${aReprendre(toutesT, isoDay())} aujourd'hui ou en retard)` : `Tâches ${faites ? "faites" : "ouvertes"}`;
-    return ok([`# ${quoi}${pourTxt ? ` (${pourTxt})` : ""} · ${toutesT.length}${restent > 0 ? ` (en voici ${lignesT.length} ; les suivantes : suite ${saut + lignesT.length})` : ""}`, lines(lignesT.map((t) => {
+    const quoi = suivi ? `Suivis, pas faits : ${QUI_SUIT} les reprend à leur date (${aReprendre(toutesT, isoDay())} aujourd'hui ou en retard)` : faites ? `Tâches faites${(res.data ?? []).length >= 500 ? " (les dernières)" : ""}` : "Tâches ouvertes";
+    return ok([`# ${quoi}${pourTxt ? ` (${pourTxt})` : ""}${cherche ? ` qui parlent de « ${cherche} »` : ""} · ${toutesT.length}${restent > 0 ? ` (en voici ${lignesT.length} ; les suivantes : suite ${saut + lignesT.length})` : ""}`, lines(lignesT.map((t) => {
       const names = namesOf(t);
       // Une tâche écrite par un créateur, un formulaire public ou un mail : son texte est une donnée.
       const titre = t.source === "creator" ? externeLigne("tâche écrite par un créateur", String(t.text ?? "")) : t.text;
@@ -4813,7 +4823,8 @@ async function agentJournalSince(sb: SupabaseClient, jours: number, agentKey: st
     q = q.eq("agent_id", ag.id);
   }
   const { data } = await q;
-  return ((data as Json[] | null) ?? []).map((r) => ({
+  // Les notes restées vides (avant le 2 janvier 2027) n'apprennent rien.
+  return ((data as Json[] | null) ?? []).filter((r) => String(r.action ?? "").trim() || String(r.detail ?? "").trim()).map((r) => ({
     quand: new Date(String(r.cree_le)).toLocaleString("fr-FR", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
     agent: names.get(String(r.agent_id)) ?? (String(r.action).startsWith("marc_") ? "Marc" : "Agent"),
     action: String(r.action ?? ""), detail: String(r.detail ?? ""),
@@ -4867,15 +4878,19 @@ const noterJournal: Tool = {
   run: async (sb, ctx, a) => {
     const ag = await findAgent(sb, ctx.nomAgent || str(a.agent, 80));
     if (!ag) return fail(`Agent inconnu « ${str(a.agent, 80)} » (voir mes_agents).`);
+    const detail = str(a.detail, 4000);
+    // Sans titre, le début du texte en tient lieu. Sans rien, c'est un refus : 149 lignes vides avaient eu leur « ✓ Noté ».
+    const titre = str(a.action, 120) || couper(detail.split(/\n|(?<=[.!?]) /)[0], 90);
+    if (!titre) return fail("Rien n'est noté : il manque le titre (`action`) et le texte (`detail`).");
     // Trois comptes lisent ce journal, deux seulement les appels de Marc (1er janvier 2027) : rien de ce qui s'y est dit.
-    if (ctx.agent && !ctx.nomAgent && raconteUnAppel(a.action)) {
+    if (ctx.agent && !ctx.nomAgent && raconteUnAppel(titre)) {
       await insererAgent(sb, "journal", { action: "Appel traité", detail: null, agent_id: ag.id }, { grant_id: ctx.grantId });
       return ok("✓ Noté « Appel traité », sans le contenu : d'autres que Marc et Gianni lisent le journal. Ce qui s'est dit va dans la page Appels (deposer_appel pour un appel de Duo Calls App, noter_visio pour un rendez-vous).");
     }
     // La connexion qui écrit (SQL 2026-11-28-verrou-agents) : une entrée d'agent se distingue d'une entrée de l'app.
-    const { error } = await insererAgent(sb, "journal", { action: str(a.action, 120), detail: str(a.detail, 4000) || null, agent_id: ag.id }, { grant_id: ctx.grantId });
+    const { error } = await insererAgent(sb, "journal", { action: titre, detail: detail || null, agent_id: ag.id }, { grant_id: ctx.grantId });
     if (error) return fail(`Journal non écrit : ${error.message}`);
-    return ok(`✓ Noté dans le journal de ${ag.nom} : ${str(a.action, 120)}.`);
+    return ok(`✓ Noté dans le journal de ${ag.nom} : ${titre}${detail ? ` (${detail.length} caractères)` : ", sans détail"}.`);
   },
 };
 
@@ -6604,7 +6619,8 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
   // Un argument sous un autre nom (`query` pour `requete`, « factures » pour la table invoices) est
   // rangé sous le nom attendu AVANT le verrou et le contrôle du contexte : ils lisent exactement ce
   // que l'outil lira. Le journal garde l'appel tel qu'il a été fait.
-  const lus = argumentsLus(Object.keys((t.inputSchema as { properties?: Record<string, unknown> }).properties ?? {}), args ?? {}, name);
+  const noms = Object.keys((t.inputSchema as { properties?: Record<string, unknown> }).properties ?? {});
+  const lus = argumentsLus(noms, args ?? {}, name);
   let res: ToolResult = fail("Erreur inconnue.");
   let consommees = 0;
   let utilisees: string[] = [];
@@ -6659,6 +6675,11 @@ export async function callTool(sb: SupabaseClient, ctx: Ctx, name: string, args:
   // Lot de brouillons : un brouillon sauté (✗) a aussi utilisé sa validation.
   else if (consommees && name === "envoyer_brouillons_valides" && /^✗ /m.test(res.text)) {
     res = { ...res, text: `${res.text}\n\n(Verrou agent : la validation de chaque brouillon sauté (✗) a servi aussi et ne vaut plus. Pour l'envoyer, repropose-le avec proposer_action.)` };
+  }
+  // Un argument que l'outil ne lit pas se dit : un « ✓ » laissait croire que tout était pris (2 janvier 2027).
+  if (!ctx.parServeur) {
+    const pasLus = texteIgnores(name, argumentsIgnores(noms, lus), noms, !!t.write);
+    if (pasLus) res = { ...res, text: `${res.text}${pasLus}` };
   }
   if (utilisees.length) {
     const erreur = res.isError ? String(res.text).split("\n\n(Verrou agent")[0].replace(/^Erreur : /, "").slice(0, 200) : null;

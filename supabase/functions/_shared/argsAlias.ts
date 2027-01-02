@@ -12,14 +12,14 @@ export const ALIAS_ARGS: Record<string, string[]> = {
   requete: ["query", "q", "texte", "recherche", "search"],
   nom: ["createur", "creator", "name"],
   createur: ["nom", "creator", "name"],
-  marque: ["brand"],
+  marque: ["brand", "entreprise"],
   tache: ["id", "titre", "title", "task"],
-  fil: ["id", "thread", "thread_id", "threadId", "id_fil"],
+  fil: ["id", "thread", "thread_id", "threadId", "id_fil", "fil_id"],
   boite: ["box", "boîte", "mailbox"],
   brief: ["id", "brief_id"],
   collab_id: ["collab", "id_collab"],
   // Relevé du 26 décembre 2026 (45 refus en 7 jours pour un simple nom de paramètre).
-  brouillon: ["id", "draft", "draft_id", "id_brouillon"],
+  brouillon: ["id", "draft", "draft_id", "id_brouillon", "brouillon_id"],
   contact: ["contact_id", "id", "email", "adresse", "marque", "personne", "nom"],
   entreprise: ["nom", "marque", "siren", "siret", "requete", "name"],
   profil: ["id", "nom", "createur", "name", "username"],
@@ -37,6 +37,10 @@ export const ALIAS_ARGS: Record<string, string[]> = {
   message: ["body", "corps", "texte", "text", "contenu"],
   site: ["url", "domaine", "adresse"],
   info: ["note", "texte", "contenu"],
+  // Relevé du 2 janvier 2027 : `taches` appelé 87 fois avec une recherche, rendue sous tous ces noms.
+  recherche: ["requete", "query", "q", "cherche", "search", "texte"],
+  max: ["limite", "limit"],
+  limite: ["max", "limit"],
 };
 
 /**
@@ -49,6 +53,14 @@ export const ALIAS_PAR_OUTIL: Record<string, Record<string, string[]>> = {
   verifier_exclusivite: { marque: ["nom", "brand", "entreprise"] },
   // Ailleurs (preparer_facture), « date » peut être la date d'émission : jamais prise pour l'échéance.
   creer_tache: { echeance: ["due", "date", "due_date", "deadline"] },
+  // 161 notes sur 1 361 écrites vides avec « ✓ Noté » (novembre et décembre 2026) : le texte était là, sous un autre nom.
+  noter_journal: {
+    action: ["titre", "title", "sujet", "objet"],
+    detail: ["details", "texte", "contenu", "resume", "note", "notes", "message", "description", "text"],
+  },
+  contacts: { recherche: ["requete", "query", "q", "cherche", "search", "texte", "nom", "marque", "personne", "email"] },
+  regles: { cible: ["nom", "marque", "createur", "recherche", "requete", "query", "q"] },
+  lire_agent: { agent: ["nom", "name"] },
 };
 
 /** Valeur « donnée » : ni absente ni texte vide. */
@@ -83,6 +95,24 @@ export function normaliserArgs(proprietes: string[], args: Record<string, unknow
   }
   if (declares.has("champs") && typeof out.champs === "string") out.champs = objetEnTexte(out.champs);
   return { args: out, renommes };
+}
+
+/**
+ * Ce que l'appel donnait et que l'outil ne lit pas, une fois les autres noms rangés : une information perdue
+ * sans un mot, avec un « ✓ » pour réponse. La même valeur déjà lue sous le bon nom ne perd rien, et un nom qui
+ * commence par « _ » n'en est pas une.
+ */
+export function argumentsIgnores(proprietes: string[], lus: Record<string, unknown>): string[] {
+  const declares = new Set(proprietes);
+  const lues = new Set(proprietes.filter((p) => donne(lus[p])).map((p) => JSON.stringify(lus[p])));
+  return Object.keys(lus ?? {}).filter((k) => !declares.has(k) && !k.startsWith("_") && donne(lus[k]) && !lues.has(JSON.stringify(lus[k])));
+}
+
+/** La phrase ajoutée à la réponse de l'outil ("" : tout a été lu). */
+export function texteIgnores(outil: string, ignores: string[], proprietes: string[], ecrit: boolean): string {
+  if (!ignores.length) return "";
+  return `\n\n⚠️ Pas lu : ${ignores.map((k) => `« ${k.slice(0, 40)} »`).join(", ")}. ${outil} ne lit que : ${proprietes.join(", ") || "rien"}. ${
+    ecrit ? "Si ça compte, corrige ce qui vient d'être écrit, sans le recréer." : "Si ça compte, refais l'appel avec le bon nom."}`;
 }
 
 /** Tables de l'app sous un autre nom (lire_donnees, creer_element, modifier_element). */

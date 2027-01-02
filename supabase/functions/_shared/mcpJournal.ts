@@ -11,6 +11,7 @@
 // ============================================================================
 
 import { OUTILS_APPELS, raconteUnAppel, REFUS_JOURNAL } from "./appels.ts";
+import { normaliserArgs } from "./argsAlias.ts";
 import { couper } from "./texteSur.ts";
 
 /** Longueur gardée de la demande (arguments de l'outil). */
@@ -44,7 +45,11 @@ export function ligneJournal(p: { userId: string; grantId: string; tool: string;
   // Le débrief d'un appel ou d'une visio : pas davantage ici.
   const dits = (p.args ?? {}) as Record<string, unknown>;
   if (p.tool === "noter_visio") p = { ...p, args: { rdv: dits.rdv, resultat: dits.resultat } };
-  if (p.tool === "noter_journal" && raconteUnAppel(dits.action)) p = { ...p, args: { agent: dits.agent, action: "Appel traité" } };
+  if (p.tool === "noter_journal") {
+    // Le titre sous le nom que l'outil lira (« titre », « sujet »), ou le début du texte quand il n'y en a pas.
+    const lus = normaliserArgs(["agent", "action", "detail"], dits, p.tool).args;
+    if (raconteUnAppel(lus.action) || (!String(lus.action ?? "").trim() && raconteUnAppel(lus.detail))) p = { ...p, args: { agent: dits.agent, action: "Appel traité" } };
+  }
   let summary = "";
   try {
     // Les valeurs courtes d'abord (1er décembre 2026) : le résumé est coupé à MAX_RESUME, et un long
