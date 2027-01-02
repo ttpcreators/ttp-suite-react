@@ -2,9 +2,11 @@
 // _shared/rdv.ts : la page publique « Réserver une visio avec Marc » (app.ttpcreators.pro/rdv/).
 // ----------------------------------------------------------------------------
 // Organisation Gianni / Marc (20/11/2026) : dès qu'un contact montre un vrai intérêt, il
-// reçoit un lien pour réserver une visio dans l'agenda de Marc, sur ses 2 demi-journées
-// fixes par semaine. Réglages : Paramètres › Résumés et rappels › Rendez-vous (clé du blob
-// `rdvMarc`). Les créneaux libres tiennent compte de Google Agenda (liste des évènements).
+// reçoit un lien pour réserver une visio dans l'agenda de Marc. Réglages : Planning ›
+// Créneaux de visio (clé du blob `rdvMarc`). Les créneaux libres tiennent compte de Google
+// Agenda (liste des évènements). Demandes de Marc du 2 janvier 2027 : chaque appel prend une
+// heure, jamais de 18 h à 20 h (entraînement), jamais sur une visio déjà prise, et chaque
+// heure s'ouvre ou se ferme d'un toucher.
 // Règles PURES (heure de Paris), testées par rdv.test.ts.
 // ============================================================================
 
@@ -13,23 +15,39 @@ import { couper } from "./texteSur.ts";
 
 export const RDV_KEY = "rdvMarc";
 export const RDV_URL = "https://app.ttpcreators.pro/rdv/";
-export const RDV_ORIGINS = ["https://app.ttpcreators.pro", "http://localhost:5173", "http://localhost:4173"];
+export const RDV_ORIGINS = ["https://app.ttpcreators.pro", "capacitor://localhost", "http://localhost:5173", "http://localhost:4173"];
 const TZ = "Europe/Paris";
 
 /** Une demi-journée : jour de la semaine (1 = lundi … 7 = dimanche), heures de Paris. */
 export type Plage = { jour: number; debut: string; fin: string };
-export type RdvConfig = { actif: boolean; plages: Plage[]; duree: number; delaiHeures: number; horizonJours: number };
+/** Un moment jamais proposé, chaque semaine (l'entraînement du soir). */
+export type Indispo = { nom: string; jours: number[]; debut: string; fin: string };
+export type RdvConfig = {
+  actif: boolean; plages: Plage[]; duree: number; delaiHeures: number; horizonJours: number;
+  indispos: Indispo[];
+  /** Fermés à la main : un jour (« 2027-01-12 ») ou une heure (« 2027-01-12T15:00 »). */
+  fermes: string[];
+  /** Heures ouvertes à la main, en dehors des plages de la semaine. */
+  ouverts: string[];
+};
+/** Un appel prend une heure dans l'agenda, au moins. */
+export const DUREE_MIN = 60;
+const TOUS_LES_JOURS = [1, 2, 3, 4, 5, 6, 7];
 
 export const RDV_DEFAUT: RdvConfig = {
   actif: false,
   plages: [{ jour: 2, debut: "14:00", fin: "18:00" }, { jour: 4, debut: "09:00", fin: "12:30" }],
-  duree: 30,
+  duree: DUREE_MIN,
   delaiHeures: 20,
   horizonJours: 14,
+  indispos: [{ nom: "Entraînement", jours: TOUS_LES_JOURS, debut: "18:00", fin: "20:00" }],
+  fermes: [],
+  ouverts: [],
 };
 
 const HEURE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const minutes = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+const MOMENT = /^\d{4}-\d{2}-\d{2}(T([01]\d|2[0-3]):[0-5]\d)?$/;
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
 /** Réglages lus dans le blob (tolérant), complétés par les valeurs par défaut. */
@@ -39,8 +57,20 @@ export function lireRdv(v: unknown): RdvConfig {
     ? (o.plages as Record<string, unknown>[])
         .map((p) => ({ jour: Number(p?.jour), debut: String(p?.debut ?? ""), fin: String(p?.fin ?? "") }))
         .filter((p) => p.jour >= 1 && p.jour <= 7 && HEURE.test(p.debut) && HEURE.test(p.fin) && minutes(p.fin) > minutes(p.debut))
-        .slice(0, 7)
+        .slice(0, 21)
     : RDV_DEFAUT.plages;
+  // Pas encore réglé : l'entraînement. Une liste vide est un choix : aucun moment bloqué.
+  const indispos = Array.isArray(o.indispos)
+    ? (o.indispos as Record<string, unknown>[])
+        .map((p) => ({
+          nom: couper(String(p?.nom ?? "").trim(), 40) || "Pas disponible",
+          jours: Array.isArray(p?.jours) ? [...new Set(p.jours.map(Number))].filter((j) => TOUS_LES_JOURS.includes(j)).sort() : [],
+          debut: String(p?.debut ?? ""), fin: String(p?.fin ?? ""),
+        }))
+        .filter((p) => p.jours.length && HEURE.test(p.debut) && HEURE.test(p.fin) && minutes(p.fin) > minutes(p.debut))
+        .slice(0, 10)
+    : RDV_DEFAUT.indispos;
+  const moments = (v: unknown) => (Array.isArray(v) ? [...new Set(v.map(String))].filter((x) => MOMENT.test(x)).slice(-400) : []);
   const n = (x: unknown, d: number, min: number, max: number) => {
     const v = Math.round(Number(x));
     return Number.isFinite(v) && v >= min && v <= max ? v : d;
@@ -48,9 +78,12 @@ export function lireRdv(v: unknown): RdvConfig {
   return {
     actif: o.actif === true,
     plages,
-    duree: n(o.duree, RDV_DEFAUT.duree, 15, 120),
+    duree: n(o.duree, DUREE_MIN, DUREE_MIN, 120),
     delaiHeures: n(o.delaiHeures, RDV_DEFAUT.delaiHeures, 0, 96),
     horizonJours: n(o.horizonJours, RDV_DEFAUT.horizonJours, 3, 60),
+    indispos,
+    fermes: moments(o.fermes),
+    ouverts: moments(o.ouverts).filter((x) => x.length > 10),
   };
 }
 
@@ -87,6 +120,7 @@ export type Occupe = { debut: number; fin: number };
 
 /** Un évènement de Google Agenda, réduit à ce qui dit s'il occupe l'agenda. */
 export type EvenementAgenda = {
+  id?: string;
   status?: string;
   transparency?: string;
   eventType?: string;
@@ -98,48 +132,123 @@ export type EvenementAgenda = {
 /**
  * Les moments occupés d'après la liste des évènements de l'agenda (events.list), avec les
  * règles de freeBusy : annulé, marqué « disponible », refusé par Marc ou simple lieu de
- * travail = libre. Une journée entière compte de minuit à minuit, heure de Paris.
+ * travail = libre. Une journée entière compte de minuit à minuit, heure de Paris, sauf une simple
+ * échéance de l'app (`echeances`, leurs identifiants Google) : « Relancer X » à faire ce jour-là
+ * fermait toute la journée, et la page n'avait plus que quatre jours ouverts sur deux semaines.
  */
-export function occupeDepuisEvenements(items: readonly EvenementAgenda[] | null | undefined): Occupe[] {
+export function occupeDepuisEvenements(items: readonly EvenementAgenda[] | null | undefined, echeances: ReadonlySet<string> = new Set()): Occupe[] {
   const out: Occupe[] = [];
   const instant = (x?: { date?: string; dateTime?: string }) =>
     x?.dateTime ? Date.parse(x.dateTime) : x?.date && /^\d{4}-\d{2}-\d{2}$/.test(x.date) ? instantParis(x.date, "00:00") : NaN;
   for (const e of items ?? []) {
     if (!e || e.status === "cancelled" || e.transparency === "transparent" || e.eventType === "workingLocation") continue;
+    if (e.id && !e.start?.dateTime && echeances.has(e.id)) continue;
     if ((e.attendees ?? []).some((p) => p?.self && p.responseStatus === "declined")) continue;
     const debut = instant(e.start), fin = instant(e.end);
     if (Number.isFinite(debut) && Number.isFinite(fin) && fin > debut) out.push({ debut, fin });
   }
   return out;
 }
+
+/** Un rendez-vous du Planning de l'app (table `events`), réduit à ce qui occupe l'agenda. */
+export type RdvApp = { date?: string | null; time?: string | null; type?: string | null; interne?: boolean | null };
+/** Une échéance de l'app (« Tâche : … », « Poster pour… ») ne prend pas la journée. */
+export const estEcheance = (e: RdvApp): boolean => e.type === "deadline" || e.interne === true;
+
+/** Les moments occupés d'après le Planning de l'app : une heure par rendez-vous, la journée sans heure. */
+export function occupeDepuisApp(evs: readonly RdvApp[]): Occupe[] {
+  const out: Occupe[] = [];
+  for (const e of evs) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date ?? "")) continue;
+    const h = /^(\d{1,2})\s*[:hH]\s*(\d{2})?/.exec((e.time ?? "").trim());
+    if (h && Number(h[1]) < 24) {
+      const debut = instantParis(e.date!, `${h[1].padStart(2, "0")}:${h[2] ?? "00"}`);
+      out.push({ debut, fin: debut + DUREE_MIN * 60_000 });
+    } else if (!estEcheance(e)) {
+      out.push({ debut: instantParis(e.date!, "00:00"), fin: instantParis(addDays(e.date!, 1), "00:00") });
+    }
+  }
+  return out;
+}
+
 /** Un rendez-vous par heure au plus (demande de Gianni, 30 décembre 2026) : minutes entre deux débuts. */
 export const ECART_MIN = 60;
 export type Creneau = { jour: string; heure: string; debut: number };
+/** Pourquoi une heure n'est pas proposée. `tot` : avant le délai demandé. */
+export type EtatHeure = "libre" | "ferme" | "pris" | "indispo" | "ferie" | "tot";
+export type Case = Creneau & { etat: EtatHeure; nom?: string };
+
+/** Le moment bloqué chaque semaine que touche cet appel (« Entraînement »), ou null. */
+export function indisponible(c: Pick<RdvConfig, "indispos">, jour: string, heure: string, duree = DUREE_MIN): Indispo | null {
+  const semaine = new Date(`${jour}T12:00:00Z`).getUTCDay() || 7;
+  const m = minutes(heure);
+  return c.indispos.find((x) => x.jours.includes(semaine) && m < minutes(x.fin) && m + duree > minutes(x.debut)) ?? null;
+}
+
+/** Les heures montrées dans l'app pour ouvrir un créneau de plus : de 8 h à 21 h. */
+const PREMIERE = 8, DERNIERE = 21;
 
 /**
- * Créneaux libres de `now + délai` à l'horizon, dans les plages, hors rendez-vous déjà pris et jours
- * fériés. Un par heure : ni deux créneaux, ni un créneau et un rendez-vous de l'agenda à moins de
- * ECART_MIN minutes l'un de l'autre (de début à début).
+ * Chaque heure d'un jour et son état : les plages de la semaine, les heures ouvertes à la main, et les
+ * heures pleines qu'on peut encore ouvrir. C'est la seule règle : la page publique propose les « libre »,
+ * l'app montre tout. Ni deux créneaux, ni un créneau et un rendez-vous de l'agenda à moins de ECART_MIN
+ * minutes l'un de l'autre (de début à début). Un moment bloqué gagne toujours sur une heure ouverte.
  */
-export function creneauxLibres(c: RdvConfig, now: Date, occupe: readonly Occupe[]): Creneau[] {
-  const out: Creneau[] = [];
-  const min = now.getTime() + c.delaiHeures * 3_600_000;
-  const auj = paris(now).jour;
-  for (let i = 0; i <= c.horizonJours; i++) {
-    const jour = addDays(auj, i);
-    if (jourFerie(jour)) continue;
-    const semaine = paris(new Date(instantParis(jour, "12:00"))).semaine;
-    for (const p of c.plages.filter((x) => x.jour === semaine)) {
-      for (let m = minutes(p.debut); m + c.duree <= minutes(p.fin); m += Math.max(c.duree, ECART_MIN)) {
-        const debut = instantParis(jour, hhmm(m));
-        const fin = debut + c.duree * 60_000;
-        if (debut < min) continue;
-        if (occupe.some((o) => (o.debut < fin && o.fin > debut) || Math.abs(o.debut - debut) < ECART_MIN * 60_000)) continue;
-        out.push({ jour, heure: hhmm(m), debut });
-      }
-    }
+export function heuresDuJour(c: RdvConfig, now: Date, occupe: readonly Occupe[], jour: string): Case[] {
+  const semaine = new Date(`${jour}T12:00:00Z`).getUTCDay() || 7;
+  const prevues = new Set<number>();
+  for (const p of c.plages.filter((x) => x.jour === semaine)) {
+    for (let m = minutes(p.debut); m + c.duree <= minutes(p.fin); m += Math.max(c.duree, ECART_MIN)) prevues.add(m);
   }
-  return out.sort((a, b) => a.debut - b.debut);
+  const jourFerme = c.fermes.includes(jour) || !!jourFerie(jour);
+  const ouverts = new Set(c.ouverts.filter((x) => x.startsWith(`${jour}T`)).map((x) => minutes(x.slice(11))));
+  // Une heure ouverte à la main passe avant les plages, puis les heures pleines comblent les trous.
+  const tous: number[] = [];
+  const pleines = Array.from({ length: DERNIERE - PREMIERE + 1 }, (_, i) => (PREMIERE + i) * 60);
+  for (const m of [...ouverts, ...prevues, ...pleines]) {
+    if (m + c.duree <= 1440 && tous.every((x) => Math.abs(x - m) >= ECART_MIN)) tous.push(m);
+  }
+  const min = now.getTime() + c.delaiHeures * 3_600_000;
+  return tous.sort((a, b) => a - b).map((m): Case => {
+    const heure = hhmm(m), debut = instantParis(jour, heure), fin = debut + c.duree * 60_000;
+    const bloque = indisponible(c, jour, heure, c.duree);
+    const ouvert = ouverts.has(m) || (prevues.has(m) && !jourFerme && !c.fermes.includes(`${jour}T${heure}`));
+    const etat: EtatHeure = bloque ? "indispo"
+      : occupe.some((o) => (o.debut < fin && o.fin > debut) || Math.abs(o.debut - debut) < ECART_MIN * 60_000) ? "pris"
+        : debut < min ? "tot" : ouvert ? "libre" : jourFerie(jour) ? "ferie" : "ferme";
+    return { jour, heure, debut, etat, ...(bloque ? { nom: bloque.nom } : {}) };
+  });
+}
+
+/** Les jours qu'on peut réserver, d'aujourd'hui (Paris) à l'horizon. */
+export function joursOuverts(c: RdvConfig, now: Date): string[] {
+  const auj = paris(now).jour;
+  return Array.from({ length: c.horizonJours + 1 }, (_, i) => addDays(auj, i));
+}
+
+/** Créneaux libres de `now + délai` à l'horizon, dans l'ordre. */
+export function creneauxLibres(c: RdvConfig, now: Date, occupe: readonly Occupe[]): Creneau[] {
+  return joursOuverts(c, now)
+    .flatMap((jour) => heuresDuJour(c, now, occupe, jour))
+    .filter((x) => x.etat === "libre")
+    .map(({ jour, heure, debut }) => ({ jour, heure, debut }));
+}
+
+/** Ouvre ou ferme une heure. Les jours passés s'effacent au passage. */
+export function basculerHeure(c: RdvConfig, now: Date, jour: string, heure: string, ouvrir: boolean): RdvConfig {
+  const cle = `${jour}T${heure}`, auj = paris(now).jour;
+  const garde = (l: string[]) => l.filter((x) => x !== cle && x.slice(0, 10) >= auj);
+  const sans = { ...c, fermes: garde(c.fermes), ouverts: garde(c.ouverts) };
+  const libre = (x: RdvConfig) => heuresDuJour(x, new Date(0), [], jour).some((h) => h.heure === heure && h.etat === "libre");
+  if (ouvrir) return libre(sans) ? sans : { ...sans, ouverts: [...sans.ouverts, cle] };
+  return libre(sans) ? { ...sans, fermes: [...sans.fermes, cle] } : sans;
+}
+
+/** Ferme un jour entier, ou lui rend ses heures de la semaine. */
+export function basculerJour(c: RdvConfig, now: Date, jour: string, ouvrir: boolean): RdvConfig {
+  const auj = paris(now).jour;
+  const garde = (l: string[]) => l.filter((x) => x.slice(0, 10) !== jour && x.slice(0, 10) >= auj);
+  return { ...c, fermes: ouvrir ? garde(c.fermes) : [...garde(c.fermes), jour], ouverts: garde(c.ouverts) };
 }
 
 export type Reservation = { jour: string; heure: string; nom: string; email: string; marque: string; message: string };

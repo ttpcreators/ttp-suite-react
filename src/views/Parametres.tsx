@@ -40,7 +40,6 @@ import { COPIE_FICHIERS_KEY, etatRecent, ligneEtatCopie } from "../../supabase/f
 import { WIDGET_KEY, sha256Hex, widgetKeyOf } from "../../supabase/functions/_shared/widget.ts";
 import { SCRIPTABLE_APP_STORE, nouvelleCle, widgetScript } from "@/lib/widgetScript";
 import { haptic, hapticsEnabled, setHapticsEnabled } from "@/lib/haptics";
-import { RDV_KEY, RDV_URL, lireRdv, type Plage, type RdvConfig } from "../../supabase/functions/_shared/rdv.ts";
 import { RELANCE_DAYS, type ProspectSettings, type WaMode } from "@/lib/touches";
 import { notifsAutorisees, seDeconnecter, usePush } from "@/lib/push";
 import { CreateursPrevenus } from "@/components/createurs-prevenus";
@@ -247,74 +246,13 @@ function PrefRow({
   );
 }
 
-const JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
-
-/**
- * Page publique « Réserver une visio avec Marc » (/rdv/, fonction rdv) : les demi-journées
- * fixes de Marc, la durée, et l'interrupteur qui ouvre la page (organisation Gianni / Marc).
- */
+/** Les heures de visio se règlent dans Planning › Créneaux : ici, le chemin pour y aller. */
 function RdvCard() {
-  const { data: saved } = useAppState((s) => s[RDV_KEY]);
-  const [c, setC] = useState<RdvConfig | null>(null);
-  const [busy, setBusy] = useState(false);
-  // Valeur en base au début de la modification : l'écriture est refusée si elle a changé depuis.
-  const base = useRef<unknown>(undefined);
-  useEffect(() => {
-    if (c === null) base.current = cachedAppStateValue(RDV_KEY);
-  }, [c, saved]);
-  const cur = c ?? lireRdv(saved);
-  const edit = (patch: Partial<RdvConfig>) => setC({ ...cur, ...patch });
-  const setPlage = (i: number, patch: Partial<Plage>) => edit({ plages: cur.plages.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
-  const save = async (next: RdvConfig) => {
-    setBusy(true);
-    const r = await saveAppStateKeyIf(RDV_KEY, next, base.current);
-    setBusy(false);
-    if (r !== "erreur") setC(null); // enregistré, ou changé ailleurs : la version à jour s'affiche
-    if (r === "conflit") return;
-    toast(r === "ok" ? (next.actif ? "Page de rendez-vous ouverte ✓" : "Réglages enregistrés ✓") : "Erreur, réessaie");
-  };
-  const field = "h-9 rounded-xl bg-field px-2.5 text-[13px] text-foreground";
   return (
-    <Card
-      title="Rendez-vous (page publique)"
-      hint="Un lien pour réserver une visio avec toi. Seules tes heures libres s'affichent, et l'invitation part toute seule."
-      right={<Toggle checked={cur.actif} onChange={(v) => void save({ ...cur, actif: v })} label="Page ouverte" />}
-    >
-      <div className="space-y-3">
-        {cur.plages.map((p, i) => (
-          <div key={i} className="flex flex-wrap items-center gap-2 text-[13px]">
-            <select value={p.jour} onChange={(e) => setPlage(i, { jour: Number(e.target.value) })} className={field} aria-label="Jour">
-              {JOURS.map((j, k) => <option key={j} value={k + 1}>{j}</option>)}
-            </select>
-            <span className="text-muted-foreground">de</span>
-            <input type="time" value={p.debut} onChange={(e) => setPlage(i, { debut: e.target.value })} className={field} aria-label="Début" />
-            <span className="text-muted-foreground">à</span>
-            <input type="time" value={p.fin} onChange={(e) => setPlage(i, { fin: e.target.value })} className={field} aria-label="Fin" />
-            <button type="button" onClick={() => edit({ plages: cur.plages.filter((_, j) => j !== i) })} className="text-[12px] text-muted-foreground hover:text-foreground">Retirer</button>
-          </div>
-        ))}
-        <div className="flex flex-wrap items-center gap-2 text-[13px]">
-          <button type="button" onClick={() => edit({ plages: [...cur.plages, { jour: 5, debut: "14:00", fin: "17:00" }] })} className="text-[12px] font-medium text-primary">+ Une demi-journée</button>
-          <span className="ml-auto text-muted-foreground"><TitreChamp>Durée</TitreChamp></span>
-          <select value={cur.duree} onChange={(e) => edit({ duree: Number(e.target.value) })} className={field} aria-label="Durée">
-            {[15, 20, 30, 45, 60].map((m) => <option key={m} value={m}>{m} min</option>)}
-          </select>
-        </div>
-        {c && (
-          <button type="button" disabled={busy} onClick={() => void save(cur)} className="h-9 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50">
-            {busy ? "Enregistrement…" : "Enregistrer"}
-          </button>
-        )}
-        <p className="text-[12px] leading-snug text-muted-foreground">
-          Lien à donner : <a href={RDV_URL} target="_blank" rel="noreferrer" className="font-medium text-foreground underline underline-offset-2">{RDV_URL}</a>
-          {cur.actif ? "" : " (fermé pour l'instant)"}
-          <span className="mt-1 flex gap-4">
-            {[["Copier", RDV_URL], ["Copier en anglais", `${RDV_URL}?l=en`]].map(([nom, lien]) => (
-              <button key={nom} type="button" onClick={() => void navigator.clipboard.writeText(lien).then(() => toast("Lien copié ✓"), () => {})} className="py-1 font-medium text-primary">{nom}</button>
-            ))}
-          </span>
-        </p>
-      </div>
+    <Card title="Rendez-vous (page publique)" hint="Les heures où une marque peut réserver une visio avec toi se choisissent dans le Planning.">
+      <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "planning:creneaux" }))} className="inline-flex min-h-11 items-center rounded-full bg-field px-4 text-[14px] font-medium text-foreground transition-colors hover:bg-rowhover sm:min-h-9 sm:text-[13px]">
+        Choisir mes créneaux
+      </button>
     </Card>
   );
 }

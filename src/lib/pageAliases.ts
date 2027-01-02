@@ -10,7 +10,7 @@ export const PAGE_ALIASES: Partial<Record<ViewId, string[]>> = {
   compta: ["comptabilite", "urssaf", "tva", "compte pro", "banque", "cotisations", "chiffre d'affaires"],
   relances: ["impaye", "retard", "relancer", "relance facture"],
   facturation: ["facture", "devis"],
-  planning: ["agenda", "calendrier", "rendez-vous", "rdv", "posts instagram", "programmer un post", "publier"],
+  planning: ["agenda", "calendrier", "rendez-vous", "rdv", "créneaux", "disponibilités", "visio", "réservation", "posts instagram", "programmer un post", "publier"],
   mediakit: ["media kit", "kit"],
   contrats: ["contrat"],
   pagesvente: ["page de vente", "proposition", "offre", "lien marque", "formules"],

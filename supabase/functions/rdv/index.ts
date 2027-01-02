@@ -2,7 +2,8 @@
 // rdv/index.ts : la page publique « Réserver une visio avec Marc » (app.ttpcreators.pro/rdv/).
 // ----------------------------------------------------------------------------
 // GET  → { actif, duree, jours: [{ jour, label, heures[] }] } : créneaux libres de Marc
-//        (ses demi-journées réglées dans Paramètres, moins ce qui est déjà dans Google Agenda).
+//        (ses heures réglées dans Planning › Créneaux de visio, moins ce qui est déjà dans Google
+//        Agenda et ses moments bloqués). `regles: 2` : l'app sait que ces règles sont en ligne.
 // POST { jour, heure, nom, email, marque, message?, langue?, site? (piège à robots) } →
 //        rendez-vous Google Agenda avec lien Meet et invitation Google au contact (titre et
 //        texte fixes : INVITATION_RDV, rien de ce que le visiteur a écrit), puis titre de
@@ -31,8 +32,8 @@ import { LEAD_TAG } from "../_shared/siteLead.ts";
 import { envoyerAlerte } from "../_shared/validationBot.ts";
 import { ilikeExact, lignesExactes } from "../_shared/ilikeExact.ts";
 import {
-  INVITATION_RDV, INVITATION_RDV_EN, RDV_KEY, RDV_ORIGINS, compteInsta, comptesPossibles, creneauOk, creneauxLibres, lireRdv, lireReservation, mailRdv, occupeDepuisEvenements, quandFr, tacheRdv, texteTelegramRdv, titreRdv,
-  type CarnetRdv, type EvenementAgenda, type Occupe, type RdvConfig,
+  INVITATION_RDV, INVITATION_RDV_EN, RDV_KEY, RDV_ORIGINS, compteInsta, comptesPossibles, creneauOk, creneauxLibres, estEcheance, lireRdv, lireReservation, mailRdv, occupeDepuisApp, occupeDepuisEvenements, quandFr, tacheRdv, texteTelegramRdv, titreRdv,
+  type CarnetRdv, type EvenementAgenda, type Occupe, type RdvApp, type RdvConfig,
 } from "../_shared/rdv.ts";
 import { couper } from "../_shared/texteSur.ts";
 
@@ -53,10 +54,28 @@ async function mailAgence(sb: Sb, m: { subject: string; html: string }): Promise
   if (!res.ok) console.error("rdv mail agence", res.status);
 }
 
+/**
+ * Le Planning de l'app, pour deux choses que Google Agenda ne dit pas : quelles journées entières sont de
+ * simples échéances, et les rendez-vous tout juste écrits que la synchro n'a pas encore envoyés.
+ * Lecture ratée : on ne propose rien plutôt qu'une heure déjà prise.
+ */
+async function planningApp(sb: Sb, c: RdvConfig, now: Date): Promise<{ echeances: Set<string>; pasEncoreGoogle: Occupe[] }> {
+  const jour = (n: number) => new Date(now.getTime() + n * 86_400_000).toISOString().slice(0, 10);
+  const { data, error } = await sb.from("events").select("date,time,type,interne,google_event_id")
+    .gte("date", jour(-1)).lte("date", jour(c.horizonJours + 2)).or("deleted.is.null,deleted.eq.false").limit(1000);
+  if (error) throw new Error(`planning_${error.code ?? "?"}`);
+  const lignes = (data ?? []) as (RdvApp & { google_event_id: string | null })[];
+  return {
+    echeances: new Set(lignes.filter((e) => e.google_event_id && estEcheance(e)).map((e) => e.google_event_id as string)),
+    pasEncoreGoogle: occupeDepuisApp(lignes.filter((e) => !e.google_event_id)),
+  };
+}
+
 async function occupe(sb: Sb, c: RdvConfig, now: Date): Promise<Occupe[]> {
   // La liste des évènements, pas freeBusy : la connexion Google de l'app a le droit
   // `calendar.events`, que freeBusy refuse (403 : la page n'affichait aucun créneau).
   // Les règles de freeBusy sont refaites dans occupeDepuisEvenements.
+  const app = await planningApp(sb, c, now);
   const items: EvenementAgenda[] = [];
   let page = "";
   for (let i = 0; i < 6; i++) {
@@ -65,7 +84,7 @@ async function occupe(sb: Sb, c: RdvConfig, now: Date): Promise<Occupe[]> {
       timeMax: new Date(now.getTime() + (c.horizonJours + 1) * 86_400_000).toISOString(),
       singleEvents: "true",
       maxResults: "250",
-      fields: "nextPageToken,items(status,transparency,eventType,start,end,attendees(self,responseStatus))",
+      fields: "nextPageToken,items(id,status,transparency,eventType,start,end,attendees(self,responseStatus))",
     });
     if (page) q.set("pageToken", page);
     const res = await gcalFetch(sb, `/calendars/${encodeURIComponent(CALENDAR_ID)}/events?${q.toString()}`, {}, { maxRetries: 2 });
@@ -73,7 +92,7 @@ async function occupe(sb: Sb, c: RdvConfig, now: Date): Promise<Occupe[]> {
     const j = await res.json() as { items?: EvenementAgenda[]; nextPageToken?: string };
     items.push(...(j.items ?? []));
     page = j.nextPageToken ?? "";
-    if (!page) return occupeDepuisEvenements(items);
+    if (!page) return [...occupeDepuisEvenements(items, app.echeances), ...app.pasEncoreGoogle];
   }
   // Agenda lu en partie seulement : mieux vaut ne rien proposer qu'un créneau déjà pris.
   throw new Error("agenda_trop_long");
@@ -137,7 +156,7 @@ Deno.serve(async (req: Request) => {
         }
         j.heures.push(x.heure);
       }
-      return json({ actif: true, duree: c.duree, jours });
+      return json({ actif: true, duree: c.duree, regles: 2, jours });
     } catch (e) {
       console.error("rdv créneaux", (e as Error).message);
       return json({ error: "agenda" }, 503);

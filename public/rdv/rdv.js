@@ -227,7 +227,7 @@
         zone.hidden = true;
         formZone.hidden = true;
         ok.hidden = false;
-        fait = { jour: corps.jour, heure: corps.heure, email: corps.email, duree: x.d.duree || 30 };
+        fait = { jour: corps.jour, heure: corps.heure, email: corps.email, duree: x.d.duree || 60 };
         reserve();
         ok.scrollIntoView({ block: "center" });
       })
