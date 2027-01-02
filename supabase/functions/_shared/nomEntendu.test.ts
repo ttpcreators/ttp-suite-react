@@ -10,7 +10,7 @@ describe("un nom entendu à l'oral", () => {
   });
   it("une ou deux lettres d'écart, selon la longueur", () => {
     expect(proximite("Verdon", "Vardon")).toBe(1);
-    expect(proximite("Fitayia", "Fitaya")).toBeGreaterThanOrEqual(1);
+    expect(proximite("Fitayia", "Filaya")).toBeGreaterThanOrEqual(1);
     expect(proximite("Lumio", "Lumia")).toBe(1);
   });
   it("deux noms différents restent différents", () => {
@@ -23,7 +23,7 @@ describe("un nom entendu à l'oral", () => {
     expect(nomProche("Verdon", "Vardon Entertainment")).toBe(1);
     expect(nomProche("Julie Nova", "Julie (Nova)")).toBe(3);
     expect(nomProche("Entertainment", "Vardon Entertainment")).toBe(0);
-    expect(nomProche("Julie Fitaya", "Julie (Nova)")).toBe(0);
+    expect(nomProche("Julie Filaya", "Julie (Nova)")).toBe(0);
     expect(nomProche("Body Gold", "bodygold")).toBe(3);
   });
   it("la distance s'arrête tôt", () => {

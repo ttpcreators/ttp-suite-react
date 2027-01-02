@@ -118,7 +118,7 @@ export function buildRows(brandHist: unknown, reprHist: unknown): ContractRow[] 
   return rows;
 }
 
-/** « Saucony × Romane » ; la représentation et l'apport d'affaires lient l'agence à la personne. */
+/** « Sorelia × Romane » ; la représentation et l'apport d'affaires lient l'agence à la personne. */
 export function rowName(r: Pick<ContractRow, "type" | "brand" | "creatorLabel">): string {
   const left = r.type === "repr" || r.type === "apporteur" ? "TTP Creators" : r.brand || "Marque";
   return `${left} × ${r.creatorLabel}`;

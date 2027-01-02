@@ -6,37 +6,37 @@ const collab = (p: Partial<CollabLite> & { id: string; brand: string }): CollabL
 });
 
 const COLLABS = [
-  collab({ id: "a", brand: "Saucony", creator: "ROMANE", step: 1, updated_at: "2026-10-10" }),
-  collab({ id: "b", brand: "Saucony", creator: "LÉA", step: 4, updated_at: "2026-10-12" }),
-  collab({ id: "c", brand: "Nutripure", creator: "LÉA", step: 2, contact: "Pauline · pauline@nutri.example" }),
+  collab({ id: "a", brand: "Sorelia", creator: "ROMANE", step: 1, updated_at: "2026-10-10" }),
+  collab({ id: "b", brand: "Sorelia", creator: "LÉA", step: 4, updated_at: "2026-10-12" }),
+  collab({ id: "c", brand: "Nutrivia", creator: "LÉA", step: 2, contact: "Pauline · pauline@nutri.example" }),
 ];
 const INDEX = buildBrandIndex([
-  { email: "Pauline@Saucony.fr", brand: "Saucony" },
+  { email: "Pauline@Sorelia.fr", brand: "Sorelia" },
   { email: "contact@gmail.com", brand: "Speedo" },
   { email: "team@ttpcreators.pro", brand: "TTP" },
 ]);
 
 describe("mailCollab : fil → collab", () => {
   it("reconnaît la marque par l'adresse exacte du contact", () => {
-    expect(matchCollabs({ emails: ["pauline@saucony.fr"] }, INDEX, COLLABS).map((c) => c.id)).toEqual(["b", "a"]);
+    expect(matchCollabs({ emails: ["pauline@sorelia.fr"] }, INDEX, COLLABS).map((c) => c.id)).toEqual(["b", "a"]);
   });
 
   it("reconnaît la marque par le domaine d'entreprise, jamais par une messagerie grand public", () => {
-    expect(matchCollabs({ emails: ["marc@saucony.fr"] }, INDEX, COLLABS).length).toBe(2);
+    expect(matchCollabs({ emails: ["marc@sorelia.fr"] }, INDEX, COLLABS).length).toBe(2);
     expect(matchCollabs({ emails: ["autre@gmail.com"] }, INDEX, COLLABS)).toEqual([]);
   });
 
   it("garde seulement la collab du créateur dont l'alias est dans le fil", () => {
-    expect(matchCollabs({ emails: ["pauline@saucony.fr"], creator: "romane" }, INDEX, COLLABS).map((c) => c.id)).toEqual(["a"]);
+    expect(matchCollabs({ emails: ["pauline@sorelia.fr"], creator: "romane" }, INDEX, COLLABS).map((c) => c.id)).toEqual(["a"]);
   });
 
   it("reconnaît la marque dans le domaine de l'expéditeur et dans le contact de la collab", () => {
-    expect(matchCollabs({ emails: ["news@mail.saucony.com"] }, null, COLLABS).length).toBe(2);
+    expect(matchCollabs({ emails: ["news@mail.sorelia.com"] }, null, COLLABS).length).toBe(2);
     expect(matchCollabs({ emails: ["pauline@nutri.example"] }, null, COLLABS).map((c) => c.id)).toEqual(["c"]);
   });
 
   it("créateur seul : la marque doit être citée dans le fil", () => {
-    expect(matchCollabs({ emails: ["x@agence-rp.fr"], creator: "Léa", text: "Brief Nutripure : la suite" }, null, COLLABS).map((c) => c.id)).toEqual(["c"]);
+    expect(matchCollabs({ emails: ["x@agence-rp.fr"], creator: "Léa", text: "Brief Nutrivia : la suite" }, null, COLLABS).map((c) => c.id)).toEqual(["c"]);
     expect(matchCollabs({ emails: ["x@agence-rp.fr"], creator: "Léa", text: "Bonjour" }, null, COLLABS)).toEqual([]);
   });
 
@@ -63,7 +63,7 @@ describe("mailCollab : étiquettes", () => {
   });
 
   it("domaine racine et couleur stable", () => {
-    expect(domainRoot("news.saucony.fr")).toBe("saucony");
+    expect(domainRoot("news.sorelia.fr")).toBe("sorelia");
     expect(domainRoot("brand.co.uk")).toBe("brand");
     expect(creatorTone("Romane")).toBe(creatorTone(" romane "));
   });

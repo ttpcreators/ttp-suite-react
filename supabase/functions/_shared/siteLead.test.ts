@@ -3,8 +3,8 @@ import { chercherProfil, compteNettoye, handleScouting, ilikeExact, jourParis, l
 
 describe("lireLead", () => {
   it("lit et nettoie une demande", () => {
-    const r = lireLead({ email: " Anais@Kosbiotic.COM ", marque: "Kosbiotic<script>", nom: "Anaïs", message: "Campagne\nde janvier" });
-    expect(r).toEqual({ lead: { email: "anais@kosbiotic.com", marque: "Kosbiotic script", nom: "Anaïs", message: "Campagne\nde janvier" } });
+    const r = lireLead({ email: " Anais@Korbalia.TEST ", marque: "Korbalia<script>", nom: "Anaïs", message: "Campagne\nde janvier" });
+    expect(r).toEqual({ lead: { email: "anais@korbalia.test", marque: "Korbalia script", nom: "Anaïs", message: "Campagne\nde janvier" } });
   });
   it("refuse sans email valable ou sans marque", () => {
     expect(lireLead({ email: "pas-un-mail", marque: "X" })).toEqual({ erreur: "email" });

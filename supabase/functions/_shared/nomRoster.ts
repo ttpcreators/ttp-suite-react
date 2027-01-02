@@ -2,7 +2,7 @@
 // _shared/nomRoster.ts : un nom de créateur écrit à la main → le nom du roster (logique PURE,
 // testée par nomRoster.test.ts). Lot 1 de docs/DONNEES-ET-ALFRED.md (6 déc. 2026).
 // ----------------------------------------------------------------------------
-// Pourquoi : la collab « Drouault × À » avait pour créateur un texte provisoire
+// Pourquoi : la collab « Dormeval × À » avait pour créateur un texte provisoire
 // (« À choisir… »). Une collab, un brief ou un gifting dont le créateur n'est pas un nom
 // du roster est invisible pour le créateur, et ses chiffres ne se rattachent à personne.
 // Servi par l'app (« Créer la collab » d'un devis), le connecteur (creer_element,

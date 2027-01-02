@@ -4,7 +4,7 @@ import { fusionProfil, statsNegociations, texteNegociations, texteProfil } from 
 const rows = [
   { id: "n1", marque: "Nova", secteur: "Beauté", issue: "gagnee", prix_demande: 2000, prix_obtenu: 1700, objections: "budget serré", deblocage: "une story en plus", cree_le: "2026-11-20" },
   { id: "n2", marque: "Glow", secteur: "beauté", issue: "gagnee", prix_demande: "1000", prix_obtenu: 900 },
-  { id: "n3", marque: "Fitaya", secteur: "sport", issue: "perdue", prix_demande: 1500 },
+  { id: "n3", marque: "Filaya", secteur: "sport", issue: "perdue", prix_demande: 1500 },
   { id: "n4", marque: "Run", secteur: "", issue: "en_cours" },
 ];
 

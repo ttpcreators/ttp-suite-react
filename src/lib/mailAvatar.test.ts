@@ -93,14 +93,14 @@ describe("plus de logos de marques", () => {
 
 describe("monogramme et site d'une marque", () => {
   it("initiales", () => {
-    expect(brandInitials("Prison Island")).toBe("PI");
-    expect(brandInitials("Opera Air")).toBe("OA");
-    expect(brandInitials("seoni")).toBe("S");
+    expect(brandInitials("Polar Island")).toBe("PI");
+    expect(brandInitials("Opale Air")).toBe("OA");
+    expect(brandInitials("selia")).toBe("S");
     expect(brandInitials("")).toBe("?");
   });
   it("domaine depuis une saisie libre", () => {
-    expect(siteDomain("https://www.seoni.fr/boutique")).toBe("seoni.fr");
-    expect(siteDomain("operaair.com")).toBe("operaair.com");
+    expect(siteDomain("https://www.selia.fr/boutique")).toBe("selia.fr");
+    expect(siteDomain("opaleair.com")).toBe("opaleair.com");
     expect(siteDomain("pas un site")).toBe("");
   });
 });

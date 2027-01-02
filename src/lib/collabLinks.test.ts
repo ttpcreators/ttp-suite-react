@@ -4,19 +4,19 @@ import { parseAmountStrict } from "./money";
 import { dealKind } from "./dealKind";
 import { ecrireCachet } from "../../supabase/functions/_shared/cachet.ts";
 
-const nutri: CollabLite = { id: "c1", brand: "Nutripure", creator: "LÉNA TEST", step: 2, status: "active" };
+const nutri: CollabLite = { id: "c1", brand: "Nutrivia", creator: "LÉNA TEST", step: 2, status: "active" };
 
 describe("collab au centre", () => {
   it("libellé et colonne absente", () => {
-    expect(collabLabel(nutri)).toBe("Nutripure × Léna");
+    expect(collabLabel(nutri)).toBe("Nutrivia × Léna");
     expect(collabIdMissing({ code: "42703" })).toBe(true);
     expect(collabIdMissing({ message: "column collab_id does not exist" })).toBe(true);
     expect(collabIdMissing({ code: "23505" })).toBe(false);
   });
   it("suggestions : marque citée et bon créateur", () => {
-    expect(mentionsBrand("Envoyer le script pour le brief Nutripure de Novembre", "Nutripure")).toBe(true);
-    expect(mentionsBrand("Nutripurex promo", "Nutripure")).toBe(false);
-    expect(mentionsBrand("Call Opéra Air", "Opera Air")).toBe(true);
+    expect(mentionsBrand("Envoyer le script pour le brief Nutrivia de Novembre", "Nutrivia")).toBe(true);
+    expect(mentionsBrand("Nutriviax promo", "Nutrivia")).toBe(false);
+    expect(mentionsBrand("Call Opale Air", "Opale Air")).toBe(true);
     expect(concernsCreator("Ana Test, Léna Test", "LÉNA TEST")).toBe(true);
     expect(concernsCreator(["Ana Test"], "Léna Test")).toBe(false);
   });
@@ -28,7 +28,7 @@ describe("collab au centre", () => {
   it("tâche de l'étape atteinte, sans doublon", () => {
     const now = new Date(2026, 9, 23, 10).getTime();
     expect(autoTaskFor(2, nutri, now)).toEqual({ text: "Résumer le brief pour Léna", due: "2026-10-24" });
-    expect(autoTaskFor(8, nutri, now)).toEqual({ text: "Relancer Nutripure pour le paiement", due: "2026-11-22" });
+    expect(autoTaskFor(8, nutri, now)).toEqual({ text: "Relancer Nutrivia pour le paiement", due: "2026-11-22" });
     expect(autoTaskFor(3, nutri, now)).toBeNull();
     expect(hasAutoTask([{ text: "résumer le brief pour Léna", collab_id: "c1" }], "c1", "Résumer le brief pour Léna")).toBe(true);
     expect(hasAutoTask([{ text: "Résumer le brief pour Léna", collab_id: "c9" }], "c1", "Résumer le brief pour Léna")).toBe(false);
@@ -53,10 +53,10 @@ describe("collab au centre", () => {
 describe("fiche collab : reliés et suggérés", () => {
   it("relie par collab_id, suggère par marque + créateur, signale la facture en retard", () => {
     const data = {
-      briefs: [{ id: "b1", brand: "Nutripure", creator: "LÉNA TEST", due: "2026-11-01", status: "cours" }],
-      todos: [{ id: "t1", text: "Envoyer le script Nutripure", creators: ["Léna Test"], collab_id: "c1" }, { id: "t2", text: "Nutripure stats", creator: "Ana Test" }],
-      events: [{ id: "e1", title: "Call Nutripure", who: "Léna Test, Ana Test", date: "2026-10-30", time: "10:00" }],
-      invoices: [{ id: "i1", ref: "TTP-1", party: "Nutripure × Léna", creator: "Léna Test", status: "attente", date: "01/10/2026", amount: "1 500 €", collab_id: "c1" }],
+      briefs: [{ id: "b1", brand: "Nutrivia", creator: "LÉNA TEST", due: "2026-11-01", status: "cours" }],
+      todos: [{ id: "t1", text: "Envoyer le script Nutrivia", creators: ["Léna Test"], collab_id: "c1" }, { id: "t2", text: "Nutrivia stats", creator: "Ana Test" }],
+      events: [{ id: "e1", title: "Call Nutrivia", who: "Léna Test, Ana Test", date: "2026-10-30", time: "10:00" }],
+      invoices: [{ id: "i1", ref: "TTP-1", party: "Nutrivia × Léna", creator: "Léna Test", status: "attente", date: "01/10/2026", amount: "1 500 €", collab_id: "c1" }],
       gifting: [{ id: "g1", brand: "Autre", creator: "Léna Test" }],
     };
     const g = linkGroups(nutri, data, (v) => String(v ?? ""), new Date(2026, 9, 23));
@@ -85,16 +85,16 @@ describe("fiche collab : reliés et suggérés", () => {
 });
 
 describe("collab d'une ancienne facture (sans lien enregistré)", () => {
-  const collabs = [nutri, { id: "c2", brand: "Opera Air", creator: "ZOÉ TEST" }, { id: "c3", brand: "Opera Air", creator: "Mia Test" }];
+  const collabs = [nutri, { id: "c2", brand: "Opale Air", creator: "ZOÉ TEST" }, { id: "c3", brand: "Opale Air", creator: "Mia Test" }];
   it("une seule collab de même marque et même créateur : reliée", () => {
-    expect(guessCollabId("invoices", { party: "NUTRIPURE ( sept, oct ) × Léna", creator: "LÉNA TEST" }, collabs)).toBe("c1");
-    expect(guessCollabId("invoices", { party: "Opera Air × Zoé", creator: "Zoé Test" }, collabs)).toBe("c2");
-    expect(guessCollabId("briefs", { brand: "Nutripure", creator: "Léna" }, collabs)).toBe("c1");
+    expect(guessCollabId("invoices", { party: "NUTRIVIA ( sept, oct ) × Léna", creator: "LÉNA TEST" }, collabs)).toBe("c1");
+    expect(guessCollabId("invoices", { party: "Opale Air × Zoé", creator: "Zoé Test" }, collabs)).toBe("c2");
+    expect(guessCollabId("briefs", { brand: "Nutrivia", creator: "Léna" }, collabs)).toBe("c1");
   });
   it("lien enregistré gardé, aucune ou plusieurs candidates : rien deviné", () => {
     expect(guessCollabId("invoices", { party: "Autre × Léna", creator: "LÉNA TEST", collab_id: "c9" }, collabs)).toBe("c9");
-    expect(guessCollabId("invoices", { party: "JNPR × Léna", creator: "LÉNA TEST" }, collabs)).toBeNull();
-    expect(guessCollabId("invoices", { party: "Opera Air", creator: null }, collabs)).toBeNull();
+    expect(guessCollabId("invoices", { party: "JVLN × Léna", creator: "LÉNA TEST" }, collabs)).toBeNull();
+    expect(guessCollabId("invoices", { party: "Opale Air", creator: null }, collabs)).toBeNull();
   });
   it("le prénom seul désigne le créateur", () => {
     expect(concernsCreator("Léna", "LÉNA TEST")).toBe(true);

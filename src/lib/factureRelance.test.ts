@@ -6,13 +6,13 @@ import {
 
 // Noms et adresses fictifs.
 const contacts = [
-  { brand: "Fitaya", email: "lena.createur@exemple.fr", person: "Léna", creator: "Léna Morel" },
-  { brand: "Fitaya", email: "compta@fitaya.exemple", person: "Paul Durand", creator: null },
+  { brand: "Filaya", email: "lena.createur@exemple.fr", person: "Léna", creator: "Léna Morel" },
+  { brand: "Filaya", email: "compta@filaya.exemple", person: "Paul Durand", creator: null },
   { brand: "Kerala", email: "", person: "Sans adresse", creator: null },
 ];
 
 const demande = (ref: string): RelanceDemande => ({
-  invoice: { id: ref, ref, party: "Fitaya × Léna", amount: "1000", date: "2026-11-01", status: "attente", creator: "Léna Morel" },
+  invoice: { id: ref, ref, party: "Filaya × Léna", amount: "1000", date: "2026-11-01", status: "attente", creator: "Léna Morel" },
   genre: "relance",
   subject: `Relance : facture ${ref}`,
   body: "Bonjour,",
@@ -20,18 +20,18 @@ const demande = (ref: string): RelanceDemande => ({
 
 describe("destinataire d'une relance de facture", () => {
   it("l'adresse saisie sur la facture d'abord", () => {
-    expect(destinataireRelance(" Compta@Marque.exemple ", contacts, "Fitaya × Léna")).toEqual({ to: "compta@marque.exemple", origine: "facture" });
+    expect(destinataireRelance(" Compta@Marque.exemple ", contacts, "Filaya × Léna")).toEqual({ to: "compta@marque.exemple", origine: "facture" });
   });
 
   it("sinon le contact agence de la marque dans Contacts (pas celui d'un créateur)", () => {
-    const d = destinataireRelance("", contacts, "Fitaya × Léna");
-    expect(d.to).toBe("compta@fitaya.exemple");
+    const d = destinataireRelance("", contacts, "Filaya × Léna");
+    expect(d.to).toBe("compta@filaya.exemple");
     expect(d.origine).toBe("contact");
-    expect(aideDestinataire(d, "Fitaya × Léna")).toBe("Contact Fitaya : Paul Durand (page Contacts).");
+    expect(aideDestinataire(d, "Filaya × Léna")).toBe("Contact Filaya : Paul Durand (page Contacts).");
   });
 
   it("une adresse de facture illisible ne bloque pas le repli sur Contacts", () => {
-    expect(destinataireRelance("pas une adresse", contacts, "FITAYA x Léna").to).toBe("compta@fitaya.exemple");
+    expect(destinataireRelance("pas une adresse", contacts, "FILAYA x Léna").to).toBe("compta@filaya.exemple");
   });
 
   it("sinon un champ vide, avec la consigne de saisir l'adresse", () => {

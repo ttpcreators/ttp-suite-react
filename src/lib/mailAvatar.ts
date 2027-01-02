@@ -521,7 +521,7 @@ export function resolveAvatar(email: string, agency = false, hint: { brand?: str
   return p;
 }
 
-/** Monogramme d'une marque : initiales des deux premiers mots (« Prison Island » → « PI »), sinon la première lettre. */
+/** Monogramme d'une marque : initiales des deux premiers mots (« Polar Island » → « PI »), sinon la première lettre. */
 export function brandInitials(brand: string | null | undefined): string {
   const words = String(brand ?? "").normalize("NFC").split(/[\s\-_/&.+]+/).map((w) => w.replace(/[^\p{L}\p{N}]/gu, "")).filter(Boolean);
   if (!words.length) return "?";
@@ -529,7 +529,7 @@ export function brandInitials(brand: string | null | undefined): string {
   return (words[0].charAt(0) + words[1].charAt(0)).toUpperCase();
 }
 
-/** Saisie libre d'un site (« https://www.seoni.fr/boutique », « seoni.fr ») → domaine (« seoni.fr »), sinon "". */
+/** Saisie libre d'un site (« https://www.selia.fr/boutique », « selia.fr ») → domaine (« selia.fr »), sinon "". */
 export function siteDomain(input: string | null | undefined): string {
   const t = String(input ?? "").trim();
   if (!t) return "";

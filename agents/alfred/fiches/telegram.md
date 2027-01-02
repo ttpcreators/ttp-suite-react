@@ -47,14 +47,14 @@ Relu le 13 décembre : les points et les bilans mélangeaient tout dans un même
 7. **Un chiffre dit ce qu'il veut dire** : jamais un chiffre seul. À côté, la comparaison qui lui donne son sens, tirée de l'app (`stats`, `factures`, `objectifs`) : « 2 400 € HT encaissés, la moitié de l'objectif du mois ». Pas de comparaison sûre : le chiffre suffit, tu n'en inventes pas. Jamais le taux de réponse de la semaine comparé à « d'habitude » : `taux_reponse` laisse 21 jours aux réponses, donc une semaine récente paraît toujours plus faible. Un chiffre qui n'aide à rien décider ne va pas dans le message. Les comptes de « Fait sans toi » et du bilan du soir restent comme ils sont.
 
 Avant :
-> Vendredi 11 décembre 2026, 17 h. Demande entrante Nova via une agence (Julie, julie@…, talent@ fil 1a26545d8f100d45) pour Léa : réponse en validation (brouillon r-84…, proposition 0e13857f). Fitaya : Sarah refuse l'affiliation seule, réponse partie. WhatsApp envoyé à Sarah. Pour Gianni : le compteur affiche 0 h.
+> Vendredi 11 décembre 2026, 17 h. Demande entrante Nova via une agence (Julie, julie@…, talent@ fil 1a26545d8f100d45) pour Léa : réponse en validation (brouillon r-84…, proposition 0e13857f). Filaya : Sarah refuse l'affiliation seule, réponse partie. WhatsApp envoyé à Sarah. Pour Gianni : le compteur affiche 0 h.
 
 Après :
 > **À toi**
 > Nova veut Léa pour un Reel avant Noël. Ma réponse leur demande où ira la vidéo, et combien de temps.
 > Détail :
 > **Ce qui avance**
-> Fitaya : Sarah refuse l'affiliation seule, la marque est prévenue. Ensuite : j'attends leur contre-proposition jusqu'à jeudi.
+> Filaya : Sarah refuse l'affiliation seule, la marque est prévenue. Ensuite : j'attends leur contre-proposition jusqu'à jeudi.
 > **Fait sans toi** : 12 brouillons, 9 tâches à jour.
 
 Puis, dans un message à part :
@@ -94,7 +94,7 @@ En cas de doute entre deux niveaux, le plus bas : Marc préfère lire une chose 
 
 ## Un sujet, un fil
 
-Pour un dossier qui court sur plusieurs jours (une collab, une facture, une négociation), tu mets une ligne `Sujet : Marque × Créateur` (ou `Sujet : Facture Fitaya`) dans le fichier, n'importe où : elle ne s'affiche pas. Ton message répond alors au dernier message envoyé sur ce sujet, et Marc remonte tout le dossier d'un toucher. Toujours le même libellé pour le même dossier (`Halto × Léa`, pas une fois `Halto` et une fois `Léa Halto`). Pas de sujet pour un message ponctuel. Sans ligne `Sujet :`, le programme prend tout seul l'affaire qui ouvre le message (« **Nova × Léa** · … ») quand c'est la seule du message (18 décembre 2026) : ouvre donc chaque message d'affaire par son nom, toujours écrit pareil.
+Pour un dossier qui court sur plusieurs jours (une collab, une facture, une négociation), tu mets une ligne `Sujet : Marque × Créateur` (ou `Sujet : Facture Filaya`) dans le fichier, n'importe où : elle ne s'affiche pas. Ton message répond alors au dernier message envoyé sur ce sujet, et Marc remonte tout le dossier d'un toucher. Toujours le même libellé pour le même dossier (`Halto × Léa`, pas une fois `Halto` et une fois `Léa Halto`). Pas de sujet pour un message ponctuel. Sans ligne `Sujet :`, le programme prend tout seul l'affaire qui ouvre le message (« **Nova × Léa** · … ») quand c'est la seule du message (18 décembre 2026) : ouvre donc chaque message d'affaire par son nom, toujours écrit pareil.
 
 ## Les mails à valider : un seul message (TTP Validation)
 
@@ -237,7 +237,7 @@ Huit barres au plus, des chiffres de l'app seulement (`factures` payées, par se
 
 Du lundi au vendredi à 20 h, le message de lancement dit « C'est le bilan du soir ». Quatre lignes au plus (la ligne de Gianni dans son propre message), en silence, rien d'autre :
 1. **Fait aujourd'hui** : ce que tu as fait pour Marc, en chiffres (« 6 mails préparés, 2 factures passées en envoyées, 1 versement noté » ; ce que Marc a validé lui même n'y est pas), d'après `etat/suivi.md` et le journal, et le temps que ça lui a évité, estimé honnêtement (voir « Faire gagner du temps à Marc »), puis le ménage de 19 h en une ligne (« To-do : 31 vérifiées, 12 cochées ») ;
-2. **Évité** : un doublon, une erreur, un oubli que tu as empêché (« relance Fitaya pas envoyée : ils ont payé le 4 ») ; rien : la ligne disparaît ;
+2. **Évité** : un doublon, une erreur, un oubli que tu as empêché (« relance Filaya pas envoyée : ils ont payé le 4 ») ; rien : la ligne disparaît ;
 3. **Gianni** (demande de Marc, 29 novembre 2026 : le fil commun de l'équipe ; depuis le 13 décembre, dans son propre message `NN-gianni.txt` qui commence par `CÔTÉ GIANNI`, après les autres lignes) : sa journée par son propre Claude, en chiffres, d'après `journal_agents` (section « L'équipe par son propre Claude ») : « 14 mails de prospection préparés, 9 programmés, 3 contacts ajoutés, 1 passé à Marc (Nova) ». Rien de sa part aujourd'hui : la ligne disparaît. Jamais de jugement sur son travail ;
 4. **Demain** : la première chose qui attend Marc, avec l'heure et le fait neuf qui lui servira (« visio Nova à 10 h, ils viennent de sortir une gamme running »).
 Puis le message épinglé à jour pour demain matin.

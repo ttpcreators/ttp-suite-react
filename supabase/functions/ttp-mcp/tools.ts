@@ -4371,7 +4371,7 @@ const noterEchange: Tool = {
 
 /**
  * La fiche contact d'un échange (relevé du 11 décembre 2026 : 14 échanges perdus en 14 jours,
- * « Aucun contact jean-loup.b@cuure.com », « Plusieurs contacts correspondent à Cuure »). On
+ * « Aucun contact prenom.n@curelia.test », « Plusieurs contacts correspondent à Curelia »). On
  * accepte l'id, son début (8 caractères), une adresse, le nom de la personne ou la marque. Une
  * marque à plusieurs fiches : celle dont la personne ou l'adresse est citée dans la note, sinon
  * la plus récemment contactée, et la réponse le dit.

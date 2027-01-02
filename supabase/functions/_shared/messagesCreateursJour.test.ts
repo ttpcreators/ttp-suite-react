@@ -27,7 +27,7 @@ describe("dates à l'heure de Paris", () => {
 describe("estPublication et createursDe", () => {
   it("reconnaît une publication, pas un tournage ni un call", () => {
     expect(estPublication("Poster le reel Nova")).toBe(true);
-    expect(estPublication("Publication TikTok Fitaya")).toBe(true);
+    expect(estPublication("Publication TikTok Filaya")).toBe(true);
     expect(estPublication("Story Opera")).toBe(true);
     expect(estPublication("Tournage reel Nova")).toBe(false);
     expect(estPublication("Call Nova")).toBe(false);
@@ -54,9 +54,9 @@ describe("contenus à rendre (créateurs sans notifications)", () => {
 describe("messagesDuJour", () => {
   const collabs = [
     { id: "c1", brand: "Nova", creator: "Léa Test", step: 5, status: "active" },
-    { id: "c2", brand: "Fitaya", creator: "Zoé Test", step: 7, status: "active" },
+    { id: "c2", brand: "Filaya", creator: "Zoé Test", step: 7, status: "active" },
     { id: "c3", brand: "Opera", creator: "Léo Test", step: 6, status: "active" },
-    { id: "c4", brand: "Glash", creator: "Léo Test", step: 8, status: "perdue" },
+    { id: "c4", brand: "Glowelle", creator: "Léo Test", step: 8, status: "perdue" },
   ];
 
   it("rappels J-2 et J depuis le Planning, avec la collab reconnue par la marque du titre", () => {
@@ -64,12 +64,12 @@ describe("messagesDuJour", () => {
       collabs,
       events: [
         { id: "e1", date: "2026-12-12", time: "18:00", title: "Reel Nova", who: "Léa Test" },
-        { id: "e2", date: "2026-12-10", title: "Story Fitaya", who: "zoé test" },
+        { id: "e2", date: "2026-12-10", title: "Story Filaya", who: "zoé test" },
         { id: "e3", date: "2026-12-11", title: "Reel Nova", who: "Léa Test" }, // J-1 : rien
         { id: "e4", date: "2026-12-12", title: "Tournage Nova", who: "Léa Test" }, // pas une publication
         { id: "e5", date: "2026-12-12", title: "Reel Nova", who: "Léa Test", deleted: true },
       ],
-      bilans: [{ brand: "Opera", creator: "Léo Test" }, { brand: "Fitaya" }],
+      bilans: [{ brand: "Opera", creator: "Léo Test" }, { brand: "Filaya" }],
     }));
     expect(r.map((c) => c.createur)).toEqual(["Zoé Test", "Léa Test"]);
     expect(r[0].items[0]).toMatchObject({ type: "rappel J", collabId: "c2" });
@@ -88,7 +88,7 @@ describe("messagesDuJour", () => {
         { collab_id: "c2", step: 7, reached_at: "2026-12-09T10:00:00Z" },
         { collab_id: "c4", step: 6, reached_at: "2026-12-08T10:00:00Z" }, // perdue : rien
       ],
-      bilans: [{ brand: "Fitaya", creator: "zoé test" }, { brand: "Opera", creator: "Léo Test" }],
+      bilans: [{ brand: "Filaya", creator: "zoé test" }, { brand: "Opera", creator: "Léo Test" }],
     }));
     const leo = r.find((c) => c.createur === "Léo Test")!;
     expect(leo.items.map((i) => i.type)).toEqual(["stats 48 h"]);
@@ -104,7 +104,7 @@ describe("messagesDuJour", () => {
         { creator: "Léa Test", id: "f2", brand: "Opera", ref: "2026-002", paidAt: "2026-12-08T22:30:00Z", part: 100, collabId: null }, // 8 déc. à Paris : déjà dit
       ],
       versements: [
-        { creator: "zoé test", id: "p1", date: "2026-12-10", amount: 300, note: "Fitaya" },
+        { creator: "zoé test", id: "p1", date: "2026-12-10", amount: 300, note: "Filaya" },
         { creator: "Zoé Test", id: "p2", date: "2026-12-01", amount: 50 },
       ],
     }));
@@ -119,8 +119,8 @@ describe("messagesDuJour", () => {
 
   it("collabs à l'étape Publication ou plus sans bilan, jamais au Bilan ni perdues", () => {
     const r = messagesDuJour(base({
-      collabs: [...collabs, { id: "c5", brand: "Cuure", creator: "Léa Test", step: 11 }],
-      bilans: [{ brand: "Fitaya", creator: "Zoé Test" }],
+      collabs: [...collabs, { id: "c5", brand: "Curelia", creator: "Léa Test", step: 11 }],
+      bilans: [{ brand: "Filaya", creator: "Zoé Test" }],
     }));
     expect(r.flatMap((c) => c.items.map((i) => `${c.createur}:${i.type}:${i.collabId}`))).toEqual(["Léo Test:sans bilan:c3"]);
   });

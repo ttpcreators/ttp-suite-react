@@ -7,7 +7,7 @@ import { phaseOf, stepDef, type PhaseKey } from "@/lib/collabs";
  *   - la marque de la collab est celle d'un contact du fil (adresse exacte dans la
  *     table contacts, sinon même domaine d'entreprise), ou la marque corrigée à la main
  *     dans le suivi créateur (creator_mail_threads.brand) ;
- *   - ou le domaine de l'expéditeur porte le nom de la marque (saucony.fr → Saucony) ;
+ *   - ou le domaine de l'expéditeur porte le nom de la marque (sorelia.fr → Sorelia) ;
  *   - ou l'adresse du fil figure dans le champ « Contact marque » de la collab ;
  *   - ou le créateur dont l'alias est dans le fil a une collab avec une marque citée
  *     dans l'objet / le nom de l'expéditeur.
@@ -53,7 +53,7 @@ const TWO_LEVEL = new Set(["co", "com", "org", "net", "gouv"]);
 
 /** Les mêmes marques reviennent des milliers de fois (contacts × collabs) : chacune n'est mise au propre qu'une fois. */
 const normalises = new Map<string, string>();
-/** « Saucony France » → « saucony france » (accents, casse, ponctuation). */
+/** « Sorelia France » → « sorelia france » (accents, casse, ponctuation). */
 export function normBrand(s: string | null | undefined): string {
   const nom = String(s ?? "");
   const connu = normalises.get(nom);
@@ -82,7 +82,7 @@ const isAgency = (email: string) => {
 export function isCompanyDomain(d: string): boolean {
   return !!d && d.includes(".") && !GENERIC_DOMAINS.has(d) && d !== AGENCY_DOMAIN && !d.endsWith(`.${AGENCY_DOMAIN}`);
 }
-/** « news.saucony.fr » → « saucony » ; « brand.co.uk » → « brand ». */
+/** « news.sorelia.fr » → « sorelia » ; « brand.co.uk » → « brand ». */
 export function domainRoot(d: string): string {
   const parts = d.toLowerCase().split(".").filter(Boolean);
   if (parts.length < 2) return "";

@@ -111,7 +111,7 @@ export async function suivreReponses(sb: Sb, mails: Mail[], domaineAgence: strin
     const c = await contact(sb, from);
     const seq = c && "sequence" in c ? lireSequence(c.sequence) : null;
     const enSequence = !!seq && seq.statut === "en_cours";
-    // Hors carnet : le nom affiché de l'expéditeur (« Marine Audineau »), sinon l'adresse entière
+    // Hors carnet : le nom affiché de l'expéditeur (« Camille Exemple »), sinon l'adresse entière
     // (jamais « gmail.com », cas du 25/11 ; un nom affiché qui contient « @ » n'est pas gardé).
     const fiche = c ?? { email: from, brand: nomAffiche(m.from) || from };
     const marque = String(fiche.brand ?? "").trim() || from;

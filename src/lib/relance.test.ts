@@ -72,7 +72,7 @@ describe("daysSinceDue", () => {
 
 describe("relanceRefOf", () => {
   it("trouve la facture d'une tâche de relance", () => {
-    expect(relanceRefOf("Relancer Fitaya J+1 pour la facture 2026-191")).toBe("2026-191");
+    expect(relanceRefOf("Relancer Filaya J+1 pour la facture 2026-191")).toBe("2026-191");
     expect(relanceRefOf("Facture 2026-191 à envoyer")).toBeNull();
     expect(relanceRefOf("Relancer Nike")).toBeNull();
   });

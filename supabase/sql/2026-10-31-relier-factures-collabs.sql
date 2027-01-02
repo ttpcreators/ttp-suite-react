@@ -11,7 +11,7 @@
 -- ============================================================================
 
 -- 0) Nom complet du créateur quand une ancienne saisie n'a que le prénom
---    (ex. facture Fitaya au nom de « Léna »), si ce prénom ne désigne qu'UN créateur du roster.
+--    (ex. facture Filaya au nom de « Léna »), si ce prénom ne désigne qu'UN créateur du roster.
 with uniq as (
   select lower(split_part(trim(name), ' ', 1)) first, min(name) full_name
   from creators group by 1 having count(*) = 1

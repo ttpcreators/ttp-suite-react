@@ -103,7 +103,7 @@ update public.briefs b
    and c.status in ('active', 'gagnee')
    and b.status is distinct from public.brief_status_for_step(c.step);
 
--- PDF déjà rangé dans Documents : brief d'octobre de Léna × Nutripure.
+-- PDF déjà rangé dans Documents : brief d'octobre de Léna × Nutrivia.
 update public.briefs b
    set pdf = jsonb_build_object('name', d.name, 'path', d.path, 'docId', d.id::text)
   from public.documents d

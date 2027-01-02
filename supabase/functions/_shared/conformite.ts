@@ -18,7 +18,7 @@
 //          « en collaboration avec », « en partenariat avec », « offert par », ou une
 //          mention mal placée (la mention elle-même prouve le partenariat) ;
 //        - OU il montre un signal faible (« lien en bio », « unboxing », « concours ») ET
-//          cite une marque reconnue (carnet de contacts) ou un compte (« holosport.official »).
+//          cite une marque reconnue (carnet de contacts) ou un compte (« helioform.official »).
 //      Un post sans aucune marque ni signal n'est jamais un incident.
 //
 //   2. CONFLIT D'EXCLUSIVITÉ. Un post publié pendant une exclusivité en cours (confirmée)
@@ -195,7 +195,7 @@ function comptesParMarque(marques: readonly MarqueConnue[]): Map<string, string[
   return idx;
 }
 
-/** Même marque (même règle que exclusivites.ts : « Nutripure » = « Nutripure France »). */
+/** Même marque (même règle que exclusivites.ts : « Nutrivia » = « Nutrivia France »). */
 function sameBrand(a: string, b: string): boolean {
   const x = foldName(a).replace(/ /g, "");
   const y = foldName(b).replace(/ /g, "");

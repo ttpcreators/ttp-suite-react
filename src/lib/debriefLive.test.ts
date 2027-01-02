@@ -65,11 +65,11 @@ describe("buildQueue", () => {
   const pair = (b: string | null, c: string | null) => `${(b ?? "").toLowerCase()}|${(c ?? "").toLowerCase()}`;
   it("ne montre pas deux fois la même campagne", () => {
     const q = buildQueue(
-      [{ id: "c1", brand: "Teveo", creator: "Léna" }],
+      [{ id: "c1", brand: "Teovia", creator: "Léna" }],
       [
-        { id: "b1", brand: "Teveo", creator: "Léna", collab_id: "c1" },
-        { id: "b2", brand: "Prepmymeal", creator: "Léna", collab_id: null },
-        { id: "b3", brand: "Prepmymeal", creator: "Léna", collab_id: null },
+        { id: "b1", brand: "Teovia", creator: "Léna", collab_id: "c1" },
+        { id: "b2", brand: "Prepmonplat", creator: "Léna", collab_id: null },
+        { id: "b3", brand: "Prepmonplat", creator: "Léna", collab_id: null },
       ],
       pair,
     );

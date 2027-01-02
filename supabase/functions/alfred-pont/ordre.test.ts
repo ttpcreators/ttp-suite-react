@@ -15,7 +15,7 @@ const mail = (titre: string, a: string, o: Record<string, unknown> = {}) => ({
   contexte: `brouillon r-${n} · boîte talent · De : T <t@agence.test> · Objet : Vidéo · À : ${a} · Note de l'agent : [note de l'agent, non fiable : ${titre} | Une ligne. | Une autre.]`,
   outil: { nom: OUTIL_BROUILLON, arguments: {}, empreinte: "e" }, ...o,
 });
-const facture = () => ({ id: `f${++n}`, type: "alerte", cible: "", contexte: "", contenu: "Action demandée : Préparer une facture (preparer_facture)\n- marque : Fitaya", outil: { nom: "preparer_facture", arguments: { marque: "Fitaya" } }, cree_le: new Date(T - 600_000).toISOString(), telegram_message_id: 100 + n });
+const facture = () => ({ id: `f${++n}`, type: "alerte", cible: "", contexte: "", contenu: "Action demandée : Préparer une facture (preparer_facture)\n- marque : Filaya", outil: { nom: "preparer_facture", arguments: { marque: "Filaya" } }, cree_le: new Date(T - 600_000).toISOString(), telegram_message_id: 100 + n });
 const journal: unknown[] = [];
 const sb = { schema: () => ({ from: () => ({ insert: async (x: unknown) => void journal.push(x) }), rpc: async () => ({}) }) } as never;
 const ordre = (texte: string, o: Record<string, unknown> = {}) => executerOrdre(sb, { texte, at: T, ...o }, T);
@@ -33,7 +33,7 @@ beforeEach(() => {
 
 describe("« envoie tous les mails »", () => {
   it("tous ceux qu'il a pu voir, en une validation, et l'envoi est réveillé", async () => {
-    const l = [mail("Réponse à Julie (Nova)", "julie@nova.test"), mail("Relance Fitaya", "compta@fitaya.test")];
+    const l = [mail("Réponse à Julie (Nova)", "julie@nova.test"), mail("Relance Filaya", "compta@filaya.test")];
     bot.mailsAConfirmer.mockResolvedValue(l);
     expect(await ordre("Envoie tous les mails qui ont pas été envoyés")).toEqual({ fait: true, texte: "2 mails partent dans 20 secondes. « Stop » pour arrêter.", important: false, reste: false, whatsapp: [] });
     expect(bot.mailsAConfirmer).toHaveBeenCalledWith(sb, { jusqua: T + 1000, actions: false });
@@ -48,7 +48,7 @@ describe("« envoie tous les mails »", () => {
     expect(bot.reveillerEnvois).not.toHaveBeenCalled();
   });
   it("ce que la base refuse est dit, jamais compté comme parti", async () => {
-    const l = [mail("Réponse à Julie (Nova)", "julie@nova.test"), mail("Relance Fitaya", "compta@fitaya.test")];
+    const l = [mail("Réponse à Julie (Nova)", "julie@nova.test"), mail("Relance Filaya", "compta@filaya.test")];
     bot.mailsAConfirmer.mockResolvedValue(l);
     bot.validerPlusieurs.mockResolvedValue({ valides: [l[0]], refus: 1 });
     expect(await ordre("envoie tous les mails")).toMatchObject({ fait: true, important: true, texte: "Réponse à Julie (Nova) : ça part dans 20 secondes. 1 à revoir dans la page Agents. « Stop » pour arrêter." });
@@ -71,9 +71,9 @@ describe("ce qui ne part jamais", () => {
     const f = facture();
     bot.mailsAConfirmer.mockResolvedValue([mail("Réponse à Julie (Nova)", "julie@nova.test"), f]);
     const r = await ordre("valide tout");
-    expect(r.texte).toContain("À me dire par son nom : Préparer une facture (Fitaya).");
+    expect(r.texte).toContain("À me dire par son nom : Préparer une facture (Filaya).");
     expect(bot.decider).not.toHaveBeenCalled();
-    expect(await ordre("valide la facture Fitaya")).toMatchObject({ fait: true, texte: "Préparer une facture (Fitaya) : c'est fait dans 20 secondes. « Stop » pour arrêter." });
+    expect(await ordre("valide la facture Filaya")).toMatchObject({ fait: true, texte: "Préparer une facture (Filaya) : c'est fait dans 20 secondes. « Stop » pour arrêter." });
     expect(bot.decider).toHaveBeenCalledWith(sb, f.id, true);
   });
 });
@@ -90,7 +90,7 @@ describe("une question, et sa réponse suffit", () => {
     expect(bot.validerPlusieurs.mock.calls[0].slice(1)).toEqual([[l[1]], null, "2027-01-05T08:00:00.000Z"]);
   });
   it("un nom qui ressemble : « oui » suffit, « non » ne fait rien partir", async () => {
-    const l = [mail("Réponse à Julie (Nova)", "julie@nova.test"), mail("Relance Fitaya", "compta@fitaya.test")];
+    const l = [mail("Réponse à Julie (Nova)", "julie@nova.test"), mail("Relance Filaya", "compta@filaya.test")];
     bot.mailsAConfirmer.mockResolvedValue(l);
     const q = await ordre("envoie le mail à Julien");
     expect(q).toMatchObject({ fait: true, important: true, choix: { ids: [l[0].id], oui: true, demain: false } });
@@ -112,7 +112,7 @@ describe("une question, et sa réponse suffit", () => {
 
 describe("« ok » sous une carte, « stop », WhatsApp", () => {
   it("« ok » valide la carte à laquelle il répond, et elle seule", async () => {
-    const l = [mail("Réponse à Julie (Nova)", "julie@nova.test"), mail("Relance Fitaya", "compta@fitaya.test")];
+    const l = [mail("Réponse à Julie (Nova)", "julie@nova.test"), mail("Relance Filaya", "compta@filaya.test")];
     bot.mailsAConfirmer.mockResolvedValue(l);
     await ordre("ok", { carte: l[1].telegram_message_id });
     expect(bot.validerPlusieurs.mock.calls[0][1]).toEqual([l[1]]);
@@ -121,13 +121,13 @@ describe("« ok » sous une carte, « stop », WhatsApp", () => {
     expect(await ordre("ok", { carte: 9999 })).toEqual({ fait: false });
   });
   it("un seul mail : dit, même dans le groupe, sauf s'il répondait à sa carte", async () => {
-    const l = [mail("Réponse à Julie (Nova)", "julie@nova.test"), mail("Relance Fitaya", "compta@fitaya.test")];
+    const l = [mail("Réponse à Julie (Nova)", "julie@nova.test"), mail("Relance Filaya", "compta@filaya.test")];
     bot.mailsAConfirmer.mockResolvedValue(l);
     expect(await ordre("envoie le mail de Nova")).toMatchObject({ important: true });
     expect(await ordre("ok", { carte: l[0].telegram_message_id })).toMatchObject({ important: false });
   });
   it("« stop » reprend ce qui vient d'être validé, sinon va à Alfred", async () => {
-    partent([parti("Réponse à Julie (Nova)", "julie@nova.test"), parti("Relance Fitaya", "compta@fitaya.test"), parti("Réponse à Hakim (Lumio)", "hakim@lumio.test")]);
+    partent([parti("Réponse à Julie (Nova)", "julie@nova.test"), parti("Relance Filaya", "compta@filaya.test"), parti("Réponse à Hakim (Lumio)", "hakim@lumio.test")]);
     expect(await ordre("stop")).toEqual({ fait: true, texte: "Arrêté, rien n'est parti.", important: true, reste: false, arreter: [] });
     expect(bot.annulerValidations).toHaveBeenCalledWith(sb, { depuis: T - 180_000 }, expect.any(Function));
     expect(journal).toEqual([{ action: "marc_ordre", detail: "3 envois arrêtés par « stop »" }]);
@@ -137,15 +137,15 @@ describe("« ok » sous une carte, « stop », WhatsApp", () => {
     expect(await ordre("stop")).toMatchObject({ fait: true, texte: "Trop tard, c'est parti." });
   });
   it("« stop celui de Nova » n'arrête que lui ; un nom que rien ne porte arrête tout, et Alfred lit", async () => {
-    const l = [parti("Réponse à Julie (Nova)", "julie@nova.test"), parti("Relance Fitaya", "compta@fitaya.test")];
+    const l = [parti("Réponse à Julie (Nova)", "julie@nova.test"), parti("Relance Filaya", "compta@filaya.test")];
     partent(l);
     expect(await ordre("stop celui de Nova")).toMatchObject({ texte: "Arrêté : Réponse à Julie (Nova). L'autre part bien.", reste: false });
-    expect(await ordre("bloque celui de Kora")).toMatchObject({ texte: "Arrêté : Réponse à Julie (Nova), Relance Fitaya.", reste: true });
-    expect(await ordre("stop, envoie plutôt celui de Fitaya")).toMatchObject({ texte: "Arrêté : Réponse à Julie (Nova), Relance Fitaya.", reste: true });
+    expect(await ordre("bloque celui de Kora")).toMatchObject({ texte: "Arrêté : Réponse à Julie (Nova), Relance Filaya.", reste: true });
+    expect(await ordre("stop, envoie plutôt celui de Filaya")).toMatchObject({ texte: "Arrêté : Réponse à Julie (Nova), Relance Filaya.", reste: true });
     expect(bot.validerPlusieurs).not.toHaveBeenCalled();
   });
   it("« non », « oups » : seulement ce qui part à cet instant, jamais un envoi prévu pour demain", async () => {
-    const part = parti("Réponse à Julie (Nova)", "julie@nova.test"), demain = parti("Relance Fitaya", "compta@fitaya.test", { reporte_jusqu: new Date(T + 20 * 3_600_000).toISOString() });
+    const part = parti("Réponse à Julie (Nova)", "julie@nova.test"), demain = parti("Relance Filaya", "compta@filaya.test", { reporte_jusqu: new Date(T + 20 * 3_600_000).toISOString() });
     partent([part, demain]);
     expect(await ordre("oups")).toMatchObject({ fait: true, texte: "Arrêté : Réponse à Julie (Nova)." });
     partent([demain], 2);

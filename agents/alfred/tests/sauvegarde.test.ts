@@ -165,12 +165,12 @@ describe("un nouveau Mac, un relais, un accident", () => {
     ecrire(macbook, "etat/memoire.md", "- Nova : signé pendant la panne", T0 + 2 * H);
     await sauver({ ici: macbook, env: ENV, appeler: a.appeler, ici_: MACBOOK, quand: T0 + 2 * H });
     // Écrit sur l'iMac avant la panne, jamais sauvegardé : ne se perd pas.
-    ecrire(imac, "etat/marques/fitaya.md", "# Fitaya", T0 + H);
+    ecrire(imac, "etat/marques/filaya.md", "# Filaya", T0 + H);
     expect(await sauver({ ici: imac, env: ENV, appeler: a.appeler, ici_: IMAC, quand: T0 + 9 * H })).toMatchObject({ fait: true, fichiers: 6 });
     expect(lire(imac, "etat/memoire.md")).toBe("- Nova : signé pendant la panne");
     const coffre = readdirSync(join(imac, "archives")).find((d) => d.startsWith("avant-reprise-"))!;
     expect(lire(imac, `archives/${coffre}/etat/memoire.md`)).toBe(MEMOIRE["etat/memoire.md"]);
-    expect((await lireCopie(a.sb))?.fichiers.map((f) => f.nom)).toContain("etat/marques/fitaya.md");
+    expect((await lireCopie(a.sb))?.fichiers.map((f) => f.nom)).toContain("etat/marques/filaya.md");
   });
   it("au démarrage, l'iMac reprend la mémoire du relais avant d'écouter ; sans relais, ou sans réseau, il n'attend pas", async () => {
     const a = app(), imac = mac(MEMOIRE), args = { ici: imac, env: ENV, appeler: a.appeler, ici_: IMAC };

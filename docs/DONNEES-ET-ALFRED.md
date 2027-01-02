@@ -24,7 +24,7 @@ Aucun nom de créateur ni de marque ici : seulement des comptes et des renvois a
 | Tâches de l'agence visibles par un créateur qui contiennent une adresse mail, un montant, un taux ou un autre créateur | 20 ouvertes + 7 faites | haute | Le connecteur crée ces tâches en interne d'office (`creer_tache`, `tools.ts:2137`), mais **seulement à la création**. Trois chemins y échappent : les tâches écrites dans l'app, celles modifiées après coup (`modifier_element`) et les plus anciennes, d'avant la règle du 24/11. |
 | Collabs dont l'étape n'a pas bougé depuis 15 à 50 jours | 10 | moyenne | L'info arrive par mail, WhatsApp ou DM, mais personne n'avance l'étape. Alfred ne peut pas le faire seul : `avancer_collab` doit être validé (voir 3.3). |
 | Factures en brouillon dont l'échéance est passée | 4 | haute | À trancher par Marc : émettre ou annuler. |
-| Collab au « créateur » provisoire (« À choisir… ») : c'est la collab « Drouault × À » | 1 | moyenne | Voir 2.1. |
+| Collab au « créateur » provisoire (« À choisir… ») : c'est la collab « Dormeval × À » | 1 | moyenne | Voir 2.1. |
 | Cachet en texte libre illisible (« affiliation + repas ») | 2 | moyenne | Le champ accepte n'importe quel texte. |
 | Facture annulée, collab encore en cours | 1 | moyenne | À trancher par Marc. |
 | Fiches créateur incomplètes (plateforme, contrat de représentation) | 5 (+1 compte de test) | basse | Rien n'oblige à les remplir. |
@@ -32,7 +32,7 @@ Aucun nom de créateur ni de marque ici : seulement des comptes et des renvois a
 
 ## 2. Données mal remplies : où ça entre
 
-### 2.1 D'où vient « Drouault × À »
+### 2.1 D'où vient « Dormeval × À »
 
 - Le titre affiché n'est pas enregistré : `collabLabel` le calcule en prenant le **premier
   mot** du champ `creator` (`src/lib/collabLinks.ts:24-33`). Un créateur « À choisir (sélection

@@ -29,7 +29,7 @@
 --     {"key": "tiktok", "followers": "45,8K", "er": "11,24%", "ageBracket": "18–24",
 --      "likesTotal": "1,7M", "views30j": "153,3K", "newViewers30j": "90,2K"}
 --   ],
---   "brands": [{"name": "CertiDeal", "logo": null}, {"name": "waynabox", "logo": null}],
+--   "brands": [{"name": "Nova", "logo": null}, {"name": "Lumio", "logo": null}],
 --   "photos": {"hero": null, "contact": null, "instagram": null, "tiktok": null}
 -- }
 --

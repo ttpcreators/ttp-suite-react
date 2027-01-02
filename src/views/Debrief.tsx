@@ -267,7 +267,7 @@ export function Debrief() {
   useEffect(() => {
     supabase.from("briefs").select("id, brand, creator, status, due, collab_id").then(({ data: b }) => setBriefRows((b as typeof briefRows) ?? []));
   }, []);
-  // Marque seule : « Kosbiotic × Léna » → « kosbiotic ». Le « x » ne coupe que s'il est entouré
+  // Marque seule : « Korbalia × Léna » → « korbalia ». Le « x » ne coupe que s'il est entouré
   // d'espaces (sinon « Luxe » ou « Fixit » étaient tronqués). Casse et accents ignorés.
   const fold = (s: string | null) => (s || "").toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").trim();
   const brandKey = (s: string | null) => fold((s || "").split(/\s[×x·]\s|×|·/)[0]);
@@ -280,8 +280,8 @@ export function Debrief() {
   };
   const briefDone = (b: { status: string; due: string | null }) =>
     (b.status || "").toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").includes("termin") || duePast(b.due);
-  // Un bilan couvre une campagne marque × créateur : le bilan Kosbiotic × Léna ne doit pas
-  // cacher la campagne Kosbiotic × Ana. Bilan ou brief sans créateur : la marque seule suffit.
+  // Un bilan couvre une campagne marque × créateur : le bilan Korbalia × Léna ne doit pas
+  // cacher la campagne Korbalia × Ana. Bilan ou brief sans créateur : la marque seule suffit.
   const debriefedPairs = new Set(list.filter((d) => d.creator).map((d) => `${brandKey(d.brand)}|${fold(d.creator)}`));
   const debriefedBrands = new Set(list.filter((d) => !d.creator).map((d) => brandKey(d.brand)).filter(Boolean));
   const isDebriefed = (b: { brand: string; creator: string | null }) => {

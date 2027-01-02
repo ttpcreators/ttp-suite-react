@@ -35,14 +35,14 @@ describe("Tarifs → prospect → collab", () => {
 });
 
 describe("inDealWith", () => {
-  const prospects = [{ id: "p1", brand: "CUURE", contact: null, value: null, stage: "Négociation" }];
+  const prospects = [{ id: "p1", brand: "CURELIA", contact: null, value: null, stage: "Négociation" }];
   it("marque en négociation ou en collab : en affaire", () => {
-    expect(inDealWith("Cuure", [], prospects)).toBe(true);
-    expect(inDealWith("JNPR", [{ brand: "JNPR", step: 8, status: "active" }], [])).toBe(true);
+    expect(inDealWith("Curelia", [], prospects)).toBe(true);
+    expect(inDealWith("JVLN", [{ brand: "JVLN", step: 8, status: "active" }], [])).toBe(true);
   });
   it("collab bouclée, prospect signé ou autre marque : pas en affaire", () => {
-    expect(inDealWith("JNPR", [{ brand: "JNPR", step: 11, status: "active" }], [])).toBe(false);
-    expect(inDealWith("Cuure", [], [{ ...prospects[0], stage: "Signé" }])).toBe(false);
+    expect(inDealWith("JVLN", [{ brand: "JVLN", step: 11, status: "active" }], [])).toBe(false);
+    expect(inDealWith("Curelia", [], [{ ...prospects[0], stage: "Signé" }])).toBe(false);
     expect(inDealWith("Nike", [], prospects)).toBe(false);
   });
 });

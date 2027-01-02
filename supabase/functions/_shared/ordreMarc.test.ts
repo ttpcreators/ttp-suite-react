@@ -17,9 +17,9 @@ const action = (nom: string, args: Record<string, unknown>, o: Partial<Carte> = 
 });
 const wa = (cible: string, minutes = 5): Carte => ({ id: `wa${++n}`, type: "whatsapp", cible, cree_le: new Date(T - minutes * 60_000).toISOString() });
 const NOVA = mail("Réponse à Julie (Nova) pour Léa", "julie@nova.test");
-const FITAYA = mail("Relance facture Fitaya", "compta@fitaya.test", { contenu: "Bonjour, il reste 800 € HT à régler." });
+const FILAYA = mail("Relance facture Filaya", "compta@filaya.test", { contenu: "Bonjour, il reste 800 € HT à régler." });
 const VARDON = mail("Réponse à Ines (Vardon) pour Zoé", "ines@vardon-group.test", { contenu: "Ce serait 1 200 € HT." });
-const TOUS = [NOVA, FITAYA, VARDON];
+const TOUS = [NOVA, FILAYA, VARDON];
 const vise = (texte: string, cartes = TOUS, carte: number | null = null, dernier: Dernier = null) => {
   const o = lireOrdre(texte);
   const c = o && choisir(o, cartes, { maintenant: T, carte, dernier });
@@ -38,9 +38,9 @@ describe("« envoie tout », comme Marc le dit", () => {
     ]) expect(vise(t), t).toEqual(noms(...TOUS));
   });
   it("sauf un : l'exception est comprise, ou rien ne part", () => {
-    expect(vise("Envoie tout sauf celui de Nova")).toEqual(noms(FITAYA, VARDON));
-    expect(vise("envoie tous les mails à part Nova et Fitaya")).toEqual(noms(VARDON));
-    expect(vise("Envoie tous les mails sauf celui pour Nova qui n'est pas bon")).toEqual(noms(FITAYA, VARDON));
+    expect(vise("Envoie tout sauf celui de Nova")).toEqual(noms(FILAYA, VARDON));
+    expect(vise("envoie tous les mails à part Nova et Filaya")).toEqual(noms(VARDON));
+    expect(vise("Envoie tous les mails sauf celui pour Nova qui n'est pas bon")).toEqual(noms(FILAYA, VARDON));
     expect(vise("envoie tout sauf celui de Kiloutou")).toBeNull();
   });
   it("un nombre qui ne tombe pas juste : une question, pas un envoi", () => {
@@ -73,13 +73,13 @@ describe("un mail nommé", () => {
   it("par la marque, la personne, le créateur ou le sujet", () => {
     expect(vise("Envoie le mail de Nova")).toEqual(noms(NOVA));
     expect(vise("envoie la réponse à Julie de chez Nova")).toEqual(noms(NOVA));
-    expect(vise("envoie celui de Nova et la relance Fitaya")).toEqual(noms(NOVA, FITAYA));
+    expect(vise("envoie celui de Nova et la relance Filaya")).toEqual(noms(NOVA, FILAYA));
     expect(vise("tu peux envoyer la réponse pour Léa")).toEqual(noms(NOVA));
-    expect(vise("envoie les relances")).toEqual(noms(FITAYA));
-    expect(vise("envoie les mails de relance")).toEqual(noms(FITAYA));
+    expect(vise("envoie les relances")).toEqual(noms(FILAYA));
+    expect(vise("envoie les mails de relance")).toEqual(noms(FILAYA));
     expect(vise("Le mail à Julie est bon, tu peux l'envoyer tel quel")).toEqual(noms(NOVA));
     expect(vise("Envoie seulement celui de Nova")).toEqual(noms(NOVA));
-    expect(vise("valide la relance de facture Fitaya")).toEqual(noms(FITAYA));
+    expect(vise("valide la relance de facture Filaya")).toEqual(noms(FILAYA));
     expect(vise("le mail de Nova, envoie-le")).toEqual(noms(NOVA));
     expect(vise("envoie le mail à la marque Nova")).toEqual(noms(NOVA));
   });
@@ -93,18 +93,18 @@ describe("un mail nommé", () => {
     // Deux prénoms qui se ressemblent sont deux personnes.
     for (const [dit, ecrit] of [["Julien", "Julie"], ["Martine", "Martin"], ["Jeanne", "Jean"], ["Marina", "Marine"]]) {
       const c = mail(`Réponse à ${ecrit} (Kora)`, `${ecrit.toLowerCase()}@kora.test`);
-      expect(vise(`envoie le mail à ${dit}`, [c, FITAYA]), dit).toBe(`? Réponse à ${ecrit} (Kora) : c'est bien ça ?`);
-      expect(vise(`envoie le mail à ${ecrit}`, [c, FITAYA])).toEqual(noms(c));
-      expect(vise(`envoie tout sauf celui de ${dit}`, [c, FITAYA])).toBeNull();
+      expect(vise(`envoie le mail à ${dit}`, [c, FILAYA]), dit).toBe(`? Réponse à ${ecrit} (Kora) : c'est bien ça ?`);
+      expect(vise(`envoie le mail à ${ecrit}`, [c, FILAYA])).toEqual(noms(c));
+      expect(vise(`envoie tout sauf celui de ${dit}`, [c, FILAYA])).toBeNull();
     }
   });
   it("« la relance » n'est pas « la réponse », « la facture » n'est pas le mail qui en parle", () => {
     const deux = mail("Relance à Julie (Nova)", "julie@nova.test");
     expect(vise("envoie la relance de Nova", [...TOUS, deux])).toEqual(noms(deux));
-    expect(vise("envoie la réponse", [NOVA, FITAYA])).toEqual(noms(NOVA));
+    expect(vise("envoie la réponse", [NOVA, FILAYA])).toEqual(noms(NOVA));
     expect(vise("envoie la relance de Nova")).toBe("? Réponse à Julie (Nova) : c'est bien ça ?");
-    for (const t of ["envoie la facture Fitaya", "valide la facture Fitaya"]) expect(vise(t), t).toBe("? Relance facture Fitaya : c'est bien ça ?");
-    expect(vise("envoie le mail de la facture Fitaya")).toEqual(noms(FITAYA));
+    for (const t of ["envoie la facture Filaya", "valide la facture Filaya"]) expect(vise(t), t).toBe("? Relance facture Filaya : c'est bien ça ?");
+    expect(vise("envoie le mail de la facture Filaya")).toEqual(noms(FILAYA));
   });
   it("deux mails pour le même nom : une question courte", () => {
     const deux = mail("Relance à Julie (Nova)", "julie@nova.test");
@@ -119,7 +119,7 @@ describe("un mail nommé", () => {
     // Une vieille carte sans rapport avec ce qu'il vient de lire : il dit si c'est elle.
     expect(vise("envoie", [vieux])).toBeNull();
     expect(vise("envoie le mail", [vieux])).toBe("? Un seul attend : Réponse à Paul (Kora). C'est lui ?");
-    expect(vise("envoie-les", [mail("Ancien", "x@y.test", { cree_le: new Date(T - 50 * 3_600_000).toISOString() }), NOVA, FITAYA])).toEqual(noms(NOVA, FITAYA));
+    expect(vise("envoie-les", [mail("Ancien", "x@y.test", { cree_le: new Date(T - 50 * 3_600_000).toISOString() }), NOVA, FILAYA])).toEqual(noms(NOVA, FILAYA));
   });
   it("sans dire quoi : ce qu'il a sous les yeux", () => {
     const dit = (texte: string, minutes = 1): Dernier => ({ texte, at: T - minutes * 60_000 });
@@ -136,19 +136,19 @@ describe("un mail nommé", () => {
     expect(vise("envoie tout", TOUS, null, dit("Bonne nuit.", 30))).toEqual(noms(...TOUS));
     // « Les deux » qui viennent d'arriver, pas celui de ce matin.
     const matin = mail("Réponse à Paul (Kora)", "paul@kora.test", { cree_le: new Date(T - 5 * 3_600_000).toISOString() });
-    for (const t of ["envoie les deux", "envoie les 2 mails"]) expect(vise(t, [matin, NOVA, FITAYA], null, dit("Deux mails t'attendent dans le groupe.", 9)), t).toEqual(noms(NOVA, FITAYA));
+    for (const t of ["envoie les deux", "envoie les 2 mails"]) expect(vise(t, [matin, NOVA, FILAYA], null, dit("Deux mails t'attendent dans le groupe.", 9)), t).toEqual(noms(NOVA, FILAYA));
     expect(vise("oui envoie le mail", [NOVA], null, dit("Je te montre le mail de Julie en entier ?"))).toBeNull();
   });
   it("sa réponse à une carte du groupe désigne cette carte", () => {
     expect(estOui("ok")).toBe(true);
     expect(estOui("(vocal) C'est bon, vas-y envoie.")).toBe(true);
     for (const t of ["ok mais change la fin", "non", "pas oui", "merci", "c'est quoi ?", "", "bon", "c'est bon ?", "Validé ?", "ok ?", "oui ?", "parfait ?"]) expect(estOui(t), t).toBe(false);
-    expect(vise("envoie", TOUS, Number(FITAYA.telegram_message_id))).toEqual(noms(FITAYA));
+    expect(vise("envoie", TOUS, Number(FILAYA.telegram_message_id))).toEqual(noms(FILAYA));
     expect(vise("valide", TOUS, 999)).toBeNull();
     // Le récapitulatif en montre plusieurs : son exception compte, et un nombre faux se demande.
     const recap = TOUS.map((c) => ({ ...c, telegram_message_id: 50 }));
     expect(vise("envoie tout", [...recap, mail("Réponse à Paul (Kora)", "paul@kora.test")], 50)).toEqual(noms(...TOUS));
-    expect(vise("envoie tout sauf celui de Nova", recap, 50)).toEqual(noms(FITAYA, VARDON));
+    expect(vise("envoie tout sauf celui de Nova", recap, 50)).toEqual(noms(FILAYA, VARDON));
     expect(vise("envoie les 4", recap, 50)).toBe("? 3 attendent, pas 4. Je les envoie ?");
   });
 });
@@ -158,12 +158,12 @@ describe("ce qui n'est pas un ordre va à Alfred", () => {
     for (const t of [
       "N'envoie pas les mails", "envoie pas le mail de Nova", "Envoie tous les mails. Non attends, pas celui de Nova", "envoie le mail à Nova mais change la fin", "envoie les mails quand je te dis",
       "Tu as envoyé les mails ?", "tu envoies les mails ?", "J'envoie les mails", "Gianni envoie les mails", "il faut que j'envoie les mails", "Envoie-moi les mails", "envoie moi tous les mails qui attendent",
-      "Envoie un mail à Nova pour lui dire que c'est ok", "envoie une relance à Fitaya", "envoie la facture à Nova", "Envoie le media kit de Léa à Nova", "envoie lui le devis", "envoie les mails avant 17 h",
+      "Envoie un mail à Nova pour lui dire que c'est ok", "envoie une relance à Filaya", "envoie la facture à Nova", "Envoie le media kit de Léa à Nova", "envoie lui le devis", "envoie les mails avant 17 h",
       "envoie tous les messages WhatsApp", "j'ai pas envoyé les mails", "pourquoi les mails sont pas envoyés", "oui", "ok", "vas-y", "oui Nova", "envoie le mail de la visio de demain", "les mails sont envoyés", "valide pas",
       "envoie tous les mails à Gianni", "envoie tout ça à Gianni pour qu'il relise", "envoie les mails d'hier", "balance commerciale", "confirme moi que c'est parti",
       "Nova envoie les mails demain", "Envoyer les mails à Nova, appeler Julie", "envoie ça à Julie", "envoie à Julie", "confirme à Julie", "valide avec Nova", "valide la date avec Nova", "envoie le mail à la marque", "tu peux m'envoyer les mails ?",
       "envoie les 2 premiers", "Envoie les mails dans le groupe", "Envoie la liste des mails", "Envoie tous les mails à 18 h", "Envoie les mails dans 2 heures", "envoie les mails aux marques",
-      "Envoie tous les mails, et pour Nova attends demain", "Envoie le mail à Julie et mets Gianni en copie", "Envoie le mail de Nova et réponds-lui aussi sur WhatsApp", "Envoie la relance de Fitaya mais pas celle de Nova", "je veux que tu m'envoies les mails", "valide", "confirme", "envoie tout à l'heure",
+      "Envoie tous les mails, et pour Nova attends demain", "Envoie le mail à Julie et mets Gianni en copie", "Envoie le mail de Nova et réponds-lui aussi sur WhatsApp", "Envoie la relance de Filaya mais pas celle de Nova", "je veux que tu m'envoies les mails", "valide", "confirme", "envoie tout à l'heure",
     ]) expect(vise(t), t).toBeNull();
   });
   it("un « pas », un « dès que », un jour ou un état n'est jamais pris pour un nom, même si l'objet d'un mail le contient", () => {
@@ -173,7 +173,7 @@ describe("ce qui n'est pas un ordre va à Alfred", () => {
       "envoie pas", "Envoie pas !", "envoie pas ça", "envoie pas les mails", "envoie pas le mail de Nova", "envoie pas le mail", "envoie pas tout de suite", "envoie pas encore", "valide pas", "confirme pas", "envoie plus", "envoie plus les mails", "envoie rien",
       "envoie le mail de Nova lundi", "envoie le mail lundi", "envoie les mails lundi", "envoie-le lundi", "envoie le mail de Nova jeudi", "envoie le mail cet après-midi", "envoie le mail après", "envoie le mail de Nova après la visio", "envoie les mails ce soir", "envoie le mail de Nova en janvier", "envoie les mails plus tard",
       "envoie le mail de Nova dès que Julie a répondu", "envoie le mail de Nova dès réponse de Julie", "envoie tous les mails dès que Léa valide", "envoie les mails dès que c'est bon", "envoie le mail des que Léa confirme", "envoie les mails une fois que j'ai relu",
-      "envoie les mails que j'ai validés", "envoie uniquement les mails validés", "envoie les mails que je valide", "celui de Nova attend, envoie les autres", "envoie les mails, celui de Nova est déjà envoyé", "envoie le mail de Nova, celui de Fitaya attend", "envoie le reste",
+      "envoie les mails que j'ai validés", "envoie uniquement les mails validés", "envoie les mails que je valide", "celui de Nova attend, envoie les autres", "envoie les mails, celui de Nova est déjà envoyé", "envoie le mail de Nova, celui de Filaya attend", "envoie le reste",
       "Tu peux confirmer que les mails sont partis ?", "confirme que tout est parti", "tu confirmes que le mail de Nova est parti", "Est-ce que tu peux envoyer des mails ?", "est-ce que tu envoies les mails", "tu peux envoyer les mails ou pas ?", "envoie des mails", "envoie des relances", "Envoie le mail de Nova sur WhatsApp",
     ]) for (const l of [TOUS, ...pieges]) expect(vise(t, l), `${t} (${l[0].contexte?.slice(40, 120)})`).toBeNull();
   });
@@ -227,7 +227,7 @@ describe("les textes WhatsApp prêts sur l'iMac", () => {
 });
 
 describe("valider autre chose qu'un mail", () => {
-  const facture = action("preparer_facture", { marque: "Fitaya", montant: "800" });
+  const facture = action("preparer_facture", { marque: "Filaya", montant: "800" });
   const visio = action("creer_meet", { titre: "Visio Nova", date: "2027-01-12", heure: "15:00" });
   it("« valide tout » laisse de côté ce qui se nomme ; « envoie tout » ne touche que les mails", () => {
     const c = choisir(lireOrdre("valide tout")!, [NOVA, facture, visio], { maintenant: T });
@@ -235,12 +235,12 @@ describe("valider autre chose qu'un mail", () => {
     expect(choisir(lireOrdre("envoie tout")!, [NOVA, facture, visio], { maintenant: T })).toMatchObject({ cartes: [NOVA], restent: [] });
   });
   it("nommée, elle passe", () => {
-    expect(choisir(lireOrdre("valide la facture Fitaya")!, [NOVA, facture, visio], { maintenant: T })).toMatchObject({ cartes: [facture] });
+    expect(choisir(lireOrdre("valide la facture Filaya")!, [NOVA, facture, visio], { maintenant: T })).toMatchObject({ cartes: [facture] });
     for (const t of ["confirme la visio Nova", "valide le rendez-vous avec Nova", "valide le rdv Nova"]) expect(choisir(lireOrdre(t)!, [facture, visio], { maintenant: T }), t).toMatchObject({ cartes: [visio] });
     expect(choisir(lireOrdre("valide")!, [facture], { maintenant: T })).toBeNull();
     // Un oui qui dit quoi et pour qui. Sans l'un des deux, ou avec une suite : Alfred.
-    for (const t of ["oui facture Fitaya", "Ok pour la facture de Fitaya !", "(vocal) Oui la facture Fitaya."]) expect(choisir(lireOrdre(t)!, [NOVA, facture, visio], { maintenant: T }), t).toMatchObject({ cartes: [facture] });
-    for (const t of ["oui Fitaya", "oui facture", "oui facture Fitaya ?", "oui la facture Fitaya est partie", "oui facture Fitaya mais à 900 €", "oui la facture je la fais"]) expect(lireOrdre(t), t).toBeNull();
+    for (const t of ["oui facture Filaya", "Ok pour la facture de Filaya !", "(vocal) Oui la facture Filaya."]) expect(choisir(lireOrdre(t)!, [NOVA, facture, visio], { maintenant: T }), t).toMatchObject({ cartes: [facture] });
+    for (const t of ["oui Filaya", "oui facture", "oui facture Filaya ?", "oui la facture Filaya est partie", "oui facture Filaya mais à 900 €", "oui la facture je la fais"]) expect(lireOrdre(t), t).toBeNull();
     expect(choisir(lireOrdre("valide")!, [facture, NOVA], { maintenant: T, carte: Number(facture.telegram_message_id) })).toMatchObject({ cartes: [facture] });
   });
   it("l'argent, une suppression, une signature, un blocage : jamais avec « tout », ni sur un nom seul", () => {
@@ -286,7 +286,7 @@ describe("« stop »", () => {
   });
   it("suivi d'une autre demande : ça s'arrête, et Alfred lit la suite", () => {
     for (const [t, vus] of [
-      ["annule le mail de Nova et envoie celui de Fitaya", [NOVA]], ["stop, envoie plutôt celui de Nova", TOUS], ["annule et refais le mail", TOUS], ["annule, et renvoie-le à Julie", TOUS], ["stop et valide la facture", TOUS],
+      ["annule le mail de Nova et envoie celui de Filaya", [NOVA]], ["stop, envoie plutôt celui de Nova", TOUS], ["annule et refais le mail", TOUS], ["annule, et renvoie-le à Julie", TOUS], ["stop et valide la facture", TOUS],
       ["Stop stop, en fait le prix n'est pas bon, il faut mettre neuf cents, et dis-lui que je la rappelle demain", TOUS], ["Attends deux secondes, je dois voir un truc avec Gianni avant que ça parte chez Nova, je te redis", TOUS],
     ] as [string, Carte[]][]) {
       expect(arrete(t), t).toEqual(noms(...vus));
@@ -299,7 +299,7 @@ describe("« stop »", () => {
   it("autre chose que ce qui part : Alfred le lit", () => {
     for (const t of ["annule le rendez-vous de mardi avec Nova", "annule la facture Kora", "arrête de me parler de Nova", "j'attends toujours Nova", "n'annule pas", "annule pas", "arrête pas", "envoie tout", "ok", "", "tu as envoyé les mails ?", "supprime la tâche"]) expect(arrete(t), t).toBeNull();
     // Mais s'il vient de valider ce rendez-vous ou cette facture, c'est bien d'eux qu'il parle.
-    const visio = action("creer_meet", { titre: "Visio Nova" }), facture = action("preparer_facture", { marque: "Fitaya" });
+    const visio = action("creer_meet", { titre: "Visio Nova" }), facture = action("preparer_facture", { marque: "Filaya" });
     expect(arrete("annule le rendez-vous avec Nova", [NOVA, visio])).toEqual(noms(visio));
     expect(arrete("annule la facture", [NOVA, facture])).toEqual(noms(facture));
   });
@@ -313,7 +313,7 @@ describe("sa réponse à une question du programme", () => {
     for (const t of ["la relance", "le deuxième", "la deuxième", "le dernier", "juste la relance", "envoie la relance"]) expect(lu(t), t).toEqual(noms(deux[1]));
     for (const t of ["la première", "le premier", "la réponse"]) expect(lu(t), t).toEqual(noms(deux[0]));
     expect(lu("celui de Vardon", TOUS)).toEqual(noms(VARDON));
-    expect(lu("Nova et Fitaya", TOUS)).toEqual(noms(NOVA, FITAYA));
+    expect(lu("Nova et Filaya", TOUS)).toEqual(noms(NOVA, FILAYA));
   });
   it("« oui » ne suffit que si la question n'en vise qu'une façon", () => {
     for (const t of ["oui", "ok", "oui c'est ça", "oui vas-y", "oui envoie", "c'est lui"]) {
@@ -327,7 +327,7 @@ describe("sa réponse à une question du programme", () => {
     expect(lu("celui de Julien", TOUS, true)).toBeNull();
   });
   it("au delà de quatre, la liste ne montre pas tout : ce qui engage se nomme", () => {
-    const facture = action("preparer_facture", { marque: "Fitaya" }), cinq = [...TOUS, deux[1], facture];
+    const facture = action("preparer_facture", { marque: "Filaya" }), cinq = [...TOUS, deux[1], facture];
     expect(lu("tous", cinq)).toEqual(noms(...TOUS, deux[1]));
   });
 });

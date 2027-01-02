@@ -1,7 +1,7 @@
 // ============================================================================
 // _shared/mailFil.ts : lire un long fil de mails sans perdre la fin.
 // ----------------------------------------------------------------------------
-// Cas Prison Island (17 novembre 2026) : un fil long, lu du plus ancien au plus récent
+// Cas Polar Island (17 novembre 2026) : un fil long, lu du plus ancien au plus récent
 // avec un budget fixe, perdait ses DERNIERS messages (« bien reçu la facture »), et Alfred
 // a préparé un doublon. Deux règles :
 //   1. Les citations (« Le … a écrit : », « > … », « De : … Envoyé : ») sont retirées :

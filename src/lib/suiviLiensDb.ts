@@ -12,7 +12,7 @@ import { getCache, setCache } from "./viewCache";
 const COLONNES = "email, page, premier_envoi, dernier_envoi, envois, ouvertures, premiere, derniere";
 const absente = (e: { code?: string } | null) => /42P01|42883|PGRST20[25]/.test(e?.code ?? "");
 
-/** « mediakit/anamilanovic » → « Ana Milanovic » : l'adresse d'un media kit n'est pas toujours le prénom. */
+/** « mediakit/anaexemple » → « Ana Exemple » : l'adresse d'un media kit n'est pas toujours le prénom. */
 async function nomsKits(): Promise<Record<string, string>> {
   const { data } = await supabase.from("public_mediakit").select("name, mediakit, sort_order").order("sort_order").limit(500);
   return Object.fromEntries([...siteSlugs((data as MkRow[] | null) ?? [])].map(([nom, s]) => [`mediakit/${s}`, titleCase(nom)]));

@@ -4,7 +4,7 @@ import { formatEuro } from "./money";
 
 describe("explications d'Aujourd'hui", () => {
   it("collab bloquée : sens + action de l'étape suivante, avec prénom et marque", () => {
-    const e = explainCollab({ brand: "Seoni", creator: "ROMANE LEFORT", step: 1, stepLabel: "Signature", staleDays: 7 });
+    const e = explainCollab({ brand: "Selia", creator: "ROMANE LEFORT", step: 1, stepLabel: "Signature", staleDays: 7 });
     expect(e.meaning).toContain("« Signature » depuis 7 jours");
     expect(e.action).toBe("Tout le monde a signé ? Envoie le brief à Romane, puis passe à « Brief transmis ».");
   });

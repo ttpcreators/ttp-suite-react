@@ -30,23 +30,23 @@ describe("étape à atteindre", () => {
 
 describe("collab d'une facture", () => {
   const collabs = [
-    { id: "c1", brand: "Nutripure", creator: "LÉNA TEST" },
-    { id: "c2", brand: "Opéra Air", creator: "ANA TEST" },
-    { id: "c3", brand: "Opéra Air", creator: "ANA TEST" },
+    { id: "c1", brand: "Nutrivia", creator: "LÉNA TEST" },
+    { id: "c2", brand: "Opale Air", creator: "ANA TEST" },
+    { id: "c3", brand: "Opale Air", creator: "ANA TEST" },
   ];
   it("le lien enregistré d'abord, sinon la seule collab de même marque et même créateur", () => {
-    expect(collabDeFacture({ collab_id: "c9", party: "Nutripure × Léna", creator: "LÉNA TEST" }, collabs)).toBe("c9");
-    expect(collabDeFacture({ party: "Nutripure × Léna", creator: "Léna Test" }, collabs)).toBe("c1");
-    expect(collabDeFacture({ party: "Nutripure × Léna", creator: "Zoé Test" }, collabs)).toBeNull();
+    expect(collabDeFacture({ collab_id: "c9", party: "Nutrivia × Léna", creator: "LÉNA TEST" }, collabs)).toBe("c9");
+    expect(collabDeFacture({ party: "Nutrivia × Léna", creator: "Léna Test" }, collabs)).toBe("c1");
+    expect(collabDeFacture({ party: "Nutrivia × Léna", creator: "Zoé Test" }, collabs)).toBeNull();
     // Deux collabs candidates : on ne devine pas.
-    expect(collabDeFacture({ party: "Opera Air × Ana", creator: "ANA TEST" }, collabs)).toBeNull();
+    expect(collabDeFacture({ party: "Opale Air × Ana", creator: "ANA TEST" }, collabs)).toBeNull();
   });
   it("même rapprochement que la fiche collab (guessCollabId)", () => {
     const cas = [
-      { party: "Nutripure × Léna", creator: "LÉNA TEST" },
-      { party: "Nutripure x Léna", creator: "Léna" },
-      { party: "Nutripurex", creator: "LÉNA TEST" },
-      { party: "Opéra Air", creator: "ANA TEST" },
+      { party: "Nutrivia × Léna", creator: "LÉNA TEST" },
+      { party: "Nutrivia x Léna", creator: "Léna" },
+      { party: "Nutriviax", creator: "LÉNA TEST" },
+      { party: "Opale Air", creator: "ANA TEST" },
       { party: "Autre marque", creator: null },
     ];
     for (const f of cas) expect(collabDeFacture(f, collabs)).toBe(guessCollabId("invoices", f, collabs));
@@ -76,8 +76,8 @@ describe("versement au créateur : collabs soldées", () => {
 });
 
 describe("collab signée : prospect de la marque", () => {
-  const p = (x: Partial<ProspectAuto>): ProspectAuto => ({ id: "p1", brand: "Nutripure", stage: "Négociation", created_at: "2026-11-01T09:00:00Z", ...x });
-  const collab = { id: "c1", brand: "NUTRIPURE", creator: "Léna Test", cachet: "800 €", created_at: "2026-11-10T09:00:00Z" };
+  const p = (x: Partial<ProspectAuto>): ProspectAuto => ({ id: "p1", brand: "Nutrivia", stage: "Négociation", created_at: "2026-11-01T09:00:00Z", ...x });
+  const collab = { id: "c1", brand: "NUTRIVIA", creator: "Léna Test", cachet: "800 €", created_at: "2026-11-10T09:00:00Z" };
   it("normalisation des marques identique à la fiche marque", () => {
     for (const [x, y] of [["Décathlon", "decathlon"], ["Alo Yoga", "aloyoga"], ["L'Oréal", "LOreal"], ["Nike", "Nikes"], ["", ""]]) {
       expect(memeMarque(x, y)).toBe(sameBrand(x, y));
@@ -127,10 +127,10 @@ describe("collab signée : prospect de la marque", () => {
 
 describe("textes", () => {
   it("toasts de l'app et lignes du connecteur", () => {
-    expect(texteAvance({ brand: "Nutripure", creator: "LÉNA TEST", step: 9 })).toBe("Nutripure × Léna : étape 9 · Paiement marque ✓");
-    expect(texteProspectSigne("Nutripure")).toBe("Prospect Nutripure passé en « Signée » ✓");
-    expect(ligneAvance({ brand: "Nutripure", creator: "LÉNA TEST", step: 10 })).toBe("Collab Nutripure × Léna passée toute seule à l'étape 10 « Créateur payé ».");
-    expect(ligneProspectSigne("Nutripure")).toContain("Signé");
+    expect(texteAvance({ brand: "Nutrivia", creator: "LÉNA TEST", step: 9 })).toBe("Nutrivia × Léna : étape 9 · Paiement marque ✓");
+    expect(texteProspectSigne("Nutrivia")).toBe("Prospect Nutrivia passé en « Signée » ✓");
+    expect(ligneAvance({ brand: "Nutrivia", creator: "LÉNA TEST", step: 10 })).toBe("Collab Nutrivia × Léna passée toute seule à l'étape 10 « Créateur payé ».");
+    expect(ligneProspectSigne("Nutrivia")).toContain("Signé");
     for (const t of [texteAvance({ brand: "X", creator: null, step: 9 }), ligneAvance({ brand: "X", creator: null, step: 9 })]) expect(t).not.toMatch(/[—–]/);
   });
 });
@@ -179,11 +179,11 @@ function fakeDb(tables: Record<string, Row[]>, opts: { failTables?: string[] } =
 describe("écritures des étapes automatiques", () => {
   it("facture payée : la collab passe à 9 une seule fois, avec son historique", async () => {
     const db = fakeDb({
-      invoices: [{ id: "f1", status: "payee", party: "Nutripure × Léna", creator: "LÉNA TEST", collab_id: null, paid_at: "2026-11-20T10:00:00Z" }],
-      collabs: [{ id: "c1", brand: "Nutripure", creator: "LÉNA TEST", step: 8, status: "active" }],
+      invoices: [{ id: "f1", status: "payee", party: "Nutrivia × Léna", creator: "LÉNA TEST", collab_id: null, paid_at: "2026-11-20T10:00:00Z" }],
+      collabs: [{ id: "c1", brand: "Nutrivia", creator: "LÉNA TEST", step: 8, status: "active" }],
       collab_steps: [],
     });
-    expect(await apresFacturePayee(db, "f1")).toEqual({ collabId: "c1", brand: "Nutripure", creator: "LÉNA TEST", step: 9 });
+    expect(await apresFacturePayee(db, "f1")).toEqual({ collabId: "c1", brand: "Nutrivia", creator: "LÉNA TEST", step: 9 });
     expect(db.tables.collabs[0].step).toBe(9);
     expect(db.tables.collab_steps).toEqual([{ id: "n0", collab_id: "c1", step: 9, reached_at: "2026-11-20T10:00:00.000Z" }]);
     expect(await apresFacturePayee(db, "f1")).toBeNull();
@@ -238,13 +238,13 @@ describe("écritures des étapes automatiques", () => {
   it("versement : collab soldée à 10, collab désignée seulement si elle est à ce créateur", async () => {
     const db = fakeDb({
       collabs: [
-        { id: "c1", brand: "Nutripure", creator: "LÉNA TEST", step: 9, status: "gagnee" },
-        { id: "c2", brand: "Opéra Air", creator: "ANA TEST", step: 9, status: "active" },
-        { id: "c3", brand: "Seoni", creator: "LÉNA TEST", step: 4, status: "active" },
+        { id: "c1", brand: "Nutrivia", creator: "LÉNA TEST", step: 9, status: "gagnee" },
+        { id: "c2", brand: "Opale Air", creator: "ANA TEST", step: 9, status: "active" },
+        { id: "c3", brand: "Selia", creator: "LÉNA TEST", step: 4, status: "active" },
       ],
       collab_steps: [{ collab_id: "c1", step: 10 }],
     });
-    const lignes = [{ id: "f1", collabId: null, party: "Nutripure × Léna", paidOn: "2026-11-01", du: 640 }];
+    const lignes = [{ id: "f1", collabId: null, party: "Nutrivia × Léna", paidOn: "2026-11-01", du: 640 }];
     expect((await apresVersement(db, { createur: "Léna Test", lignes, dejaVerse: 0, montant: 640 })).map((a) => a.collabId)).toEqual(["c1"]);
     expect(db.tables.collab_steps.length).toBe(1); // ligne d'historique déjà là : pas de doublon
     expect(await apresVersement(db, { createur: "Léna Test", lignes: [], dejaVerse: 0, montant: 100, collab: "c2" })).toEqual([]);
@@ -262,16 +262,16 @@ describe("écritures des étapes automatiques", () => {
   it("collab signée : le prospect passe « Signé » et garde le lien, une fois", async () => {
     const db = fakeDb({
       collabs: [
-        { id: "c1", brand: "nutripure", creator: "LÉNA TEST", cachet: "800 €", created_at: "2026-11-10T09:00:00Z" },
-        { id: "c2", brand: "Opéra Air", creator: "LÉNA TEST", cachet: "500 €", created_at: "2026-11-10T09:00:00Z" },
+        { id: "c1", brand: "nutrivia", creator: "LÉNA TEST", cachet: "800 €", created_at: "2026-11-10T09:00:00Z" },
+        { id: "c2", brand: "Opale Air", creator: "LÉNA TEST", cachet: "500 €", created_at: "2026-11-10T09:00:00Z" },
       ],
       prospects: [
-        { id: "p1", brand: "Nutripure", stage: "Négociation", creator: null, collab_id: null, created_at: "2026-11-01T09:00:00Z" },
-        { id: "p2", brand: "Nutripure", stage: "Perdue", created_at: "2026-11-01T09:00:00Z" },
-        { id: "p3", brand: "Opera Air", stage: "Négociation", creator: null, collab_id: null, created_at: "2026-11-15T09:00:00Z" },
+        { id: "p1", brand: "Nutrivia", stage: "Négociation", creator: null, collab_id: null, created_at: "2026-11-01T09:00:00Z" },
+        { id: "p2", brand: "Nutrivia", stage: "Perdue", created_at: "2026-11-01T09:00:00Z" },
+        { id: "p3", brand: "Opale Air", stage: "Négociation", creator: null, collab_id: null, created_at: "2026-11-15T09:00:00Z" },
       ],
     });
-    expect(await apresCollabSignee(db, "c1")).toEqual({ id: "p1", brand: "Nutripure" });
+    expect(await apresCollabSignee(db, "c1")).toEqual({ id: "p1", brand: "Nutrivia" });
     expect(db.tables.prospects[0]).toMatchObject({ stage: "Signé", collab_id: "c1" });
     expect(db.tables.prospects[1].stage).toBe("Perdue");
     expect(await apresCollabSignee(db, "c1")).toBeNull();

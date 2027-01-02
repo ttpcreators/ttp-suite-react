@@ -110,7 +110,7 @@ export function relanceMailto(to: string, subject: string, body: string): string
 }
 
 /**
- * Facture visée par une tâche de relance (« Relancer Fitaya J+1 pour la facture 2026-191 ») :
+ * Facture visée par une tâche de relance (« Relancer Filaya J+1 pour la facture 2026-191 ») :
  * son numéro, sinon null. Une telle tâche cochée compte comme une relance (audit du 2 nov., n° 41).
  */
 export function relanceRefOf(text: string | null | undefined): string | null {

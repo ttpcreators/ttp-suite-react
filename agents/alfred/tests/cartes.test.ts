@@ -55,10 +55,10 @@ describe("la commande, comme alfred.sh et Alfred l'appellent", () => {
     expect(lance()).toContain(": 2027-01-02 : paie à 30 jours");
     expect(lance("Novasport")).toContain("paie à 30 jours");
     expect(lance("cherche", "budget", "kora")).toBe("- etat/memoire.md : - Kora : budget en mars\n");
-    expect(lance("cherche", "fitaya")).toContain("lire_sauvegarde");
+    expect(lance("cherche", "filaya")).toContain("lire_sauvegarde");
     // Ce qui s'est dit dans un appel ne se retrouve pas par ici : lire_appels.
-    ecrire("etat/conversation.md", "\n### 10:00 · Alfred\nFitaya a écrit.\n\n### 10:05 · Alfred (appel)\nFitaya veut trois vidéos.\n");
-    expect(lance("cherche", "fitaya")).toBe("- etat/conversation.md : Fitaya a écrit.\n");
+    ecrire("etat/conversation.md", "\n### 10:00 · Alfred\nFilaya a écrit.\n\n### 10:05 · Alfred (appel)\nFilaya veut trois vidéos.\n");
+    expect(lance("cherche", "filaya")).toBe("- etat/conversation.md : Filaya a écrit.\n");
     ecrire("etat/conversation.md", "### Marc\nLéa vient jeudi ?\n");
     expect(lance("pour", "etat/recu-reponse.txt")).toContain("dispo jeudi");
     ecrire("etat/recu-reponse.txt", "[1] et Nova ?");

@@ -11,31 +11,31 @@ const post = (caption: string, extra: Partial<ConformitePost> = {}): ConformiteP
   id: `p${++n}`, url: `https://www.instagram.com/reel/x${n}/`, at: "2026-11-19T12:00:00+0000", caption, product: "REELS", ...extra,
 });
 const exclu = (e: Partial<Exclusivite>): Exclusivite => ({
-  id: "ex1", creator: "ZOÉ TEST", brand: "Nutripure", scope: "nutrition sportive et compléments alimentaires",
+  id: "ex1", creator: "ZOÉ TEST", brand: "Nutrivia", scope: "nutrition sportive et compléments alimentaires",
   competitors: ["Myprotein", "Prozis", "Bulk"], start: "2026-10-01", end: "2026-12-31", points: [], source: "pdf", createdAt: 0, ...e,
 });
 const base = (posts: ConformitePost[], over: Partial<ConformiteIn> = {}): ConformiteIn => ({
   creator: "ZOÉ TEST", posts, collabs: [], exclusivites: [], now: NOW,
-  marques: [{ brand: "Teveo", tags: ["sport"] }, { brand: "Brushhoo", tags: ["Marque"] }, { brand: "Agence Lune", tags: ["Agence"] }, { brand: "Soon", tags: ["Marque"] }, { brand: "Airup", tags: ["nutrition"] }],
+  marques: [{ brand: "Teovia", tags: ["sport"] }, { brand: "Bambino Test", tags: ["Marque"] }, { brand: "Agence Lune", tags: ["Agence"] }, { brand: "Soon", tags: ["Marque"] }, { brand: "Gourdia", tags: ["nutrition"] }],
   ...over,
 });
 
 describe("signaux", () => {
   it("code promo", () => {
-    expect(hasPromoCode("Tenue : teveo -10% code ZOETEST10")).toBe(true);
+    expect(hasPromoCode("Tenue : teovia -10% code ZOETEST10")).toBe(true);
     expect(hasPromoCode("-10% avec ZOEPSL10 mes stars")).toBe(true);
-    expect(hasPromoCode("* collaboration commerciale* -10% ZOELB10 Teveo")).toBe(true);
+    expect(hasPromoCode("* collaboration commerciale* -10% ZOELB10 Teovia")).toBe(true);
     expect(hasPromoCode("avec le code BLACKNOVEMBRE")).toBe(true);
     expect(hasPromoCode("Le code de la route, ça s'apprend")).toBe(false);
     expect(hasPromoCode("Ironman 2026, 180 km de vélo")).toBe(false);
   });
   it("comptes cités sans @", () => {
-    expect(accountTokens("Unboxing des dernières holosport.official Swim 3")).toEqual(["holosport.official"]);
+    expect(accountTokens("Unboxing des dernières helioform.official Swim 3")).toEqual(["helioform.official"]);
     expect(accountTokens("Photo: studio.lune et monsite.fr, 2.5 km")).toEqual(["studio.lune"]);
   });
   it("mention et sa position", () => {
-    expect(disclosureAt("Collaboration commerciale avec Teveo")).toBe(0);
-    expect(disclosureAt("Merci brushhoo *produit offert")).toBeGreaterThan(10);
+    expect(disclosureAt("Collaboration commerciale avec Teovia")).toBe(0);
+    expect(disclosureAt("Merci bambino test *produit offert")).toBeGreaterThan(10);
     expect(disclosureAt("#Publicité")).toBe(1);
     expect(disclosureAt("Rien à signaler")).toBe(-1);
   });
@@ -43,40 +43,40 @@ describe("signaux", () => {
 
 describe("mention manquante", () => {
   it("code promo sans mention : incident, marque du carnet", () => {
-    const r = incidentsConformite(base([post("C'était vide aujourd'hui 🤭 Tenue : teveo -10% code ZOETEST10 🧸 #gym")]));
+    const r = incidentsConformite(base([post("C'était vide aujourd'hui 🤭 Tenue : teovia -10% code ZOETEST10 🧸 #gym")]));
     expect(r).toHaveLength(1);
-    expect(r[0]).toMatchObject({ type: "mention", brand: "Teveo", creator: "ZOÉ TEST" });
+    expect(r[0]).toMatchObject({ type: "mention", brand: "Teovia", creator: "ZOÉ TEST" });
     expect(r[0].detail).toMatch(/code promo/);
   });
   it("mention en tête : conforme", () => {
-    expect(incidentsConformite(base([post("* collaboration commerciale* -10% ZOELB10 Teveo depuis des années")]))).toEqual([]);
-    expect(incidentsConformite(base([post("Produit offert · Merci brushhoo pour ce porte-bébé")]))).toEqual([]);
-    expect(incidentsConformite(base([post("#ad Ma tenue teveo code ZOE10")]))).toEqual([]);
+    expect(incidentsConformite(base([post("* collaboration commerciale* -10% ZOELB10 Teovia depuis des années")]))).toEqual([]);
+    expect(incidentsConformite(base([post("Produit offert · Merci bambino test pour ce porte-bébé")]))).toEqual([]);
+    expect(incidentsConformite(base([post("#ad Ma tenue teovia code ZOE10")]))).toEqual([]);
   });
   it("mention en fin de légende d'un Reel : incident « trop loin »", () => {
-    const r = incidentsConformite(base([post("Des portes bébés pensés pour le quotidien 💙 Merci brushhoo 🫰🏻 *produit offert")]));
+    const r = incidentsConformite(base([post("Des portes bébés pensés pour le quotidien 💙 Merci bambino test 🫰🏻 *produit offert")]));
     expect(r).toHaveLength(1);
-    expect(r[0]).toMatchObject({ type: "mention", brand: "Brushhoo" });
+    expect(r[0]).toMatchObject({ type: "mention", brand: "Bambino Test" });
     expect(r[0].detail).toMatch(/trop loin/);
   });
   it("même légende sur un post (pas un Reel) : visible avant « plus »", () => {
-    expect(incidentsConformite(base([post("Des portes bébés pensés pour le quotidien 💙 Merci brushhoo 🫰🏻 *produit offert", { product: "FEED" })]))).toEqual([]);
+    expect(incidentsConformite(base([post("Des portes bébés pensés pour le quotidien 💙 Merci bambino test 🫰🏻 *produit offert", { product: "FEED" })]))).toEqual([]);
   });
   it("marque d'une collab en cours, sans mention : incident même sans code", () => {
-    const r = incidentsConformite(base([post("Ma routine du matin avec Kosbiotic, je ne m'en passe plus")], { collabs: [{ brand: "Kosbiotic", since: "2026-11-10T00:00:00Z" }] }));
+    const r = incidentsConformite(base([post("Ma routine du matin avec Korbalia, je ne m'en passe plus")], { collabs: [{ brand: "Korbalia", since: "2026-11-10T00:00:00Z" }] }));
     expect(r).toHaveLength(1);
-    expect(r[0]).toMatchObject({ brand: "Kosbiotic" });
+    expect(r[0]).toMatchObject({ brand: "Korbalia" });
   });
   it("marque de collab citée avant la collab : pas un incident", () => {
-    expect(incidentsConformite(base([post("Ma routine avec Kosbiotic", { at: "2026-11-09T10:00:00+0000" })], { collabs: [{ brand: "Kosbiotic", since: "2026-11-20T00:00:00Z" }] }))).toEqual([]);
+    expect(incidentsConformite(base([post("Ma routine avec Korbalia", { at: "2026-11-09T10:00:00+0000" })], { collabs: [{ brand: "Korbalia", since: "2026-11-20T00:00:00Z" }] }))).toEqual([]);
   });
   it("« en collaboration avec » en fin de légende : incident", () => {
-    const r = incidentsConformite(base([post("Fan de la nouvelle co ! Dispo dimanche à 11h 👀 #fyp #fitness En collaboration avec teveo")]));
-    expect(r[0]).toMatchObject({ type: "mention", brand: "Teveo" });
+    const r = incidentsConformite(base([post("Fan de la nouvelle co ! Dispo dimanche à 11h 👀 #fyp #fitness En collaboration avec teovia")]));
+    expect(r[0]).toMatchObject({ type: "mention", brand: "Teovia" });
   });
   it("unboxing d'un compte : incident avec le compte comme marque", () => {
-    const r = incidentsConformite(base([post("Unboxing des dernières holosport.official Swim 3 🏊🏼‍♂️ J'ai toujours hésité")]))[0];
-    expect(r).toMatchObject({ type: "mention", brand: "holosport" });
+    const r = incidentsConformite(base([post("Unboxing des dernières helioform.official Swim 3 🏊🏼‍♂️ J'ai toujours hésité")]))[0];
+    expect(r).toMatchObject({ type: "mention", brand: "helioform" });
   });
   it("pas de faux positif : pas de marque, ou « lien en bio » sans marque", () => {
     expect(incidentsConformite(base([
@@ -88,7 +88,7 @@ describe("mention manquante", () => {
     ]))).toEqual([]);
   });
   it("posts trop anciens ignorés", () => {
-    expect(incidentsConformite(base([post("teveo code ZOE10", { at: "2026-10-01T10:00:00+0000" })]))).toEqual([]);
+    expect(incidentsConformite(base([post("teovia code ZOE10", { at: "2026-10-01T10:00:00+0000" })]))).toEqual([]);
   });
 });
 
@@ -97,17 +97,17 @@ describe("conflit d'exclusivité", () => {
     const r = incidentsConformite(base([post("Une journée avec moi !! Mes snacks viennent de chez prozisfrance prozis 👀")], { exclusivites: [exclu({})] }));
     expect(r).toHaveLength(1);
     expect(r[0]).toMatchObject({ type: "exclusivite", brand: "Prozis" });
-    expect(r[0].detail).toMatch(/exclusivité Nutripure \(jusqu'au 31 décembre 2026\)/);
+    expect(r[0].detail).toMatch(/exclusivité Nutrivia \(jusqu'au 31 décembre 2026\)/);
   });
   it("la marque de l'exclusivité elle-même : rien", () => {
-    expect(incidentsConformite(base([post("Collaboration commerciale : ma whey Nutripure")], { exclusivites: [exclu({})] }))).toEqual([]);
+    expect(incidentsConformite(base([post("Collaboration commerciale : ma whey Nutrivia")], { exclusivites: [exclu({})] }))).toEqual([]);
   });
   it("secteur : une marque « nutrition » du carnet tombe sous « nutrition sportive », pas une marque « sport »", () => {
-    const r = incidentsConformite(base([post("Ma gourde airup au quotidien"), post("Ma tenue teveo du jour")], { exclusivites: [exclu({})] }));
-    expect(r.map((i) => [i.type, i.brand])).toEqual([["exclusivite", "Airup"]]);
+    const r = incidentsConformite(base([post("Ma gourde gourdia au quotidien"), post("Ma tenue teovia du jour")], { exclusivites: [exclu({})] }));
+    expect(r.map((i) => [i.type, i.brand])).toEqual([["exclusivite", "Gourdia"]]);
   });
   it("marque d'une collab du créateur : jamais en conflit", () => {
-    const r = incidentsConformite(base([post("Collaboration commerciale · ma gourde airup")], { exclusivites: [exclu({})], collabs: [{ brand: "Airup", since: "2026-11-01" }] }));
+    const r = incidentsConformite(base([post("Collaboration commerciale · ma gourde gourdia")], { exclusivites: [exclu({})], collabs: [{ brand: "Gourdia", since: "2026-11-01" }] }));
     expect(r).toEqual([]);
   });
   it("exclusivité finie, ou d'un autre créateur : rien", () => {
@@ -158,9 +158,9 @@ describe("conflit d'exclusivité", () => {
 });
 
 describe("tâche et journal", () => {
-  const [i] = incidentsConformite(base([post("Tenue teveo code ZOE10", { id: "123", url: "https://www.instagram.com/reel/abc/" })]));
+  const [i] = incidentsConformite(base([post("Tenue teovia code ZOE10", { id: "123", url: "https://www.instagram.com/reel/abc/" })]));
   it("titre et description", () => {
-    expect(tacheTitre(i)).toBe("Conformité : Zoé Test · Teveo · mention manquante");
+    expect(tacheTitre(i)).toBe("Conformité : Zoé Test · Teovia · mention manquante");
     expect(tacheBloc(i)).toContain("https://www.instagram.com/reel/abc/");
     expect(tacheBloc(i)).toContain("Collaboration commerciale");
     expect(tacheBloc(i)).not.toMatch(/[—–]/);

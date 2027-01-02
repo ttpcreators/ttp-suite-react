@@ -3,24 +3,24 @@ import { gesteDe, motsCles, tacheEnDouble, texteDejaLa } from "./todoDoublon.ts"
 
 const ouvertes = [
   { id: "t1", text: "Relancer Nova pour le contrat de Léa", creator: "Léa", due: "2026-11-20" },
-  { id: "t2", text: "Envoyer les stats Yade", creators: ["Inès"] },
-  { id: "t3", text: "Répondre à Lorna (Seoni) : tarifs", creator: null },
+  { id: "t2", text: "Envoyer les stats Yalo", creators: ["Inès"] },
+  { id: "t3", text: "Répondre à Lorna (Selia) : tarifs", creator: null },
 ];
 
 describe("To-do : pas de tâche en double", () => {
   it("garde les mots qui portent le sens, sans accents", () => {
-    expect(motsCles("Répondre à Lorna (Seoni) : tarifs")).toEqual(["repondre", "lorna", "seoni", "tarifs"]);
+    expect(motsCles("Répondre à Lorna (Selia) : tarifs")).toEqual(["repondre", "lorna", "selia", "tarifs"]);
   });
 
   it("trouve la même tâche écrite autrement, pour le même créateur", () => {
     expect(tacheEnDouble("Relance contrat Nova Léa", ["Léa"], ouvertes)?.id).toBe("t1");
-    expect(tacheEnDouble("Envoyer stats Yade", ["inès"], ouvertes)?.id).toBe("t2");
-    expect(tacheEnDouble("Répondre à Lorna pour les tarifs Seoni", [], ouvertes)?.id).toBe("t3");
+    expect(tacheEnDouble("Envoyer stats Yalo", ["inès"], ouvertes)?.id).toBe("t2");
+    expect(tacheEnDouble("Répondre à Lorna pour les tarifs Selia", [], ouvertes)?.id).toBe("t3");
   });
 
   it("laisse passer une autre action, ou la même action pour un autre créateur", () => {
     expect(tacheEnDouble("Facturer Nova pour Léa", ["Léa"], ouvertes)).toBeNull();
-    expect(tacheEnDouble("Envoyer les stats Yade", ["Léa"], ouvertes)).toBeNull();
+    expect(tacheEnDouble("Envoyer les stats Yalo", ["Léa"], ouvertes)).toBeNull();
     expect(tacheEnDouble("", [], ouvertes)).toBeNull();
   });
 
@@ -36,7 +36,7 @@ describe("To-do : pas de tâche en double", () => {
   });
 
   it("un autre geste pour la même personne n'est pas un doublon", () => {
-    expect(tacheEnDouble("Répondre à Lorna (Seoni)", [], o("Visio avec Lorna (Seoni)"))).toBeNull();
+    expect(tacheEnDouble("Répondre à Lorna (Selia)", [], o("Visio avec Lorna (Selia)"))).toBeNull();
     expect(tacheEnDouble("Relancer Kora", [], o("Réponse à lire : Kora"))).toBeNull();
     expect(tacheEnDouble("Facturer Kora", [], o("Relancer Kora"))).toBeNull();
     expect(tacheEnDouble("Envoyer la facture F-2026-013", [], o("Envoyer la facture F-2026-012"))).toBeNull();
@@ -44,7 +44,7 @@ describe("To-do : pas de tâche en double", () => {
 
   it("reconnaît toujours un vrai doublon", () => {
     expect(tacheEnDouble("Envoyer la facture F-2026-012 à Kora", [], o("Facturer Kora (F-2026-012)"))?.id).toBe("o");
-    expect(tacheEnDouble("Appeler Lorna (Seoni) jeudi", [], o("Visio Lorna Seoni le 8"))?.id).toBe("o");
+    expect(tacheEnDouble("Appeler Lorna (Selia) jeudi", [], o("Visio Lorna Selia le 8"))?.id).toBe("o");
     expect(tacheEnDouble("Gianni : contacter Kora", ["Léna Morel"], o("Relancer Kora pour Léna", "Léna Morel"), roster)?.id).toBe("o");
     expect(tacheEnDouble("Relancer Léna", ["Léna Morel"], o("Relancer Léna", "Léna Morel"), roster)?.id).toBe("o");
   });

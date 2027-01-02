@@ -567,7 +567,7 @@ export function Collabs() {
     // Site de la marque (pour son logo) : partagé avec toute l'équipe, rangé par nom de marque.
     const key = patch.brand.toLowerCase();
     const domain = siteDomain(eSite);
-    if (eSite.trim() && !domain) toast("Site de la marque non reconnu, ex. seoni.fr");
+    if (eSite.trim() && !domain) toast("Site de la marque non reconnu, ex. selia.fr");
     else if (domain !== siteOf(patch.brand)) {
       const ok = domain ? await mergeAppStateKey("brandSites", { [key]: domain }) : await mergeAppStateKey("brandSites", {}, [key]);
       if (!ok) toast("Site de la marque non enregistré, réessaie");
