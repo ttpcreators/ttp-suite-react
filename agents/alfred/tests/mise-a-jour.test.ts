@@ -60,7 +60,17 @@ function banc() {
   writeFileSync(join(depot, "telegram.mjs"), 'import { appendFileSync } from "node:fs";\nif (process.argv[2] === "texte") appendFileSync("etat/dits", process.argv[3] + "\\n");\n');
   const outil = (nom: string, texte: string) => { writeFileSync(join(bin, nom), `#!/bin/zsh\n${texte}\n`); chmodSync(join(bin, nom), 0o755); };
   outil("curl", `cat > /dev/null\ncase "$*" in\n*tarball*) tar -cz -C "${home}" depot/agents/alfred ;;\n*) print -r -- "[{\\"sha\\":\\"$(cat "${home}/sha")\\",\\"commit\\":{\\"message\\":\\"Version $(cut -c1 "${home}/sha")\\"}}]"; print -n 200 ;;\nesac`);
-  outil("launchctl", `echo "$*" >> "${home}/launchctl"\n[[ "$*" == bootstrap*ecoute* ]] && echo $(( ($(date +%s) + 60) * 1000 )) > "${d}/etat/ecoute-vu"\nexit 0`);
+  // Faux launchd : un service arrêté met `lenteur` secondes à partir, et refuse d'être relancé d'ici là (comme le
+  // vrai, 2 janvier 2027). « refus » : il ne se relance jamais.
+  outil("launchctl", `H="${home}"; echo "$*" >> "$H/launchctl"; nom=\${\${@[-1]:t}%.plist}
+part() { (( $(cat "$H/part-$nom" 2>/dev/null || echo 0) > $(date +%s) )) }
+case "$1" in
+print) [ -f "$H/charge-$nom" ] || part; exit $? ;;
+bootout) [ -f "$H/charge-$nom" ] || exit 3; rm "$H/charge-$nom"; echo $(( $(date +%s) + $(cat "$H/lenteur" 2>/dev/null || echo 0) )) > "$H/part-$nom" ;;
+bootstrap) { part || [ -f "$H/refus" ]; } && { echo "Bootstrap failed: 5: Input/output error" >&2; exit 5; }; touch "$H/charge-$nom"; [[ "$nom" == *ecoute ]] && echo $(( ($(date +%s) + 60) * 1000 )) > "${d}/etat/ecoute-vu" ;;
+kickstart) [ -f "$H/charge-$nom" ] || { echo "Could not find service" >&2; exit 113; } ;;
+esac
+exit 0`);
   for (const f of ["mise-a-jour.sh", "verrou.sh", "telegram.mjs"]) cpSync(join(depot, f), join(d, f));
   writeFileSync(join(d, "config.env"), "ALFRED_BOT_TOKEN=x\nTELEGRAM_CHAT_ID=1\n");
   const version = (c: string) => writeFileSync(join(home, "sha"), c.repeat(40));
@@ -146,5 +156,84 @@ describe.skipIf(!surMac).concurrent("« /maj » pendant qu'Alfred travaille", ()
     const b = banc();
     writeFileSync(join(b.home, "mise-a-jour.sh"), `source "${b.d}/verrou.sh"\nprendre_verrou "${b.d}/etat/verrou"\nzsh -c 'source "${b.d}/verrou.sh"; prendre_verrou "${b.d}/etat/verrou" && echo pris || echo patiente'\nrendre_verrou "${b.d}/etat/verrou"\n`);
     expect(execFileSync("/bin/zsh", [join(b.home, "mise-a-jour.sh")], { encoding: "utf8" }).trim()).toBe("patiente");
+  });
+});
+
+// Le 2 janvier 2027 à 2 h 49 : l'ancienne écoute finissait de s'arrêter, launchd a refusé la nouvelle, et Alfred
+// est resté muet jusqu'à 4 h sans un mot.
+describe.skipIf(!surMac).concurrent("l'écoute repart toujours après une mise à jour", () => {
+  const tourne = (b: ReturnType<typeof banc>) => existsSync(join(b.home, "charge-com.ttp.alfred.ecoute"));
+  it("l'ancienne met du temps à s'arrêter : la nouvelle attend son tour, puis démarre", { timeout: 60_000 }, async () => {
+    const b = banc();
+    await b.maj();
+    expect(tourne(b)).toBe(true);
+    writeFileSync(join(b.home, "lenteur"), "4");
+    b.version("b");
+    await b.maj();
+    expect(tourne(b)).toBe(true);
+    expect(b.installee()).toBe("b".repeat(40));
+    expect(b.dits().at(-1)).toBe("✅ Mis à jour. Nouveauté : Version b.");
+  });
+
+  it("launchd refuse un moment : on insiste, et l'écoute finit par repartir", { timeout: 60_000 }, async () => {
+    const b = banc();
+    writeFileSync(join(b.home, "refus"), "");
+    const fin = b.maj({ ALFRED_RELANCE_PAUSE: "0.3" });
+    await jusqua(() => (b.launchctl().match(/bootstrap \S+ \S+ecoute\.plist/g) ?? []).length >= 3 || (b.launchctl().match(/bootstrap \S+ \S+alfred\.plist/g) ?? []).length >= 3);
+    rmSync(join(b.home, "refus"));
+    await fin;
+    expect(tourne(b)).toBe(true);
+    expect(b.installee()).toBe("a".repeat(40));
+  });
+
+  it("launchd refuse plus longtemps que l'installeur n'insiste : la mise à jour relance elle même, et c'est réussi", { timeout: 60_000 }, async () => {
+    const b = banc();
+    writeFileSync(join(b.home, "refus"), "");
+    const journal = () => (existsSync(join(b.d, "etat/mises-a-jour.log")) ? readFileSync(join(b.d, "etat/mises-a-jour.log"), "utf8") : "");
+    const fin = b.maj({ ALFRED_RELANCE_PAUSE: "0.05", ALFRED_ECOUTE_ATTENTE: "3" });
+    await jusqua(() => journal().includes("launchd refuse toujours com.ttp.alfred.maj") || journal().includes("redémarre ce Mac"));
+    rmSync(join(b.home, "refus"));
+    await fin;
+    expect(tourne(b)).toBe(true);
+    expect(existsSync(join(b.home, "charge-com.ttp.alfred"))).toBe(true);
+    expect(b.installee()).toBe("a".repeat(40));
+    expect(b.dits().at(-1)).toBe("✅ Mis à jour. Nouveauté : Version a.");
+  });
+
+  it("launchd refuse pour de bon : Marc sait quoi faire, et la version sera réinstallée", { timeout: 60_000 }, async () => {
+    const b = banc();
+    writeFileSync(join(b.home, "refus"), "");
+    await b.maj({ ALFRED_RELANCE_PAUSE: "0.05", ALFRED_ECOUTE_ATTENTE: "1" });
+    expect(tourne(b)).toBe(false);
+    expect(b.installee()).toBe("");
+    expect(b.dits().at(-1)).toMatch(/je n'entends plus tes messages.*redémarre l'iMac/i);
+    expect(b.verrous()).toEqual([]);
+  });
+
+  it("« Déjà à jour », mais muette depuis plus de 10 minutes : relancée quand même", { timeout: 60_000 }, async () => {
+    const b = banc();
+    await b.maj();
+    rmSync(join(b.home, "charge-com.ttp.alfred.ecoute"));
+    writeFileSync(join(b.d, "etat/ecoute-vu"), String(Date.now() - 700_000));
+    await b.maj();
+    expect(tourne(b)).toBe(true);
+  });
+
+  it("le passage de chaque heure la relance, même si launchd l'a oubliée ; jamais sur le Mac de secours", () => {
+    const b = banc();
+    cpSync(join(ici, "verrou.sh"), join(b.d, "verrou.sh"));
+    const reveiller = () => { try { return execFileSync("/bin/zsh", ["-c", "source ./verrou.sh; reveiller_ecoute && echo relancee || echo rien"], { cwd: b.d, env: { HOME: b.home, PATH: `${join(b.home, "bin")}:/usr/bin:/bin` }, encoding: "utf8" }).trim().split("\n").at(-1); } catch (e) { return String(e); } };
+    writeFileSync(join(b.d, "etat/ecoute-vu"), String(Date.now() - 700_000));
+    expect(reveiller()).toBe("rien"); // la minuterie n'est pas chargée : un autre Mac a la main (relais.sh)
+    writeFileSync(join(b.home, "charge-com.ttp.alfred"), "");
+    expect(reveiller()).toBe("relancee");
+    expect(tourne(b)).toBe(true);
+    expect(readFileSync(join(b.d, "etat/ecoute-arret.txt"), "utf8")).toContain("muette");
+    expect(reveiller()).toBe("rien"); // elle répond de nouveau
+  });
+
+  it("alfred.sh et mise-a-jour.sh passent par cette relance, plus par kickstart (sourd quand le service n'est plus chargé)", () => {
+    expect(["../alfred.sh", "../mise-a-jour.sh", "../installer.sh"].filter((f) => lire(f).includes("kickstart"))).toEqual([]);
+    expect(/reveiller_ecoute/.test(lire("../alfred.sh"))).toBe(true);
   });
 });

@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { estFichierPerime } from "@/lib/bugSignal";
 import { reportError as report } from "@/lib/errorReport";
 import { useT, type Vars } from "@/lib/i18n";
 import { Loader } from "@/components/ui/loader";
@@ -22,7 +23,7 @@ export function isChunkError(err: unknown): boolean {
   // `_result.default` / `._result` = internes de React.lazy quand un chunk périmé
   // n'a pas pu se charger (iOS Safari remonte ce TypeError au lieu du "Failed to
   // fetch"). On le traite comme une erreur de chunk → rechargement, pas un bug.
-  return /dynamically imported module|Importing a module script failed|module script failed|Failed to fetch|ChunkLoadError|error loading dynamically|Unable to preload CSS|_result\.default|\._result\b/i.test(m);
+  return estFichierPerime(m) || /Failed to fetch/i.test(m);
 }
 
 const RELOAD_KEY = "ttp:chunk-reload";
