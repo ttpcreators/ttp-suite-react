@@ -39,7 +39,8 @@ const minutes = (t: string | null | undefined) => {
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 };
 
-const genreDe = (titre: string | null | undefined) =>
+/** Le genre d'un titre (« appel », « tournage »…), ou null. */
+export const genreDe = (titre: string | null | undefined): string | null =>
   sansAccent(String(titre ?? "")).split(/[^a-z0-9]+/).map((m) => GENRES[m]).find(Boolean) ?? null;
 
 /**

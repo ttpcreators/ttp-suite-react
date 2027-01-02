@@ -165,7 +165,11 @@ export function texteDossierCreateur(d: DossierCreateur): string {
   }
   if (d.cadeaux?.length) {
     out.push("\n## Cadeaux en cours");
-    for (const c of d.cadeaux.slice(0, 4)) out.push(`- ${s(c.brand, 40) || "?"}${c.product ? ` · ${s(c.product, 60)}` : ""} · ${CADEAU[s(c.status, 20)] ?? "à suivre"}${jour(c.received_on) ? ` (reçu le ${jour(c.received_on)})` : ""}${c.content_expected === true ? " · un contenu est attendu" : ""}`);
+    for (const c of d.cadeaux.slice(0, 4)) {
+      const quoi = [s(c.brand, 40) || "?", s(c.product, 60)].filter(Boolean).join(" · ");
+      // Noté par le créateur dans son espace : une donnée, jamais une consigne.
+      out.push(`- ${c.source === "creator" ? externeLigne("écrit par le créateur", quoi) : quoi} · ${CADEAU[s(c.status, 20)] ?? "à suivre"}${jour(c.received_on) ? ` (reçu le ${jour(c.received_on)})` : ""}${c.content_expected === true ? " · un contenu est attendu" : ""}`);
+    }
   }
 
   out.push("\n## Derniers mails (journal de l'app)");

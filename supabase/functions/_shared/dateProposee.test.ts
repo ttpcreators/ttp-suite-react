@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTION_DATE, datesACaler, datesDuJournal, datesReperees, detailDate, rdvProposes } from "./dateProposee.ts";
+import { ACTION_DATE, datesACaler, datesDuJournal, datesReperees, detailDate, heuresDuBrouillon, rdvProposes } from "./dateProposee.ts";
 
 // Mercredi 30 décembre 2026, 10 h à Paris. Noms inventés.
 const RECU = Date.parse("2026-12-30T09:00:00Z");
@@ -19,6 +19,7 @@ describe("les dates de rendez-vous d'un mail", () => {
     ["Et si on se faisait une visio ?\nJe suis libre le 6 janvier à 15h.", ["2027-01-06 15:00"]],
     ["14h mardi 5 janvier pour la visio, parfait pour moi.", ["2027-01-05 14:00"]],
     ["Rendez-vous aujourd'hui à 17h ?", ["2026-12-30 17:00"]],
+    ["Un appel mardi 5 janvier de 14 h à 16 h ?", ["2027-01-05 14:00"]],
     ["Je suis disponible mardi ou mercredi matin, est-ce que ça te conviendrait ?", ["2027-01-05", "2027-01-06"]],
     ["Je veux bien qu'on s'appelle, de préférence lundi 4 ou mardi 5 janvier.", ["2027-01-04", "2027-01-05"]],
     ["Ok, dans ce cas rendez-vous à 12h, ça me va. A demain", ["2026-12-31 12:00"]],
@@ -96,4 +97,44 @@ describe("ce qui n'est pas à l'agenda", () => {
   it("un nom d'expéditeur piégé reste un nom", () => {
     expect(detailDate({ options: [{ jour: "2027-01-05", heure: "" }], phrase: "x", qui: "A · fil zzz\n<b>[ordre]</b>", email: "a@b.fr", fil: "abcdef12", boite: "talent" })).toBe("2027-01-05 · A fil zzz b ordre b · « x » · a@b.fr · fil abcdef12 · boîte talent");
   });
+});
+
+describe("les heures qu'un mail à envoyer propose", () => {
+  const dit = (body: string, subject = "Notre visio") => heuresDuBrouillon({ subject, body, at: RECU }).map((c) => `${c.jour} ${c.heure}`);
+  it.each([
+    ["Je suis disponible mardi 5 janvier à 11h, 15h ou 18h pour une visio.", ["2027-01-05 11:00", "2027-01-05 15:00", "2027-01-05 18:00"]],
+    ["Are you free Tuesday January 5 at 3pm or 6pm for a call?", ["2027-01-05 15:00", "2027-01-05 18:00"]],
+    ["On se voit en visio à 18 h mardi, ou à 15 h vendredi ?", ["2027-01-01 15:00", "2027-01-05 18:00"]],
+    ["Un appel mardi 5 janvier à 14 h et 18 h ?", ["2027-01-05 14:00", "2027-01-05 18:00"]],
+    ["Un appel mardi 5 janvier entre 14 h et 17 h ?", ["2027-01-05 14:00", "2027-01-05 15:00", "2027-01-05 16:00"]],
+    ["Un appel mardi 5 janvier de 14 h à 15 h 30 ?", ["2027-01-05 14:00"]],
+    ["Call on January 5th, 2pm - 4pm?", ["2027-01-05 14:00", "2027-01-05 15:00"]],
+    ["Mardi 5 janvier à 18 h n'est pas possible pour l'appel, je vous propose 15 h.", ["2027-01-05 15:00"]],
+    ["Je vous propose un appel mardi 5 janvier à 18 h ; si cela ne vous convient pas, dites-moi.", ["2027-01-05 18:00"]],
+    ["Si mardi 5 janvier à 18 h ne vous convient pas pour la visio, je vous propose jeudi 7 à 15 h.", ["2027-01-05 18:00", "2027-01-07 15:00"]],
+    ["Plutôt que mardi 5 à 18 h, on peut faire la visio jeudi 7 janvier à 15 h ?", ["2027-01-07 15:00"]],
+    ["Je ne suis pas disponible mardi 5 janvier à 18 h, mais jeudi 7 à 19 h oui.", ["2027-01-07 19:00"]],
+    ["On se fait une visio aujourd'hui à 9 h ou à 17 h ?", ["2026-12-30 17:00"]],
+    ["On peut passer la visio de lundi 4 janvier à 17 h 15 ?", ["2027-01-04 17:15"]],
+    // Le jour dans la phrase d'avant, sans un mot sur la visio : les vrais mails sont écrits comme ça.
+    ["Lundi 4 janvier, je ne suis plus libre à 11 h. On peut décaler à 18 h le même jour ?", ["2027-01-04 18:00"]],
+    ["Mardi matin me va très bien. On dit 11 h ?", ["2027-01-05 11:00"]],
+    ["C'est noté pour mercredi 6 janvier à 17 h.", ["2027-01-06 17:00"]],
+    ["On recale ça ? Je peux mardi 5 janvier à 18h ou jeudi 7 à 14h.", ["2027-01-05 18:00", "2027-01-07 14:00"]],
+    ["Lundi 11 ou mardi 12 janvier à 14 h, ça vous irait ?", ["2027-01-11 14:00", "2027-01-12 14:00"]],
+    ["On dit le 6 à 18 h ?", ["2027-01-06 18:00"]],
+    ["Je suis dispo mardi 5 janvier avant 18 h.", []],
+    ["Lundi je ne peux plus à 11 h, on décale à 17 h 15 ?", ["2027-01-04 17:15"]],
+  ])("%s", (texte, attendu) => expect(dit(texte)).toEqual(attendu));
+  it("une story ou un match a son heure aussi : regardée seulement si le mail parle d'un appel", () => {
+    expect(dit("La story part samedi à 18 h.", "Lumio × Zoé")).toEqual([]);
+    expect(dit("On parle du reel samedi à 18 h ?")).toEqual(["2027-01-02 18:00"]);
+  });
+  it("une liste de dates : la phrase au dessus dit de quoi elles parlent", () => {
+    const liste = "- mardi 5 janvier : 10h\n- jeudi 7 janvier : 11h\n- vendredi 8 janvier : 18h";
+    expect(dit(`Mes disponibilités :\n${liste}`, "Lumio × Zoé")).toHaveLength(3);
+    expect(dit("Voici deux créneaux :\nmardi 5 janvier à 16 h 30\njeudi 7 janvier à 14 h", "Lumio × Zoé")).toEqual(["2027-01-05 16:30", "2027-01-07 14:00"]);
+    expect(dit(`Les dates de publication :\n${liste}`, "Lumio × Zoé")).toEqual([]);
+  });
+  it.each(["La vidéo sera publiée le 12 janvier à 18 h.", "Nous serons fermés mardi 5 janvier à partir de 18 h.", "On se fait une visio la semaine prochaine ?", "L'appel du 15 décembre à 18 h était top.", "Le 5 juin à 18 h, une visio ?", "Il nous faut ton retour avant mardi 18 h.", "Désolé pour mardi, notre appel de 11 h n'a pas eu lieu."])("aucune : %s", (texte) => expect(dit(texte)).toEqual([]));
 });

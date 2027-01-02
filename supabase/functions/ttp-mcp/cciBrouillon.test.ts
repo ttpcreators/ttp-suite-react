@@ -186,6 +186,9 @@ it("une heure où Marc n'est pas libre, écrite dans un brouillon : le brouillon
   expect(r.texte).toMatch(/à 18 h \(« Entraînement », de 18 h à 20 h\)\. Libre : .+ à \d+ h, .+ à \d+ h\./);
   expect((await visio("15 h 30", n9)).texte).toContain("moins d'une heure entre les deux avec « Visio Orli », à 15 h");
   expect((await visio("16 h", n9)).texte).not.toContain("pas libre");
+  // La visio d'un créateur avec une autre marque reste une autre visio, même avec son nom dans l'objet.
+  tables.events[0].title = "Visio Orli × Zoé";
+  expect((await creer({ objet: "Zoé × Nova : notre visio", message: `Bonjour,\n\nLe ${dit(jour(n9))} à 15 h, ça te va pour la visio ?` })).texte).toContain("avec « Visio Orli × Zoé »");
 });
 
 it("le relais (relais.ts) ne refait jamais un outil qui écrit, ni « à faire » et « à valider », qui notent ce qu'ils montrent", async () => {

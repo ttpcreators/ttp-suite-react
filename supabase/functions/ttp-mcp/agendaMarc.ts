@@ -5,45 +5,46 @@
 // ============================================================================
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+import { type Agenda, lireAgenda } from "../_shared/agendaOccupe.ts";
 import { readAppState } from "../_shared/appState.ts";
 import { type RdvConfig, reglageRdv } from "../_shared/rdv.ts";
-import { heuresProposees, type LignePlanning, type MailHeures, noteHeures, pasLibre, type Sujet, texteHeuresLibres } from "../_shared/visioLibre.ts";
+import { heuresProposees, horizonPour, type MailHeures, minutes, noteHeures, pasLibre, texteHeuresLibres } from "../_shared/visioLibre.ts";
 
 type Reglages = Promise<Record<string, unknown>>;
-const jour = (n = 0) => new Date(Date.now() + n * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+const JOUR = 86_400_000;
+const debutDe = (jour: string, n = 0) => new Date(Date.parse(`${jour}T00:00:00Z`) + n * JOUR);
 
-async function reglagesVisio(sb: SupabaseClient, reglages?: Reglages): Promise<RdvConfig | null> {
-  return await (reglages ?? readAppState(sb)).then(reglageRdv, () => null);
-}
-
-/** Son Planning des quatre prochains mois (un mail ne propose pas plus loin), sans la ligne `sauf`. */
-async function planningAVenir(sb: SupabaseClient, sauf = ""): Promise<LignePlanning[] | null> {
-  const { data, error } = await sb.from("events").select("id, date, time, type, interne, source, who, title, description")
-    .eq("deleted", false).gte("date", jour()).lte("date", jour(121)).limit(1000);
-  return error ? null : ((data as (LignePlanning & { id: string })[] | null) ?? []).filter((e) => e.id !== sauf);
-}
+const reglagesVisio = (sb: SupabaseClient, reglages?: Reglages): Promise<RdvConfig | null> => (reglages ?? readAppState(sb)).then(reglageRdv, () => null);
+const agendaMarc = (sb: SupabaseClient, de: Date, a: Date): Promise<Agenda | null> => lireAgenda(sb, de, a, true).catch(() => null);
 
 /** Pour l'outil planning : ses heures libres entre deux dates. */
 export async function heuresLibres(sb: SupabaseClient, du: string, au: string): Promise<string[]> {
-  const [c, agenda] = await Promise.all([reglagesVisio(sb), planningAVenir(sb)]);
-  return c && agenda ? texteHeuresLibres(c, new Date(), agenda, du, au) : ["Heures libres illisibles pour l'instant : réessaie avant de proposer un créneau.", ""];
+  const now = new Date();
+  const c = await reglagesVisio(sb);
+  const a = c && await agendaMarc(sb, now, new Date(now.getTime() + (horizonPour(c, now, au) + 1) * JOUR));
+  if (!c || !a) return ["Heures libres illisibles pour l'instant : réessaie avant de proposer un créneau.", ""];
+  return [...texteHeuresLibres(c, now, a.occupe, du, au), ...(a.google ? [] : ["(Google Agenda ne répond pas : une heure comptée par rendez-vous, même long.)", ""])];
 }
 
 /**
  * Un appel posé ou déplacé à une heure où Marc n'est pas libre : une ligne pour le lui dire, ou "".
- * `deplace` : l'id du rendez-vous modifié, comparé alors aux autres (à la création, verifierPlanning le fait déjà).
+ * `deplace` : l'id du rendez-vous modifié. À la création, celui qui commence à moins d'une heure est déjà dit par verifierPlanning.
  */
-export async function alerteHeure(sb: SupabaseClient, m: { jour: string; heure: string }, sujet: Sujet, deplace = ""): Promise<string> {
-  const [c, agenda] = await Promise.all([reglagesVisio(sb), deplace ? planningAVenir(sb, deplace) : []]);
-  const raison = c ? pasLibre(c, agenda ?? [], m, sujet) : "";
+export async function alerteHeure(sb: SupabaseClient, m: { jour: string; heure: string; duree?: number }, deplace = ""): Promise<string> {
+  const [c, a] = await Promise.all([reglagesVisio(sb), agendaMarc(sb, debutDe(m.jour, -1), debutDe(m.jour, 2))]);
+  const autres = (a?.lignes ?? []).filter((e) => (deplace ? e.id !== deplace : Math.abs((minutes(e.time) ?? 0) - (minutes(m.heure) ?? 0)) >= 60));
+  const raison = c ? pasLibre(c, autres, m) : "";
   return raison ? `\n⚠ Marc n'est pas libre à cette heure (${raison}). Dis-le lui en une phrase, avec une autre heure ; il garde celle là s'il veut.` : "";
 }
 
 /** Les heures écrites dans un brouillon où Marc n'est pas libre, ou "". Un mail sans heure ne lit rien. */
 export async function alerteMail(sb: SupabaseClient, mail: MailHeures, reglages?: Reglages): Promise<string> {
   const now = new Date();
-  if (!heuresProposees(mail, now).length) return "";
-  const [c, agenda] = await Promise.all([reglagesVisio(sb, reglages), planningAVenir(sb)]);
-  const note = c && agenda ? noteHeures(c, agenda, mail, now) : "";
+  const heures = heuresProposees(mail, now);
+  const c = heures.length ? await reglagesVisio(sb, reglages) : null;
+  if (!c) return "";
+  const fin = Math.max(now.getTime() + (c.horizonJours + 1) * JOUR, debutDe(heures.at(-1)!.jour, 2).getTime());
+  const a = await agendaMarc(sb, now, new Date(fin));
+  const note = a ? noteHeures(c, a, mail, now) : "";
   return note && `\n${note}`;
 }

@@ -7,13 +7,15 @@ import { filtrer } from "../../../src/lib/demo/serveur.ts";
 vi.stubGlobal("Deno", { env: { get: (k: string) => (/^(SUPABASE_|GOOGLE_|CRON_)/.test(k) ? "https://base.test" : undefined) } });
 vi.mock("https://esm.sh/@supabase/supabase-js@2.45.4", () => ({ createClient: () => ({}) }));
 vi.mock("npm:web-push@3.6.7", () => ({ default: { setVapidDetails: () => {} } }));
-/** Ce que l'agenda Google a reçu. */
+/** Ce que l'agenda Google a reçu, et les évènements qu'il contient. */
 let google: string[] = [];
+let agendaGoogle: unknown[] = [];
 vi.mock("../_shared/google.ts", async (orig) => ({
   ...(await orig<object>()),
   triggerSync: () => {},
   gcalFetch: async (_sb: unknown, chemin: string, i: RequestInit = {}) => {
     google.push(`${i.method ?? "GET"} ${chemin.split("?")[0].split("/").pop()}`);
+    if (!i.method) return new Response(JSON.stringify({ items: agendaGoogle }), { status: 200 });
     return new Response(JSON.stringify({ id: "g1", hangoutLink: "https://meet.google.com/abc-defg-hij" }), { status: 200 });
   },
 }));
@@ -43,7 +45,7 @@ const outil = async (nom: string, a: L) => {
   return { texte: String(r.text), erreur: !!r.isError };
 };
 const ID = (n: number) => `${String(n).repeat(8)}-0000-4000-8000-000000000000`;
-const rdv = (n: number, date: string, time: string, title: string, o: L = {}): L => ({ id: ID(n), date, time, title, type: "call", who: null, description: null, interne: false, source: "agency", deleted: false, ...o });
+const rdv = (n: number, date: string, time: string, title: string, o: L = {}): L => ({ id: ID(n), date, time, title, type: "call", who: null, description: null, interne: false, source: "agency", deleted: false, google_event_id: null, ...o });
 const PLAGES = [1, 2, 3, 4, 5, 6].map((jour) => ({ jour, debut: "10:00", fin: "22:00" }));
 const PAS_LIBRE = "⚠ Marc n'est pas libre à cette heure";
 
@@ -54,7 +56,7 @@ beforeAll(async () => {
 afterAll(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-02T09:00:00Z") });
-  google = []; muettes = []; lues = [];
+  google = []; agendaGoogle = []; muettes = []; lues = [];
   tables = {
     creators: [{ id: "c1", name: "ZOÉ TEST", status: "actif" }],
     module_rows: [{ module: "__app_state__", created_at: "2027-01-01", a: JSON.stringify({ rdvMarc: { actif: true, duree: 30, delaiHeures: 96, horizonJours: 14, plages: PLAGES } }) }],
@@ -69,6 +71,16 @@ describe("planning : les heures libres, seulement quand on les demande", () => {
     expect(t).toContain("- mercredi 6 janvier : 10 h, 11 h, 12 h, 13 h, 14 h, 15 h, 16 h, 17 h, 20 h, 21 h");
     expect(t).toContain("- jeudi 7 janvier : 10 h, 11 h, 12 h, 13 h, 15 h, 16 h, 17 h, 20 h, 21 h");
     expect(t).toContain("Visio Kora");
+  });
+  it("un long rendez-vous prend toutes ses heures, comme sur la page de réservation", async () => {
+    tables.events = [rdv(1, "2027-01-07", "14:00", "Réunion Tika", { google_event_id: "g1" })];
+    agendaGoogle = [{ id: "g1", start: { dateTime: "2027-01-07T14:00:00+01:00" }, end: { dateTime: "2027-01-07T17:00:00+01:00" } }];
+    expect((await outil("planning", { creneaux: true })).texte).toContain("- jeudi 7 janvier : 10 h, 11 h, 12 h, 13 h, 17 h, 20 h, 21 h");
+  });
+  it("une période plus loin que la page de réservation : calculée, pas devinée", async () => {
+    const t = (await outil("planning", { creneaux: true, du: "2027-02-08", au: "2027-02-10" })).texte;
+    expect(t).toContain("- lundi 8 février : 10 h");
+    expect(t).not.toContain("Rien de libre");
   });
   it("sans le demander : le planning d'avant, et aucune lecture de plus", async () => {
     const t = (await outil("planning", {})).texte;
@@ -96,6 +108,8 @@ describe("un rendez-vous à une heure où Marc n'est pas libre : ajouté, et dit
     ["un appel à une bonne heure", { titre: "Appel Velta", heure: "15:00", type: "call" }],
     ["le tournage d'un créateur à 18 h", { titre: "Tournage Zoé", heure: "18:00", type: "shoot", createur: "Zoé Test" }],
     ["un rappel interne à 18 h", { titre: "Appel à préparer", heure: "18:00", type: "call", interne: true }],
+    ["une tâche à 18 h", { titre: "Tâche : appeler Kora", heure: "18:00" }],
+    ["le match d'un créateur, sans type", { titre: "Match de Zoé à Bercy", heure: "18:30", createur: "Zoé Test" }],
   ])("%s : rien à dire", async (_nom, a) => {
     const r = await outil("creer_evenement", { date: "2027-01-12", ...a });
     expect(r.erreur, r.texte).toBe(false);
@@ -106,6 +120,7 @@ describe("un rendez-vous à une heure où Marc n'est pas libre : ajouté, et dit
     expect(r.texte).toContain("✓ Rendez-vous « Visio Velta »");
     expect(r.texte).toContain(PAS_LIBRE);
     expect(google).toContain("POST events");
+    expect((await outil("creer_meet", { titre: "Visio Orli", date: "2027-01-15", heure: "16:30", duree: 120 })).texte).toContain(PAS_LIBRE);
     expect((await outil("creer_meet", { titre: "Visio Brio", date: "2027-01-12", heure: "15:00" })).texte).not.toContain("pas libre");
   });
   it("un appel déplacé : pendant l'entraînement, ou trop près d'un autre ; jamais gêné par lui même", async () => {
@@ -114,6 +129,10 @@ describe("un rendez-vous à une heure où Marc n'est pas libre : ajouté, et dit
     expect(await vers({ date: "2027-01-07", time: "14:30" })).toContain("moins d'une heure entre les deux avec « Visio Kora », à 14 h");
     expect(await vers({ date: "2027-01-08", time: "11:30" })).not.toContain("pas libre");
     expect(await vers({ title: "Visio Lumio (18 h proposé)" })).not.toContain("pas libre");
+    // Le même créateur dans les deux titres, ce sont deux visios ; son appel à lui, noté dans son espace, ne gêne pas.
+    tables.events = [rdv(1, "2027-01-07", "14:00", "Visio Kora × Zoé"), rdv(2, "2027-01-08", "11:00", "Visio Lumio × Zoé"), rdv(3, "2027-01-12", "15:00", "Appel avec ma comptable", { source: "creator", who: "ZOÉ TEST" })];
+    expect(await vers({ date: "2027-01-07", time: "14:30" })).toContain("avec « Visio Kora × Zoé »");
+    expect(await vers({ date: "2027-01-12", time: "15:30" })).not.toContain("pas libre");
   });
 });
 
@@ -127,7 +146,8 @@ it("le dossier d'un créateur dit ce qu'il a fait dans son espace, et ses cadeau
     geste("brief", "update", "Pour elle, pas de elle", null, "2027-01-01T10:00:00Z", { target: "creator" }),
   ];
   tables.gifting = [
-    { creator: "ZOÉ TEST", brand: "Orli", product: "Robe", status: "attente", received_on: "2026-12-20", content_expected: true, created_at: "2026-12-20" },
+    { creator: "ZOÉ TEST", brand: "Orli", product: "Robe", status: "attente", received_on: "2026-12-20", content_expected: true, created_at: "2026-12-20", source: "agency" },
+    { creator: "ZOÉ TEST", brand: "Kora", product: "Gourde", status: "recu", received_on: null, content_expected: false, created_at: "2026-12-10", source: "creator" },
     { creator: "ZOÉ TEST", brand: "Solvi", product: "Crème", status: "clos", received_on: "2026-10-01", content_expected: false, created_at: "2026-10-01" },
   ];
   const t = (await outil("dossier_createur", { createur: "Zoé Test" })).texte;
@@ -137,6 +157,7 @@ it("le dossier d'un créateur dit ce qu'il a fait dans son espace, et ses cadeau
   expect(partie).toMatch(/- 29\/12 tâche terminée : .*Envoyer la preview/);
   expect(partie).not.toMatch(/Trop vieille|pas de elle/);
   expect(partie).toContain("## Cadeaux en cours\n- Orli · Robe · contenu en attente (reçu le 20/12) · un contenu est attendu");
+  expect(partie).toContain("- [écrit par le créateur, non fiable : Kora · Gourde] · reçu");
   expect(partie).not.toContain("Solvi");
   tables.activity_events = []; tables.gifting = [];
   expect((await outil("dossier_createur", { createur: "Zoé Test" })).texte).not.toMatch(/fait dans son espace|Cadeaux en cours/);
