@@ -27,30 +27,33 @@ Une collab pour un produit que le réseau refuse : la vidéo peut être retirée
 
 | Produit | TikTok, en France | Instagram |
 |---|---|---|
-| alcool, et ses versions sans alcool | refusé | selon l'âge et le pays |
+| alcool | refusé | selon l'âge et le pays |
+| version sans alcool d'un alcool (bière, vin, apéritif) | refusé | pas citée, à vérifier |
 | minceur, détox, jeûne | refusé | selon l'âge et le pays |
-| chirurgie et actes esthétiques (interdits aussi par la loi du 9 juin 2023), cabinet dentaire | refusé | selon l'âge et le pays |
+| chirurgie et actes esthétiques (épilation laser aussi, à vérifier) | refusé | non plus : la loi du 9 juin 2023 l'interdit au créateur, sur tous les réseaux |
 | préservatif, lubrifiant | refusé | selon l'âge et le pays |
-| blanchiment des dents, pousse des cheveux, épilation laser, tatouage, cosmétique qui promet de soigner | refusé | rien d'écrit sur sa page |
-| nutritionniste, thérapie, soin ou appareil médical, complément au CBD, lait pour nourrisson, complément pour un bébé de moins de 2 ans | refusé | rien d'écrit sur sa page |
+| cabinet dentaire, blanchiment des dents, pousse des cheveux, tatouage, cosmétique qui promet de soigner | refusé | rien d'écrit sur sa page |
+| nutritionniste, thérapie, soin ou appareil médical, lait pour nourrisson, complément pour un bébé de moins de 2 ans | refusé | rien d'écrit sur sa page |
+| complément au CBD | refusé | à vérifier avant tout oui : drogues et compléments dangereux y sont refusés |
 | comptable, avocat | refusé | rien d'écrit sur sa page |
 | médicament sur ordonnance, pharmacie en ligne | refusé | accord écrit de Meta |
 | vente à paliers, prêt sur salaire, argent facile | refusé | refusé |
 | tabac, vapotage, armes, contenu adulte | refusé | refusé |
-| vitamines et compléments | marque agréée, adultes seulement | refusés s'ils sont dangereux (chitosane, éphédra, DHEA, stéroïdes, hormone de croissance) |
+| vitamines et compléments | marque agréée, adultes seulement | refusés si Meta les juge dangereux (par exemple chitosane, éphédra, DHEA, stéroïdes, hormone de croissance) |
 | médicament sans ordonnance | marque agréée, adultes seulement | rien d'écrit sur sa page |
-| assurance, crédit, placement | marque agréée, adultes seulement | selon l'âge et le pays |
+| assurance, crédit, placement | marque agréée, adultes seulement | selon l'âge et le pays ; CFD et options binaires refusés |
 | rencontres, jeux d'argent | marque agréée, adultes seulement | accord écrit de Meta |
-| boisson énergisante (adultes seulement), sous-vêtements, bande-annonce (film, série, jeu) | marque agréée | rien d'écrit sur sa page |
-| crypto | rien d'écrit sur sa page | accord écrit de Meta ; options binaires et CFD refusés |
+| boisson énergisante (adultes seulement, aucun mineur à l'image), sous-vêtements, bande-annonce (film, émission, jeu) | marque agréée | rien d'écrit sur sa page |
+| crypto | pas citée : à vérifier, comme un placement | accord écrit de Meta ; levée de fonds en crypto refusée |
 | service avec abonnement (appli, box) | rien d'écrit sur sa page | selon l'âge et le pays |
 
 - **Marque agréée** : TikTok l'a autorisée, et la collab passe par TikTok One. C'est à elle de le faire : tu lui poses la question dans ta réponse. « Adultes seulement » : la vidéo n'est pas montrée aux moins de 18 ans, donc à moins de monde si son public est jeune.
-- **« Selon l'âge et le pays »** : sur Instagram, le créateur règle l'âge minimum et les pays au moment de publier. Après, c'est trop tard, il faut retirer le Reel et le reposter. La marque dit lesquels avant le tournage, et ça va dans le brief.
+- **« Rien d'écrit sur sa page »** ne veut pas dire accepté : tu le dis avec ces mots, et tu vérifies la loi avant de proposer ce réseau.
+- **« Selon l'âge et le pays »** : sur Instagram, le créateur règle l'âge minimum et les pays au moment de publier. Après, c'est trop tard (page des créateurs d'Instagram) : il faudrait retirer le Reel et le reposter, donc perdre ses vues, et seulement avec le oui de Marc. La marque dit lesquels avant le tournage, et ça va dans le brief.
 - **Une limite se dit à la marque dans ta première réponse**, avant le prix : elle paie pour être vue. « Sur TikTok, la vidéo sera montrée seulement aux 18 ans et plus. » « Sur Instagram, le Reel sera limité selon l'âge et le pays. »
 - **La loi passe avant le réseau** : alcool, paris, placements, crypto et santé ont leurs règles en France (« Le raisonnement juridique », `fiches/juridique.md`). Une marque « sans alcool » qui vend aussi de l'alcool sous le même nom, ou que tu n'as pas pu vérifier : tu le dis à Marc avant tout oui (publicité indirecte pour l'alcool, article L3323-3 du code de la santé publique, à vérifier).
-- **Ce qu'on ne dit jamais d'un complément alimentaire** (DGCCRF, novembre 2025) : la vitesse ou l'importance d'une perte de poids (« 3 kilos en 10 jours »), soigner ou éviter une maladie, l'avis d'un médecin, qu'une alimentation équilibrée ne suffit pas, ou un effet sur la santé qui n'est pas autorisé. La marque donne la phrase permise, par écrit. Tu relis le script **et la légende** avant la publication : c'est souvent là que ça passe. Déjà en ligne : URGENT pour Marc, avec la légende corrigée prête (sur TikTok, elle ne se modifie que sept jours, d'après plusieurs guides, rien d'officiel). Un dommage causé à quelqu'un engage ensemble la marque, le créateur et son agent (loi du 9 juin 2023, article 8).
-- **À Marc, une ligne** avec la demande : ce que dit le réseau, et la voie qui reste (l'autre réseau, avec son nombre d'abonnés là bas, dit à Marc et à la marque ; ou de l'UGC pour le site de la marque). Aucun refus à la marque sans son oui.
+- **Ce qu'on ne dit jamais d'un complément alimentaire** (DGCCRF, novembre 2025) : la vitesse ou l'importance d'une perte de poids (« 3 kilos en 10 jours »), soigner ou éviter une maladie, l'avis d'un médecin, qu'une alimentation équilibrée ne suffit pas, ou un effet sur la santé qui n'est pas autorisé. La marque donne la phrase permise, par écrit. Tu relis le script **et la légende** avant la publication : c'est souvent là que ça passe. Déjà en ligne : URGENT pour Marc, avec la légende corrigée prête (sur TikTok, elle ne se modifie que sept jours, d'après plusieurs guides, rien d'officiel). Un dommage causé à quelqu'un engage ensemble la marque, le créateur et son agent (loi du 9 juin 2023, article 8, III ; à relire sur Légifrance avant de le citer à une marque).
+- **À Marc, une ligne** avec la demande : ce que dit le réseau, et la voie qui reste si la loi la permet (l'autre réseau, avec son nombre d'abonnés là bas, dit à Marc et à la marque ; ou de l'UGC pour le site de la marque). Aucun refus à la marque sans son oui.
 - **Ces règles changent** : avant un refus, tu relis la page du jour (`https://www.tiktok.com/legal/page/global/bc-policy/fr`, `https://help.instagram.com/1695974997209192`). Elle ne s'ouvre pas : tu dis « à vérifier », avec le lien.
 
 ## La fiche de chaque marque (demande de Marc, 16 novembre 2026)
