@@ -21,6 +21,7 @@ import { CRON_SECRET, corsHeaders, getServiceClient, timingSafeEqualStr } from "
 import { saveState, tidySecret } from "../_shared/instagram.ts";
 import { texteSur } from "../_shared/texteSur.ts";
 import { ecrireParLots } from "../_shared/ecritureLot.ts";
+import { toutLire } from "../_shared/toutLire.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 const KEY = tidySecret(Deno.env.get("TT_RESEARCH_KEY"));
@@ -136,14 +137,14 @@ Deno.serve(async (req: Request) => {
   let out: { rows: Record<string, unknown>[]; why: string | null };
   if (body.mode === "creators") {
     // @ TikTok du roster et du Scouting (fiche « TikTok » ou lien tiktok.com/@…).
-    const [cr, pl] = await Promise.all([sb.from("creators").select("tiktok"), sb.from("creator_pool").select("handle")]);
+    const [cr, pl] = await Promise.all([sb.from("creators").select("tiktok"), toutLire<{ handle: string | null }>((de, a) => sb.from("creator_pool").select("handle").order("id").range(de, a))]);
     const handles = new Set<string>();
     const take = (raw: string | null) => {
       const m = /tiktok\.com\/@([\w.]+)/i.exec(raw ?? "") ?? /^@?([\w.]{2,24})$/.exec((raw ?? "").trim());
       if (m) handles.add(m[1].toLowerCase());
     };
     for (const c of (cr.data as { tiktok: string | null }[] | null) ?? []) take(c.tiktok);
-    for (const p of (pl.data as { handle: string | null }[] | null) ?? []) if (/tiktok\.com/i.test(p.handle ?? "")) take(p.handle);
+    for (const p of pl.data) if (/tiktok\.com/i.test(p.handle ?? "")) take(p.handle);
     const list = [...handles].slice(0, 100);
     const min = new Date(today.getTime() - 180 * 86400000);
     out = { rows: [], why: null };

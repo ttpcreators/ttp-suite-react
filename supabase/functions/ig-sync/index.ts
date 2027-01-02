@@ -589,10 +589,10 @@ async function prolongerJetons(ctx: Ctx): Promise<{ prolonges: number; refus: nu
 async function loadShared(ctx: Ctx) {
   const [acc, brands] = await Promise.all([
     ctx.sb.from("ig_accounts").select("creator_id, ig_user_id, username, token, expires_at, refreshed_at"),
-    ctx.sb.from("contacts").select("brand, instagram").not("instagram", "is", null),
+    toutLire<{ brand: string; instagram: string }>((de, a) => ctx.sb.from("contacts").select("brand, instagram").not("instagram", "is", null).order("id").range(de, a)),
   ]);
   for (const a of (acc.data as IgAccount[] | null) ?? []) ctx.accounts.set(a.creator_id, a);
-  for (const b of (brands.data as { brand: string; instagram: string }[] | null) ?? []) {
+  for (const b of brands.data) {
     const u = igUser(b.instagram);
     if (!u) continue;
     const k = norm(b.brand ?? "").trim();
@@ -681,8 +681,8 @@ Deno.serve(async (req: Request) => {
 
   const captures = await syncDemandesPublic(sb, creators).catch((e) => (console.error("ig-sync demandes de captures", e), "erreur"));
 
-  const { data: cts } = await sb.from("contacts").select("id, brand, instagram, ig").not("instagram", "is", null);
-  const brands = ((cts as ContactRow[] | null) ?? []).filter((c) => igUser(c.instagram) && brandStale(c.ig));
+  const { data: cts } = await toutLire<ContactRow>((de, a) => sb.from("contacts").select("id, brand, instagram, ig").not("instagram", "is", null).order("id").range(de, a));
+  const brands = cts.filter((c) => igUser(c.instagram) && brandStale(c.ig));
   brands.sort((a, b) => age(b.ig?.at) - age(a.ig?.at));
   const nContacts = await each(ctx, brands.slice(0, BRANDS_PER_RUN), (ct) => syncContact(ctx, ct));
 

@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useEffect, useMemo, useState } from "react";
 import { Spin } from "@/components/ui/loader";
 import { Binoculars, Check, ExternalLink, Plus, RefreshCw, Trash2, TrendingDown, TrendingUp, Minus, Wallet, Users } from "@/components/icons";
+import { lireCarnet, lireScouting } from "@/lib/carnetEntier";
 import { supabase } from "@/lib/supabase";
 import { cn, initials } from "@/lib/utils";
 import { keyboardProps } from "@/lib/inputKeyboard";
@@ -108,10 +109,11 @@ export function RivalWatch() {
         });
       }
       const [pr, pl, cr, ct] = await Promise.all([
-        supabase.from("ig_profiles").select("agency:data->>agency").not("data->>agency", "is", null).limit(2000),
-        supabase.from("creator_pool").select("handle"),
+        // Un échantillon suffit pour proposer des agences : tout lire prendrait 17 secondes à la base.
+        supabase.from("ig_profiles").select("agency:data->>agency").not("data->>agency", "is", null).limit(1000),
+        lireScouting(),
         supabase.from("creators").select("handle, instagram"),
-        supabase.from("contacts").select("brand, instagram"),
+        lireCarnet(),
       ]);
       if (!alive) return;
       setHints(((pr.data as { agency: string | null }[] | null) ?? []).map((x) => x.agency ?? "").filter(Boolean));

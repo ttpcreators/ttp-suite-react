@@ -3,6 +3,7 @@ import { fmtDay } from "@/lib/dates";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BadgeCheck, ChevronDown, ChevronUp, Eye, EyeOff, Plus, RotateCcw, Search } from "@/components/icons";
+import { lireCarnet, lireScouting } from "@/lib/carnetEntier";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
@@ -61,8 +62,8 @@ export function YouTubeRadar({ platformTabs }: { platformTabs?: ReactNode } = {}
       const [r, st, ct, pl] = await Promise.all([
         supabase.from("yt_radar").select("brand, name, posts, status, first_seen, last_seen").order("last_seen", { ascending: false }).limit(2000),
         supabase.from("ig_sync_state").select("data, at").eq("key", "yt_radar").maybeSingle(),
-        supabase.from("contacts").select("brand"),
-        supabase.from("creator_pool").select("handle"),
+        lireCarnet(),
+        lireScouting(),
       ]);
       if (!alive) return;
       if (r.error) {

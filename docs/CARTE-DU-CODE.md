@@ -577,6 +577,8 @@ commandes en base contiennent le secret des crons : ne jamais les recopier dans 
 | `birthdays.ts` | Anniversaires des créateurs (veille et jour J) | app (`useNotifications.ts`), `ttp-mcp` (`notifications`) |
 | `audience.ts` | Abonnés d'un créateur, tous réseaux (même règle que le Roster) | `ttp-mcp` |
 | `baseCreateurs.ts`, `niche.ts` | Tri et texte de la Base créateurs ; catégories du Scouting et niche devinée dans la bio | app (Base créateurs, Scouting, Sourcing), `ttp-mcp` (`base_createurs`) |
+| `baseCreateursDb.ts` | Lit tous les créateurs de la base, page après page, sans les marques ni les comptes pas encore lus | app (Base créateurs), `ttp-mcp` (`base_createurs`) |
+| `toutLire.ts` | Une longue table en entier : la base s'arrête à 1 000 lignes par requête, sans le dire (côté app : `src/lib/fetchAllRows.ts` ; `src/lib/lecturesEntieres.test.ts` refuse une lecture coupée) | `ttp-mcp`, `ig-sync`, `ig-sourcing`, `gmail-poll`, `copie-fichiers`, `tt-sync`, `yt-sync` |
 | `recrutement.ts`, `recrutementSuivi.ts` | Un compte de la Base est-il un bon créateur à recruter (option `pour_recruter`) ; suivi du recrutement d'une fiche du Scouting (premier contact, relances J+5 et J+12, dans `poolTracking`) | `ttp-mcp` (`base_createurs`, `createurs_a_contacter`, `noter_contact_createur`) |
 | `contactAjout.ts`, `contactTags.ts` | Ajout de contacts sans doublon (e-mail, LinkedIn ou @), par lots ; liste fermée des catégories d'un contact | `ttp-mcp` (`ajouter_contact`, `ajouter_contacts`), app (Contacts) |
 | `dejaEchange.ts` | Avant un brouillon : les derniers échanges avec ce destinataire, dans toutes les boîtes | `ttp-mcp` (`creer_brouillon_mail`) |

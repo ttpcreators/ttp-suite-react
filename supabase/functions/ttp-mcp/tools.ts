@@ -158,7 +158,8 @@ import { A_FAIRE_TOOLS } from "./aFaire.ts";
 import { VOIR_VENIR_TOOLS } from "./voirVenir.ts";
 import { outilsVisio } from "./visio.ts";
 import { negosPerdues, VENTES_TOOLS } from "./ventes.ts";
-import { cleanUser, construireBase, filtrerBase, ligneBase, type BaseCreateur, type BaseMeta, type BaseRow } from "../_shared/baseCreateurs.ts";
+import { cleanUser, construireBase, filtrerBase, ligneBase, type BaseCreateur, type BaseMeta } from "../_shared/baseCreateurs.ts";
+import { lireProfilsBase } from "../_shared/baseCreateursDb.ts";
 import { langueAVerifier, MAX_ABONNES_RECRUTEMENT, raisonPasRecrutable } from "../_shared/recrutement.ts";
 import { disposTexte, isMois, moisCourant, moisDecale } from "../_shared/disposDuMois.ts";
 import { genererDisposDuMois } from "../_shared/disposDuMoisDb.ts";
@@ -1964,7 +1965,7 @@ const tauxReponseTool: Tool = {
     const adresses = [...new Set(brouillons.flatMap((b) => b.a.map((x) => x.toLowerCase())))];
     const echanges: Echange[] = [];
     for (let i = 0; i < adresses.length; i += 200) {
-      const { data } = await sb.from("email_activity").select("contact_email, direction, created_at").in("contact_email", adresses.slice(i, i + 200)).gte("created_at", depuis).limit(10000);
+      const { data } = await parPages((de, fin) => sb.from("email_activity").select("contact_email, direction, created_at").in("contact_email", adresses.slice(i, i + 200)).gte("created_at", depuis).order("id").range(de, fin));
       echanges.push(...(((data as Echange[] | null) ?? [])));
     }
     return ok(texteTaux(tauxParAngle(brouillons, echanges), jours));
@@ -6284,31 +6285,22 @@ const baseCreateurs: Tool = {
     const a: Json = recruter
       ? { ...a0, abonnes_min: typeof a0.abonnes_min === "number" ? a0.abonnes_min : 100_000, abonnes_max: typeof a0.abonnes_max === "number" ? a0.abonnes_max : MAX_ABONNES_RECRUTEMENT + 1, sans_agence: true, hors_ttp: true }
       : a0;
-    // Avec un seuil d'abonnés et sans liste, on ne lit que cette tranche : relire les 15 000
-    // profils à chaque appel coûtait trop de calcul (le 24/11, six appels en même temps ont
-    // fait tomber le connecteur : « CPU Time exceeded »). Tri par nom : sans tri, la lecture
-    // par pages peut sauter ou doubler des lignes.
+    // Avec un seuil d'abonnés et sans liste, on ne lit que cette tranche : relire toute la base
+    // à chaque appel coûtait trop de calcul (le 24/11, six appels en même temps ont fait tomber
+    // le connecteur : « CPU Time exceeded »).
     const borne = { min: !str(a.liste, 120) && typeof a.abonnes_min === "number" && Number.isFinite(a.abonnes_min) ? a.abonnes_min : null, max: !str(a.liste, 120) && typeof a.abonnes_max === "number" && Number.isFinite(a.abonnes_max) ? a.abonnes_max : null };
-    const rows: BaseRow[] = [];
-    for (let from = 0; from < 30000; from += 1000) {
-      let q = sb.from("ig_profiles").select("username, data, at");
-      if (borne.min !== null) q = q.gte("data->followers", borne.min);
-      if (borne.max !== null) q = q.lt("data->followers", borne.max);
-      const { data, error } = await q.order("username").range(from, from + 999);
-      if (error) return fail(`Base illisible : ${error.message}`);
-      rows.push(...((data ?? []) as BaseRow[]));
-      if (!data || data.length < 1000) break;
-    }
-    const [m, cr, pl] = await Promise.all([
+    const [lus, m, cr, pl] = await Promise.all([
+      lireProfilsBase(sb, borne),
       sb.from("creator_base_meta").select("username, niche, ville, note, excluded"),
       sb.from("creators").select("handle, instagram"),
-      sb.from("creator_pool").select("handle"),
+      parPages((de, fin) => sb.from("creator_pool").select("handle").order("id").range(de, fin)),
     ]);
+    if (lus.error) return fail(`Base illisible : ${lus.error.message}`);
     const meta: Record<string, BaseMeta> = Object.fromEntries(((m.data ?? []) as BaseMeta[]).map((x) => [x.username, x]));
     const roster = new Set<string>();
     for (const c of (cr.data ?? []) as Json[]) for (const h of [c.instagram, c.handle]) if (h && cleanUser(String(h))) roster.add(cleanUser(String(h)));
     const scouting = new Set(((pl.data ?? []) as Json[]).map((x) => cleanUser(String(x.handle ?? ""))).filter(Boolean));
-    const base = construireBase(rows, meta, roster, scouting);
+    const base = construireBase(lus.rows, meta, roster, scouting);
     const now = Date.now();
 
     const liste = str(a.liste, 120);

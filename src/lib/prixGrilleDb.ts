@@ -8,6 +8,7 @@
  *     Scouting dans le blob agence (`poolTracking`, `athleteTracking` : relevés d'abonnés,
  *     engagement moyen Instagram).
  */
+import { fetchAllRows } from "./fetchAllRows";
 import { supabase } from "./supabase";
 import { getAppStateKey } from "./appState";
 import { lireCachet } from "../../supabase/functions/_shared/cachet.ts";
@@ -99,7 +100,7 @@ export async function chargerScouting(): Promise<ProfilPrix[] | null> {
   // Suivi du Scouting : clé à part (sa ligne seule), celui des sportifs dans le bloc commun.
   const suivi = (k: string) => getAppStateKey(k).then((v) => ({ v }), () => null);
   const [cp, ap, poolT, athT] = await Promise.all([
-    supabase.from("creator_pool").select("id,name,handle").order("sort_order"),
+    fetchAllRows<PoolRow>((de, a) => supabase.from("creator_pool").select("id,name,handle").order("sort_order").order("id").range(de, a)),
     supabase.from("athlete_pool").select("id,name,handle").order("sort_order"),
     suivi("poolTracking"),
     suivi("athleteTracking"),

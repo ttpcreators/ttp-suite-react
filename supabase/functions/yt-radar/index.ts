@@ -21,6 +21,7 @@ import { isPaid } from "../_shared/signals.ts";
 import { brandsInVideo, YT_KEY, yt, ytSaveQuota, ytUsage, ytUsedToday } from "../_shared/youtube.ts";
 import { couper, texteSur } from "../_shared/texteSur.ts";
 import { ecrireParLots } from "../_shared/ecritureLot.ts";
+import { toutLire } from "../_shared/toutLire.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 type Json = Record<string, unknown>;
@@ -129,14 +130,14 @@ Deno.serve(async (req: Request) => {
   const t0 = Date.now();
 
   // 1. Chaînes du roster et du Scouting.
-  const [cr, pl] = await Promise.all([sb.from("creators").select("handle, platform, status"), sb.from("creator_pool").select("handle")]);
+  const [cr, pl] = await Promise.all([sb.from("creators").select("handle, platform, status"), toutLire<{ handle: string | null }>((de, a) => sb.from("creator_pool").select("handle").order("id").range(de, a))]);
   const mine: { ref: { id?: string; handle?: string }; src: Src }[] = [];
   for (const c of (cr.data as { handle: string | null; platform: string | null; status: string | null }[] | null) ?? []) {
     if (!(c.platform ?? "").toLowerCase().includes("youtube") || (c.status ?? "actif").toLowerCase() === "inactif") continue;
     const ref = parseChannel(c.handle ?? "");
     if (ref) mine.push({ ref, src: "roster" });
   }
-  for (const p of (pl.data as { handle: string | null }[] | null) ?? []) {
+  for (const p of pl.data) {
     if (!/youtube\.com|youtu\.be/i.test(p.handle ?? "")) continue;
     const ref = parseChannel(p.handle ?? "");
     if (ref) mine.push({ ref, src: "scouting" });

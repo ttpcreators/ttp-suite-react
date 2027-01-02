@@ -3,6 +3,7 @@ import { fmtDay } from "@/lib/dates";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, EyeOff, ExternalLink, Hourglass, Plus, RotateCcw, Search } from "@/components/icons";
+import { lireCarnet, lireScouting } from "@/lib/carnetEntier";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
@@ -64,9 +65,9 @@ export function TikTokRadar({ platformTabs }: { platformTabs?: ReactNode } = {})
         supabase.from("tt_commercial").select("id, created, label, brands, creator, video_url, cover").gte("created", since).order("created", { ascending: false }).limit(10000),
         supabase.from("ig_sync_state").select("data, at").eq("key", "tt_radar").maybeSingle(),
         supabase.from("tt_brand_status").select("brand, status"),
-        supabase.from("contacts").select("brand"),
+        lireCarnet(),
         supabase.from("creators").select("tiktok, handle, platform"),
-        supabase.from("creator_pool").select("handle"),
+        lireScouting(),
       ]);
       if (!alive) return;
       if (r.error) {

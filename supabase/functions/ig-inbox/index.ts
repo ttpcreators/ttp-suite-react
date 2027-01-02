@@ -354,8 +354,8 @@ Deno.serve(async (req: Request) => {
   }
 
   // 5. Fiches contact : même @Instagram → conversation reliée, email, journal de prospection.
-  const { data: ctRaw } = await sb.from("contacts").select("id, instagram, email, touches, last_contacted").not("instagram", "is", null);
-  const contacts = (ctRaw as ContactRow[] | null) ?? [];
+  const { data: contacts, error: ctErr } = await readAll<ContactRow>((a, b) => sb.from("contacts").select("id, instagram, email, touches, last_contacted").not("instagram", "is", null).order("id").range(a, b));
+  if (ctErr) return fail("reseau", `fiches contact illisibles : ${ctErr.message}`);
   const byHandle = new Map<string, ContactRow>();
   for (const c of contacts) {
     const u = igUser(c.instagram).toLowerCase();
