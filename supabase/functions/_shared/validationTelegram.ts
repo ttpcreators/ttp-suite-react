@@ -19,6 +19,7 @@ import { carteAction, carteActionDecidee } from "./carteAction.ts";
 import { carteDecidee, carteMail, createurDuTitre, engagementsForts, titreCarte } from "./carteMail.ts";
 import { blocMailRecu, type MailRecu } from "./mailDeplie.ts";
 import { motifPerime } from "./cciLecture.ts";
+import { enCapitales } from "./miseEnPageTelegram.ts";
 import { estProspection, misDeCote, programmePlusTard, quandPart, raisonPasParti } from "./envoisValides.ts";
 export { createurDuTitre, titreCarte } from "./carteMail.ts";
 
@@ -275,7 +276,7 @@ export function messageProposition(a: Proposition, lot: LotMails | null = null, 
   const corps = contenu.length > max ? `${contenu.slice(0, max)}…\n(suite dans la page Agents)` : contenu;
   const carte = mail ? carteMail(a, 3000, { apres }) : carteAction(a);
   const text = carte ?? [
-    `<b>${esc(titre)}</b>${a.cible ? ` · ${esc(a.cible)}` : ""}`,
+    `${mail ? "✉️" : "⚙️"} <b>${esc(enCapitales(titre))}</b>${a.cible ? ` · ${esc(a.cible)}` : ""}`,
     a.contexte ? `<i>${esc(String(a.contexte).slice(0, 400))}</i>` : "",
     corps ? `<blockquote expandable>${esc(corps)}</blockquote>` : "",
   ].filter(Boolean).join("\n\n");
@@ -361,14 +362,14 @@ export function messageDecide(a: ActionGroupe, { modifie = false, nePasRepondre 
   const mail = a.type === "brouillon_mail";
   const perime = etat === "perimee" ? motifPerime(a.contexte) ?? "" : "";
   const [tete, detail] = ({
-    part: [`⏳ <b>${mail ? "Envoi en cours" : "En cours"}</b>`, raison ? `${phrase(raison)} Il part dès que possible.` : ""],
-    programme: [`🕘 <b>Part ${quandPart(a.reporte_jusqu, new Date(maintenant))}</b>`, ""],
-    etale: ["✅ <b>Validé</b>", "Il part aux heures de bureau."],
-    parti: ["✅ <b>Envoyé</b>", ""],
-    fait: ["✅ <b>Fait</b>", ""],
-    pas_parti: [`⚠️ <b>${mail ? "Pas parti" : "Pas fait"}</b>`, `${phrase(raisonPasParti(a.contexte) ?? "")} Alfred s'en occupe.`],
-    perimee: [`⌛ <b>${perime}</b>`, /changé/.test(perime) ? "Alfred te renvoie la carte à jour." : ""],
-    refusee: modifie ? ["✏️ <b>Modifié</b>", "Alfred refait le mail."] : nePasRepondre ? ["🚫 <b>Pas de réponse</b>", ""] : retire ? ["➖ <b>Retiré</b>", phrase(retire)] : ["❌ <b>Refusé</b>", ""],
+    part: [`⏳ <b>${mail ? "ENVOI EN COURS" : "EN COURS"}</b>`, raison ? `${phrase(raison)} Il part dès que possible.` : ""],
+    programme: [`🕘 <b>${enCapitales(`Part ${quandPart(a.reporte_jusqu, new Date(maintenant))}`)}</b>`, ""],
+    etale: ["✅ <b>VALIDÉ</b>", "Il part aux heures de bureau."],
+    parti: ["✅ <b>ENVOYÉ</b>", ""],
+    fait: ["✅ <b>FAIT</b>", ""],
+    pas_parti: [`⚠️ <b>${mail ? "PAS PARTI" : "PAS FAIT"}</b>`, `${phrase(raisonPasParti(a.contexte) ?? "")} Alfred s'en occupe.`],
+    perimee: ["⌛ <b>PÉRIMÉE</b>", `${phrase(perime.replace(/^Périmée : /, ""))}${/changé/.test(perime) ? " Alfred te renvoie la carte à jour." : ""}`],
+    refusee: modifie ? ["✏️ <b>MODIFIÉ</b>", "Alfred refait le mail."] : nePasRepondre ? ["🚫 <b>PAS DE RÉPONSE</b>", ""] : retire ? ["➖ <b>RETIRÉ</b>", phrase(retire)] : ["❌ <b>REFUSÉ</b>", ""],
   } as Record<Exclude<Etat, "attend">, [string, string]>)[etat];
   const text = mail ? carteDecidee(a, tete, { suite: etat === "parti", detail }) : carteActionDecidee(a, tete, detail);
   const createur = mail ? createurDuTitre(titreCarte(a.contexte)) : null;
@@ -390,10 +391,10 @@ export function messageLot(rows: ActionGroupe[], { maintenant = Date.now(), rais
   const nom = (a: ActionGroupe) => titreCarte(a.contexte) ?? String(a.cible ?? "").replace(/^À : /, "");
   const nb = (n: number, un: string, plus: string) => `${n} ${n > 1 ? plus : un}`;
   const tete = attend.length
-    ? `<b>${mails(attend.length)} à confirmer</b>`
+    ? `✉️ <b>${enCapitales(`${mails(attend.length)} à confirmer`)}</b>`
     : part.length
-      ? `⏳ <b>${mails(part.length)} ${part.length > 1 ? "partent" : "part"}</b>`
-      : partis.length ? `✅ <b>${nb(partis.length, "mail envoyé", "mails envoyés")}</b>` : etales.length ? `✅ <b>${nb(etales.length, "mail validé", "mails validés")}</b>` : "<b>Plus rien à confirmer</b>";
+      ? `⏳ <b>${enCapitales(`${mails(part.length)} ${part.length > 1 ? "partent" : "part"}`)}</b>`
+      : partis.length ? `✅ <b>${enCapitales(nb(partis.length, "mail envoyé", "mails envoyés"))}</b>` : etales.length ? `✅ <b>${enCapitales(nb(etales.length, "mail validé", "mails validés"))}</b>` : "✅ <b>PLUS RIEN À CONFIRMER</b>";
   const raison = [...raisons.entries()].find(([id]) => part.some((a) => a.id === id))?.[1];
   const ajouts = [
     (attend.length || part.length) && partis.length ? nb(partis.length, "déjà envoyé", "déjà envoyés") : "",
@@ -430,19 +431,38 @@ export function messageLot(rows: ActionGroupe[], { maintenant = Date.now(), rais
   return { text: tient(text), boutons, fini: !attend.length && !part.length };
 }
 
+/** L'icône d'une alerte : celle que son texte porte déjà, sinon celle de son sujet. Jamais deux. */
+const ICONES_ALERTES: [RegExp, string][] = [
+  [/^contr[ôo]le du matin/i, "⚠️"], [/^(?:sauvegarde|copie des fichiers)/i, "💾"], [/^visio réservée/i, "📅"],
+  [/sa page de vente$/i, "👀"], [/est d'accord$/i, "👍"], [/^contrat signé/i, "✍️"],
+];
+const EMOJIS = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]\u{FE0F}?|\u{FE0F}|\u{200D}/gu;
+/** Les alertes écrites sans « : » : le titre, sa précision entre parenthèses, la suite. */
+const SANS_DEUX_POINTS = /^(Bug dans l'app|.{2,50}? (?:vient d'ouvrir|a rouvert) sa page de vente)(?: \(([^)]*)\))?[,.]\s*(.*)$/;
+
 /**
- * Une alerte du serveur, présentée sobrement (demande de Marc, 29/11/2026 : « classe, pro,
- * concis, pas surchargé en emojis ») : sans emoji, le titre en gras, le détail en dessous.
- * « 💶 Facture payée : F-12 · Nova · 1 500 € » → « <b>Facture payée</b>\nF-12 · Nova · 1 500 € ».
- * Tout le texte est échappé : un nom de marque ne met rien en forme.
+ * Une alerte du serveur : une icône, un titre en gras et en capitales, le détail dessous, les montants en
+ * gras (demande de Marc, 2 janvier 2027). Le reste de sa demande du 29/11/2026 tient toujours : « classe,
+ * pro, concis, pas surchargé en emojis », donc une seule icône par alerte.
+ * « 💶 Facture payée : F-12 · Nova · 1 500 € » → « 💶 <b>FACTURE PAYÉE</b>\nF-12 · Nova · <b>1 500 €</b> ».
+ * Tout le texte est échappé : un nom de marque ne met rien en forme. Le lien vers l'app se touche.
  */
 export function alerteHtml(texte: string): string {
-  const brut = String(texte ?? "")
-    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]|\u{FE0F}|\u{200D}/gu, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  const m = /^([^:]{3,60}?) : (.+)$/.exec(brut);
+  const entier = String(texte ?? "");
+  const lien = /\sOuvrir dans l'app : (https:\/\/app\.ttpcreators\.pro\/\S*)\s*$/.exec(entier);
+  const corps = lien ? entier.slice(0, lien.index) : entier;
+  const brut = corps.replace(EMOJIS, "").replace(/\s+/g, " ").trim();
   // Une phrase prend sa majuscule (« l'iMac… » → « L'iMac… »), jamais une adresse ni une référence.
   const maj = (t: string) => (/^[a-zà-ÿ][a-zà-ÿ]*['’\s]/.test(t) ? t.charAt(0).toLocaleUpperCase("fr") + t.slice(1) : t);
-  return m ? `<b>${esc(m[1])}</b>\n${esc(maj(m[2]))}` : esc(brut);
+  const s = SANS_DEUX_POINTS.exec(brut);
+  const m = s ? null : /^([^:]{3,60}?) : (.+)$/.exec(brut);
+  const titre = s?.[1] ?? m?.[1] ?? "";
+  const detail = s ? [s[2] ? phrase(s[2]) : "", maj(s[3])].filter(Boolean).join(" ") : maj(m?.[2] ?? (titre ? "" : brut));
+  const icone = corps.match(EMOJIS)?.find((x) => x.length > 1 || /\p{Extended_Pictographic}/u.test(x)) ?? ICONES_ALERTES.find(([r]) => r.test(titre))?.[1];
+  const montants = (t: string) => t.replace(/\d[\d \u00a0\u202f]*(?:[.,]\d+)?[ \u00a0\u202f]?€(?:[ \u00a0](?:HT|TTC)(?!\p{L}))?/gu, "<b>$&</b>");
+  return [
+    titre ? `${icone ? `${icone} ` : ""}<b>${esc(enCapitales(titre))}</b>` : "",
+    detail ? `${!titre && icone ? `${icone} ` : ""}${montants(esc(detail))}` : "",
+    lien ? `<a href="${esc(lien[1]).replace(/"/g, "%22")}">Ouvrir dans l'app</a>` : "",
+  ].filter(Boolean).join("\n");
 }

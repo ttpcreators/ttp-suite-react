@@ -195,6 +195,21 @@ export const AVIS_DIT: Record<Avis, string> = { oui: "oui", a_revoir: "à revoir
 export const CANAL_DIT: Record<Canal, string> = { site: "par le site", mail: "par mail", dm: "en DM", whatsapp: "sur WhatsApp", recommandation: "sur recommandation" };
 export const frJour = (j: string) => new Date(`${j}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" }).replace(/^1 /, "1er ");
 
+/**
+ * « Zoé Test (@zoe.test) » : Marc touche le @ et voit qui c'est (sa demande du 2 janvier 2027). TikTok se
+ * dit, pour que le lien ouvre le bon profil (miseEnPageTelegram.ts et mise-en-page.mjs).
+ */
+export const nomEtCompte = (x: { nom: string; compte: string; lien: string }): string =>
+  `${x.nom}${x.compte ? ` (${x.compte}${x.lien.includes("tiktok.com") ? ", TikTok" : ""})` : ""}`;
+const mots = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+/** « Nino » et « Nino Test » : la même personne. « Zoé Test » et « Nino Test », à la même adresse : un agent, deux créateurs. */
+export function memeNom(a: unknown, b: unknown): boolean {
+  const [x, y] = [mots(a), mots(b)];
+  return !x.length || !y.length || x[0] === y[0] || x.every((m) => y.includes(m)) || y.every((m) => x.includes(m));
+}
+/** Ce qu'Alfred lit quand le @ manque sur la fiche. */
+export const SANS_COMPTE = "Son @ manque : cherche le (sa signature, ses pièces jointes, le web), puis noter_candidature avec `profil` (son nom ou son adresse) et `compte`. Marc veut ouvrir son profil d'un toucher. Introuvable, dis le lui.";
+
 /** Une ligne pour Alfred : qui, depuis quand, son avis, où ça en est. */
 export function ligneCand(x: Candidat): string {
   const c = x.cand;
@@ -205,7 +220,7 @@ export function ligneCand(x: Candidat): string {
       ? c.suite ? `${c.suite.quoi}, le ${frJour(c.suite.le)}` : x.status === "signe" ? "signé" : "aucune prochaine étape notée"
       : `refusée${c.decideLe ? ` le ${frJour(c.decideLe)}` : ""}${c.pourquoi ? ` : ${c.pourquoi}` : ""}`;
   return [
-    `${x.nom}${x.compte ? ` (${x.compte}${x.lien.includes("tiktok.com") ? ", TikTok" : ""})` : ""}`,
+    nomEtCompte(x) + (x.compte || e === "refusee" ? "" : " (son @ manque)"),
     x.abonnes != null ? `${x.abonnes.toLocaleString("fr-FR")} abonnés` : "",
     x.niche,
     `reçue le ${frJour(c.recue)} ${CANAL_DIT[c.canal]}${c.avant ? ` (déjà ${c.avant})` : ""}`,

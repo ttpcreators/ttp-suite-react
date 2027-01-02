@@ -115,11 +115,11 @@ describe("la question du soir : une visio finie sans résultat", () => {
   });
   it("le message se lit d'un coup d'œil, le titre de l'invitation est échappé, les boutons tiennent dans Telegram", () => {
     const m = messageVisios([v], JOUR);
-    expect(m.text).toContain("<b>TON APPEL, IL A DONNÉ QUOI ?</b>\nVisio &lt;Marque&gt; &amp; Co (aujourd'hui à 15:00)");
+    expect(m.text).toContain("📞 <b>TON APPEL, IL A DONNÉ QUOI ?</b>\nVisio &lt;Marque&gt; &amp; Co (aujourd'hui à 15 h)");
     expect(m.plain).toContain("Visio <Marque> & Co");
     expect(m.boutons).toEqual([[{ text: "Pas eu lieu", callback_data: `visio-non:${ID}` }, { text: "Rien à suivre", callback_data: `visio-rien:${ID}` }]]);
     const deux = messageVisios([v, { ...v, jour: "2026-12-28", titre: "Call une agence au nom très long" }], JOUR);
-    expect(deux.plain).toMatch(/TES 2 APPELS[\s\S]*le 28\/12 à 15:00/);
+    expect(deux.plain).toMatch(/TES 2 APPELS[\s\S]*le 28\/12 à 15 h/);
     for (const b of deux.boutons.flat()) expect(Buffer.byteLength(b.callback_data)).toBeLessThanOrEqual(64);
   });
   it("un toucher est noté par l'app ; Alfred ne travaille que pour recaler, ou si l'app n'a pas pu", () => {
@@ -224,7 +224,7 @@ describe("juste après un appel", () => {
     await tour(a("14:54"));
     await tour(a("15:30"));
     expect(partis).toHaveLength(1);
-    expect(partis[0]).toContain("Call 1 (aujourd'hui à 15:00)");
+    expect(partis[0]).toContain("Call 1 (aujourd'hui à 15 h)");
     rmSync(here, { recursive: true, force: true });
   });
 });

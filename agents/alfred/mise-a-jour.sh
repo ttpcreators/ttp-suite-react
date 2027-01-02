@@ -17,6 +17,12 @@ note() { echo "$(date '+%Y-%m-%d %H:%M') $*" >> "$LOG"; }
 dire() { (cd "$DEST" && node telegram.mjs texte "$1" >> "$LOG" 2>&1); }
 # Marc a demandé « /maj » : il sait toujours ce qui se passe. La nuit, seulement le journal.
 dire_si_demande() { [[ -z "$ALFRED_MAJ_DEMANDEE" ]] || dire "$1"; }
+# Le titre de la PR, dit simplement : « Alfred : le lien suivi est inclus (#12) » → « Le lien suivi est inclus. »
+nouveaute() {
+  local LC_ALL=fr_FR.UTF-8 t="${1#Alfred : }"
+  t="${t% \(\#<->\)}"
+  print -r -- "${(U)t[1]}${t[2,-1]}."
+}
 
 # Une seule mise à jour à la fois (31 décembre 2026 : trois « /maj » attendaient en même temps, sans un
 # mot). La seconde laisse une marque : la première revérifie à la fin s'il y a plus récent.
@@ -65,7 +71,7 @@ titre=$(print -r -- "$info" | node -e 'let s="";process.stdin.on("data",d=>s+=d)
 # Déjà la dernière : rien à faire. Sur « /maj » de Marc (ALFRED_MAJ_DEMANDEE), il le sait.
 if [[ "$(cat "$DEST/etat/version-programme" 2>/dev/null)" == "$sha" ]]; then
   (cd "$DEST" && reveiller_ecoute) >> "$LOG" 2>&1 && note "écoute muette, relancée"
-  [[ -n "$ALFRED_MAJ_DEMANDEE" ]] && (cd "$DEST" && node telegram.mjs texte "Déjà à jour : ${titre:-dernière version}." >> "$LOG" 2>&1)
+  [[ -n "$ALFRED_MAJ_DEMANDEE" ]] && (cd "$DEST" && node telegram.mjs texte "**Déjà à jour**"$'\n'"$(nouveaute "${titre:-dernière version}")" >> "$LOG" 2>&1)
   exit 0
 fi
 
@@ -79,7 +85,7 @@ if ! github -f --max-time 300 "https://api.github.com/repos/$REPO/tarball/$sha" 
 fi
 neuf="$tmp/alfred"
 # Contrôle avant d'installer : les fichiers attendus sont là et lisibles.
-for f in installer.sh alfred.sh verrou.sh ecoute.sh telegram.mjs spark.mjs passage.mjs contrats.mjs texte.mjs photo.mjs fiche.mjs CLAUDE.md mise-a-jour.sh fiches/points.md; do
+for f in installer.sh alfred.sh verrou.sh ecoute.sh mise-en-page.mjs telegram.mjs spark.mjs passage.mjs contrats.mjs texte.mjs photo.mjs fiche.mjs CLAUDE.md mise-a-jour.sh fiches/points.md; do
   [ -s "$neuf/$f" ] || { note "version $sha incomplète ($f manquant), pas installée"; dire_si_demande "Cette mise à jour est incomplète, je ne l'installe pas. Je reste sur ma version actuelle."; exit 0; }
 done
 # Tous les scripts, pas une liste à la main : un module ajouté plus tard est vérifié aussi (1er janvier 2027).
@@ -152,7 +158,7 @@ if (( installe == 0 )); then
   (cd "$DEST" && node telegram.mjs raccourcis >> "$LOG" 2>&1)
   (cd "$DEST" && node telegram.mjs clavier >> "$LOG" 2>&1)
   note "installé : $sha · $titre"
-  (( muette )) || dire "${ALFRED_MAJ_DEMANDEE:+✅ }Mis à jour. Nouveauté : ${titre:-version du $(date '+%d/%m')}."
+  (( muette )) || dire "**Mise à jour installée**"$'\n'"$(nouveaute "${titre:-version du $(date '+%d/%m')}")"
 else
   note "installation ratée ($sha)"
   if (( muette )); then :

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ECARTS, LECTURE_MAX, candDeLaNote, choisirCand, etatCand, jourPlusTard, ligneCand, lireCand, montree, rouvrirCand, type Candidat, type SuiviCand } from "./candidature.ts";
+import { ECARTS, LECTURE_MAX, candDeLaNote, choisirCand, etatCand, jourPlusTard, ligneCand, lireCand, montree, nomEtCompte, rouvrirCand, type Candidat, type SuiviCand } from "./candidature.ts";
 import { ligneAutreReseau, ligneCandidature, ligneScouting } from "./siteLead.ts";
 
 const suivi = (o: Partial<SuiviCand> = {}): SuiviCand => ({ recue: "2026-12-28", canal: "mail", montrees: 0, dernier: null, prochain: null, ...o });
@@ -137,4 +137,12 @@ it("la ligne d'Alfred dit qui, depuis quand, son avis et la suite", () => {
   expect(ligneCand(fiche("2", { recue: "2027-01-01" }))).toContain("reçue le 1er janvier par mail · pas encore lue · pas encore montrée");
   expect(ligneCand(fiche("3", { decision: "oui" }, { status: "discussion" }))).toContain("aucune prochaine étape notée");
   expect(ligneCand(fiche("4", { decision: "non", decideLe: "2027-01-05", pourquoi: "trop tôt" }, { status: "ecarte" }))).toContain("refusée le 5 janvier : trop tôt");
+});
+
+it("le nom et son @, pour ouvrir le profil d'un toucher ; sans @, la ligne le dit tant que Marc n'a pas tranché", () => {
+  expect(nomEtCompte({ nom: "Zoé Test", compte: "@zoe.test", lien: "https://www.instagram.com/zoe.test/" })).toBe("Zoé Test (@zoe.test)");
+  expect(nomEtCompte({ nom: "Zoé Test", compte: "@zoe.test", lien: "https://www.tiktok.com/@zoe.test" })).toBe("Zoé Test (@zoe.test, TikTok)");
+  expect(nomEtCompte({ nom: "Zoé Test", compte: "", lien: "" })).toBe("Zoé Test");
+  expect(ligneCand(fiche("6", {}, { compte: "" }))).toContain("Zoé 6 (son @ manque) · Fitness");
+  expect(ligneCand(fiche("7", { decision: "non", decideLe: "2027-01-05" }, { compte: "", status: "ecarte" }))).not.toContain("son @ manque");
 });

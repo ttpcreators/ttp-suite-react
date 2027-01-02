@@ -57,7 +57,7 @@ function banc() {
   const chemin = `export PATH="${bin}:${join(process.execPath, "..")}:`;
   writeFileSync(join(depot, "mise-a-jour.sh"), maj.replace('export PATH="', chemin));
   // Faux Telegram : note les messages, et l'écoute « repart » tout de suite.
-  writeFileSync(join(depot, "telegram.mjs"), 'import { appendFileSync } from "node:fs";\nif (process.argv[2] === "texte") appendFileSync("etat/dits", process.argv[3] + "\\n");\n');
+  writeFileSync(join(depot, "telegram.mjs"), 'import { appendFileSync } from "node:fs";\nif (process.argv[2] === "texte") appendFileSync("etat/dits", process.argv[3].replaceAll("\\n", " ") + "\\n");\n');
   const outil = (nom: string, texte: string) => { writeFileSync(join(bin, nom), `#!/bin/zsh\n${texte}\n`); chmodSync(join(bin, nom), 0o755); };
   outil("curl", `cat > /dev/null\ncase "$*" in\n*tarball*) tar -cz -C "${home}" depot/agents/alfred ;;\n*) print -r -- "[{\\"sha\\":\\"$(cat "${home}/sha")\\",\\"commit\\":{\\"message\\":\\"Version $(cut -c1 "${home}/sha")\\"}}]"; print -n 200 ;;\nesac`);
   // Faux launchd : un service arrêté met `lenteur` secondes à partir, et refuse d'être relancé d'ici là (comme le
@@ -110,7 +110,7 @@ describe.skipIf(!surMac).concurrent("« /maj » pendant qu'Alfred travaille", ()
     b.finir();
     await fin;
     expect(b.dits()[0]).toContain("Je finis d'abord le passage en cours");
-    expect(b.dits().at(-1)).toBe("✅ Mis à jour. Nouveauté : Version a.");
+    expect(b.dits().at(-1)).toBe("**Mise à jour installée** Version a.");
     expect(b.dits()).toHaveLength(2);
     expect(existsSync(join(b.home, "passage-fini"))).toBe(true);
     expect(b.installee()).toBe("a".repeat(40));
@@ -176,7 +176,7 @@ describe.skipIf(!surMac).concurrent("l'écoute repart toujours après une mise �
     await b.maj();
     expect(tourne(b)).toBe(true);
     expect(b.installee()).toBe("b".repeat(40));
-    expect(b.dits().at(-1)).toBe("✅ Mis à jour. Nouveauté : Version b.");
+    expect(b.dits().at(-1)).toBe("**Mise à jour installée** Version b.");
   });
 
   it("elle met plus longtemps que prévu : encore là n'est pas relancée, on insiste", { timeout: 120_000 }, async () => {
@@ -211,7 +211,7 @@ describe.skipIf(!surMac).concurrent("l'écoute repart toujours après une mise �
     expect(tourne(b)).toBe(true);
     expect(existsSync(join(b.home, "charge-com.ttp.alfred"))).toBe(true);
     expect(b.installee()).toBe("a".repeat(40));
-    expect(b.dits().at(-1)).toBe("✅ Mis à jour. Nouveauté : Version a.");
+    expect(b.dits().at(-1)).toBe("**Mise à jour installée** Version a.");
   });
 
   it("launchd refuse pour de bon : Marc sait quoi faire, et la version sera réinstallée", { timeout: 120_000 }, async () => {
@@ -240,6 +240,7 @@ describe.skipIf(!surMac).concurrent("l'écoute repart toujours après une mise �
     writeFileSync(join(b.d, "etat/ecoute-vu"), String(Date.now() - 700_000));
     await b.maj();
     expect(tourne(b)).toBe(true);
+    expect(b.dits().at(-1)).toBe("**Déjà à jour** Version a.");
   });
 
   const reveiller = (b: ReturnType<typeof banc>, avant = "", pauseS = "0") => {

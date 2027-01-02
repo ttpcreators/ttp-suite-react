@@ -8,6 +8,7 @@
 // titre d'un résultat de recherche public. L'adresse mail ne part jamais dans une recherche.
 // Logique PURE, testée par quiEcrit.test.ts.
 // ============================================================================
+import { memeNom, nomEtCompte, SANS_COMPTE } from "./candidature.ts";
 import { cleMarque } from "./quiEstCe.ts";
 
 type J = Record<string, unknown>;
@@ -45,23 +46,39 @@ export function nomProbable(nom: string, email: string): { nom: string; devine: 
   return m ? { nom: `${maj(m[1])} ${maj(m[2])}`, devine: true } : { nom, devine: false };
 }
 
+/** Un créateur du Scouting : il nous a écrit, ou nous l'avons repéré. */
+export type DuScouting = { nom: string; compte: string; lien: string };
 export type ContactLu = { id: string; person?: string | null; brand?: string | null; role?: string | null; linkedin?: string | null };
 
-/** La ligne en tête d'un fil lu. Null : un automate, rien à dire. Seulement des infos de l'app, jamais celles du mail. */
-export function ligneQuiEcrit(email: string, d: { contact?: ContactLu | null; profil?: J | null; createur?: string | null }): string | null {
+const lettres = (x: unknown) => String(x ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+/** L'adresse porte son compte ou son prénom (« zoe.test@ », « contact@zoetest.fr ») : c'est la sienne, même sous un pseudo. */
+function adresseALui(email: string, s: DuScouting): boolean {
+  const [local, domaine] = [lettres(email.split("@")[0]), lettres(domaineDe(email).replace(/\.[a-z]+$/, ""))];
+  const [compte, prenom] = [lettres(s.compte), lettres(s.nom.split(/\s/)[0])];
+  return (compte.length > 4 && (local.includes(compte) || domaine.includes(compte))) || (prenom.length > 2 && local.includes(prenom));
+}
+/** Le nom affiché n'est pas celui de la fiche, et rien ne dit que l'adresse est la sienne : peut-être son agent. */
+const unAutre = (email: string, nom: string | undefined, s: DuScouting) => !!nom && !memeNom(nom, s.nom) && !adresseALui(email, s);
+const PAS_SUR = "son agent, ou lui sous un autre nom, la signature le dit";
+
+/** La ligne en tête d'un fil lu. Null : un automate, rien à dire. Seulement des infos de l'app, jamais celles du mail (`nom` : l'expéditeur affiché, comparé, jamais recopié). */
+export function ligneQuiEcrit(email: string, d: { nom?: string; contact?: ContactLu | null; profil?: J | null; createur?: string | null; scouting?: DuScouting | null }): string | null {
   if (adresseAutomatique(email)) return null;
   if (d.createur) return `[Qui écrit] ${d.createur}, créateur du roster (dossier_createur pour son contexte).`;
   const c = d.contact;
+  const s = d.scouting;
+  if (s && !c && unAutre(email, d.nom, s)) return `[Qui écrit] ${email} : l'adresse notée pour ${nomEtCompte(s)}, créateur du Scouting, mais un autre nom est affiché : ${PAS_SUR}. Devant Marc, ne dis pas que c'est lui avant de le savoir.`;
+  if (s && !c) return `[Qui écrit] ${nomEtCompte(s)}, créateur du Scouting (candidatures avec son adresse : s'il a demandé à nous rejoindre, et où ça en est). ${s.compte ? "Devant Marc, toujours avec son @." : SANS_COMPTE}`;
   if (!c) return `[Qui écrit] ${email} : inconnu de l'app. S'il attend une réponse ou fait naître une tâche : qui_ecrit d'abord (qui il est, son poste, sa société), puis tu réponds.`;
   const p = d.profil ?? {};
   const traits = [p.style, p.delai, p.decideur ? `décide : ${t(p.decideur, 60)}` : ""].map((x) => t(x, 80)).filter(Boolean).join(", ");
   const nom = t(c.person, 80) || email;
-  return `[Qui écrit] ${nom}${t(c.role) ? `, ${t(c.role, 80)}` : ""}${t(c.brand) ? ` (${t(c.brand, 60)})` : ""}.${traits ? ` ${traits}.` : ""}${t(c.role) ? "" : " Son poste n'est pas noté : qui_ecrit le retrouve."}`;
+  return `[Qui écrit] ${nom}${t(c.role) ? `, ${t(c.role, 80)}` : ""}${t(c.brand) ? ` (${t(c.brand, 60)})` : ""}.${traits ? ` ${traits}.` : ""}${t(c.role) ? "" : " Son poste n'est pas noté : qui_ecrit le retrouve."}${s?.compte ? ` Aussi au Scouting : ${nomEtCompte(s)}.` : ""}`;
 }
 
 export type DossierPersonne = {
   email: string; nom: string; marque: string;
-  contact: (ContactLu & J) | null; profil: J | null; createur: string | null;
+  contact: (ContactLu & J) | null; profil: J | null; createur: string | null; scouting?: DuScouting | null;
   /** Mails notés par l'app avec cette adresse, du plus récent au plus ancien. */
   mails: { direction?: string | null; subject?: string | null; created_at?: string | null }[];
   total: number;
@@ -102,11 +119,20 @@ export function alertesPersonne(d: DossierPersonne): string[] {
 
 export function texteQuiEcrit(d: DossierPersonne): string {
   if (d.createur) return `# Qui écrit · ${d.createur}\nCréateur du roster : dossier_createur donne tout son contexte.`;
+  if (d.scouting && !d.contact && !unAutre(d.email, d.nom, d.scouting)) {
+    return [
+      `# Qui écrit · ${nomEtCompte(d.scouting)}`,
+      `Créateur du Scouting. S'il a demandé à nous rejoindre, candidatures (profil « ${d.email} ») donne sa demande, ta lecture et la réponse de Marc.${d.scouting.compte ? "" : ` ${SANS_COMPTE}`}`,
+      `- Échanges : ${d.total ? `${d.total} mail(s), le dernier le ${jour(d.mails[0]?.created_at)}` : "premier contact"}.`,
+      "", `La ligne pour Marc, sur la carte du mail ou sous la tâche : « Qui : ${nomEtCompte(d.scouting)}, créateur ».`,
+    ].join("\n");
+  }
   const { nom } = nomProbable(d.nom || t(d.contact?.person), d.email);
   const marque = d.marque || t(d.contact?.brand);
   const c = d.contact;
   const l = [`# Qui écrit · ${nom || d.email}${marque ? ` (${marque})` : ""}`, ...alertesPersonne(d).map((x) => `⚠️ ${x}`)];
   l.push(c ? `- Fiche contact : ${[t(c.person), t(c.role) || "poste pas noté", t(c.linkedin) ? "LinkedIn noté" : "LinkedIn pas noté"].filter(Boolean).join(" · ")} [contact ${c.id}]` : "- Fiche contact : aucune.");
+  if (d.scouting) l.push(unAutre(d.email, d.nom, d.scouting) ? `- Cette adresse est notée pour ${nomEtCompte(d.scouting)}, créateur du Scouting : ${PAS_SUR}.` : `- Aussi au Scouting : ${nomEtCompte(d.scouting)}.`);
   const p = d.profil;
   if (p) l.push(`- Sa façon de travailler : ${[p.style, p.delai, p.decideur && `décide : ${t(p.decideur)}`, p.leviers && `avance avec : ${t(p.leviers)}`, p.freins && `bloque sur : ${t(p.freins)}`].filter(Boolean).map((x) => t(x, 160)).join(" ; ") || t(p.note, 200)}`);
   l.push(d.total ? `- Échanges : ${d.total} mail(s), le dernier le ${jour(d.mails[0]?.created_at)}` : "- Échanges : premier contact.");

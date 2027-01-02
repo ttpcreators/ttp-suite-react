@@ -4,25 +4,20 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error : module JavaScript d'Alfred, sans types.
-import { fichierPourMarc, audiosALaFin, choisirVoix, alleger, colorer, promptVocabulaire, libelleCourt, rangerBoutons, separerUrgences, sujetAuto, debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, lireMailLinkedin, trierLinkedin, alerteLinkedin, demandeLinkedin, enVacances, passerLinkedin, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, changerCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, escapeCode, escapeMd, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, gardePourLeSoir, marcAVraimentEcrit, soirEncoreAVenir, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
+import { fichierPourMarc, audiosALaFin, choisirVoix, alleger, colorer, promptVocabulaire, libelleCourt, rangerBoutons, separerUrgences, sujetAuto, debitVideo, lienReseau, nomPieceMail, prendreLaPlace, ecrireSkill, ligneEvenement, trierEvenements, lireMailLinkedin, trierLinkedin, alerteLinkedin, demandeLinkedin, enVacances, passerLinkedin, messageDemande, reponseDepuis, origineTransfert, texteDuMail, ajouterCommandes, changerCommandes, carteDepuis, cleSujet, commandeFixe, doitSonner, enHtml, extraireSujet, graphiqueHtml, ligneRemise, messageMail, aEnvoyerWhatsApp, boutonsLiens, chunks, clavier, commandesDepuis, COMMANDES_DE_BASE, menuDepuis, clavierConfirmation, etapeToucher, dossierEnvoi, dueReminders, extraireLiens, fichierRecuIds, fichiersPrets, frameTimes, lienSimple, marcMessages, mediaOf, messagesFor, nomAffiche, nomContrat, contratDepuisJson, nomPieceJointe, pdfArgs, refusPiece, trouverLien, idOuiWhatsApp, demandeMaj, texteParle, idLotWhatsApp, planLotWhatsApp, contenuLot, toucherToutEnvoyer, clavierApresLot, lireModifierWa, consignesModifierWa, messageNePasRepondre, PHRASE_LECON, lireCorrectionMail, consignesModifierMail, passageMuet, retenuEnSilence, gardePourLeSoir, marcAVraimentEcrit, soirEncoreAVenir, teteCarte, citeCarte, estGroupe, clavierPourChat, send, envoyerFichiers } from "../telegram.mjs";
 
 describe("Alfred : messages Telegram", () => {
-  it("échappe le MarkdownV2 hors et dans un bloc de code", () => {
-    expect(escapeMd("Pour Anne-Sophie (WhatsApp).")).toBe("Pour Anne\\-Sophie \\(WhatsApp\\)\\.");
-    expect(escapeCode("prix : 1 200 € `net` \\ ok")).toBe("prix : 1 200 € \\`net\\` \\\\ ok");
-  });
-
   it("met un texte WhatsApp dans un bloc à copier, avec un repli sans mise en forme", () => {
-    const [m] = messagesFor("02-whatsapp.txt", "Pour Léa sur WhatsApp\nCoucou Léa !\nTon tournage est demain.");
-    expect(m.md).toBe(true);
-    expect(m.text).toBe("Pour Léa sur WhatsApp\n```\nCoucou Léa !\nTon tournage est demain.\n```");
-    expect(m.plain).toBe("Pour Léa sur WhatsApp\n\nCoucou Léa !\nTon tournage est demain.");
+    const [m] = messagesFor("02-whatsapp.txt", "Pour Léa sur WhatsApp\nCoucou Léa <3 !\nTon tournage est demain.");
+    expect(m.html).toBe(true);
+    expect(m.text).toBe("💬 <b>POUR LÉA</b> · WhatsApp\n<pre>Coucou Léa &lt;3 !\nTon tournage est demain.</pre>");
+    expect(m.plain).toBe("Pour Léa sur WhatsApp\n\nCoucou Léa <3 !\nTon tournage est demain.");
   });
 
   it("met le résumé en forme légère et ignore un fichier vide", () => {
     expect(messagesFor("01-resume.txt", "Rien de neuf.\nAlfred")).toEqual([{ text: "Rien de neuf.\nAlfred", html: true, plain: "Rien de neuf.\nAlfred" }]);
     const [m] = messagesFor("01-resume.txt", "**Point du matin**\nURGENT : facture <Filaya> & relance\n> citation\nOuvrir dans l'app : https://app.ttpcreators.pro/?open=mails");
-    expect(m.text).toBe("<b>POINT DU MATIN</b>\n\n🔴 <b>URGENT</b> : facture &lt;Filaya&gt; &amp; relance\n<blockquote>citation</blockquote>");
+    expect(m.text).toBe("☀️ <b>POINT DU MATIN</b>\n\n🔴 <b>URGENT</b> : facture &lt;Filaya&gt; &amp; relance\n<blockquote>citation</blockquote>");
     expect(m.boutons).toEqual([[{ text: "Ouvrir dans l'app", web_app: { url: "https://app.ttpcreators.pro/?open=mails" } }]]);
     expect(messagesFor("03-whatsapp.txt", "  \n")).toEqual([]);
   });
@@ -41,7 +36,7 @@ describe("Alfred : messages Telegram", () => {
       "Mail à Erwann (Marque Test) · réponds « oui Erwann » pour l'envoyer\nÀ : erwann@exemple.fr · Objet : Rendez vous\n\nBonjour Erwann,\nLequel vous arrange ?\n\nÀ VÉRIFIER : les créneaux\n\nOuvrir dans Spark : https://sparkmailapp.com/dpl/bl?token=abc",
     );
     expect(m.text).toBe(
-      "<b>MAIL À ERWANN (MARQUE TEST)</b>\nÀ : erwann@exemple.fr · Objet : Rendez vous\n\n<blockquote>Bonjour Erwann,\nLequel vous arrange ?</blockquote>\n\n<b>À VÉRIFIER</b> : les créneaux",
+      "✉️ <b>MAIL À ERWANN (MARQUE TEST)</b>\nÀ : erwann@exemple.fr · Objet : Rendez vous\n\n<blockquote>Bonjour Erwann,\nLequel vous arrange ?</blockquote>\n\n🔎 <b>À VÉRIFIER</b> : les créneaux",
     );
     expect(m.boutons).toEqual([
       [{ text: "Envoyer", callback_data: "oui Erwann" }, { text: "Modifier", callback_data: "modifier:Erwann" }, { text: "Plus tard", callback_data: "plus-tard:Erwann" }],
@@ -87,8 +82,8 @@ describe("Alfred : messages Telegram", () => {
 
   it("ouvre la discussion WhatsApp avec le texte déjà écrit quand le numéro est donné", () => {
     const [m] = messagesFor("02-whatsapp.txt", "Pour Léa sur WhatsApp · 33 6 00 00 00 00\nCoucou Léa & co !");
-    expect(m.text.startsWith("Pour Léa sur WhatsApp\n")).toBe(true);
-    expect(m.plain).not.toContain("33");
+    expect(m.text.startsWith("💬 <b>POUR LÉA</b> · WhatsApp\n")).toBe(true);
+    expect(m.text + m.plain).not.toContain("33");
     expect(m.boutons[0]).toEqual([{ text: "Envoyer depuis WhatsApp", url: "https://wa.me/33600000000?text=Coucou%20L%C3%A9a%20%26%20co%20!" }, { text: "J'ai envoyé", callback_data: "envoye:Léa" }]);
     const [long] = messagesFor("03-whatsapp.txt", `Pour Léa sur WhatsApp · 33600000000\n${"é".repeat(800)}`);
     expect(long.boutons[0][0]).toEqual({ text: "Envoyer depuis WhatsApp", url: "https://wa.me/33600000000" });
@@ -1013,8 +1008,9 @@ describe("Les trois niveaux dans la boucle d'envoi (13 décembre 2026)", () => {
     const brut = "Pour Léa sur WhatsApp · 33600000000\nHello Léa, ta vidéo est validée.";
     const neuf = "Nouveau message de Léa à 10:30, pas encore lu par Alfred : « Elle est en ligne »";
     const [m] = messagesFor("05-whatsapp.txt", brut, { notesMarc: [neuf] });
-    expect(m.text.split("```")[1]).not.toContain("Nouveau message");
-    expect(m.text.split("```")[2]).toContain("Nouveau message de Léa");
+    const [, texte, dessous] = m.text.split(/<\/?pre>/);
+    expect(texte).not.toContain("Nouveau message");
+    expect(dessous).toContain("Nouveau message de Léa");
     expect(decodeURIComponent(m.boutons[0][0].url)).toMatch(/text=Hello Léa, ta vidéo est validée\.$/);
     const [faux] = messagesFor("05-whatsapp.txt", brut, { notesMarc: ["Pas de bouton Envoyer : faux."], bloque: true });
     expect(JSON.stringify(faux.boutons)).not.toContain("Envoyer");
@@ -1196,6 +1192,10 @@ describe("Beau à voir, jamais un pavé (27 décembre 2026)", () => {
     expect(colorer([[b("C'est fait"), b("Pas utile")], [b("Plus tard")]]).flat().map((x: { style?: string }) => x.style)).toEqual(["success", "danger", undefined]);
     expect(colorer([[b("Envoyer à Léa"), b("Envoyer à Nova")]]).flat().every((x: { style?: string }) => !x.style)).toBe(true);
     expect(colorer([[b("Nonna Nova")]])[0][0].style).toBeUndefined();
+    // « J'ai envoyé » n'est vert que tout seul : à côté d'« Envoyer », c'est Envoyer le geste attendu (2 janvier 2027).
+    expect(colorer([[b("Envoyer depuis WhatsApp"), b("J'ai envoyé")], [b("Modifier")]]).flat().map((x: { style?: string }) => x.style)).toEqual(["success", undefined, undefined]);
+    expect(colorer([[b("Ouvrir dans Instagram"), b("J'ai envoyé")]]).flat().map((x: { style?: string }) => x.style)).toEqual([undefined, "success"]);
+    expect(colorer([[b("Ça m'intéresse"), b("Pas pour nous")]]).flat().map((x: { style?: string }) => x.style)).toEqual(["success", "danger"]);
   });
 });
 
@@ -1288,8 +1288,8 @@ describe("Contexte sous un texte WhatsApp (14 décembre 2026)", () => {
   const brut = "Pour Léa sur WhatsApp · 33612345678\nContexte : Nova veut Léa pour un Reel avant Noël.\nContexte : Je lui demande ses dispos.\nHello Léa, tu es dispo la semaine prochaine pour un Reel Nova ?";
   it("s'affiche en italique sous l'intitulé, hors du bloc à copier", () => {
     const [m] = messagesFor("02-whatsapp.txt", brut);
-    expect(m.text.startsWith("Pour Léa sur WhatsApp\n_Nova veut Léa pour un Reel avant Noël\\._\n_Je lui demande ses dispos\\._\n```\nHello Léa")).toBe(true);
-    expect(m.text).not.toMatch(/```[\s\S]*Contexte/);
+    expect(m.text.startsWith("💬 <b>POUR LÉA</b> · WhatsApp\n<i>Nova veut Léa pour un Reel avant Noël.</i>\n<i>Je lui demande ses dispos.</i>\n<pre>Hello Léa")).toBe(true);
+    expect(m.text).not.toContain("Contexte");
   });
   it("ne part jamais chez le destinataire", () => {
     expect(aEnvoyerWhatsApp("02-whatsapp.txt", brut)).toBe("Pour Léa sur WhatsApp · 33612345678\nHello Léa, tu es dispo la semaine prochaine pour un Reel Nova ?\n");
@@ -1328,8 +1328,8 @@ describe("des messages aérés (demande de Marc, 17 décembre 2026)", () => {
     expect(enHtml("https://exemple.fr : le lien")).not.toContain("<b>");
     expect(enHtml("> Nova : on valide")).toBe("<blockquote>Nova : on valide</blockquote>");
   });
-  it("ne touche pas au détail replié ni au message épinglé", () => {
-    expect(enHtml("Payée.\nDétail :\nNova : 800 €\nGlowelle : 600 €")).toContain("<blockquote expandable>Nova : 800 €\nGlowelle : 600 €</blockquote>");
+  it("n'ajoute pas de ligne au détail replié ni à une carte", () => {
+    expect(enHtml("Payée.\nDétail :\nNova : 800 €\nGlowelle : 600 €")).toContain("<blockquote expandable><b>Nova</b> : 800 €\n<b>Glowelle</b> : 600 €</blockquote>");
     expect(enHtml("**Aujourd'hui**\nNova : 14 h", { serre: true })).toBe("<b>AUJOURD'HUI</b>\nNova : 14 h");
   });
   it("garde la mise en forme et les boutons d'un message très long", () => {
@@ -1358,6 +1358,8 @@ describe("le fil du sujet sans ligne Sujet (demande de Marc, 18 décembre 2026)"
   it("prend l'affaire qui ouvre le message quand c'est la seule", () => {
     expect(sujetAuto("01-resume.txt", "**Nova × Léa** · Reel de Noël : Julie valide le script.\nJe préviens Léa ?")).toBe("Nova × Léa");
     expect(sujetAuto("02-resume.txt", "Nova : Julie valide le script.\nEnsuite : Léa tourne jeudi.")).toBe("Nova");
+    // Avec son @ ou sans : la même personne, le même fil.
+    expect(sujetAuto("02-resume.txt", "Zoé Test (@zoe.test) : elle veut nous rejoindre.")).toBe("Zoé Test");
   });
   it("rien pour un point à plusieurs affaires, une rubrique ou un texte à envoyer", () => {
     expect(sujetAuto("01-resume.txt", "Nova : script validé.\nSelia : budget reporté.")).toBeNull();

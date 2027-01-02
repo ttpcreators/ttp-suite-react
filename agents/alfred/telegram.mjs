@@ -59,6 +59,10 @@ import { boutonDuo, creerDuo, duoBranche, rdvCouvert, rienAAjouter } from "./duo
 import { claudeEnPause, oublierRepriseSi, repriseDue } from "./passage.mjs";
 import { avisPhoto, ciblePhoto, lireCoupe, preparerPhoto, rangerCaptures, RESEAUX_CAPTURE, reseauDe } from "./photo.mjs";
 import { sansCuisine, sansRemplissage, separerNotes, tonAReprendre } from "./texte.mjs";
+import { AFFAIRE, avecCalendrier, DETAIL, enCapitales, enHtml, enteteCarte, epingleHtml, escapeHtml, habiller, messageProgramme, RUBRIQUE, TITRE_SEUL } from "./mise-en-page.mjs";
+
+// La mise en page a son fichier (2 janvier 2027) ; elle se prend toujours ici aussi.
+export { aerer, alleger, avecCalendrier, couleurDate, enCapitales, enHtml, escapeHtml, REPERES, STYLE_REPERES } from "./mise-en-page.mjs";
 
 const LIMIT = 4000; // Telegram plafonne à 4096 caractères par message.
 
@@ -71,11 +75,6 @@ export function readEnv(path) {
   }
   return out;
 }
-
-/** MarkdownV2 : caractères à échapper hors bloc de code. */
-export const escapeMd = (s) => s.replace(/[_*[\]()~`>#+\-=|{}.!\\]/g, (c) => `\\${c}`);
-/** MarkdownV2 : dans un bloc de code, seuls \ et ` s'échappent. */
-export const escapeCode = (s) => s.replace(/[\\`]/g, (c) => `\\${c}`);
 
 /** Coupe un texte trop long sur des fins de ligne. */
 export function chunks(text, limit = LIMIT) {
@@ -96,7 +95,6 @@ export function chunks(text, limit = LIMIT) {
   return out;
 }
 
-/** HTML de Telegram : seuls &, < et > s'échappent. */
 /**
  * Le texte d'un point à écouter (demande de Marc, 1er décembre 2026, lot F) : sans mise en forme,
  * sans liens ni boutons, avec des pauses, pour la voix de l'iMac (`say`).
@@ -183,15 +181,9 @@ async function sendAudio(token, chatId, path, titre) {
   if (!res.ok) throw new Error(`Telegram a refusé l'audio : ${res.description ?? "erreur inconnue"}`);
 }
 
-export const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
 /** Un lien seul sur sa ligne (« Ouvrir dans Spark : https://… ») : devient un bouton. */
 // « Confirmer l'envoi : <lien de l'app> » (18 décembre 2026) : la page Agents, sur ce mail, en un toucher.
 const LIGNE_LIEN = /^\s*(Ouvrir dans [^:\n]{2,30}|Confirmer l'envoi(?: [^:\n]{1,24})?) : (https?:\/\/\S+)\s*$/;
-/** Rubriques mises en gras toutes seules en début de ligne. */
-const RUBRIQUE = /^(À L'AGENDA|VIGILANCE|URGENT|ARGENT|À VALIDER|DANS L'APP|À VÉRIFIER|COUP D'AVANCE|TECHNIQUE|CÔTÉ GIANNI|POUR INFO)\b/;
-/** « Détail : » seul sur sa ligne : la suite du message se replie. */
-const DETAIL = /^\s*\**\s*détails?\s*\**\s*:?\s*\**\s*$/i;
 /** callback_data de Telegram : 64 octets au plus. */
 const court = (s, max = 64) => {
   let out = String(s);
@@ -226,226 +218,6 @@ export function clavier(premiere, actions = []) {
   const rangees = premiere.length ? [premiere] : [];
   for (let i = 0; i < actions.length; i += 2) rangees.push(actions.slice(i, i + 2));
   return rangees.length ? { boutons: rangees } : {};
-}
-
-/**
- * L'air entre les sujets (demande de Marc, 17 décembre 2026 : « que ça saute une ligne si ça parle
- * d'autre chose, sympa et agréable à l'œil »). Fait ici, pour chaque message, sans compter sur Alfred :
- * une ligne vide entre deux affaires, le nom de l'affaire en gras, la suite sur sa propre ligne.
- */
-const PUCE = /^\s*[-•]\s+/;
-/** Ce qui prolonge la ligne du dessus : la suite, une citation, une précision en italique, une phrase qui continue. */
-const PROLONGE = /^(→|«|\(|\*[^*]|Ensuite\b|Contre :|[a-zà-ÿ])/;
-/** Une question posée à Marc : seule sur sa ligne, finit par « ? », pas une citation ni un lien, 160 caractères au plus. */
-const QUESTION = /^(?!\s*[«>"(]|.*https?:\/\/)(?=.{4,160}$)(?!.*» *\?$).*\?\s*$/;
-const TITRE_SEUL = /^\*\*[^*]+\*\*\s*:?\s*$/;
-/** « Nova : … », « Nova × Léa : … » : l'affaire en tête de ligne, 34 caractères au plus, jamais une heure ni un lien. */
-const AFFAIRE = /^((?:[-•]\s+)?)([A-ZÀ-Ý0-9@][^:*«»\n.!?]{1,33}) : (?=\S)/;
-
-/**
- * Jamais un pavé (demande de Marc, 27 décembre 2026 : « joli, pas forcément des grands pavés ») : un
- * paragraphe de plus de 260 caractères garde ses premières phrases, la suite se déplie dessous d'un
- * toucher. Une alerte, une question à Marc et ce qui suit « Ensuite : » restent toujours visibles.
- */
-const PAVE = 260;
-const PHRASES = /(?<=[.!?»])(?<!\b(?:M|Mme|Mlle|Dr|St|Ste|env|av|art|etc|p|n°)\.)\s+(?=[A-ZÀ-Ý«0-9])/u;
-export function alleger(texte) {
-  const out = [];
-  let replie = false;
-  for (const l of String(texte ?? "").split("\n")) {
-    if (DETAIL.test(l)) replie = true;
-    if (replie || l.length <= PAVE || /^(>|\*{0,2}(VIGILANCE|URGENT))/.test(l) || /https?:/.test(l)) {
-      out.push(l);
-      continue;
-    }
-    const phrases = l.split(PHRASES);
-    let n = 1;
-    while (n < phrases.length && phrases.slice(0, n + 1).join(" ").length <= 180) n++;
-    const visible = phrases.slice(0, n);
-    const suite = [];
-    for (const p of phrases.slice(n)) (/\?\s*$|^Ensuite\b/.test(p) ? visible : suite).push(p);
-    const [haut, bas] = [visible.join(" "), suite.join(" ")];
-    // Une mise en forme coupée en deux, ou presque rien à replier : la ligne reste entière.
-    if (bas.length < 60 || haut.split("**").length % 2 === 0) out.push(l);
-    else out.push(haut, `>> ${bas}`);
-  }
-  return out.join("\n");
-}
-
-export function aerer(texte) {
-  const entree = [];
-  for (const l of String(texte ?? "").split("\n")) {
-    if (DETAIL.test(l) || /^>/.test(l)) {
-      entree.push(l);
-      continue;
-    }
-    // « … Ensuite : … » au milieu d'une ligne : la prochaine étape se voit d'un coup d'œil.
-    const [avant, suite] = l.split(/(?<=[.!?»])\s+(?=Ensuite : )/);
-    entree.push(avant);
-    if (suite) entree.push(`→ ${suite}`);
-  }
-  const out = [];
-  let replie = false;
-  for (const brut of entree) {
-    if (DETAIL.test(brut)) replie = true;
-    if (replie || /^>/.test(brut)) {
-      out.push(brut);
-      continue;
-    }
-    // Une question à Marc, seule sur sa ligne (demande de Marc, 18 décembre 2026) : en gras, il la voit d'un coup d'œil.
-    if (QUESTION.test(brut)) {
-      const [, puce, corps] = /^(\s*(?:[-•]\s+)?)(.*)$/.exec(brut);
-      if (out.at(-1)?.trim()) out.push("");
-      out.push(`${puce ? "• " : ""}**${corps.replace(/\*\*/g, "").trim()}**`);
-      continue;
-    }
-    const l = brut.replace(/^Ensuite : /, "→ Ensuite : ").replace(AFFAIRE, (_, p, nom) => (RUBRIQUE.test(nom) ? `${p}${nom} : ` : `${p}**${nom}** : `)).replace(PUCE, "• ");
-    const prec = out.at(-1) ?? "";
-    if (prec.trim() && l.trim() && !PROLONGE.test(l) && !TITRE_SEUL.test(prec) && !/^>/.test(prec)) {
-      // Une autre affaire, la fin d'une liste ou un pavé : une ligne vide. Une liste courte, ou deux
-      // phrases courtes qui se suivent sur le même sujet, restent ensemble.
-      const puces = PUCE.test(prec) && PUCE.test(l);
-      const separer = puces
-        ? Math.max(prec.length, l.length) >= 60
-        : /^(•\s+)?\*\*/.test(l) || RUBRIQUE.test(l) || /^→/.test(prec) || PUCE.test(prec) !== PUCE.test(l) || Math.max(prec.length, l.length) >= 90;
-      if (separer) out.push("");
-    }
-    out.push(l);
-  }
-  return out.join("\n");
-}
-
-/**
- * Un repère par rubrique, toujours le même. « tous » : une icône par rubrique (choix de Marc sur image,
- * 17 décembre 2026) ; « sobre » : le point rouge d'une VIGILANCE ou d'un URGENT seulement.
- */
-export const STYLE_REPERES = "tous";
-export const REPERES = [
-  [/^(VIGILANCE|URGENT)\b/i, "🔴"],
-  [/^Tes [1-3] priorités?/i, "🎯"],
-  [/^À toi\b/i, "👉"],
-  [/^(ARGENT|Les 5 qui rapportent)/i, "💰"],
-  [/^Ce qui avance\b/i, "📈"],
-  [/^(Fait sans toi|Fait seul)/i, "✅"],
-  [/^À VALIDER\b/i, "✍️"],
-  [/^Demain\b/i, "📅"],
-  [/^(À l['’]agenda|Agenda|Calendrier)(?![\p{L}])/iu, "📅"],
-  [/^Pour info\b/i, "ℹ️"],
-  [/^(TECHNIQUE)\b/i, "🔧"],
-];
-/**
- * Les titres en capitales (demande de Marc, 22 décembre 2026) : une ligne en gras seule. Une question, une phrase
- * entière (finie par un point, ou plus de 60 caractères) et un lien gardent leur écriture ; un @compte aussi.
- */
-export const enCapitales = (t) => String(t).replace(/@[\w.]+|[^@]+|@/g, (m) => (/^@./.test(m) ? m : m.toUpperCase()));
-const titreEnCapitales = (l) => {
-  const nu = l.replace(/\*\*/g, "").trim();
-  return TITRE_SEUL.test(l) && nu.length <= 60 && !/[.!?…]$|https?:|\]\(/.test(nu) ? enCapitales(l) : l;
-};
-const avecRepere = (l, reperes) => {
-  const t = /^(\*\*)?(.*)$/s.exec(l);
-  // Un titre : en gras, ou une rubrique en capitales. Une phrase qui commence par « Demain » n'en est pas un.
-  if (!t[1] && !RUBRIQUE.test(l)) return l;
-  const titre = titreEnCapitales(l);
-  const r = (reperes === "tous" ? REPERES : REPERES.slice(0, 1)).find(([re]) => re.test(t[2]));
-  return r ? `${r[1]} ${titre}` : titre;
-};
-
-/**
- * Mise en forme légère d'Alfred → HTML de Telegram : **gras**, rubriques en gras, lignes « > » en
- * citation (repliable au delà de 6 lignes), [texte](lien), les longues adresses raccourcies, et une
- * ligne vide avant chaque rubrique ou titre pour que le message respire.
- */
-export function enHtml(text, { serre = false, reperes = STYLE_REPERES } = {}) {
-  const lignes = (serre ? text : aerer(alleger(text))).split("\n");
-  const out = [];
-  let cite = [];
-  const fermer = () => {
-    if (!cite.length) return;
-    out.push(`<blockquote${cite.length > 6 ? " expandable" : ""}>${cite.join("\n")}</blockquote>`);
-    cite = [];
-  };
-  const enLigne = (l) =>
-    escapeHtml(l)
-      .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>")
-      // *italique* (demande de Marc, 29/11/2026) : une précision ou une source ; jamais au milieu d'un mot.
-      .replace(/(^|[\s(«])\*([^*\s][^*\n]*?)\*(?=$|[\s).,;:!?»])/g, "$1<i>$2</i>")
-      .replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, t, u) => `<a href="${u.replace(/"/g, "%22")}">${t}</a>`)
-      .replace(/(^|[\s(])(https?:\/\/[^\s<]{50,})/g, (_, a, u) => `${a}<a href="${u.replace(/"/g, "%22")}">lien</a>`)
-      .replace(/^((?:\S{1,3} )?)(.*)$/s, (tout, icone, reste) => (RUBRIQUE.test(reste) ? `${icone}${reste.replace(RUBRIQUE, "<b>$1</b>")}` : tout.replace(RUBRIQUE, "<b>$1</b>")));
-  // « Détail : » seul sur sa ligne (demande de Marc, 17 novembre 2026) : tout ce qui suit part
-  // dans un bloc replié, ouvert d'un toucher. La réponse reste au dessus, en une ou deux lignes.
-  let detail = null;
-  let titreAvant = false;
-  for (const l of lignes) {
-    if (detail) {
-      detail.push(enLigne(l.replace(/^>\s?/, "")));
-      continue;
-    }
-    if (DETAIL.test(l)) {
-      fermer();
-      detail = [];
-      continue;
-    }
-    // « >> » : la suite d'un pavé, repliée (alleger).
-    if (/^>> /.test(l)) {
-      fermer();
-      out.push(`<blockquote expandable>${enLigne(l.slice(3))}</blockquote>`);
-      continue;
-    }
-    if (/^>\s?/.test(l)) {
-      cite.push(enLigne(l.replace(/^>\s?/, "")));
-      continue;
-    }
-    fermer();
-    // Aéré (demande de Marc) : une ligne vide avant chaque rubrique ou titre en gras.
-    const debut = RUBRIQUE.test(l) || (serre ? /^\*\*[^*]+\*\*/ : TITRE_SEUL).test(l);
-    if (debut && out.length && out[out.length - 1].trim() && (serre || !titreAvant)) out.push("");
-    titreAvant = TITRE_SEUL.test(l) && REPERES.some(([re]) => re.test(l.replace(/^\*\*/, "")));
-    out.push(enLigne(serre ? titreEnCapitales(l) : avecRepere(l, reperes)));
-  }
-  fermer();
-  const corps = detail?.join("\n").trim();
-  if (corps) out.push("", `<b>DÉTAIL</b>\n<blockquote expandable>${corps}</blockquote>`);
-  return out.join("\n").replace(/\n{3,}/g, "\n\n");
-}
-
-/**
- * 📅 en tête de ce qui touche au calendrier (demande de Marc, 21 décembre 2026) : la ligne qui l'annonce
- * (« Ajouté au calendrier : … », « À l'agenda : … »), et la première ligne d'un message dont tous les
- * boutons sont des boutons de calendrier. Posé sur le HTML fini ; jamais deux icônes sur une ligne.
- */
-const LIGNE_CALENDRIER =
-  /^(?:<b>)?(?:(?:Ajoutée?s?|Déplacée?s?|Modifiée?s?|Retirée?s?|Notée?s?|Mis|À ajouter|Déjà) (?:au|du|dans le|dans l['’]|à l['’]|de l['’]) ?(?:calendrier|agenda|planning)|(?:À l['’]|Au )?(?:agenda|calendrier) ?(?:<\/b>)? ?:(?!\s*(?:<\/b>)?\s*$)|Invitation envoyée)/iu;
-const BOUTON_CALENDRIER = /^(?:agenda|meet|invite) :|^retire évènement /i;
-/**
- * La couleur à côté du 📅 (demande de Marc, 21 décembre 2026 : « je sais que c'est le calendrier et si c'est bon
- * ou pas ») : 🔴 ça coince ou la date ne tient plus, 🟠 rien n'est encore calé. C'est fait : le 📅 seul, sans vert
- * (choix de Marc, même jour). Le pire l'emporte.
- */
-const DATE_ROUGE = /conflit|même créneau|déjà pris|annul|refus|retirée?s?(?!\p{L})|supprim|impossible|échou|échec|pas pu|n['’]a pas marché/iu;
-const DATE_ORANGE = /à (?:re)?(?:confirmer|valider|caler|vérifier|ajouter)|en attente|attend|pas encore|peut[ -]être|incertain|proposée?s?(?!\p{L})|\?/iu;
-const DATE_FAITE = /^(?:<b>)?(?:Ajout|Déplac|Modifi|Not|Mis |Déjà|Invitation envoyée)/iu;
-export function couleurDate(ligne) {
-  const l = String(ligne).replace(/(?:pas de|sans|aucun) conflit/giu, "");
-  if (DATE_ROUGE.test(l)) return "🔴";
-  return !DATE_ORANGE.test(l) && DATE_FAITE.test(l) ? "" : "🟠";
-}
-export function avecCalendrier(html, actions = []) {
-  const lignes = String(html).split("\n");
-  const messages = actions.flat().map((a) => String(a?.callback_data ?? ""));
-  const tout = messages.length > 0 && messages.every((m) => BOUTON_CALENDRIER.test(m));
-  const premiere = tout ? lignes.findIndex((l) => l.trim()) : -1;
-  return lignes
-    .map((l, i) => {
-      // Dans une liste, l'icône remplace la puce ; une ligne déjà marquée par enHtml n'en reçoit pas deux.
-      const nu = l.replace(/^(?:• |📅 )/u, "");
-      // La suite, passée à la ligne avec « → », compte aussi (« → Conflit avec Nova »).
-      const repere = () => ["📅", couleurDate(`${nu}${/^→/.test(lignes[i + 1] ?? "") ? ` ${lignes[i + 1]}` : ""}`), nu].filter(Boolean).join(" ");
-      if (LIGNE_CALENDRIER.test(nu)) return repere();
-      return i === premiere && !/^(?:<[^>]+>)*\p{Extended_Pictographic}/u.test(l) ? repere() : l;
-    })
-    .join("\n");
 }
 
 /** Les liens vers TTP Suite s'ouvrent dans Telegram (Mini App, choix de Marc le 2026-11-11) ; les autres dans le navigateur. */
@@ -492,16 +264,19 @@ export function rangerBoutons(boutons) {
 /**
  * La couleur des boutons (demande de Marc, 27 décembre 2026) : vert pour LE geste attendu, rouge pour
  * ce qui refuse ou retire, bleu pour « Tout envoyer ». Une couleur seulement si elle guide l'œil :
- * plusieurs boutons du même genre (une liste de « Fait ») restent neutres.
+ * plusieurs boutons du même genre (une liste de « Fait ») restent neutres. « J'ai envoyé » n'est vert
+ * que tout seul (2 janvier 2027) : à côté d'« Envoyer depuis WhatsApp », c'est lui le geste attendu.
  */
+const DEJA_FAIT = /^(?:C['’]est fait|Fait$|J['’]ai )/i;
 const COULEURS = [
   ["primary", /^Tout envoyer/i],
-  ["success", /^(?:Envoyer|Confirmer|Valider|Oui|C['’]est fait|Fait$|J['’]ai |Créer|Prépare)/i],
-  ["danger", /^(?:Refuser|Supprimer|Non(?![\p{L}])|Annuler l['’]envoi|Pas utile)/iu],
+  ["success", /^(?:Envoyer|Confirmer|Valider|Oui|Créer|Prépare|Ajouter|Ça m['’]intéresse)/i],
+  ["danger", /^(?:Refuser|Supprimer|Non(?![\p{L}])|Annuler l['’]envoi|Pas utile|Pas pour nous)/iu],
 ];
 export function colorer(rangees) {
   if (!Array.isArray(rangees)) return rangees;
-  const de = (b) => COULEURS.find(([, re]) => re.test(String(b.text ?? "")))?.[0] ?? null;
+  const geste = rangees.flat().some((b) => COULEURS[1][1].test(String(b.text ?? "")));
+  const de = (b) => COULEURS.find(([, re]) => re.test(String(b.text ?? "")))?.[0] ?? (!geste && DEJA_FAIT.test(String(b.text ?? "")) ? "success" : null);
   const n = {};
   for (const b of rangees.flat()) if (de(b)) n[de(b)] = (n[de(b)] ?? 0) + 1;
   return rangees.map((l) => l.map(({ style: _avant, ...b }) => (n[de(b)] === 1 ? { ...b, style: de(b) } : b)));
@@ -537,9 +312,9 @@ export function messageMail(text) {
     ? `<blockquote${mail.split("\n").length > 6 ? " expandable" : ""}>${escapeHtml(mail)}</blockquote>`
     : `<pre>${escapeHtml(mail)}</pre>`;
   const html = [
-    `<b>${escapeHtml(enCapitales(titre))}</b>${meta ? `\n${escapeHtml(meta)}` : ""}${pj ? `\n📎 ${escapeHtml(pj.replace(/^pi[eè]ces? jointes?\s*:\s*/i, ""))}` : ""}`,
+    `✉️ <b>${escapeHtml(enCapitales(titre))}</b>${meta ? `\n${escapeHtml(meta)}` : ""}${pj ? `\n📎 ${escapeHtml(pj.replace(/^pi[eè]ces? jointes?\s*:\s*/i, ""))}` : ""}`,
     mail ? blocMail : null,
-    ...verifier.map((v) => escapeHtml(v.trim()).replace(/^À VÉRIFIER/i, "<b>À VÉRIFIER</b>")),
+    ...verifier.map((v) => escapeHtml(v.trim()).replace(/^À VÉRIFIER/i, "🔎 <b>À VÉRIFIER</b>")),
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -736,7 +511,7 @@ export function messagesFor(name, content, { waEnvoi = null, lot = null, notesMa
     const [premiere, ...avec] = text.split("\n");
     // « Contexte : … » sous l'intitulé : pour Marc seulement, en italique, jamais dans le texte.
     const { contexte, reste: rest } = lireContexte(avec);
-    const ctxMd = contexte.length ? `\n${contexte.map((c) => `_${escapeMd(c)}_`).join("\n")}` : "";
+    const ctxHtml = contexte.map((c) => `\n<i>${escapeHtml(c)}</i>`).join("");
     const ctxPlain = contexte.length ? `\n${contexte.join("\n")}` : "";
     // Seulement le message dans le bloc à copier : les notes pour Marc passent dessous, à part
     // (demande de Marc, 13 novembre 2026 : rien qui trahisse l'IA chez le destinataire).
@@ -744,7 +519,7 @@ export function messagesFor(name, content, { waEnvoi = null, lot = null, notesMa
     const { label, bouton } = boutonWhatsApp(premiere.trim(), body);
     if (body && body.length < LIMIT - 200) {
       const apart = [...notes, ...notesMarc, ...(trous.length ? [`À compléter avant d'envoyer : ${trous.join(", ")}`] : [])];
-      const pourMarc = apart.length ? `\n${apart.map((n) => `_${escapeMd(n)}_`).join("\n")}` : "";
+      const pourMarc = apart.map((n) => `\n<i>${escapeHtml(n)}</i>`).join("");
       // Texte WhatsApp : deux choix seulement, sur une ligne (demande de Marc, 5 décembre 2026) :
       // l'envoyer depuis WhatsApp (le pont de l'iMac, sinon la discussion ouverte avec le texte écrit),
       // ou dire « J'ai envoyé ». Le bloc de texte se copie d'un toucher, sans bouton Copier.
@@ -780,7 +555,7 @@ export function messagesFor(name, content, { waEnvoi = null, lot = null, notesMa
             ...(waEnvoi && lot ? [[{ text: `Tout envoyer (${lot.n})`, callback_data: court(`${LOT_WA}${lot.id}`) }]] : []),
           ]
         : [...(bouton.length || boutonCopier(body).length ? [[...bouton, ...boutonCopier(body)]] : []), boutonEnvoye(label)];
-      return [{ text: `${escapeMd(label)}${ctxMd}\n\`\`\`\n${escapeCode(body)}\n\`\`\`${pourMarc}`, md: true, plain: `${label}${ctxPlain}\n\n${body}${apart.length ? `\n\n${apart.join("\n")}` : ""}`, boutons }];
+      return [{ text: `${enteteCarte(label)}${ctxHtml}\n<pre>${escapeHtml(body)}</pre>${pourMarc}`, html: true, plain: `${label}${ctxPlain}\n\n${body}${apart.length ? `\n\n${apart.join("\n")}` : ""}`, boutons }];
     }
   }
   if (name.endsWith("-mail.txt") && text.length < LIMIT - 300) return [messageMail(text)];
@@ -788,10 +563,13 @@ export function messagesFor(name, content, { waEnvoi = null, lot = null, notesMa
   // Sans les lignes de remplissage (« Bien reçu ! », « N'hésite pas… »).
   if (text.length < LIMIT - 300) {
     const { liens, actions, texte } = extraireLiens(sansCuisine(sansRemplissage(text)));
-    return [{ text: avecCalendrier(enHtml(texte), actions), html: true, plain: text, ...clavier(boutonsLiens(liens), actions) }];
+    return [{ text: avecCalendrier(enHtml(texte, { taches: surDesTaches(actions) }), actions), html: true, plain: text, ...clavier(boutonsLiens(liens), actions) }];
   }
   return longMessage(text);
 }
+
+/** Ses boutons cochent des tâches : sous un jour, chaque ligne porte une case. */
+const surDesTaches = (actions) => actions.some((a) => /^(?:fait|plus utile) tâche /i.test(a.callback_data ?? ""));
 
 /** Un message trop long pour Telegram : coupé entre deux paragraphes, chaque morceau garde sa mise en forme, les boutons sous le dernier. */
 function longMessage(text) {
@@ -802,7 +580,7 @@ function longMessage(text) {
     morceaux.push(replie ? `Détail :\n${bloc}` : bloc);
     replie ||= bloc.split("\n").some((l) => DETAIL.test(l));
   }
-  return morceaux.map((t, i) => ({ text: avecCalendrier(enHtml(t)), html: true, plain: t, ...(i === morceaux.length - 1 ? clavier(boutonsLiens(liens), actions) : {}) }));
+  return morceaux.map((t, i) => ({ text: avecCalendrier(enHtml(t, { taches: surDesTaches(actions) })), html: true, plain: t, ...(i === morceaux.length - 1 ? clavier(boutonsLiens(liens), actions) : {}) }));
 }
 
 // ── Présentation des messages (demande de Marc, 17 novembre 2026) ─────────────
@@ -854,10 +632,11 @@ export function extraireSujet(texte) {
  * retrouver le fil ») : l'affaire qui ouvre le message (« **Nova × Léa** · … », « Nova : … »), quand
  * c'est la seule du message. Un point à plusieurs affaires, une rubrique ou un texte à envoyer : null.
  */
-const AFFAIRE_TETE = /^(?:\S{1,3} )?(?:[-•]\s+)?\**([A-ZÀ-Ý0-9@][^:*«»\n.!?·]{1,40}?)\**\s*(?:·|:)\s/;
+const AFFAIRE_TETE = /^(?:[^\s\p{L}\p{N}]{1,3} )?(?:[-•]\s+)?\**([A-ZÀ-Ý0-9@][^:*«»\n.!?·]{1,40}?)\**\s*(?:·|:)\s/u;
 export function sujetAuto(name, texte) {
   if (!/\.txt$/.test(name) || /-(whatsapp|copier|mail|carte|epingle|valider|audio|technique)\.txt$/.test(name)) return null;
-  const lignes = String(texte ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+  // « Zoé Test (@zoe.test) : … » et « Zoé Test : … » : la même personne, le même fil.
+  const lignes = String(texte ?? "").split("\n").map((l) => l.trim().replace(/ \(@[^)]*\)/, "")).filter(Boolean);
   const tete = AFFAIRE_TETE.exec(lignes[0] ?? "");
   if (!tete || RUBRIQUE.test(tete[1]) || /^(Ensuite|Contexte|Détail|Bouton|Pour info|À toi|Demain)$/i.test(tete[1].trim())) return null;
   const autres = new Set(lignes.slice(1).map((l) => AFFAIRE_TETE.exec(l)?.[1]?.trim()).filter((n) => n && !/^(Ensuite|Contexte|Bouton|Ouvrir dans|Confirmer)/i.test(n)));
@@ -1478,7 +1257,7 @@ export function alertePont(etat, avant) {
   if (etat === "deconnecte" && avant !== "deconnecte") {
     return { texte: "VIGILANCE : WhatsApp a délié l'iMac. Plus rien ne part par WhatsApp tant que le QR code n'est pas refait devant l'iMac (zsh installer-whatsapp.sh --qr).", sonner: true };
   }
-  if (etat === "connecte" && avant === "deconnecte") return { texte: "WhatsApp est rebranché sur l'iMac : les envois repartent.", sonner: false };
+  if (etat === "connecte" && avant === "deconnecte") return { texte: "**WhatsApp rebranché**\nLes envois depuis l'iMac repartent.", sonner: false };
   return null;
 }
 
@@ -1535,7 +1314,7 @@ async function envoyerRappels({ env, token, chatId, here, fil, now = new Date() 
   let n = 0;
   for (const r of due) {
     try {
-      await send(token, chatId, { text: `Rappel : ${r}`, md: false });
+      await send(token, chatId, { ...messageProgramme(`**Rappel**\n${r}`), plain: `Rappel : ${r}` });
       appendFileSync(fil, `\n### ${stamp()} · Alfred\nRappel : ${r}\n`);
       n++;
     } catch (e) {
@@ -2441,7 +2220,7 @@ async function envoyerSpecial({ token, chatId, here, chemin, name, fil }) {
   const brut = readFileSync(chemin, "utf8");
   if (name.endsWith("-epingle.txt")) {
     const { liens, actions, texte } = extraireLiens(brut.trim());
-    const msg = { text: enHtml(texte, { serre: true }), html: true, plain: texte, ...clavier(boutonsLiens(liens), actions) };
+    const msg = { text: epingleHtml(texte), html: true, plain: texte, ...clavier(boutonsLiens(liens), actions) };
     await epingler(token, chatId, here, msg);
     appendFileSync(fil, `\n### ${stamp()} · Alfred (épinglé)\n${texte}\n`);
     return;
@@ -2486,16 +2265,19 @@ export async function send(token, chatId, msg, replyTo = null, { silence = false
   const clavier = boutons ? { reply_markup: { inline_keyboard: boutons } } : {};
   const muet = silence ? { disable_notification: true } : {};
   const call = (body, avecClavier = true) => api(token, "sendMessage", { chat_id: chatId, disable_web_page_preview: true, ...cite, ...(avecClavier ? clavier : {}), ...muet, ...body });
-  const mode = msg.md ? "MarkdownV2" : msg.html ? "HTML" : null;
-  const mis = mode ? { text: msg.text, parse_mode: mode } : { text: msg.text };
+  // Le @ d'un créateur s'ouvre, un nombre garde son unité (mise-en-page.mjs) : ajouté ici, pour tous les
+  // messages. Un texte simple qui cite un @compte aussi, sinon Telegram ouvre l'homonyme d'ici.
+  const html = msg.html ? msg.text : /@\w/.test(msg.text) ? escapeHtml(msg.text) : null;
+  const mis = html === null ? { text: msg.text } : { text: habiller(html), parse_mode: "HTML" };
+  const nu = { text: msg.plain ?? msg.text };
   let res = await call(mis);
   // Mise en forme refusée : on renvoie le même texte, sans mise en forme.
-  if (!res.ok && mode) res = await call({ text: msg.plain });
+  if (!res.ok && html !== null) res = await call(nu);
   // Clavier refusé (bouton invalide) : le message part sans ses boutons plutôt que d'être perdu.
   if (!res.ok && boutons) {
     console.error(`${new Date().toISOString()} boutons refusés (${res.description ?? "erreur inconnue"}) : message renvoyé sans boutons`);
     res = await call(mis, false);
-    if (!res.ok && mode) res = await call({ text: msg.plain }, false);
+    if (!res.ok && html !== null) res = await call(nu, false);
   }
   if (!res.ok) throw new Error(`Telegram a refusé le message : ${res.description ?? "erreur inconnue"}`);
   return res.result?.message_id ?? null;
@@ -2508,7 +2290,9 @@ async function sendPhoto(token, chatId, photo, { caption = "", boutons = null, s
     const form = new FormData();
     form.append("chat_id", String(chatId));
     if (caption) {
-      form.append("caption", caption.slice(0, 1024));
+      // Les 1 024 caractères de Telegram se comptent sans les liens : jamais une balise coupée en deux.
+      const habillee = habiller(caption);
+      form.append("caption", habillee.replace(/<[^>]+>/g, "").length <= 1024 ? habillee : caption.slice(0, 1024));
       form.append("parse_mode", "HTML");
     }
     if (clavier && avecClavier) form.append("reply_markup", JSON.stringify({ inline_keyboard: clavier }));
@@ -2553,7 +2337,7 @@ async function epingler(token, chatId, here, msg) {
     avant = {};
   }
   if (avant.id && avant.jour === jour) {
-    const res = await api(token, "editMessageText", { chat_id: chatId, message_id: avant.id, text: msg.text, parse_mode: "HTML", disable_web_page_preview: true, ...(msg.boutons ? { reply_markup: { inline_keyboard: clavierPourChat(msg.boutons, chatId) } } : {}) });
+    const res = await api(token, "editMessageText", { chat_id: chatId, message_id: avant.id, text: habiller(msg.text), parse_mode: "HTML", disable_web_page_preview: true, ...(msg.boutons ? { reply_markup: { inline_keyboard: clavierPourChat(msg.boutons, chatId) } } : {}) });
     if (res.ok || /not modified/i.test(res.description ?? "")) return avant.id;
   }
   const id = await send(token, chatId, msg, null, { silence: true });
@@ -2927,7 +2711,7 @@ async function prendrePouls(env, token, chatId, here, fil) {
     const jour = new Date().toISOString().slice(0, 10);
     if (!existsSync(f) || readFileSync(f, "utf8").trim() !== jour) {
       writeFileSync(f, jour);
-      await send(token, chatId, { text: `🔴 Le pont avec l'app répond mal : ${r.erreurs.join(" ; ")}. Les nouvelles de l'app ou tes demandes peuvent ne pas m'arriver. Dis-le à Claude (session Dev).`, md: false }).catch(() => {});
+      await send(token, chatId, messageProgramme(`VIGILANCE : le pont avec l'app répond mal, ${r.erreurs.join(" ; ")}. Les nouvelles de l'app ou tes demandes peuvent ne pas m'arriver. Dis-le à Claude (session Dev).`)).catch(() => {});
     }
   }
   // Les skills faites pour Marc (hors du dépôt public) : écrites dans .claude/skills quand elles changent.
@@ -2947,7 +2731,7 @@ async function prendrePouls(env, token, chatId, here, fil) {
     await mettreMenu(token, chatId, here).catch(() => {});
   }
   if (r.etait_hors_ligne) {
-    await send(token, chatId, { text: "Je suis de nouveau en ligne. Ce que tu m'as écrit pendant la coupure, je le traite maintenant.", md: false }).catch(() => {});
+    await send(token, chatId, messageProgramme("**De nouveau en ligne**\nCe que tu m'as écrit pendant la coupure, je le traite maintenant.")).catch(() => {});
     appendFileSync(fil, `\n### ${stamp()} · Alfred\nDe nouveau en ligne.\n`);
   }
   return { demandes: Array.isArray(r.demandes) ? r.demandes : [], evenements: Array.isArray(r.evenements) ? r.evenements : [] };
@@ -3365,7 +3149,7 @@ async function main() {
     const avant = existsSync(fichier) ? readFileSync(fichier, "utf8").trim() : "inconnu";
     const a = alertePont(etat, avant);
     if (a) {
-      await send(token, chatId, { text: a.texte, md: false }, null, { silence: !a.sonner });
+      await send(token, chatId, messageProgramme(a.texte), null, { silence: !a.sonner });
       appendFileSync(fil, `\n### ${stamp()} · Alfred\n${a.texte}\n`);
       dejaDites.push("whatsapp-envoi");
     }

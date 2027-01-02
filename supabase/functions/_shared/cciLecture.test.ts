@@ -76,8 +76,8 @@ describe("les cartes périmées", () => {
     const contexte = contextePerime(p.contexte, "change");
     expect(contextePerime(contexte, "change")).toBe(contexte);
     const html = messageDecide({ id: "00000000-0000-0000-0000-000000000001", type: "brouillon_mail", ...p, contexte, statut: "ecarte" })!.text;
-    expect(html).toContain("Périmée : le brouillon a changé");
-    expect(html).not.toContain("Refusé");
+    expect(html).toMatch(/^⌛ <b>PÉRIMÉE<\/b> · .+\nLe brouillon a changé\./);
+    expect(html).not.toMatch(/refusé/i);
     expect(motifPerime("Périmée, remplacée")).toBeNull();
   });
 });

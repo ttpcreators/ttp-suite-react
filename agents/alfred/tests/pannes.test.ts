@@ -25,7 +25,7 @@ describe("les pannes, dites tant qu'elles durent (1er janvier 2027)", () => {
     t = tourDesPannes(t.pannes, { wa: PANNE }, a("2027-01-01", "09:00"));
     expect(t.message).toContain("depuis 2 jours");
     t = tourDesPannes(t.pannes, { wa: null }, a("2027-01-01", "11:00"));
-    expect(t).toEqual({ pannes: {}, message: "Réparé : L'envoi WhatsApp." });
+    expect(t).toEqual({ pannes: {}, message: "**Réparé** : L'envoi WhatsApp." });
   });
   it("se tait la nuit, sans oublier au matin", () => {
     const nuit = tourDesPannes({}, { wa: PANNE }, a("2026-12-30", "22:30"));

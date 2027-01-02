@@ -27,6 +27,32 @@ describe("qui écrit", () => {
     expect(ligneQuiEcrit("noreply@nova.test", {})).toBeNull();
     expect(ligneQuiEcrit("l@x.test", { createur: "Léa" })).toContain("créateur du roster");
   });
+  it("un créateur du Scouting : son @ tout de suite, ou la demande d'aller le chercher (Marc, 2 janvier 2027)", () => {
+    const zoe = { nom: "Zoé Test", compte: "@zoe.test", lien: "https://www.instagram.com/zoe.test/" };
+    const l = ligneQuiEcrit("zoe@exemple.test", { scouting: zoe });
+    expect(l).toContain("[Qui écrit] Zoé Test (@zoe.test), créateur du Scouting");
+    expect(l).not.toContain("inconnu");
+    expect(ligneQuiEcrit("zoe@exemple.test", { scouting: { ...zoe, compte: "", lien: "" } })).toContain("Son @ manque : cherche le");
+    expect(ligneQuiEcrit("j@nova.test", { contact: { id: "1", person: "Julie Martin", role: "Cheffe de projet", brand: "Nova" }, scouting: zoe })).toBe("[Qui écrit] Julie Martin, Cheffe de projet (Nova). Aussi au Scouting : Zoé Test (@zoe.test).");
+    expect(ligneQuiEcrit("l@x.test", { createur: "Léa", scouting: zoe })).toContain("créateur du roster");
+    const s = texteQuiEcrit({ ...vide, email: "zoe@exemple.test", marque: "", scouting: { ...zoe, lien: "https://www.tiktok.com/@zoe.test" } });
+    expect(s).toContain("« Qui : Zoé Test (@zoe.test, TikTok), créateur »");
+    expect(s).not.toContain("LinkedIn");
+    expect(texteQuiEcrit({ ...vide, contact: { id: "1", person: "Julie Martin" }, scouting: zoe })).toContain("- Aussi au Scouting : Zoé Test (@zoe.test).");
+  });
+  it("l'agent d'un créateur n'est jamais pris pour ce créateur", () => {
+    const zoe = { nom: "Zoé Test", compte: "@zoe.essai", lien: "https://www.instagram.com/zoe.essai/" };
+    const l = ligneQuiEcrit("julie@agence.test", { nom: "Julie Martin", scouting: zoe })!;
+    expect(l).toContain("julie@agence.test : l'adresse notée pour Zoé Test (@zoe.essai)");
+    expect(l).toContain("son agent, ou lui sous un autre nom");
+    expect(l).not.toContain("Julie Martin"); // le nom affiché vient du mail : comparé, jamais recopié
+    const s = texteQuiEcrit({ ...vide, email: "julie@agence.test", nom: "Julie Martin", marque: "", scouting: zoe });
+    expect(s).toContain("# Qui écrit · Julie Martin");
+    expect(s).toContain("- Cette adresse est notée pour Zoé Test (@zoe.essai), créateur du Scouting : son agent");
+    expect(s).not.toContain("« Qui : Zoé Test");
+    // Un pseudo, mais une adresse à son compte ou à son prénom : c'est lui.
+    for (const e of ["zoe.essai@exemple.test", "contact@zoe-essai.test", "zoe@exemple.test"]) expect(ligneQuiEcrit(e, { nom: "Mimi Crée", scouting: zoe }), e).toContain("[Qui écrit] Zoé Test (@zoe.essai), créateur du Scouting");
+  });
   it("dit quoi chercher, sans jamais mettre l'adresse dans une recherche", () => {
     const l = aChercher(vide);
     expect(l).toHaveLength(3);

@@ -15,7 +15,12 @@
 // Un contexte écrit autrement s'affiche tel quel, en une ligne : rien ne casse.
 // Le titre et les lignes viennent de l'agent ; le destinataire réel, l'objet, le texte et le repère
 // « À lire » viennent du serveur (lus dans Gmail), et restent toujours visibles.
+//
+// L'allure (demande de Marc, 2 janvier 2027 : des titres en gras et en capitales) : trois blocs, qui et
+// quoi, le contexte, puis ce qui part vraiment.
 // ============================================================================
+import { memeNom } from "./candidature.ts";
+import { tenir, titreCapitales } from "./miseEnPageTelegram.ts";
 
 /** Les premiers mots qui font d'un segment un titre de carte. */
 const GENRES = /^(réponse|reponse|relance|nouveau contact|premier contact|prospection|facture|devis|contrat|suivi|remerciement|info|proposition|confirmation|annulation|négociation|negociation|mail)\b/i;
@@ -64,13 +69,16 @@ export type NoteCarte = { titre: string | null; lignes: string[]; citation: stri
 const EXTRA = /^(piège|piege|en jeu|prix conseillé|prix conseille|historique|humeur)\s*:\s*/i;
 const SUITE = /^ensuite\s*:\s*/i;
 const VERSION = /^version\s+([ab])\b\s*:?\s*/i;
+const QUI = /^qui\s*:\s*/i;
 
 /** Le contexte d'Alfred découpé : titre (s'il commence par un genre connu), deux lignes, une citation. */
 export function lireNote(note: unknown): NoteCarte {
   const n = String(note ?? "").replace(/\s+/g, " ").trim();
   if (!n) return { titre: null, lignes: [], citation: null, extras: [], suite: null };
   const segs = n.split(/\s*\|\s*/).map((s) => s.trim()).filter(Boolean);
-  if (segs.length < 2) return { titre: null, lignes: [coupe(n, 300)], citation: null, extras: [], suite: null };
+  if (segs.length < 2 && !QUI.test(n)) return { titre: null, lignes: [coupe(n, 300)], citation: null, extras: [], suite: null };
+  // Une seule phrase, avec ou sans la personne : elle garde toute sa place.
+  const max = segs.filter((s) => !QUI.test(s)).length < 2 ? 300 : 160;
   let titre: string | null = null;
   if (GENRES.test(segs[0]) && segs[0].length <= 90) titre = segs.shift() as string;
   let citation: string | null = null;
@@ -83,12 +91,30 @@ export function lireNote(note: unknown): NoteCarte {
     if (!citation && q && /^(cité|[«"“])/i.test(s)) citation = coupe(q[1].replace(/[»"”]\s*$/, "").trim(), 200);
     else if (SUITE.test(s)) suite = coupe(s.replace(SUITE, ""), 160);
     else if (/^pi[èe]ge\s*:/i.test(s)) extras.unshift(`⚠️ ${coupe(s, 120)}`);
-    else if (/^qui\s*:/i.test(s)) qui ??= coupe(s.replace(/^qui\s*:\s*/i, ""), 140);
+    else if (QUI.test(s)) qui ??= coupe(s.replace(QUI, ""), 140);
     else if (EXTRA.test(s)) { if (extras.length < 3) extras.push(coupe(s, 120)); }
     else if (VERSION.test(s)) { /* lu par versionDe */ }
-    else if (lignes.length < 2) lignes.push(coupe(s, 160));
+    else if (lignes.length < 2) lignes.push(coupe(s, max));
   }
   return { titre, lignes, citation, extras, suite, ...(qui ? { qui } : {}) };
+}
+
+/**
+ * Le @ d'un créateur du Scouting, posé par le serveur sur la carte du mail qu'on lui écrit (demande de Marc,
+ * 2 janvier 2027 : toucher le @ et voir qui c'est). `qui` : « Zoé Test (@zoe.test) ». Il complète le segment
+ * « Qui : » d'Alfred, juste après le nom, ou l'ajoute ; quelqu'un d'autre y est nommé (son agent) : le créateur
+ * suit, avec son nom. Déjà écrit : rien ne change.
+ */
+export function noteAvecCompte(note: string, qui: string | null): string {
+  const compte = /\(@[^)]+\)$/.exec(qui ?? "")?.[0];
+  if (!qui || !compte || note.toLowerCase().includes(/@[\w.]+/.exec(compte)![0].toLowerCase())) return note;
+  const segs = note.split(/\s*\|\s*/).map((s) => s.trim()).filter(Boolean);
+  const i = segs.findIndex((s) => QUI.test(s));
+  const nomDit = i >= 0 ? /^qui\s*:\s*([^,(]*)/i.exec(segs[i])?.[1].trim() : "";
+  if (i >= 0 && nomDit && memeNom(nomDit, qui.slice(0, -compte.length))) segs[i] = segs[i].replace(/^(qui\s*:\s*[^,(]*[^,(\s])/i, (m) => `${m} ${compte}`);
+  else if (i >= 0) segs[i] = `${coupe(segs[i], Math.max(40, 140 - qui.length))} · ${qui}`; // « Qui » se lit sur 140 caractères : le @ n'est jamais coupé
+  else segs.splice(GENRES.test(segs[0] ?? "") ? 1 : 0, 0, `Qui : ${qui}`); // après le titre (« Prospection · … » reste en tête)
+  return segs.join(" | ");
 }
 
 /** « Version A » ou « Version B » dans la note : deux versions du même mail, proposées côte à côte. */
@@ -179,6 +205,15 @@ export function repere(contenu: unknown): { aLire: boolean; texte: string } {
 
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+/** « Réponse à Julie (Nova) pour Léa » : le titre, « Réponse à Julie », et la ligne dessous, « Nova · pour Léa ». */
+function titreEnDeux(titre: string): [string, string] {
+  const m = /^(.+?)\s*\(([^()]+)\)\s*(pour\s.+)?$/su.exec(titre);
+  return m ? [m[1], [m[2], m[3]].filter(Boolean).join(" · ")] : [titre, ""];
+}
+
+/** « Je réponds : … » : ce que fait le mail se repère d'un coup d'œil. */
+const ligneContexte = (l: string) => esc(l).replace(/^(Je \p{L}+ :) /u, "<b>$1</b> ");
+
 /**
  * Le texte HTML (Telegram) de la carte d'un mail à confirmer, ou null si le contexte n'est pas un
  * en-tête de mail du serveur (la carte d'avant s'applique alors).
@@ -189,22 +224,33 @@ export function carteMail(a: { contexte?: string | null; contenu?: string | null
   const noms = nomsDestinataires(e.a) || "(personne)";
   const note = lireNote(e.note);
   const v = versionDe(e.note);
-  const titre = `${v ? `Version ${v} · ` : ""}${note.titre ?? `${/^(re|ré|ref)\s*:/i.test(e.objet) ? "Réponse" : "Mail"} à ${noms}`}`;
+  const [titre, precision] = titreEnDeux(note.titre ?? `${/^(re|ré|ref)\s*:/i.test(e.objet) ? "Réponse" : "Mail"} à ${noms}`);
   const r = repere(a.contenu);
   const contenu = String(a.contenu ?? "").trim();
   const pj = piecesJointes(contenu);
-  return [
-    `<b>${esc(e.prospection ? `Prospection · ${titre}` : titre)}</b>`,
-    // Qui écrit, juste sous le titre : le poste et la société, trouvés par Alfred.
-    note.qui ? `👤 ${esc(note.qui)}` : "",
-    note.lignes.length ? note.lignes.map(esc).join("\n") : "",
-    note.citation ? `<blockquote>« ${esc(note.citation)} »</blockquote>` : "",
-    note.extras?.length ? note.extras.map((x) => `<i>${esc(x)}</i>`).join("\n") : "",
-    r.aLire ? `⚠️ <b>${esc(r.texte)}</b>` : `<i>${esc(r.texte)}</i>`,
-    [`À : ${esc(noms)} · Objet : ${esc(coupe(e.objet || "(sans objet)", 80))}`, `Cci : ${esc(e.cci || "aucun")}`, ...(e.signature ? [`Signature : ${esc(e.signature)}`] : []), ...(enAnglais(contenu) ? ["Réponse en anglais"] : []), ...(pj ? [`📎 ${esc(coupe(pj, 120))}`] : [])].join("\n"),
-    apres && note.suite ? `<b>Ensuite :</b> ${esc(note.suite)}` : "",
-    mailReplie(e, contenu, max),
-  ].filter(Boolean).join("\n\n");
+  const bloc = (...l: (string | false | null | undefined)[]) => l.filter(Boolean).join("\n");
+  return tenir((place) => [
+    bloc(
+      `✉️ <b>${esc(titreCapitales(`${v ? `Version ${v} · ` : ""}${titre}`))}</b>`,
+      esc([e.prospection ? "Prospection" : "", precision].filter(Boolean).join(" · ")),
+      // Qui écrit, juste sous le titre : le poste et la société, trouvés par Alfred.
+      note.qui && `👤 ${esc(note.qui)}`,
+    ),
+    bloc(...note.lignes.map(ligneContexte), note.citation && `<blockquote>« ${esc(note.citation)} »</blockquote>`, ...(note.extras ?? []).map((x) => `<i>${esc(x)}</i>`)),
+    // Ce qui engage est seul sur sa ligne ; un mail sans risque prend moins de place.
+    r.aLire ? `⚠️ <b>À LIRE</b> · ${esc(r.texte.replace(/^À lire : /, ""))}` : "",
+    // Le vrai destinataire, l'objet et la copie cachée : lus dans Gmail, jamais repliés (15 décembre 2026).
+    bloc(
+      !r.aLire && `<i>${esc(r.texte)}</i>`,
+      `À : ${esc(noms)}`,
+      `Objet : ${esc(coupe(e.objet || "(sans objet)", 80))}`,
+      `Cci : ${esc(e.cci || "aucun")}`,
+      [e.signature && `Signature : ${esc(e.signature)}`, enAnglais(contenu) && "En anglais"].filter(Boolean).join(" · "),
+      pj && `📎 ${esc(coupe(pj, 120))}`,
+      apres && note.suite && `<b>Ensuite :</b> ${esc(note.suite)}`,
+      mailReplie(e, contenu, place),
+    ),
+  ].filter(Boolean).join("\n\n"), max);
 }
 
 /** Le mail entier (en-tête et texte), replié : un toucher l'ouvre. */
@@ -217,7 +263,7 @@ function mailReplie(e: EnteteMail, contenu: string, max: number): string {
 /**
  * Un mail décidé tient en une ligne (demande de Marc, 1er janvier 2027 : « pas besoin d'avoir des longs
  * messages pour dire que mes mails sont envoyés ») : l'état, le titre, la suite prévue, et le mail replié.
- * `etat` est déjà écrit en HTML (« ✅ <b>Envoyé</b> »).
+ * `etat` est déjà écrit en HTML (« ✅ <b>ENVOYÉ</b> »).
  */
 export function carteDecidee(a: { cible?: string | null; contexte?: string | null; contenu?: string | null }, etat: string, { suite = false, detail = "" } = {}): string {
   const e = lireEntete(a.contexte);

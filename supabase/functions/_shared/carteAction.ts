@@ -9,6 +9,7 @@
 // l'appel exact, restent sous la carte, dans le bloc à déplier. Un champ inconnu s'affiche tel quel.
 // Logique PURE, testée par carteAction.test.ts.
 // ============================================================================
+import { tenir, titreCapitales } from "./miseEnPageTelegram.ts";
 
 const ELEMENTS: Record<string, string> = {
   creators: "une fiche créateur", invoices: "une facture", contacts: "un contact", collabs: "une collab", todos: "une tâche",
@@ -24,6 +25,16 @@ const CHAMPS: Record<string, string> = {
   visible_createur: "Visible par le créateur", lecon: "La leçon", sujet: "Sujet", agent: "Agent", info: "Info", categorie: "Catégorie", plateforme: "Réseau", message: "Message",
   source: "Source", audience: "Audience", reseaux: "Réseaux", duree: "Durée", lieu: "Lieu", garder: "Fiche gardée", retirer: "Versement retiré",
 };
+/** Une icône par sorte d'action, comme les titres d'Alfred (2 janvier 2027) : l'outil d'abord, sinon ce qu'il touche. */
+const ICONES_OUTILS: Record<string, string> = {
+  supprimer_element: "🗑️", creer_meet: "📅", inviter_rdv: "📅", preparer_facture: "💶", noter_reversement: "💶", avancer_collab: "📈", noter_droits: "📜",
+  noter_lecon: "🧠", memoire_createur: "🧠", ajouter_modele: "📝", maj_chiffres_mediakit: "📊", remplir_mediakit: "📊", mettre_en_ligne_page_vente: "🌐",
+  signer_document: "✍️", prevenir_createur: "🔔", completer_fiche: "⭐️", fusionner_contacts: "📇", ne_plus_contacter: "🚫", lien_boite_createur: "🔗",
+  lien_connexion_instagram: "🔗", trouver_emails_marque: "🔎", trouver_email_personne: "🔎", scanner_base_createurs: "🔎", importer_historique_instagram: "📥",
+};
+const ICONES_TABLES: Record<string, string> = {
+  creators: "⭐️", invoices: "💶", quotes: "💶", contacts: "📇", collabs: "📈", todos: "📌", documents: "📄", events: "📅", prospects: "🎯", briefs: "📋", contracts: "✍️",
+};
 const VALEURS: Record<string, string> = { payee: "payée", envoyee: "envoyée", annulee: "annulée", contract: "contrat", invoice: "facture", brouillon: "brouillon", actif: "actif", perdue: "perdue", terminee: "terminée" };
 const CACHES = new Set(["table", "path", "id"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,7 +44,7 @@ const coupe = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 
 
 const lireJson = (v: string): unknown => { try { return JSON.parse(v); } catch { return v; } };
 
-/** Une valeur lisible : une date en français, oui ou non, une liste avec des virgules. */
+/** Une valeur lisible : une date et une heure en français, oui ou non, une liste avec des virgules. */
 export function valeurLisible(cle: string, v: unknown): string {
   if (v === null || v === "") return "(vidé)";
   if (v === true || v === "true") return "oui";
@@ -45,12 +56,15 @@ export function valeurLisible(cle: string, v: unknown): string {
   if (d) return new Date(Date.UTC(+d[1], +d[2] - 1, +d[3])).toLocaleDateString("fr-FR", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
   if (/^(montant|amount|cachet)$/.test(cle) && /^\d+([.,]\d+)?$/.test(s)) return `${Number(s.replace(",", ".")).toLocaleString("fr-FR")} €`;
   if (cle === "commission" && /^\d+([.,]\d+)?$/.test(s)) return `${s} %`;
+  // Une heure seulement : « 9:16 » est le format d'une vidéo, « 1:30 » sa durée.
+  const h = /^(?:heure|time|debut|fin|start|end)(?:_|$)/.test(cle) ? /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(s) : null;
+  if (h) return `${Number(h[1])} h${h[2] === "00" ? "" : ` ${h[2]}`}`;
   if (UUID.test(s)) return `réf. ${s.slice(0, 8)}`;
   return VALEURS[s] ?? s;
 }
 export const nomChamp = (k: string) => CHAMPS[k] ?? (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_/g, " ");
 
-export type ActionLue = { titre: string; pourquoi: string; lignes: string[]; attention: string | null };
+export type ActionLue = { titre: string; icone: string; pourquoi: string; lignes: string[]; attention: string | null };
 
 /** L'appel écrit par le serveur (texteOutil), relu ligne à ligne ; null si ce n'en est pas un. */
 export function lireAction(contenu: unknown): ActionLue | null {
@@ -82,7 +96,7 @@ export function lireAction(contenu: unknown): ActionLue | null {
     lignes.push(`${nomChamp(k)} : ${coupe(valeurLisible(k, v), 140)}`);
   }
   const attention = nom === "supprimer_element" ? "Suppression : elle part à la Corbeille, restaurable 30 jours." : null;
-  return { titre, pourquoi, lignes: [...lignes, ...vises], attention };
+  return { titre, icone: ICONES_OUTILS[nom] ?? ICONES_TABLES[table] ?? "⚙️", pourquoi, lignes: [...lignes, ...vises], attention };
 }
 
 const LIGNES_MAX = 8;
@@ -95,14 +109,13 @@ export function carteAction(a: { cible?: string | null; contexte?: string | null
   const contexte = String(a.contexte ?? "").replace(/\s*\|\s*/g, ". ").replace(/\.\. /g, ". ").trim();
   const montrees = r.lignes.slice(0, LIGNES_MAX);
   const reste = r.lignes.length - montrees.length;
-  return [
-    `<b>${esc(r.titre)}</b>${a.cible ? `\n${esc(coupe(String(a.cible), 120))}` : ""}`,
+  return tenir((place) => [
+    `${r.icone} <b>${esc(titreCapitales(r.titre))}</b>${a.cible ? `\n${esc(coupe(String(a.cible), 120))}` : ""}`,
     r.attention ? `⚠️ <b>${esc(r.attention)}</b>` : "",
     // « Pourquoi » : les mots de l'agent, toujours dits comme tels.
     r.pourquoi ? `<i>Pourquoi : ${esc(coupe(r.pourquoi, 300))}</i>` : contexte ? `<i>${esc(coupe(contexte, 300))}</i>` : "",
     montrees.length ? montrees.map((l) => { const i = l.indexOf(" : "); return `• ${esc(l.slice(0, i))} : <b>${esc(l.slice(i + 3))}</b>`; }).join("\n") + (reste > 0 ? `\n<i>et ${reste} autre${reste > 1 ? "s" : ""}, à déplier dessous</i>` : "") : "",
-    `<blockquote expandable>L'appel exact\n${esc(exact.length > max ? `${exact.slice(0, max)}…\n(suite dans la page Agents)` : exact)}</blockquote>`,
-  ].filter(Boolean).join("\n\n");
+  ].filter(Boolean).join("\n\n") + `\n<blockquote expandable>L'appel exact\n${esc(exact.length > place ? `${exact.slice(0, place)}…\n(suite dans la page Agents)` : exact)}</blockquote>`, max);
 }
 
 /** Une action décidée tient en une ligne : l'état (HTML), ce qu'elle fait, pour qui ; le reste est replié. */

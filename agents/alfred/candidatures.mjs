@@ -28,7 +28,9 @@ const ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 /** Le message d'une candidature : qui, depuis quand, l'avis, la lecture repliée, trois réponses. */
 export function messageCandidature(c, reste = 0) {
   const titre = `CANDIDATURE · ${String(c.nom ?? "").toLocaleUpperCase("fr-FR").slice(0, 60)}`;
-  const compte = c.compte ? `${c.compte}${/tiktok\.com/.test(c.lien ?? "") ? " (TikTok)" : ""}` : "";
+  // Le @ d'abord (demande de Marc, 2 janvier 2027 : « comme ça je peux regarder rapidement qui c'est ») : il s'ouvre
+  // d'un toucher (mise-en-page.mjs). Pas de compte dans sa candidature : il le lit, au lieu de le chercher des yeux.
+  const compte = c.compte ? `${c.compte}${/tiktok\.com/.test(c.lien ?? "") ? " (TikTok)" : ""}` : "@ pas encore trouvé";
   const qui = [compte, c.abonnes != null ? `${Number(c.abonnes).toLocaleString("fr-FR")} abonnés` : "", c.niche].filter(Boolean).join(" · ");
   const recue = `Reçue le ${jourFr(c.recue)} ${PAR[c.canal] ?? ""}`.trim();
   const etat = [
@@ -40,7 +42,7 @@ export function messageCandidature(c, reste = 0) {
   const raison = c.raison ? ` ${c.raison}` : "";
   const detail = c.lecture || c.note || "";
   const suite = reste > 0 ? `\n${reste === 1 ? "Une autre attend" : `${reste} autres attendent`} derrière.` : "";
-  const tete = `<b>${html(titre)}</b>\n${qui ? `${html(qui)}\n` : ""}${html(etat)}`;
+  const tete = `🙋 <b>${html(titre)}</b>\n${qui ? `${html(qui)}\n` : ""}${html(etat)}`;
   const avisHtml = avis ? `\n\n<b>${html(avis)}</b>${html(raison)}` : "";
   return {
     text: `${tete}${avisHtml}${detail ? `\n<blockquote expandable>${html(detail)}</blockquote>` : ""}${suite}`,

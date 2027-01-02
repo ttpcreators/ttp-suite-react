@@ -9,7 +9,9 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { readAppState } from "./appState.ts";
 import { candDeLaNote, jourPlusTard, lireCand, rouvrirCand, type Canal, type Candidat, type SuiviCand } from "./candidature.ts";
-import { CANDIDATURE_TACHE, jourParis, lireCompte } from "./siteLead.ts";
+import { ilikeExact } from "./ilikeExact.ts";
+import { CANDIDATURE_TACHE, compteNettoye, jourParis, lireCompte } from "./siteLead.ts";
+import { couper } from "./texteSur.ts";
 
 type Json = Record<string, unknown>;
 type Lu = { data: unknown; error: { message: string } | null };
@@ -24,18 +26,40 @@ export const lireSuivis = async (sb: SupabaseClient): Promise<Record<string, Jso
 
 const candDe = (r: Json, t: Json): SuiviCand | null => lireCand(t.cand) ?? candDeLaNote(r.note, String(r.created_at ?? ""), jourParis(new Date()));
 
+/** Le @ d'une fiche du Scouting (un @compte ou un lien), et la page de ce compte. Un autre texte (« voir mon site ») : vides, son @ manque. */
+export function compteDeFiche(handle: unknown): { compte: string; lien: string } {
+  const brut = String(handle ?? "").trim();
+  const c = lireCompte(brut);
+  if (!c) return /^https:\/\/\S+$/.test(brut) ? { compte: brut, lien: brut } : { compte: "", lien: "" };
+  return { compte: `@${c.compte}`, lien: c.reseau === "tiktok" ? `https://www.tiktok.com/@${c.compte}` : `https://www.instagram.com/${c.compte}/` };
+}
+
+/** Un nom tapé dans le formulaire public : sur une ligne, sans signe qui imite un autre champ d'une carte ou d'un outil, ni un @ (il ouvrirait le profil d'un autre). */
+const nomPublic = (v: unknown) => couper(String(v ?? "").replace(/@/g, "").replace(/[\u0000-\u001f\u007f<>[\]|·«»]/g, " ").replace(/\s+/g, " ").trim(), 60) || "Sans nom";
+
+/**
+ * Le créateur du Scouting qui écrit de cette adresse, son @ seulement s'il en a un vrai ; null si personne, ou si
+ * c'est l'adresse d'un agent qui écrit pour plusieurs (jamais le @ d'un autre). Une lecture ratée ne bloque rien :
+ * null aussi.
+ */
+export async function createurDuScouting(sb: SupabaseClient, email: string): Promise<{ nom: string; compte: string; lien: string } | null> {
+  const exact = email ? ilikeExact(email) : null;
+  if (!exact) return null;
+  const { data, error } = await sb.from("creator_pool").select("name, handle").ilike("email", exact).limit(5);
+  const fiches = error ? [] : ((data as Json[] | null) ?? []);
+  if (!fiches.length || new Set(fiches.map((r) => compteNettoye(r.handle) || nomPublic(r.name).toLowerCase())).size > 1) return null;
+  return { nom: nomPublic(fiches[0].name), ...compteDeFiche(fiches[0].handle) };
+}
+
 /** Une fiche du Scouting et son suivi, si ce créateur nous a écrit ; null sinon. */
 export function versCandidat(r: Json, t: Json = {}): Candidat | null {
   const cand = candDe(r, t);
   if (!cand) return null;
-  const brut = String(r.handle ?? "").trim();
-  const c = lireCompte(brut);
   const snaps = (Array.isArray(t.snaps) ? (t.snaps as { date?: string; value?: number }[]) : []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
   return {
     id: String(r.id),
-    nom: String(r.name ?? "").trim() || "Sans nom",
-    compte: c ? `@${c.compte}` : brut,
-    lien: c ? (c.reseau === "tiktok" ? `https://www.tiktok.com/@${c.compte}` : `https://www.instagram.com/${c.compte}/`) : /^https:\/\/\S+$/.test(brut) ? brut : "",
+    nom: nomPublic(r.name),
+    ...compteDeFiche(r.handle),
     email: String(r.email ?? "").trim().toLowerCase(),
     niche: String(r.tag ?? "").trim(),
     note: String(r.note ?? ""),
