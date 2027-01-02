@@ -116,8 +116,11 @@ export function CreneauxVisio() {
 }
 
 type Props = { c: RdvConfig; changer: (f: (x: RdvConfig) => RdvConfig) => void };
-/** La même ligne, par son contenu : un autre appareil a pu en ajouter ou en retirer, le rang ne suffit pas. */
-const meme = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** Change une ligne, ou la retire (`null`). Trouvée par son contenu : un autre appareil a pu en ajouter ou en retirer. Deux lignes pareilles : une seule bouge. */
+const ligne = <T,>(liste: T[], cible: T, patch: Partial<T> | null): T[] => {
+  const n = liste.findIndex((p) => JSON.stringify(p) === JSON.stringify(cible));
+  return patch ? liste.map((p, i) => (i === n ? { ...p, ...patch } : p)) : liste.filter((_, i) => i !== n);
+};
 
 /** Les jours en rang, le nombre d'heures libres dessous, puis les heures du jour choisi. */
 function ProchainsJours({ c, changer, version }: Props & { version: number }) {
@@ -128,13 +131,21 @@ function ProchainsJours({ c, changer, version }: Props & { version: number }) {
   const rdvs = useRdvs(jours[jours.length - 1]);
   const lu = useProposes(version, c);
   const proposes = lu?.heures;
+  // Fermées à la main, maintenant ou quand la page a été lue : elle ne peut rien en dire.
+  const aLaMain = useMemo(() => new Set([...c.fermes, ...(lu?.c.fermes ?? [])]), [c.fermes, lu]);
   // Une journée entière du Planning ne ferme rien quand la page propose des heures ce jour-là : Google la dit libre.
-  const occupe = useMemo(() => occupeDepuisApp((rdvs ?? []).filter((r) => /^\d/.test((r.time ?? "").trim()) || !proposes || ![...proposes, ...c.fermes].some((x) => x.startsWith(r.date ?? "?")))), [rdvs, proposes, c.fermes]);
+  const occupe = useMemo(() => occupeDepuisApp((rdvs ?? []).filter((r) => /^\d/.test((r.time ?? "").trim()) || !proposes || ![...proposes, ...aLaMain].some((x) => x.startsWith(r.date ?? "?")))), [rdvs, proposes, aLaMain]);
   // Les heures libres ici au moment où la page a été lue : une heure ouverte depuis n'y est pas encore.
   const alors = useMemo(() => new Set(lu ? creneauxLibres(lu.c, now, occupe).map((x) => `${x.jour}T${x.heure}`) : []), [lu, now, occupe]);
-  const parJour = useMemo(() => new Map(jours.map((jour) => [jour, heuresDuJour(c, now, occupe, jour).map((h): Case =>
+  const parJour = useMemo(() => new Map(jours.map((jour) => [jour, heuresDuJour(c, now, occupe, jour).map((h, i): Case => {
+    const cle = `${jour}T${h.heure}`;
+    if (!c.actif || !proposes) return h;
     // Libre ici, pas proposée en ligne : Google Agenda y voit un rendez-vous plus long.
-    h.etat === "libre" && c.actif && proposes && alors.has(`${jour}T${h.heure}`) && !proposes.has(`${jour}T${h.heure}`) ? { ...h, etat: "pris" } : h)] as const)), [jours, c, now, occupe, proposes, alors]);
+    if (h.etat === "libre" && alors.has(cle) && !proposes.has(cle)) return { ...h, etat: "pris" };
+    // Prise ici, proposée en ligne : une invitation refusée ou « Disponible » dans Google. L'heure se règle comme les autres.
+    if (h.etat === "pris" && (proposes.has(cle) || aLaMain.has(cle))) return heuresDuJour(c, now, [], jour)[i] ?? h;
+    return h;
+  })] as const)), [jours, c, now, occupe, proposes, alors, aLaMain]);
   const libres = (j: string) => parJour.get(j)!.filter((h) => h.etat === "libre").length;
   // Un jour trop proche, ou déjà plein, n'a rien à régler : il n'apparaît pas.
   const montres = jours.filter((j) => parJour.get(j)!.some((h) => h.etat === "libre" || h.etat === "ferme" || h.etat === "ferie"));
@@ -191,7 +202,7 @@ function ProchainsJours({ c, changer, version }: Props & { version: number }) {
 /** Les heures de chaque jour de la semaine, le délai avant un appel, et jusqu'où on peut réserver. */
 function Semaine({ c, changer }: Props) {
   const coupes = useRef(new Map<number, Plage[]>()); // les heures d'un jour éteint, pour le rallumer comme avant
-  const poser = (cible: Plage, patch: Partial<Plage>) => changer((x) => ({ ...x, plages: x.plages.map((p) => (meme(p, cible) ? { ...p, ...patch } : p)) }));
+  const poser = (cible: Plage, patch: Partial<Plage>) => changer((x) => ({ ...x, plages: ligne(x.plages, cible, patch) }));
   const allumer = (jour: number, siennes: Plage[], oui: boolean) => {
     if (!oui) coupes.current.set(jour, siennes);
     const neuves = oui ? coupes.current.get(jour) ?? [{ jour, debut: "10:00", fin: "18:00" }] : [];
@@ -241,6 +252,7 @@ function DeuxHeures({ quoi, debut, fin, onPoser }: { quoi: string; debut: string
   const finir = () => {
     if (d === debut && f === fin) return;
     if (d && f && d < f) return onPoser(d, f);
+    if (!d || !f) { setD(d || debut); setF(f || fin); return; } // champ vidé : l'heure enregistrée revient
     toast("L'heure de fin doit venir après le début.");
   };
   return (
@@ -254,7 +266,7 @@ function DeuxHeures({ quoi, debut, fin, onPoser }: { quoi: string; debut: string
 
 /** Les moments jamais proposés, chaque semaine : l'entraînement, et ceux que Marc ajoute. */
 function Bloques({ c, changer }: Props) {
-  const poser = (cible: Indispo, patch: Partial<Indispo>) => changer((x) => ({ ...x, indispos: x.indispos.map((p) => (meme(p, cible) ? { ...p, ...patch } : p)) }));
+  const poser = (cible: Indispo, patch: Partial<Indispo>) => changer((x) => ({ ...x, indispos: ligne(x.indispos, cible, patch) }));
   return (
     <section aria-label="Jamais disponible" className={cn(CARTE, "flex flex-col gap-4")}>
       <h2 className={TITRE}>Jamais disponible</h2>
@@ -262,7 +274,7 @@ function Bloques({ c, changer }: Props) {
         <div key={i} className="flex flex-col gap-3 border-b border-border pb-4 last:border-0 last:pb-0">
           <div className="flex items-center gap-2">
             <input key={b.nom} defaultValue={b.nom} maxLength={40} onBlur={(e) => { const nom = e.target.value.trim(); if (nom && nom !== b.nom) poser(b, { nom }); else e.target.value = b.nom; }} aria-label="Nom" className={cn(HEURE, "flex-1")} />
-            <button type="button" className={SECOND} onClick={() => changer((x) => ({ ...x, indispos: x.indispos.filter((p) => !meme(p, b)) }))}>Retirer</button>
+            <button type="button" className={SECOND} onClick={() => changer((x) => ({ ...x, indispos: ligne(x.indispos, b, null) }))}>Retirer</button>
           </div>
           <div role="group" aria-label={`Jours, ${b.nom}`} className="grid grid-cols-7 gap-1.5 sm:max-w-sm">
             {JOURS.map((nom, k) => {
