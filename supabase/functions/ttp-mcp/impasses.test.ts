@@ -1,0 +1,120 @@
+// Un outil qui ne trouve pas cherche lui-même à côté et dit la suite (relevé du 2 janvier 2027 :
+// « Conversation introuvable » 14 fois en une semaine, et 6 brouillons « introuvables », tous partis).
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.stubGlobal("Deno", { env: { get: (k: string) => (/^(SUPABASE_|GOOGLE_|CRON_)/.test(k) ? "https://base.test" : undefined) } });
+vi.mock("https://esm.sh/@supabase/supabase-js@2.45.4", () => ({ createClient: () => ({}) }));
+vi.mock("npm:web-push@3.6.7", () => ({ default: { setVapidDetails: () => {} } }));
+vi.mock("../_shared/google.ts", async (orig) => ({ ...(await orig<object>()), getAccessToken: async () => "partnerships" }));
+vi.mock("../_shared/gmailBox.ts", async (orig) => ({ ...(await orig<object>()), boxToken: async () => "talent", talentAddress: () => "talent@structure.test" }));
+vi.mock("../_shared/creatorBox.ts", async (orig) => ({ ...(await orig<object>()), listCreatorBoxes: async () => [{ email: "zoe@exemple.test", connected: true, refresh_token: "x" }], creatorBoxToken: async () => "zoe" }));
+
+type L = Record<string, any>;
+/** La réponse de la base pour une table, et ce qu'on lui a demandé. */
+let base: Record<string, (appels: [string, any[]][]) => L>;
+const requete = (table: string) => {
+  const appels: [string, any[]][] = [];
+  const q: any = new Proxy({}, { get: (_o, k: string) => k === "then"
+    ? (ok: any, ko: any) => Promise.resolve(base[table]?.(appels) ?? { data: [], error: null }).then(ok, ko)
+    : (...a: any[]) => { appels.push([k, a]); return q; } });
+  return q;
+};
+const sb: any = { from: requete, schema: () => ({ from: requete }) };
+/** Ce que Gmail garde : « boîte/id ». « sourde » : cette boîte ne répond pas. */
+let gmail: Record<string, L>, sourde: string;
+let TOOLS: any[];
+const outil = async (nom: string, a: L, founder = true) => {
+  const r = await TOOLS.find((t) => t.name === nom).run(sb, { userId: "u", grantId: "g", founder, agent: true, name: "Alfred" }, a);
+  return { texte: String(r.text), erreur: !!r.isError };
+};
+const corps = (t: string) => ({ mimeType: "text/plain", headers: [{ name: "From", value: "Julie <julie@nova.test>" }, { name: "To", value: "talent@structure.test" }, { name: "Subject", value: "Vidéo Nova" }], body: { data: Buffer.from(t).toString("base64url") } });
+
+beforeAll(async () => {
+  vi.stubGlobal("fetch", async (u: unknown, i?: RequestInit) => {
+    const boite = String(new Headers(i?.headers).get("authorization")).replace("Bearer ", "");
+    if (boite === sourde) return new Response("{}", { status: 403 });
+    const x = gmail[`${boite}/${new URL(String(u)).pathname.split("/").pop()}`];
+    return new Response(JSON.stringify(x ?? { error: { message: "absent" } }), { status: x ? 200 : 404 });
+  });
+  TOOLS = (await import("./tools.ts")).TOOLS;
+}, 60_000);
+afterAll(() => vi.unstubAllGlobals());
+beforeEach(() => { base = {}; gmail = {}; sourde = ""; });
+
+describe("les DM Instagram", () => {
+  const ID = "aWdf".repeat(27) + "ZZ"; // 110 caractères, comme les vrais
+  it("un id s'ouvre en entier, avec les derniers messages dans l'ordre", async () => {
+    let demande = "";
+    base.ig_threads = (a) => { demande = a.find(([k]) => k === "or")![1][0]; return { data: [{ id: ID, username: "nova.test", name: "Nova" }], error: null }; };
+    base.ig_messages = (a) => {
+      expect(a.find(([k]) => k === "order")![1]).toEqual(["at", { ascending: false }]);
+      return { data: [{ at: "2027-01-02T10:00:00Z", me: true, text: "le second" }, { at: "2027-01-01T10:00:00Z", me: false, text: "le premier" }], error: null };
+    };
+    const r = await outil("dm_instagram", { conversation: `dm ${ID}` });
+    expect(demande).toContain(`id.eq."${ID}"`);
+    expect(r.texte.indexOf("le premier")).toBeLessThan(r.texte.indexOf("le second"));
+    for (const x of ["@nova.test", "https://www.instagram.com/nova.test/?hl=fr"]) {
+      await outil("dm_instagram", { conversation: x });
+      expect(demande).toContain(`username.eq."nova.test"`);
+    }
+  });
+  it("personne de ce nom : une réponse avec les noms proches, pas une erreur", async () => {
+    base.ig_threads = (a) => {
+      const or = a.find(([k]) => k === "or")?.[1][0] ?? "";
+      if (/id\.eq/.test(or)) return { data: [], error: null };
+      return { data: or ? [{ username: "agathe_nova", name: "Agathe" }] : [{ updated_at: "2026-12-31T11:24:50Z" }], error: null };
+    };
+    const r = await outil("dm_instagram", { conversation: "@agathe.velta" });
+    expect(r.erreur).toBe(false);
+    expect(r.texte).toMatch(/Aucun DM avec « agathe\.velta ».*31 décembre/);
+    expect(r.texte).toContain("@agathe_nova (Agathe)");
+  });
+  it("base muette : il le dit, il ne répond pas « aucun DM »", async () => {
+    base.ig_threads = () => ({ data: null, error: { message: "délai dépassé" } });
+    for (const a of [{ conversation: "@nova.test" }, { recherche: "nova" }]) {
+      const r = await outil("dm_instagram", a);
+      expect([r.erreur, /Ça ne veut pas dire qu'il n'y en a pas/.test(r.texte)]).toEqual([true, true]);
+    }
+  });
+});
+
+describe("un fil ou un brouillon pas dans la boîte demandée", () => {
+  it("le fil est lu dans la bonne boîte, qui est nommée", async () => {
+    gmail["zoe/f1"] = { messages: [{ id: "m1", internalDate: "1", payload: corps("Le brief Nova") }] };
+    const r = await outil("lire_mail", { fil: "f1", boite: "partnerships" });
+    expect(r.erreur, r.texte).toBe(false);
+    expect(r.texte).toContain("Ce fil est dans la boîte zoe@exemple.test");
+    expect(r.texte).toContain("Le brief Nova");
+  });
+  it("un membre de l'équipe n'apprend rien des boîtes des créateurs", async () => {
+    gmail["zoe/f1"] = { messages: [{ id: "m1", internalDate: "1", payload: corps("Le brief Nova") }] };
+    gmail["zoe/r1"] = { message: { id: "m1", threadId: "f1", payload: corps("Secret") } };
+    base.actions = () => ({ data: [{ cible: "Nova", traite_le: "2027-01-01T13:02:00Z" }], error: null });
+    for (const [o, a] of [["lire_mail", { fil: "f1", boite: "partnerships" }], ["lire_brouillon", { brouillon: "r1", boite: "partnerships" }]] as const) {
+      const r = await outil(o, a, false);
+      expect([r.erreur, /zoe|Secret|brief|Nova/.test(r.texte)]).toEqual([true, false]);
+    }
+  });
+  it("nulle part : il dit quoi faire, et quelle boîte n'a pas répondu", async () => {
+    sourde = "zoe";
+    const r = await outil("lire_mail", { fil: "f9", boite: "talent" });
+    expect(r.erreur).toBe(true);
+    expect(r.texte).toMatch(/Pas pu lire : zoe@exemple\.test.*rechercher_mails/);
+  });
+  it("un brouillon parti : sa carte dit quand", async () => {
+    base.actions = (a) => {
+      expect(a.filter(([k]) => k === "eq").map(([, x]) => x)).toContainEqual(["outil->arguments->>brouillon", "r-12"]);
+      return { data: [{ cible: "Nova", traite_le: "2027-01-01T13:02:00Z" }], error: null };
+    };
+    const r = await outil("lire_brouillon", { brouillon: "r-12", boite: "partnerships" });
+    expect(r.erreur).toBe(false);
+    expect(r.texte).toMatch(/carte « Nova » est marquée envoyée depuis le 1 janvier à 14:02/);
+  });
+  it("un brouillon dans l'autre boîte est relu, avec sa vraie boîte ; sans trace, une erreur claire", async () => {
+    gmail["talent/r1"] = { message: { id: "m1", threadId: "f1", payload: corps("Bonjour Julie") } };
+    const r = await outil("lire_brouillon", { brouillon: "r1", boite: "partnerships" });
+    expect(r.texte).toMatch(/PAS ENVOYÉ[\s\S]*Boîte : talent@[\s\S]*Bonjour Julie/);
+    const s = await outil("lire_brouillon", { brouillon: "r2", boite: "partnerships" });
+    expect([s.erreur, /aucune boîte.*in:sent/.test(s.texte)]).toEqual([true, true]);
+  });
+});

@@ -45,7 +45,8 @@ export function refusPrenom(texte: string, dest: Destinataire[]): string | null 
  */
 export function refusMarque(objet: string, texte: string, marqueDestinataire: string, marquesConnues: string[]): string | null {
   const m = plie(marqueDestinataire).trim();
-  if (m.length < 3) return null;
+  // Une fiche créée depuis un mail porte l'adresse à la place de la marque : on ne sait pas non plus.
+  if (m.length < 3 || m.includes("@")) return null;
   const t = ` ${mots(`${objet} ${texte}`).join(" ")} `;
   const cite = (nom: string) => {
     const k = mots(nom).join(" ");
