@@ -79,7 +79,6 @@ import { MonthlyReport } from "@/components/MonthlyReport";
 import { lienInterne, siteSlugs, type MkRow } from "@/lib/mediakitSlug";
 import { LangProvider, langOf, loadLang, localeOf, rememberLang, tailleEn, translate, useLangReady, useLocale, type Lang, type Vars } from "@/lib/i18n";
 import { ScaledPreview } from "@/components/ui/scaled-preview";
-import { WelcomeModal } from "@/components/ui/welcome-modal";
 import { FileCard, fileFormatOf } from "@/components/ui/file-card-collections";
 import { SubtaskChecklist } from "@/components/ui/subtask-checklist";
 import { StatsBento } from "@/components/ui/stats-bento";
@@ -114,6 +113,8 @@ import { printHtml } from "@/lib/printPdf";
 import { brandInitial, briefKey, buildMissions, CREATOR_STAGES, creatorStage, missionAction, missionState, type Mission, type MissionCollab } from "@/lib/creatorMissions";
 import { BriefContenus, lignesConsignes, MissionCard, MissionStages } from "@/components/creator-missions";
 import { SkeletonCard, SkeletonFigure, SkeletonList } from "@/components/creator-skeleton";
+import { MAX_CAPTURES } from "@/lib/capturesStats";
+import { EnvoiStats } from "@/components/envoi-stats";
 import { creatorSteps, invoiceDepositDue, monthlyStatsSent, whenLabel, type NextStep } from "@/lib/creatorNextStep";
 import { insertCreatorDoc } from "@/lib/creatorDocsDb";
 import { mailBadgeCount } from "@/lib/creatorMailBadge";
@@ -1869,7 +1870,6 @@ export function CreatorSpace({
   // ── Envoi des CAPTURES DE STATS par le créateur (pour son media kit).
   // Même mécanisme cloisonné que le dépôt de facture : upload dans
   // `creator-uploads/<auth.uid()>/…` → ligne `documents` (type « stats ») + notif agence.
-  const statsFileRef = useRef<HTMLInputElement>(null);
   const [statsUploading, setStatsUploading] = useState(false);
   const [statsModalOpen, setStatsModalOpen] = useState(false);
   // Connexion Instagram : retirée le 30 décembre 2026 (FEATURES.connect.instagram), ses stats
@@ -2004,16 +2004,16 @@ export function CreatorSpace({
     if (perm === "denied") toast(t("Notifications bloquées. Autorise-les dans les réglages de ton téléphone."));
     else if (perm === "granted") toast(t("Activation échouée, réessaie"));
   };
-  const sendStatsFiles = async (files: FileList | null) => {
-    const list = Array.from(files ?? []).slice(0, 6); // 6 captures max
-    if (list.length === 0) return;
+  const sendStatsFiles = async (files: File[]): Promise<boolean> => {
+    const list = files.slice(0, MAX_CAPTURES);
+    if (list.length === 0) return false;
     setStatsUploading(true);
     try {
       const { data: u } = await supabase.auth.getUser();
       const uid = u?.user?.id;
       if (!uid) {
         toast(t("Session expirée. Reconnecte-toi."));
-        return;
+        return false;
       }
       let ok = 0;
       let premier: string | undefined; // id du premier document : le push y mène (Documents)
@@ -2054,9 +2054,9 @@ export function CreatorSpace({
         toast(plural(ok, "{n} capture envoyée à ton agence ✓", "{n} captures envoyées à ton agence ✓"));
         setStatsModalOpen(false);
       }
+      return ok > 0;
     } finally {
       setStatsUploading(false);
-      if (statsFileRef.current) statsFileRef.current.value = "";
     }
   };
 
@@ -6069,8 +6069,6 @@ export function CreatorSpace({
           </div>
         </div>
       )}
-      {/* Envoi des stats : hors des onglets pour être ouvrable depuis l'Accueil ET le Guide */}
-      <input ref={statsFileRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => sendStatsFiles(e.target.files)} />
       {/* Dépôt de facture : hors des onglets, ouvrable depuis Gains, l'Accueil et une mission */}
       <input
         ref={invFileRef}
@@ -6095,69 +6093,18 @@ export function CreatorSpace({
           onClose={() => setFeuilleOuverte(false)}
         />
       )}
-      <WelcomeModal
+      {/* Envoi des stats : hors des onglets, ouvrable depuis l'Accueil, le Menu, le Guide et Mes réseaux. */}
+      <EnvoiStats
         open={statsModalOpen}
         onClose={() => setStatsModalOpen(false)}
-        icon={<BarChart3 className="h-5 w-5 text-primary" />}
-        title={t("Envoyer mes stats")}
-        description={t("Tes captures des 30 derniers jours, pour convaincre les marques.")}
-        primaryLabel={statsUploading ? t("Envoi en cours…") : t("Envoyer mes captures")}
-        onPrimary={() => statsFileRef.current?.click()}
-        primaryDisabled={statsUploading}
+        envoi={statsUploading}
+        dejaEnvoye={monthlyStatsSent(docs, nowD)}
+        tiktokConnecte={!!creator?.tt?.link}
+        comptes={{ instagram: creator?.instagram, tiktok: creator?.tiktok }}
+        onEnvoyer={sendStatsFiles}
       >
-        {/* Une seule chose ici : ses captures, seul chemin pour Instagram. TikTok se connecte dans « Réseaux connectés ». */}
         {FEATURES.connect.instagram && networkBlocks}
-
-        <div className="mb-3 flex items-start gap-2 rounded-xl bg-primary/5 px-3.5 py-2.5 text-[12px] leading-relaxed text-foreground">
-          <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-          <span>{rich(t("À envoyer {a} (statistiques des 30 derniers jours)."), { a: <span className="font-medium">{t("en début de chaque mois")}</span> })}</span>
-        </div>
-
-        {/* La méthode la plus simple : l'app Edits d'Instagram */}
-        <div className="mb-3 rounded-xl border border-primary/25 bg-primary/[0.04] p-3.5">
-          <div className="mb-2.5 flex items-center gap-1.5 text-[12px] font-medium text-primary">
-            <Share2 className="h-3.5 w-3.5" /> {t("La méthode la plus simple")}
-          </div>
-          <ol className="flex flex-col gap-2.5">
-            {[
-              rich(t("Ouvre l'app {a} d'Instagram sur ton téléphone."), { a: <span className="font-medium text-foreground">Edits</span> }),
-              rich(t("Va sur l'onglet {a} (en bas à droite)."), { a: <span className="font-medium text-foreground">{t("Statistiques")}</span> }),
-              rich(t("Appuie sur {a} et envoie-nous la capture ici."), { a: <span className="font-medium text-foreground">{t("Partager")}</span> }),
-            ].map((step, i) => (
-              <li key={i} className="flex items-start gap-2.5 text-[12px] leading-relaxed text-foreground">
-                <span className="mt-px grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] font-medium text-primary-foreground">{i + 1}</span>
-                <span>{step}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-
-        <div className="mb-2 text-center text-[12px] font-medium text-muted-foreground">{t("Ou capture toi-même : ce qu'on regarde")}</div>
-        <div className="rounded-xl bg-panel/50 p-3.5 text-[12px] leading-relaxed text-muted-foreground">
-          <div className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
-            <PlatformIcon platform="instagram" className="h-3.5 w-3.5 text-foreground" /> {t("Instagram · Statistiques (Insights) · 30 j")}
-          </div>
-          <ul className="flex flex-col gap-1 pl-0.5">
-            <li>• <span className="font-medium text-foreground">{t("Impressions / vues")}</span> {t("(30 j)")}</li>
-            <li>• <span className="font-medium text-foreground">{t("Likes cumulés, commentaires, partages, enregistrements")}</span> {t("(30 j)")}</li>
-            <li>• {t("Comptes touchés, taux d'engagement, abonnés")}</li>
-            <li>• {rich(t("{a} : pays, âge, genre"), { a: <span className="font-medium text-foreground">{t("Démographie")}</span> })}</li>
-          </ul>
-          {/* TikTok connecté : ses chiffres arrivent tout seuls, pas de capture à envoyer. */}
-          {!creator?.tt?.link && (
-            <>
-              <div className="mb-2 mt-3 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
-                <PlatformIcon platform="tiktok" className="h-3.5 w-3.5 text-foreground" /> {t("TikTok · Analytics · 30 j")}
-              </div>
-              <ul className="flex flex-col gap-1 pl-0.5">
-                <li>• {t("Vues, abonnés, taux d'engagement")}</li>
-              </ul>
-            </>
-          )}
-          <div className="mt-3 text-faint">{rich(t("+ une capture de ton {a} par réseau. Astuce\u00A0: captures nettes, chiffres bien visibles."), { a: <span className="font-medium text-foreground">{t("nombre d'abonnés")}</span> })}</div>
-        </div>
-        <div className="mt-2 text-center text-[10px] text-faint">{t("6 images au plus. Ton agence les reçoit tout de suite.")}</div>
-      </WelcomeModal>
+      </EnvoiStats>
 
       {/* Confirmation anti-missclick avant de marquer une tâche « faite » */}
       {confirmDoneTodo && (
