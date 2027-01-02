@@ -55,7 +55,7 @@ import { AIDE_PAGE_FB, CLE_PLUS_TARD_IG, finPlusTard, lirePlusTard, montrerIncit
 import { NotifIncitationCarte } from "@/components/notif-incitation";
 import { CLE_FEUILLE_NOTIF, CLE_NOTIF_COUPEES, CLE_PLUS_TARD_NOTIF, etapeNotif, feuilleNotif, finPlusTardNotif, lirePlusTardNotif } from "@/lib/notifIncitation";
 import { reglagesNotifsIphone } from "@/lib/pushNatif";
-import { prevenirRdv } from "@/lib/rdvNotifDb";
+import { prevenirAgenceRdv, prevenirRdv } from "@/lib/rdvNotifDb";
 import { IgFeedStats } from "@/components/ig-feed-stats";
 import { consumeTtReturn, ttConnect, ttDisconnect, type TtCreator } from "@/lib/tiktok";
 import { consumeYtReturn, ytConnect, ytDisconnect, type YtCreator } from "@/lib/youtube";
@@ -1395,6 +1395,9 @@ export function CreatorSpace({
       // Échec : on remet l'ancien statut, sinon l'UI ment jusqu'au prochain refetch.
       setGifts((list) => list.map((g) => (g.id === id ? { ...g, status: prev } : g)));
       toast(t("Ça n'a pas marché. Réessaie dans un instant."));
+    } else if (!preview && status === "publie" && status !== prev) {
+      const g = gifts.find((x) => x.id === id);
+      notifyAgency("nouvelle", name, `Contenu publié pour le cadeau ${(g?.brand || g?.product || "").trim()}`.trim());
     }
   };
   const [giOpen, setGiOpen] = useState(false);
@@ -5104,6 +5107,7 @@ export function CreatorSpace({
                 if (patch.date) dbPatch.day = Number(patch.date.split("-")[2]) || 1;
                 if (await dbUpdate("events", id, dbPatch)) {
                   if (preview) prevenirRdv(orig, { ...orig, ...patch, who: orig.who });
+                  else prevenirAgenceRdv(name, orig, { ...orig, ...patch });
                   setEvents((prev) => prev.map((r) => (r.id === id ? ({ ...r, ...dbPatch } as Ev) : r)));
                   toast(t("Événement modifié ✓"));
                   return true;
@@ -5116,6 +5120,7 @@ export function CreatorSpace({
                 if ((orig?.who ?? "").includes(",")) return false;
                 if (await dbDelete("events", id)) {
                   if (preview) prevenirRdv(orig, null);
+                  else if (orig) prevenirAgenceRdv(name, orig, null);
                   setEvents((prev) => prev.filter((r) => r.id !== id));
                   toast(t("Supprimé"));
                   return true;

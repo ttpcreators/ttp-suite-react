@@ -16,6 +16,7 @@ import { mentionsAPrevenir, pageDeCible, texteMention } from "../../supabase/fun
 import { closeMailThreadNotifications } from "./appBadge";
 import { activityText } from "../../supabase/functions/_shared/activityText";
 import { isOverdueInvoice } from "./relance";
+import { COLONNES_TRACE, lignesCreateurs, type TraceCreateur } from "./clocheCreateurs";
 import { upcomingBirthdays } from "../../supabase/functions/_shared/birthdays";
 import { ilYAJours, kitsOuvertsHier, type Ouverture } from "./mediakitOuvertures";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
@@ -154,7 +155,9 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
       supabase.from("briefs").select("id,brand,creator,collab_id,concept,concept_status,concept_at").eq("concept_status", "propose"),
       // Compteur anonyme des media kits (SQL 2026-12-16 ; table absente : aucune ligne).
       supabase.from("mediakit_ouvertures").select("creator_id,jour,n").eq("jour", ilYAJours(todayStr, 1)),
-    ]).then(([inv, br, ev, app, tdC, idC, evC, mailIn, bugs, mailAvis, mailNotes, team, names, crea, conc, kits]) => {
+      // Tout le reste de ce qu'un créateur fait dans son espace (src/lib/clocheCreateurs.ts).
+      supabase.from("activity_events").select(COLONNES_TRACE).eq("target", "agency").gte("updated_at", weekAgo).order("updated_at", { ascending: false }).limit(40),
+    ]).then(([inv, br, ev, app, tdC, idC, evC, mailIn, bugs, mailAvis, mailNotes, team, names, crea, conc, kits, traces]) => {
       if (!alive()) return;
       if (inv.error || br.error || ev.error) {
         console.error("Chargement des notifications échoué:", { inv: inv.error, br: br.error, ev: ev.error });
@@ -308,6 +311,7 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
           }),
         );
       }
+      if (bellCreator && !traces.error) out.push(...lignesCreateurs((traces.data as TraceCreateur[]) ?? [], agoLabel));
       // Emails reçus sur la boîte agence (remplis par gmail-poll) — désactivable.
       const bellEmail = prefs.emailReceivedBell !== false;
       if (bellEmail && mailIn && !mailIn.error) {
