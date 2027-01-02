@@ -48,7 +48,7 @@ export function Fenetre({ title, submitLabel, disabled, onClose, onSubmit, child
   if (ios) return <FeuilleFormulaire title={title} onClose={onClose} onSubmit={onSubmit} submitLabel={submitLabel} disabled={disabled}>{children}</FeuilleFormulaire>;
   return (
     <Overlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClose={onClose}>
-      <form onSubmit={onSubmit} onClick={(e) => e.stopPropagation()} className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-[20px] border border-border bg-panel p-5 shadow-card">
+      <form role="dialog" aria-modal="true" aria-label={title} onSubmit={onSubmit} onClick={(e) => e.stopPropagation()} className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-[20px] border border-border bg-panel p-5 shadow-card">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-[17px] font-medium text-foreground">{title}</h2>
           <button type="button" onClick={onClose} aria-label={t("Fermer")} className="grid h-9 w-9 place-items-center rounded-[12px] text-muted-foreground hover:bg-rowhover hover:text-foreground"><X className="h-4 w-4" /></button>
