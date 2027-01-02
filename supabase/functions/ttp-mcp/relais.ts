@@ -81,11 +81,13 @@ export function creerRelais(r: Relais): (req: Request, corps: string) => Promise
       const v = req.headers.get(h);
       if (v) entetes[h] = v;
     }
-    let rep: Response;
+    let rep: Response, texte: string;
     try {
       // Le corps part en flux : un texte, le moteur (Deno) le renvoie de lui-même quand une liaison déjà
       // ouverte casse, et l'action se faisait deux fois (essai du 2 janvier 2027).
       rep = await (r.aller ?? fetch)(r.url, { method: "POST", headers: entetes, body: new Blob([corps]).stream() });
+      // Lue en entier ici : coupée au milieu, elle compte comme une panne, pas comme une réponse.
+      texte = await rep.text();
     } catch (e) {
       const { name, message, cause } = e as Error;
       const detail = `${name} ${message} ${cause ? String(cause) : ""}`;
@@ -94,7 +96,6 @@ export function creerRelais(r: Relais): (req: Request, corps: string) => Promise
     }
     const panne = rep.headers.get("sb-error-code") ?? "";
     if (!A_NOUS.includes(rep.status) && !PLANTEE.test(panne)) {
-      await rep.body?.cancel().catch(() => {});
       // Un refus de la porte d'entrée (404, 413, 429…) arrive avant que la fonction démarre.
       return sansLondres(PAS_DEMARREE.test(panne) || rep.status < 500, `${rep.status} ${panne}`);
     }
@@ -103,6 +104,6 @@ export function creerRelais(r: Relais): (req: Request, corps: string) => Promise
       const v = rep.headers.get(h);
       if (v) rendus[h] = v;
     }
-    return new Response(rep.body, { status: rep.status, headers: rendus });
+    return new Response(texte || null, { status: rep.status, headers: rendus });
   };
 }

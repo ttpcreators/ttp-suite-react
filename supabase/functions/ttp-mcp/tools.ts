@@ -6433,10 +6433,13 @@ export function annotationsDe(t: { name: string; title: string; write?: boolean;
   return { title: t.title, readOnlyHint: !ecrit, destructiveHint: !!t.destructive || DESTRUCTIFS.has(t.name), idempotentHint: !ecrit, openWorldHint: MONDE_OUVERT.has(t.name) };
 }
 
+/** Ils ne font que lire, mais notent les tâches montrées ou périment une carte : refaits, ils répondraient autre chose. */
+const LUS_UNE_FOIS = new Set(["a_faire", "a_valider"]);
+
 /** Cet outil écrit-il quelque part ? Un nom inconnu n'écrit rien (relais.ts : ne jamais refaire une écriture dans le doute). */
 export function outilEcrit(nom: string): boolean {
   const t = TOOLS.find((x) => x.name === nom);
-  return !!t && !annotationsDe(t).readOnlyHint;
+  return !!t && (!annotationsDe(t).readOnlyHint || LUS_UNE_FOIS.has(nom));
 }
 
 /** Liste MCP (les outils fondateurs n'apparaissent pas pour un membre). */

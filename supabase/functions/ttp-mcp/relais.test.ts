@@ -12,6 +12,11 @@ const monter = (reponse: () => Promise<Response>, region: string | undefined = "
 };
 const bon = async () => new Response(`{"ok":1}`, { status: 200, headers: { "Content-Type": "application/json", "Content-Length": "8", "sb-request-id": "x" } });
 const panne = (status: number, code?: string) => async () => new Response("non", { status, headers: code ? { "sb-error-code": code } : {} });
+/** Londres a répondu « 200 », puis la liaison casse au milieu de sa réponse. */
+const coupeeAuMilieu = async () => new Response(new ReadableStream({
+  start: (c) => c.enqueue(new TextEncoder().encode(`{"jsonrpc":`)),
+  pull: (c) => c.error(new TypeError("error reading a body from connection")),
+}), { status: 200 });
 const casse = (message: string, name = "TypeError", cause?: unknown) => async () => { throw Object.assign(new Error(message), { name, cause }); };
 
 beforeEach(() => {
@@ -55,7 +60,7 @@ describe("relais vers Londres (2 janvier 2027)", () => {
     }
   });
   it("coupé en route : une lecture se refait, une écriture jamais", async () => {
-    for (const reponse of [casse("connection closed before message completed"), panne(502), panne(503, "AUTRE_CODE")]) {
+    for (const reponse of [casse("connection closed before message completed"), panne(502), panne(503, "AUTRE_CODE"), coupeeAuMilieu]) {
       expect(await monter(reponse).relayer(requete(), appel("contacts"))).toBeNull();
       const r = await monter(reponse).relayer(requete(), appel("creer_brouillon_mail"));
       const m = await r!.json();
