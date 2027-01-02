@@ -1,6 +1,6 @@
 import { EmptyState } from "@/components/ui/empty-state";
 import { EMPTY, fmtDay } from "@/lib/dates";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Trash2, RefreshCw, Copy, X, Crown, KeyRound, Pencil, Search } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { titleCase } from "@/lib/utils";
@@ -13,6 +13,8 @@ import { useAppState, updateAppStateKey, type AppState } from "@/lib/appState";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { AddButton, InlineForm, TextField, SelectField } from "@/components/ui/form";
 import { ActionMenu, ConfirmDialog, askConfirm } from "@/components/ui/action-menu";
+import { HelpTip } from "@/components/ui/help-tip";
+import { resetAutorise } from "../../supabase/functions/_shared/comptes.ts";
 import { toast } from "@/components/ui/toast";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { FolderTabs } from "@/components/ui/folder-tabs";
@@ -38,9 +40,21 @@ type AccessAccount = {
 
 type AgencyAccount = { user_id: string; email: string; agency_role: string; display_name: string | null; last_sign_in_at: string | null };
 
-/** Bouton visible « Nouveau mot de passe » d'un compte (fondateurs), avec confirmation. */
-function ResetPasswordButton({ email, onReset }: { email: string; onReset: (email: string) => void }) {
+const FONDATEUR_SEUL = "Chaque fondateur est seul à pouvoir changer le sien : écran de connexion, « Mot de passe oublié », puis le lien reçu par mail.";
+
+/**
+ * Bouton visible « Nouveau mot de passe » d'un compte (fondateurs), avec confirmation. Le serveur le refuse
+ * pour un autre fondateur (`resetAutorise`, la même règle) : la raison est écrite à la place du bouton.
+ */
+function ResetPasswordButton({ email, reserve, onReset }: { email: string; reserve: boolean; onReset: (email: string) => void }) {
   const [ask, setAsk] = useState(false);
+  if (reserve)
+    return (
+      <span className="inline-flex min-h-8 shrink-0 items-center gap-1.5 text-[12px] text-muted-foreground">
+        Mot de passe par mail
+        <HelpTip title="Mot de passe d'un fondateur" align="end">{FONDATEUR_SEUL}</HelpTip>
+      </span>
+    );
   return (
     <>
       <button
@@ -122,12 +136,10 @@ function AgencyAccountEditor({ a, onSaved, onClose }: { a: AgencyAccount; onSave
  * changer le nom et la photo de chacun (« Modifier »). Masqué tant que le SQL
  * « équipe, activité, routines » n'est pas lancé.
  */
-function AgencyAccountsPanel({ onReset }: { onReset: (email: string) => void }) {
-  const [list, setList] = useState<AgencyAccount[] | null>(null);
+function AgencyAccountsPanel({ list, setList, reserve, onReset }: {
+  list: AgencyAccount[] | null; setList: Dispatch<SetStateAction<AgencyAccount[] | null>>; reserve: (email: string) => boolean; onReset: (email: string) => void;
+}) {
   const [editing, setEditing] = useState<string | null>(null);
-  useEffect(() => {
-    void supabase.rpc("agency_accounts").then(({ data, error }) => setList(error ? null : ((data ?? []) as AgencyAccount[])));
-  }, []);
   if (!list?.length) return null;
   const when = (iso: string | null) =>
     (fmtDay(iso) ? `connecté le ${fmtDay(iso)}` : EMPTY);
@@ -159,7 +171,7 @@ function AgencyAccountsPanel({ onReset }: { onReset: (email: string) => void }) 
               >
                 <Pencil className="h-3.5 w-3.5" /> <span className="max-sm:hidden">Modifier</span>
               </button>
-              <ResetPasswordButton email={a.email} onReset={onReset} />
+              <ResetPasswordButton email={a.email} reserve={reserve(a.email)} onReset={onReset} />
             </div>
             {editing === a.user_id && (
               <AgencyAccountEditor
@@ -202,7 +214,7 @@ function stripPwd(list: AccessAccount[]): AccessAccount[] {
   });
 }
 
-function AccountRow({ a, onDelete, onReset, photoUrl }: { a: AccessAccount; onDelete: (a: AccessAccount) => void; onReset: (email: string) => void; photoUrl?: string | null }) {
+function AccountRow({ a, reserve, onDelete, onReset, photoUrl }: { a: AccessAccount; reserve: boolean; onDelete: (a: AccessAccount) => void; onReset: (email: string) => void; photoUrl?: string | null }) {
   const avatarSource = a.role === "creator" && a.creator ? titleCase(a.creator) : a.email;
   const subtitle =
     a.role === "creator"
@@ -233,7 +245,7 @@ function AccountRow({ a, onDelete, onReset, photoUrl }: { a: AccessAccount; onDe
 
       <div className="flex shrink-0 items-center gap-2">
         {/* Mot de passe jamais stocké : montré une seule fois (création ou « Nouveau mot de passe »). */}
-        <ResetPasswordButton email={a.email} onReset={onReset} />
+        <ResetPasswordButton email={a.email} reserve={reserve} onReset={onReset} />
         <ActionMenu
           items={[
             {
@@ -256,6 +268,17 @@ function AccountRow({ a, onDelete, onReset, photoUrl }: { a: AccessAccount; onDe
 }
 
 export function Acces() {
+  const [equipe, setEquipe] = useState<AgencyAccount[] | null>(null);
+  const [moi, setMoi] = useState("");
+  useEffect(() => {
+    void supabase.rpc("agency_accounts").then(({ data, error }) => setEquipe(error ? null : ((data ?? []) as AgencyAccount[])));
+    void supabase.auth.getSession().then(({ data }) => setMoi(data.session?.user.id ?? ""));
+  }, []);
+  /** Le serveur refusera : autre fondateur. Tant qu'on ne sait pas, le bouton reste et c'est lui qui répond. */
+  const reserve = (email: string) => {
+    const c = equipe?.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
+    return !!c && !!moi && !resetAutorise(moi, c.user_id, { role: "agency", agency_role: c.agency_role });
+  };
   const { data: accounts, loading, error } = useAppState<AccessAccount[]>(
     (s: AppState) => (s["accessAccounts"] as AccessAccount[]) ?? [],
   );
@@ -370,7 +393,7 @@ export function Acces() {
         res = (await (fnErr as { context: { json: () => Promise<unknown> } }).context.json().catch(() => null)) as typeof res;
       if (res?.error === "reset_fondateur_refuse") {
         // Une protection du serveur : un fondateur ne peut pas prendre le compte d'un autre.
-        await askConfirm({ title: "C'est un fondateur", message: "Lui seul peut changer son mot de passe : écran de connexion, « Mot de passe oublié », puis le lien reçu par mail.", confirmLabel: "Compris" });
+        await askConfirm({ title: "C'est un fondateur", message: FONDATEUR_SEUL, confirmLabel: "Compris" });
         return;
       }
       if (fnErr || !res?.ok) {
@@ -514,7 +537,7 @@ export function Acces() {
 
       {form}
 
-      <AgencyAccountsPanel onReset={(m) => void resetPassword(m)} />
+      <AgencyAccountsPanel list={equipe} setList={setEquipe} reserve={reserve} onReset={(m) => void resetPassword(m)} />
 
       {/* Identifiants affichés une seule fois (non stockés dans l'app). */}
       {created && (
@@ -598,6 +621,7 @@ export function Acces() {
             <AccountRow
               key={`${a.email}-${i}`}
               a={a}
+              reserve={reserve(a.email)}
               onDelete={removeAccount}
               onReset={(m) => void resetPassword(m)}
               photoUrl={a.role === "creator" && a.creator ? creators.find((c) => c.name.trim().toLowerCase() === a.creator!.trim().toLowerCase())?.photo_url ?? null : null}

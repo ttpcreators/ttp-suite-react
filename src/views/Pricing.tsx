@@ -264,7 +264,7 @@ export function Pricing() {
 
   /**
    * « Devis en 3 options » (stratégie : budget d'abord, puis 3 options) : Essentiel, Pack
-   * (+ stories et TikTok) et Ambassadrice 3 mois, chacun en brouillon dans Facturation → Devis.
+   * (+ stories et TikTok) et Trois mois, chacun en brouillon dans Facturation → Devis.
    */
   const createQuote3 = () => {
     const opts = troisOptions({ ...deal, lines: tarifLines, delayDays, coef }, grid, floorInfo.value, (key) => {
@@ -868,7 +868,7 @@ function Actions({ disabled, onCopy, onQuote, onQuote3, onPropose, onKit, collab
         <Copy className="h-4 w-4" /> Copier
       </button>
       {onQuote3 && (
-        <button type="button" disabled={disabled} onClick={onQuote3} className={ghost} title="Trois devis en brouillon : Essentiel, Pack (+ stories et TikTok), Ambassadrice 3 mois">
+        <button type="button" disabled={disabled} onClick={onQuote3} className={ghost} title="Trois devis en brouillon : Essentiel, Pack (+ stories et TikTok), Trois mois">
           <FileText className="h-4 w-4" /> 3 options
         </button>
       )}

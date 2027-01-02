@@ -69,6 +69,7 @@ import { poserRaccourcis } from "@/lib/raccourcis";
 import { IosBackButton, IosBarIcon, IosNavBar, IosTabBar, type IosTab } from "@/components/mobile/ios-shell";
 import { FavorisFeuille } from "@/components/mobile/favoris-feuille";
 import { MoreScreen, type MoreItem } from "@/components/mobile/more-screen";
+import { RepereDemo } from "@/components/repere-demo";
 import { PullToRefresh } from "@/components/mobile/pull-to-refresh";
 import { OfflineBanner } from "@/components/mobile/offline-banner";
 import { langueAppareil, translate } from "@/lib/i18n";
@@ -1409,6 +1410,7 @@ export default function App() {
       {/* Notifications et questions de l'espace créateur (la coque agence n'est pas montée ici). */}
       <Suspense fallback={null}><DocumentsRecus role="createur" nom={profile.creator_name} /></Suspense>
       <Toaster />
+      <RepereDemo />
       <ConfirmHost />
       </ThemeContext.Provider>
     );
@@ -1930,6 +1932,7 @@ export default function App() {
         )}
       </div>
       <Toaster />
+      <RepereDemo />
       <ConfirmHost />
       <AgencySignatureSync />
       {/* Un document glissé dans l'app, partagé depuis l'iPhone, ou à signer. */}

@@ -1746,7 +1746,8 @@ html:not(.dark) :is(.pastille-message, .rond-message) .anneau-lueur::before {
   }
   /* Clavier ouvert (classe posée par lib/iosUi.ts) : la barre d'onglets s'efface, comme
      dans une app iOS, au lieu de flotter au-dessus du clavier sur le champ en cours. */
-  .ios-ui.kb-open .ios-tabbar-nav {
+  .ios-ui.kb-open .ios-tabbar-nav,
+  .ios-ui.kb-open .repere-demo {
     display: none;
   }
   /* Le contenu s'efface doucement sous la barre du bas, comme dans les apps d'Apple : on ne lit plus une

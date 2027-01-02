@@ -1,4 +1,3 @@
-import { RepereDemo } from "@/components/repere-demo";
 import { useIsPhone } from "@/lib/iosUi";
 import { BouleGrains } from "@/components/boule-grains";
 import { texteAccords, vientDeLui } from "@/lib/assistant";
@@ -1387,7 +1386,6 @@ export function Aujourdhui() {
   return (
     <div ref={rootRef}>
       {header}
-      <RepereDemo />
       {natif ? (
         <>
           {/* Ce qui marche chez les créateurs, à la place des visages (Marc, 30/12/2026), puis la phrase. */}
