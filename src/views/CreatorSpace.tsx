@@ -131,7 +131,7 @@ import { ActionsFiche } from "@/components/ui/actions-fiche";
 import { serieMois } from "@/lib/serieMois";
 import { LigneAccueil, ListeAccueil, PhraseAccueil, ProchaineEtape } from "@/components/creator-accueil";
 import { LiensLegaux } from "@/components/liens-legaux";
-import { FenetreInfos, FenetreInstaller, FenetreNotifs, ListeDepart, type LigneDepart } from "@/components/creator-demarrage";
+import { FenetreInfos, FenetreInstaller, FenetreNotifs, ListeDepart, nomInfo, type LigneDepart } from "@/components/creator-demarrage";
 import { aFairePourDepart, carteDepart, etapesDepart, infosManquantes, jamaisDeCollab, phraseDepart, type ChampDepart, type EtapeDepart } from "@/lib/creatorDemarrage";
 import { etapeEnvoieContenu, listeAFaire, montantDevise, partDeCollab, phraseAccueil, type AFaire, type Attente } from "@/lib/creatorAccueil";
 import { contenuDejaEnvoye } from "@/lib/contenuEnvoye";
@@ -3259,6 +3259,16 @@ export function CreatorSpace({
       items={[{ value: "coord", label: t("Coordonnées") }, { value: "stats", label: t("Statistiques") }]}
     />
   );
+  /** Ce qui bloque un contrat ou une facture : il le voit ici, et le remplit sans ouvrir toute la fiche. */
+  const infosACompleter = creator && infosManquantes(creator).length > 0 && (
+    <button type="button" onClick={() => setFenetreDepart("infos")} className="flex min-h-[64px] w-full items-center gap-3 rounded-[20px] border border-border bg-surface py-3 pl-4 pr-3 text-left shadow-card">
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] leading-snug text-foreground">{infosManquantes(creator).map((k) => t(nomInfo(k))).join(", ")}</span>
+        <span className="block text-[13px] text-muted-foreground">{t("À remplir pour tes contrats et factures")}</span>
+      </span>
+      <span className="flex h-9 shrink-0 items-center rounded-full bg-primary px-4 text-[14px] text-primary-foreground">{t("Compléter")}</span>
+    </button>
+  );
   const lignesCoord = (
     <>
       {coordRow(t("Ville"), creator?.ville ?? null)}
@@ -4224,7 +4234,7 @@ export function CreatorSpace({
               </InlineForm>
               <div className="flex flex-col gap-3">
                 {contacts.length === 0 ? (
-                  <EmptyState className={CARTE_VIDE} icon={TtpContacts} title={t("Aucun contact")} text={t("Ajoute une marque ou une personne que tu connais.")} />
+                  <EmptyState className={CARTE_VIDE} icon={TtpContacts} title={t("Aucun contact")} text={t("Ajoute une marque ou une personne que tu connais.")} action={{ label: t("Nouveau contact"), onClick: () => setCtOpen(true) }} />
                 ) : (
                   contacts.map((c) =>
                     ctEditId === c.id ? (
@@ -5492,7 +5502,10 @@ export function CreatorSpace({
             <div className="flex flex-col gap-4">
               {ongletsInfos}
               {infoTab === "coord" ? (
-                <Card index={0}><div className="-my-2 divide-y divide-border/70">{lignesCoord}</div></Card>
+                <>
+                  {infosACompleter}
+                  <Card index={0}><div className="-my-2 divide-y divide-border/70">{lignesCoord}</div></Card>
+                </>
               ) : abonnesTotal > 0 || encaisse > 0 ? (
                 <>
                   <CarteTotal
@@ -5531,6 +5544,7 @@ export function CreatorSpace({
           )}
           {tab === "infos" && !(natif && !editing) && (
             <div className="flex flex-col gap-4">
+              {!editing && infosACompleter}
               <Card index={0}>
                 <div className="mb-4 flex items-center justify-between gap-3">
                   <div className={cn("text-sm font-medium text-muted-foreground", editing && "max-md:hidden")}>{t("Tout ce que l'agence a sur toi")}</div>
@@ -6087,7 +6101,7 @@ export function CreatorSpace({
           if (f) sendInvoiceFile(f);
         }}
       />
-      {fenetreDepart === "infos" && etapes && (
+      {fenetreDepart === "infos" && creator && (
         <FenetreInfos manque={infosManquantes(creator ?? {})} apercu={!!preview} onSave={saveDepart} onClose={() => setFenetreDepart(null)} />
       )}
       {fenetreDepart === "installer" && <FenetreInstaller onClose={() => setFenetreDepart(null)} />}

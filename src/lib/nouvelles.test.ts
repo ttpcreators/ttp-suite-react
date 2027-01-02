@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ecrireNouvelle, lireNouvelle, rangerNouvelles, type Nouvelle } from "./nouvelles";
+import { absenceValide, ecrireNouvelle, lireNouvelle, rangerNouvelles, type Nouvelle } from "./nouvelles";
 
 const m = (creator: string, sender: string, body: string, created_at: string): Nouvelle => ({ id: created_at, creator, sender, body, created_at });
 
@@ -16,6 +16,12 @@ describe("donner des nouvelles", () => {
   it("un mot qui ressemble à un état ne trompe pas la lecture", () => {
     expect(lireNouvelle("Ça avance bien").etat).toBeNull();
     expect(lireNouvelle("Marque A · B · A une question. Quel format ?")).toEqual({ sujet: "Marque A · B", etat: "question", texte: "Quel format ?" });
+  });
+  it("une absence se relit avec ses dates, et n'attend pas de réponse", () => {
+    const body = ecrireNouvelle({ etat: "absent", texte: "Du 12 janv. au 18 janv. · Je pars en montagne" });
+    expect(lireNouvelle(body)).toEqual({ sujet: null, etat: "absent", texte: "Du 12 janv. au 18 janv. · Je pars en montagne" });
+    expect(rangerNouvelles([m("Nina", "createur", body, "2026-12-29T10:00:00Z")])[0].attend).toBe(false);
+    expect([absenceValide("2027-01-12", ""), absenceValide("2027-01-12", "2027-01-18"), absenceValide("2027-01-12", "2027-01-11"), absenceValide("", "2027-01-18")]).toEqual([true, true, false, false]);
   });
   it("qui attend une réponse passe devant, un fil répondu disparaît", () => {
     const r = rangerNouvelles([

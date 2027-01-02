@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { FeuilleFormulaire, TextAreaField } from "@/components/ui/form";
+import { FeuilleFormulaire, TextAreaField, TextField } from "@/components/ui/form";
 import { Overlay, useIosPhone } from "@/components/mobile/ios-sheet";
 import { CreatorAvatar } from "@/components/ui/creator-avatar";
-import { ChevronRight, X } from "@/components/icons";
+import { CalendarDays, ChevronRight, X } from "@/components/icons";
 import { BlocAccueil } from "@/components/accueil-iphone";
 import { estMiseEnPageIphone } from "@/lib/appNative";
 import { toast } from "@/components/ui/toast";
@@ -11,8 +11,9 @@ import { fmtAgoSince, fmtDay, fmtDayTime, fmtTime } from "@/lib/dates";
 import { haptic } from "@/lib/haptics";
 import { cn, titleCase } from "@/lib/utils";
 import { TONE_TEXT } from "@/lib/statusTone";
-import { ETATS_NOUVELLE, ecrireNouvelle, lireNouvelle, rangerNouvelles, type EtatNouvelle, type Nouvelle } from "@/lib/nouvelles";
+import { ETATS_NOUVELLE, absenceValide, ecrireNouvelle, lireNouvelle, rangerNouvelles, type EtatNouvelle, type Nouvelle } from "@/lib/nouvelles";
 import { envoyerNouvelle, useNouvelles } from "@/lib/nouvellesDb";
+import { dbInsert } from "@/lib/db";
 import { TexteRepliable } from "@/components/ui/texte-repliable";
 
 /*
@@ -24,7 +25,7 @@ import { TexteRepliable } from "@/components/ui/texte-repliable";
 /** Aujourd'hui : l'heure ; avant : la durée. */
 const quand = (iso: string) => (fmtDay(iso) === fmtDay(new Date()) ? fmtTime(iso) : fmtAgoSince(iso));
 
-function Choix({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
+function Choix({ on, onClick, large, children }: { on: boolean; onClick: () => void; /** Seul sur sa ligne. */ large?: boolean; children: ReactNode }) {
   return (
     <button
       type="button"
@@ -33,7 +34,7 @@ function Choix({ on, onClick, children }: { on: boolean; onClick: () => void; ch
         haptic("touche");
         onClick();
       }}
-      className={cn("min-h-11 rounded-full px-4 py-2 text-center text-[14px] transition-colors", on ? "bg-primary text-primary-foreground" : "bg-surface text-foreground")}
+      className={cn("min-h-11 rounded-full px-4 py-2 text-center text-[14px] transition-colors", large && "col-span-2", on ? "bg-primary text-primary-foreground" : "bg-surface text-foreground")}
     >
       {children}
     </button>
@@ -66,23 +67,34 @@ export function FenetreNouvelles({ creator, sujets, depart, onClose, onEnvoye }:
   const t = useT();
   const [sujet, setSujet] = useState<string | null>(depart.sujet ?? (sujets.length === 1 ? sujets[0] : null));
   const [etat, setEtat] = useState<EtatNouvelle | null>(depart.etat ?? null);
+  const locale = useLocale();
   const [texte, setTexte] = useState("");
+  const [du, setDu] = useState("");
+  const [au, setAu] = useState("");
   const [busy, setBusy] = useState(false);
+  const absent = etat === "absent";
+  const incomplet = absent ? !absenceValide(du, au) : !etat && !texte.trim();
   const envoyer = async (e: FormEvent) => {
     e.preventDefault();
-    if (busy || (!etat && !texte.trim())) return;
+    if (busy || incomplet) return;
     setBusy(true);
-    const ok = await envoyerNouvelle(creator, "createur", ecrireNouvelle({ sujet, etat, texte }));
+    const fin = au && au !== du ? au : null;
+    const dates = absent ? (fin ? t("Du {du} au {au}", { du: fmtDay(du, locale), au: fmtDay(fin, locale) }) : t("Le {du}", { du: fmtDay(du, locale) })) : "";
+    const ok = await envoyerNouvelle(creator, "createur", ecrireNouvelle({ sujet: absent ? null : sujet, etat, texte: [dates, texte.trim()].filter(Boolean).join(" · ") }));
+    // Une absence va aussi dans le planning : c'est là que l'agence regarde avant de caler un tournage.
+    const note = ok && absent
+      ? await dbInsert("events", { day: Number(du.slice(8)) || 1, date: du, time: "—", title: fin ? `Absent jusqu'au ${fmtDay(fin)}` : "Absent", type: "event", who: creator, description: texte.trim() || null, source: "creator" })
+      : null;
     setBusy(false);
     if (!ok) return toast(t("Ça n'a pas marché. Réessaie dans un instant."));
     haptic("succes");
-    toast(t("C'est envoyé, ton agence est prévenue ✓"));
+    toast(note ? t("C'est envoyé, et noté dans ton planning ✓") : t("C'est envoyé, ton agence est prévenue ✓"));
     onEnvoye();
     onClose();
   };
   return (
-    <Fenetre title={t("Donner des nouvelles")} submitLabel={t("Envoyer")} disabled={busy || (!etat && !texte.trim())} onClose={onClose} onSubmit={envoyer}>
-      {sujets.length > 0 && (
+    <Fenetre title={t("Donner des nouvelles")} submitLabel={t("Envoyer")} disabled={busy || incomplet} onClose={onClose} onSubmit={envoyer}>
+      {sujets.length > 0 && !absent && (
         <div role="group" aria-label={t("Pour quelle collab ?")}>
           <p className="mb-2 text-[13px] text-muted-foreground">{t("Pour quelle collab ?")}</p>
           <div className="flex flex-wrap gap-2">
@@ -93,9 +105,15 @@ export function FenetreNouvelles({ creator, sujets, depart, onClose, onEnvoye }:
       <div role="group" aria-label={t("Où en es-tu ?")}>
         <p className="mb-2 text-[13px] text-muted-foreground">{t("Où en es-tu ?")}</p>
         <div className="grid grid-cols-2 gap-2">
-          {ETATS_NOUVELLE.map((e) => <Choix key={e.id} on={etat === e.id} onClick={() => setEtat(etat === e.id ? null : e.id)}>{t(e.choix)}</Choix>)}
+          {ETATS_NOUVELLE.map((e) => <Choix key={e.id} large={e.id === "absent"} on={etat === e.id} onClick={() => setEtat(etat === e.id ? null : e.id)}>{t(e.choix)}</Choix>)}
         </div>
       </div>
+      {absent && (
+        <>
+          <TextField label={t("À partir du")} type="date" icon={CalendarDays} value={du} onChange={setDu} />
+          <TextField label={t("Jusqu'au")} type="date" icon={CalendarDays} value={au} onChange={setAu} />
+        </>
+      )}
       <TextAreaField label={t("Un mot en plus (facultatif)")} value={texte} onChange={setTexte} placeholder={t("Écris, ou dicte avec le micro du clavier")} />
     </Fenetre>
   );

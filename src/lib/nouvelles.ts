@@ -4,7 +4,7 @@
  * dans le dossier du créateur : le texte enregistré se lit donc sans l'app
  * (« Maison Alba · Contenu tourné. Je monte demain »).
  */
-export type EtatNouvelle = "avance" | "tourne" | "publie" | "retard" | "question" | "bloque";
+export type EtatNouvelle = "avance" | "tourne" | "publie" | "retard" | "question" | "bloque" | "absent";
 
 /** Dans l'ordre d'une collab ; `attend` : le créateur attend une réponse de l'agence. */
 export const ETATS_NOUVELLE: { id: EtatNouvelle; choix: string; phrase: string; attend?: boolean }[] = [
@@ -14,6 +14,7 @@ export const ETATS_NOUVELLE: { id: EtatNouvelle; choix: string; phrase: string; 
   { id: "retard", choix: "J'aurai du retard", phrase: "Aura du retard", attend: true },
   { id: "question", choix: "J'ai une question", phrase: "A une question", attend: true },
   { id: "bloque", choix: "Je suis bloqué", phrase: "Est bloqué", attend: true },
+  { id: "absent", choix: "Je serai absent", phrase: "Sera absent" },
 ];
 
 export type Nouvelle = { id: string; sender: string; body: string; creator: string | null; created_at: string };
@@ -28,6 +29,9 @@ export function ecrireNouvelle(o: { sujet?: string | null; etat: EtatNouvelle | 
   const texte = (o.texte ?? "").trim();
   return [tete, texte].filter(Boolean).join(". ").slice(0, 2000);
 }
+
+/** Ses dates d'absence : la fin est facultative, et jamais avant le début. */
+export const absenceValide = (du: string, au: string) => /^\d{4}-\d{2}-\d{2}$/.test(du) && (!au || au >= du);
 
 /** Retrouve la collab, l'état et le mot du créateur dans le texte enregistré. */
 export function lireNouvelle(body: string): { sujet: string | null; etat: EtatNouvelle | null; texte: string } {
