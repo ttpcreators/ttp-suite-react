@@ -10,7 +10,7 @@ describe("marqueDuDomaine", () => {
     expect(marqueDuDomaine("contact@nova-paris.fr")).toBe("Nova Paris");
     expect(marqueDuDomaine("Lea@Mail.Lumio.com")).toBe("Lumio");
     expect(marqueDuDomaine("presse@brume_cosmetics.co.uk")).toBe("Brume Cosmetics");
-    expect(marqueDuDomaine("a@k18exemple.com")).toBe("K18exemple");
+    expect(marqueDuDomaine("a@n42exemple.com")).toBe("N42exemple");
   });
   it("ne devine rien pour une messagerie grand public", () => {
     expect(marqueDuDomaine("jeanne.test@gmail.com")).toBe("");

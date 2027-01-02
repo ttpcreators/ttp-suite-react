@@ -1,7 +1,7 @@
 // ============================================================================
 // _shared/dejaEchange.ts : avant un brouillon, les derniers échanges avec ce destinataire.
 // ----------------------------------------------------------------------------
-// Demande de Marc (17 novembre 2026, cas Lumera / Prison Island) : Alfred a préparé l'envoi
+// Demande de Marc (17 novembre 2026, cas Nova / Polar Island) : Alfred a préparé l'envoi
 // d'une facture déjà partagée depuis la boîte de Léna, et confirmée par la marque. Une
 // consigne ne suffit pas : l'outil de brouillon cherche lui même dans TOUTES les boîtes
 // (agence et créateurs connectés) et montre les derniers échanges avec cette personne

@@ -2,12 +2,12 @@
 // _shared/collabPosts.ts : un post de la créatrice cite-t-il la marque de la collab ?
 // (ig-sync, publications rattachées aux collabs, qui préremplissent Debrief).
 // ----------------------------------------------------------------------------
-// Meta retire les @ des légendes : « @yade.paris » arrive « yade.paris ». On reconnaît :
+// Meta retire les @ des légendes : « @yalo.paris » arrive « yalo.paris ». On reconnaît :
 //   - le compte de la marque noté dans ses fiches contact (avec ou sans . et _) ;
-//   - le nom de la marque collé (« Prison Island » → « prisonisland ») ;
+//   - le nom de la marque collé (« Polar Island » → « polarisland ») ;
 //   - le nom de la marque en mot entier (4 lettres et plus) ;
 //   - (audit du 22/11/2026) un compte qui COMMENCE par le nom de la marque, suivi d'un
-//     suffixe court (« yade.paris », « kosbioticfr », « nutripure_officiel ») : la plupart
+//     suffixe court (« yalo.paris », « korbaliafr », « nutrivia_officiel ») : la plupart
 //     des marques n'ont pas leur compte noté dans le carnet.
 // Règle PURE, testée par collabPosts.test.ts.
 // ============================================================================
@@ -41,7 +41,7 @@ export function brandMatcherNorm(brand: string, handles: readonly string[]): (fo
   if (flat.length >= 3) words.add(flat);
   const word = norm(brand).trim();
   const re = word.length >= 4 ? new RegExp(`(^|[^a-z0-9@#])${esc(word)}($|[^a-z0-9])`) : null;
-  // Compte qui commence par le nom de la marque (4 lettres et plus) : « yade.paris ».
+  // Compte qui commence par le nom de la marque (4 lettres et plus) : « yalo.paris ».
   const prefixe = flat.length >= 4 ? new RegExp(`(^|[^a-z0-9._])${esc(flat)}${SUFFIXE}($|[^a-z0-9._]|\\.(?![a-z0-9]))`) : null;
   // `includes` avant chaque test : la plupart des marques ne sont pas dans la légende, et ce
   // tri rapide évite les expressions régulières (même résultat : elles exigent ce texte).

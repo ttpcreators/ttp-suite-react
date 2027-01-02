@@ -47,7 +47,7 @@ describe("lire_sauvegarde", () => {
     const t = (await monter().lire({ cherche: "kora" })).text;
     expect(t.split("\n")).toEqual(["- etat/memoire.md : - Kora : budget en mars", "- conversation-2026-12.md : Kora, c'est la cousine de Nora"]);
     expect((await monter().lire({ cherche: "négociation nova" })).text).toBe("- etat/memoire.md : - Nova : en négociation");
-    expect((await monter().lire({ cherche: "fitaya" })).text).toContain("Rien sur « fitaya »");
+    expect((await monter().lire({ cherche: "filaya" })).text).toContain("Rien sur « filaya »");
   });
   it("ce qui n'existe pas se dit ; un chemin inventé n'ouvre rien d'autre", async () => {
     const m = monter();

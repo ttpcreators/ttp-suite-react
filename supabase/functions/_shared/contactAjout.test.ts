@@ -4,7 +4,7 @@ import { alerteMemeMarque, chercherDoublon, citerContact, cleMarque, compteInsta
 const carnet: ContactExistant[] = [
   { id: "c1", brand: "Nova Paris", person: "Julie Martin", email: "julie@nova.fr", instagram: "@Nova.Paris", linkedin: "https://www.linkedin.com/in/julie-martin/" },
   { id: "c2", brand: "Atelier Lune", person: null, email: "atelierlune@gmail.com", instagram: null, linkedin: null },
-  { id: "c3", brand: "K18 Hair", person: null, email: null, instagram: "@k18hair", linkedin: null },
+  { id: "c3", brand: "N42 Hair", person: null, email: null, instagram: "@n42hair", linkedin: null },
 ];
 
 describe("ajout de contacts par le connecteur Claude", () => {
@@ -19,7 +19,7 @@ describe("ajout de contacts par le connecteur Claude", () => {
     expect(domaineSociete("Julie@Nova.fr")).toBe("nova.fr");
     expect(domaineSociete("atelierlune@gmail.com")).toBe("");
     expect(domaineSociete(null)).toBe("");
-    expect(cleMarque("K18 Hair")).toBe(cleMarque("k18-hair"));
+    expect(cleMarque("N42 Hair")).toBe(cleMarque("n42-hair"));
     expect(cleMarque("Éclat & Co")).toBe("eclatco");
   });
 
@@ -45,7 +45,7 @@ describe("ajout de contacts par le connecteur Claude", () => {
     expect(chercherDoublon({ ...base, email: "julie@nova.fr" }, carnet).identique?.id).toBe("c1");
     expect(chercherDoublon({ ...base, linkedin: "https://www.linkedin.com/in/Julie-Martin" }, carnet).identique?.id).toBe("c1");
     expect(chercherDoublon({ ...base, instagram: "@nova.paris" }, carnet).identique?.id).toBe("c1");
-    expect(chercherDoublon({ ...base, instagram: "@k18hair", email: "pro@k18.com" }, carnet).identique?.id).toBe("c3");
+    expect(chercherDoublon({ ...base, instagram: "@n42hair", email: "pro@n42.test" }, carnet).identique?.id).toBe("c3");
   });
 
   it("même marque, autre personne : on ajoute et on le dit", () => {
@@ -60,7 +60,7 @@ describe("ajout de contacts par le connecteur Claude", () => {
   });
 
   it("même marque et rien de neuf pour la joindre : c'est la même fiche", () => {
-    expect(chercherDoublon({ brand: "k18hair", email: null, instagram: null, linkedin: null, phone: null }, carnet).identique?.id).toBe("c3");
+    expect(chercherDoublon({ brand: "n42hair", email: null, instagram: null, linkedin: null, phone: null }, carnet).identique?.id).toBe("c3");
   });
 
   it("trie un lot : à créer, déjà là, refusées, doublons dans le lot", () => {
@@ -81,7 +81,7 @@ describe("ajout de contacts par le connecteur Claude", () => {
   });
 
   it("cite une fiche existante", () => {
-    expect(citerContact(carnet[2])).toBe("K18 Hair [contact c3]");
+    expect(citerContact(carnet[2])).toBe("N42 Hair [contact c3]");
     expect(alerteMemeMarque([])).toBe("");
   });
 });

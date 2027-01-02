@@ -130,7 +130,7 @@ describe("to-do, agenda, briefs, mails", () => {
     const { items } = buildToday({
       ...base,
       briefs: [
-        { id: "b1", brand: "Saucony", creator: "léna", due: "2026-10-21", status: "cours", deliverables: "1 reel" },
+        { id: "b1", brand: "Sorelia", creator: "léna", due: "2026-10-21", status: "cours", deliverables: "1 reel" },
         { id: "b2", brand: "Fini", creator: null, due: "2026-10-20", status: "terminé", deliverables: null },
       ],
     });

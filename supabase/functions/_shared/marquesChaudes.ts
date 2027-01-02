@@ -31,7 +31,7 @@ const jourCourt = (iso: string | null) => {
   return Number.isFinite(t) ? new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" }) : "";
 };
 
-/** « - @teveo · 16 partenariats payés · 3 créateurs : @a @b @c · dernier 19 nov. » */
+/** « - @teovia · 16 partenariats payés · 3 créateurs : @a @b @c · dernier 19 nov. » */
 export function ligneMarqueChaude(m: MarqueChaude): string {
   const qui = m.createurs.slice(0, 6).map((c) => `@${c}`).join(" ");
   return [

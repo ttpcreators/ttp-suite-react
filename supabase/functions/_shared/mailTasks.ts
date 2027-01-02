@@ -253,7 +253,7 @@ export function brandFromEmail(email: string): string | null {
 
 // ── Fermeture automatique : la tâche est faite quand l'agence a répondu dans le fil ──
 
-/** Sujet d'une tâche d'après son titre (« Envoyer les stats à Prepmymeal » → « stats »). */
+/** Sujet d'une tâche d'après son titre (« Envoyer les stats à Prepmonplat » → « stats »). */
 export function kindOfTitle(title: string): MailTaskKind | null {
   for (const r of RULES) {
     const [pre, post] = r.title("\u0000").split("\u0000");

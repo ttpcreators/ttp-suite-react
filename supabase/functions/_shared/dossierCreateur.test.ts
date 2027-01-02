@@ -15,14 +15,14 @@ describe("texteDossierCreateur", () => {
       ...vide,
       fiche: { handle: "zoe.test", lang: "en", commission: "20 %" },
       memoire: [{ info: "Aime les tournages le week end", cree_le: "2026-11-02" }, { info: "REFUS : alcool (WhatsApp)", date: "2026-11-11" }],
-      collabs: [{ id: "c1", brand: "Nova", step: 3, status: "active", cachet: "800 € HT", updated_at: "2026-11-30" }, { id: "c2", brand: "Fitaya", step: 11, status: "active" }],
+      collabs: [{ id: "c1", brand: "Nova", step: 3, status: "active", cachet: "800 € HT", updated_at: "2026-11-30" }, { id: "c2", brand: "Filaya", step: 11, status: "active" }],
       taches: [{ text: "Envoyer la V2", due: "2026-12-03" }],
       rdv: [{ date: "2026-12-10", time: "18:00", title: "Publication Nova" }],
     });
     expect(t).toContain("écrit en ANGLAIS");
     expect(t.indexOf("REFUS : alcool")).toBeLessThan(t.indexOf("Aime les tournages"));
     expect(t).toContain("Nova · étape 3/11 « Concept validé » · 800 € HT");
-    expect(t).not.toContain("Fitaya");
+    expect(t).not.toContain("Filaya");
     expect(t).toContain("- 10/12 18:00 · Publication Nova");
     expect(t).toContain("Commission : 20 %");
   });

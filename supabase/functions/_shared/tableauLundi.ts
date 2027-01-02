@@ -268,7 +268,7 @@ export const ETAPES_SIGNATURE = 3;
  * Date de signature de chaque collab : sa première étape de négociation (1 à 3). Une collab
  * créée directement à l'étape 2 (« Brief transmis ») est bien signée ce jour-là ; une collab
  * recréée tard dans sa vie (étape 8, 9…) n'a pas d'étape de négociation et ne compte pas.
- * Audit du 22/11/2026 : Kosbiotic (2 000 €, créée à l'étape 2) manquait au mois de novembre.
+ * Audit du 22/11/2026 : Korbalia (2 000 €, créée à l'étape 2) manquait au mois de novembre.
  */
 export function datesSignature(steps: readonly { collab_id: unknown; step: unknown; reached_at: unknown }[]): Map<string, string> {
   const out = new Map<string, string>();

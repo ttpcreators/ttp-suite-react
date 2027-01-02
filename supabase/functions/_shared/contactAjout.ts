@@ -72,7 +72,7 @@ export function domaineSociete(email: string | null | undefined): string {
   return d && !PUBLICS.has(d) ? d : "";
 }
 
-/** Clé d'une marque : « K18 Hair », « k18hair » et « K18-Hair » sont la même. */
+/** Clé d'une marque : « N42 Hair », « n42hair » et « N42-Hair » sont la même. */
 export function cleMarque(brand: string | null | undefined): string {
   return fold(String(brand ?? "")).replace(/[^a-z0-9]+/g, "");
 }

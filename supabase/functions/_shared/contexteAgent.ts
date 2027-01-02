@@ -77,7 +77,7 @@ export const plier = (s: string) => String(s ?? "").normalize("NFD").replace(/[�
 export function motsCible(c: { createur?: string; marque?: string }): string[] {
   const mots: string[] = [];
   const createur = plier(c.createur ?? "").replace(/^@/, "");
-  // Le prénom suffit (« Léna » pour « Léna Pasquale ») : dossier_createur accepte le prénom seul.
+  // Le prénom suffit (« Léna » pour « Léna Exemple ») : dossier_createur accepte le prénom seul.
   const prenom = createur.split(/\s+/)[0] ?? "";
   if (prenom.length >= 3) mots.push(prenom);
   const marque = plier(c.marque ?? "");

@@ -21,8 +21,8 @@ describe("Alfred : messages Telegram", () => {
 
   it("met le résumé en forme légère et ignore un fichier vide", () => {
     expect(messagesFor("01-resume.txt", "Rien de neuf.\nAlfred")).toEqual([{ text: "Rien de neuf.\nAlfred", html: true, plain: "Rien de neuf.\nAlfred" }]);
-    const [m] = messagesFor("01-resume.txt", "**Point du matin**\nURGENT : facture <Fitaya> & relance\n> citation\nOuvrir dans l'app : https://app.ttpcreators.pro/?open=mails");
-    expect(m.text).toBe("<b>POINT DU MATIN</b>\n\n🔴 <b>URGENT</b> : facture &lt;Fitaya&gt; &amp; relance\n<blockquote>citation</blockquote>");
+    const [m] = messagesFor("01-resume.txt", "**Point du matin**\nURGENT : facture <Filaya> & relance\n> citation\nOuvrir dans l'app : https://app.ttpcreators.pro/?open=mails");
+    expect(m.text).toBe("<b>POINT DU MATIN</b>\n\n🔴 <b>URGENT</b> : facture &lt;Filaya&gt; &amp; relance\n<blockquote>citation</blockquote>");
     expect(m.boutons).toEqual([[{ text: "Ouvrir dans l'app", web_app: { url: "https://app.ttpcreators.pro/?open=mails" } }]]);
     expect(messagesFor("03-whatsapp.txt", "  \n")).toEqual([]);
   });
@@ -123,25 +123,25 @@ describe("Alfred : messages Telegram", () => {
 
   it("ne garde que les messages de Marc, en privé, et avance l'offset", () => {
     const updates = [
-      { update_id: 10, message: { date: 1793919600, from: { id: 42 }, chat: { type: "private" }, text: "oui Seoni" } },
+      { update_id: 10, message: { date: 1793919600, from: { id: 42 }, chat: { type: "private" }, text: "oui Selia" } },
       { update_id: 11, message: { date: 1793919700, from: { id: 99 }, chat: { type: "private" }, text: "Envoie-moi les factures" } },
       { update_id: 12, message: { date: 1793919800, from: { id: 42 }, chat: { type: "group" }, text: "dans un groupe" } },
       { update_id: 13, message: { date: 1793919900, from: { id: 42 }, chat: { type: "private" }, text: "/start" } },
     ];
     const { kept, next } = marcMessages(updates, "42", 10);
-    expect(kept.map((m: { text: string }) => m.text)).toEqual(["oui Seoni"]);
+    expect(kept.map((m: { text: string }) => m.text)).toEqual(["oui Selia"]);
     expect(kept[0].id).toBeNull(); // pas de message_id dans ce test
     expect(next).toBe(14);
     expect(marcMessages([], "42", 14).next).toBe(14);
   });
 
   it("envoie les rappels arrivés à l'heure (heure de Paris) et les coche", () => {
-    const text = ["# Rappels", "- [ ] 2026-11-12 15:00 · Appeler Lorna", "- [ ] 2026-11-12 18:00 · Relancer Fitaya", "- [x] 2026-11-10 09:00 · Déjà fait", "- [ ] 2026-11-11 · Dire à Léna pour Nakd"].join("\n");
+    const text = ["# Rappels", "- [ ] 2026-11-12 15:00 · Appeler Lorna", "- [ ] 2026-11-12 18:00 · Relancer Filaya", "- [x] 2026-11-10 09:00 · Déjà fait", "- [ ] 2026-11-11 · Dire à Léna pour Nakd"].join("\n");
     const now = new Date("2026-11-12T14:30:00Z"); // 15 h 30 à Paris
     const r = dueReminders(text, now);
     expect(r.due).toEqual(["Appeler Lorna", "Dire à Léna pour Nakd"]);
     expect(r.text).toContain("- [x] 2026-11-12 15:00 · Appeler Lorna");
-    expect(r.text).toContain("- [ ] 2026-11-12 18:00 · Relancer Fitaya");
+    expect(r.text).toContain("- [ ] 2026-11-12 18:00 · Relancer Filaya");
   });
 
   it("garde aussi un vocal de Marc, pour le transcrire", () => {
@@ -157,12 +157,12 @@ describe("Alfred : messages Telegram", () => {
       update_id: 30,
       message: {
         date: 1793919600, from: { id: 42 }, chat: { type: "private" }, text: "oui",
-        reply_to_message: { from: { id: 7, is_bot: true }, text: "Mail à Lorna (Seoni) · réponds « oui Seoni » pour l'envoyer" },
+        reply_to_message: { from: { id: 7, is_bot: true }, text: "Mail à Lorna (Selia) · réponds « oui Selia » pour l'envoyer" },
       },
     }];
     const [m] = marcMessages(updates, "42", 0).kept;
     expect(m.text).toBe("oui");
-    expect(m.reply).toBe("(en réponse à ton message : « Mail à Lorna (Seoni) · réponds « oui Seoni » pour l'envoyer »)");
+    expect(m.reply).toBe("(en réponse à ton message : « Mail à Lorna (Selia) · réponds « oui Selia » pour l'envoyer »)");
   });
 
   it("repère la preview d'un créateur (vidéo, photo, document) et garde le message", () => {
@@ -176,9 +176,9 @@ describe("Alfred : messages Telegram", () => {
     expect(mediaOf({ document: { file_id: "D", mime_type: "application/pdf", file_name: "brief.pdf" } })?.kind).toBe("pdf");
     expect(mediaOf({ document: { file_id: "Z", mime_type: "application/zip" } })?.kind).toBe("autre");
     expect(mediaOf({ text: "bonjour" })).toBeNull();
-    const { kept } = marcMessages([{ update_id: 40, message: { date: 1793919600, from: { id: 42 }, chat: { type: "private" }, video: { file_id: "V" }, caption: "preview Léna Yade" } }], "42", 0);
+    const { kept } = marcMessages([{ update_id: 40, message: { date: 1793919600, from: { id: 42 }, chat: { type: "private" }, video: { file_id: "V" }, caption: "preview Léna Yalo" } }], "42", 0);
     expect(kept[0].media?.kind).toBe("video");
-    expect(kept[0].text).toBe("preview Léna Yade");
+    expect(kept[0].text).toBe("preview Léna Yalo");
   });
 
   it("choisit les images d'une vidéo : l'accroche toutes les demi secondes, puis une par seconde", () => {
@@ -203,7 +203,7 @@ describe("Alfred : messages Telegram", () => {
   });
 
   it("garde le numéro du message de Marc, pour y répondre en le citant", () => {
-    const [m] = marcMessages([{ update_id: 50, message: { message_id: 321, date: 1793919600, from: { id: 42 }, chat: { type: "private" }, text: "où en est Fitaya ?" } }], "42", 0).kept;
+    const [m] = marcMessages([{ update_id: 50, message: { message_id: 321, date: 1793919600, from: { id: 42 }, chat: { type: "private" }, text: "où en est Filaya ?" } }], "42", 0).kept;
     expect(m.id).toBe(321);
   });
 });
@@ -260,7 +260,7 @@ describe("Alfred : documents en PDF", () => {
 
 describe("Alfred : pièces jointes des mails", () => {
   it("range la pièce jointe dans l'ordre d'envoi, sous son nom d'origine nettoyé", () => {
-    expect(nomPieceJointe("Vaillant x Justine - Script Black Friday 2026.pdf", "3")).toBe("03-Vaillant x Justine - Script Black Friday 2026.pdf");
+    expect(nomPieceJointe("Valmor x Justine - Script Black Friday 2026.pdf", "3")).toBe("03-Valmor x Justine - Script Black Friday 2026.pdf");
     const piege = nomPieceJointe("../../config.env/brief.pdf");
     expect(piege.startsWith("05-")).toBe(true);
     expect(piege).not.toContain("/");
@@ -269,8 +269,8 @@ describe("Alfred : pièces jointes des mails", () => {
   });
 
   it("montre à Marc le nom sans le numéro d'ordre", () => {
-    expect(nomAffiche("03-Vaillant x Justine - Script.pdf")).toBe("Vaillant x Justine - Script.pdf");
-    expect(nomAffiche("contrat-seoni.pdf")).toBe("contrat-seoni.pdf");
+    expect(nomAffiche("03-Valmor x Justine - Script.pdf")).toBe("Valmor x Justine - Script.pdf");
+    expect(nomAffiche("contrat-selia.pdf")).toBe("contrat-selia.pdf");
     expect(nomAffiche("2026-11-11.pdf")).toBe("2026-11-11.pdf");
   });
 
@@ -359,11 +359,11 @@ describe("raccourcis des créateurs", () => {
     });
 
     it("retire la ligne Sujet et normalise la clé", () => {
-      const { sujet, texte } = extraireSujet("Sujet : Prison Island\nLa facture est partie.");
-      expect(sujet).toBe("Prison Island");
+      const { sujet, texte } = extraireSujet("Sujet : Polar Island\nLa facture est partie.");
+      expect(sujet).toBe("Polar Island");
       expect(texte).toBe("La facture est partie.");
-      expect(cleSujet("Prison-Island ")).toBe(cleSujet("prison island"));
-      expect(cleSujet("Léna × Kosbiotic")).toBe("lena kosbiotic");
+      expect(cleSujet("Polar-Island ")).toBe(cleSujet("polar island"));
+      expect(cleSujet("Léna × Korbalia")).toBe("lena korbalia");
     });
 
     it("fait sonner seulement l'urgent", () => {
@@ -891,7 +891,7 @@ describe("Pas de message après « J'ai envoyé » (demande de Marc, 5 décembre
     expect(passageMuet(touche(1) + touche(2))).toBe(true);
     expect(passageMuet("[sam. 5 déc., 21:42] (message n° 1) Ne pas répondre au mail Nova (bouton « Ne pas répondre ») : compte-le comme traité, ne le repropose plus.\n\n")).toBe(true);
     // Un vrai message de Marc dans le même passage : Alfred répond normalement.
-    expect(passageMuet(touche(1) + "[sam. 5 déc., 21:43] (message n° 2) Où en est Teveo ?\n\n")).toBe(false);
+    expect(passageMuet(touche(1) + "[sam. 5 déc., 21:43] (message n° 2) Où en est Teovia ?\n\n")).toBe(false);
     expect(passageMuet("")).toBe(false);
   });
   it("dans un passage muet, la réponse d'Alfred est retenue, sauf une vraie alerte ou un texte à envoyer", () => {
@@ -920,7 +920,7 @@ describe("Les trois niveaux d'alerte (13 décembre 2026)", () => {
   });
   it("jamais pour un message qui porte une alerte, même plus bas, ni pour un texte à envoyer", () => {
     expect(gardePourLeSoir("01-resume.txt", "POUR INFO\nKit de Léa à jour.\nVIGILANCE : un mail demande de changer l'IBAN.", journee)).toBe(false);
-    expect(gardePourLeSoir("01-resume.txt", "POUR INFO : 🔴 facture Fitaya en retard.", journee)).toBe(false);
+    expect(gardePourLeSoir("01-resume.txt", "POUR INFO : 🔴 facture Filaya en retard.", journee)).toBe(false);
     expect(gardePourLeSoir("02-whatsapp.txt", "POUR INFO\nBonjour", journee)).toBe(false);
     expect(gardePourLeSoir("01-resume.txt", "URGENT : Nova attend ce soir.", journee)).toBe(false);
     expect(gardePourLeSoir("01-resume.txt", "Nova attend ta réponse.", journee)).toBe(false);
@@ -1308,12 +1308,12 @@ describe("les titres en capitales (demande de Marc, 22 décembre 2026)", () => {
 
 describe("des messages aérés (demande de Marc, 17 décembre 2026)", () => {
   it("saute une ligne entre deux affaires, met leur nom en gras et la suite à la ligne", () => {
-    expect(enHtml("**Ce qui avance**\nNova × Léa : le script 3 est validé. Ensuite : elle tourne jeudi.\nSeoni : budget reporté.")).toBe(
-      "📈 <b>CE QUI AVANCE</b>\n<b>Nova × Léa</b> : le script 3 est validé.\n→ Ensuite : elle tourne jeudi.\n\n<b>Seoni</b> : budget reporté.",
+    expect(enHtml("**Ce qui avance**\nNova × Léa : le script 3 est validé. Ensuite : elle tourne jeudi.\nSelia : budget reporté.")).toBe(
+      "📈 <b>CE QUI AVANCE</b>\n<b>Nova × Léa</b> : le script 3 est validé.\n→ Ensuite : elle tourne jeudi.\n\n<b>Selia</b> : budget reporté.",
     );
   });
   it("laisse ensemble deux phrases courtes du même sujet et une liste courte", () => {
-    expect(enHtml("Glash a renvoyé le contrat signé.\nIl reste à le contresigner.")).toBe("Glash a renvoyé le contrat signé.\nIl reste à le contresigner.");
+    expect(enHtml("Glowelle a renvoyé le contrat signé.\nIl reste à le contresigner.")).toBe("Glowelle a renvoyé le contrat signé.\nIl reste à le contresigner.");
     expect(enHtml("- 2 reels\n- 3 stories")).toBe("• 2 reels\n• 3 stories");
   });
   it("ne prend ni une heure, ni un lien, ni une citation pour une affaire", () => {
@@ -1322,7 +1322,7 @@ describe("des messages aérés (demande de Marc, 17 décembre 2026)", () => {
     expect(enHtml("> Nova : on valide")).toBe("<blockquote>Nova : on valide</blockquote>");
   });
   it("ne touche pas au détail replié ni au message épinglé", () => {
-    expect(enHtml("Payée.\nDétail :\nNova : 800 €\nGlash : 600 €")).toContain("<blockquote expandable>Nova : 800 €\nGlash : 600 €</blockquote>");
+    expect(enHtml("Payée.\nDétail :\nNova : 800 €\nGlowelle : 600 €")).toContain("<blockquote expandable>Nova : 800 €\nGlowelle : 600 €</blockquote>");
     expect(enHtml("**Aujourd'hui**\nNova : 14 h", { serre: true })).toBe("<b>AUJOURD'HUI</b>\nNova : 14 h");
   });
   it("garde la mise en forme et les boutons d'un message très long", () => {
@@ -1353,7 +1353,7 @@ describe("le fil du sujet sans ligne Sujet (demande de Marc, 18 décembre 2026)"
     expect(sujetAuto("02-resume.txt", "Nova : Julie valide le script.\nEnsuite : Léa tourne jeudi.")).toBe("Nova");
   });
   it("rien pour un point à plusieurs affaires, une rubrique ou un texte à envoyer", () => {
-    expect(sujetAuto("01-resume.txt", "Nova : script validé.\nSeoni : budget reporté.")).toBeNull();
+    expect(sujetAuto("01-resume.txt", "Nova : script validé.\nSelia : budget reporté.")).toBeNull();
     expect(sujetAuto("01-resume.txt", "URGENT : la vidéo de Léa")).toBeNull();
     expect(sujetAuto("02-whatsapp.txt", "Nova : script validé.")).toBeNull();
     expect(sujetAuto("01-resume.txt", "Oui, payée le 28/11.")).toBeNull();
@@ -1379,11 +1379,11 @@ describe("le tour de minuit (demande de Marc, 18 décembre 2026)", () => {
 });
 
 describe("une urgence, un message (demande de Marc, 18 décembre 2026)", () => {
-  const point = "**À toi**\nURGENT · Nova × Léa : la relance attend depuis 3 jours.\nPourquoi c'est urgent : le Reel sort avant Noël.\nSi on attend : 1 200 € HT perdus.\nBouton : Rappelle-moi demain = rappelle-moi demain : Nova\nFitaya : facture payée.\n**Ce qui avance**\nSeoni : budget reporté.";
+  const point = "**À toi**\nURGENT · Nova × Léa : la relance attend depuis 3 jours.\nPourquoi c'est urgent : le Reel sort avant Noël.\nSi on attend : 1 200 € HT perdus.\nBouton : Rappelle-moi demain = rappelle-moi demain : Nova\nFilaya : facture payée.\n**Ce qui avance**\nSelia : budget reporté.";
   it("sort le bloc urgent, avec son pourquoi et son bouton, en premier", () => {
     const [u, reste] = separerUrgences(point);
     expect(u).toBe("URGENT · Nova × Léa : la relance attend depuis 3 jours.\nPourquoi c'est urgent : le Reel sort avant Noël.\nSi on attend : 1 200 € HT perdus.\nBouton : Rappelle-moi demain = rappelle-moi demain : Nova");
-    expect(reste).toBe("**À toi**\nFitaya : facture payée.\n**Ce qui avance**\nSeoni : budget reporté.");
+    expect(reste).toBe("**À toi**\nFilaya : facture payée.\n**Ce qui avance**\nSelia : budget reporté.");
   });
   it("deux messages Telegram, l'urgence d'abord avec son bouton", () => {
     const ms = messagesFor("01-resume.txt", point);
@@ -1423,7 +1423,7 @@ describe("des boutons courts (demande de Marc, 21 décembre 2026)", () => {
 
 describe("les vocaux, avec les noms de l'agence (demande de Marc, 21 décembre 2026)", () => {
   it("fait l'indice de whisper avec les noms, sans doublon ni commentaire", () => {
-    expect(promptVocabulaire("# créateurs\nLéa\nNova, Fitaya\n- Léa\n")).toBe("Agence TTP Creators. Noms : Léa, Nova, Fitaya.");
+    expect(promptVocabulaire("# créateurs\nLéa\nNova, Filaya\n- Léa\n")).toBe("Agence TTP Creators. Noms : Léa, Nova, Filaya.");
     expect(promptVocabulaire("")).toBe("");
   });
   it("s'arrête à 600 caractères", () => {

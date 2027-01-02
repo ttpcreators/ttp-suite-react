@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { derniereFacture, encaissePourToi, gainsSummary, invoiceNet, invoiceTone, partyBrand, realGains, type GainInvoice } from "./creatorGains";
 
 const NOW = new Date(2026, 9, 20, 9, 30);
-const inv = (over: Partial<GainInvoice>): GainInvoice => ({ ref: "F1", party: "JNPR", amount: "100", date: null, status: "attente", ...over });
+const inv = (over: Partial<GainInvoice>): GainInvoice => ({ ref: "F1", party: "JVLN", amount: "100", date: null, status: "attente", ...over });
 
 describe("gains du créateur", () => {
   it("pastilles : payé, en attente, en retard (argent seulement), en préparation", () => {
@@ -20,8 +20,8 @@ describe("gains du créateur", () => {
         inv({ status: "payee", amount: "680" }),
         inv({ status: "attente", amount: "200", date: "2026-11-01" }),
         inv({ status: "attente", amount: "480", date: "17/09/2026" }),
-        inv({ status: "retard", amount: "50", party: "JNPR" }),
-        inv({ status: "brouillon", amount: "300", party: "Seoni" }),
+        inv({ status: "retard", amount: "50", party: "JVLN" }),
+        inv({ status: "brouillon", amount: "300", party: "Selia" }),
         inv({ status: "annulee", amount: "999", party: "Annulée" }),
       ],
       NOW,
@@ -32,7 +32,7 @@ describe("gains du créateur", () => {
     expect(s.toReceive).toBe(730);
     expect(s.upcoming).toBe(300);
     expect(s.billed).toBe(1410);
-    expect(s.lateParties).toEqual(["JNPR"]);
+    expect(s.lateParties).toEqual(["JVLN"]);
   });
 
   it("aucune facture : tout à zéro", () => {
@@ -53,10 +53,10 @@ describe("gains nets du créateur", () => {
     expect(payoutStatus({ status: "brouillon" }).label).toBe("À venir");
     const g = netGains(
       [
-        inv({ status: "brouillon", amount: "500", party: "Seoni" }),
+        inv({ status: "brouillon", amount: "500", party: "Selia" }),
         inv({ status: "payee", amount: "1000", party: "Nike" }),
         inv({ status: "payee", amount: "200", party: "Asics" }),
-        inv({ status: "retard", amount: "300", party: "JNPR" }),
+        inv({ status: "retard", amount: "300", party: "JVLN" }),
       ],
       20,
       NOW,

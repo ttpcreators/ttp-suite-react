@@ -2,9 +2,9 @@ import { describe, it, expect } from "vitest";
 import { buildCategories, buildRows, contratsSansPdf, countByStatus, filterRows, findBrandContact, normStatus, rowName, sortRows } from "./contractRegistry";
 
 const brandHist = [
-  { id: "b1", ts: Date.UTC(2026, 9, 10), ctType: "marque", ctName: "ROMANE", brand: "Saucony", ref: "TTP-2026-118", title: "Contrat de partenariat commercial", html: "<p>1</p>", status: "signed" },
+  { id: "b1", ts: Date.UTC(2026, 9, 10), ctType: "marque", ctName: "ROMANE", brand: "Sorelia", ref: "TTP-2026-118", title: "Contrat de partenariat commercial", html: "<p>1</p>", status: "signed" },
   { id: "b2", ts: Date.UTC(2026, 9, 13), ctType: "ugc", ctName: "johanna", brand: "Speedo", ref: "TTP-2026-121", title: "Cession de droits UGC", html: "<p>2</p>" },
-  { id: "b3", ts: Date.UTC(2026, 9, 14), ctType: "marque", ctName: "[Créateur]", brand: "Nutripure", ref: "TTP-2026-122", title: "x", html: "<p>3</p>", status: "changes" },
+  { id: "b3", ts: Date.UTC(2026, 9, 14), ctType: "marque", ctName: "[Créateur]", brand: "Nutrivia", ref: "TTP-2026-122", title: "x", html: "<p>3</p>", status: "changes" },
   { id: "bad", ts: 1, ctType: "marque" }, // sans HTML : ignorée
 ];
 const reprHist = [
@@ -36,7 +36,7 @@ describe("registre des contrats", () => {
   });
 
   it("nomme la ligne « Marque × Créateur » (représentation : agence × créateur)", () => {
-    expect(rowName(rows.find((r) => r.id === "b1")!)).toBe("Saucony × Romane");
+    expect(rowName(rows.find((r) => r.id === "b1")!)).toBe("Sorelia × Romane");
     expect(rowName(rows.find((r) => r.id === "r1")!)).toBe("TTP Creators × Léa");
     expect(rows.find((r) => r.id === "b3")!.creator).toBeNull();
   });
@@ -54,14 +54,14 @@ describe("registre des contrats", () => {
 
   it("tri : plus récents d'abord, ou par nom", () => {
     expect(sortRows(rows, "recent").map((r) => r.id)).toEqual(["b3", "b2", "b1", "r1", "r2"]);
-    expect(sortRows(rows, "name")[0].id).toBe("b3"); // « Nutripure × … » avant « Saucony », « Speedo », « TTP »
+    expect(sortRows(rows, "name")[0].id).toBe("b3"); // « Nutrivia × … » avant « Sorelia », « Speedo », « TTP »
   });
 
   it("compte par statut et regroupe par type", () => {
     expect(countByStatus(rows)).toEqual({ signed: 2, pending: 2, changes: 1 });
     const cats = buildCategories(rows);
     expect(cats.map((c) => [c.type, c.count])).toEqual([["marque", 2], ["repr", 2], ["ugc", 1], ["apporteur", 0]]);
-    expect(cats[0].brands).toEqual(["Nutripure", "Saucony"]);
+    expect(cats[0].brands).toEqual(["Nutrivia", "Sorelia"]);
     expect(cats[1].brands).toEqual([]);
     expect(cats[1].creators).toEqual(["Léa", "Margaux Petit"]);
   });
@@ -73,7 +73,7 @@ describe("registre des contrats", () => {
       { brand: "Speedo", email: "pr@speedo.com", creator: null, first_name: "Paul" },
     ];
     expect(findBrandContact(contacts, "SPEEDO")?.email).toBe("pr@speedo.com");
-    expect(findBrandContact(contacts, "Saucony")).toBeNull();
+    expect(findBrandContact(contacts, "Sorelia")).toBeNull();
     expect(findBrandContact(contacts, "")).toBeNull();
   });
 });

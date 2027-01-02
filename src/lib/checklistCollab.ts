@@ -1,7 +1,7 @@
 /*
  * Checklist reliée aux Collabs (règles PURES, testées par checklistCollab.test.ts) :
  *   • chaque collab en cours (ou gagnée) a sa checklist, créée d'office (« Marque × Créateur ») ;
- *   • une ancienne checklist dont le nom désigne la collab (« JNPR X LÉNA ») lui est reliée ;
+ *   • une ancienne checklist dont le nom désigne la collab (« JVLN X LÉNA ») lui est reliée ;
  *   • les étapes de la checklist se cochent toutes seules quand la collab atteint l'étape
  *     correspondante (page Collabs, 11 étapes) : c'est l'étape de la collab qui fait foi.
  *     Seule une checklist sans collab se coche à la main.
@@ -65,13 +65,13 @@ const fold = (s: string | null | undefined) =>
 const firstWord = (s: string | null | undefined) => fold(s).split(" ")[0] ?? "";
 const cap = (s: string) => s.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
 
-/** Nom d'une checklist créée d'office : « JNPR × Léna ». */
+/** Nom d'une checklist créée d'office : « JVLN × Léna ». */
 export function collabChecklistName(c: CollabLite): string {
   const who = cap((c.creator ?? "").trim().split(/\s+/)[0] ?? "");
   return [c.brand?.trim(), who].filter(Boolean).join(" × ") || "Collab";
 }
 
-/** Le nom désigne-t-il cette collab ? « JNPR X LÉNA », « jnpr × Léna », « Léna x JNPR ». */
+/** Le nom désigne-t-il cette collab ? « JVLN X LÉNA », « jvln × Léna », « Léna x JVLN ». */
 export function nameMatchesCollab(name: string, c: CollabLite): boolean {
   const parts = fold(name).split(/\s+(?:x|×)\s+|\s*×\s*/).map((p) => p.trim()).filter(Boolean);
   if (parts.length !== 2) return false;

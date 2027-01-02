@@ -343,7 +343,7 @@ $$;
 
 -- À l'inscription, on ne fait JAMAIS confiance aux métadonnées envoyées par le
 -- client. NI le rôle (sinon un compte se déclarerait 'agency'), NI le creator_name
--- (sinon n'importe qui s'inscrirait en « CANDICE MAISSA » et récupérerait, via la
+-- (sinon n'importe qui s'inscrirait en « LÉA EXEMPLE » et récupérerait, via la
 -- policy RLS `name = my_creator()`, l'accès à sa fiche + ses données privées — les
 -- noms étant publics dans public_roster). Donc ici : rôle TOUJOURS 'creator',
 -- creator_name TOUJOURS NULL. Le rattachement à une créatrice est fait UNIQUEMENT

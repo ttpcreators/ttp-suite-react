@@ -29,7 +29,7 @@ export type Ordre = {
   quoi: "envoyer" | "valider";
   /** Tout ce qui attend, ce qui vient d'arriver (« envoie-les »), ou la dernière carte (« ok envoie »). */
   portee: "tout" | "recents" | "derniere";
-  /** Un groupe de mots par carte nommée : « celui de Julie chez Nova et la relance Fitaya ». */
+  /** Un groupe de mots par carte nommée : « celui de Julie chez Nova et la relance Filaya ». */
   noms: Mot[][];
   /** Pour chacun, ce qu'il en dit : « la relance de Nova » passe avant sa réponse. */
   genres: Genre[];
@@ -321,7 +321,7 @@ function motsCarte(c: Carte): { tous: Set<string>; vers: Set<string>; noms: Set<
   };
 }
 
-/** Le nom court d'une carte, pour le dire à Marc : « Réponse à Julie (Nova) », « Préparer une facture (Fitaya) ». */
+/** Le nom court d'une carte, pour le dire à Marc : « Réponse à Julie (Nova) », « Préparer une facture (Filaya) ». */
 export function nomCarte(c: Carte): string {
   if (estWhatsApp(c)) return `WhatsApp à ${String(c.cible ?? "").slice(0, 60)}`;
   if (!estMail(c)) {
@@ -424,7 +424,7 @@ export function choisir(o: Ordre, cartes: Carte[], { maintenant, carte = null, d
     l = [...new Set(groupes.flatMap((g) => g.cartes))];
     // « le mail de Nova » alors qu'il y en a deux : le choix est à lui.
     if (o.portee !== "tout" && groupes.some((g) => g.cartes.length > 1)) return lequel(l, `J'en ai ${l.length}`);
-    // « Envoie la facture Fitaya » : la facture elle même, ou le mail qui en parle ?
+    // « Envoie la facture Filaya » : la facture elle même, ou le mail qui en parle ?
     const chose = !o.objet && o.noms.flat().some((x) => !l.some((c) => outilDe(c) || motsCarte(c).noms.has(x.mot)));
     if (chose || groupes.some((g) => !g.sur || g.cartes.some((c) => autreGenre(c, g.genre)))) return estCeBien(l);
     if (o.nombre && o.nombre !== l.length) return compte(l, o.nombre);

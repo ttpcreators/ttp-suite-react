@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { effetsStatutFacture, passePayee, texteMarqueAPaye } from "./factureStatut";
 
 // Noms fictifs.
-const base = { before: "attente", status: "payee", creator: "Léna Morel", party: "Fitaya × Léna", kind: null, collabId: "c1" };
+const base = { before: "attente", status: "payee", creator: "Léna Morel", party: "Filaya × Léna", kind: null, collabId: "c1" };
 
 describe("suites d'un changement de statut de facture", () => {
   it("passe payée : le créateur est prévenu et la collab avance", () => {
     expect(effetsStatutFacture(base, {})).toEqual({
-      prevenir: { creator: "Léna Morel", brand: "Fitaya", texte: "Fitaya a payé · ton versement arrive", collabId: "c1" },
+      prevenir: { creator: "Léna Morel", brand: "Filaya", texte: "Filaya a payé · ton versement arrive", collabId: "c1" },
       avancerCollab: true,
     });
   });
@@ -22,8 +22,8 @@ describe("suites d'un changement de statut de facture", () => {
     expect(effetsStatutFacture({ ...base, kind: "commission" }, {})).toEqual({ prevenir: null, avancerCollab: true });
     expect(effetsStatutFacture(base, { c1: "createur" })).toEqual({ prevenir: null, avancerCollab: true });
     // Mode « agence » ou « mandat » : l'agence encaisse, le créateur est prévenu.
-    expect(effetsStatutFacture(base, { c1: "agence" }).prevenir?.brand).toBe("Fitaya");
-    expect(effetsStatutFacture(base, { c1: "mandat" }).prevenir?.brand).toBe("Fitaya");
+    expect(effetsStatutFacture(base, { c1: "agence" }).prevenir?.brand).toBe("Filaya");
+    expect(effetsStatutFacture(base, { c1: "mandat" }).prevenir?.brand).toBe("Filaya");
   });
 
   it("sans créateur ou sans marque lisible : personne à prévenir", () => {
@@ -39,7 +39,7 @@ describe("suites d'un changement de statut de facture", () => {
   });
 
   it("texte sans montant ni numéro de facture", () => {
-    expect(texteMarqueAPaye("Fitaya")).toBe("Fitaya a payé · ton versement arrive");
+    expect(texteMarqueAPaye("Filaya")).toBe("Filaya a payé · ton versement arrive");
     expect(passePayee("retard", "payee")).toBe(true);
     expect(passePayee("payee", "payee")).toBe(false);
   });

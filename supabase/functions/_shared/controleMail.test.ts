@@ -19,14 +19,14 @@ describe("prénom de la salutation", () => {
 });
 
 describe("marque", () => {
-  const connues = ["Nova", "Fitaya", "Opera Air"];
+  const connues = ["Nova", "Filaya", "Opale Air"];
   it("une autre marque sans la sienne : refusé", () => {
-    expect(refusMarque("Votre collab", "Voici la vidéo Fitaya validée.", "Nova", connues)).toContain("parle de Fitaya");
+    expect(refusMarque("Votre collab", "Voici la vidéo Filaya validée.", "Nova", connues)).toContain("parle de Filaya");
   });
   it("sa marque citée, marque inconnue, ou pas de fiche : rien", () => {
-    expect(refusMarque("Nova × Léa", "Comme pour Fitaya, on peut faire un reel.", "Nova", connues)).toBeNull();
+    expect(refusMarque("Nova × Léa", "Comme pour Filaya, on peut faire un reel.", "Nova", connues)).toBeNull();
     expect(refusMarque("Bonjour", "Voici la vidéo.", "Nova", connues)).toBeNull();
-    expect(refusMarque("Bonjour", "Voici la vidéo Fitaya.", "", connues)).toBeNull();
+    expect(refusMarque("Bonjour", "Voici la vidéo Filaya.", "", connues)).toBeNull();
     expect(refusMarque("Bonjour", "Voici la vidéo Nova.", "Nova Paris", connues)).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 // ============================================================================
 // _shared/memoireAgence.ts : la mémoire de travail des sessions Claude (décision de Gianni du
 // 17/12/2026 : « utile pour toi, ça consommera moins de tokens », rien de visible dans l'app).
-// 1. Les règles de l'agence (table regles_agence) : une ligne par décision (« Prepmymeal : aucun
+// 1. Les règles de l'agence (table regles_agence) : une ligne par décision (« Prepmonplat : aucun
 //    mail avant le 16/02/2027 »), avec sa cible et sa date de fin, au lieu d'être dispersées dans
 //    les docs et les consignes des routines. Une règle échue ne s'applique plus toute seule.
 // 2. Les DM Instagram à envoyer (table dm_a_envoyer) : la liste que Gianni copie-colle quand il
@@ -30,7 +30,7 @@ export type Regle = {
   close_le: string | null;
 };
 
-/** « Léna », « LENA », « léna  » → « lena » ; « @Lunivana_ » → « lunivana_ ». */
+/** « Léna », « LENA », « léna  » → « lena » ; « @Lena_ » → « lena_ ». */
 export function plier(s: string | null | undefined): string {
   return String(s ?? "")
     .normalize("NFD")
@@ -57,8 +57,8 @@ export function regleActive(r: Pick<Regle, "debut" | "fin" | "close_le">, jour: 
 
 /**
  * Les règles qui comptent pour une cible : celles de toute l'agence, et celles dont la cible
- * correspond (même nom sans accent ni majuscule, ou l'un contient l'autre : « Prepmymeal » et
- * « prepmymeal.fr »). Sans cible : toutes les règles actives. Les plus récentes d'abord.
+ * correspond (même nom sans accent ni majuscule, ou l'un contient l'autre : « Prepmonplat » et
+ * « prepmonplat.fr »). Sans cible : toutes les règles actives. Les plus récentes d'abord.
  */
 export function reglesPour(rows: Regle[], o: { cible?: string; portee?: Portee | null; jour: string; toutes?: boolean }): Regle[] {
   const c = plier(o.cible);
@@ -85,7 +85,7 @@ export function texteEntier(v: unknown, max: number, quoi: string): { texte: str
 
 const jourFr = (j: string) => new Date(`${j}T12:00:00Z`).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "short", year: "numeric" });
 
-/** Une ligne lisible : « [marque · Prepmymeal] Aucun mail… (jusqu'au 16 févr. 2027 ; Gianni, 16 déc. 2026) ». */
+/** Une ligne lisible : « [marque · Prepmonplat] Aucun mail… (jusqu'au 16 févr. 2027 ; Gianni, 16 déc. 2026) ». */
 export function ligneRegle(r: Regle, jour: string): string {
   const qui = r.portee === "agence" || !r.cible ? "agence" : `${r.portee} · ${r.cible}`;
   const quand = [r.debut && r.debut > jour ? `à partir du ${jourFr(r.debut)}` : "", r.fin ? `jusqu'au ${jourFr(r.fin)}` : ""].filter(Boolean).join(", ");

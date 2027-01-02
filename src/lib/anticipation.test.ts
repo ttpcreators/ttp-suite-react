@@ -95,7 +95,7 @@ describe("tâches, agenda, briefs", () => {
         { id: "3", date: "2026-11-15", day: null, time: null, title: "Event", type: "event", who: null },
       ],
       briefs: [
-        { id: "b1", brand: "Saucony", creator: null, due: "2026-10-25", status: "cours", deliverables: null },
+        { id: "b1", brand: "Sorelia", creator: null, due: "2026-10-25", status: "cours", deliverables: null },
         { id: "b2", brand: "Fini", creator: null, due: "2026-10-25", status: "terminé", deliverables: null },
       ],
     });

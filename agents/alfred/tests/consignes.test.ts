@@ -76,7 +76,7 @@ describe("Alfred : le tronc et les fiches", () => {
     const titres = (t: string) => [...t.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
     expect(titres(q).length).toBeGreaterThanOrEqual(8);
     expect(titres(r)).toEqual(titres(q));
-    for (const t of [q, r]) expect(t).not.toMatch(/[—–]|Prison Island|Fitaya|Léna/);
+    for (const t of [q, r]) expect(t).not.toMatch(/[—–]|Polar Island|Filaya|Léna/);
   });
 
   it("les exemples de messages aux créateurs (talents.md) passent les contrôles d'envoi WhatsApp", () => {

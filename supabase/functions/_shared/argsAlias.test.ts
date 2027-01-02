@@ -3,7 +3,7 @@ import { nomTable, normaliserArgs, normaliserChamps } from "./argsAlias.ts";
 
 describe("normaliserArgs", () => {
   it("recopie un autre nom sous le nom attendu (cas relevés dans mcp_log)", () => {
-    expect(normaliserArgs(["requete"], { query: "Seoni" })).toEqual({ args: { requete: "Seoni" }, renommes: ["query → requete"] });
+    expect(normaliserArgs(["requete"], { query: "Selia" })).toEqual({ args: { requete: "Selia" }, renommes: ["query → requete"] });
     expect(normaliserArgs(["nom"], { createur: "Léa" }).args).toEqual({ nom: "Léa" });
     expect(normaliserArgs(["tache"], { id: "5089" }).args).toEqual({ tache: "5089" });
     expect(normaliserArgs(["fil", "boite"], { id: "1a04", boite: "talent" }).args).toEqual({ fil: "1a04", boite: "talent" });

@@ -138,7 +138,7 @@ export async function verifierKitsDuMail(sb: SupabaseClient, m: MailAVerifier, m
   const copies = await copiesInterdites(sb, m);
   if (copies) return refuse(copies);
   const texte = `${m.objet}\n${m.texte}`;
-  // Un lien de media kit qui mène à une page introuvable (« /ana/ » pour « /anamilanovic/ », signalé par une
+  // Un lien de media kit qui mène à une page introuvable (« /ana/ » pour « /anaexemple/ », signalé par une
   // marque en décembre, revu le 1er janvier 2027). Liste illisible : le mail n'est pas retenu pour ça.
   if (slugsCites(texte).some((s) => s !== "agence")) {
     const { data } = await sb.from("public_mediakit").select("name, mediakit, sort_order").order("sort_order").limit(500);

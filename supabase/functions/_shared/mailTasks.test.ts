@@ -78,9 +78,9 @@ import { kindOfTitle, replyThatDoes } from "./mailTasks.ts";
 
 describe("tâche de mail faite → fermée toute seule", () => {
   it("retrouve le sujet d'après le titre, même avec un nom raccourci", () => {
-    expect(kindOfTitle("Envoyer les stats à Prepmymeal")).toBe("stats");
+    expect(kindOfTitle("Envoyer les stats à Prepmonplat")).toBe("stats");
     expect(kindOfTitle("Envoyer la facture à Une marque au nom très lo…")).toBe("facture");
-    expect(kindOfTitle("Signer le contrat YADE Whitelisting pour Lén…")).toBe("contrat");
+    expect(kindOfTitle("Signer le contrat YALO Whitelisting pour Lén…")).toBe("contrat");
     expect(kindOfTitle("Prospecter 20 marques via le MCP")).toBeNull();
   });
   it("stats et facture : il faut une pièce jointe envoyée après la tâche", () => {

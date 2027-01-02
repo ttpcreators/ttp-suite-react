@@ -2060,7 +2060,7 @@ const PIECE_MAX = 50 * 1024 * 1024; // limite d'envoi des bots Telegram
 // Pas de .txt ni de .html : dans etat/envoi, ils deviendraient un message ou seraient convertis.
 const PIECE_EXT = /\.(pdf|docx?|odt|odp|ods|rtf|pages|key|numbers|pptx?|xlsx?|csv|png|jpe?g|heic|heif|tiff?|avif|webp|gif|psd|ai|eps|mp4|mov|m4v|webm|mp3|m4a|wav|eml|ics|zip)$/i;
 
-/** Nom du fichier déposé dans etat/envoi : « 04-Script Vaillant.pdf » (l'ordre, puis le nom d'origine nettoyé). */
+/** Nom du fichier déposé dans etat/envoi : « 04-Script Valmor.pdf » (l'ordre, puis le nom d'origine nettoyé). */
 export function nomPieceJointe(nom, ordre = "05") {
   const propre = String(nom ?? "")
     .replace(/[\u0000-\u001f/\\:]/g, " ")

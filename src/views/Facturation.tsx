@@ -1746,7 +1746,7 @@ export function Facturation({ mode = "factures" }: { mode?: "factures" | "devis"
           <EditorCard className={cn("min-w-0", !showPreview && "xl:max-w-[900px]")}>
             <EditorSection title="Détails" hint="Client et dates." right={phone ? undefined : <ClientChip name={draft.clientName} email={draft.clientEmail} />}>
               <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2">
-                <TextField label="Marque / campagne" value={draft.brand} onChange={(v) => setDraft({ ...draft, brand: v })} placeholder="Saucony" />
+                <TextField label="Marque / campagne" value={draft.brand} onChange={(v) => setDraft({ ...draft, brand: v })} placeholder="Sorelia" />
                 <Field label="Créateur">
                   <CreatorPicker
                     ariaLabel="Créateur"
