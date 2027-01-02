@@ -47,6 +47,9 @@ export const SPORTS: Niche[] = [
 const norm = (s: string) =>
   ` ${s.toLocaleLowerCase("fr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9#]+/g, " ").replace(/#/g, " ")} `;
 
+/** Combien de fois ce mot entier est cité. Un mot absent se voit sans relire le texte : la Base créateurs passe 11 500 bios d'un coup. */
+const cites = (t: string, mots: Set<string>, w: string) => (w.includes(" ") || mots.has(w) ? t.split(` ${w} `).length - 1 : 0);
+
 /**
  * Catégorie la plus probable pour ce texte (bio + nom + légendes), ou null. Il faut au
  * moins 2 mentions, et nettement plus que la 2e catégorie, pour ne pas inventer.
@@ -54,8 +57,9 @@ const norm = (s: string) =>
 export function guessNiche(text: string, list: Niche[] = CREATOR_NICHES): string | null {
   const t = norm(text);
   if (t.trim().length < 3) return null;
+  const mots = new Set(t.split(" "));
   const scores = list
-    .map((n) => ({ label: n.label, score: n.words.reduce((sum, w) => sum + (t.split(` ${w} `).length - 1), 0) }))
+    .map((n) => ({ label: n.label, score: n.words.reduce((sum, w) => sum + cites(t, mots, w), 0) }))
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score);
   const [best, second] = scores;
@@ -82,10 +86,11 @@ const ATHLETE_WORDS = [
 export function guessSport(text: string): string | null {
   const t = norm(text);
   if (t.trim().length < 2) return null;
+  const mots = new Set(t.split(" "));
   const has = (w: string) => t.includes(` ${w} `);
   const strong = ATHLETE_WORDS.some(has) || /\bequipe de france\b|\bteam france\b/.test(t);
   const scores = SPORTS
-    .map((n) => ({ label: n.label, score: n.words.reduce((sum, w) => sum + (t.split(` ${w} `).length - 1), 0) }))
+    .map((n) => ({ label: n.label, score: n.words.reduce((sum, w) => sum + cites(t, mots, w), 0) }))
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score);
   const best = scores[0];

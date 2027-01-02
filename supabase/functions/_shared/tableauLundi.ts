@@ -298,7 +298,7 @@ export async function chargerTableau(sb: Sb, now: Date, quotes: TableauIn["quote
   const [contacts, pool, todos, events, steps] = await Promise.all([
     // Le carnet dépasse 1 000 fiches (plafond d'une requête) : page par page.
     toutLire<Record<string, unknown>>((de, fin) => sb.from("contacts").select("*").order("id").range(de, fin)),
-    sb.from("creator_pool").select("last_contacted").gte("last_contacted", depuis).limit(2000),
+    toutLire<Record<string, unknown>>((de, fin) => sb.from("creator_pool").select("last_contacted").gte("last_contacted", depuis).order("id").range(de, fin)),
     sb.from("todos").select("text, created_at").gte("created_at", depuisIso).limit(1000),
     sb.from("events").select("date, type, deleted").gte("date", depuis).lte("date", auj).limit(1000),
     sb.from("collab_steps").select("collab_id").lte("step", ETAPES_SIGNATURE).gte("reached_at", depuisIso).limit(1000),

@@ -4,6 +4,7 @@
 // qualite_alfred et permis_alfred du connecteur (_shared/qualiteAgent.ts, _shared/permis.ts).
 
 import { useEffect, useState } from "react";
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import { supabase } from "@/lib/supabase";
 import { lireConnexionsClaude } from "@/lib/connexionsClaudeDb";
 import { secondAgent } from "../../supabase/functions/_shared/connexionsClaude.ts";
@@ -33,19 +34,25 @@ export function FiabiliteAlfred() {
       const d14 = new Date(maintenant - 14 * 86400000).toISOString();
       const d7 = new Date(maintenant - 7 * 86400000).toISOString();
       const d30 = new Date(maintenant - 30 * 86400000).toISOString();
-      const [logs, actions] = await Promise.all([
-        supabase.from("mcp_log").select("tool, ok, error, summary, at").in("grant_id", ids).gte("at", d14).limit(20000),
-        supabase.schema("agent").from("actions").select("type, contexte, cible, statut, cree_le").in("grant_id", ids).gte("cree_le", d30).limit(5000),
+      // 13 000 appels en deux semaines : la base les compte, seuls les refus et les retours en arrière se lisent.
+      // Avant le 2 janvier 2027, les taux portaient sur 1 000 appels pris au hasard (fetchAllRows.ts).
+      const compte = () => supabase.from("mcp_log").select("id", { count: "exact", head: true }).in("grant_id", ids);
+      const [logs, n7, n14, actions] = await Promise.all([
+        fetchAllRows<Appel>((de, fin) => supabase.from("mcp_log").select("tool, ok, error, summary, at").in("grant_id", ids).gte("at", d14).or("ok.eq.false,tool.in.(avancer_collab,cocher_tache)").order("id").range(de, fin)),
+        compte().gte("at", d7),
+        compte().gte("at", d14).lt("at", d7),
+        fetchAllRows<Proposition & { cree_le: string }>((de, fin) => supabase.schema("agent").from("actions").select("type, contexte, cible, statut, cree_le").in("grant_id", ids).gte("cree_le", d30).order("id").range(de, fin)),
       ]);
       if (!vivant) return;
-      if (logs.error) return setE({ etat: "erreur", message: logs.error.message });
-      const l = (logs.data as Appel[] | null) ?? [];
-      const a = (actions.data as (Proposition & { cree_le: string })[] | null) ?? [];
+      const rate = logs.error ?? n7.error ?? n14.error ?? actions.error;
+      if (rate) return setE({ etat: "erreur", message: rate.message || "la base n'a pas répondu." });
+      const l = logs.data;
+      const a = actions.data;
       const ecartees = (depuis: string, jusqua?: string) => a.filter((x) => x.statut === "ecarte" && x.cree_le >= depuis && (!jusqua || x.cree_le < jusqua)).length;
       setE({
         etat: "ok",
-        cette: semaine(l.filter((x) => x.at >= d7), ecartees(d7)),
-        avant: semaine(l.filter((x) => x.at < d7), ecartees(d14, d7)),
+        cette: { ...semaine(l.filter((x) => x.at >= d7), ecartees(d7)), appels: n7.count ?? 0 },
+        avant: { ...semaine(l.filter((x) => x.at < d7), ecartees(d14, d7)), appels: n14.count ?? 0 },
         permis: permisParFamille(a),
       });
     })().catch((err: Error) => vivant && setE({ etat: "erreur", message: err.message }));

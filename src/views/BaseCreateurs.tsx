@@ -2,6 +2,7 @@ import { Lettres } from "@/components/ui/lettres";
 import { teinteDuNom } from "@/lib/teintes";
 import { askConfirm } from "@/components/ui/action-menu";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { lireScouting } from "@/lib/carnetEntier";
 import { supabase } from "@/lib/supabase";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { cn } from "@/lib/utils";
@@ -11,7 +12,8 @@ import { dbInsert } from "@/lib/db";
 import { fmtCompact } from "@/lib/timeSeries";
 import { fmtAgo, fmtEr } from "@/lib/instagram";
 import { CREATOR_NICHES } from "@/lib/niche";
-import { VILLES, cleanUser, construireBase, deburr, filtrerBase, type BaseCreateur, type BaseMeta, type BaseProf } from "../../supabase/functions/_shared/baseCreateurs.ts";
+import { lireProfilsBase } from "../../supabase/functions/_shared/baseCreateursDb.ts";
+import { VILLES, cleanUser, construireBase, deburr, filtrerBase, type BaseCreateur, type BaseMeta, type BaseRow } from "../../supabase/functions/_shared/baseCreateurs.ts";
 import { useStickyState } from "@/lib/useStickyState";
 import { List as IconeListe } from "@/components/icons";
 import { TtpSpider } from "@/components/icons/ttp-icons";
@@ -38,8 +40,6 @@ import { TexteRepliable } from "@/components/ui/texte-repliable";
  * Avant le SQL 2026-11-16-base-createurs.sql, la base s'affiche quand même (sans listes).
  */
 
-type Prof = BaseProf;
-type Row = { username: string; data: Prof; at: string | null };
 type Meta = BaseMeta;
 type List = { id: string; slug: string; title: string; brand: string | null; intro: string | null; usernames: string[]; public: boolean; updated_at: string };
 type Creator = BaseCreateur;
@@ -78,7 +78,7 @@ async function loadAll<T>(table: string, cols: string): Promise<{ rows: T[]; mis
 
 export function BaseCreateurs() {
   const [tab, setTab] = useStickyState("base:onglet", ["base", "listes"] as const, "base");
-  const [rows, setRows] = useState<Row[] | null>(null);
+  const [rows, setRows] = useState<BaseRow[] | null>(null);
   const [meta, setMeta] = useState<Record<string, Meta>>({});
   const [lists, setLists] = useState<List[]>([]);
   const [sqlMissing, setSqlMissing] = useState(false);
@@ -101,19 +101,21 @@ export function BaseCreateurs() {
   const [open, setOpen] = useState<string | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [nommer, setNommer] = useState(false); // « Nouvelle liste » : on demande son nom
+  const [coupee, setCoupee] = useState(false); // la base n'a pas tout rendu
 
   useEffect(() => {
     let alive = true;
     void (async () => {
       const [p, m, l, cr, pl] = await Promise.all([
-        loadAll<Row>("ig_profiles", "username, data, at"),
+        lireProfilsBase(supabase),
         loadAll<Meta>("creator_base_meta", "username, niche, ville, note, excluded"),
         supabase.from("creator_lists").select("id, slug, title, brand, intro, usernames, public, updated_at").order("updated_at", { ascending: false }),
         supabase.from("creators").select("handle, instagram"),
-        supabase.from("creator_pool").select("handle"),
+        lireScouting(),
       ]);
       if (!alive) return;
-      setRows(p.rows.filter((r) => r.data && typeof r.data.followers === "number" && !r.data.isBrand && !r.data.pending && r.data.platform !== "youtube"));
+      setRows(p.rows);
+      setCoupee(!!p.error);
       setMeta(Object.fromEntries(m.rows.map((x) => [x.username, x])));
       setSqlMissing(m.missing || missingTable(l.error));
       setLists(((l.data ?? []) as List[]).map((x) => ({ ...x, usernames: x.usernames ?? [] })));
@@ -358,11 +360,19 @@ export function BaseCreateurs() {
           {nommer && <NomDeListe onClose={() => setNommer(false)} onCreer={creerListe} />}
 
           {/* Résultats */}
+          {coupee && creators.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[22px] bg-surface p-4 text-[13px] text-muted-foreground">
+              La lecture s'est arrêtée en route : il manque des créateurs.
+              <button type="button" onClick={() => setReload((r) => r + 1)} className="font-semibold text-foreground underline-offset-2 hover:underline">Réessayer</button>
+            </div>
+          )}
           {rows === null ? (
             <div className="flex items-center gap-2 p-6 text-[13px] text-muted-foreground"><Spin size={16} /> Chargement de la base…</div>
           ) : filtered.length === 0 ? (
             <div className="rounded-[22px] bg-surface p-6 text-center text-[13px] text-muted-foreground">
-              {creators.length === 0 ? (
+              {creators.length === 0 && coupee ? (
+                <>La base n'a pas répondu. <button type="button" onClick={() => setReload((r) => r + 1)} className="font-semibold text-foreground underline-offset-2 hover:underline">Réessayer</button></>
+              ) : creators.length === 0 ? (
                 <>Vide pour l'instant. Elle se remplit toute seule.</>
               ) : active ? "Personne ne correspond à ces filtres." : retires ? "Personne n'a été retiré." : "Personne à montrer."}
             </div>

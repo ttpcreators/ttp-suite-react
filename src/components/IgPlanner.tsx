@@ -5,6 +5,7 @@ import { Spin } from "@/components/ui/loader";
 import { Picker } from "@/components/ui/form";
 import { AlertTriangle, CalendarClock, Clapperboard, GalleryHorizontal, Handshake, Image as ImageIcon, ImagePlus, Pencil, Plus, RefreshCw, RotateCcw, Send, Smartphone, Trash2, UserPlus, X, ArrowLeft, ArrowRight } from "@/components/icons";
 import { InstagramIcon } from "@/components/ui/canal-icons";
+import { lireCarnet } from "@/lib/carnetEntier";
 import { supabase } from "@/lib/supabase";
 import { cn, initials } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
@@ -506,7 +507,7 @@ function PlanEditor({ initial, account, onClose, onSaved }: { initial: Planned |
     void Promise.all([
       supabase.from("creators").select("id, name, handle, instagram, platform, status").order("sort_order"),
       supabase.from("collabs").select("id, brand, creator, step, created_at").order("created_at", { ascending: false }).limit(60),
-      supabase.from("contacts").select("brand, instagram").not("instagram", "is", null),
+      lireCarnet(),
     ]).then(([cr, co, ct]) => {
       type C = { id: string; name: string; handle: string | null; instagram: string | null; platform: string | null; status: string | null };
       setCreators(((cr.data as C[] | null) ?? [])

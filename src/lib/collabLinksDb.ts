@@ -1,3 +1,4 @@
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import { supabase } from "./supabase";
 import { autoTaskFor, collabIdMissing, hasAutoTask, LINK_TABLES, stepTaskTexts, type CollabLite, type LinkData, type LinkTable } from "./collabLinks";
 import { requestIntent } from "./openIntent";
@@ -30,10 +31,10 @@ export async function loadCollabsLite(): Promise<CollabLite[]> {
 
 /** Les 5 tables reliables, entières (agence : la RLS lui donne tout). */
 export async function loadLinkData(): Promise<LinkData> {
-  const res = await Promise.all(LINK_TABLES.map((t) => supabase.from(t).select("*").limit(2000)));
+  const res = await Promise.all(LINK_TABLES.map((t) => fetchAllRows<Record<string, unknown>>((de, a) => supabase.from(t).select("*").order("id").range(de, a))));
   const out = {} as LinkData;
   LINK_TABLES.forEach((t, i) => {
-    out[t] = res[i].error ? [] : ((res[i].data as Record<string, unknown>[]) ?? []);
+    out[t] = res[i].error ? [] : res[i].data;
   });
   return out;
 }

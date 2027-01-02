@@ -5,6 +5,7 @@ import { getAppState, mergeAppStateKey } from "./appState";
 import { markProspectSigned } from "./prospectsDb";
 import { IGNORES_KEY, type ControleInput, type Correction } from "./controle";
 import { commissionMap } from "./commission";
+import { fetchAllRows } from "./fetchAllRows";
 
 /*
  * Accès base du contrôle qualité (logique pure : supabase/functions/_shared/controle.ts).
@@ -14,12 +15,12 @@ import { commissionMap } from "./commission";
 
 type Res = { data: unknown; error: { message: string } | null };
 
-/** Lit `cols`, et `*` si une colonne manque encore en prod. null si la table est illisible. */
-async function lire<T>(table: string, cols: string, max = 5000): Promise<T[] | null> {
-  const run = (c: string) => supabase.from(table).select(c).limit(max) as unknown as Promise<Res>;
+/** Lit `cols` en entier, et `*` si une colonne manque encore en prod. null si la table est illisible. */
+async function lire<T>(table: string, cols: string): Promise<T[] | null> {
+  const run = (c: string) => fetchAllRows<T>((de, a) => supabase.from(table).select(c).order("id").range(de, a) as unknown as Promise<{ data: T[] | null; error: Res["error"] }>);
   let r = await run(cols);
   if (r.error && cols !== "*") r = await run("*");
-  return r.error ? null : ((r.data as T[] | null) ?? []);
+  return r.error ? null : r.data;
 }
 
 /** Noms des comptes créateurs (`profiles.creator_name`), lus par l'agence. null si illisible. */
@@ -41,7 +42,7 @@ export async function chargerControle(founder: boolean, aujourdhui: string): Pro
     // Visibilité et texte des tâches : règles « ce que voit chaque créateur ».
     lire<NonNullable<ControleInput["todos"]>[number]>("todos", "id,text,done,done_at,status,creator,creators,source,visible_createur,descr,progress,subtasks,tag,collab_id,created_at"),
     lire<NonNullable<ControleInput["contacts"]>[number]>("contacts", "id,tag"),
-    lire<NonNullable<ControleInput["idees"]>[number]>("ideas", "id,text,creator,status", 2000),
+    lire<NonNullable<ControleInput["idees"]>[number]>("ideas", "id,text,creator,status"),
     lireComptes(),
     getAppState().catch(() => null),
   ]);

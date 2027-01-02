@@ -47,6 +47,7 @@ import { aRemonter, remonteAssez, vuesDuJour } from "../_shared/vuesReels.ts";
 import { planDemandes, TITRE_DEMANDE, type CreateurPublic } from "../_shared/demandesPublic.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { toutLire } from "../_shared/toutLire.ts";
+import { marquesDuPassage } from "../_shared/igPassage.ts";
 
 // Motif ilike EXACT : « _ » et « % » d'un nom ne servent pas de jokers.
 const exactName = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`);
@@ -589,10 +590,10 @@ async function prolongerJetons(ctx: Ctx): Promise<{ prolonges: number; refus: nu
 async function loadShared(ctx: Ctx) {
   const [acc, brands] = await Promise.all([
     ctx.sb.from("ig_accounts").select("creator_id, ig_user_id, username, token, expires_at, refreshed_at"),
-    ctx.sb.from("contacts").select("brand, instagram").not("instagram", "is", null),
+    toutLire<{ brand: string; instagram: string }>((de, a) => ctx.sb.from("contacts").select("brand, instagram").not("instagram", "is", null).order("id").range(de, a)),
   ]);
   for (const a of (acc.data as IgAccount[] | null) ?? []) ctx.accounts.set(a.creator_id, a);
-  for (const b of (brands.data as { brand: string; instagram: string }[] | null) ?? []) {
+  for (const b of brands.data) {
     const u = igUser(b.instagram);
     if (!u) continue;
     const k = norm(b.brand ?? "").trim();
@@ -681,10 +682,9 @@ Deno.serve(async (req: Request) => {
 
   const captures = await syncDemandesPublic(sb, creators).catch((e) => (console.error("ig-sync demandes de captures", e), "erreur"));
 
-  const { data: cts } = await sb.from("contacts").select("id, brand, instagram, ig").not("instagram", "is", null);
-  const brands = ((cts as ContactRow[] | null) ?? []).filter((c) => igUser(c.instagram) && brandStale(c.ig));
-  brands.sort((a, b) => age(b.ig?.at) - age(a.ig?.at));
-  const nContacts = await each(ctx, brands.slice(0, BRANDS_PER_RUN), (ct) => syncContact(ctx, ct));
+  const { data: cts } = await toutLire<ContactRow>((de, a) => sb.from("contacts").select("id, brand, instagram, ig").not("instagram", "is", null).order("id").range(de, a));
+  const brands = cts.filter((c) => igUser(c.instagram) && brandStale(c.ig));
+  const nContacts = await each(ctx, marquesDuPassage(brands, (c) => age(c.ig?.at), BRANDS_PER_RUN), (ct) => syncContact(ctx, ct));
 
   const out = { jetons, creators: nCreators, collabs: nCollabs, contacts: nContacts, conformite, captures, pages: ctx.pages, stopped: ctx.stop || undefined, ms: Date.now() - ctx.t0 };
   console.log("ig-sync", JSON.stringify(out));

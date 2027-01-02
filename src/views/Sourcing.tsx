@@ -10,6 +10,7 @@ import { Spin } from "@/components/ui/loader";
 import { Picker } from "@/components/ui/form";
 import { ArrowUpRight, Binoculars, Bookmark, BookOpen, Check, ChevronDown, ChevronUp, ExternalLink, Flame, Globe, Info, Keyboard, Mail, PhoneOutgoing, Plus, Radar, Search, Send, SlidersHorizontal, Trophy, Users, Wallet, EyeOff, RotateCcw, X } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
+import { lireCarnet, lireScouting } from "@/lib/carnetEntier";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import { cn, initials, titleCase } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
@@ -483,13 +484,13 @@ function CreatorFinder({ paused }: { paused: boolean }) {
   const [athletesOn, setAthletesOn] = useState(true);
   useEffect(() => {
     let alive = true;
+    type PoolRow = { id: string; handle: string | null; sort_order: number | null; last_contacted: string | null };
     void Promise.all([
-      supabase.from("creator_pool").select("id, handle, sort_order, last_contacted"),
+      fetchAllRows<PoolRow>((de, a) => supabase.from("creator_pool").select("id, handle, sort_order, last_contacted").order("id").range(de, a)),
       supabase.from("athlete_pool").select("id, handle, sort_order, last_contacted"),
       supabase.from("creators").select("name, handle, platform, instagram, status"),
     ]).then(([p, a, c]) => {
       if (!alive) return;
-      type PoolRow = { id: string; handle: string | null; sort_order: number | null; last_contacted: string | null };
       const pr = (p.data as PoolRow[] | null) ?? [];
       const ar = (a.data as PoolRow[] | null) ?? [];
       const cr = (c.data as { name: string; handle: string | null; platform: string | null; instagram: string | null; status: string | null }[] | null) ?? [];
@@ -1702,10 +1703,10 @@ function BrandRadar({ platformTabs }: { platformTabs?: ReactNode } = {}) {
         for (const p of (data as { username: string; data: Prof | null; why: string | null }[] | null) ?? []) prof[p.username] = { ...(p.data ?? {}), why: p.why };
       }
       const [ct, cr, pl, dm] = await Promise.all([
-        fetchAllRows<{ brand: string | null; instagram: string | null }>((from, to) => supabase.from("contacts").select("brand, instagram").order("id").range(from, to)),
+        lireCarnet(),
         supabase.from("creators").select("name, handle, instagram"),
-        supabase.from("creator_pool").select("handle"),
-        supabase.from("ig_threads").select("username").not("username", "is", null),
+        lireScouting(),
+        fetchAllRows<{ username: string }>((de, a) => supabase.from("ig_threads").select("username").not("username", "is", null).order("id").range(de, a)),
       ]);
       // Déjà en conversation privée avec TTP (page DM Instagram) : mise de côté aussi.
       setDmHandles(new Set(((dm.data as { username: string }[] | null) ?? []).map((x) => x.username)));
