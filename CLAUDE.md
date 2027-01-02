@@ -747,4 +747,14 @@ Depuis le 24 novembre 2026, Marc et Gianni (son associé) développent l'app tou
   - ne jamais relancer l'ancien « schéma maître » côté Supabase : utiliser `SETUP.sql` ;
   - un fichier daté oublié dans `SETUP.sql` fait échouer le contrôle « build »
     (`src/lib/setupSql.test.ts`) : relancer `SETUP.sql` déferait ce qui y manque.
+- **1 000 lignes par requête** : la base n'en rend jamais plus, même avec un `.limit()` plus grand,
+  et ne le dit pas. Le 2 janvier 2027, douze tâches ouvertes et deux tiers de la Base créateurs
+  étaient invisibles à cause de ça. Une table qui grandit se lit par pages : `toutLire`
+  (fonctions) ou `fetchAllRows` (app). `src/lib/lecturesEntieres.test.ts` refuse le contraire.
+- **Une tâche cochée n'est pas toujours faite** : « [SUIVI CLAUDE] » dans son détail veut dire
+  sortie de la to-do, à reprendre à sa date. `_shared/suiviClaude.ts` la reconnaît (`estSuivi`) ;
+  ne jamais compter `done = true` tout seul.
+- **Argument mal nommé d'un outil du connecteur** : il est dit en fin de réponse (« ⚠️ Pas lu »).
+  Un autre nom courant s'ajoute dans `_shared/argsAlias.ts`, jamais un nom qui peut vouloir dire
+  autre chose.
 - **DNS** : ne jamais toucher aux enregistrements mail (MX, SPF, DMARC) du domaine.
