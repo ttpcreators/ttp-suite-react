@@ -101,6 +101,7 @@ export function BaseCreateurs() {
   const [open, setOpen] = useState<string | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [nommer, setNommer] = useState(false); // « Nouvelle liste » : on demande son nom
+  const [coupee, setCoupee] = useState(false); // la base n'a pas tout rendu
 
   useEffect(() => {
     let alive = true;
@@ -114,6 +115,7 @@ export function BaseCreateurs() {
       ]);
       if (!alive) return;
       setRows(p.rows);
+      setCoupee(!!p.error);
       setMeta(Object.fromEntries(m.rows.map((x) => [x.username, x])));
       setSqlMissing(m.missing || missingTable(l.error));
       setLists(((l.data ?? []) as List[]).map((x) => ({ ...x, usernames: x.usernames ?? [] })));
@@ -358,11 +360,19 @@ export function BaseCreateurs() {
           {nommer && <NomDeListe onClose={() => setNommer(false)} onCreer={creerListe} />}
 
           {/* Résultats */}
+          {coupee && creators.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[22px] bg-surface p-4 text-[13px] text-muted-foreground">
+              La lecture s'est arrêtée en route : il manque des créateurs.
+              <button type="button" onClick={() => setReload((r) => r + 1)} className="font-semibold text-foreground underline-offset-2 hover:underline">Réessayer</button>
+            </div>
+          )}
           {rows === null ? (
             <div className="flex items-center gap-2 p-6 text-[13px] text-muted-foreground"><Spin size={16} /> Chargement de la base…</div>
           ) : filtered.length === 0 ? (
             <div className="rounded-[22px] bg-surface p-6 text-center text-[13px] text-muted-foreground">
-              {creators.length === 0 ? (
+              {creators.length === 0 && coupee ? (
+                <>La base n'a pas répondu. <button type="button" onClick={() => setReload((r) => r + 1)} className="font-semibold text-foreground underline-offset-2 hover:underline">Réessayer</button></>
+              ) : creators.length === 0 ? (
                 <>Vide pour l'instant. Elle se remplit toute seule.</>
               ) : active ? "Personne ne correspond à ces filtres." : retires ? "Personne n'a été retiré." : "Personne à montrer."}
             </div>

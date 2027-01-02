@@ -44,8 +44,8 @@ export function FiabiliteAlfred() {
         fetchAllRows<Proposition & { cree_le: string }>((de, fin) => supabase.schema("agent").from("actions").select("type, contexte, cible, statut, cree_le").in("grant_id", ids).gte("cree_le", d30).order("id").range(de, fin)),
       ]);
       if (!vivant) return;
-      const rate = logs.error ?? n7.error ?? n14.error;
-      if (rate) return setE({ etat: "erreur", message: rate.message });
+      const rate = logs.error ?? n7.error ?? n14.error ?? actions.error;
+      if (rate) return setE({ etat: "erreur", message: rate.message || "la base n'a pas répondu." });
       const l = logs.data;
       const a = actions.data;
       const ecartees = (depuis: string, jusqua?: string) => a.filter((x) => x.statut === "ecarte" && x.cree_le >= depuis && (!jusqua || x.cree_le < jusqua)).length;

@@ -771,8 +771,9 @@ const controleDonnees: Tool = {
       // Par pages (1 000 lignes au plus par requête) : le carnet et les tâches dépassent 1 000.
       const tout = await parPages((de, a) => sb.from(table).select(cols).order("id").range(de, a));
       if (!tout.error) return tout.data;
-      let r = await sb.from(table).select(cols).limit(20000);
-      if (r.error) r = await sb.from(table).select("*").limit(20000);
+      // Sans colonne « id » (comptes, repères : quelques lignes), ou une colonne pas encore en base.
+      let r = await sb.from(table).select(cols).limit(1000);
+      if (r.error) r = await sb.from(table).select("*").limit(1000);
       return r.error ? null : ((r.data as unknown as Json[] | null) ?? []);
     };
     const [collabs, collabSteps, invoices, creators, briefs, prospects, todos, contacts, idees, comptes, reperes] = await Promise.all([
@@ -1589,12 +1590,14 @@ const scouting: Tool = {
       statut: { type: "string", enum: ["observation", "contacter", "discussion", "signe", "ecarte"] },
       categorie: { type: "string", description: "Catégorie ou sport (facultatif)" },
       recherche: { type: "string" },
+      suite: { type: "integer", minimum: 0, description: "Les suivants : combien tu en as déjà lus" },
     },
     additionalProperties: false,
   },
   run: async (sb, _c, a) => {
     const athletes = str(a.type) === "sportifs";
-    const { data, error } = await sb.from(athletes ? "athlete_pool" : "creator_pool").select("*").order("sort_order");
+    // En entier : les 572 derniers ajoutés sur 1 572 n'étaient jamais trouvés (2 janvier 2027).
+    const { data, error } = await parPages((de, fin) => sb.from(athletes ? "athlete_pool" : "creator_pool").select("*").order("sort_order", { ascending: false }).order("id").range(de, fin));
     if (error) return fail("Lecture du scouting impossible.");
     const track = ((await appState(sb, ["poolTracking"]))[athletes ? "athleteTracking" : "poolTracking"] ?? {}) as Record<string, Json>;
     const cat = str(a.categorie).toLowerCase();
@@ -1604,7 +1607,10 @@ const scouting: Tool = {
       const snaps = ((t.snaps as { date: string; value: number }[] | undefined) ?? []).sort((x, y) => x.date.localeCompare(y.date));
       return { r, status: String(t.status ?? "observation"), niche: String(r.tag ?? "") || String(t.igNiche ?? ""), fol: snaps.length ? snaps[snaps.length - 1].value : null, er: t.igEr as number | null | undefined };
     }).filter((x) => (!a.statut || x.status === a.statut) && (!cat || x.niche.toLowerCase().includes(cat)) && (!q || `${x.r.name} ${x.r.handle ?? ""} ${x.r.note ?? ""}`.toLowerCase().includes(q)));
-    return ok([`# Scouting ${athletes ? "sportifs" : "créateurs"} · ${rows.length} profil(s)`, ...rows.map((x) => `- ${x.r.name} · ${x.r.handle ?? "sans @"} · ${x.niche || "sans catégorie"}${athletes && x.r.club ? ` · ${x.r.club}` : ""}${athletes && x.r.level ? ` · ${x.r.level}` : ""} · ${SCOUT_STATUS[x.status] ?? x.status}${x.fol != null ? ` · ${x.fol.toLocaleString("fr-FR")} abonnés` : ""}${x.er != null ? ` · engagement ${pct(x.er)}` : ""}${x.r.last_contacted ? ` · contacté le ${String(x.r.last_contacted).slice(0, 10)}` : ""}${x.r.email ? ` · ${x.r.email}` : ""} [${athletes ? "sportif" : "scouting"} ${x.r.id}]`)].join("\n"));
+    const saut = int(a.suite, 0, 0, 20_000);
+    const vus = rows.slice(saut, saut + 150);
+    const restent = rows.length - saut - vus.length;
+    return ok([`# Scouting ${athletes ? "sportifs" : "créateurs"} · ${rows.length} profil(s)${restent > 0 ? ` (en voici ${vus.length}, les derniers ajoutés d'abord ; les suivants : suite ${saut + vus.length})` : ""}`, ...vus.map((x) => `- ${x.r.name} · ${x.r.handle ?? "sans @"} · ${x.niche || "sans catégorie"}${athletes && x.r.club ? ` · ${x.r.club}` : ""}${athletes && x.r.level ? ` · ${x.r.level}` : ""} · ${SCOUT_STATUS[x.status] ?? x.status}${x.fol != null ? ` · ${x.fol.toLocaleString("fr-FR")} abonnés` : ""}${x.er != null ? ` · engagement ${pct(x.er)}` : ""}${x.r.last_contacted ? ` · contacté le ${String(x.r.last_contacted).slice(0, 10)}` : ""}${x.r.email ? ` · ${x.r.email}` : ""} [${athletes ? "sportif" : "scouting"} ${x.r.id}]`)].join("\n"));
   },
 };
 

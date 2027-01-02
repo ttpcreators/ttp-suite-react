@@ -355,7 +355,6 @@ Deno.serve(async (req: Request) => {
 
   // 5. Fiches contact : même @Instagram → conversation reliée, email, journal de prospection.
   const { data: contacts, error: ctErr } = await readAll<ContactRow>((a, b) => sb.from("contacts").select("id, instagram, email, touches, last_contacted").not("instagram", "is", null).order("id").range(a, b));
-  if (ctErr) return fail("reseau", `fiches contact illisibles : ${ctErr.message}`);
   const byHandle = new Map<string, ContactRow>();
   for (const c of contacts) {
     const u = igUser(c.instagram).toLowerCase();
@@ -363,12 +362,15 @@ Deno.serve(async (req: Request) => {
   }
   const byId = new Map(contacts.map((c) => [c.id, c]));
   const { data: allThreads, error: allErr } = await readAll<ThreadRow>((a, b) => sb.from("ig_threads").select("id, username, contact_id, emails, picture, updated_at").order("id").range(a, b));
-  if (allErr) return fail("reseau", `conversations illisibles : ${allErr.message}`);
+  // Carnet ou conversations illisibles : rien n'est rapproché (le prochain passage complet le fera), mais les
+  // messages reçus gardent leur notification, qui ne part qu'une fois.
+  const illisible = ctErr ?? allErr;
+  if (illisible) console.error("ig-inbox fiches non rapprochées", illisible.message);
   // Message reçu en direct (webhook) : seules les conversations lues à l'instant sont
   // rapprochées des fiches (pas tout le carnet à chaque DM : moins d'écritures croisées).
   const scope = targets.length ? new Set(changed.map(({ conv }) => conv.id)) : null;
   const pairs: { t: ThreadRow; c: ContactRow }[] = [];
-  for (const t of (allThreads as ThreadRow[] | null) ?? []) {
+  for (const t of illisible ? [] : ((allThreads as ThreadRow[] | null) ?? [])) {
     if (scope && !scope.has(t.id)) continue;
     const c = (t.contact_id && byId.get(t.contact_id)) || (t.username ? byHandle.get(t.username) : undefined);
     if (c) pairs.push({ t, c });

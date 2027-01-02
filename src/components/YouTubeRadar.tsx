@@ -4,6 +4,7 @@ import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BadgeCheck, ChevronDown, ChevronUp, Eye, EyeOff, Plus, RotateCcw, Search } from "@/components/icons";
 import { lireCarnet, lireScouting } from "@/lib/carnetEntier";
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
@@ -60,7 +61,7 @@ export function YouTubeRadar({ platformTabs }: { platformTabs?: ReactNode } = {}
     let alive = true;
     void (async () => {
       const [r, st, ct, pl] = await Promise.all([
-        supabase.from("yt_radar").select("brand, name, posts, status, first_seen, last_seen").order("last_seen", { ascending: false }).limit(2000),
+        fetchAllRows((de, a) => supabase.from("yt_radar").select("brand, name, posts, status, first_seen, last_seen").order("last_seen", { ascending: false }).order("brand").range(de, a)),
         supabase.from("ig_sync_state").select("data, at").eq("key", "yt_radar").maybeSingle(),
         lireCarnet(),
         lireScouting(),
