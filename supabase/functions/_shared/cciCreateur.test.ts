@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boiteAttendue, cciAvecCreateurs, sujetReserve } from "./cciCreateur.ts";
+import { boiteAttendue, cciAvecCreateurs, sujetReserve, sujetRoster } from "./cciCreateur.ts";
 
 const zoe = { name: "Zoé Test", email: "zoe.createur@exemple.fr" };
 const base = { createurs: [zoe], cci: [] as string[], a: ["julie@nova.fr"], objet: "Collab Zoé × Nova", texte: "Bonjour Julie, voici la vidéo finale de Zoé.", boite: "partnerships" };
@@ -60,6 +60,25 @@ describe("un mail qui présente le roster ou plusieurs créateurs", () => {
   it("un Cci mis à la main reste ; un mail sur un seul créateur garde sa copie", () => {
     expect(cciAvecCreateurs({ ...base, cci: ["zoe.createur@exemple.fr"], texte: "Notre roster complet." }).cci).toEqual(["zoe.createur@exemple.fr"]);
     expect(cciAvecCreateurs({ ...base, texte: "Je vous propose Zoé pour votre lancement.", cites: ["Zoé Test"] }).cci).toEqual(["zoe.createur@exemple.fr"]);
+  });
+});
+
+describe("la ligne du media kit commun n'en fait pas un mail de roster", () => {
+  const AGENCE = "https://ttpcreators.pro/mediakit/agence/";
+  const corps = (fin: string) => `Bonjour Agathe,\n\nJe vous propose Zoé pour votre lancement.\nSon media kit : https://ttpcreators.pro/mediakit/zoe-test/\n\n${fin}\n\nBelle journée à vous !`;
+  it("un créateur, puis le lien de tous : il garde sa copie, et le mail reste un mail de talent@", () => {
+    for (const fin of [`Les autres créateurs que j'accompagne : ${AGENCE}`, `Et mes autres créateurs :\n${AGENCE}`, `Nos créateurs :\r\n\r\n${AGENCE}en/`, "Les autres créateurs que j'accompagne : ttpcreators.pro/mediakit/agence/", `[Mes autres créateurs](${AGENCE})`]) {
+      expect(sujetRoster("Zoé x Velta", corps(fin)), fin).toBe(false);
+      expect(cciAvecCreateurs({ ...base, texte: corps(fin), cites: ["Zoé Test"] }).cci, fin).toEqual(["zoe.createur@exemple.fr"]);
+    }
+  });
+  it("le roster présenté ailleurs dans le mail, ou deux créateurs cités : personne en copie, comme avant", () => {
+    expect(sujetRoster("Zoé x Velta", `Je vous présente notre roster.\n${corps(`Tous nos créateurs : ${AGENCE}`)}`)).toBe(true);
+    expect(sujetRoster("Nos créateurs pour Velta", corps(AGENCE))).toBe(true);
+    expect(sujetRoster("Zoé x Velta", corps(`Mes autres créateurs : ${AGENCE}`), ["Zoé Test", "Léo Test"])).toBe(true);
+    // Un contact trouvé grâce à Zoé, à qui on propose tout le monde : Zoé n'a pas à le voir (1er décembre 2026).
+    for (const t of [`Suite à votre échange avec Zoé, je vous présente notre roster : ${AGENCE}`, `Suite à votre échange avec Zoé, voici tous nos créateurs :\n${AGENCE}`]) expect(sujetRoster("Pour Velta", t), t).toBe(true);
+    expect(sujetRoster("Zoé x Velta", `Voici Zoé. Mes autres créateurs : ${AGENCE}`)).toBe(false);
   });
 });
 

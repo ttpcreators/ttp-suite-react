@@ -38,6 +38,7 @@ import { couper, str, texteSur } from "../_shared/texteSur.ts";
 import { ilikeContient, ilikeExact, lignesExactes } from "../_shared/ilikeExact.ts";
 import { envoisVers } from "../_shared/ancreRebond.ts";
 import { refusChampVide } from "../_shared/champsVides.ts";
+import { pieceManquante } from "../_shared/gardesMail.ts";
 import { fichesAManquer, texteFiches, type Connu, type FicheFile } from "../_shared/ficheFile.ts";
 import {
   ANCRE_REBOND_JOURS, MAX_PROGRAMMES, REGLES, parJourLe, adresses, cleSociete, dansLaFenetre, etatPalier, journalDesAdresses, jourParis, lignesCoupees, lignesVers, planifier, prevusParJour, quandCourt, raisonDeBloquer,
@@ -163,7 +164,7 @@ export async function bloquant(sb: SupabaseClient, destinataires: string[], repo
   return raisonDeBloquer({ destinataires, reponse, doublon, liste, enErreur: fiches.enErreur, rebonds, recents, maintenant: new Date(), agence: AGENCE });
 }
 
-/** Le contrôle d'un brouillon juste avant l'envoi : liste, adresse en erreur, puis media kit. */
+/** Le contrôle d'un brouillon juste avant l'envoi : liste, adresse en erreur, champ vide, pièce annoncée, puis media kit. */
 export function verifierAvantEnvoi(sb: SupabaseClient, createur?: string, doublon = false) {
   // `doublon` : l'appel vient de la file de prospection, où une réponse est une relance.
   const kit = verifierBrouillon(sb, createur, doublon);
@@ -173,6 +174,7 @@ export function verifierAvantEnvoi(sb: SupabaseClient, createur?: string, doublo
     // Un champ du modèle resté vide (« [prénom] ») : le mail ne part pas (Gianni, 29 décembre 2026).
     const vide = refusChampVide(b.subject, b.text, b.reponse);
     if (vide) return `Rien n'est parti : ${vide}.`;
+    if (pieceManquante(b.text, b.files.length)) return "Rien n'est parti : le mail annonce une pièce jointe, et rien n'est joint.";
     return await kit(b);
   };
 }

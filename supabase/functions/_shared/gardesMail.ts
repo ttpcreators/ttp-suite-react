@@ -9,6 +9,8 @@
 // Logique PURE, testée par gardesMail.test.ts.
 // ============================================================================
 
+import { motsDuProspect } from "./reponseProspect.ts";
+
 const plie = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 // ── 1. La pièce jointe annoncée ────────────────────────────────────────────
@@ -23,6 +25,12 @@ export function refusPieceJointe(texte: string, nbPieces: number): string | null
   if (/https?:\/\//.test(texte)) return null;
   return `Brouillon non créé : le mail annonce une pièce jointe (« ${m[0]} ») mais aucune n'est jointe. Ajoute pieces_jointes, ou retire la phrase.`;
 }
+
+/**
+ * La même règle juste avant l'envoi (« envoie tous les mails » en valide plusieurs d'un coup) : sur nos mots
+ * seulement, le mail cité d'une réponse annonce souvent sa propre pièce.
+ */
+export const pieceManquante = (texte: string, nbPieces: number): boolean => refusPieceJointe(motsDuProspect(texte), nbPieces) !== null;
 
 // ── 2. Les montants ────────────────────────────────────────────────────────
 const MONTANT = /(\d{1,3}(?:[ .  ]\d{3})+|\d+)(?:,(\d{1,2}))?\s*(k)?\s*(?:€|euros?\b|eur\b)/gi;

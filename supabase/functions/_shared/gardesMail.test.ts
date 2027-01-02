@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { datesEvoquees, montantConnu, montantsDuTexte, refusDatePlanning, refusMontant, refusNouveauFil, refusPieceJointe, texteBoucle } from "./gardesMail.ts";
+import { datesEvoquees, montantConnu, montantsDuTexte, refusDatePlanning, refusMontant, pieceManquante, refusNouveauFil, refusPieceJointe, texteBoucle } from "./gardesMail.ts";
 
 const AUJ = new Date("2026-12-01T00:00:00Z");
 
@@ -12,6 +12,12 @@ describe("la pièce jointe annoncée", () => {
     expect(refusPieceJointe("Ci-joint le media kit.", 1)).toBeNull();
     expect(refusPieceJointe("Ci-joint le lien : https://ttpcreators.pro/mediakit/zoe", 0)).toBeNull();
     expect(refusPieceJointe("Merci pour votre retour.", 0)).toBeNull();
+  });
+  // Essayé le 2 janvier 2027 : « envoie tous les mails » faisait partir un mail sans le media kit annoncé.
+  it("juste avant l'envoi : sur nos mots, pas sur le mail auquel on répond", () => {
+    expect(pieceManquante("Bonjour Zoé,\nJe vous joins le media kit.", 0)).toBe(true);
+    expect(pieceManquante("Bonjour Zoé,\nJe vous joins le media kit.", 1)).toBe(false);
+    expect(pieceManquante("Merci, bien reçu.\n\nLe lun. 4 janv. 2027 à 10:12, Zoé <zoe@nova.test> a écrit :\n> Ci-joint le brief.", 0)).toBe(false);
   });
 });
 
