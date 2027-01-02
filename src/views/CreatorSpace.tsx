@@ -3014,7 +3014,7 @@ export function CreatorSpace({
   };
   /** Où en est la mission, en étapes de créatrice (« Contenu envoyé »), jamais « étape 4 sur 11 ». */
   const missionLine = (m: Mission) => {
-    const st = creatorStage(m);
+    const st = etatCollab(m).etape;
     return st < 0 ? t("Brief bientôt") : t(CREATOR_STAGES[st]);
   };
   // ── Accueil (docs/PARCOURS.md, lot 2 ; règles dans src/lib/creatorAccueil.ts) ──
@@ -4469,6 +4469,7 @@ export function CreatorSpace({
                         <MissionCard
                           key={m.id}
                           m={m}
+                          etape={etatCollab(m).etape}
                           isNew={!!m.brief && activity.keys.has(`brief:${m.brief.id}`)}
                           // Rien à rendre : le jour de publication, avec son nom dessous.
                           dateText={m.due ? shortDay(m.due) : m.publication ? shortDay(m.publication) : ""}
@@ -4882,14 +4883,14 @@ export function CreatorSpace({
                 )}
                 {natif && carresCollab.length > 0 && <ActionsFiche actions={carresCollab} />}
                 {/* Avant la publication, c'est le brief qui sert ; après, le lien du post et l'argent. */}
-                {natif && (m.done || creatorStage(m) >= 3
+                {natif && (m.done || etatCollab(m).etape >= 3
                   ? <>{blocPaiement}{blocPublication}{blocNouvelles}{blocBrief}</>
                   : <>{blocBrief}{blocNouvelles}{blocPublication}{blocPaiement}</>)}
 
                 {/* Où en est la mission : les 5 étapes créateur */}
                 {!natif && (
                   <div className="rounded-[20px] border border-border bg-surface shadow-card px-2 py-4">
-                    <MissionStages stage={creatorStage(m)} />
+                    <MissionStages stage={etatCollab(m).etape} />
                   </div>
                 )}
 
@@ -5863,7 +5864,7 @@ export function CreatorSpace({
               <section>
                 <div className="lignes overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
                   <div data-titre className="border-b border-border px-4 py-3 md:px-5">
-                    <h2 className="text-[17px] font-medium leading-tight text-foreground">{owed ? t("Ce qu'on te doit") : t("Tes versements")}</h2>
+                    <h2 className="text-[17px] font-medium leading-tight text-foreground">{t("Tes versements")}</h2>
                   </div>
                   {owed ? (
                     owed.length === 0 ? (

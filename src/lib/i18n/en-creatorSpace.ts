@@ -817,7 +817,6 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "{n} messages de marque": "{n} brand messages",
   "dans {n} j": "in {n} d",
   // ── Gains « Ce qu'on te doit », brief lu et concept, publication et stats (2026-11-23)
-  "Ce qu'on te doit": "What you're owed",
   "La marque n'a pas encore payé": "The brand hasn't paid yet",
   "Payée, ton versement arrive": "Paid, your payout is on its way",
   "Versé le {date}": "Paid on {date}",
