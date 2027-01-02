@@ -12,7 +12,7 @@ import { useCreators } from "@/lib/useCreators";
 import { useAppState, updateAppStateKey, type AppState } from "@/lib/appState";
 import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { AddButton, InlineForm, TextField, SelectField } from "@/components/ui/form";
-import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
+import { ActionMenu, ConfirmDialog, askConfirm } from "@/components/ui/action-menu";
 import { toast } from "@/components/ui/toast";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { FolderTabs } from "@/components/ui/folder-tabs";
@@ -368,10 +368,14 @@ export function Acces() {
       let res = data as { ok?: boolean; error?: string } | null;
       if (fnErr && (fnErr as { context?: { json?: () => Promise<unknown> } }).context?.json)
         res = (await (fnErr as { context: { json: () => Promise<unknown> } }).context.json().catch(() => null)) as typeof res;
+      if (res?.error === "reset_fondateur_refuse") {
+        // Une protection du serveur : un fondateur ne peut pas prendre le compte d'un autre.
+        await askConfirm({ title: "C'est un fondateur", message: "Lui seul peut changer son mot de passe : écran de connexion, « Mot de passe oublié », puis le lien reçu par mail.", confirmLabel: "Compris" });
+        return;
+      }
       if (fnErr || !res?.ok) {
         const map: Record<string, string> = {
           compte_introuvable: "Aucun compte de connexion pour cette adresse mail",
-          reset_fondateur_refuse: "Un autre fondateur change lui même son mot de passe",
           reset_profil_absent: "Ce compte n'a pas de profil dans l'app : nouveau mot de passe refusé",
           unauthorized: "Action réservée aux fondateurs",
           email_invalide: "Mail invalide",

@@ -1,7 +1,7 @@
 import { glisser } from "@/lib/glisser";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useIntent } from "@/lib/openIntent";
-import { RetourFiche } from "@/components/mobile/retour-fiche";
+import { FicheOuverte, RetourFiche } from "@/components/mobile/retour-fiche";
 import { SwipeRow } from "@/components/mobile/swipe-row";
 import { useStickyState } from "@/lib/useStickyState";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -60,7 +60,7 @@ function ContentChip({ expected }: { expected: boolean | null }) {
  * `embedded` : onglet « Gifting » de la page Collabs (classeur). Affichage maître-détail par
  * défaut, compteurs en tête ; la page Gifting autonome (anciens liens) reste identique.
  */
-export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
+export function Gifting({ embedded = false, onFiche }: { embedded?: boolean; onFiche?: (ouverte: boolean) => void } = {}) {
   const iosPhone = useIosPhone();
   const creators = useCreators();
   const live = useLiveKey();
@@ -333,9 +333,9 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
       {embedded && !loading && list.length > 0 && (() => {
         const c = giftCounts(shown);
         return (
-          <StatsBento phoneStrip
+          <StatsBento phoneStrip className={cn(view === "detail" && phoneDetail && shown.length > 0 && "max-lg:hidden")}
             primary={{ eyebrow: "Cadeaux reçus", value: String(c.total), caption: period ? "sur la période choisie." : "depuis le début." }}
-            bars={{ label: "Contenus attendus", value: String(c.expected), series: GIFT_STATUS.map((st) => shown.filter((g) => (g.status ?? "recu") === st.value).length) }}
+            bars={{ label: "Contenus attendus", value: String(c.expected) }}
             small={{ value: String(c.waiting), label: "Contenus en attente" }}
             accent={{ value: String(c.published), label: "Contenus publiés", icon: ShieldCheck }}
           />
@@ -434,6 +434,7 @@ export function Gifting({ embedded = false }: { embedded?: boolean } = {}) {
               </div>
               {sel && (
                 <div className={cn("min-w-0", !phoneDetail && "max-lg:hidden")}>
+                  {phoneDetail && <FicheOuverte dire={onFiche} />}
                   <RetourFiche label="Gifting" onClick={() => setPhoneDetail(false)} ouvert={phoneDetail}><button type="button" onClick={() => setPhoneDetail(false)} className="mb-2 flex min-h-11 items-center gap-1 text-[16px] font-medium text-primary lg:hidden">
                     <ChevronLeft className="h-4 w-4" /> Gifting
                   </button></RetourFiche>

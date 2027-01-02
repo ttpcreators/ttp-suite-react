@@ -546,7 +546,7 @@ function CreatorDetail({ c, onMeta, onScouting, onRetirer, onRemettre }: Paramet
         </dl>
         <div className="flex flex-wrap gap-2">
           <a href={`https://www.instagram.com/${c.username}/`} target="_blank" rel="noreferrer" className="flex h-8 items-center rounded-full border border-border px-3 text-[12px] font-medium text-foreground hover:border-foreground/40">Ouvrir Instagram</a>
-          {!c.tag && !c.excluded && <button type="button" onClick={onScouting} className="h-8 rounded-full bg-foreground px-3 text-[12px] font-semibold text-background">Ajouter au Scouting</button>}
+          {!c.tag && !c.excluded && <button type="button" onClick={onScouting} className="h-8 rounded-full bg-primary px-3 text-[12px] font-semibold text-primary-foreground">Ajouter au Scouting</button>}
           {c.excluded ? (
             <button type="button" onClick={onRemettre} className="h-8 rounded-full border border-border px-3 text-[12px] font-medium text-foreground">Remettre dans la base</button>
           ) : (
@@ -617,7 +617,7 @@ function Lists(props: {
       <DisposDuMois onDone={props.onReload} />
       <form onSubmit={(e) => { e.preventDefault(); void create(); }} className="flex flex-wrap gap-2 rounded-[22px] bg-surface p-3">
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Nouvelle liste : « Running Lyon pour Decathlon »" className={cn(IN, "min-w-0 flex-1 bg-background")} aria-label="Nom de la nouvelle liste" />
-        <button type="submit" disabled={!title.trim() || busy} className="h-9 rounded-full bg-foreground px-4 text-[13px] font-semibold text-background disabled:opacity-40">Créer</button>
+        <button type="submit" disabled={!title.trim() || busy} className="h-9 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground disabled:opacity-40">Créer</button>
       </form>
 
       {lists.length === 0 ? (
@@ -672,7 +672,7 @@ function DisposDuMois({ onDone }: { onDone: () => void }) {
           </button>
         )}
         <HelpTip title="Dispos du mois">
-          <p>Une liste « Dispos de {moisLabel(cur)} » pour les agences : les créateurs actifs, leurs chiffres à jour, un prix agence indicatif (barème de la page Tarifs, seulement quand les vues sont mesurées) et les catégories prises en exclusivité, sans nommer la marque.</p>
+          <p>Une liste « Dispos de {moisLabel(cur)} » pour les agences : les créateurs actifs, leurs chiffres à jour, un prix agence indicatif (Instagram : la grille de la page Tarifs ; TikTok : seulement quand ses vues sont mesurées) et les catégories prises en exclusivité, sans nommer la marque.</p>
           <p>Une liste par mois, faite toute seule le 1er. Le lien ne change pas.</p>
         </HelpTip>
       </div>
@@ -737,7 +737,7 @@ function ListCard({ l, byUser, open, onOpen, onSave, onCopy, onRemove }: {
             <button
               type="button"
               onClick={() => void onSave({ public: !l.public }).then((ok) => ok && toast(l.public ? "Lien désactivé" : "Lien activé : la marque peut ouvrir la liste"))}
-              className={cn("h-9 rounded-full px-4 text-[13px] font-semibold", l.public ? "border border-border text-foreground" : "bg-foreground text-background")}
+              className={cn("h-9 rounded-full px-4 text-[13px] font-semibold", l.public ? "border border-border text-foreground" : "bg-primary text-primary-foreground")}
             >
               {l.public ? "Désactiver le lien" : "Activer le lien pour la marque"}
             </button>

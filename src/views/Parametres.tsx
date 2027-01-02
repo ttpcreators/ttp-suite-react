@@ -34,13 +34,13 @@ import { teintes } from "@/lib/couleurPrincipale";
 import { ChoixCouleur, useCouleur } from "@/components/choix-couleur";
 import { NOTIF_TEXTS_CREATOR, NOTIF_TEXTS_AGENCY, type NotifTextField } from "@/lib/notifTexts";
 import { useAppState, saveAppStateKeyIf, updateAppStateKey, mergeAppStateKey, cachedAppStateValue, refreshAppState, type AppState } from "@/lib/appState";
+import { reglageCreateurPret } from "@/lib/rappelsMatinDb";
 import { BACKUP_STATUS_KEY, backupStatusLine, latestStatus } from "../../supabase/functions/_shared/backupStatus.ts";
 import { SAUVEGARDE_SEMAINE_KEY, ligneEtatSemaine, nomFichierSemaine } from "../../supabase/functions/_shared/sauvegardeLisible.ts";
 import { COPIE_FICHIERS_KEY, etatRecent, ligneEtatCopie } from "../../supabase/functions/_shared/copieFichiers.ts";
 import { WIDGET_KEY, sha256Hex, widgetKeyOf } from "../../supabase/functions/_shared/widget.ts";
 import { SCRIPTABLE_APP_STORE, nouvelleCle, widgetScript } from "@/lib/widgetScript";
 import { haptic, hapticsEnabled, setHapticsEnabled } from "@/lib/haptics";
-import { RDV_KEY, RDV_URL, lireRdv, type Plage, type RdvConfig } from "../../supabase/functions/_shared/rdv.ts";
 import { RELANCE_DAYS, type ProspectSettings, type WaMode } from "@/lib/touches";
 import { notifsAutorisees, seDeconnecter, usePush } from "@/lib/push";
 import { CreateursPrevenus } from "@/components/createurs-prevenus";
@@ -109,7 +109,7 @@ const on = (v: boolean | undefined) => v !== false; // défaut = activé
  * Pastilles : jetons uniquement (accent, encre, statuts), jamais le rouge.
  */
 type Entry = SettingsEntry & { icon: LucideIcon; tile: string; hint: string };
-const INK_TILE = "bg-foreground text-background";
+const INK_TILE = "bg-muted text-foreground";
 const ENTRIES: Entry[] = [
   {
     id: "apparence", label: "Apparence", group: "Général", icon: Palette, tile: "bg-primary text-primary-foreground",
@@ -247,74 +247,13 @@ function PrefRow({
   );
 }
 
-const JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
-
-/**
- * Page publique « Réserver une visio avec Marc » (/rdv/, fonction rdv) : les demi-journées
- * fixes de Marc, la durée, et l'interrupteur qui ouvre la page (organisation Gianni / Marc).
- */
+/** Les heures de visio se règlent dans Planning › Créneaux : ici, le chemin pour y aller. */
 function RdvCard() {
-  const { data: saved } = useAppState((s) => s[RDV_KEY]);
-  const [c, setC] = useState<RdvConfig | null>(null);
-  const [busy, setBusy] = useState(false);
-  // Valeur en base au début de la modification : l'écriture est refusée si elle a changé depuis.
-  const base = useRef<unknown>(undefined);
-  useEffect(() => {
-    if (c === null) base.current = cachedAppStateValue(RDV_KEY);
-  }, [c, saved]);
-  const cur = c ?? lireRdv(saved);
-  const edit = (patch: Partial<RdvConfig>) => setC({ ...cur, ...patch });
-  const setPlage = (i: number, patch: Partial<Plage>) => edit({ plages: cur.plages.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
-  const save = async (next: RdvConfig) => {
-    setBusy(true);
-    const r = await saveAppStateKeyIf(RDV_KEY, next, base.current);
-    setBusy(false);
-    if (r !== "erreur") setC(null); // enregistré, ou changé ailleurs : la version à jour s'affiche
-    if (r === "conflit") return;
-    toast(r === "ok" ? (next.actif ? "Page de rendez-vous ouverte ✓" : "Réglages enregistrés ✓") : "Erreur, réessaie");
-  };
-  const field = "h-9 rounded-xl bg-field px-2.5 text-[13px] text-foreground";
   return (
-    <Card
-      title="Rendez-vous (page publique)"
-      hint="Un lien pour réserver une visio avec toi. Seules tes heures libres s'affichent, et l'invitation part toute seule."
-      right={<Toggle checked={cur.actif} onChange={(v) => void save({ ...cur, actif: v })} label="Page ouverte" />}
-    >
-      <div className="space-y-3">
-        {cur.plages.map((p, i) => (
-          <div key={i} className="flex flex-wrap items-center gap-2 text-[13px]">
-            <select value={p.jour} onChange={(e) => setPlage(i, { jour: Number(e.target.value) })} className={field} aria-label="Jour">
-              {JOURS.map((j, k) => <option key={j} value={k + 1}>{j}</option>)}
-            </select>
-            <span className="text-muted-foreground">de</span>
-            <input type="time" value={p.debut} onChange={(e) => setPlage(i, { debut: e.target.value })} className={field} aria-label="Début" />
-            <span className="text-muted-foreground">à</span>
-            <input type="time" value={p.fin} onChange={(e) => setPlage(i, { fin: e.target.value })} className={field} aria-label="Fin" />
-            <button type="button" onClick={() => edit({ plages: cur.plages.filter((_, j) => j !== i) })} className="text-[12px] text-muted-foreground hover:text-foreground">Retirer</button>
-          </div>
-        ))}
-        <div className="flex flex-wrap items-center gap-2 text-[13px]">
-          <button type="button" onClick={() => edit({ plages: [...cur.plages, { jour: 5, debut: "14:00", fin: "17:00" }] })} className="text-[12px] font-medium text-primary">+ Une demi-journée</button>
-          <span className="ml-auto text-muted-foreground"><TitreChamp>Durée</TitreChamp></span>
-          <select value={cur.duree} onChange={(e) => edit({ duree: Number(e.target.value) })} className={field} aria-label="Durée">
-            {[15, 20, 30, 45, 60].map((m) => <option key={m} value={m}>{m} min</option>)}
-          </select>
-        </div>
-        {c && (
-          <button type="button" disabled={busy} onClick={() => void save(cur)} className="h-9 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50">
-            {busy ? "Enregistrement…" : "Enregistrer"}
-          </button>
-        )}
-        <p className="text-[12px] leading-snug text-muted-foreground">
-          Lien à donner : <a href={RDV_URL} target="_blank" rel="noreferrer" className="font-medium text-foreground underline underline-offset-2">{RDV_URL}</a>
-          {cur.actif ? "" : " (fermé pour l'instant)"}
-          <span className="mt-1 flex gap-4">
-            {[["Copier", RDV_URL], ["Copier en anglais", `${RDV_URL}?l=en`]].map(([nom, lien]) => (
-              <button key={nom} type="button" onClick={() => void navigator.clipboard.writeText(lien).then(() => toast("Lien copié ✓"), () => {})} className="py-1 font-medium text-primary">{nom}</button>
-            ))}
-          </span>
-        </p>
-      </div>
+    <Card title="Rendez-vous (page publique)" hint="Les heures où une marque peut réserver une visio avec toi se choisissent dans le Planning.">
+      <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "planning:creneaux" }))} className="inline-flex min-h-11 items-center rounded-full bg-field px-4 text-[14px] font-medium text-foreground transition-colors hover:bg-rowhover sm:min-h-9 sm:text-[13px]">
+        Choisir mes créneaux
+      </button>
     </Card>
   );
 }
@@ -341,8 +280,8 @@ function VibrationsCard() {
 /** Carte du volet de droite. `anchor` = titre d'origine de la section (ancre « reglage-… »). */
 /**
  * Sauvegarde mensuelle par mail (fonction monthly-backup, cron le 1er du mois) : les
- * fondateurs reçoivent une archive avec les CSV, les réglages (sans le coffre) et les
- * media kits. Bouton pour l'envoyer tout de suite. Sous le titre : l'état du dernier
+ * fondateurs reçoivent une archive avec les CSV et les réglages (sans le coffre) ; les media
+ * kits vont à part dans Drive. Bouton pour l'envoyer tout de suite. Sous le titre : l'état du dernier
  * passage (clé `backupStatus` du blob, écrite par la fonction à chaque passage).
  */
 function BackupCard() {
@@ -386,7 +325,7 @@ function BackupCard() {
   return (
     <Card
       title="Sauvegarde mensuelle"
-      hint="Le 1er de chaque mois, tu reçois par mail une copie de tout : listes, réglages et media kits."
+      hint="Le 1er de chaque mois, tu reçois par mail une copie de tout : listes et réglages. Les media kits sont copiés dans Google Drive."
       right={
         <button
           type="button"
@@ -1357,6 +1296,16 @@ export function Parametres() {
     if (stored) setPrefs(stored);
   }, [stored]);
 
+  // « Mail du soir » : caché tant que la base n'a pas son réglage (sql/2026-12-29-mail-du-soir.sql).
+  const [mailDuSoirPret, setMailDuSoirPret] = useState(false);
+  useEffect(() => {
+    let la = true;
+    void reglageCreateurPret("mail_du_soir").then((ok) => la && setMailDuSoirPret(ok));
+    return () => {
+      la = false;
+    };
+  }, []);
+
   const setPref = async (key: keyof NotifPrefs, value: boolean) => {
     // Cette préférence seulement (écriture par entrée) : une autre, changée sur un autre
     // appareil au même moment, n'est pas effacée.
@@ -1670,9 +1619,11 @@ export function Parametres() {
             <Card title="Rappels du matin aux créateurs" hint="Chaque matin à 8 h, un seul rappel par créateur : le plus urgent. Jamais de montant.">
               <PrefRow label="Rappels aux créateurs" hint="Chaque créateur peut aussi les couper dans ses réglages." checked={on(prefs.pushRappelsCreateurs)} onChange={(v) => setPref("pushRappelsCreateurs", v)} />
             </Card>
+            {mailDuSoirPret && (
             <Card title="Mail du soir aux créateurs" hint="À 18 h, pour ceux que les notifications n'atteignent pas : ce qu'il y a de nouveau et ce qu'ils doivent rendre demain. Jamais de montant.">
               <PrefRow label="Mail aux créateurs" hint="Un seul par jour. Chaque créateur peut aussi le couper dans ses réglages." checked={on(prefs.mailDuSoir)} onChange={(v) => setPref("mailDuSoir", v)} />
             </Card>
+            )}
             <Card title="Données créateurs à jour" hint="Chaque jour à 9 h, tant qu'il manque des chiffres.">
               <PrefRow
                 label="Rappel mensuel des données"

@@ -601,7 +601,7 @@ function ScoutingList({ kind, active, onCount }: { kind: Kind; active: boolean; 
               <Hash className="h-3.5 w-3.5" /> Hashtag
             </button>
           )}
-          <AddButton round label={K.add} onClick={openAdd} />
+          <AddButton round label={`${K.add} à suivre`} onClick={openAdd} />
         </div>
       </PageHeaderRow>
     ) : null;

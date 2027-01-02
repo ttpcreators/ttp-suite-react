@@ -37,19 +37,22 @@ rendre_verrou() {
 
 # ── Relancer un programme de launchd ──
 # Le 2 janvier 2027 à 2 h 49, pendant une mise à jour, macOS a refusé de relancer l'écoute : l'ancienne
-# n'avait pas fini de partir. Personne n'a insisté, et Alfred est resté muet, sans un mot. On attend donc que
+# n'avait pas fini de partir. Personne n'a insisté, et Alfred est resté muet plus d'une heure. On attend donc que
 # l'ancienne soit partie, puis on réessaie une demi-minute.
 service_charge() { launchctl print "gui/$(id -u)/$1" >/dev/null 2>&1; }
 # (0 = le service tourne)
 relancer_service() {
   local nom=$1 i
   launchctl bootout "gui/$(id -u)/$nom" 2>/dev/null
-  for i in {1..60}; do service_charge "$nom" || break; sleep 0.5; done
+  launchctl enable "gui/$(id -u)/$nom" 2>/dev/null   # « relais.sh rendre » l'éteint pour de bon
+  for i in {1..60}; do service_charge "$nom" || break; sleep $(( ${ALFRED_RELANCE_PAUSE:-3} / 6.0 )); done
   for i in {1..10}; do
     launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/$nom.plist" && return 0
-    service_charge "$nom" && return 0
     sleep ${ALFRED_RELANCE_PAUSE:-3}
   done
+  # Refusé jusqu'au bout, mais chargé : un autre programme l'a relancé. Regardé seulement ici : pendant les
+  # essais, ce serait peut-être encore l'ancien, en train de partir.
+  service_charge "$nom" && return 0
   echo "$(date '+%Y-%m-%d %H:%M') launchd refuse toujours $nom"
   return 1
 }
@@ -60,6 +63,9 @@ relancer_service() {
 reveiller_ecoute() {
   local vu=$(cat etat/ecoute-vu 2>/dev/null)
   [[ "$vu" == <-> ]] && (( $(date +%s) * 1000 - vu > 600000 )) && service_charge com.ttp.alfred || return 1
+  # Le Mac vient de s'allumer ou de se réveiller : l'écoute démarre, et l'heure notée est celle d'avant. Une minute
+  # pour donner signe de vie. Oubliée par launchd, elle est relancée sans attendre.
+  service_charge com.ttp.alfred.ecoute && sleep ${ALFRED_REVEIL_PAUSE:-70} && [[ "$(cat etat/ecoute-vu 2>/dev/null)" != "$vu" ]] && return 1
   print -rn -- "muette depuis plus de 10 minutes" > etat/ecoute-arret.txt
   relancer_service com.ttp.alfred.ecoute
 }

@@ -1,3 +1,4 @@
+import { RepereDemo } from "@/components/repere-demo";
 import { LogoMarque } from "@/components/ui/logo-marque";
 import { Lettres } from "@/components/ui/lettres";
 import { teinteDuNom } from "@/lib/teintes";
@@ -66,7 +67,6 @@ import { Tabs } from "@/components/ui/animated-tabs";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { ActionMenu, ConfirmDialog } from "@/components/ui/action-menu";
 import { StatusSelect, type StatusOption } from "@/components/ui/status-select";
-import { AnimatedBadge } from "@/components/ui/be-ui-animated-badge";
 import { SidebarBrand, SidebarLogo, SidebarNav, SidebarUser, sbRailCls, sbRailShellCls } from "@/components/ui/dashboard-sidebar";
 import { EventCalendar, type Ev as CalEv } from "@/components/ui/event-calendar";
 import { parseAmount, formatEuro } from "@/lib/appState";
@@ -130,7 +130,7 @@ import { ActionsFiche } from "@/components/ui/actions-fiche";
 import { serieMois } from "@/lib/serieMois";
 import { LigneAccueil, ListeAccueil, PhraseAccueil, ProchaineEtape } from "@/components/creator-accueil";
 import { LiensLegaux } from "@/components/liens-legaux";
-import { FenetreInfos, FenetreInstaller, FenetreNotifs, ListeDepart, type LigneDepart } from "@/components/creator-demarrage";
+import { FenetreInfos, FenetreInstaller, FenetreNotifs, ListeDepart, nomInfo, type LigneDepart } from "@/components/creator-demarrage";
 import { aFairePourDepart, carteDepart, etapesDepart, infosManquantes, jamaisDeCollab, phraseDepart, type ChampDepart, type EtapeDepart } from "@/lib/creatorDemarrage";
 import { etapeEnvoieContenu, listeAFaire, montantDevise, partDeCollab, phraseAccueil, type AFaire, type Attente } from "@/lib/creatorAccueil";
 import { contenuDejaEnvoye } from "@/lib/contenuEnvoye";
@@ -138,7 +138,7 @@ import { deposerContenuEnvoye } from "@/lib/contenuEnvoyeDb";
 import { sharedWithText } from "@/lib/todoCreators";
 import { selectTodosFor } from "@/lib/todoCreatorsDb";
 import { evenementInterne, pourCreateurColumnMissing, pourToi, visibiliteColumnMissing, visibleDansSonEspace } from "@/lib/todoVisibility";
-import { ctDroits, ctPeutRetirer } from "@/lib/creatorTodos";
+import { ctDroits } from "@/lib/creatorTodos";
 import { infosPatch } from "@/lib/creatorInfos";
 import { notifsCreateur } from "@/lib/notifCreateur";
 import { countsByPage, keepOpen, sameOpenObjects, throttlePush, unreadKeys, type OpenObjects } from "@/lib/activityEvents";
@@ -216,8 +216,6 @@ type Attachment = { name: string; size: string; path: string };
 // pour_createur : tâche de l'agence demandée au créateur (SQL 2026-11-27 ; undefined tant que la colonne manque).
 type Todo = { id: string; text: string; descr: string | null; due: string | null; priority: string | null; done: boolean; status?: string | null; sort_order?: number; subtasks?: Subtask[] | null; attachments?: Attachment[] | null; creator?: string | null; creators?: string[] | null; created_at?: string | null; source?: string | null; progress?: string | null; pour_createur?: boolean | null; done_at?: string | null };
 
-let _stid = 0;
-const stid = () => `st${Date.now().toString(36)}${(_stid += 1)}`;
 type Idea = { id: string; text: string; status: string | null; sort_order?: number; subtasks?: Subtask[] | null };
 type Brief = { id: string; brand: string | null; deliverables: string | null; due: string | null; status: string | null; consignes: string | null; objectif?: string | null; resume?: BriefResume | null; pdf?: BriefPdfLink };
 type Ev = { id: string; date: string | null; day: number | null; time: string | null; title: string | null; type: string | null; who?: string | null; description?: string | null };
@@ -510,7 +508,6 @@ const PRIORITY_OPTIONS = [
   { value: "moyenne", label: "Moyenne" },
   { value: "basse", label: "Basse" },
 ];
-const prioBadge = (p: string | null) => (p === "haute" ? "info" : "neutral");
 
 const TODO_STATUS_OPTS: StatusOption[] = [
   { value: "À faire", label: "À faire", dot: "bg-wait" },
@@ -634,12 +631,9 @@ export function CreatorSpace({
   const allerA = (next: Tab | string) => glisser(isMainTab(normalizeCsTab(next)) ? null : "avant", () => setTab(next));
   useNouvellesVues(!preview, tab); // il est là : son mail du soir ne redira pas ce qu'il a sous les yeux
   const [confirmDoneTodo, setConfirmDoneTodo] = useState<Todo | null>(null); // anti-missclick « fait »
-  const [taskView, setTaskView] = useState<Todo | null>(null); // fiche tâche (texte complet)
   const [progressOn, setProgressOn] = useState(false); // colonne todos.progress présente (SQL 2026-10-22)
   const pourCreateurOn = useRef(false); // colonne todos.pour_createur présente (SQL 2026-11-27)
   const pourCreateurAbsent = useRef(false); // colonne vue absente : plus redemandée pendant la visite
-  const [subInput, setSubInput] = useState(""); // saisie nouvelle sous-tâche
-  const attFileRef = useRef<HTMLInputElement>(null);
   const [attUploading, setAttUploading] = useState(false);
   const live = useLiveKey();
   // Repères « nouveau » : ce que l'agence a écrit (tâches, idées, briefs, mails), avec
@@ -977,7 +971,6 @@ export function CreatorSpace({
   useEffect(() => {
     setEditing(false);
     setForm({});
-    setTaskView(null);
     setTdEditId(null);
     setBriefScriptId(null);
     setCtEditId(null);
@@ -2541,7 +2534,6 @@ export function CreatorSpace({
     } else if (done && !prev.done) afterTodoDone(td);
   };
 
-  const cStatus = (t: Todo): string => t.status ?? (t.done ? "Fait" : "À faire");
 
   const startEditTodo = (t: Todo) => {
     // Titre, détails et priorité : seulement sur sa tâche, jamais sur une tâche de l'agence.
@@ -2587,14 +2579,12 @@ export function CreatorSpace({
     const back = Object.fromEntries(keys.map((k) => [k, cur[k]])) as Partial<Todo>;
     todosRef.current = todosRef.current.map((x) => (x.id === id ? next : x));
     setTodos((prev) => prev.map((x) => (x.id === id ? { ...x, ...patch } : x)));
-    setTaskView((prev) => (prev?.id === id ? { ...prev, ...patch } : prev));
     const run = async () => {
       if (await dbUpdate("todos", id, patch)) return true;
       const untouched = (x: Todo) => keys.every((k) => x[k] === next[k]);
       const revert = (x: Todo) => (x.id === id && untouched(x) ? { ...x, ...back } : x);
       todosRef.current = todosRef.current.map(revert);
       setTodos((prev) => prev.map(revert));
-      setTaskView((prev) => (prev ? revert(prev) : prev));
       toast(t("Ça n'a pas marché. Réessaie dans un instant."));
       return false;
     };
@@ -2602,16 +2592,6 @@ export function CreatorSpace({
     todoQueue.current[id] = p;
     return p;
   };
-  const addSubtask = (todo: Todo) => {
-    const t = subInput.trim();
-    if (!t) return;
-    setSubInput("");
-    patchTodo(todo.id, (x) => ({ subtasks: [...(x.subtasks ?? []), { id: stid(), text: t, done: false }] }));
-  };
-  const toggleSubtask = (todo: Todo, sid: string) =>
-    patchTodo(todo.id, (x) => ({ subtasks: (x.subtasks ?? []).map((s) => (s.id === sid ? { ...s, done: !s.done } : s)) }));
-  const delSubtask = (todo: Todo, sid: string) =>
-    patchTodo(todo.id, (x) => ({ subtasks: (x.subtasks ?? []).filter((s) => s.id !== sid) }));
   // Pièces jointes : upload cloisonné `creator-uploads/<uid>/…` (RLS), bucket documents.
   const uploadAttachments = async (todo: Todo, files: FileList | null) => {
     const list = Array.from(files ?? []);
@@ -2634,7 +2614,6 @@ export function CreatorSpace({
       if (added.length) await patchTodo(todo.id, (x) => ({ attachments: [...(x.attachments ?? []), ...added] }));
     } finally {
       setAttUploading(false);
-      if (attFileRef.current) attFileRef.current.value = "";
     }
   };
   const openAttachment = async (att: Attachment) => {
@@ -3004,8 +2983,7 @@ export function CreatorSpace({
     }
     if (tg.tab === "todo") {
       setTab("todo");
-      const td = todos.find((x) => x.id === tg.todoId);
-      if (td) setTaskView(td);
+      if (tg.todoId) requestIntent("cs-todo:open", tg.todoId);
       return;
     }
     if (tg.tab === "gains") {
@@ -3030,7 +3008,7 @@ export function CreatorSpace({
   };
   /** Où en est la mission, en étapes de créatrice (« Contenu envoyé »), jamais « étape 4 sur 11 ». */
   const missionLine = (m: Mission) => {
-    const st = creatorStage(m);
+    const st = etatCollab(m).etape;
     return st < 0 ? t("Brief bientôt") : t(CREATOR_STAGES[st]);
   };
   // ── Accueil (docs/PARCOURS.md, lot 2 ; règles dans src/lib/creatorAccueil.ts) ──
@@ -3065,7 +3043,7 @@ export function CreatorSpace({
       return { titre: t("Brief {brand} à lire", { brand: a.brand }), detail: t("Puis touche « J'ai lu » : ton agence le voit."), verbe: t("Lire"), run: () => (m ? goMission(m) : setTab("missions")) };
     }
     const td = todos.find((x) => x.id === a.todoId);
-    return { titre: a.text, detail: t("Ton agence t'a écrit"), verbe: t("Lire"), run: () => { setTab("todo"); if (td) setTaskView(td); } };
+    return { titre: a.text, detail: t("Ton agence t'a écrit"), verbe: t("Lire"), run: () => { setTab("todo"); if (td) requestIntent("cs-todo:open", td.id); } };
   };
   /** Mission d'un contenu à rendre qu'on peut envoyer tout de suite (brief lu), sinon null. */
   const missionAEnvoyer = (s: NextStep): Mission | null => {
@@ -3231,8 +3209,8 @@ export function CreatorSpace({
   /** « Publié, paiement attendu » ; une fois versé, la date du versement. */
   const etatCollab = (m: Mission) => {
     const lignes = owedForCollab(owed, m.collab?.id)?.lines ?? [];
-    const versee = lignes.length > 0 && lignes.every((l) => l.status === "verse");
-    const etape = versee ? 4 : creatorStage(m); // l'argent est arrivé, même si l'agence n'a pas encore avancé la collab
+    const versee = creatorStage(m) >= 3 && lignes.length > 0 && lignes.every((l) => l.status === "verse");
+    const etape = versee ? 4 : creatorStage(m); // publié et tout versé, même si l'agence n'a pas encore avancé la collab
     const phrase = versee && lignes[0].date ? t("Versé le {date}", { date: shortDay(lignes[0].date) }) : t(phraseCollab(etape, { finie: m.done, payante: !!m.collab }));
     return { etape, phrase };
   };
@@ -3276,6 +3254,16 @@ export function CreatorSpace({
       items={[{ value: "coord", label: t("Coordonnées") }, { value: "stats", label: t("Statistiques") }]}
     />
   );
+  /** Ce qui bloque un contrat ou une facture : il le voit ici, et le remplit sans ouvrir toute la fiche. */
+  const infosACompleter = creator && infosManquantes(creator).some((k) => k !== "siren") && (
+    <button type="button" onClick={() => setFenetreDepart("infos")} className="flex min-h-[64px] w-full items-center gap-3 rounded-[20px] border border-border bg-surface py-3 pl-4 pr-3 text-left shadow-card">
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] leading-snug text-foreground">{infosManquantes(creator).map((k) => t(nomInfo(k))).join(", ")}</span>
+        <span className="block text-[13px] text-muted-foreground">{t("À remplir pour tes contrats et factures")}</span>
+      </span>
+      <span className="flex h-9 shrink-0 items-center rounded-full bg-primary px-4 text-[14px] text-primary-foreground">{t("Compléter")}</span>
+    </button>
+  );
   const lignesCoord = (
     <>
       {coordRow(t("Ville"), creator?.ville ?? null)}
@@ -3309,7 +3297,7 @@ export function CreatorSpace({
     ...(connu(d.budget) ? [{ l: t("Budget"), v: d.budget }] : []),
     ...(connu(d.revenue) ? [{ l: t("Ventes générées"), v: d.revenue }] : []),
     ...(connu(d.roi) ? [{ l: "ROI", v: d.roi }] : []),
-    ...(d.kpis ?? []).map((k) => ({ l: t(k.l), v: k.v })),
+    ...(d.kpis ?? []).map((k) => ({ l: t(k.l === "Reach" ? "Couverture" : k.l), v: k.v })),
   ];
   /** Une mention propre à ce cadeau (la règle générale est déjà dite pour toute la page). */
   const mentionPropre = (g: { mentions?: string | null }) => !!g.mentions?.trim() && g.mentions !== DEFAULT_MENTIONS && !(g.mentions.length <= 60 && /produit offert/i.test(g.mentions));
@@ -3668,6 +3656,7 @@ export function CreatorSpace({
               )}
             </div>
           )}
+          {tab === "accueil" && <RepereDemo />}
 
           {/* Instagram : échec au retour (tous les onglets), ou jeton à reconnecter (accueil). */}
           {FEATURES.connect.instagram && !preview && (tab === "accueil" || igRetour) && (
@@ -4058,7 +4047,7 @@ export function CreatorSpace({
                       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
                         {d.kpis.map((k, j) => (
                           <div key={j} className="rounded-xl bg-panel px-3 py-2.5">
-                            <div className="text-[10px] font-medium text-muted-foreground">{k.l}</div>
+                            <div className="text-[10px] font-medium text-muted-foreground">{t(k.l === "Reach" ? "Couverture" : k.l)}</div>
                             <div className="mt-1 text-lg font-medium leading-none tracking-tight text-foreground">{k.v}</div>
                           </div>
                         ))}
@@ -4131,7 +4120,7 @@ export function CreatorSpace({
                   <StatsBento
                     className="mb-5"
                     primary={{ eyebrow: t("Idées publiées"), value: String(iCnt("Publiée")), caption: plural(ideas.length, "sur {n} idée au total.", "sur {n} idées au total.") }}
-                    bars={{ label: t("Par statut"), value: t("{n} en cours", { n: iCnt("En cours") }), series: IDEA_STATUS.map((o) => iCnt(o.value)) }}
+                    bars={{ label: t("À faire"), value: String(iCnt("À faire")) }}
                     small={{ value: String(iCnt("En cours")), label: t("En cours") }}
                     accent={{ value: String(iCnt("À explorer")), label: t("À explorer"), icon: Sparkles }}
                   />
@@ -4209,7 +4198,7 @@ export function CreatorSpace({
               </InlineForm>
               <div className="flex flex-col gap-3">
                 {contacts.length === 0 ? (
-                  <EmptyState className={CARTE_VIDE} icon={TtpContacts} title={t("Aucun contact")} text={t("Ajoute une marque ou une personne que tu connais.")} />
+                  <EmptyState className={CARTE_VIDE} icon={TtpContacts} title={t("Aucun contact")} text={t("Ajoute une marque ou une personne que tu connais.")} action={{ label: t("Nouveau contact"), onClick: () => setCtOpen(true) }} />
                 ) : (
                   contacts.map((c) =>
                     ctEditId === c.id ? (
@@ -4444,6 +4433,7 @@ export function CreatorSpace({
                         <MissionCard
                           key={m.id}
                           m={m}
+                          etape={etatCollab(m).etape}
                           isNew={!!m.brief && activity.keys.has(`brief:${m.brief.id}`)}
                           // Rien à rendre : le jour de publication, avec son nom dessous.
                           dateText={m.due ? shortDay(m.due) : m.publication ? shortDay(m.publication) : ""}
@@ -4858,14 +4848,14 @@ export function CreatorSpace({
                 )}
                 {natif && carresCollab.length > 0 && <ActionsFiche actions={carresCollab} />}
                 {/* Avant la publication, c'est le brief qui sert ; après, le lien du post et l'argent. */}
-                {natif && (m.done || creatorStage(m) >= 3
+                {natif && (m.done || etatCollab(m).etape >= 3
                   ? <>{blocPaiement}{blocPublication}{blocNouvelles}{blocBrief}</>
                   : <>{blocBrief}{blocNouvelles}{blocPublication}{blocPaiement}</>)}
 
                 {/* Où en est la mission : les 5 étapes créateur */}
                 {!natif && (
                   <div className="rounded-[20px] border border-border bg-surface shadow-card px-2 py-4">
-                    <MissionStages stage={creatorStage(m)} />
+                    <MissionStages stage={etatCollab(m).etape} />
                   </div>
                 )}
 
@@ -5481,7 +5471,10 @@ export function CreatorSpace({
             <div className="flex flex-col gap-4">
               {ongletsInfos}
               {infoTab === "coord" ? (
-                <Card index={0}><div className="-my-2 divide-y divide-border/70">{lignesCoord}</div></Card>
+                <>
+                  {infosACompleter}
+                  <Card index={0}><div className="-my-2 divide-y divide-border/70">{lignesCoord}</div></Card>
+                </>
               ) : abonnesTotal > 0 || encaisse > 0 ? (
                 <>
                   <CarteTotal
@@ -5520,6 +5513,7 @@ export function CreatorSpace({
           )}
           {tab === "infos" && !(natif && !editing) && (
             <div className="flex flex-col gap-4">
+              {!editing && infosACompleter}
               <Card index={0}>
                 <div className="mb-4 flex items-center justify-between gap-3">
                   <div className={cn("text-sm font-medium text-muted-foreground", editing && "max-md:hidden")}>{t("Tout ce que l'agence a sur toi")}</div>
@@ -5838,7 +5832,7 @@ export function CreatorSpace({
               <section>
                 <div className="lignes overflow-hidden rounded-[20px] border border-border bg-surface shadow-card">
                   <div data-titre className="border-b border-border px-4 py-3 md:px-5">
-                    <h2 className="text-[17px] font-medium leading-tight text-foreground">{owed ? t("Ce qu'on te doit") : t("Tes versements")}</h2>
+                    <h2 className="text-[17px] font-medium leading-tight text-foreground">{t("Tes versements")}</h2>
                   </div>
                   {owed ? (
                     owed.length === 0 ? (
@@ -6077,7 +6071,7 @@ export function CreatorSpace({
           if (f) sendInvoiceFile(f);
         }}
       />
-      {fenetreDepart === "infos" && etapes && (
+      {fenetreDepart === "infos" && creator && (
         <FenetreInfos manque={infosManquantes(creator ?? {})} apercu={!!preview} onSave={saveDepart} onClose={() => setFenetreDepart(null)} />
       )}
       {fenetreDepart === "installer" && <FenetreInstaller onClose={() => setFenetreDepart(null)} />}
@@ -6168,117 +6162,6 @@ export function CreatorSpace({
         />
       )}
 
-      {/* Fiche tâche — texte complet en grande carte */}
-      {taskView && (
-        <Overlay className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onClose={() => setTaskView(null)}>
-          <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-[20px] bg-surface p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-4 flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <AnimatedBadge status={prioBadge(taskView.priority)} size="sm">{t(titleCase(taskView.priority ?? "moyenne"))}</AnimatedBadge>
-                <AnimatedBadge status="neutral" size="sm">{t(cStatus(taskView))}</AnimatedBadge>
-              </div>
-              <button type="button" onClick={() => setTaskView(null)} className="shrink-0 text-faint transition-colors hover:text-foreground" title={t("Fermer")}>
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div className={"whitespace-pre-wrap break-words text-base font-medium leading-relaxed " + (taskView.done ? "text-muted-foreground line-through iphone:no-underline" : "text-foreground")}>
-              {taskView.text}
-            </div>
-            {taskView.descr && (
-              <div className="mt-3 border-t border-border pt-3">
-                <TexteRepliable lignes={6} className="text-sm leading-relaxed text-muted-foreground">{taskView.descr}</TexteRepliable>
-              </div>
-            )}
-            {taskView.due && taskView.due !== "—" && (
-              <div className="mt-4 text-xs text-faint">{t("Échéance · {date}", { date: fmtDay(taskView.due, locale) })}</div>
-            )}
-            {sharedWithText(taskView, name, t) && <div className="mt-2 text-xs text-faint">{sharedWithText(taskView, name, t)}</div>}
-
-            {/* Sous-tâches (checklist) ; tâche de l'agence : ni Modifier, et seulement ses propres
-                pièces jointes à retirer (ctDroits, ctPeutRetirer) */}
-            {(() => {
-              const subs = taskView.subtasks ?? [];
-              const done = subs.filter((s) => s.done).length;
-              const canSubs = ctDroits(taskView).sousTaches;
-              return (
-                <div className="mt-5 flex flex-col gap-1.5 border-t border-border pt-4">
-                  <span className="text-[11px] font-medium text-muted-foreground">
-                    {t("Sous-tâches")}{subs.length ? ` · ${done}/${subs.length}` : ""}
-                  </span>
-                  {subs.length > 0 && (
-                    <div className="mb-1 h-1.5 w-full overflow-hidden rounded-full bg-panel">
-                      <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${subs.length ? (done / subs.length) * 100 : 0}%` }} />
-                    </div>
-                  )}
-                  <div className="flex flex-col gap-1.5">
-                    {subs.map((s) => (
-                      <div key={s.id} className="group flex items-center gap-2 rounded-lg border border-border bg-panel/40 px-2.5 py-1.5">
-                        <button type="button" disabled={!canSubs} onClick={() => toggleSubtask(taskView, s.id)} className={cn("grid h-4 w-4 shrink-0 place-items-center rounded border transition-colors", s.done ? "border-primary bg-primary text-primary-foreground" : "border-faint")}>
-                          {s.done && <Check className="h-3 w-3" />}
-                        </button>
-                        <span className={cn("min-w-0 flex-1 break-words text-[13px]", s.done ? "text-faint line-through iphone:no-underline" : "text-foreground")}>{s.text}</span>
-                        {canSubs && <button type="button" onClick={() => delSubtask(taskView, s.id)} className="shrink-0 text-faint opacity-100 transition-opacity hover:text-destructive pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 focus-visible:opacity-100" aria-label={t("Supprimer la sous-tâche")}><Trash2 className="h-3.5 w-3.5" /></button>}
-                      </div>
-                    ))}
-                  </div>
-                  {canSubs && (
-                    <form onSubmit={(e) => { e.preventDefault(); addSubtask(taskView); }} className="mt-1.5 flex items-center gap-2">
-                      <input value={subInput} onChange={(e) => setSubInput(e.target.value)} placeholder={t("Ajouter une sous-tâche…")} className="w-full rounded-md border border-border bg-surface px-3 py-1.5 text-[13px] outline-none focus:border-primary" />
-                      <button type="submit" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90"><Plus className="h-4 w-4" /></button>
-                    </form>
-                  )}
-                </div>
-              );
-            })()}
-
-            {/* Pièces jointes */}
-            <div className="mt-4 flex flex-col gap-1.5 border-t border-border pt-4">
-              <span className="text-[11px] font-medium text-muted-foreground">
-                {t("Pièces jointes")}{(taskView.attachments ?? []).length ? ` · ${(taskView.attachments ?? []).length}` : ""}
-              </span>
-              <div className="flex flex-col gap-2">
-                {(taskView.attachments ?? []).map((a) => (
-                  <div key={a.path} className="group flex items-center gap-3 rounded-lg border border-border bg-panel/40 p-2.5">
-                    <button type="button" onClick={() => openAttachment(a)} className="shrink-0" title={t("Ouvrir")}><FileCard formatFile={fileFormatOf(a.name)} /></button>
-                    <button type="button" onClick={() => openAttachment(a)} className="min-w-0 flex-1 text-left">
-                      <div className="truncate text-[13px] font-medium text-foreground hover:underline">{a.name}</div>
-                      <div className="text-[11px] text-faint">{tailleEn(lang, a.size)}</div>
-                    </button>
-                    {ctPeutRetirer(taskView, a.path, mesFichiers) && (
-                      <button type="button" onClick={() => removeAttachment(taskView, a.path)} className="shrink-0 text-faint opacity-100 transition-opacity hover:text-destructive pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 focus-visible:opacity-100" title={t("Retirer")}><Trash2 className="h-4 w-4" /></button>
-                    )}
-                  </div>
-                ))}
-                {ctDroits(taskView).deposer && (
-                  <>
-                    <input ref={attFileRef} type="file" multiple className="hidden" onChange={(e) => uploadAttachments(taskView, e.target.files)} />
-                    <button type="button" onClick={() => attFileRef.current?.click()} disabled={attUploading} className="flex items-center justify-center gap-2 rounded-full border-2 border-dashed border-border px-3 py-2.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-50">
-                      <Upload className="h-4 w-4" /> {attUploading ? t("Envoi…") : t("Ajouter un fichier")}
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {ctDroits(taskView).modifier && (
-              <div className="mt-5 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const t = taskView;
-                    setTaskView(null);
-                    setTab("todo"); // le formulaire de modification est dans « À faire »
-                    startEditTodo(t);
-                  }}
-                  className="flex items-center gap-1.5 rounded-full bg-panel px-3 py-2 text-xs font-medium text-foreground shadow-sm transition-colors hover:bg-rowhover"
-                >
-                  <Pencil className="h-3.5 w-3.5" /> {t("Modifier")}
-                </button>
-              </div>
-            )}
-          </div>
-        </Overlay>
-      )}
     </div>
     </LangProvider>
   );

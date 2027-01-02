@@ -184,14 +184,18 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
     maj({ createurs: [...file.current.p.createurs, blocCreateur(lu.ligne, lu.fiche, lu, { jour, releves: lu.releves, langue: file.current.p.langue })] });
   };
   // Les chiffres du jour, pour tous ses créateurs : ceux qui ne sont plus à leur avantage ou plus prouvés s'en vont.
-  const relireChiffres = async () => {
+  const relireChiffres = async (seul = false) => {
     if (occupe) return;
     setOccupe(true);
     const lus = await Promise.all(file.current.p.createurs.filter((c) => c.id).map((c) => createurPourPage(c.id)));
     setOccupe(false);
-    if (lus.some((x) => !x)) return toast("Chiffres illisibles, réessaie");
+    if (lus.some((x) => !x)) return seul ? undefined : toast("Chiffres illisibles, réessaie");
+    // Un chiffre ajouté à la main : s'il s'en va, on le dit. Un jour ordinaire, rien.
+    const ajoutes = () => file.current.p.createurs.flatMap((c) => c.chiffres.filter((x) => x.nom && !/^(relevé|read on)/.test(x.source)).map((x) => `${c.id} ${x.nom}`));
+    const avant = ajoutes();
     changer(rafraichir(lirePage(file.current.p), lus.flatMap((x) => (x ? [x] : [])), jour));
-    toast("Chiffres du jour ✓");
+    if (!seul) toast("Chiffres du jour ✓");
+    else if (avant.some((x) => !ajoutes().includes(x))) toast("Un chiffre a été retiré : relis les chiffres");
   };
 
   // Un brouillon rouvert plus tard : ses chiffres se remettent au jour tout seuls, sans rien demander.
@@ -200,7 +204,7 @@ export function EditeurPage({ ligne, suivi, contactMail, creators, jour, onChang
     const vieux = file.current.p.createurs.some((c) => c.id && (!c.unites || c.unites.ugc === null || !c.chiffres.length || c.chiffres.some((x) => x.source.startsWith("relevé") && x.date < jour)));
     if (auJour.current || !vieux || e === "en_ligne") return;
     auJour.current = true;
-    void relireChiffres();
+    void relireChiffres(true);
   });
 
   const actif = e === "en_ligne";

@@ -58,7 +58,7 @@ export function LigneChiffre({ avant, titre, detail, valeur, sous, part, compare
         )}
         {part != null && (
           <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-muted">
-            <span className={cn("block h-full rounded-full", part >= 100 && !compare ? "bg-signal" : "bg-primary")} style={{ width: `${Math.min(100, Math.max(part, 0))}%` }} />
+            <span className={cn("block h-full rounded-full", compare ? "bg-primary" : part >= 100 ? "bg-signal" : "bg-[var(--progres)]")} style={{ width: `${Math.min(100, Math.max(part, 0))}%` }} />
           </span>
         )}
       </span>

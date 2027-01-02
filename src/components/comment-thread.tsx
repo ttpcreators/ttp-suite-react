@@ -174,7 +174,7 @@ export function FilCommentaires({
         <button
           type="submit"
           disabled={!texte.trim() || envoi || !moi}
-          className="h-11 self-end rounded-full bg-foreground px-5 text-[14px] font-semibold text-background transition-opacity disabled:opacity-40"
+          className="h-11 self-end rounded-full bg-primary px-5 text-[14px] font-semibold text-primary-foreground transition-opacity disabled:opacity-40"
         >
           Envoyer
         </button>

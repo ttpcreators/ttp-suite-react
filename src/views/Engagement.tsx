@@ -16,6 +16,7 @@ import { isMainPlatform, type PlatformKey } from "@/lib/platform";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { cn, titleCase } from "@/lib/utils";
+import { TONE_PILL } from "@/lib/statusTone";
 import { fmtDayAny } from "@/lib/dates";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { TitreChamp } from "@/components/ui/titre-champ";
@@ -535,7 +536,7 @@ export function Engagement() {
               <span
                 className={cn(
                   "rounded-full px-3 py-1 text-[12px] font-medium",
-                  v.tone === "signal" ? "bg-signalsoft text-signaltext" : "bg-muted text-muted-foreground",
+                  TONE_PILL[v.tone === "signal" ? "ok" : "closed"],
                 )}
               >
                 {v.label}
@@ -553,7 +554,7 @@ export function Engagement() {
         <div className="mt-4 grid grid-cols-3 gap-2">
           {[
             { k: "Moyen", r: `< ${p.bon} %`, tone: "amber" as const },
-            { k: "Bon", r: `${p.bon} – ${p.excellent} %`, tone: "signal" as const },
+            { k: "Bon", r: `${p.bon} à ${p.excellent} %`, tone: "signal" as const },
             { k: "Excellent", r: `> ${p.excellent} %`, tone: "signal" as const },
           ].map((b) => (
             <div key={b.k} className="text-center">
@@ -564,13 +565,11 @@ export function Engagement() {
         </div>
 
         {/* Enregistrer — bouton TOUJOURS visible (désactivé tant que le calcul n'est pas complet). */}
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
           <div className="text-[12px] leading-snug text-muted-foreground">
             {editingId ? (
               <><span className="font-semibold text-primary">Modification en cours</span> : ajuste les valeurs puis « Mettre à jour ». </>
-            ) : !hasInputs ? (
-              <>Renseigne les interactions <span className="font-medium text-foreground">et</span> les vues (30 j) pour pouvoir enregistrer.</>
-            ) : creatorId ? (
+            ) : !hasInputs ? null /* déjà dit juste au-dessus */ : creatorId ? (
               updatesFiche ? (
                 <>Met à jour la fiche de <span className="font-semibold text-foreground">{titleCase(selectedCreator?.name ?? "")}</span> (roster · media kit · portail) + l'historique.</>
               ) : (
@@ -625,7 +624,7 @@ export function Engagement() {
                 onClick={() => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "suivi" }))}
                 className="text-[12px] font-medium text-primary transition-opacity hover:opacity-80"
               >
-                Voir l'évolution →
+                Voir l'évolution
               </button>
             </div>
           </div>
@@ -640,10 +639,10 @@ export function Engagement() {
                 >
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
-                      <span className="truncate text-[13px] font-semibold text-foreground">{h.creator}</span>
+                      <span className="truncate text-[14px] font-medium text-foreground iphone:text-[15px] iphone:font-normal">{h.creator}</span>
                       <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground max-sm:hidden">{h.platformLabel}</span>
                     </span>
-                    <span className="mt-0.5 block truncate text-[10px] text-faint">
+                    <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">
                       <span className="sm:hidden">
                         {h.platformLabel} · {fmtDayAny(h.date)}
                       </span>
@@ -655,7 +654,7 @@ export function Engagement() {
                   {/* Téléphone : le taux au-dessus de l'avis, pour que le nom du créateur tienne en entier. */}
                   <span className="flex shrink-0 items-center gap-2.5 max-sm:flex-col max-sm:items-end max-sm:gap-0.5">
                     <span className="text-[13px] font-semibold tabular-nums text-foreground">{h.er}</span>
-                    <span className={cn("rounded-full px-2 py-0.5 text-[9px] font-semibold", h.verdict === "Moyen" ? "bg-muted text-muted-foreground" : "bg-signalsoft text-signaltext")}>
+                    <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", TONE_PILL[h.verdict === "Moyen" ? "closed" : "ok"])}>
                       {h.verdict}
                     </span>
                   </span>
@@ -755,7 +754,7 @@ function DetailModal({
 
         <div className="flex flex-wrap items-end gap-3">
           <div className="text-4xl font-semibold tracking-tight text-foreground">{entry.er}</div>
-          <span className={cn("mb-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-semibold", isMoyen ? "bg-amber/15 text-amber" : "bg-signalsoft text-signaltext")}>
+          <span className={cn("mb-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-semibold", TONE_PILL[isMoyen ? "closed" : "ok"])}>
             {entry.verdict}
           </span>
         </div>
@@ -812,7 +811,7 @@ function NumField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="0"
-        className="w-full rounded-md border border-border bg-surface px-3 py-2.5 text-sm font-semibold text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-primary/15"
+        className="h-11 w-full rounded-[12px] border border-transparent bg-field px-3 text-[15px] text-foreground outline-none transition-shadow placeholder:text-faint focus:border-primary focus:ring-2 focus:ring-primary/15"
       />
     </label>
   );

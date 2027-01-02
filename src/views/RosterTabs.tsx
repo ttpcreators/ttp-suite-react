@@ -47,7 +47,7 @@ export function RosterTabs({ onOpen }: { onOpen?: (name: string) => void }) {
       <Suspense fallback={null}>
         {visited.includes("suivi") && (
           <div hidden={tab !== "suivi"}>
-            <EngagementSuivi />
+            <EngagementSuivi visible={tab === "suivi"} />
           </div>
         )}
         {visited.includes("engagement") && (

@@ -73,6 +73,9 @@ const CHAMPS: Record<ChampDepart, { label: string; aide?: string; clavier?: Keyb
   siren: { label: "SIREN", aide: "9 chiffres", clavier: "numeric" },
 };
 
+/** Le nom de chaque information, à traduire. */
+export const nomInfo = (k: ChampDepart) => CHAMPS[k].label;
+
 /** « Compléter » : seulement les champs vides de sa fiche. */
 export function FenetreInfos({ manque, apercu, onSave, onClose }: {
   manque: ChampDepart[];

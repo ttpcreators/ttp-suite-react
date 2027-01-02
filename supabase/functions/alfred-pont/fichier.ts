@@ -20,6 +20,10 @@ export function nomEtType(nom: string, chemin: string): { nom: string; type: str
   return type && typeAccepte(type) ? { nom: complet, type } : null;
 }
 
+/** Un contenu rendu par un lien (WeTransfer, Drive…) est rangé dans un petit texte : c'est son adresse qui sert, pas le fichier. */
+const lienRendu = (texte: string) => /^Lien : (https?:\/\/\S+)\s*$/m.exec(texte)?.[1] ?? null;
+const parLien = (lien: string) => ({ erreur: `pas de fichier : le contenu a été rendu par ce lien, à ouvrir ou à donner tel quel : ${lien}` });
+
 export async function fichierAgence(sb: SupabaseClient, id: string, lire = async (drive: string) => lireFichier(await getAccessToken(sb), drive)): Promise<FichierAgence> {
   const inconnu = { erreur: "fichier inconnu : reprends l'id avec fichiers, ou dans la page Documents" };
   const pasPris = { erreur: "ce type de fichier ne se télécharge pas ici (PDF, image, Word, Excel ou PowerPoint)" };
@@ -28,7 +32,11 @@ export async function fichierAgence(sb: SupabaseClient, id: string, lire = async
   if (copie) {
     const c = copie as { nom: string; octets: number | null; drive_id: string };
     const n = nomEtType(c.nom, c.nom);
-    if (!n) return pasPris;
+    if (!n) {
+      const texte = /\.txt$/i.test(c.nom) && Number(c.octets ?? 0) < 20_000 ? await lire(c.drive_id) : null;
+      const lien = texte && lienRendu(new TextDecoder().decode(texte));
+      return lien ? parLien(lien) : pasPris;
+    }
     if (Number(c.octets ?? 0) > MAX) return trop;
     const octets = await lire(c.drive_id);
     return octets ? { ...n, octets: new Uint8Array(octets).buffer } : { erreur: "ce fichier n'est plus dans Drive (supprimé à la main)" };
@@ -37,8 +45,11 @@ export async function fichierAgence(sb: SupabaseClient, id: string, lire = async
   if (!doc) return inconnu;
   const d = doc as { name: string | null; path: string };
   const n = nomEtType(String(d.name || d.path.split("/").pop()), d.path);
-  if (!n) return pasPris;
+  const rendu = /\/contenu-lien-[^/]*\.txt$/.test(d.path);
+  if (!n && !rendu) return pasPris;
   const { data: f, error } = await sb.storage.from("documents").download(d.path);
   if (error || !f) return { erreur: "fichier introuvable dans le stockage" };
+  const lien = rendu ? lienRendu(await f.text()) : null;
+  if (!n) return lien ? parLien(lien) : pasPris;
   return f.size > MAX ? trop : { ...n, octets: await f.arrayBuffer() };
 }

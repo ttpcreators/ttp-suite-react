@@ -120,7 +120,7 @@ describe("tableauLundi", () => {
 
   it("texte pour Alfred", () => {
     const s = tableauTexte(t);
-    expect(s).toMatch(/Mails 1 \/ 145/);
+    expect(s).toMatch(/Mails 1 \/ 800/);
     expect(s).toMatch(/passés à Marc 1/);
     expect(s).toMatch(/Montant HT signé 1 400 €/);
     expect(s).not.toMatch(/undefined|NaN/);

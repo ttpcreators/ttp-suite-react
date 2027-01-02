@@ -41,7 +41,7 @@ export const VIEW_HINTS: Partial<Record<ViewId, string>> = {
   sourcing: "Trouve des créateurs et des marques.",
   contrats: "Prépare et suis les contrats.",
   documents: "Tous les fichiers de l'agence et des créateurs.",
-  templates: "Tes modèles de mails et de messages.",
+  templates: "Tes modèles de mails et de messages. Copie un modèle, puis remplace {marque} et {créateur} avant de l'envoyer.",
   checklist: "Les étapes à ne pas oublier.",
   acces: "Qui peut entrer dans l'app.",
   parametres: "Les réglages de l'agence et de l'app.",

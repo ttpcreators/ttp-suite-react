@@ -128,7 +128,7 @@ function CreatorCollabs({ u, onLeave }: { u: string; onLeave?: () => void }) {
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
                     <span className="font-semibold text-foreground">{fmtDate(p.at)}</span>
                     <span className="text-muted-foreground">· {p.kind}</span>
-                    {p.paid && <span className="rounded-full bg-foreground px-2 py-0.5 text-[11px] font-semibold text-background">Partenariat payé</span>}
+                    {p.paid && <span className="rounded-full bg-pill-info px-2 py-0.5 text-[11px] font-semibold text-white">Partenariat payé</span>}
                     <span className="flex-1" />
                     <a href={p.url} target="_blank" rel="noreferrer" className="text-[12.5px] font-medium text-primary hover:underline">Voir le post ↗</a>
                   </div>
