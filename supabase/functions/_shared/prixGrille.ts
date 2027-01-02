@@ -218,6 +218,22 @@ export type Grille = {
   aVerifier: string[];
 };
 
+/**
+ * Ce que la grille lit dans `creators.ig` (relevé du jour) : abonnés, derniers posts (les 25 de `recents`, sinon le
+ * feed), vues des reels d'un compte connecté. Les chiffres saisis à la main dans le media kit ne comptent pas.
+ */
+export function entreeRoster(igBrut: unknown, deals: readonly number[] | undefined, maintenant: number): EntreeGrille {
+  const objet = (v: unknown) => (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const positif = (v: unknown) => (fini(v) && v > 0 ? v : null);
+  const ig = objet(igBrut);
+  const brut = Array.isArray(ig.recents) && ig.recents.length ? ig.recents : Array.isArray(ig.feed) ? ig.feed : null;
+  const posts = brut && (brut as unknown[]).map((x) => {
+    const p = objet(x);
+    return { at: typeof p.at === "string" ? p.at : null, likes: fini(p.likes) ? p.likes : null, comments: fini(p.comments) ? p.comments : null };
+  });
+  return { abonnes: positif(ig.followers), posts, vues: ig.link ? positif(objet(ig.insights).reelViews) : null, deals: deals ?? [], maintenant };
+}
+
 /** Grille complète d'un créateur. null si ses abonnés Instagram sont inconnus. */
 export function grillePrix(e: EntreeGrille): Grille | null {
   const base = prixBaseReel(e.abonnes);

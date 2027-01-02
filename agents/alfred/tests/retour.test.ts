@@ -38,8 +38,8 @@ describe("revient il après une absence ?", () => {
 
 describe("il le demande lui même", () => {
   it("un débrief, écrit ou dit : Alfred répond, le programme se tait", () => {
-    for (const t of ["/point", "(vocal) Fais-moi un débrief", "Quoi de neuf ?", "tiens moi au courant de ce que je dois faire", "où j’en suis", "qu'est-ce que je dois faire aujourd'hui ?", "c'est quoi que j'ai raté", "remets-moi dans le bain", "fais moi un résumé", "il s'est passé quoi ?", "qu'est ce qui s'est passé"]) expect(demandeDebrief(t), t).toBe(true);
-    for (const t of ["salut", "envoie tous les mails", "c'est quoi le mail de Nova ?", "oui", "/valider", "appelle Julie", "crée une tâche pour jeudi"]) expect(demandeDebrief(t), t).toBe(false);
+    for (const t of ["/point", "J’ai loupé quoi ?", "(vocal) Fais-moi un débrief", "Quoi de neuf ?", "tiens moi au courant de ce que je dois faire", "où j’en suis", "qu'est-ce que je dois faire aujourd'hui ?", "c'est quoi que j'ai raté", "remets-moi dans le bain", "fais moi un résumé", "il s'est passé quoi ?", "qu'est ce qui s'est passé"]) expect(demandeDebrief(t), t).toBe(true);
+    for (const t of ["salut", "j'ai loupé le train, je serai là dans une heure", "envoie tous les mails", "c'est quoi le mail de Nova ?", "oui", "/valider", "appelle Julie", "crée une tâche pour jeudi"]) expect(demandeDebrief(t), t).toBe(false);
   });
   it("avec l'heure de départ, prête pour a_faire", () => {
     expect(ligneRetour(h("11:20"), h("17:30"))).toBe("(retour : sans nouvelles de lui depuis 11 h 20 ; a_faire avec depuis « 11:20 », et commence par ce qui a bougé)");

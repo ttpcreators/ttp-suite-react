@@ -69,7 +69,7 @@ export function ControleMatinPanel() {
           <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
             Contrôle du matin
             <HelpTip title="Contrôle du matin">
-              Chaque jour à 8 h, le serveur vérifie que l'app, Alfred, Telegram, Instagram et les deux boîtes Gmail répondent. Tu reçois un message seulement si quelque chose est en panne.
+              Chaque jour à 8 h, le serveur vérifie que l'app, Alfred, Telegram, Instagram et les deux boîtes Gmail répondent, et que la sauvegarde du mois est faite (sinon il la relance). Tu reçois un message seulement si quelque chose est en panne.
             </HelpTip>
           </div>
           <div className={cn("text-[11px]", enPanne.length ? "text-dangertext" : "text-faint")}>{ligne}</div>

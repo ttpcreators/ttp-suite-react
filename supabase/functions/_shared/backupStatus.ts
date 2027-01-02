@@ -10,16 +10,21 @@ export const BACKUP_STATUS_KEY = "backupStatus";
 /** Au-delà, un passage resté « en cours » a été coupé (limite de temps de la fonction). */
 export const RUNNING_MAX_MS = 15 * 60 * 1000;
 
+export type SourceSauvegarde = "cron" | "manuel" | "relance";
+
 export type BackupStatus = {
   /** Début du passage (ISO). */
   at: string;
   /** Fin du passage (ISO), absente tant qu'il tourne. */
   endedAt?: string;
-  source?: "cron" | "manuel";
+  /** « relance » : reprise toute seule par le contrôle du matin (controleMatin.ts). */
+  source?: SourceSauvegarde;
   /** Passage lancé, pas encore terminé. */
   running?: boolean;
   /** Archive envoyée par mail aux fondateurs. */
   ok?: boolean;
+  /** Début de la dernière sauvegarde réussie, gardé quand un passage suivant rate (un clic de trop). */
+  okLe?: string;
   /** Code d'erreur quand le mail n'est pas parti (ou que la fonction a planté). */
   error?: string;
   /** Google Drive : "ok" ou code d'erreur (api_desactivee, autorisation_manquante…). */
@@ -29,6 +34,8 @@ export type BackupStatus = {
   bytes?: number;
   /** Listes non lues ce jour-là (sauvegarde incomplète). */
   missing?: string[];
+  /** Media kits (PDF) copiés à part dans Drive, après la sauvegarde. Absent sans Drive. */
+  kits?: { copies: number; total: number };
 };
 
 /** Réponse de la fonction (succès ou erreur), telle qu'elle est renvoyée à l'appelant. */
@@ -43,7 +50,7 @@ export type BackupResult = {
 };
 
 /** État à enregistrer à la fin d'un passage. */
-export function statusFromResult(at: Date, end: Date, source: "cron" | "manuel", res: BackupResult): BackupStatus {
+export function statusFromResult(at: Date, end: Date, source: SourceSauvegarde, res: BackupResult): BackupStatus {
   const s: BackupStatus = { at: at.toISOString(), endedAt: end.toISOString(), source, ok: res.ok === true && !res.error };
   if (res.error) s.error = String(res.error).slice(0, 60);
   if (res.drive) s.drive = String(res.drive).slice(0, 60);
@@ -60,6 +67,11 @@ export function asBackupStatus(v: unknown): BackupStatus | null {
   const o = v as Record<string, unknown>;
   if (typeof o.at !== "string" || Number.isNaN(Date.parse(o.at))) return null;
   return o as unknown as BackupStatus;
+}
+
+/** La dernière sauvegarde réussie que cet état connaît (la sienne, ou celle d'avant). */
+export function derniereReussie(s: BackupStatus | null): string | undefined {
+  return s?.ok && !s.running ? s.at : s?.okLe;
 }
 
 /** Le plus récent des deux états (fin du passage, ou début s'il tourne encore). */
@@ -116,5 +128,8 @@ export function backupStatusLine(value: unknown, now: Date = new Date()): Backup
   if (s.drive && s.drive !== "ok") return { text: `${head} · échec : ${backupErrorText(s.drive)} (archive envoyée par mail)`, tone: "fail" };
   const n = s.missing?.length ?? 0;
   if (n) return { text: `${head} · incomplète : ${n} liste${n > 1 ? "s" : ""} non lue${n > 1 ? "s" : ""}`, tone: "fail" };
+  const k = s.kits;
+  if (k && !k.total) return { text: `${head} · réussie, media kits pas copiés`, tone: "muted" };
+  if (k && k.copies < k.total) return { text: `${head} · réussie, media kits copiés : ${k.copies} sur ${k.total}`, tone: "muted" };
   return { text: `${head} · réussie`, tone: "ok" };
 }
