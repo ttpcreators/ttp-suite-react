@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aReprendre, detailClos, detailRendu, ditSuivi, estSuivi, MARQUE_SUIVI, OUVERTE_OU_SUIVIE, parReprise, reprise } from "./suiviClaude.ts";
+import { aReprendre, detailClos, detailRendu, ditReprise, ditSuivi, estSuivi, MARQUE_SUIVI, OUVERTE_OU_SUIVIE, parReprise, reprise } from "./suiviClaude.ts";
 
 const NOTE = `${MARQUE_SUIVI} Sortie de la to-do le 2 janvier 2027. Pas encore faite : Claude la reprend à son échéance.`;
 const suivi = { done: true, descr: `Mail envoyé à Julie le 4/12.\n${NOTE}`, due: "2027-01-12" };
@@ -18,6 +18,7 @@ describe("les suivis sortis de la to-do", () => {
   it("dit qui s'en charge et quand, avec ou sans date", () => {
     expect(ditSuivi(suivi)).toBe("suivi par le Claude de Gianni, reprise le 12/01");
     expect(ditSuivi({ ...suivi, due: "—" })).toBe("suivi par le Claude de Gianni");
+    expect([ditReprise(suivi), ditReprise({ ...suivi, due: "—" })]).toEqual(["reprise le 12/01", "en suivi"]);
     expect(reprise({ due: null })).toBe("");
   });
 

@@ -31,11 +31,10 @@ export const reprise = (t: Tache): string => String(t.due ?? "").match(/^\d{4}-\
 
 const jjmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
+/** « reprise le 12/01 », ou « en suivi » sans date : pour une ligne courte. */
+export const ditReprise = (t: Tache): string => (reprise(t) ? `reprise le ${jjmm(reprise(t))}` : "en suivi");
 /** « suivi par le Claude de Gianni, reprise le 12/01 ». */
-export function ditSuivi(t: Tache): string {
-  const le = reprise(t);
-  return `suivi par ${QUI_SUIT}${le ? `, reprise le ${jjmm(le)}` : ""}`;
-}
+export const ditSuivi = (t: Tache): string => `suivi par ${QUI_SUIT}${reprise(t) ? `, ${ditReprise(t)}` : ""}`;
 
 /** Les suivis, le plus ancien d'abord ; ceux sans date à la fin. */
 export function parReprise<T extends Tache>(l: readonly T[]): T[] {

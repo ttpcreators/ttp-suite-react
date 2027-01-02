@@ -53,7 +53,7 @@ import { aPrevenirApresConfier, creatorsANotifier, memesCreateurs, mentionCachee
 import { notePourCreateurColumn, todosHavePourCreateur } from "@/lib/todoDemandeDb";
 import { AlerteTacheVisible } from "@/components/tache-discrete";
 import { alerteTache, CHAMPS_INTERNE, verdictModification } from "../../supabase/functions/_shared/tacheDiscrete.ts";
-import { detailClos, detailRendu, ditSuivi, estSuivi, parReprise } from "../../supabase/functions/_shared/suiviClaude.ts";
+import { detailClos, detailRendu, ditReprise, ditSuivi, estSuivi, parReprise } from "../../supabase/functions/_shared/suiviClaude.ts";
 import { Checkbox } from "@/components/ui/checkbox";
 import { appendPoint, latestPoint, parsePoints, progressColumnMissing } from "@/lib/todoProgress";
 import { TONE_DOT, TONE_TEXT, type StatusTone } from "@/lib/statusTone";
@@ -1221,7 +1221,7 @@ export function Todo() {
                 {/* Trois infos au plus : qui · une date · pièces jointes. La date (déjà dans la fiche)
                     laisse la place au titre sur téléphone. */}
                 {estSuivi(row) ? (
-                  <span>· {ditSuivi(row)}</span>
+                  <span>· {ditReprise(row)}</span>
                 ) : row.done && row.done_at ? (
                   estClassee(row) ? (
                     <span>· classée le {shortDay(row.done_at)}</span>
