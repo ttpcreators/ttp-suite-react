@@ -139,7 +139,8 @@ export function priceTarif(deal: TarifDeal, g: TarifGrid, creatorFloor: number):
     majorations.push({ id: "exclusivity", label: `Exclusivité ${deal.exclusivity === "large" ? "large" : "restreinte"} ${em} mois`, pct: pct * em });
   }
   if (deal.delayDays !== null && deal.delayDays < g.rushDays) majorations.push({ id: "rush", label: `Urgence, ${deal.delayDays} j`, pct: g.rushPct });
-  if (deal.linkOrCode) majorations.push({ id: "link", label: "Lien en bio ou code promo", pct: g.linkPct });
+  // À 0 %, le lien et le code sont inclus dans le prix (Gianni, 2 janv. 2027) : rien à ajouter ni à négocier.
+  if (deal.linkOrCode && g.linkPct > 0) majorations.push({ id: "link", label: "Lien en bio ou code promo", pct: g.linkPct });
 
   const qtyAll = deal.lines.reduce((s, l) => s + Math.max(1, Math.round(l.qty || 1)), 0);
   const remises: Adjust[] = [];

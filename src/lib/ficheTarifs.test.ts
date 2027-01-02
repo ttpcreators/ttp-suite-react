@@ -122,6 +122,12 @@ describe("la fiche d'un créateur", () => {
     expect(texte).toMatch(/devis/);
   });
 
+  it("dit que le lien suivi et le code promo sont inclus, jamais en supplément", () => {
+    const { conditions } = construireFiche(base);
+    expect(conditions.find((c) => c.startsWith("En supplément"))).not.toMatch(/lien|code/);
+    expect(conditions).toContain("Inclus dans le prix : lien suivi et code promo au nom du créateur.");
+  });
+
   it("ne reprend ni le plancher ni les points à vérifier", () => {
     expect(JSON.stringify(construireFiche(base))).not.toMatch(/1777|lancher|Engagement non mesuré/);
   });

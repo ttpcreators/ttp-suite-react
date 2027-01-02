@@ -30,6 +30,13 @@ describe("méthode TARIF : calcul", () => {
       ["Sans lien en bio ou code promo", 239, 2152],
     ]);
   });
+  it("lien ou code à 0 % : inclus, ni majoration ni étape de négociation", () => {
+    const d = { lines: [reel(1, 10000)], linkOrCode: true };
+    const r = priceTarif(deal(d), { ...g, linkPct: 0 }, 200);
+    expect(r.majorations).toEqual([]);
+    expect(r.steps.some((s) => /lien/i.test(s.label))).toBe(false);
+    expect(r.target).toBe(priceTarif(deal({ ...d, linkOrCode: false }), g, 200).target);
+  });
   it("jamais sous le plancher du créateur", () => {
     const r = priceTarif(deal({ lines: [story(1000)] }), g, 200); // 12 € + 150 € < 200 €
     expect(r.lines[0]).toMatchObject({ unitBase: 200, floored: true });

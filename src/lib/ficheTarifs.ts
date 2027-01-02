@@ -92,7 +92,8 @@ export function construireFiche(o: {
     conditions: [
       o.franchise ? "Prix en euros, hors taxes. TVA non applicable, art. 293 B du CGI." : "Prix en euros, hors taxes.",
       `Tarifs indicatifs au ${o.date}. Le prix définitif est confirmé par un devis, selon le brief.`,
-      "En supplément, sur devis : droits d'utilisation des contenus par la marque, diffusion en publicité, exclusivité, publication en urgence, lien en bio ou code promo.",
+      "En supplément, sur devis : droits d'utilisation des contenus par la marque, diffusion en publicité, exclusivité, publication en urgence.",
+      "Inclus dans le prix : lien suivi et code promo au nom du créateur.",
     ],
   };
 }
