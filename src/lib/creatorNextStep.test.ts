@@ -62,7 +62,7 @@ describe("prochaine étape du créateur", () => {
 
   it("une absence n'est pas une chose à faire, une visio sur l'absence de brief oui", () => {
     const ev = (id: string, title: string) => ({ id, date: "2026-10-22", day: null, time: null, title, type: "event" });
-    const ids = (titre: string) => creatorNextSteps({ ...base, events: [ev("e", titre)] }).map((x) => x.id);
+    const ids = (titre: string) => creatorSteps({ ...base, events: [ev("e", titre)] }).map((x) => x.id);
     expect([ids("Nina : absence jusqu'au 18 janv."), ids("Absent")]).toEqual([[], []]);
     expect(ids("Visio sur l'absence de brief")).toEqual(["event:e"]);
   });
