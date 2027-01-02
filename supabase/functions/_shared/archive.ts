@@ -39,7 +39,8 @@ export class Archive {
   ajouter(nom: string, octets: Uint8Array): void {
     // mem 4 : l'archive garde le compresseur de chaque fichier jusqu'à la fin, et sa table pèse 2 Mo sans ce
     // réglage. À 60 tables, la mémoire d'une fonction était pleine ; ainsi, elle ne bouge plus avec leur nombre.
-    // Niveau 3 : deux fois moins de calcul que le 6 (une fonction a 2 secondes), pour une archive à peine plus grosse.
+    // Niveau 3 : deux fois moins de calcul que le 6, pour une archive à peine plus grosse (2 secondes permises d'après
+    // la documentation ; le 1er janvier 2027, 4,2 secondes sont passées : c'est la mémoire qui avait arrêté la fonction).
     const f = new this.#outils.ZipDeflate(nom, { level: 3, mem: 4 });
     this.#zip.add(f as never);
     let i = 0;
