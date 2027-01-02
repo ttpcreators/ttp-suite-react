@@ -34,6 +34,7 @@ import { MAX_OCTETS, adressesDans, genreEmail } from "../_shared/siteMarque.ts";
 import { brandSummary, postEr, postKind, type CollabPost } from "../_shared/creatorCollabs.ts";
 import { couper, texteSur } from "../_shared/texteSur.ts";
 import { ecrireParLots } from "../_shared/ecritureLot.ts";
+import { cartonDe, garderCarton } from "../_shared/matiereIdees.ts";
 import { readAppState } from "../_shared/appState.ts";
 import { toutLire } from "../_shared/toutLire.ts";
 import { comptesDmJamaisLus } from "../_shared/dmJamaisLus.ts";
@@ -223,7 +224,10 @@ async function profile(ctx: Ctx, user: string, mediaLimit: number, force = false
     }
     return { row };
   }
-  const row: ProfileRow = { username: u, data: await toData(r.profile), why: null, scanned_at: known?.scanned_at ?? null, at: now };
+  const data = await toData(r.profile);
+  // La bibliothèque des vidéos qui explosent (outil matiere_idees d'Alfred) : lue de toute façon, autant la garder.
+  const carton = data.isBrand ? null : garderCarton(known?.data?.carton, cartonDe(r.profile.media, Date.now()), Date.now());
+  const row: ProfileRow = { username: u, data: { ...data, carton }, why: null, scanned_at: known?.scanned_at ?? null, at: now };
   ctx.cache.set(u, row);
   refus("ig_profiles", (await ctx.sb.from("ig_profiles").upsert({ username: u, data: row.data, why: null, at: now })).error);
   return { row, media: r.profile.media };

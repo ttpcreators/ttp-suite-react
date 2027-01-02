@@ -37,6 +37,17 @@ describe("profil Instagram", () => {
     expect(d2).toMatchObject({ email: "ancien@exemple.fr", agency: "agence citée sur le site", agence: "a_verifier" });
   });
 
+  it("la bibliothèque des vidéos qui explosent : gardée d'une lecture à l'autre, jamais pour une marque", () => {
+    const c = (v: number, le: string) => ({ v, m: 1000, le, u: `https://www.instagram.com/reel/${v}/`, t: "Mon fils commente" });
+    const r = (carton: ReturnType<typeof c> | null) => resumerProfil(meta, { engagement: 3.79, parSemaine: 1.5, carton });
+    const le = "2027-01-02T10:00:00Z";
+    expect(donneesBase({}, r(c(60000, "2026-12-30")), le).carton).toEqual(c(60000, "2026-12-30"));
+    expect(donneesBase({ carton: c(90000, "2026-12-01") }, r(c(60000, "2026-12-30")), le).carton).toEqual(c(90000, "2026-12-01"));
+    // null, et pas absent : ce compte est lu, il n'est plus à relire à la demande.
+    expect(donneesBase({ carton: c(90000, "2026-10-01") }, r(null), le).carton).toBeNull();
+    expect(donneesBase({ isBrand: true, carton: c(90000, "2026-12-01") }, r(c(60000, "2026-12-30")), le).carton).toBeNull();
+  });
+
   it("raisons d'échec lisibles", () => {
     expect(raisonEchec("compte_perso")).toContain("comptes professionnels");
     expect(raisonEchec("meta_42")).toBe("erreur Meta (meta_42)");

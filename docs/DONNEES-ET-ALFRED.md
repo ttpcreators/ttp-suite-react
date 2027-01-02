@@ -146,7 +146,7 @@ le journal automatique des appels (`mcp_log`).
 | `createurs/*.md`, `marques/*.md`, `cartes/*.md` | une fiche par personne, marque ou sujet | non (sauvegardé) |
 | `rappels.md`, `delegations.md` | rappels et délégations en cours | non : Gianni ne voit pas qu'une délégation « envoi autorisé » est en cours |
 | `a-valider.md` | ce que Marc a remis à plus tard | non : l'app le montre encore à valider |
-| `vigie.md`, `veille-creative.md`, `suivi.md`, `annulations.md` | veille, brouillons suivis, codes Annuler | non |
+| `vigie.md`, `veille-creative.md`, `idees-donnees.md`, `suivi.md`, `annulations.md` | veille, recette de chaque créateur et idées déjà données, brouillons suivis, codes Annuler | non |
 
 Depuis le 1er janvier 2027, tout ce tableau est sauvegardé chaque heure dans le stockage privé
 (`agents/alfred/sauvegarde.mjs`, `_shared/sauvegardeAgent.ts`) ; rien n'est perdu si l'iMac casse

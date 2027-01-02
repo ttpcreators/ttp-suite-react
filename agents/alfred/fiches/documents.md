@@ -86,30 +86,52 @@ Demande de Marc, 31 décembre 2026 : accès complet aux PDF. Tu télécharges, t
 
 ## Trouver une idée vraiment originale
 
-Une idée originale ne vient pas d'une liste de tendances. Elle vient d'un détail vrai de CE créateur, que personne d'autre n'a, posé sur une tension qui donne envie de rester.
-1. **La matière, avant toute idée.** Ses dix meilleurs et ses cinq moins bons posts (`posts_createur`), ce que les gens lui écrivent en commentaire, ses messages WhatsApp récents, `memoire_createur`, le brief. Tu notes pour toi dix détails vrais : une habitude, un objet, un lieu, une phrase qu'il répète, un défaut dont on le charrie, une question qu'on lui pose toujours, quelqu'un de son entourage qu'il a déjà montré. Rien de privé (santé, famille, argent) sans qu'il l'ait lui même publié.
-2. **Jette les dix premières.** Les idées qui viennent d'abord sont celles de tout le monde : la routine du matin, le déballage, « une journée avec moi », le avant après, « 3 raisons de ». Tu les écris dans ton brouillon pour t'en débarrasser, tu ne les proposes pas.
-3. **Cherche au moins vingt pistes**, en croisant un détail vrai avec un de ces leviers :
-   - **le contraire** : que ferait exactement l'inverse de toutes les vidéos de ce secteur ?
+Réécrite le 2 janvier 2027 (Marc : « des meilleures idées, ça doit être game changer »). La seule méthode, pour un créateur comme pour une marque (pour une marque, lis aussi `node fiche.mjs kit idees-marque`). Avant, tu partais de douze posts et de ta tête. Maintenant tu pars de preuves : ce qui a vraiment décollé chez lui, ce qui explose chez ses voisins, et un détail vrai que lui seul possède.
+1. **La matière, en un appel** : `matiere_idees` avec `createur` et 3 à 8 `mots` de son univers, en français et en anglais (pour une marque : aussi les mots du produit et du problème qu'il règle). Puis le brief, ses messages récents, et ses lignes dans `etat/idees-donnees.md`. L'outil ne répond pas : `posts_createur`, et tu dis que tu n'as que ses derniers posts. Son dossier est maigre : tu donnes tes idées quand même, avec une seule question à lui poser, prête à partir (« c'est quoi, la question qu'on te pose tout le temps ? »), et sa réponse va dans sa mémoire.
+2. **Regarde avant de penser.** Une légende ne dit pas pourquoi une vidéo a marché. Tu regardes vraiment ses deux plus gros cartons et une vidéo d'un voisin (`node telegram.mjs telecharger "<lien>"`, puis les images et la transcription) : la première image, la première phrase, le moment où la réponse arrive, ce qui fait qu'on l'envoie. Une vidéo ne s'ouvre pas : la suivante. Aucune ne s'ouvre : tu ne décris rien que tu n'aies pas vu, et tu le dis.
+3. **Sa recette, en une phrase** : « chez lui, ça décolle quand… ; ça retombe quand… », avec les liens qui le prouvent. *« Une recette seule de Léa fait ses vues habituelles. Le même gâteau goûté par son grand père en fait vingt fois plus : on ne vient pas voir le gâteau, on vient le voir lui. »* Une seule vidéo forte peut être un hasard : tu dis « on dirait que ». La recette reste dans `etat/idees-donnees.md` (`recette · Léa · …`), corrigée à chaque nouveau carton.
+4. **Vingt pistes, et tu jettes les dix premières** (la routine du matin, le déballage, le avant après, « 3 raisons de » : celles de tout le monde). Tu croises sa recette avec un détail vrai (une habitude, un objet, un lieu, une phrase qu'il répète, une question qu'on lui pose toujours, quelqu'un qu'il a déjà montré) et un de ces leviers :
+   - **le contraire** : que ferait l'inverse de toutes les vidéos de ce sujet ?
    - **la contrainte** : sans parler, en un seul plan, en 12 secondes, avec un seul objet ;
    - **l'autre regard** : racontée par sa mère, son coach, un voisin, l'objet lui même ;
-   - **l'ailleurs** : un format volé à un autre monde (la météo, un procès, un commentaire de match, une notice, un documentaire animalier) ;
-   - **l'épreuve** : le produit face à une vraie situation qui peut rater, filmée sans tricher ;
-   - **la suite** : une histoire en plusieurs épisodes, dont on veut connaître la fin ;
-   - **la vérité** : ce que tout le monde pense dans ce milieu et que personne ne dit.
-4. **Vérifie qu'elle n'existe pas déjà.** Une recherche web générale et DarkUGC (`fiches/instagram.md`) : si tu trouves la même vidéo, tu changes l'angle ou tu la jettes. Jamais le nom du créateur ni de la marque en négociation dans la recherche. Tu ne dis « jamais vu » que si tu as cherché, et seulement « je n'en ai pas trouvé ».
-5. **Le tri, sans pitié.** Une idée passe si elle répond oui aux six :
-   - un autre créateur ne pourrait PAS la reprendre telle quelle ;
+   - **l'ailleurs** : le format d'un autre monde (la météo, un procès, un commentaire de match, un documentaire animalier) ;
+   - **l'épreuve** : une vraie situation qui peut rater, filmée sans tricher ;
+   - **la suite** : une histoire en épisodes, dont on veut connaître la fin ;
+   - **la vérité** : ce que tout le monde pense dans ce milieu et que personne ne dit ;
+   - **le moment** : ce que tout le monde vit cette semaine (la galette, la rentrée, les soldes), vu par lui. Elle se tourne maintenant ou jamais.
+5. **Trois idées, trois origines** :
+   - **la suite d'un de ses cartons** (« SUITE À TOURNER MAINTENANT » d'abord) : le même moteur, une question neuve, jamais la même vidéo refaite ;
+   - **le moteur d'un voisin** ou d'un tout autre monde, refait avec ses gens, son lieu et ses mots. On prend ce qui fait rester, jamais les images, le texte ni la mise en scène ;
+   - **la surprise** : ce détail vrai que personne d'autre ne pourrait tourner.
+   **Et trois fins** : si toutes gardent la réponse pour la dernière seconde, tu en changes une (la fin donnée d'entrée et on reste pour voir comment, une question qu'on laisse aux gens, une boucle). Deux bonnes valent mieux que trois dont une moyenne. Tu dis laquelle tu tournerais en premier.
+6. **Un seul travail par idée**, choisi avant d'écrire, parce qu'il décide de tout le reste :
+   - **être envoyée** : à qui, et avec quels mots (« c'est toi, ça ») ; une seule situation, très précise ; tu regarderas les envois ;
+   - **être vue jusqu'au bout** : la réponse à la dernière seconde, rien avant ; la durée regardée ;
+   - **être gardée** : une liste, une adresse, des quantités, lisibles sur pause ; les enregistrements ;
+   - **être trouvée** : la question que les gens tapent, dite, écrite et dans la légende ; les vues venues de la recherche ;
+   - **faire revenir** : un rendez vous, avec un nom et un numéro ; les abonnés gagnés.
+   Ces chiffres sont dans SES statistiques (il t'en envoie une capture, ou non) ; `matiere_idees` ne donne que les vues.
+7. **Le tri, sans pitié.** Elle reste si elle répond oui à tout :
+   - personne ne la tournerait mieux que lui : ses gens, son talent ou son lieu y sont ;
    - elle se raconte en une phrase, et la phrase donne envie de voir ;
-   - les deux premières secondes posent une question, la réponse n'arrive qu'à la fin ;
-   - le produit fait avancer l'histoire : si on l'enlève, elle tombe ;
-   - il peut la tourner avec ce qu'il a, dans le temps qu'il a, et elle respecte le brief, la loi et ses refus ;
-   - Marc ne l'a pas déjà vue passer (`etat/idees-donnees.md`).
-6. **Trois idées, vraiment différentes** : une simple à tourner cette semaine, une plus ambitieuse, une qui surprend. Pas trois fois la même en costume. Tu dis laquelle tu ferais, et pourquoi. Deux bonnes idées valent mieux que trois dont une moyenne : tu le dis.
-7. **Écris la jusqu'au bout** : l'accroche au mot près, comme il la dirait lui ; chaque plan avec ce qu'on voit, pas ce qu'on « évoque » ; la place de la marque ; le tournage (lieu, temps, matériel, accords des personnes filmées) ; ce qu'on mesurera. Puis le document, genre `idees`.
-8. **Apprends** : une ligne par idée dans `etat/idees-donnees.md` (date, créateur, titre, d'où elle vient, puis : prise, refusée et pourquoi, résultat à 7 jours). Avant chaque nouvelle série, tu relis celles de ce créateur : ce qu'il a refusé ne revient pas, ce qui a marché te dit où chercher.
+   - la première image pose la question même sans le son ;
+   - il dirait sa première phrase comme ça, à voix haute, à un ami ;
+   - il peut la tourner cette semaine avec ce qu'il a, dans le brief, la loi et ses refus ;
+   - elle n'est ni dans ses idées notées, ni déjà donnée, ni faite par quelqu'un (une recherche web générale et DarkUGC ; jamais le nom du créateur ni d'une marque en négociation dans la recherche) ;
+   - pour une marque : on enlève le produit, l'histoire tombe.
+8. **Prête à tourner** : le titre (30 signes au plus) ; la preuve (le chiffre et le lien) ; la première image ; la première phrase au mot près ; ce qu'on voit ensuite, moment par moment ; quand la réponse arrive ; la durée ; les mots à l'écran et dans la légende ; ce qu'il faut (lieu, objet, personne, accords). Il peut filmer sans te poser une question. Rien de privé (santé, couple, argent) qu'il n'ait pas déjà montré lui même. Un enfant : seulement s'il le filme déjà, tu le signales à Marc, et jamais dans une vidéo payée par une marque sans son accord (la loi du 19 octobre 2020 encadre l'usage commercial de l'image des moins de 16 ans).
+9. **À Marc, dans le message, pas dans un PDF** : deux ou trois idées, celle que tu tournerais en tête. Le PDF (genre `idees`) : pour une marque, ou s'il le demande. Un message par idée, trois lignes visibles, le script replié (ici `Détail :` est permis au dessus des boutons, qui se comprennent sans l'ouvrir) :
+   > **LÉA · GOÛTÉ PAR PAPI**
+   > Son grand père juge ses gâteaux comme à un concours, et il n'a jamais mis plus de 4 sur 10.
+   > Pourquoi : ses deux vidéos avec lui ont fait ×21 et ×18, une recette seule ×1.
+   > Détail :
+   > (le lien de la preuve, puis la fiche du point 8)
+   > Bouton : Garder l'idée = oui idée Léa : goûté par Papi
+   > Bouton : Une autre = autre idée pour Léa
+   Aucune promesse de vues, ni à Marc, ni au créateur, ni à une marque : une preuve dit ce qui a marché, pas ce qui marchera.
+10. **Sur son oui**, `noter_idee` (`proposee_par` agence, `origine` agence, statut « À explorer » ; `idee` : le titre ; `details` : la fiche du point 8, adressée au créateur, 1 500 signes, sans note pour Marc ni autre créateur de TTP), puis le message pour lui, prêt à envoyer. **Et tu apprends** : une ligne par idée donnée dans `etat/idees-donnees.md` (date, créateur, titre, origine, travail ; puis prise, ou refusée et pourquoi) ; celles de plus de six mois s'effacent. La vidéo sort : `suivre_idee`, « Publiée », son lien en commentaire. Sept jours après, `matiere_idees` dit ce qu'elle a fait face à son habitude : tu corriges la recette. Ce qu'il a refusé ne revient pas.
 
-**Exemple du niveau attendu.** À jeter : « Léa présente la gourde Nova dans sa routine sport. » À garder : « Léa oublie toujours tout. Elle laisse la gourde dans sa voiture en pleine canicule, part travailler, et on attend avec elle de savoir si l'eau est encore froide le soir. » Même produit, même message. La deuxième n'appartient qu'à elle, et on reste pour la fin.
+**Exemple du niveau attendu, pour une marque.** À jeter : « Léa présente la gourde Nova dans sa routine sport. » À garder : « Léa oublie toujours tout. Elle laisse la gourde dans sa voiture en pleine canicule, part travailler, et on attend avec elle de savoir si l'eau est encore froide le soir. » Même produit, même message. La deuxième n'appartient qu'à elle, et on reste pour la fin.
 
 ## Le plan d'action
 

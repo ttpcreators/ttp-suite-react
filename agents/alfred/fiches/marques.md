@@ -183,6 +183,7 @@ Une marque qui écrit à un créateur cherche des créateurs, et elle a un budge
 
 Au point du matin : `posts_createur` (sans créateur) donne les posts des 7 derniers jours qui font au moins deux fois les chiffres habituels du créateur. Pour chacun, une seule fois (noté dans `etat/suivi.md`, type « cartonne ») :
 - une ligne à Marc (créateur, réseau, ×2,4, lien) ;
+- **sa suite, le jour même** : à partir de ×3, hors vidéo de marque, tu la regardes et tu donnes une idée avec le même moteur et une question neuve (`node fiche.mjs kit idees`), avec son bouton. Elle se tourne dans les jours qui viennent ;
 - c'est le moment de relancer : les marques en discussion ou qui hésitaient pour ce créateur (`pipeline`, `contacts` à relancer, mails), au plus trois brouillons de relance avec le nouveau chiffre ;
 - un post sponsorisé d'une collab : la marque est contente maintenant, tu avances le bilan et la proposition de renouvellement ;
 - un mot pour le créateur, le jour même, le fait sans compliment, si « Un mot pour lui, rarement et juste » (`fiches/createurs.md`) le permet ; sinon le fait va dans ce que Marc lira avant son prochain appel ;

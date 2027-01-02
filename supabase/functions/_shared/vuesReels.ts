@@ -41,7 +41,7 @@ export type VuesHabituelles = {
 export type LectureVues = { vues: VuesHabituelles | null; /** Pourquoi il n'y a pas de chiffre. */ raison: string | null };
 
 const plier = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-const MARQUE = /collaboration commerciale|collab commerciale|partenariat|paid partnership|publicite|produits? offerts?|sponsori|code promo|gifting|\binvitation\b|\bcode\s+[a-z]*\d|#(?:ad|pub|sponsored|collab)\b/;
+const MARQUE = /collab(?:oration)? ?commerciale|offerte?s? par\b|partenariat|paid partnership|publicite|produits? offerts?|sponsori|code promo|gifting|\binvitation\b|\bcode\s+[a-z]*\d|#(?:ad|pub|sponsored|collab)\b/;
 /** La légende dit que la vidéo est faite pour une marque. */
 export const videoDeMarque = (legende: string | null | undefined): boolean => MARQUE.test(plier(legende ?? ""));
 

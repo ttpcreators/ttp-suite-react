@@ -8,7 +8,7 @@
 // ============================================================================
 
 import { externeLigne } from "./contenuExterne.ts";
-import { noterPosts, postLigne, type PostCourt } from "./alfredSuivi.ts";
+import { noterInstagram, noterPosts, postLigne, type PostCourt } from "./alfredSuivi.ts";
 import { infoAffichee } from "./memoireCategories.ts";
 import { ditSuivi } from "./suiviClaude.ts";
 
@@ -68,7 +68,7 @@ export function derniersPosts(f: J): NonNullable<DossierCreateur["posts"]> {
     const r = (brut && typeof brut === "object" ? brut : {}) as J;
     const posts = (Array.isArray(r[champ]) ? (r[champ] as PostCourt[]) : []);
     if (!posts.length) return [];
-    const lignes = noterPosts(posts).sort((a, b) => String(b.at ?? "").localeCompare(String(a.at ?? ""))).slice(0, POSTS_PAR_RESEAU).map(postLigne);
+    const lignes = (champ === "feed" ? noterInstagram(r) : noterPosts(posts)).sort((a, b) => String(b.at ?? "").localeCompare(String(a.at ?? ""))).slice(0, POSTS_PAR_RESEAU).map(postLigne);
     return [{ reseau, releve: s(r.ok ?? r.at, 10), lignes }];
   });
 }
