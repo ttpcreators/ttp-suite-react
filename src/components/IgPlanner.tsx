@@ -920,7 +920,7 @@ function Step({ n, title, optional, children }: { n: number; title: string; opti
   return (
     <div>
       <div className="mb-2 flex items-center gap-2">
-        <span className="grid h-5 w-5 place-items-center rounded-full bg-foreground text-[10px] font-bold text-background">{n}</span>
+        <span className="grid h-5 w-5 place-items-center rounded-full bg-muted text-[10px] font-bold text-foreground">{n}</span>
         <span className="text-[13px] font-semibold text-foreground">{title}</span>
         {optional && <span className="text-[11px] text-faint">facultatif</span>}
       </div>

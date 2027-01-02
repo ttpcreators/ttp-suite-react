@@ -3,7 +3,7 @@ import { Courbe } from "@/components/ui/carte-courbe";
 import { HelpTip } from "@/components/ui/help-tip";
 import { cn } from "@/lib/utils";
 import { fmtCompact } from "@/lib/timeSeries";
-import { fmtDayAny } from "@/lib/dates";
+import { EMPTY, fmtDayAny } from "@/lib/dates";
 import { localeOf, useLang, useT, type Lang } from "@/lib/i18n";
 
 /**
@@ -61,7 +61,7 @@ export default function CreatorStatsCard({ entries }: { entries: Entry[] }) {
       const ts = frTime(e.date);
       if (!ts) continue;
       const rec = byDate.get(ts) ?? { label: fmtDayAny(e.date, localeOf(lang)) || (e.date || "").slice(0, 5), byPlat: new Map<string, Entry>() };
-      rec.byPlat.set(e.platform ?? "", e);
+      if (!rec.byPlat.has(e.platform ?? "")) rec.byPlat.set(e.platform ?? "", e); // la liste arrive la plus récente en tête
       byDate.set(ts, rec);
     }
     const lastFoll = new Map<string, number>(); // dernier nombre d'abonnés connu par réseau
@@ -82,13 +82,9 @@ export default function CreatorStatsCard({ entries }: { entries: Entry[] }) {
       });
   }, [entries, lang]);
 
-  const last = points[points.length - 1];
-  const totals: Record<MetricKey, number> = {
-    vues: last?.vues ?? 0,
-    abonnes: last?.abonnes ?? 0,
-    engagement: last?.engagement ?? 0,
-    interactions: last?.interactions ?? 0,
-  };
+  // Le dernier relevé qui a ce chiffre : une mesure automatique n'a souvent que les abonnés.
+  const dernier = (k: MetricKey) => [...points].reverse().find((p) => p[k] > 0)?.[k] ?? 0;
+  const totals: Record<MetricKey, number> = { vues: dernier("vues"), abonnes: dernier("abonnes"), engagement: dernier("engagement"), interactions: dernier("interactions") };
   const meta = METRICS.find((m) => m.key === active) ?? METRICS[0];
   // Un relevé sans ce chiffre n'est pas un zéro : il ne fait pas plonger la courbe.
   const courbe = points.map((p) => ({ label: p.label, value: p[active] })).filter((p) => p.value > 0);
@@ -114,7 +110,7 @@ export default function CreatorStatsCard({ entries }: { entries: Entry[] }) {
             className={cn("min-w-0 rounded-2xl px-3 py-2.5 text-left transition-colors", active === m.key ? "bg-field" : "hover:bg-rowhover")}
           >
             <span className={cn("block truncate text-[13px]", active === m.key ? "text-foreground" : "text-muted-foreground")}>{t(m.label)}</span>
-            <span className="mt-0.5 block text-[22px] font-medium leading-tight tracking-[-0.03em] tabular-nums text-foreground">{fmtVal(totals[m.key], m.pct, lang)}</span>
+            <span className="mt-0.5 block text-[22px] font-medium leading-tight tracking-[-0.03em] tabular-nums text-foreground">{totals[m.key] > 0 ? fmtVal(totals[m.key], m.pct, lang) : EMPTY}</span>
           </button>
         ))}
       </div>

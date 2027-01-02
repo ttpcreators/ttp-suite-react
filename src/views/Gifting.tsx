@@ -335,7 +335,7 @@ export function Gifting({ embedded = false, onFiche }: { embedded?: boolean; onF
         return (
           <StatsBento phoneStrip className={cn(view === "detail" && phoneDetail && shown.length > 0 && "max-lg:hidden")}
             primary={{ eyebrow: "Cadeaux reçus", value: String(c.total), caption: period ? "sur la période choisie." : "depuis le début." }}
-            bars={{ label: "Contenus attendus", value: String(c.expected), series: GIFT_STATUS.map((st) => shown.filter((g) => (g.status ?? "recu") === st.value).length) }}
+            bars={{ label: "Contenus attendus", value: String(c.expected) }}
             small={{ value: String(c.waiting), label: "Contenus en attente" }}
             accent={{ value: String(c.published), label: "Contenus publiés", icon: ShieldCheck }}
           />

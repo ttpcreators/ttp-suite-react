@@ -335,7 +335,7 @@ export function Idees() {
           <StatsBento phoneStrip
             className="mb-5"
             primary={{ eyebrow: "Idées publiées", value: String(publiee), caption: `sur ${rows.length} idée${rows.length > 1 ? "s" : ""} au total.` }}
-            bars={{ label: telephone ? "À faire" : "Par statut", value: telephone ? String(aFaire) : `${aFaire} à faire`, series: [explorer, aFaire, enCours, publiee] }}
+            bars={{ label: "À faire", value: String(aFaire) }}
             small={{ value: String(enCours), label: "En cours" }}
             accent={{ value: String(explorer), label: "À explorer", icon: Sparkles }}
           />

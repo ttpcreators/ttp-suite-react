@@ -350,6 +350,7 @@ export const EN_CREATORSPACE: Record<string, string> = {
   "Naissance": "Date of birth",
   "Statistiques": "Statistics",
   "Portée": "Reach",
+  "Couverture": "Reach",
   "Calculé depuis tes factures payées, commission déduite.": "Worked out from your paid invoices, after commission.",
   "Coordonnées": "Contact details",
   "Engagement par plateforme": "Engagement by platform",

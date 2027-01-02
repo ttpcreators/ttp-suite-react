@@ -7,7 +7,7 @@ import { BlocAccueil } from "@/components/accueil-iphone";
 import { estMiseEnPageIphone } from "@/lib/appNative";
 import { toast } from "@/components/ui/toast";
 import { useLocale, useT } from "@/lib/i18n";
-import { fmtAgoSince, fmtDay, fmtDayTime, fmtTime } from "@/lib/dates";
+import { fmtDay, fmtDayTime, fmtTime, fmtDepuis } from "@/lib/dates";
 import { haptic } from "@/lib/haptics";
 import { cn, titleCase } from "@/lib/utils";
 import { TONE_TEXT } from "@/lib/statusTone";
@@ -23,7 +23,7 @@ import { TexteRepliable } from "@/components/ui/texte-repliable";
  */
 
 /** Aujourd'hui : l'heure ; avant : la durée. */
-const quand = (iso: string) => (fmtDay(iso) === fmtDay(new Date()) ? fmtTime(iso) : fmtAgoSince(iso));
+const quand = (iso: string) => (fmtDay(iso) === fmtDay(new Date()) ? fmtTime(iso) : fmtDepuis(iso));
 
 function Choix({ on, onClick, large, children }: { on: boolean; onClick: () => void; /** Seul sur sa ligne. */ large?: boolean; children: ReactNode }) {
   return (

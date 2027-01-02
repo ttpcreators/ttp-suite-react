@@ -1,9 +1,18 @@
 import { useStickyState } from "@/lib/useStickyState";
+import { TONE_PILL } from "@/lib/statusTone";
 import { fmtCompact } from "@/lib/timeSeries";
 import { useMemo, useState } from "react";
-import { Activity, TrendingUp, TrendingDown, Users } from "@/components/icons";
+import { Activity, ChevronLeft, TrendingUp, TrendingDown, Users } from "@/components/icons";
 
-import CarteCourbe from "@/components/ui/carte-courbe";
+import CarteCourbe, { Courbe } from "@/components/ui/carte-courbe";
+import { CarteTotal } from "@/components/ui/carte-total";
+import { FilterPanel } from "@/components/ui/filter-panel";
+import { GroupeChiffres, LigneChiffre } from "@/components/ui/lignes-chiffres";
+import { CreatorAvatar } from "@/components/ui/creator-avatar";
+import { useCreators } from "@/lib/useCreators";
+import { RetourFiche } from "@/components/mobile/retour-fiche";
+import { glisser } from "@/lib/glisser";
+import { useIsPhone } from "@/lib/iosUi";
 import { useAppState, type AppState } from "@/lib/appState";
 import { SelectField } from "@/components/ui/form";
 import { Select, SelectTrigger, SelectContent, SelectItem } from "@/components/ui/select";
@@ -12,6 +21,8 @@ import { PlatformIcon } from "@/components/ui/platform-icon";
 import { Tabs } from "@/components/ui/animated-tabs";
 import { localeOf, useLang, useT } from "@/lib/i18n";
 import { fmtDayAny } from "@/lib/dates";
+import { EmptyState } from "@/components/ui/empty-state";
+import { TitreFeuille } from "@/components/ui/titre-feuille";
 import { LoadingRows } from "@/components/ui/loading";
 import { TitreChamp } from "@/components/ui/titre-champ";
 
@@ -98,9 +109,10 @@ function OpenEngagementButton() {
  * CRÉATEUR (`lockedCreator` = verrouillé sur soi, entries déjà filtrées par la
  * fonction serveur — un créateur ne voit jamais les mesures des autres).
  */
-export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries: SuiviEntry[]; lockedCreator?: string; initialCreator?: string }) {
+export function SuiviPanel({ entries, lockedCreator, initialCreator, sansTitre }: { entries: SuiviEntry[]; lockedCreator?: string; initialCreator?: string; /** La page porte déjà le nom du créateur. */ sansTitre?: boolean }) {
   const t = useT();
   const lang = useLang();
+  const telephone = useIsPhone();
   // Taux « 3,98 % » en français, « 3.98% » en anglais.
   const pctFmt = (v: unknown) => (lang === "en" ? `${String(v ?? "")}%` : `${String(v ?? "").replace(".", ",")} %`);
   // Sélecteur créateur (ceux qui ont au moins une mesure)
@@ -142,6 +154,9 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
   const jour = (d: string) => fmtDayAny(d, localeOf(lang)) || d;
   const record = Math.max(0, ...points.map((x) => x.er));
 
+  // Créateur, sur téléphone, un seul réseau : « Mes statistiques », juste au-dessus, montre déjà ces courbes.
+  const seulesMesures = telephone && !!lockedCreator && !sansTitre && platforms.length <= 1;
+
   if (entries.length === 0)
     return (
       <div className="rounded-[24px] bg-surface p-8 text-center">
@@ -159,7 +174,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
   return (
     <div className="space-y-4">
       {/* Sélecteurs (le créateur connecté est verrouillé sur lui-même) */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3 empty:hidden">
         {!lockedCreator ? (
           <div className="w-full sm:max-w-xs">
             <SelectField
@@ -172,7 +187,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
               options={creatorNames.map((n) => ({ value: n, label: titleCase(n) }))}
             />
           </div>
-        ) : (
+        ) : sansTitre || seulesMesures ? null : (
           <div className="text-sm font-semibold text-foreground">{t("Ton évolution")}</div>
         )}
         {platforms.length > 1 && (
@@ -185,6 +200,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
         )}
       </div>
 
+      {!seulesMesures && (<>
       {/* Le taux d'abord : c'est lui que les marques regardent. Puis l'audience et ce qu'elle fait. */}
       <CarteCourbe
         titre={t("Taux d'engagement")}
@@ -198,6 +214,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
         <CarteCourbe titre={t("Abonnés")} points={points.filter((x) => x.followers > 0).map((x) => ({ label: jour(x.full), t: x.t, value: x.followers }))} format={fmtCompact} />
         <CarteCourbe titre={t("Interactions sur 30 jours")} points={points.filter((x) => x.interactions > 0).map((x) => ({ label: jour(x.full), t: x.t, value: x.interactions }))} format={fmtCompact} />
       </div>
+      </>)}
 
       {/* Détail des mesures */}
       <div className="rounded-[24px] bg-surface p-5">
@@ -223,7 +240,7 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
                 <span
                   className={cn(
                     "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium",
-                    x.verdict === "Moyen" ? "bg-muted text-muted-foreground" : "bg-signalsoft text-signaltext",
+                    x.verdict === "Moyen" ? TONE_PILL.closed : TONE_PILL.ok,
                   )}
                 >
                   {t(x.verdict)}
@@ -243,8 +260,36 @@ export function SuiviPanel({ entries, lockedCreator, initialCreator }: { entries
  */
 type Row = { creator: string; platform: string; lastEr: number; dEr: number | null; followers: number; measures: number; bestEr: number; verdict: string };
 type SortKey = "lastEr" | "followers" | "measures" | "bestEr";
+const TRIS: { value: SortKey; label: string }[] = [
+  { value: "lastEr", label: "Taux" },
+  { value: "followers", label: "Abonnés" },
+  { value: "measures", label: "Mesures" },
+  { value: "bestEr", label: "Record" },
+];
+const taux = (n: number) => `${String(n).replace(".", ",")} %`;
 
-function AllCreatorsPanel({ entries, onOpen, period, setPeriod }: { entries: SuiviEntry[]; onOpen: (creator: string) => void; period: string; setPeriod: (p: string) => void }) {
+/** Téléphone : le taux moyen mois par mois, sans répéter le grand chiffre du haut. */
+function CourbeRoster({ points }: { points: { label: string; value: number }[] }) {
+  const [actif, setActif] = useState<number | null>(null);
+  const baisse = points[points.length - 1].value < points[0].value;
+  return (
+    <section className="rounded-[20px] border border-border bg-surface p-4">
+      <h2 className="text-[15px] text-muted-foreground">Mois par mois</h2>
+      <Courbe
+        points={points}
+        couleur={baisse ? "var(--danger)" : undefined}
+        actif={actif}
+        onActif={setActif}
+        bulle={(i) => `${points[i].label} : ${taux(points[i].value)}`}
+        label="Taux d'engagement moyen, mois par mois"
+      />
+    </section>
+  );
+}
+
+function AllCreatorsPanel({ entries, onOpen, period, setPeriod, visible }: { entries: SuiviEntry[]; onOpen: (creator: string) => void; period: string; setPeriod: (p: string) => void; visible: boolean }) {
+  const telephone = useIsPhone();
+  const creators = useCreators();
   const [sort, setSort] = useState<SortKey>("lastEr");
   // `period` ("" = toutes périodes ; sinon "aaaa-mm") vit dans le parent : conservé au retour de la vue « Un créateur ».
   // Périodes disponibles (mois présents dans les mesures), récent d'abord.
@@ -325,6 +370,49 @@ function AllCreatorsPanel({ entries, onOpen, period, setPeriod }: { entries: Sui
     </th>
   );
 
+  if (telephone)
+    return (
+      <div className="flex flex-col gap-5">
+        {/* Page gardée ouverte derrière un autre onglet du roster : elle ne pose rien dans la barre du titre. */}
+        {visible && entries.length > 0 && (
+          <FilterPanel
+            groups={[
+              { id: "periode", label: "Période", value: period, onChange: setPeriod, options: [{ value: "", label: "Dernière mesure" }, ...periods.map((p) => ({ value: p, label: ymLabel(p) }))] },
+              { id: "tri", label: "Trier par", value: sort, onChange: (v) => setSort(v as SortKey), options: TRIS },
+            ]}
+            activeCount={(period ? 1 : 0) + (sort === "lastEr" ? 0 : 1)}
+            onClear={() => { setPeriod(""); setSort("lastEr"); }}
+          />
+        )}
+        {rows.length === 0 ? (
+          <EmptyState icon={Activity} title={period ? "Aucune mesure ce mois-là" : "Aucune mesure"} action={{ label: "Ouvrir Engagement", onClick: () => window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "engagement" })) }} />
+        ) : (
+          <>
+            <CarteTotal
+              label="Engagement moyen"
+              valeur={taux(avgEr)}
+              note={period ? ymLabel(period) : undefined}
+              blocs={[{ label: "Créateurs suivis", valeur: String(rows.length) }, { label: "Meilleur taux", valeur: taux(bestGlobal) }]}
+            />
+            {erTrend.length > 1 && <CourbeRoster points={erTrend} />}
+            <GroupeChiffres titre="Par créateur" retrait="68px">
+              {rows.map((r) => (
+                <LigneChiffre
+                  key={r.creator}
+                  avant={<CreatorAvatar name={r.creator} photoUrl={creators.find((c) => c.name.trim().toLowerCase() === r.creator.trim().toLowerCase())?.photo_url} className="h-10 w-10 shrink-0 rounded-[12px] text-[13px]" />}
+                  titre={titleCase(r.creator)}
+                  detail={[PLATFORM_LABELS[r.platform] ?? r.platform, sort === "measures" ? `${r.measures} mesure${r.measures > 1 ? "s" : ""}` : sort === "bestEr" ? `record ${taux(r.bestEr)}` : r.followers > 0 ? `${fmtCompact(r.followers)} abonnés` : ""].filter(Boolean).join(" · ")}
+                  valeur={taux(r.lastEr)}
+                  sous={r.dEr ? `${r.dEr > 0 ? "+" : ""}${String(r.dEr).replace(".", ",")} pt` : undefined}
+                  onClick={() => onOpen(r.creator)}
+                />
+              ))}
+            </GroupeChiffres>
+          </>
+        )}
+      </div>
+    );
+
   return (
     <div className="space-y-4">
       {/* Filtre par période (mois/année) */}
@@ -375,38 +463,8 @@ function AllCreatorsPanel({ entries, onOpen, period, setPeriod }: { entries: Sui
           <div><OpenEngagementButton /></div>
         </div>
       ) : (<>
-      {/* Mobile : cartes empilées (le tableau large ne tient pas) */}
-      <div className="flex flex-col gap-2.5 md:hidden">
-        {rows.map((r) => (
-          <button
-            key={r.creator}
-            type="button"
-            onClick={() => onOpen(r.creator)}
-            className="flex items-center gap-3 rounded-[24px] bg-surface p-3.5 text-left transition-colors hover:bg-rowhover"
-          >
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-[13px] font-semibold text-foreground">{titleCase(r.creator)}</div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-muted-foreground">
-                <PlatformIcon platform={r.platform} className="h-3.5 w-3.5 shrink-0" /> {PLATFORM_LABELS[r.platform] ?? r.platform}
-                <span className="text-faint">·</span> {r.followers > 0 ? fmtCompact(r.followers) : "—"} ab.
-                <span className="text-faint">·</span> {r.measures} mes.
-                <span className="text-faint">·</span> record {String(r.bestEr).replace(".", ",")} %
-              </div>
-            </div>
-            <div className="flex shrink-0 flex-col items-end">
-              <span className="text-base font-semibold tabular-nums text-foreground">{String(r.lastEr).replace(".", ",")} %</span>
-              {r.dEr !== null && r.dEr !== 0 && (
-                <span className={cn("flex items-center gap-0.5 text-[10px] font-semibold", r.dEr > 0 ? "text-signaltext" : "text-dangertext")}>
-                  {r.dEr > 0 ? <TrendingUp className="h-2.5 w-2.5" /> : <TrendingDown className="h-2.5 w-2.5" />}{r.dEr > 0 ? "+" : ""}{String(r.dEr).replace(".", ",")}
-                </span>
-              )}
-            </div>
-          </button>
-        ))}
-      </div>
-
       {/* Desktop : tableau */}
-      <div className="hidden overflow-x-auto md:block">
+      <div className="overflow-x-auto">
         <table className="w-full min-w-[680px] border-separate [border-spacing:0_10px] text-left">
           <thead>
             <tr className="text-[12px] font-medium text-muted-foreground">
@@ -452,7 +510,8 @@ function AllCreatorsPanel({ entries, onOpen, period, setPeriod }: { entries: Sui
 }
 
 /** Page agence : tout l'historique (blob agence) — vue « Tous » ou détail d'un créateur. */
-export function EngagementSuivi() {
+export function EngagementSuivi({ visible = true }: { visible?: boolean }) {
+  const telephone = useIsPhone();
   const { data: hist, loading } = useAppState<HistEntry[]>(
     (s: AppState) => ((s["engagementHistory"] as HistEntry[]) ?? []),
   );
@@ -465,6 +524,20 @@ export function EngagementSuivi() {
   if (loading)
     return (
       <LoadingRows label="Chargement du suivi" />
+    );
+
+  // Téléphone : la liste, puis la page d'un créateur, avec le retour dans la barre du titre.
+  if (telephone)
+    return focus ? (
+      <div className="flex flex-col gap-4">
+        <RetourFiche label="Tous les créateurs" ouvert={visible} onClick={() => setFocus(undefined)}>
+          <button type="button" onClick={() => glisser("arriere", () => setFocus(undefined))} className="-ml-1 flex min-h-11 items-center gap-0.5 self-start pr-3 text-[15px] font-medium text-primary"><ChevronLeft className="h-5 w-5" /> Tous les créateurs</button>
+        </RetourFiche>
+        <TitreFeuille>{titleCase(focus)}</TitreFeuille>
+        <SuiviPanel key={focus} entries={entries} lockedCreator={focus} sansTitre />
+      </div>
+    ) : (
+      <AllCreatorsPanel entries={entries} period={period} setPeriod={setPeriod} visible={visible} onOpen={(c) => glisser("avant", () => setFocus(c))} />
     );
 
   return (
@@ -481,7 +554,7 @@ export function EngagementSuivi() {
       />
 
       {view === "all" ? (
-        <AllCreatorsPanel entries={entries} period={period} setPeriod={setPeriod} onOpen={(c) => { setFocus(c); setView("one"); }} />
+        <AllCreatorsPanel entries={entries} period={period} setPeriod={setPeriod} visible={visible} onOpen={(c) => { setFocus(c); setView("one"); }} />
       ) : (
         // key = focus → re-monte avec le créateur cliqué pré-sélectionné
         <SuiviPanel key={focus ?? "one"} entries={entries} initialCreator={focus} />

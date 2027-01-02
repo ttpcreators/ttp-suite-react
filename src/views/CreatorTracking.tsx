@@ -1133,8 +1133,8 @@ export function CreatorRoadmap({ name, preview = false }: { name: string; /** ag
       {telephone && (
         <section>
           <div className="flex items-center justify-between gap-3 max-md:mb-2 iphone:mb-0">
-            <h2 className="flex items-center gap-1 text-[17px] font-medium text-foreground">{t("Mes publications")}<HelpTip title={t("Reporter ma cadence")}>{t("Ce que tu as réellement publié ce mois-ci, pour suivre ta régularité.")}</HelpTip></h2>
-            <MonthPicker value={month} onChange={setMonth} max={currentMonth()} />
+            <h2 className="flex items-center gap-1 text-[17px] font-medium whitespace-nowrap text-foreground">{t("Mes publications")}<HelpTip title={t("Reporter ma cadence")}>{t("Ce que tu as réellement publié ce mois-ci, pour suivre ta régularité.")}</HelpTip></h2>
+            <MonthPicker court value={month} onChange={setMonth} max={currentMonth()} />
           </div>
           <div className="lignes divide-y divide-border overflow-hidden rounded-[20px] border border-border bg-surface iphone:[--retrait:16px]">
             {CADENCE_FIELDS.map((f) => {

@@ -34,6 +34,7 @@ import { teintes } from "@/lib/couleurPrincipale";
 import { ChoixCouleur, useCouleur } from "@/components/choix-couleur";
 import { NOTIF_TEXTS_CREATOR, NOTIF_TEXTS_AGENCY, type NotifTextField } from "@/lib/notifTexts";
 import { useAppState, saveAppStateKeyIf, updateAppStateKey, mergeAppStateKey, cachedAppStateValue, refreshAppState, type AppState } from "@/lib/appState";
+import { reglageCreateurPret } from "@/lib/rappelsMatinDb";
 import { BACKUP_STATUS_KEY, backupStatusLine, latestStatus } from "../../supabase/functions/_shared/backupStatus.ts";
 import { SAUVEGARDE_SEMAINE_KEY, ligneEtatSemaine, nomFichierSemaine } from "../../supabase/functions/_shared/sauvegardeLisible.ts";
 import { COPIE_FICHIERS_KEY, etatRecent, ligneEtatCopie } from "../../supabase/functions/_shared/copieFichiers.ts";
@@ -108,7 +109,7 @@ const on = (v: boolean | undefined) => v !== false; // défaut = activé
  * Pastilles : jetons uniquement (accent, encre, statuts), jamais le rouge.
  */
 type Entry = SettingsEntry & { icon: LucideIcon; tile: string; hint: string };
-const INK_TILE = "bg-foreground text-background";
+const INK_TILE = "bg-muted text-foreground";
 const ENTRIES: Entry[] = [
   {
     id: "apparence", label: "Apparence", group: "Général", icon: Palette, tile: "bg-primary text-primary-foreground",
@@ -1295,6 +1296,16 @@ export function Parametres() {
     if (stored) setPrefs(stored);
   }, [stored]);
 
+  // « Mail du soir » : caché tant que la base n'a pas son réglage (sql/2026-12-29-mail-du-soir.sql).
+  const [mailDuSoirPret, setMailDuSoirPret] = useState(false);
+  useEffect(() => {
+    let la = true;
+    void reglageCreateurPret("mail_du_soir").then((ok) => la && setMailDuSoirPret(ok));
+    return () => {
+      la = false;
+    };
+  }, []);
+
   const setPref = async (key: keyof NotifPrefs, value: boolean) => {
     // Cette préférence seulement (écriture par entrée) : une autre, changée sur un autre
     // appareil au même moment, n'est pas effacée.
@@ -1608,9 +1619,11 @@ export function Parametres() {
             <Card title="Rappels du matin aux créateurs" hint="Chaque matin à 8 h, un seul rappel par créateur : le plus urgent. Jamais de montant.">
               <PrefRow label="Rappels aux créateurs" hint="Chaque créateur peut aussi les couper dans ses réglages." checked={on(prefs.pushRappelsCreateurs)} onChange={(v) => setPref("pushRappelsCreateurs", v)} />
             </Card>
+            {mailDuSoirPret && (
             <Card title="Mail du soir aux créateurs" hint="À 18 h, pour ceux que les notifications n'atteignent pas : ce qu'il y a de nouveau et ce qu'ils doivent rendre demain. Jamais de montant.">
               <PrefRow label="Mail aux créateurs" hint="Un seul par jour. Chaque créateur peut aussi le couper dans ses réglages." checked={on(prefs.mailDuSoir)} onChange={(v) => setPref("mailDuSoir", v)} />
             </Card>
+            )}
             <Card title="Données créateurs à jour" hint="Chaque jour à 9 h, tant qu'il manque des chiffres.">
               <PrefRow
                 label="Rappel mensuel des données"

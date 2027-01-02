@@ -5,7 +5,7 @@ import { useLiveKey } from "./useLive";
 import { BELL_SIGNAL_DELAY_MS, bellReadDue, onBellSignal } from "./bellRefresh";
 import { buildDeepLink, creatorDeepLink } from "./deepLink";
 import { lienActivite, pageActivite } from "../../supabase/functions/_shared/activityLien.ts";
-import { EMPTY, fmtAgoSince, fmtDay, todayISO } from "./dates";
+import { EMPTY, fmtDay, todayISO, fmtDepuis } from "./dates";
 import { titleCase } from "./utils";
 import { conceptColumnsMissing, conceptState } from "./briefConcept";
 import { toast } from "@/components/ui/toast";
@@ -34,9 +34,9 @@ function ctDaysLeft(d: Date): number {
 function lienVue(view: string | undefined, item: string | null | undefined): string | undefined {
   return view ? buildDeepLink({ open: "view", view, ...(item ? { item } : {}) }) : undefined;
 }
-/** Durée depuis un created_at, format commun : « 23 j », « 4 mois » ; « — » sans date. */
+/** Depuis quand, format commun : « aujourd'hui », « hier », « 23 j », « 4 mois » ; « — » sans date. */
 function agoLabel(iso: string | null): string {
-  return fmtAgoSince(iso) || EMPTY;
+  return fmtDepuis(iso) || EMPTY;
 }
 
 // File d'attente d'effacements (module-level) : sérialise les écritures du blob
