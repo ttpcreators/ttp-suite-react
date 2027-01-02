@@ -51,8 +51,15 @@ Corrections :
 - **Relais** (`ttp-mcp/relais.ts`) : servi hors d'Europe, un appel passe aussitôt à la même fonction à Londres.
   Essai avec deux serveurs locaux et les mêmes délais : carnet de contacts 1,18 s puis 0,39 s, exclusivités 0,92 s puis
   0,33 s. Une écriture n'est jamais refaite dans le doute.
+- **Lectures ensemble** (`_shared/enAvance.ts`) : un brouillon faisait 35 lectures l'une après l'autre. `enAvance(requête)`
+  la fait partir tout de suite ; elle s'attend là où elle sert, et les refus gardent leur ordre. `toutLire(…, 4)` demande
+  quatre pages à la fois. Avec 39 ms par lecture et 180 ms par appel à Gmail : un brouillon 2,8 s puis 1,3 s, un dossier
+  0,41 s puis 0,25 s, une exclusivité 0,29 s puis 0,17 s, le carnet 0,34 s puis 0,14 s.
 - **Journal des appels** : deux index (`2027-01-02-journal-appels-rapide.sql`). Sur une base locale de 96 000 lignes :
   la recherche d'un mail déjà parti passe de 43 à 88 ms à 5 ms, celle d'une connexion de 15 à 52 ms à 0,5 ms.
+
+Un appel de plus de 5 secondes laisse une ligne « ttp-mcp lent : <outil>, <durée> » dans Supabase › Functions ›
+`ttp-mcp` › Logs, sans ce qui était demandé.
 
 Pour refaire la mesure : Supabase › Logs (24 heures au plus). Un appel relayé y compte deux fois, une par région ; le
 nombre d'appels se compte dans `mcp_log`.

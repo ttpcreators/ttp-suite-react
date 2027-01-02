@@ -13,6 +13,7 @@ import { getAccessToken } from "../_shared/google.ts";
 import { boxToken, talentAddress } from "../_shared/gmailBox.ts";
 import { connectedCreatorBox, creatorBoxToken, isCreatorBox, listCreatorBoxes, normEmail } from "../_shared/creatorBox.ts";
 import { gfetch, decodeGmailBody, charsetOf, mapPool } from "../_shared/gfetch.ts";
+import { enAvance } from "../_shared/enAvance.ts";
 import { mailAMontrer, mailLisible, objetTransfere, partsDuBudget, sansCitation } from "../_shared/mailFil.ts";
 import { neutraliser } from "../_shared/contenuExterne.ts";
 import { reperesDuFil } from "../_shared/cciLecture.ts";
@@ -59,6 +60,12 @@ const frDate = (ms: number) => new Date(ms).toLocaleString("fr-FR", { timeZone: 
 
 export type ThreadSummary = { box: MailBox; threadId: string; subject: string; from: string; date: string; ts: number; messages: number; unread: boolean; snippet: string };
 
+/** La même lecture dans plusieurs boîtes en même temps. Une boîte en panne est nommée et n'arrête pas les autres. */
+async function enMemeTemps<T>(boxes: MailBox[], lire: (b: MailBox) => Promise<T[]>): Promise<{ lus: T[]; errors: string[] }> {
+  const r = await Promise.all(boxes.map((b) => lire(b).then((lus) => ({ lus, erreur: "" }), (e) => ({ lus: [] as T[], erreur: `${isCreatorBox(b) ? b : `${b}@`} : ${(e as Error).message}` }))));
+  return { lus: r.flatMap((x) => x.lus), errors: r.map((x) => x.erreur).filter(Boolean) };
+}
+
 /** Recherche Gmail (même syntaxe que la barre Gmail) dans une ou deux boîtes. */
 /** « partout » : les boîtes de l'agence ET les boîtes de créateurs connectées. Pour vérifier qu'une
  *  chose n'a pas déjà été faite : Marc envoie souvent depuis la boîte du créateur (cas du
@@ -69,49 +76,44 @@ export const PARTOUT = "partout";
 export const REFUS_BOITE_CREATEUR = "Les boîtes des créateurs sont réservées aux fondateurs de l'agence.";
 
 export async function searchThreads(sb: SupabaseClient, box: string | undefined, q: string, max: number, founder = true): Promise<{ threads: ThreadSummary[]; errors: string[] }> {
-  const out: ThreadSummary[] = [];
   const errors: string[] = [];
   // « partout » pour un membre : les boîtes de l'agence seulement.
   const boxes = box === PARTOUT
     ? [...boxesFor(undefined), ...(founder ? (await listCreatorBoxes(sb)).filter((r) => r.connected && r.refresh_token).map((r) => r.email) : [])]
     : boxesFor(box).filter((b) => founder || !isCreatorBox(b));
   if (!founder && box && box !== PARTOUT && isCreatorBox(box)) errors.push(REFUS_BOITE_CREATEUR);
-  for (const b of boxes) {
-    try {
-      const token = await tokenFor(sb, b, "read");
-      // « in:spam » ou « in:trash » : Gmail ne les cherche que si on le demande explicitement.
-      const spam = /\bin:(spam|trash)\b/i.test(q) ? "&includeSpamTrash=true" : "";
-      const list = await gjson(token, `${GMAIL}/threads?maxResults=${max}${spam}${q ? `&q=${encodeURIComponent(q)}` : ""}`);
-      const ids = ((list.threads as { id: string }[] | undefined) ?? []).map((t) => t.id);
-      const rows = await mapPool(ids, 6, async (id) => {
-        try {
-          const t = await gjson(token, `${GMAIL}/threads/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`);
-          const msgs = (t.messages as Msg[] | undefined) ?? [];
-          // Un brouillon pas encore envoyé n'est pas « le dernier mot » du fil (rechercher_mails).
-          const envoyes = msgs.filter((m) => !m.labelIds?.includes("DRAFT"));
-          const last = envoyes[envoyes.length - 1] ?? msgs[msgs.length - 1];
-          const first = msgs[0];
-          const ts = Number(last?.internalDate ?? 0);
-          return {
-            box: b, threadId: id,
-            subject: header(first?.payload?.headers, "subject") || "(sans objet)",
-            from: header(last?.payload?.headers, "from"),
-            date: ts ? frDate(ts) : "", ts,
-            messages: msgs.length,
-            unread: msgs.some((m) => m.labelIds?.includes("UNREAD")),
-            snippet: String(last?.snippet ?? "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&"),
-          } as ThreadSummary;
-        } catch {
-          return null;
-        }
-      });
-      out.push(...rows.filter((r): r is ThreadSummary => !!r));
-    } catch (e) {
-      errors.push(`${isCreatorBox(b) ? b : `${b}@`} : ${(e as Error).message}`);
-    }
-  }
-  out.sort((a, b) => b.ts - a.ts);
-  return { threads: out.slice(0, max), errors };
+  const par = await enMemeTemps(boxes, async (b) => {
+    const token = await tokenFor(sb, b, "read");
+    // « in:spam » ou « in:trash » : Gmail ne les cherche que si on le demande explicitement.
+    const spam = /\bin:(spam|trash)\b/i.test(q) ? "&includeSpamTrash=true" : "";
+    const list = await gjson(token, `${GMAIL}/threads?maxResults=${max}${spam}${q ? `&q=${encodeURIComponent(q)}` : ""}`);
+    const ids = ((list.threads as { id: string }[] | undefined) ?? []).map((t) => t.id);
+    const rows = await mapPool(ids, 6, async (id) => {
+      try {
+        const t = await gjson(token, `${GMAIL}/threads/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`);
+        const msgs = (t.messages as Msg[] | undefined) ?? [];
+        // Un brouillon pas encore envoyé n'est pas « le dernier mot » du fil (rechercher_mails).
+        const envoyes = msgs.filter((m) => !m.labelIds?.includes("DRAFT"));
+        const last = envoyes[envoyes.length - 1] ?? msgs[msgs.length - 1];
+        const first = msgs[0];
+        const ts = Number(last?.internalDate ?? 0);
+        return {
+          box: b, threadId: id,
+          subject: header(first?.payload?.headers, "subject") || "(sans objet)",
+          from: header(last?.payload?.headers, "from"),
+          date: ts ? frDate(ts) : "", ts,
+          messages: msgs.length,
+          unread: msgs.some((m) => m.labelIds?.includes("UNREAD")),
+          snippet: String(last?.snippet ?? "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&"),
+        } as ThreadSummary;
+      } catch {
+        return null;
+      }
+    });
+    return rows.filter((r): r is ThreadSummary => !!r);
+  });
+  const out = par.lus.sort((a, b) => b.ts - a.ts);
+  return { threads: out.slice(0, max), errors: [...errors, ...par.errors] };
 }
 
 /**
@@ -369,6 +371,8 @@ export async function createDraft(sb: SupabaseClient, box: MailBox, to: string, 
   // X-TTP-Source : la page Mails de l'app affiche « par Claude » sur ce brouillon.
   // Bcc : copie cachée (un créateur qui suit la prospection faite pour lui) ; Gmail la retire à l'envoi.
   // From : alias d'une créatrice (« Envoyer en tant que » vérifié avant), sinon la boîte.
+  // Réponse : le fil se lit pendant la recherche des jumeaux.
+  const leFil = threadId ? enAvance(gjson(token, `${GMAIL}/threads/${encodeURIComponent(threadId)}?format=metadata&metadataHeaders=Message-ID&metadataHeaders=References`)) : null;
   // Recherche des jumeaux : si elle échoue, on crée simplement le brouillon (comme avant).
   let twins: DraftRes[] = [];
   try {
@@ -378,9 +382,9 @@ export async function createDraft(sb: SupabaseClient, box: MailBox, to: string, 
   }
   const cachees = typeof bcc === "function" ? await bcc(twins[0]?.id ?? null) : bcc;
   const headers: string[] = [...(from ? [fromHeader(from)] : []), `To: ${clean(to)}`, ...(cachees.length ? [`Bcc: ${clean(cachees.join(", "))}`] : []), `Subject: ${encWord(clean(subject))}`, "X-TTP-Source: claude", ...extraHeaders.map(clean), "MIME-Version: 1.0"];
-  if (threadId) {
+  if (leFil) {
     // Réponse : rattachée au dernier message du fil (le fil reste groupé chez la marque).
-    const t = await gjson(token, `${GMAIL}/threads/${encodeURIComponent(threadId)}?format=metadata&metadataHeaders=Message-ID&metadataHeaders=References`);
+    const t = await leFil;
     const msgs = (t.messages as Msg[] | undefined) ?? [];
     const last = msgs[msgs.length - 1];
     const mid = header(last?.payload?.headers, "message-id");
@@ -506,38 +510,33 @@ export type ClaudeDraft = { box: MailBox; id: string; to: string; cc: string; bc
  * brouillon fait doublon). Les brouillons écrits à la main ne sont jamais listés.
  */
 export async function listClaudeDrafts(sb: SupabaseClient, box: string | undefined, founder = true): Promise<{ drafts: ClaudeDraft[]; errors: string[] }> {
-  const drafts: ClaudeDraft[] = [];
   const errors: string[] = [];
   if (!founder && box && isCreatorBox(box)) errors.push(REFUS_BOITE_CREATEUR);
-  for (const b of boxesFor(box).filter((x) => founder || !isCreatorBox(x))) {
-    try {
-      const token = await tokenFor(sb, b, "read");
-      const list = await gjson(token, `${GMAIL}/drafts?maxResults=100`);
-      const ids = ((list.drafts as { id: string }[] | undefined) ?? []).map((d) => d.id);
-      const rows = await mapPool(ids, 6, async (id) => {
-        try {
-          const d = (await gjson(token, `${GMAIL}/drafts/${encodeURIComponent(id)}?format=metadata`)) as DraftRes;
-          const h = d.message?.payload?.headers;
-          if (header(h, "x-ttp-source").toLowerCase() !== "claude") return null;
-          const ts = Number(d.message?.internalDate ?? 0);
-          const threadId = String(d.message?.threadId ?? "");
-          let answered = false;
-          if (threadId) {
-            const t = await gjson(token, `${GMAIL}/threads/${encodeURIComponent(threadId)}?format=minimal`);
-            answered = ((t.messages as Msg[] | undefined) ?? []).some((m) =>
-              m.labelIds?.includes("SENT") && !m.labelIds?.includes("DRAFT") && Number(m.internalDate ?? 0) > ts);
-          }
-          return { box: b, id, to: header(h, "to"), cc: header(h, "cc"), bcc: header(h, "bcc"), subject: header(h, "subject") || "(sans objet)", threadId, ts, answered, messageId: String(d.message?.id ?? ""), rfcId: header(h, "message-id") } as ClaudeDraft;
-        } catch {
-          return null;
+  const par = await enMemeTemps(boxesFor(box).filter((x) => founder || !isCreatorBox(x)), async (b) => {
+    const token = await tokenFor(sb, b, "read");
+    const list = await gjson(token, `${GMAIL}/drafts?maxResults=100`);
+    const ids = ((list.drafts as { id: string }[] | undefined) ?? []).map((d) => d.id);
+    const rows = await mapPool(ids, 6, async (id) => {
+      try {
+        const d = (await gjson(token, `${GMAIL}/drafts/${encodeURIComponent(id)}?format=metadata`)) as DraftRes;
+        const h = d.message?.payload?.headers;
+        if (header(h, "x-ttp-source").toLowerCase() !== "claude") return null;
+        const ts = Number(d.message?.internalDate ?? 0);
+        const threadId = String(d.message?.threadId ?? "");
+        let answered = false;
+        if (threadId) {
+          const t = await gjson(token, `${GMAIL}/threads/${encodeURIComponent(threadId)}?format=minimal`);
+          answered = ((t.messages as Msg[] | undefined) ?? []).some((m) =>
+            m.labelIds?.includes("SENT") && !m.labelIds?.includes("DRAFT") && Number(m.internalDate ?? 0) > ts);
         }
-      });
-      drafts.push(...rows.filter((r): r is ClaudeDraft => !!r));
-    } catch (e) {
-      errors.push(`${isCreatorBox(b) ? b : `${b}@`} : ${(e as Error).message}`);
-    }
-  }
-  return { drafts: drafts.sort((a, z) => z.ts - a.ts), errors };
+        return { box: b, id, to: header(h, "to"), cc: header(h, "cc"), bcc: header(h, "bcc"), subject: header(h, "subject") || "(sans objet)", threadId, ts, answered, messageId: String(d.message?.id ?? ""), rfcId: header(h, "message-id") } as ClaudeDraft;
+      } catch {
+        return null;
+      }
+    });
+    return rows.filter((r): r is ClaudeDraft => !!r);
+  });
+  return { drafts: par.lus.sort((a, z) => z.ts - a.ts), errors: [...errors, ...par.errors] };
 }
 
 /** Supprime un brouillon préparé par Claude (jamais un brouillon écrit à la main). */
@@ -666,8 +665,7 @@ export async function sendMail(sb: SupabaseClient, box: MailBox, m: {
 
 /** Non lus de la boîte de réception (léger, pour le point du jour). */
 export async function unreadCounts(sb: SupabaseClient): Promise<string[]> {
-  const out: string[] = [];
-  for (const b of boxesFor("all")) {
+  return await Promise.all(boxesFor("all").map(async (b) => {
     try {
       const token = await tokenFor(sb, b, "read");
       // Même compte que l'app (widget « Aujourd'hui », gmail-history) : fils non lus de la
@@ -675,10 +673,9 @@ export async function unreadCounts(sb: SupabaseClient): Promise<string[]> {
       const q = encodeURIComponent("in:inbox is:unread -category:promotions -category:social");
       const l = await gjson(token, `${GMAIL}/threads?q=${q}&maxResults=100&fields=threads/id`);
       const n = Array.isArray(l.threads) ? (l.threads as unknown[]).length : 0;
-      out.push(`${b}@ : ${n >= 100 ? "100+" : n} fil(s) non lu(s)`);
+      return `${b}@ : ${n >= 100 ? "100+" : n} fil(s) non lu(s)`;
     } catch {
-      out.push(`${b}@ : lecture impossible`);
+      return `${b}@ : lecture impossible`;
     }
-  }
-  return out;
+  }));
 }

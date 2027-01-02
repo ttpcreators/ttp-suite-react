@@ -65,11 +65,17 @@ const plie = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g
 const PASSE: Verdict = { refus: null, kitJoint: false, note: "" };
 const refuse = (refus: string): Verdict => ({ refus, kitJoint: false, note: "" });
 
+/** Ce que l'appelant a déjà lu pour ce mail (creer_brouillon_mail) : rien n'est relu. */
+export type DejaLu = {
+  createurs?: PromiseLike<{ data: unknown; error: { message: string } | null }>;
+  reglages?: Promise<Json>;
+};
+
 /** Le roster (petit) avec ce qu'il faut pour reconnaître un créateur et contrôler son kit. */
-async function roster(sb: SupabaseClient): Promise<FicheRoster[] | null> {
+async function roster(sb: SupabaseClient, deja?: DejaLu): Promise<FicheRoster[] | null> {
   // « * » et non une liste de colonnes : une colonne absente en prod (youtube, 23 novembre 2026)
   // faisait échouer la lecture, donc refuser TOUS les mails de prospection.
-  const { data, error } = await sb.from("creators").select("*");
+  const { data, error } = await (deja?.createurs ?? sb.from("creators").select("*"));
   if (error) console.error("kitGarde roster", error.message);
   return error ? null : ((data as FicheRoster[] | null) ?? []);
 }
@@ -102,9 +108,9 @@ type AliasCreateur = { creator?: string | null; alias?: string | null; aliases?:
  * Sans copie, rien n'est lu. Lecture impossible : refus (ou nouvel essai plus tard dans la file),
  * jamais un envoi sans contrôle.
  */
-export async function copiesInterdites(sb: SupabaseClient, m: MailAVerifier): Promise<string | null> {
+export async function copiesInterdites(sb: SupabaseClient, m: MailAVerifier, deja?: DejaLu): Promise<string | null> {
   if (!m.copies.some((x) => x.includes("@"))) return null;
-  const [fiches, reglages] = await Promise.all([roster(sb), sb.from("creator_mail_settings").select("*")]);
+  const [fiches, reglages] = await Promise.all([roster(sb, deja), sb.from("creator_mail_settings").select("*")]);
   if (!fiches || reglages.error) {
     console.error("kitGarde copies : adresses des créateurs illisibles", reglages.error?.message ?? "roster");
     if (m.enFile) throw new Error("adresses des créateurs illisibles");
@@ -133,9 +139,9 @@ export async function copiesInterdites(sb: SupabaseClient, m: MailAVerifier): Pr
 }
 
 /** Vérifie les media kits d'un mail, et les exclusivités des créateurs qu'il propose. */
-export async function verifierKitsDuMail(sb: SupabaseClient, m: MailAVerifier, maintenant = new Date()): Promise<Verdict> {
+export async function verifierKitsDuMail(sb: SupabaseClient, m: MailAVerifier, maintenant = new Date(), deja?: DejaLu): Promise<Verdict> {
   // Avant tout le reste : la règle vaut aussi pour une simple réponse, qui sort juste après.
-  const copies = await copiesInterdites(sb, m);
+  const copies = await copiesInterdites(sb, m, deja);
   if (copies) return refuse(copies);
   const texte = `${m.objet}\n${m.texte}`;
   // Un lien de media kit qui mène à une page introuvable (« /ana/ » pour « /anaexemple/ », signalé par une
@@ -148,7 +154,7 @@ export async function verifierKitsDuMail(sb: SupabaseClient, m: MailAVerifier, m
   const prospection = !m.reponse || m.pieces.length > 0 || slugsCites(texte).length > 0;
   // Un brouillon de réponse envoyé hors de la file : Marc vient de le valider, remarque déjà donnée.
   if (!prospection && m.envoiBrouillon && !m.enFile) return PASSE;
-  const fiches = await roster(sb);
+  const fiches = await roster(sb, deja);
   if (!fiches && !prospection && !m.enFile) return PASSE;
   if (!fiches) return refuse("Vérification du media kit impossible (lecture du roster) : rien n'est parti. Ne retire pas `createur` pour passer : signale le blocage à Marc en VIGILANCE.");
   let aliases: { creator?: string | null; alias?: string | null }[] = [];
@@ -160,7 +166,7 @@ export async function verifierKitsDuMail(sb: SupabaseClient, m: MailAVerifier, m
     createur: m.createur, alias: m.alias, aliases, a: m.a, copies: m.copies, texte,
     slugs: m.pieces.filter((p) => p.site && p.slug).map((p) => p.slug as string),
   });
-  const registre = () => readAppState(sb).catch((e: unknown) => {
+  const registre = () => (deja?.reglages ?? readAppState(sb)).catch((e: unknown) => {
     console.error("kitGarde exclusivités : registre illisible", (e as Error).message);
     // Dans la file, une lecture ratée est passagère : l'envoi est retenté 15 minutes plus tard.
     if (m.enFile) throw new Error("registre des exclusivités illisible");

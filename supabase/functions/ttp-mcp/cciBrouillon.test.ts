@@ -24,6 +24,16 @@ let sourd = false;
 /** Les écritures ou lectures que la base refuse. */
 let pannes: (table: string, op: string, val: L | null) => boolean = () => false;
 let n = 0;
+/** Les lectures (base et Gmail) qui partent ensemble font une vague ; null : rien n'est compté. */
+let vagues: number | null = null;
+let enAttente: (() => void)[] = [];
+const vague = () => vagues === null ? Promise.resolve() : new Promise<void>((ok) => {
+  if (enAttente.push(ok) > 1) return;
+  setTimeout(() => {
+    vagues = (vagues ?? 0) + 1;
+    enAttente.splice(0).forEach((f) => f());
+  }, 2);
+});
 
 // ── Fausse base : juste les filtres dont ces outils se servent ──
 function requete(table: string) {
@@ -46,7 +56,7 @@ function requete(table: string) {
   };
   const q: any = new Proxy({}, {
     get: (_o, k: string) => {
-      if (k === "then") return (ok: any, ko: any) => Promise.resolve(fin()).then(ok, ko);
+      if (k === "then") return (ok: any, ko: any) => vague().then(fin).then(ok, ko);
       return (a: any, b: any, c: any) => {
         if (k === "insert" || k === "update") { op = k; val = a; }
         else if (k === "eq") f.push((r) => r[a] === b);
@@ -88,6 +98,7 @@ function message(raw: string): L {
 }
 const rep = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status });
 async function faux(url: string, init: RequestInit = {}): Promise<Response> {
+  await vague();
   const u = new URL(url);
   const methode = init.method ?? "GET";
   if (u.hostname === "api.telegram.org") {
@@ -148,6 +159,7 @@ beforeEach(() => {
   envois = [];
   envoi = "interdit";
   sourd = false;
+  vagues = null;
   pannes = () => false;
   tables = {
     mcp_grants: [{ id: ctx.grantId, user_id: ENV.VALIDATION_COMPTE_ID, agent: true, revoked_at: null, client_id: "c" }],
@@ -160,6 +172,35 @@ it("le relais (relais.ts) ne refait jamais un outil qui écrit, ni « à faire �
   const { outilEcrit } = await import("./tools.ts");
   expect(["creer_brouillon_mail", "creer_tache", "a_faire", "a_valider"].map(outilEcrit)).toEqual([true, true, true, true]);
   expect(["contacts", "dossier", "rechercher_mails", "outil_inconnu"].map(outilEcrit)).toEqual([false, false, false, false]);
+});
+
+describe("un brouillon rapide (2 janvier 2027 : 35 lectures l'une après l'autre, 5 s)", () => {
+  it("les lectures partent ensemble", async () => {
+    vagues = 0;
+    await creer({ concerne: "Zoé Test", signature: true });
+    const nouveau = vagues;
+    vagues = 0;
+    await creer({ concerne: "Zoé Test", fil: "f9", objet: "Re: Vidéo Nova" });
+    // 6 et 7 le jour de l'écriture, 22 et 23 avant.
+    expect(Math.max(nouveau, vagues), `${nouveau} et ${vagues} vagues`).toBeLessThanOrEqual(10);
+  });
+
+  it("mais les refus gardent leur ordre", async () => {
+    tables.ne_plus_contacter = [{ email: "julie@nova.test", domaine: null, raison: "refus" }];
+    tables.mcp_log = [{ user_id: ENV.VALIDATION_COMPTE_ID, tool: "creer_brouillon_mail", ok: true, summary: '{"a":"julie@nova.test","objet":"Autre"}', at: new Date().toISOString() }];
+    const refus = async (plus: L) => (await outil("creer_brouillon_mail", { ...MAIL, objet: "Un sujet", message: "Coucouuu [prénom],\n\nNotre agence vous envoie le brief en pièce jointe.", ...plus })).texte;
+    // Tout est faux à la fois : chaque correction montre le refus suivant.
+    expect(await refus({ cci: "faux" })).toContain("(cci) invalide");
+    expect(await refus({})).toContain("ne plus contacter");
+    tables.ne_plus_contacter = [];
+    expect(await refus({})).toContain("tu as déjà préparé un autre mail");
+    expect(await refus({ autre_sujet: true, cci: "zoe.createur@exemple.test" })).toContain("est en copie");
+    expect(await refus({ autre_sujet: true })).toContain("ton trop familier");
+    const poli = { autre_sujet: true, message: "Bonjour,\n\nNotre agence vous envoie le brief en pièce jointe." };
+    expect(await refus(poli)).toContain("comme une agence");
+    expect(await refus({ ...poli, message: poli.message.replace("Notre agence vous envoie", "Voici") })).toContain("pièce jointe");
+    expect(drafts.size).toBe(0);
+  });
 });
 
 describe("le Cci d'un brouillon, du brouillon à la carte", () => {

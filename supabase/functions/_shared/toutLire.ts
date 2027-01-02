@@ -13,18 +13,24 @@ export const TAILLE_PAGE = 1000;
 
 type Page<T> = { data: T[] | null; error: { message: string } | null };
 
-/** Toutes les lignes, page après page, jusqu'à `max` (garde-fou). Une page en erreur arrête tout et rend l'erreur. */
+/**
+ * Toutes les lignes, page après page, jusqu'à `max` (garde-fou). Une page en erreur arrête tout et rend l'erreur.
+ * `aLaFois` : pages demandées ensemble, pour une table qu'on sait longue (le carnet : 4).
+ */
 export async function toutLire<T>(
   fabrique: (de: number, a: number) => PromiseLike<Page<T>>,
   max = 50_000,
+  aLaFois = 1,
 ): Promise<{ data: T[]; error: { message: string } | null; tronque: boolean }> {
   const lignes: T[] = [];
-  for (let de = 0; de < max; de += TAILLE_PAGE) {
-    const { data, error } = await fabrique(de, de + TAILLE_PAGE - 1);
-    if (error) return { data: lignes, error, tronque: false };
-    const page = data ?? [];
-    lignes.push(...page);
-    if (page.length < TAILLE_PAGE) return { data: lignes, error: null, tronque: false };
+  for (let de = 0; de < max; de += TAILLE_PAGE * aLaFois) {
+    const debuts = Array.from({ length: aLaFois }, (_, i) => de + i * TAILLE_PAGE).filter((d) => d < max);
+    for (const { data, error } of await Promise.all(debuts.map((d) => fabrique(d, d + TAILLE_PAGE - 1)))) {
+      if (error) return { data: lignes, error, tronque: false };
+      const page = data ?? [];
+      lignes.push(...page);
+      if (page.length < TAILLE_PAGE) return { data: lignes, error: null, tronque: false };
+    }
   }
   return { data: lignes, error: null, tronque: true };
 }
