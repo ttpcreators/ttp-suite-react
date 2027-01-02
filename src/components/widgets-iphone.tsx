@@ -6,6 +6,7 @@ import { notifyCreator } from "@/lib/push";
 import { supabase } from "@/lib/supabase";
 import { pushFinTache } from "@/lib/todoDemande";
 import { writeTodoStatus } from "@/lib/todoStatus";
+import { lireTaches } from "@/lib/tachesDb";
 import { useLiveKey } from "@/lib/useLive";
 import { useMailUnread } from "@/lib/useMailUnread";
 import { useRelanceInvoices } from "@/lib/useRelanceInvoices";
@@ -60,7 +61,7 @@ export function WidgetsAgence({ fondateur }: { fondateur: boolean }) {
   useEffect(() => {
     let vivant = true;
     void Promise.all([
-      supabase.from("todos").select("*").order("sort_order"),
+      lireTaches<AujTodo>(),
       supabase.from("events").select("id,day,date,time,title,type,who").or("deleted.is.null,deleted.eq.false").order("sort_order"),
       supabase.from("briefs").select("id,brand,creator,deliverables,due,status"),
       fondateur ? supabase.schema("agent").from("actions").select("id", { count: "exact", head: true }).eq("statut", "a_valider") : null,
@@ -71,7 +72,7 @@ export function WidgetsAgence({ fondateur }: { fondateur: boolean }) {
       // Lecture ratée : le widget garde ce qu'il montre.
       if (!vivant || td.error || ev.error) return;
       setLu({
-        todos: (td.data as AujTodo[]) ?? [],
+        todos: td.data,
         events: (ev.data as AujEvent[]) ?? [],
         briefs: br.error ? null : (br.data as AujBrief[]),
         accords: ac && !ac.error ? (ac.count ?? 0) : null,

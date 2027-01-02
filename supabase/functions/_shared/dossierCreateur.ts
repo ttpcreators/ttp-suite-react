@@ -10,6 +10,7 @@
 import { externeLigne } from "./contenuExterne.ts";
 import { noterPosts, postLigne, type PostCourt } from "./alfredSuivi.ts";
 import { infoAffichee } from "./memoireCategories.ts";
+import { ditSuivi } from "./suiviClaude.ts";
 
 type J = Record<string, unknown>;
 
@@ -20,6 +21,8 @@ export type DossierCreateur = {
   collabs: J[];
   briefs: J[];
   taches: J[];
+  /** Sortis de la to-do, pas faits : le Claude de Gianni les reprend à leur date (suiviClaude.ts). */
+  suivis?: J[];
   rdv: J[];
   echanges: J[];
   /** Faux pour un membre : ni cachet ni commission. */
@@ -116,6 +119,10 @@ export function texteDossierCreateur(d: DossierCreateur): string {
   out.push("\n## Tâches ouvertes");
   if (!d.taches.length) out.push("Aucune.");
   for (const t of d.taches.slice(0, 6)) out.push(`- ${s(t.text, 90)}${t.due ? ` · échéance ${jour(t.due) || s(t.due, 12)}` : ""}${t.status ? ` · ${s(t.status, 15)}` : ""}`);
+  if (d.suivis?.length) {
+    out.push("\n## Suivis en cours, pas faits : rien à recréer");
+    for (const t of d.suivis.slice(0, 6)) out.push(`- ${s(t.text, 90)} · ${ditSuivi(t)}`);
+  }
 
   out.push("\n## À venir (rendez-vous, tournages, publications)");
   if (!d.rdv.length) out.push("Rien au planning.");

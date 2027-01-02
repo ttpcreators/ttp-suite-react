@@ -12,6 +12,11 @@ const { DEAL_TOOLS } = await import("./deal.ts");
 
 type L = Record<string, unknown>;
 type Tables = Record<string, L[]>;
+/** `.or()` de PostgREST : « colonne.eq.valeur » et « colonne.ilike."%bout%" », séparés par des virgules. */
+const ou = (regle: string) => (l: L) => regle.split(",").some((r) => {
+  const [, c, op, v] = r.match(/^(\w+)\.(eq|ilike)\.(.*)$/)!;
+  return op === "eq" ? String(l[c]) === v : String(l[c] ?? "").toLowerCase().includes(JSON.parse(v).slice(1, -1).toLowerCase());
+});
 /** Une petite base en mémoire : assez de PostgREST pour lire, filtrer, insérer et modifier. */
 function base(t: Tables, blob: L = {}) {
   let n = 0;
@@ -27,6 +32,7 @@ function base(t: Tables, blob: L = {}) {
     Object.assign(q, {
       eq: (c: string, v: unknown) => (filtres.push((l) => l[c] === v), q),
       in: (c: string, v: unknown[]) => (filtres.push((l) => v.includes(l[c])), q),
+      or: (r: string) => (filtres.push(ou(r)), q),
       ilike: (c: string, v: string) => (filtres.push((l) => String(l[c] ?? "").toLowerCase() === v.replace(/\\/g, "").toLowerCase()), q),
       update: (p: L) => ((patch = p), q),
       insert: (l: L) => { neuve = { id: `${nom}-${++n}`, ...l }; t[nom].push(neuve); return q; },
@@ -239,6 +245,11 @@ describe("reponses_a_transformer : les vrais oublis seulement", () => {
   it("une visio ou une tâche datée : suivie, en une ligne", async () => {
     expect(await lire({ events: [{ id: "e1", deleted: false, type: "call", date: loin, title: "Visio Nova" }] })).toMatch(/Rien en attente[\s\S]*Nova \(visio le/);
     expect(await lire({ todos: [{ id: "t1", done: false, text: "Recontacter Nova en janvier", due: loin }] })).toMatch(/Rien en attente[\s\S]*Nova \(tâche du/);
+  });
+  it("sortie de la to-do et suivie par le Claude de Gianni : suivie aussi ; une tâche vraiment faite, non", async () => {
+    const t = { id: "t1", done: true, text: "Recontacter Nova en janvier", due: loin };
+    expect(await lire({ todos: [{ ...t, descr: "[SUIVI CLAUDE] Pas encore faite : Claude la reprend à son échéance." }] })).toMatch(/Rien en attente[\s\S]*Nova \(tâche du/);
+    expect(await lire({ todos: [{ ...t, descr: "[SUIVI TERMINÉ] Recontactée." }] })).toMatch(/Oubliées/);
   });
   it("la tâche créée seule à chaque réponse ne compte pas, ni Gmail en panne", async () => {
     gmail.fil.mockRejectedValue(new Error("503"));

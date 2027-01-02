@@ -44,6 +44,7 @@ import { lienDepose } from "@/lib/contenusRecusDb";
 import { ecouterRelanceNotee, ouvrirRelanceFacture } from "@/lib/factureRelance";
 import { changerStatutFacture, lireFacture } from "@/lib/factureStatutDb";
 import { writeTodoStatus } from "@/lib/todoStatus";
+import { lireTaches } from "@/lib/tachesDb";
 import { useMailUnread } from "@/lib/useMailUnread";
 import { TONE_TEXT } from "@/lib/statusTone";
 import {
@@ -682,7 +683,7 @@ export function Aujourdhui() {
   useEffect(() => {
     let alive = true;
     Promise.all([
-      supabase.from("todos").select("*").order("sort_order"),
+      lireTaches<AujTodo>(),
       supabase.from("events").select("id,day,date,time,title,type,who,description").or("deleted.is.null,deleted.eq.false").order("sort_order"),
       supabase.from("briefs").select("id,brand,creator,deliverables,due,status").order("sort_order"),
     ])
@@ -694,7 +695,7 @@ export function Aujourdhui() {
           return;
         }
         setLoadError(false);
-        const t = (td.data as AujTodo[]) ?? [];
+        const t = td.data;
         const e = (ev.data as AujEvent[]) ?? [];
         const b = (br.data as AujBrief[]) ?? [];
         setCache("todos", t);

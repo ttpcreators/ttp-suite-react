@@ -38,7 +38,8 @@ import { PROSPECTION_TOOLS, adressesDe, adressesInvalides, suiviApresEnvoi } fro
 import { verifierKitsDuMail } from "./kitGarde.ts";
 import { bloquant, journaliserEnvoi, verifierAvantEnvoi } from "./envois.ts";
 import { nomAuteur } from "../_shared/auteurEnvoi.ts";
-import { tacheEnDouble, texteDejaLa, type TacheOuverte } from "../_shared/todoDoublon.ts";
+import { OUVERTE_OU_SUIVIE } from "../_shared/suiviClaude.ts";
+import { doubleOuSuivi, texteDejaLa, type TacheOuverte } from "../_shared/todoDoublon.ts";
 import { parDefaut, TAG_ALFRED } from "../_shared/tacheResponsable.ts";
 import { personnesTaches } from "../_shared/tacheResponsableDb.ts";
 import { CHAMPS_INTERNE, alerteTache, nomsEcrits, phraseAVoir, phraseInterne, tacheAgenceLue, verdictModification } from "../_shared/tacheDiscrete.ts";
@@ -232,10 +233,10 @@ async function reglesTache(sb: SupabaseClient, ctx: Ctx, f: Json): Promise<strin
   const noms = [texte(f.creator), ...(Array.isArray(f.creators) ? f.creators.map(texte) : [])].filter(Boolean);
   if (typeof f.visible_createur !== "boolean" && noms.length) f.visible_createur = true;
   if (f.done === true) return null; // tâche notée déjà faite : rien à comparer
-  const lire = (cols: string) => sb.from("todos").select(cols).eq("done", false).limit(500);
-  let lu = await lire("id, text, creator, creators, due, source, tag, assignee");
-  if (lu.error && /creators/i.test(lu.error.message)) lu = await lire("id, text, creator, due");
-  const double = tacheEnDouble(texte(f.text), noms, (lu.data as unknown as TacheOuverte[] | null) ?? [], await nomsDuRoster(sb).catch(() => []));
+  const lire = (cols: string) => sb.from("todos").select(cols).or(OUVERTE_OU_SUIVIE).limit(1000);
+  let lu = await lire("id, text, creator, creators, due, source, tag, assignee, done, descr");
+  if (lu.error && /creators/i.test(lu.error.message)) lu = await lire("id, text, creator, due, done, descr");
+  const double = doubleOuSuivi(texte(f.text), noms, (lu.data as unknown as TacheOuverte[] | null) ?? [], await nomsDuRoster(sb).catch(() => []));
   return double ? texteDejaLa(double, texte(f.due) || null) : null;
 }
 

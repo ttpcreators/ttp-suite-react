@@ -38,6 +38,7 @@ import type { ActivityWhat } from "@/lib/activityEvents";
 import { markActivityRead, useActivityEvents } from "@/lib/useActivityEvents";
 import { NewDot } from "@/components/ui/new-dot";
 import { writeTodoStatus } from "@/lib/todoStatus";
+import { lireTaches } from "@/lib/tachesDb";
 import { requestIntent, useIntent } from "@/lib/openIntent";
 import { parseDeepLink } from "@/lib/deepLink";
 import { useLiveKey } from "@/lib/useLive";
@@ -52,6 +53,7 @@ import { aPrevenirApresConfier, creatorsANotifier, memesCreateurs, mentionCachee
 import { notePourCreateurColumn, todosHavePourCreateur } from "@/lib/todoDemandeDb";
 import { AlerteTacheVisible } from "@/components/tache-discrete";
 import { alerteTache, CHAMPS_INTERNE, verdictModification } from "../../supabase/functions/_shared/tacheDiscrete.ts";
+import { detailRendu, ditSuivi, estSuivi, parReprise } from "../../supabase/functions/_shared/suiviClaude.ts";
 import { Checkbox } from "@/components/ui/checkbox";
 import { appendPoint, latestPoint, parsePoints, progressColumnMissing } from "@/lib/todoProgress";
 import { TONE_DOT, TONE_TEXT, type StatusTone } from "@/lib/statusTone";
@@ -272,15 +274,16 @@ type CreatorFilter = null | "__agency__" | string;
 type PriorityFilter = null | Priority;
 
 // Filtre de vue par statut (comme CreatorSpace) + « En retard » (échéance passée).
-type TodoFilter = "encours" | "retard" | "terminees" | "toutes";
+type TodoFilter = "encours" | "retard" | "suivis" | "terminees" | "toutes";
 const TODO_FILTERS: { id: TodoFilter; label: string }[] = [
   { id: "encours", label: "Pas terminées" },
   { id: "retard", label: "En retard" },
+  { id: "suivis", label: "Suivis par Claude" },
   { id: "terminees", label: "Terminées" },
   { id: "toutes", label: "Toutes" },
 ];
 const matchTodoFilter = (f: TodoFilter, r: Row) =>
-  f === "encours" ? !r.done : f === "retard" ? lateDays(r) > 0 : f === "terminees" ? r.done : true;
+  f === "encours" ? !r.done : f === "retard" ? lateDays(r) > 0 : f === "suivis" ? estSuivi(r) : f === "terminees" ? r.done && !estSuivi(r) : true;
 
 // Tuiles du haut : chacune est un filtre de la liste.
 type KpiId = "encours" | "retard" | "prioritaires" | "terminees";
@@ -422,7 +425,7 @@ export function Todo() {
   const [prioRaw, setPrioRaw] = useStickyState("todo:priorite", ["__all__", "haute", "moyenne", "basse"] as const, "__all__");
   const priorityFilter: PriorityFilter = prioRaw === "__all__" ? null : prioRaw;
   const setPriorityFilter = (p: PriorityFilter) => setPrioRaw(p ?? "__all__");
-  const [todoFilter, setTodoFilter] = useStickyState<TodoFilter>("todo:statut", ["encours", "retard", "terminees", "toutes"], "encours");
+  const [todoFilter, setTodoFilter] = useStickyState<TodoFilter>("todo:statut", ["encours", "retard", "suivis", "terminees", "toutes"], "encours");
   // Bloc « Équipe » de l'accueil (app iPhone) : les tâches en cours d'une personne.
   useIntent("todo:qui", (id) => {
     if (!id) return;
@@ -618,6 +621,8 @@ export function Todo() {
     if (saved) {
       setRows((prev) => (prev ?? []).map((r) => (r.id === id ? { ...r, ...saved } : r)));
       notifyTaskDone(row, status);
+      // Un suivi rouvert redevient une vraie tâche : sans sa marque, « Fait » voudra dire fait.
+      if (!saved.done && estSuivi(row)) void patchTodo(id, (r) => ({ descr: detailRendu(r.descr) }));
       if (status === "Fait" && !row.done) toast("Tâche terminée ✓", { action: { label: "Annuler", onClick: () => void setStatusTo(id, row.status || "À faire") } });
       // « Contacter Nova pour Léa » cochée : le petit message pour Léa, proposé tout de suite.
       if (status === "Fait" && !row.done) proposerPrevenir(row, (creators ?? []).map((c) => c.name));
@@ -785,10 +790,7 @@ export function Todo() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const { data, error } = await supabase
-        .from("todos")
-        .select("*")
-        .order("sort_order");
+      const { data: list, error } = await lireTaches<Row>();
       if (!active) return;
       if (error) {
         // Rafraîchissement raté : on garde les tâches déjà affichées (l'erreur ne
@@ -797,7 +799,6 @@ export function Todo() {
         setRows((prev) => prev ?? []);
         return;
       }
-      const list = (data as Row[]) ?? [];
       noteCreatorsColumn(list);
       notePourCreateurColumn(list);
       noteResponsableColumn(list);
@@ -987,7 +988,8 @@ export function Todo() {
   // terminées » jusqu'à son ouverture : sinon la pastille To-do resterait allumée sans rien à voir.
   // La même règle sert à la liste et au compteur du filtre (sinon « Pas terminées 4 » sur 5 lignes).
   const dansFiltre = (f: TodoFilter, row: Row) => matchTodoFilter(f, row) || (f === "encours" && row.done && activity.keys.has(`todo:${row.id}`));
-  const filtered = filteredBase.filter((row) => dansFiltre(todoFilter, row));
+  const gardees = filteredBase.filter((row) => dansFiltre(todoFilter, row));
+  const filtered = todoFilter === "suivis" ? parReprise(gardees) : gardees;
   // Liste groupée par priorité (ordre d'origine dans chaque groupe).
   const groups = PRIO_GROUPS.map((g) => ({
     ...g,
@@ -1021,7 +1023,7 @@ export function Todo() {
     encours: scoped.filter((r) => !r.done).length,
     retard: scoped.filter((r) => lateDays(r) > 0).length,
     prioritaires: scoped.filter((r) => !r.done && r.priority === "haute").length,
-    terminees: scoped.filter((r) => r.done).length,
+    terminees: scoped.filter((r) => matchTodoFilter("terminees", r)).length,
   };
   const activeKpi: KpiId | null =
     vueAffichee !== "liste"
@@ -1092,6 +1094,17 @@ export function Todo() {
     if (o.feuille) setSheetOpen(true);
     void markActivityRead("todo", id);
   };
+  // Ouverte par un lien mais terminée depuis longtemps (lireTaches n'a que les dernières) : lue seule.
+  useEffect(() => {
+    if (!selId || !rows || rows.some((r) => r.id === selId)) return;
+    let vivant = true;
+    void supabase.from("todos").select("*").eq("id", selId).maybeSingle<Row>().then(({ data }) => {
+      if (vivant && data) setRows((prev) => ((prev ?? []).some((r) => r.id === data.id) ? prev : [...(prev ?? []), data]));
+    });
+    return () => {
+      vivant = false;
+    };
+  }, [selId, rows]);
   const pick = (id: string) => ouvrir(id, "ecran");
   const ouvrirDepuisLien = (id: string) => ouvrir(id, "lien");
   pickRef.current = ouvrirDepuisLien;
@@ -1201,7 +1214,9 @@ export function Todo() {
                 )}
                 {/* Trois infos au plus : qui · une date · pièces jointes. La date (déjà dans la fiche)
                     laisse la place au titre sur téléphone. */}
-                {row.done && row.done_at ? (
+                {estSuivi(row) ? (
+                  <span>· {ditSuivi(row)}</span>
+                ) : row.done && row.done_at ? (
                   estClassee(row) ? (
                     <span>· classée le {shortDay(row.done_at)}</span>
                   ) : (
@@ -1480,7 +1495,7 @@ export function Todo() {
               </InfoRow>
             )}
             <ObjectCollabLink table="todos" id={row.id} creator={row.creator} asRow />
-            {row.done && formatDone(row) && <InfoRow label={estClassee(row) ? "Classée sans suite" : "Faite"}>{formatDone(row)}</InfoRow>}
+            {row.done && formatDone(row) && <InfoRow label={estSuivi(row) ? "Pas faite" : estClassee(row) ? "Classée sans suite" : "Faite"}>{estSuivi(row) ? ditSuivi(row) : formatDone(row)}</InfoRow>}
           </dl>
           {/* Tâche lue par le créateur qui contient un passage de trop : le dire, sans bloquer. */}
           {row.source !== "creator" && (row.visible_createur === true || row.pour_createur === true) && (
@@ -1895,7 +1910,8 @@ export function Todo() {
                   label: "Statut",
                   value: todoFilter,
                   onChange: (v: string) => setTodoFilter(v as TodoFilter),
-                  options: TODO_FILTERS.map((f) => ({
+                  // Aucun suivi en cours : pas de filtre vide dans la liste.
+                  options: TODO_FILTERS.filter((f) => f.id !== "suivis" || todoFilter === "suivis" || (rows ?? []).some(estSuivi)).map((f) => ({
                     value: f.id,
                     label: f.label,
                     count: filteredBase.filter((r) => dansFiltre(f.id, r)).length,

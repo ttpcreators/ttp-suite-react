@@ -35,6 +35,7 @@ import { adresseDe, nomAffiche } from "../_shared/mailRecu.ts";
 import { nomDuRoster } from "../_shared/nomRoster.ts";
 import { composer, grillePrix, LIBELLES, lignesFacture, type FormatCompo } from "../_shared/prixGrille.ts";
 import { classerReponse, textesTaches } from "../_shared/reponseProspect.ts";
+import { OUVERTE_OU_SUIVIE } from "../_shared/suiviClaude.ts";
 import { readTarifGrid } from "../_shared/tarif.ts";
 import { nomsDuRoster } from "../_shared/tacheDiscreteDb.ts";
 import { str } from "../_shared/texteSur.ts";
@@ -362,7 +363,7 @@ async function etatsDesReponses(sb: SupabaseClient, reponses: readonly ReponseVu
   const [envois, rdvs, taches] = await Promise.all([
     sb.from("email_activity").select("contact_email, created_at").eq("direction", "out").in("contact_email", [...new Set(reponses.map((r) => r.email))]).gte("created_at", premier).limit(1000),
     toutLire<Json>((de, fin) => sb.from("events").select("id, date, title, description").eq("deleted", false).in("type", ["call", "reunion"]).gte("date", premier.slice(0, 10)).order("id").range(de, fin)),
-    toutLire<Json>((de, fin) => sb.from("todos").select("id, text, descr, due").eq("done", false).order("id").range(de, fin)),
+    toutLire<Json>((de, fin) => sb.from("todos").select("id, text, descr, due").or(OUVERTE_OU_SUIVIE).order("id").range(de, fin)),
   ]);
   const jm = (j: unknown) => `${String(j).slice(8, 10)}/${String(j).slice(5, 7)}`;
   const suivi = (r: ReponseVue) => {

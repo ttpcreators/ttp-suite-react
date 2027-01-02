@@ -5,6 +5,11 @@ const { outilsVisio } = await import("./visio.ts");
 const { apresAccord, negosPerdues, prixDeLaCollab, VENTES_TOOLS } = await import("./ventes.ts");
 
 type L = Record<string, unknown>;
+/** `.or()` de PostgREST : « colonne.eq.valeur » et « colonne.ilike."%bout%" », séparés par des virgules. */
+const ou = (regle: string) => (l: L) => regle.split(",").some((r) => {
+  const [, c, op, v] = r.match(/^(\w+)\.(eq|ilike)\.(.*)$/)!;
+  return op === "eq" ? String(l[c]) === v : String(l[c] ?? "").toLowerCase().includes(JSON.parse(v).slice(1, -1).toLowerCase());
+});
 /** Une petite base en mémoire : lire, filtrer, insérer, modifier. `panne` : la table qui ne répond pas. */
 function base(t: Record<string, L[]>, panne = "") {
   let n = 0;
@@ -26,6 +31,7 @@ function base(t: Record<string, L[]>, panne = "") {
     Object.assign(q, {
       eq: (c: string, v: unknown) => (f.push((l) => l[c] === v), q),
       in: (c: string, v: unknown[]) => (f.push((l) => v.includes(l[c])), q),
+      or: (r: string) => (f.push(ou(r)), q),
       gte: cmp((a, b) => a >= b), lte: cmp((a, b) => a <= b),
       ilike: cmp((a, b) => { const m = b.replace(/\\/g, "").toLowerCase(); return m.startsWith("%") ? a.toLowerCase().includes(m.slice(1, -1)) : a.toLowerCase() === m; }),
       update: (p: L) => ((patch = p), q),
@@ -174,6 +180,7 @@ describe("les prix et le pipeline se tiennent à jour", () => {
       { email_activity: [{ id: "m", contact_email: "a@muette.test", subject: "", created_at: il_y_a(5) }] },
       { contacts: [{ id: "k", brand: "Muette", email: "x@y.test", last_contacted: il_y_a(5) }] },
       { todos: [{ id: "t", done: false, text: "Relancer Muette" }] },
+      { todos: [{ id: "t", done: true, text: "Relancer Muette", descr: "[SUIVI CLAUDE] Pas encore faite." }] },
       { events: [{ id: "e", deleted: false, date: jour(3), title: "Visio Muette" }] },
     ];
     for (const s of signes) {
@@ -181,6 +188,10 @@ describe("les prix et le pipeline se tiennent à jour", () => {
       expect((await ranger(b.sb)).text).toMatch(/déjà à jour/);
       expect(b.t.prospects[0].stage).toBe("Contact");
     }
+    // Une tâche vraiment faite n'est pas un signe de vie.
+    const faite = base({ prospects: [ligne()], todos: [{ id: "t", done: true, text: "Relancer Muette", descr: "[SUIVI TERMINÉ]" }] });
+    await ranger(faite.sb);
+    expect(faite.t.prospects[0].stage).toBe("Perdu");
     for (const p of ["email_activity", "contacts", "todos"]) {
       const b = base({ prospects: [ligne()] }, p);
       await ranger(b.sb);

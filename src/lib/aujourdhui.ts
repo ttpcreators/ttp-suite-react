@@ -6,6 +6,7 @@ import { invoiceTotals, type InvoiceDetailLike } from "./invoice";
 import { DEFAULT_COMMISSION, rateFor } from "./commission";
 import { titleCase } from "./utils";
 import { joursDepuis, type GroupeDepots } from "../../supabase/functions/_shared/depots.ts";
+import { estSuivi } from "../../supabase/functions/_shared/suiviClaude.ts";
 import type { TempsFort } from "../../supabase/functions/_shared/tempsForts.ts";
 import type { PendingDeclaration } from "./compta";
 import type { MarqueLigne } from "./marquesDuJour";
@@ -39,6 +40,7 @@ export type AujTodo = {
   priority: string | null;
   creator: string | null;
   done_at?: string | null;
+  descr?: string | null;
   subtasks?: { done: boolean }[] | null;
   /** Étiquette (« Mail », « AGENCE »…). */
   tag?: string | null;
@@ -369,7 +371,7 @@ export function buildToday(input: TodayInput): TodayResult {
   for (const t of input.todos ?? []) {
     const id = `todo:${t.id}`;
     if (!isTodoOpen(t)) {
-      if (t.done_at && localISO(new Date(t.done_at)) === today) done.push({ id, label: t.text, kind: "todo" });
+      if (t.done_at && localISO(new Date(t.done_at)) === today && !estSuivi(t)) done.push({ id, label: t.text, kind: "todo" });
       continue;
     }
     const due = toISODate(t.due);
