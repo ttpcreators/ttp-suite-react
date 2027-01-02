@@ -672,7 +672,7 @@ function DisposDuMois({ onDone }: { onDone: () => void }) {
           </button>
         )}
         <HelpTip title="Dispos du mois">
-          <p>Une liste « Dispos de {moisLabel(cur)} » pour les agences : les créateurs actifs, leurs chiffres à jour, un prix agence indicatif (barème de la page Tarifs, seulement quand les vues sont mesurées) et les catégories prises en exclusivité, sans nommer la marque.</p>
+          <p>Une liste « Dispos de {moisLabel(cur)} » pour les agences : les créateurs actifs, leurs chiffres à jour, un prix agence indicatif (Instagram : la grille de la page Tarifs ; TikTok : seulement quand ses vues sont mesurées) et les catégories prises en exclusivité, sans nommer la marque.</p>
           <p>Une liste par mois, faite toute seule le 1er. Le lien ne change pas.</p>
         </HelpTip>
       </div>

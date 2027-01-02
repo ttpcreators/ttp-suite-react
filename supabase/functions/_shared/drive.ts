@@ -51,12 +51,36 @@ export async function ensureFolder(token: string, name: string, parent: string |
   return String(res.id);
 }
 
+/** Au-delà, l'envoi en une fois n'est plus prévu par Drive : il se fait en deux temps. */
+const ENVOI_SIMPLE_MAX = 5 * 1024 * 1024;
+
+/** Envoi en deux temps : la fiche, puis les octets tels quels. */
+async function envoiEnDeuxTemps(token: string, methode: "POST" | "PATCH", chemin: string, fiche: Record<string, unknown>, mime: string, octets: Uint8Array): Promise<string> {
+  const r = await fetch(`${UPLOAD}${chemin}?uploadType=resumable&fields=id&supportsAllDrives=true`, {
+    method: methode,
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": mime, "X-Upload-Content-Length": String(octets.length) },
+    body: JSON.stringify(fiche),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const texte = await r.text();
+  if (!r.ok) throw new DriveFail(driveErrorOf(r.status, texte), `${r.status} ${texte.slice(0, 200)}`, r.status);
+  const lieu = r.headers.get("location") ?? "";
+  if (!lieu.startsWith("https://www.googleapis.com/")) throw new DriveFail("drive_indisponible", "adresse d'envoi absente");
+  const res = await call(token, lieu, { method: "PUT", headers: { "Content-Type": mime }, body: octets as BodyInit });
+  return String(res.id);
+}
+
 /**
  * Envoie un fichier dans `folder`. S'il existe déjà sous ce nom, il est REMPLACÉ (même
  * fichier, nouvelle version) : relancer la sauvegarde du mois ne crée pas de doublon.
  */
 export async function putFile(token: string, folder: string, name: string, mimeType: string, bytes: Uint8Array): Promise<string> {
   const existing = await find(token, name, folder, false);
+  if (bytes.length > ENVOI_SIMPLE_MAX) {
+    return existing
+      ? await envoiEnDeuxTemps(token, "PATCH", `/${existing}`, {}, mimeType, bytes)
+      : await envoiEnDeuxTemps(token, "POST", "", { name, mimeType, parents: [folder] }, mimeType, bytes);
+  }
   if (existing) {
     await call(token, `${UPLOAD}/${existing}?uploadType=media&fields=id`, { method: "PATCH", headers: { "Content-Type": mimeType }, body: new Blob([bytes as BlobPart], { type: mimeType }) });
     return existing;
@@ -108,19 +132,7 @@ export async function dossierMarque(token: string, nom: string, parent: string |
 export async function creerFichier(token: string, f: { dossier: string; nom: string; mime: string; octets: Uint8Array; cle: string }): Promise<string> {
   const connu = await parMarque(token, f.cle);
   if (connu) return connu;
-  // Envoi en deux temps : la fiche, puis les octets tels quels (l'envoi en une fois s'arrête à 5 Mo).
-  const r = await fetch(`${UPLOAD}?uploadType=resumable&fields=id&supportsAllDrives=true`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": f.mime, "X-Upload-Content-Length": String(f.octets.length) },
-    body: JSON.stringify({ name: f.nom, mimeType: f.mime, parents: [f.dossier], appProperties: { ttp: f.cle } }),
-    signal: AbortSignal.timeout(30_000),
-  });
-  const texte = await r.text();
-  if (!r.ok) throw new DriveFail(driveErrorOf(r.status, texte), `${r.status} ${texte.slice(0, 200)}`, r.status);
-  const lieu = r.headers.get("location") ?? "";
-  if (!lieu.startsWith("https://www.googleapis.com/")) throw new DriveFail("drive_indisponible", "adresse d'envoi absente");
-  const res = await call(token, lieu, { method: "PUT", headers: { "Content-Type": f.mime }, body: f.octets as BodyInit });
-  return String(res.id);
+  return await envoiEnDeuxTemps(token, "POST", "", { name: f.nom, mimeType: f.mime, parents: [f.dossier], appProperties: { ttp: f.cle } }, f.mime, f.octets);
 }
 
 /** Les octets d'un fichier créé par l'app (null s'il n'est plus dans Drive). */
