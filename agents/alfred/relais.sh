@@ -10,6 +10,7 @@
 set -u
 ici=${0:A:h}
 cd "$ici" || exit 1
+source ./verrou.sh || exit 1
 AGENTS="$HOME/Library/LaunchAgents"
 NOMS=(com.ttp.alfred com.ttp.alfred.ecoute com.ttp.alfred.maj)
 case "${1:-etat}" in
@@ -23,8 +24,7 @@ case "${1:-etat}" in
     # La mémoire de l'iMac, sauvegardée chaque heure, arrive ici avant le premier message.
     node sauvegarde.mjs remettre || { print "Sa mémoire n'est pas arrivée : vérifie la connexion, puis relance. Rien n'est lancé."; exit 1; }
     for nom in $NOMS; do
-      launchctl bootout "gui/$(id -u)/$nom" 2>/dev/null
-      launchctl bootstrap "gui/$(id -u)" "$AGENTS/$nom.plist"
+      relancer_service "$nom" || { print "macOS refuse de lancer Alfred : redémarre ce Mac, puis relance zsh relais.sh prendre."; exit 1; }
     done
     date '+%Y-%m-%d %H:%M' > etat/relais-depuis
     node telegram.mjs texte "Je tourne maintenant sur la machine de secours, avec toute ma mémoire." >/dev/null 2>&1
