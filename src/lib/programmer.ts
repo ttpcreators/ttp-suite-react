@@ -34,5 +34,5 @@ export function contexte(...lignes: [string, string | null | undefined][]): stri
 
 export function programmer(r: RdvPrepare): void {
   requestIntent("event:new", JSON.stringify(r));
-  window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "planning" }));
+  window.dispatchEvent(new CustomEvent("ttp-navigate", { detail: "planning:agenda" }));
 }
