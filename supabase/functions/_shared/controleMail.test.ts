@@ -27,6 +27,8 @@ describe("marque", () => {
     expect(refusMarque("Nova × Léa", "Comme pour Filaya, on peut faire un reel.", "Nova", connues)).toBeNull();
     expect(refusMarque("Bonjour", "Voici la vidéo.", "Nova", connues)).toBeNull();
     expect(refusMarque("Bonjour", "Voici la vidéo Filaya.", "", connues)).toBeNull();
+    // Une fiche créée depuis un mail : l'adresse à la place de la marque.
+    expect(refusMarque("Bonjour", "Voici la vidéo Filaya.", "julie@nova.test", connues)).toBeNull();
     expect(refusMarque("Bonjour", "Voici la vidéo Nova.", "Nova Paris", connues)).toBeNull();
   });
 });
