@@ -17,6 +17,7 @@ describe("notification de l'agence : pile sur l'objet annoncé", () => {
 
   it("post publié ou stats à 7 jours : la collab", () => {
     expect(agence({ kind: "contenu", page: "collabs", cible: OBJET })).toEqual({ open: "view", view: "collabs", item: OBJET });
+    expect(agence({ kind: "nouvelle", page: "gifting", cible: OBJET })).toEqual({ open: "view", view: "gifting", item: OBJET });
   });
 
   it("sans objet : la fiche du créateur pour un cadeau, un contact, un mail ou une nouvelle", () => {

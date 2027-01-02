@@ -1,6 +1,7 @@
 import { supabase } from "./supabase";
 import { CONCEPT_COLS, conceptColumnsMissing, type BriefConcept } from "./briefConcept";
 import { signalBell } from "./bellRefresh";
+import { markActivityRead } from "./useActivityEvents";
 
 /*
  * Accès base de « J'ai lu » et du concept d'un brief (logique pure : briefConcept.ts).
@@ -38,8 +39,10 @@ export function proposeConcept(id: string, concept: string, link: string | null)
 }
 
 /** Agence : valider le concept proposé. */
-export function validateConcept(id: string): Promise<BriefConcept | null> {
-  return patchBrief(id, { concept_status: "valide", concept_validated_at: new Date().toISOString() });
+export async function validateConcept(id: string): Promise<BriefConcept | null> {
+  const r = await patchBrief(id, { concept_status: "valide", concept_validated_at: new Date().toISOString() });
+  if (r) void markActivityRead("brief", id); // sinon « Du nouveau sur un brief » prend sa place dans la cloche
+  return r;
 }
 
 /**

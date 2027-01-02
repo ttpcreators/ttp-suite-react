@@ -21,7 +21,7 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 }
 
 /** Page à ouvrir quand le type de la notification ne suffit pas à la dire (avec `item`). */
-export type PageNotif = "collabs" | "planning";
+export type PageNotif = "collabs" | "planning" | "gifting";
 /** `cible` à part de `item` : un serveur pas encore à jour ouvrirait l'objet sur la mauvaise page. */
 const objetVise = (item?: string, page?: PageNotif) => (!item ? {} : page ? { page, cible: item } : { item });
 

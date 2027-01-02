@@ -16,6 +16,7 @@ import { mentionsAPrevenir, pageDeCible, texteMention } from "../../supabase/fun
 import { closeMailThreadNotifications } from "./appBadge";
 import { activityText } from "../../supabase/functions/_shared/activityText";
 import { isOverdueInvoice } from "./relance";
+import { COLONNES_TRACE, lignesCreateurs, type TraceCreateur } from "./clocheCreateurs";
 import { upcomingBirthdays } from "../../supabase/functions/_shared/birthdays";
 import { ilYAJours, kitsOuvertsHier, type Ouverture } from "./mediakitOuvertures";
 import { couper } from "../../supabase/functions/_shared/texteSur.ts";
@@ -131,9 +132,9 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
         (st) => (lastApp = st),
         () => lastApp,
       ),
-      supabase.from("todos").select("id,text,creator,created_at").eq("source", "creator").gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(8),
-      supabase.from("ideas").select("id,text,creator,created_at").eq("source", "creator").gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(8),
-      supabase.from("events").select("id,title,who,created_at").eq("source", "creator").or("deleted.is.null,deleted.eq.false").gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(8),
+      supabase.from("todos").select("id,text,creator,created_at").eq("source", "creator").gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(30),
+      supabase.from("ideas").select("id,text,creator,created_at").eq("source", "creator").gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(30),
+      supabase.from("events").select("id,title,who,created_at").eq("source", "creator").or("deleted.is.null,deleted.eq.false").gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(30),
       // « * » : marche avant/après la colonne read_at (mail ouvert dans Gmail ou Spark).
       supabase.from("email_activity").select("*").eq("direction", "in").gte("created_at", emailSince).order("created_at", { ascending: false }).limit(8),
       // Bugs remontés par l'app (agence uniquement via RLS), non résolus : seulement les colonnes
@@ -154,7 +155,9 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
       supabase.from("briefs").select("id,brand,creator,collab_id,concept,concept_status,concept_at").eq("concept_status", "propose"),
       // Compteur anonyme des media kits (SQL 2026-12-16 ; table absente : aucune ligne).
       supabase.from("mediakit_ouvertures").select("creator_id,jour,n").eq("jour", ilYAJours(todayStr, 1)),
-    ]).then(([inv, br, ev, app, tdC, idC, evC, mailIn, bugs, mailAvis, mailNotes, team, names, crea, conc, kits]) => {
+      // Tout le reste de ce qu'un créateur fait dans son espace (src/lib/clocheCreateurs.ts).
+      supabase.from("activity_events").select(COLONNES_TRACE).eq("target", "agency").gte("updated_at", weekAgo).order("updated_at", { ascending: false }).limit(300),
+    ]).then(([inv, br, ev, app, tdC, idC, evC, mailIn, bugs, mailAvis, mailNotes, team, names, crea, conc, kits, traces]) => {
       if (!alive()) return;
       if (inv.error || br.error || ev.error) {
         console.error("Chargement des notifications échoué:", { inv: inv.error, br: br.error, ev: ev.error });
@@ -308,6 +311,9 @@ export function useNotifications(enabled = true): { items: NotificationItem[]; d
           }),
         );
       }
+      // Un concept proposé ou un brief « À valider » a déjà sa ligne.
+      const briefsDits = new Set([...(br.data ?? []), ...(conc.data ?? [])].map((b) => String((b as { id: string }).id)));
+      if (bellCreator && !traces.error) out.push(...lignesCreateurs(((traces.data as TraceCreateur[]) ?? []).filter((x) => x.object_type !== "brief" || !briefsDits.has(x.object_id)), agoLabel));
       // Emails reçus sur la boîte agence (remplis par gmail-poll) — désactivable.
       const bellEmail = prefs.emailReceivedBell !== false;
       if (bellEmail && mailIn && !mailIn.error) {

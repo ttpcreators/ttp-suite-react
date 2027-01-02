@@ -14,7 +14,7 @@
  */
 
 export type ActivityObject = "todo" | "idea" | "brief" | "mail" | "document" | "creator";
-export type ActivityWhat = "new" | "text" | "description" | "subtask" | "progress" | "update" | "note" | "status" | "done";
+export type ActivityWhat = "new" | "text" | "description" | "subtask" | "progress" | "update" | "note" | "status" | "done" | "file";
 
 export type ActivityEvent = {
   id: string;
@@ -146,6 +146,7 @@ export function champsModifies(excerpts: readonly (string | null | undefined)[])
 /** Ce qui a changé, en mots simples (« Nouvelle sous-tâche »). */
 const WHAT_FR: Record<string, string> = {
   new: "Nouveau",
+  file: "Fichier ajouté",
   text: "Texte modifié",
   description: "Description modifiée",
   subtask: "Nouvelle sous-tâche",

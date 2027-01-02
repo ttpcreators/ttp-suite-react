@@ -528,13 +528,6 @@ export function Contacts() {
   useIntent("contacts:marque", (nom) => {
     if (nom?.trim()) ouvrirMarque(nom.trim());
   });
-  // Notification sur un contact : sa fiche, à droite ou en feuille.
-  useIntent("contact:voir", (id) => {
-    if (!id) return;
-    setMarque(null);
-    setSelId(id);
-    setSheetOpen(!isDesktop);
-  });
   const [formOpen, setFormOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [brand, setBrand] = useState("");
@@ -575,6 +568,18 @@ export function Contacts() {
   const [contactFilter, setContactFilter] = useStickyState("contacts:suivi", ["all", "contacted", "never", "relancer"] as const, "all"); // déjà échangé ?
   const [cityFilter, setCityFilter] = useState<string>(""); // "" = toutes les villes
   const [origineFilter, setOrigineFilter] = useState<string>(""); // "" = toutes les origines
+  // Notification sur un contact : sa fiche, à droite ou en feuille. Les filtres se lèvent, sinon un autre s'ouvrirait.
+  useIntent("contact:voir", (id) => {
+    if (!id) return;
+    setMarque(null);
+    setTagFilter(ALL_TAGS);
+    setContactFilter("all");
+    setCityFilter("");
+    setOrigineFilter("");
+    setPageQ("");
+    setSelId(id);
+    setSheetOpen(!isDesktop);
+  });
   const iosPhone = useIosPhone(); // mode iPhone : filtres rangés dans une feuille « Filtres »
   const [touchDel, setTouchDel] = useState<string | null>(null); // suppression d'une touche en 2 temps
   const [importing, setImporting] = useState(false);

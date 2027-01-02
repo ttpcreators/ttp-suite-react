@@ -12,7 +12,7 @@ export type CibleRecue = { kind?: unknown; item?: unknown; page?: unknown; cible
 const texte = (v: unknown) => String(v ?? "").trim();
 
 /** Pages que l'app peut demander elle-même (miroir de PageNotif, src/lib/push.ts). */
-const PAGES_AGENCE = new Set(["collabs", "planning"]);
+const PAGES_AGENCE = new Set(["collabs", "planning", "gifting"]);
 const PAGES_CREATEUR: Record<string, string> = { collabs: "missions", planning: "planning" };
 
 const VUES: Record<string, string> = {

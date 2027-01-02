@@ -72,6 +72,10 @@ psql_local < "$RACINE/supabase/sql/2027-01-01-appels.sql" > /dev/null 2>&1
 psql_local < "$RACINE/supabase/sql/2027-01-01-appels-internes.sql" > /dev/null 2>&1
 psql_local < "$RACINE/supabase/sql/2027-01-01-appels-internes.sql" > /dev/null 2>&1
 
+echo "→ Migration « actions des créateurs dans la cloche » (deux fois)"
+psql_local < "$RACINE/supabase/sql/2027-01-02-actions-createurs-cloche.sql" > /dev/null
+psql_local < "$RACINE/supabase/sql/2027-01-02-actions-createurs-cloche.sql" > /dev/null
+
 echo "→ Test SQL"
 psql_local -At < "$ICI/test.sql" | grep -Ev '^[0-9a-f-]{36}$|^$' | tee /tmp/rls-freelance-sql.txt | grep -Ev '^OK ' || true
 grep -q ", 0 échec(s)" /tmp/rls-freelance-sql.txt
@@ -99,6 +103,10 @@ grep -q "tests envois, 0 échec(s)" /tmp/rls-envois.txt
 echo "→ Test « appels de Marc »"
 sed -e "/^-- MIGRATION/r $RACINE/supabase/sql/2027-01-01-appels.sql" "$ICI/test-appels.sql" | psql_local -At | grep -E "^(OK|ÉCHEC)|tests appels" | grep -Ev '^OK ' | tee /tmp/rls-appels.txt
 grep -q "tests appels, 0 échec(s)" /tmp/rls-appels.txt
+
+echo "→ Test « actions des créateurs dans la cloche »"
+psql_local -At < "$ICI/test-cloche.sql" | grep -E "^(OK|ÉCHEC)|tests cloche" | grep -Ev '^OK ' | tee /tmp/rls-cloche.txt
+grep -q "tests cloche, 0 échec(s)" /tmp/rls-cloche.txt
 
 echo "→ Test API (HTTP)"
 eval "$(cd "$LOCAL" && supabase status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=' | sed 's/^/export /')"
