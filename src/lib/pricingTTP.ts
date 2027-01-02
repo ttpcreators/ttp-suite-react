@@ -373,7 +373,7 @@ export const PACK_EN_PLUS = ["instagram.story", "tiktok.video"];
  *   1. Essentiel : la demande telle quelle ;
  *   2. Pack : la demande + une séquence de stories + un TikTok (seulement les formats dont
  *      on connaît les vues : rien n'est estimé) ;
- *   3. Ambassadrice 3 mois : le pack trois fois, avec la remise partenariat (volume écrit).
+ *   3. Trois mois (le nom de la page de vente, `_shared/pageVente.ts`) : le pack trois fois, avec la remise partenariat (volume écrit).
  * Une option sans prix (vues manquantes) ou identique à la précédente est retirée.
  */
 export function troisOptions(
@@ -400,6 +400,6 @@ export function troisOptions(
   };
   push("Essentiel", lignes(essentiel), { ...deal, lines: essentiel });
   push("Pack", lignes(pack), { ...deal, lines: pack });
-  push("Ambassadrice 3 mois", `${lignes(pack)}, chaque mois pendant 3 mois`, { ...deal, lines: troisMois, partnership: true, volumeWritten: true });
+  push("Trois mois", `${lignes(pack)}, chaque mois pendant 3 mois`, { ...deal, lines: troisMois, partnership: true, volumeWritten: true });
   return out;
 }

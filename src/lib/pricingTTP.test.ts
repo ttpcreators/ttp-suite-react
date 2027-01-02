@@ -5,6 +5,7 @@ import {
   splitHT, suggestedCoef, tarifAlerts, tarifCopyText, tarifGaps, tarifQuoteLines, tarifViews, type TarifDeal,
   troisOptions,
 } from "./pricingTTP";
+import { nouvellePage } from "../../supabase/functions/_shared/pageVente.ts";
 
 const g = DEFAULT_TARIF_GRID;
 const deal = (p: Partial<TarifDeal>): TarifDeal => ({ ...EMPTY_DEAL, ...p });
@@ -153,9 +154,9 @@ describe("troisOptions (devis en 3 options)", () => {
     key === "instagram.story" ? { key, label: "Story Instagram (séquence de 3)", qty: 1, views: 8000 }
     : key === "tiktok.video" ? { key, label: "Vidéo TikTok", qty: 1, views: 20000 }
     : null;
-  it("Essentiel, Pack, Ambassadrice 3 mois, du moins cher au plus cher", () => {
+  it("Essentiel, Pack, Trois mois, du moins cher au plus cher", () => {
     const o = troisOptions({ ...EMPTY_DEAL, lines: [reel] }, g, 200, ajout);
-    expect(o.map((x) => x.titre)).toEqual(["Essentiel", "Pack", "Ambassadrice 3 mois"]);
+    expect(o.map((x) => x.titre)).toEqual(["Essentiel", "Pack", "Trois mois"]);
     expect(o[1].resume).toBe("Reel Instagram, Story Instagram (séquence de 3), Vidéo TikTok");
     expect(o[0].result.target).toBeLessThan(o[1].result.target);
     expect(o[1].result.target).toBeLessThan(o[2].result.target);
@@ -164,7 +165,11 @@ describe("troisOptions (devis en 3 options)", () => {
   });
   it("un format sans vues n'est pas ajouté au pack (rien d'estimé)", () => {
     const o = troisOptions({ ...EMPTY_DEAL, lines: [reel] }, g, 200, (k) => (k === "tiktok.video" ? { key: k, label: "Vidéo TikTok", qty: 1, views: 0 } : null));
-    expect(o.map((x) => x.titre)).toEqual(["Essentiel", "Ambassadrice 3 mois"]);
+    expect(o.map((x) => x.titre)).toEqual(["Essentiel", "Trois mois"]);
+  });
+  it("l'option sur trois mois porte le nom de la page de vente", () => {
+    const noms = nouvellePage({ marque: "Marque Test", jour: "2027-01-02", createurs: [] }).formules.map((f) => f.nom);
+    expect(noms).toContain(troisOptions({ ...EMPTY_DEAL, lines: [reel] }, g, 200, ajout)[2].titre);
   });
   it("sans prix calculable : aucune option", () => {
     expect(troisOptions({ ...EMPTY_DEAL, lines: [{ ...reel, views: 0 }] }, g, 200, () => null)).toEqual([]);
