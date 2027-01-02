@@ -889,7 +889,7 @@ html.app-iphone:not(.dark) .boot-card { background: var(--panel); }
   background: var(--field);
   box-shadow: none;
 }
-.app-iphone:not([data-theme="verre"]) .shell-panel :is(.bg-surface, .bg-card):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-\[26px\], .rounded-3xl):not(.border) {
+.app-iphone:not([data-theme="verre"]) .shell-panel :is(.bg-surface, .bg-card):is(.rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-\[26px\], .rounded-3xl):not(.border, .initiales-vives) {
   border-radius: var(--tuile);
   box-shadow: none;
 }
