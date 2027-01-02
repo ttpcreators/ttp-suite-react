@@ -3,7 +3,7 @@ import { insertCreatorDoc } from "./creatorDocsDb";
 import { nomDepotContenu, texteDepotContenu, type ContenuEnvoi } from "./contenuEnvoye";
 
 /*
- * « C'est fait » sur un contenu à rendre (page Aujourd'hui du créateur) : dépôt d'un petit
+ * « Envoyer un lien » sur un contenu à rendre (`envoi-lien.tsx`) : dépôt d'un petit
  * fichier texte dans SON dossier, comme « Envoyer mon contenu » (mêmes droits : règles
  * documents_creator_insert et documents_obj_creator_insert, chemin creator-uploads/<compte>/).
  * La base pose le repère « nouveau » de l'agence (documents_activity, SQL 2026-11-27) : le
