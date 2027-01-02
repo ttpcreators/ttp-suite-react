@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_TARIF_GRID } from "./tarif.ts";
 import { priceTarif, EMPTY_DEAL } from "../../../src/lib/pricingTTP";
+import { entreeRoster, grillePrix, prixPacks } from "./prixGrille.ts";
 import {
   bornesMois, disposDuMois, disposTexte, indispoTexte, indisposDe, mediane, moisCourant, moisDecale, moisLabel, nombre, prixContenu, reseauxDe,
   hasardSlug, slugDispos, statutDispo, tacheDispos, titreDispos, type DisposCreatorRow,
@@ -71,14 +72,14 @@ describe("dispos du mois : réseaux et prix", () => {
     expect(r).toEqual([{ key: "tiktok", handle: "x.y", url: "https://www.tiktok.com/@x.y", followers: 45800, views: null, viewsKind: null, er: 7.8, erBase: "vues", source: "kit" }]);
     expect(reseauxDe({ name: "Vide", instagram: "@vide" })).toEqual([]);
   });
-  it("le prix d'un contenu est celui de la page Tarifs (coefficient 1, production simple, plancher)", () => {
+  it("TikTok : le prix d'un contenu est celui de la page Tarifs (coefficient 1, production simple, plancher)", () => {
     const g = DEFAULT_TARIF_GRID;
-    for (const [views, key] of [[563, "tiktok.video"], [40000, "instagram.reel"], [9000, "tiktok.video"]] as const) {
+    for (const [views, key] of [[563, "tiktok.video"], [40000, "tiktok.video"], [9000, "tiktok.video"]] as const) {
       const ref = priceTarif({ ...EMPTY_DEAL, lines: [{ key, label: key, qty: 1, views }] }, g, g.floor);
       expect(prixContenu(views, g.cpm[key], g, g.floor)).toBe(ref.target);
     }
     expect(prixContenu(563, 18, g, 200)).toBe(200); // relevé au plancher
-    expect(prixContenu(40000, 25, g, 200)).toBe(1150);
+    expect(prixContenu(40000, 18, g, 200)).toBe(870);
   });
 });
 
@@ -105,28 +106,44 @@ describe("dispos du mois : la sélection", () => {
     expect(r.selection).toMatchObject({ v: 1, mois: "2026-12", moisLabel: "décembre 2026", genereLe: NOW.toISOString() });
     expect(r.selection.conditions).toContain("+25 % par tranche de 3 mois");
   });
-  it("prix seulement là où les vues sont mesurées ; pas de story ni de pack inventés", () => {
+  // Le 1er janvier 2027, la liste de janvier disait « prix sur demande » pour les douze créateurs : le calcul
+  // attendait des vues que personne ne nous donne, alors que la grille part des abonnés.
+  it("Instagram : les prix de la grille, les mêmes que la page Tarifs, sans vues mesurées", () => {
     const [zoe, tom] = r.selection.creators;
-    expect(zoe.prix).toEqual({});
+    const grille = grillePrix(entreeRoster(ZOE.ig, [], NOW.getTime()))!;
+    expect(zoe.prix).toEqual({ reel: grille.prix.reel, story: grille.prix.stories, pack: prixPacks(grille).find((p) => p.id === "visibilite")!.prix });
+    expect(zoe.prix).toEqual({ reel: 680, story: 240, pack: 780 });
     expect(tom.prix).toEqual({ tiktok: 200 });
     expect(zoe.indispos).toHaveLength(2);
+    expect(r.selection.formats.map((f) => f.key)).toEqual(["reel", "story", "pack", "tiktok"]);
+  });
+  it("jamais sous un reel déjà signé ; collabs illisibles : dit à l'agence, pas publié", () => {
+    const faire = (collabs: Parameters<typeof disposDuMois>[0]["collabs"]) => disposDuMois({ creators: [ZOE], pricingRates: {}, exclusivites: EXCLUS, collabs, mois: "2026-12", now: NOW });
+    const signee = { creator: "Zoé Testeuse", deliverables: "1 reel", cachet: "900 €", created_at: "2026-09-01T10:00:00Z", status: "active" };
+    expect(faire([signee]).selection.creators[0].prix.reel).toBe(900);
+    const sans = faire(null);
+    expect(sans.selection.creators[0].prix.reel).toBe(680);
+    expect(sans.notes.join("\n")).toContain("Collabs illisibles");
+    expect(JSON.stringify(sans.selection)).not.toContain("illisibles");
+  });
+  it("sans prix : abonnés seulement dans le media kit, ou plus de 2 millions (sur devis)", () => {
+    const faire = (c: DisposCreatorRow) => disposDuMois({ creators: [c], pricingRates: {}, exclusivites: EXCLUS, collabs: [], mois: "2026-12", now: NOW });
+    const kit = faire({ name: "Kit Seul", instagram: "@kit.seul", kit: [{ key: "instagram", followers: "45800" }] });
+    expect(kit.selection.creators[0].prix).toEqual({});
+    expect(kit.notes.join("\n")).toContain("Kit Seul : pas de prix (abonnés Instagram jamais relevés), affiché « prix sur demande ».");
+    const geant = faire({ name: "Géant", ig: { username: "geant", followers: 2_500_000 } });
+    expect(geant.selection.creators[0].prix).toEqual({});
+    expect(geant.notes.join("\n")).toContain("sur devis");
   });
   it("plancher propre au créateur", () => {
     const r2 = disposDuMois({ creators: [TOM], pricingRates: { ttpFloors: { "c-tom": 350 } }, exclusivites: [], mois: "2026-12", now: NOW });
     expect(r2.selection.creators[0].prix).toEqual({ tiktok: 350 });
   });
-  it("le pack : un de chaque format, remise package, seulement si les trois sont chiffrés", () => {
-    // Aucun relevé ne mesure les vues des stories aujourd'hui : jamais de pack.
-    const both: DisposCreatorRow = { ...TOM, ig: { followers: 50000, link: { username: "t" }, insights: { reelViews: 40000 } } };
-    const p = disposDuMois({ creators: [both], pricingRates: {}, exclusivites: [], mois: "2026-12", now: NOW }).selection.creators[0].prix;
-    expect(p).toEqual({ reel: 1150, tiktok: 200 });
-  });
   it("rien d'interne dans ce qui est publié ; les notes restent pour l'agence", () => {
     const pub = JSON.stringify(r.selection);
     expect(pub).not.toMatch(/MarqueSecrète|AutreMarque|Parfums X|Concurrent|c-zoe|210000/);
     expect(r.notes.join("\n")).toContain("Tom Fictif : exclusivité « parfum » (Parfums X) lue toute seule dans un contrat reçu par mail, jamais confirmée : à vérifier dans la page Exclusivités avant l'envoi");
-    expect(r.notes.join("\n")).toContain("Zoé Testeuse : pas de prix (vues des reels non mesurées, Instagram non connecté)");
-    expect(r.notes.join("\n")).toContain("Zoé Testeuse : vues instagram du media kit (210000, saisies à la main) non utilisées pour le prix.");
+    expect(r.notes.join("\n")).toContain("Prix Instagram calculé sur les abonnés seuls (likes masqués ou trop peu de posts) : Zoé Testeuse.");
     expect(r.notes.join("\n")).toContain("En Pause : en pause");
   });
   it("ligne « à confirmer » sans créateur reconnu : une note aussi, jamais publiée", () => {

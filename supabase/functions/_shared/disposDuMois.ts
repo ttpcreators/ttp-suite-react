@@ -16,9 +16,11 @@
 //  - vues d'un contenu : la MÉDIANE des derniers contenus quand le relevé donne les vues de
 //    chaque contenu, sinon la moyenne mesurée par le relevé. Les vues saisies à la main dans
 //    le media kit ne servent ni à l'affichage ni au prix (non vérifiées) ;
-//  - prix agence indicatif = prix de base de la méthode TARIF (page Tarifs) : vues ÷ 1000 ×
-//    CPM du format × 1 (coefficient neutre) + production simple, jamais sous le plancher du
-//    créateur. Sans vues mesurées : pas de prix ;
+//  - prix Instagram (reel, lot de 3 stories, pack) = la grille (prixGrille.ts), comme la page Tarifs,
+//    les pages de vente et `grille_prix` : un seul prix partout (Gianni, 12 décembre 2026). Jusqu'au
+//    2 janvier 2027, c'était vues × CPM : sans vues mesurées, toute la liste disait « prix sur demande » ;
+//  - prix TikTok = prix de base de la méthode TARIF (page Tarifs) : vues ÷ 1000 × CPM + production
+//    simple, jamais sous le plancher du créateur. Sans vues mesurées : pas de prix ;
 //  - exclusivités : seulement la catégorie et les dates, JAMAIS la marque ni ses concurrents
 //    (choix le plus prudent : une exclusivité n'est pas forcément publique). Une catégorie
 //    vague (« même catégorie de produits ») devient « une catégorie de produits (nous
@@ -28,16 +30,18 @@
 //    reconnu), que la fonction du 1er du mois range aussi dans une tâche (`tacheDispos`).
 // ============================================================================
 
+import { lireCachet } from "./cachet.ts";
+import { entreeRoster, grillePrix, nomCle, prixPacks, reelsSignes, type CollabPrix, type Grille } from "./prixGrille.ts";
 import { creatorFloor, readTarifGrid, textePub, type TarifGrid } from "./tarif.ts";
 import { foldName, memeCreateur, readExclusivites, type Exclusivite } from "./exclusivites.ts";
 
 export type DisposFormat = "reel" | "story" | "tiktok" | "pack";
-/** Formats clés des dispos, avec le format de la méthode TARIF qu'ils utilisent. */
-export const DISPOS_FORMATS: { key: DisposFormat; label: string; tarif: string | null }[] = [
-  { key: "reel", label: "Reel Instagram", tarif: "instagram.reel" },
-  { key: "story", label: "Story Instagram (séquence de 3)", tarif: "instagram.story" },
-  { key: "tiktok", label: "Vidéo TikTok", tarif: "tiktok.video" },
-  { key: "pack", label: "Pack Reel + story + TikTok", tarif: null },
+/** Formats affichés, dans l'ordre de la page (le site écrit ces noms tels quels). */
+export const DISPOS_FORMATS: { key: DisposFormat; label: string }[] = [
+  { key: "reel", label: "Reel Instagram" },
+  { key: "story", label: "Lot de 3 stories" },
+  { key: "pack", label: "Pack reel + 3 stories" },
+  { key: "tiktok", label: "Vidéo TikTok" },
 ];
 
 export type DisposReseau = {
@@ -250,21 +254,19 @@ export function prixContenu(views: number, cpm: number, g: TarifGrid, plancher: 
 }
 
 /**
- * Prix agence indicatifs : Reel (vues des reels), story (aucun relevé ne mesure les vues des
- * stories pour l'instant : pas de prix), TikTok (vues des vidéos), pack = un de chaque, avec la
- * remise package de la grille, seulement quand les trois sont chiffrés.
+ * Prix agence indicatifs : Instagram par la grille (reel, lot de 3 stories, le pack des deux à son prix de la page
+ * Tarifs), TikTok par les vues de ses vidéos. Un prix « sur devis » (plus de 2 millions d'abonnés) n'est pas affiché.
  */
-export function prixDe(reseaux: readonly DisposReseau[], g: TarifGrid, plancher: number): Partial<Record<DisposFormat, number>> {
+export function prixDe(reseaux: readonly DisposReseau[], grille: Grille | null, g: TarifGrid, plancher: number): Partial<Record<DisposFormat, number>> {
   const prix: Partial<Record<DisposFormat, number>> = {};
-  const ig = reseaux.find((r) => r.key === "instagram");
-  const tt = reseaux.find((r) => r.key === "tiktok");
-  if (ig?.views) prix.reel = prixContenu(ig.views, g.cpm["instagram.reel"], g, plancher);
-  if (tt?.views) prix.tiktok = prixContenu(tt.views, g.cpm["tiktok.video"], g, plancher);
-  if (prix.reel && prix.story && prix.tiktok) {
-    const sum = prix.reel + prix.story + prix.tiktok;
-    const remise = 3 >= g.packMin ? g.packPct : 0;
-    prix.pack = Math.max(plancher * 3, Math.round(sum * (1 - remise / 100)));
+  if (grille && !grille.surDevis) {
+    prix.reel = grille.prix.reel;
+    prix.story = grille.prix.stories;
+    const pack = prixPacks(grille).find((p) => p.id === "visibilite");
+    if (pack) prix.pack = pack.prix;
   }
+  const tt = reseaux.find((r) => r.key === "tiktok");
+  if (tt?.views) prix.tiktok = prixContenu(tt.views, g.cpm["tiktok.video"], g, plancher);
   return prix;
 }
 
@@ -307,19 +309,23 @@ export type DisposInput = {
   pricingRates: unknown;
   /** `exclusivites` du blob agence. */
   exclusivites: unknown;
+  /** Collabs de 12 mois : la grille ne descend jamais sous les reels déjà signés. null : illisibles. */
+  collabs?: readonly CollabPrix[] | null;
   mois: string;
   now: Date;
 };
 
 export function conditionsDispos(g: TarifGrid): string {
-  return `Prix agence indicatifs HT par contenu, production simple, sans droits d'usage, exclusivité, urgence ni paid media (droits organiques +${g.rightsPct} % par tranche de 3 mois, paid media : ${textePub(g)}). Prix sur demande quand les vues ne sont pas mesurées.`;
+  return `Prix agence indicatifs HT, sans droits d'usage, exclusivité, urgence ni publicité (droits organiques +${g.rightsPct} % par tranche de 3 mois, publicité : ${textePub(g)}). Un format sans prix : sur demande.`;
 }
 
 export function disposDuMois(input: DisposInput): DisposResultat {
   const rates = (input.pricingRates && typeof input.pricingRates === "object" ? input.pricingRates : {}) as Record<string, unknown>;
   const g = readTarifGrid(rates.ttp);
   const exclus = readExclusivites(input.exclusivites);
+  const signes = reelsSignes(input.collabs ?? [], input.now.getTime(), lireCachet);
   const notes: string[] = [];
+  const surAbonnes: string[] = [], sansTiktok: string[] = [];
   const usernames: string[] = [];
   const creators: DisposCreateur[] = [];
   const rows = [...input.creators].filter((r) => (r.name ?? "").trim()).sort((a, b) => (a.sort_order ?? 1e9) - (b.sort_order ?? 1e9));
@@ -336,7 +342,8 @@ export function disposDuMois(input: DisposInput): DisposResultat {
     }
     const reseaux = reseauxDe(row);
     const plancher = creatorFloor(rates.ttpFloors, row.id ?? null, g).value;
-    const prix = prixDe(reseaux, g, plancher);
+    const grille = grillePrix(entreeRoster(row.ig, signes.get(nomCle(row.name)), input.now.getTime()));
+    const prix = prixDe(reseaux, grille, g, plancher);
     const indispos = indisposDe(exclus, row.name ?? "", input.mois);
     const igHandle = reseaux.find((r) => r.key === "instagram")?.handle ?? cleanHandle(row.instagram);
     if (igHandle && !usernames.includes(igHandle)) usernames.push(igHandle);
@@ -352,15 +359,10 @@ export function disposDuMois(input: DisposInput): DisposResultat {
     // Pour l'agence : ce qui manque, et ce qui attend une confirmation.
     if (!reseaux.length) notes.push(`${name} : aucun chiffre (ni relevé ni media kit), affiché sans chiffres.`);
     if (!Object.keys(prix).length && reseaux.length) {
-      const why = reseaux.some((r) => r.key === "instagram") && !reseaux.find((r) => r.key === "instagram")?.views
-        ? "vues des reels non mesurées, Instagram non connecté"
-        : "vues non mesurées";
+      const why = grille?.surDevis ? "plus de 2 millions d'abonnés, sur devis" : reseaux.some((r) => r.key === "instagram") ? "abonnés Instagram jamais relevés" : "pas d'Instagram, vues non mesurées";
       notes.push(`${name} : pas de prix (${why}), affiché « prix sur demande ».`);
-    }
-    const kitViews = Array.isArray(row.kit) ? (row.kit as KitPlatform[]).filter((p) => positif(p?.avgViews) !== null) : [];
-    for (const p of kitViews) {
-      notes.push(`${name} : vues ${String(p.key ?? "")} du media kit (${String(p.avgViews)}, saisies à la main) non utilisées pour le prix.`);
-    }
+    } else if (reseaux.some((r) => r.key === "tiktok" && !r.views)) sansTiktok.push(name);
+    if (prix.reel && grille?.engagement.er === null) surAbonnes.push(name);
     for (const e of aVerifier) {
       if (!memeCreateur(e.creator, row.name ?? "")) continue;
       notees.add(e.id);
@@ -373,6 +375,10 @@ export function disposDuMois(input: DisposInput): DisposResultat {
     notes.push(`${e.creator.trim() ? `${nomPropre(e.creator)} (hors des dispos)` : "Créateur non reconnu"} : ${noteAVerifier(e)}`);
   }
   if (!exclus.length) notes.push("Aucune exclusivité enregistrée : vérifier la page Exclusivités avant l'envoi.");
+  // Une ligne pour tous : ces deux points se répètent d'un créateur à l'autre.
+  if (surAbonnes.length) notes.push(`Prix Instagram calculé sur les abonnés seuls (likes masqués ou trop peu de posts) : ${surAbonnes.join(", ")}.`);
+  if (sansTiktok.length) notes.push(`Vidéo TikTok sans prix (vues pas mesurées) : ${sansTiktok.join(", ")}.`);
+  if (input.collabs === null) notes.push("Collabs illisibles : un prix peut être sous ce qu'une marque a déjà payé. À refaire avant l'envoi.");
 
   return {
     selection: {
@@ -380,7 +386,7 @@ export function disposDuMois(input: DisposInput): DisposResultat {
       mois: input.mois,
       moisLabel: moisLabel(input.mois),
       genereLe: input.now.toISOString(),
-      formats: DISPOS_FORMATS.map(({ key, label }) => ({ key, label })),
+      formats: DISPOS_FORMATS,
       conditions: conditionsDispos(g),
       creators,
     },
