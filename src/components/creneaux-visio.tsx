@@ -102,10 +102,10 @@ export function CreneauxVisio() {
           <IosSwitch checked={c.actif} onChange={(actif) => changer((x) => ({ ...x, actif }))} label="Réservation en ligne" />
         </div>
         <div className="flex flex-wrap gap-2">
-          {[["Copier le lien", RDV_URL], ["Lien en anglais", `${RDV_URL}?l=en`]].map(([nom, lien]) => (
-            <button key={nom} type="button" className={SECOND} onClick={() => void navigator.clipboard.writeText(lien).then(() => toast("Lien copié ✓"), () => toast("Copie impossible"))}>{nom}</button>
+          {[["Copier le lien", RDV_URL, "Copier le lien de la page"], ["En anglais", `${RDV_URL}?l=en`, "Copier le lien de la page en anglais"]].map(([nom, lien, dit]) => (
+            <button key={nom} type="button" aria-label={dit} title={dit} className={SECOND} onClick={() => void navigator.clipboard.writeText(lien).then(() => toast("Lien copié ✓"), () => toast("Copie impossible"))}>{nom}</button>
           ))}
-          <a href={RDV_URL} target="_blank" rel="noreferrer" className={SECOND}>Voir la page</a>
+          <a href={RDV_URL} target="_blank" rel="noreferrer" aria-label="Voir la page de réservation" className={SECOND}>Voir</a>
         </div>
       </section>
       <ProchainsJours c={c} changer={changer} version={loading ? 0 : version + 1} />
