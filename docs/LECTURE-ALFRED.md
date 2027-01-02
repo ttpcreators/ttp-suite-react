@@ -65,6 +65,7 @@ Format (lu par le test, une ligne par nom) : `` | `nom` | table ou clé | catég
 | `agencySignature` | clé | technique | Signature de l'agence, posée par le serveur à l'envoi (_shared/sendAs.ts). |
 | `mailIgnoredSenders` | clé | technique | Expéditeurs ignorés par la relève des mails (gmail-poll). |
 | `rdvMarc` | clé | technique | Réglages de la page publique de rendez-vous (fonction rdv). |
+| `rdvListes` | clé | technique | Copie des jours fermés, des heures ouvertes et des moments bloqués de `rdvMarc`, que l'appli iPhone d'avant le 2 janvier 2027 efface en réécrivant cette clé. |
 | `notifTexts` | clé | technique | Textes des notifications, lus par daily-digest. |
 | `feHistory` | clé | technique | Historique des recherches FullEnrich, pour ne pas payer deux fois la même. |
 | `diagnosticHistory` | clé | technique | Historique de la page Diagnostic. |

@@ -165,7 +165,7 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
   const VERSEES: [string, number][] = [["Alpa Outdoor", 1600], ["Orizon Nutrition", 2000], ["Studio Velta", 1200], ["Cime Équipement", 1800]];
   const anciennes = VERSEES.map(([party, n], i) => ({ id: uid("7", 20 + i), ref: `TTP-0${30 - i}`, party, amount: euros(n), date: jour(-85 - i * 30), status: "payee", creator: nom(0), sort_order: 20 + i, created_at: iso(-100 - i * 30), paid_at: jour(-70 - i * 30), collab_id: null }));
 
-  const ideas = ["Trois erreurs avant une course", "Une journée d'entraînement sans filtre", "Mon sac pour un départ à 6 h"].map((text, i) => ({ id: uid("8", i + 1), text, creator: nom(0), status: ["À explorer", "Validée", "À explorer"][i], source: i === 1 ? "creator" : "agency", sort_order: i, subtasks: null, created_at: iso(-5 + i) }));
+  const ideas = ["Trois erreurs avant une course", "Une journée d'entraînement sans filtre", "Mon sac pour un départ à 6 h"].map((text, i) => ({ id: uid("8", i + 1), text, creator: nom(0), status: ["À explorer", "En cours", "À faire"][i], source: i === 1 ? "creator" : "agency", sort_order: i, subtasks: null, created_at: iso(-5 + i) }));
   const gifting = [["Maison Alba", "Paire de chaussures", "recu"], ["Brise Eyewear", "Lunettes de soleil", "attente"]].map(([brand, product, status], i) => ({ id: uid("9", i + 1), creator: nom(0), brand, product, value: null, contact_name: null, contact_email: null, received_on: jour(-6 - i), content_expected: "1 story", deliverables: "1 story", status, mentions: "À publier avec la mention « Produit offert ».", note: null, source: "agency", sort_order: i }));
 
   const FILS: Fil[] = [
@@ -217,7 +217,7 @@ export function donneesDemo(role: RoleDemo, maintenant: Date): DonneesDemo {
 
   const suite = role === "agency" ? donneesAgence({ uid, iso, jour, creators }) : { tables: {}, reglages: {} };
   const module_rows: Ligne[] = [
-    { id: uid("b", 1), module: "__app_state__", a: JSON.stringify({ objectifs: null, engagementHistory: mesures, creatorJournal: journal, mailSettings: { signatureHtml: SIGNATURE_DEMO, signatureOn: true, delaySec: 10 }, ...suite.reglages }), created_at: iso(-300) },
+    { id: uid("b", 1), module: "__app_state__", a: JSON.stringify({ objectifs: null, engagementHistory: mesures, creatorJournal: journal, rdvMarc: { actif: true, delaiHeures: 20, horizonJours: 14, plages: [1, 2, 3, 4, 5].map((jour) => ({ jour, debut: "10:00", fin: "18:00" })) }, mailSettings: { signatureHtml: SIGNATURE_DEMO, signatureOn: true, delaySec: 10 }, ...suite.reglages }), created_at: iso(-300) },
     { id: uid("b", 2), module: "__finance_state__", a: JSON.stringify({}), created_at: iso(-300) },
   ];
   const profil = { user_id: COMPTE_DEMO[role], role, creator_name: role === "creator" ? nom(0) : null, agency_role: role === "agency" ? "founder" : null, display_name: role === "creator" ? nom(0) : "Camille", created_at: iso(-300) };

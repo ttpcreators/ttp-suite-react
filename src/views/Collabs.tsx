@@ -158,6 +158,8 @@ const LIGNE_FAIT = "rounded-[14px] bg-panel px-3 py-2 iphone:min-h-[46px] iphone
 export function Collabs() {
   const iosPhone = useIosPhone();
   const [rows, setRows] = useState<Row[] | null>(() => getCache<Row[]>("collabs"));
+  // Relire la liste tout de suite : une collab créée ailleurs (un cadeau, un prospect) n'y est pas encore.
+  const [relire, setRelire] = useState(0);
   const [steps, setSteps] = useState<Record<string, StepRow[]>>({});
   const [missing, setMissing] = useState(false); // table pas encore créée (migration à lancer)
   // Publications de la marque repérées sur Instagram (ig-sync, chaque nuit dès l'étape 4).
@@ -228,6 +230,8 @@ export function Collabs() {
     }
   });
   const [phoneDetail, setPhoneDetail] = useState(false);
+  // Une fiche est ouverte dans Gifting ou Négociations (téléphone).
+  const [ficheOnglet, setFicheOnglet] = useState(false);
   const wide = useIsWide();
   const phone = useIsPhone();
   // Téléphone : le « + » monte dans la barre de titre (comme sur l'Accueil).
@@ -262,6 +266,7 @@ export function Collabs() {
     if (statusFilter !== "__all__" && statusFilter !== "active") setStatusFilter("active");
     setPhaseFilter("__all__");
     setCreatorFilter("");
+    if (!rows?.some((r) => r.id === id)) setRelire((n) => n + 1);
     pick(id);
   });
   const [brand, setBrand] = useState("");
@@ -346,7 +351,7 @@ export function Collabs() {
     return () => {
       active = false;
     };
-  }, [live]);
+  }, [live, relire]);
 
   const checkIg = async (row: Row) => {
     setIgBusy(row.id);
@@ -1607,7 +1612,7 @@ export function Collabs() {
 
   // Téléphone et tablette : une fiche ouverte est seule à l'écran, sans la phrase ni les filtres.
   // « Par étape » : la fiche ouverte est seule, sur tous les écrans.
-  const ficheSeule = layout === "detail" && phoneDetail && filtered.length > 0 ? "max-lg:hidden" : layout === "board" && phoneDetail && boardSel ? "hidden" : undefined;
+  const ficheSeule = onglet !== "payees" ? (ficheOnglet ? "max-lg:hidden" : undefined) : layout === "detail" && phoneDetail && filtered.length > 0 ? "max-lg:hidden" : layout === "board" && phoneDetail && boardSel ? "hidden" : undefined;
   // Toutes les collabs en cours, sans les filtres : le nombre sous le titre et la phrase disent la même chose.
   const enCours = (rows ?? []).filter((r) => isInProgress(r.status, r.step));
   const actives = enCours.length;
@@ -1660,9 +1665,9 @@ export function Collabs() {
         />
       </div>
       {onglet === "gifting" ? (
-        <EnTeteSurPlace actif={phone}><Gifting embedded /></EnTeteSurPlace>
+        <EnTeteSurPlace actif={phone}><Gifting embedded onFiche={setFicheOnglet} /></EnTeteSurPlace>
       ) : onglet === "negociations" ? (
-        <EnTeteSurPlace actif={phone}><Prospection embedded /></EnTeteSurPlace>
+        <EnTeteSurPlace actif={phone}><Prospection embedded onFiche={setFicheOnglet} /></EnTeteSurPlace>
       ) : (
       <>
 

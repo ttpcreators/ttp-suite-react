@@ -45,7 +45,7 @@ export function ClientChip({ name, email }: { name: string; email: string }) {
   const initial = (name.trim()[0] ?? "?").toUpperCase();
   return (
     <div className="flex min-w-0 max-w-full items-center gap-2.5 rounded-full border border-border bg-surface py-1.5 pl-1.5 pr-4">
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-foreground text-[13px] font-semibold text-background">{initial}</span>
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-muted text-[13px] font-semibold text-foreground">{initial}</span>
       <span className="min-w-0">
         <span className={cn("block truncate text-[13px] font-medium leading-tight", name.trim() ? "text-foreground" : "text-faint")}>
           {name.trim() || "Client à renseigner"}

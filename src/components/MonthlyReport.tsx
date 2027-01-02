@@ -127,7 +127,7 @@ function Annee({ r, lang, onMois }: { r: Report; lang: Lang; onMois: (m: string)
   const loc = lang === "en" ? "en-GB" : "fr-FR";
   return (
     <section className={CARTE}>
-      <p className="text-[13px] text-muted-foreground">{t("Depuis janvier")}</p>
+      <p className="text-[13px] text-muted-foreground">{t("Ta part facturée depuis janvier")}</p>
       <p className="mt-1.5 text-[34px] font-medium leading-none tracking-[-0.035em] tabular-nums text-foreground">{formatEuro(r.earnings.yearShare)}</p>
       <div className="mt-5 flex h-[132px] items-stretch gap-1.5">
         {r.annee.map((x) => {
@@ -162,7 +162,7 @@ function Trace({ points }: { points: PlatformStat["points"] }) {
   const xy = v.map((f, i) => [(i / (v.length - 1)) * 300, 6 + (1 - (f - bas) / ecart) * 58] as const);
   const d = xy.map(([x, y], i) => (i ? `C${(xy[i - 1][0] + x) / 2} ${xy[i - 1][1]} ${(xy[i - 1][0] + x) / 2} ${y} ${x} ${y}` : `M${x} ${y}`)).join("");
   return (
-    <svg viewBox="0 0 300 76" preserveAspectRatio="none" aria-hidden className="mt-3 block h-[68px] w-full overflow-visible text-primary">
+    <svg viewBox="0 0 300 76" preserveAspectRatio="none" aria-hidden className="mt-3 block h-[68px] w-full overflow-visible text-[var(--progres)]">
       <path d={`${d}L300 76L0 76Z`} fill="currentColor" opacity={0.12} />
       <path d={d} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
@@ -295,7 +295,7 @@ export function MonthlyReport({ name, photo = null, agencyView = false }: { name
               <ul className="flex flex-col gap-4 pt-1.5">
                 {r.apports.map((a) => (
                   <li key={a.titre} className="flex items-start gap-3">
-                    <span aria-hidden className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-foreground text-background"><Check className="h-3.5 w-3.5" /></span>
+                    <span aria-hidden className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-pill-ok text-white"><Check className="h-3.5 w-3.5" /></span>
                     <div className="min-w-0 flex-1">
                       <p className="text-[16px] leading-6 text-foreground">{a.titre}</p>
                       {a.texte && <p className="mt-0.5 text-pretty text-[14px] leading-snug text-muted-foreground">{a.texte}</p>}

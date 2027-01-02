@@ -268,7 +268,7 @@ export const EN_CREATORPAGES: Record<string, string> = {
   // Rapport mensuel (écran, PDF et phrases de src/lib/monthlyReport.ts)
   "Facturé": "Invoiced",
   "Ta part": "Your share",
-  "Depuis janvier": "Since January",
+  "Ta part facturée depuis janvier": "Your share invoiced since January",
   "En attente de paiement": "Awaiting payment",
   "Tes collabs": "Your collabs",
   "Nouvelles": "New",

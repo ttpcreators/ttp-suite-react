@@ -17,6 +17,9 @@ import { loadComptaCollabs, loadComptaInvoices, setDeclared, setTvaReglee } from
 import { ACTIVITIES, RATE_SOURCES, RATES_CHECKED, type Activity } from "@/lib/comptaRates";
 import { PageHeaderRow } from "@/components/ui/page-header";
 import { HelpTip } from "@/components/ui/help-tip";
+import { CarteTotal } from "@/components/ui/carte-total";
+import { GroupeChiffres, LigneChiffre } from "@/components/ui/lignes-chiffres";
+import { useIsPhone } from "@/lib/iosUi";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Overlay } from "@/components/mobile/ios-sheet";
 import { toast } from "@/components/ui/toast";
@@ -47,6 +50,7 @@ const todayISO = () => {
 const pct = (n: number) => `${String(Math.round(n * 100) / 100).replace(".", ",")} %`;
 
 export function Compta() {
+  const telephone = useIsPhone();
   const live = useLiveKey();
   const creators = useCreators();
   const { data: app } = useAppState<AppState>();
@@ -233,6 +237,15 @@ export function Compta() {
     );
   }
 
+  const aideDeCote = (
+    <>
+      <p>Créateurs : leur part des factures payées, pas encore versée.</p>
+      <p>URSSAF : {pct(socialRate(settings))} du chiffre d'affaires des périodes pas encore déclarées ({box.openPeriods.map(periodName).join(", ") || "aucune"}), même si la date limite est passée : tant que tu n'as pas touché « C'est déclaré », c'est encore à payer. Le chiffre d'affaires, c'est ta commission quand le créateur encaisse ou que la facture est à son nom (mandat), mais TOUT le HT d'une facture émise au nom de l'agence : c'est pour ça que ce montant peut dépasser les cotisations de « Ce que je prends ».</p>
+      <p>TVA encaissée, pas encore déclarée.</p>
+      {box.aside.tvaHorsRegime > 0 && <p>TVA à vérifier : elle est sur des factures alors que l'agence n'en facture pas. Elle est en principe due à l'État. Voir « L'année ».</p>}
+    </>
+  );
+
   return (
     <div className="flex flex-col gap-5">
       {onglets}
@@ -246,9 +259,36 @@ export function Compta() {
         </button>
       </PageHeaderRow>
 
-      {/* Compte pro */}
-      {/* Lu comme un calcul : sur le compte − à mettre de côté = vraiment disponible */}
-      <section className="grid grid-cols-1 gap-x-4 gap-y-5 rounded-[20px] bg-surface p-5 sm:p-6 md:grid-cols-[1fr_auto_1fr_auto_1fr]">
+      {/* Téléphone : ce qu'on peut dépenser d'abord, puis d'où vient ce chiffre. */}
+      {telephone && (
+        <>
+          <CarteTotal
+            label="Vraiment disponible"
+            aide={
+              <HelpTip title="Vraiment disponible">
+                <p>Ce qui est sur le compte pro, moins ce qu'il faut mettre de côté.</p>
+                <p>Sur le compte pro : {formatEuro(box.encaisse)} arrivés (factures payées et commissions reçues), moins {formatEuro(box.verse)} versés aux créateurs. Une estimation : les autres dépenses de l'agence n'y sont pas.</p>
+              </HelpTip>
+            }
+            valeur={formatEuro(box.dispo)}
+            note={box.dispo < 0 ? undefined : "Ce que l'agence peut dépenser"}
+            retard={box.dispo < 0 ? "Il manque de quoi tout mettre de côté" : undefined}
+            blocs={[
+              { label: "Sur le compte pro", valeur: formatEuro(box.solde) },
+              { label: "À mettre de côté", valeur: formatEuro(aside) },
+            ]}
+          />
+          <GroupeChiffres titre="À mettre de côté" aide={aideDeCote}>
+            <LigneChiffre titre="Créateurs" detail="Leur part, pas encore versée" valeur={formatEuro(box.aside.createurs)} />
+            <LigneChiffre titre="URSSAF" detail={`${pct(socialRate(settings))} de ${formatEuro(box.openCA)} encaissés`} valeur={formatEuro(box.aside.urssaf)} />
+            {(box.aside.tva > 0 || box.tvaDeclared > 0) && <LigneChiffre titre="TVA à déclarer" detail={box.tvaDeclared > 0 ? `${formatEuro(box.tvaDeclared)} déjà déclarés cette année` : undefined} valeur={formatEuro(box.aside.tva)} />}
+            {box.aside.tvaHorsRegime > 0 && <LigneChiffre titre="TVA à vérifier" valeur={<span className="text-wait">{formatEuro(box.aside.tvaHorsRegime)}</span>} onClick={() => setOnglet("annee")} />}
+          </GroupeChiffres>
+        </>
+      )}
+
+      {/* Ordinateur, le compte pro. Lu comme un calcul : sur le compte − à mettre de côté = vraiment disponible */}
+      <section className="grid grid-cols-1 gap-x-4 gap-y-5 rounded-[20px] bg-surface p-5 max-md:hidden sm:p-6 md:grid-cols-[1fr_auto_1fr_auto_1fr]">
         <div className="px-1 py-1">
           <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
             Sur le compte pro
@@ -263,12 +303,7 @@ export function Compta() {
         <div className="px-1 py-1">
           <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
             À mettre de côté
-            <HelpTip title="À mettre de côté">
-              <p>Créateurs : leur part des factures payées, pas encore versée.</p>
-              <p>URSSAF : {pct(socialRate(settings))} du chiffre d'affaires des périodes pas encore déclarées ({box.openPeriods.map(periodName).join(", ") || "aucune"}), même si la date limite est passée : tant que tu n'as pas touché « C'est déclaré », c'est encore à payer. Le chiffre d'affaires, c'est ta commission quand le créateur encaisse ou que la facture est à son nom (mandat), mais TOUT le HT d'une facture émise au nom de l'agence : c'est pour ça que ce montant peut dépasser les cotisations de « Ce que je prends ».</p>
-              <p>TVA encaissée, pas encore déclarée.</p>
-              {box.aside.tvaHorsRegime > 0 && <p>TVA à vérifier : elle est sur des factures alors que l'agence n'en facture pas. Elle est en principe due à l'État. Voir « L'année ».</p>}
-            </HelpTip>
+            <HelpTip title="À mettre de côté">{aideDeCote}</HelpTip>
           </div>
           <div className="mt-1.5 text-[26px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[36px]">{formatEuro(aside)}</div>
           <div className="mt-2 flex flex-col gap-0.5 text-[12px] tabular-nums text-muted-foreground">
@@ -434,7 +469,7 @@ function Declarations({ pending, recent, settings, busy, onDeclare }: {
               <div key={`${d.kind}:${d.period}`} className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-0">
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="truncate text-[14px] font-medium text-foreground">{d.title}</span>
+                    <span className="min-w-0 text-[14px] font-medium leading-snug text-foreground">{d.title}</span>
                     {d.late && <StatusPill tone="late" size="xs">En retard</StatusPill>}
                   </div>
                   <div className="mt-0.5 text-[12px] leading-snug tabular-nums text-muted-foreground">

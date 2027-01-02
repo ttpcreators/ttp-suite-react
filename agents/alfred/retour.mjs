@@ -17,7 +17,7 @@ const fichier = (here) => join(here, "etat/retour.json");
 const html = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const plat = (s) => String(s ?? "").normalize("NFD").replace(/\p{M}/gu, "").replace(/[’ʼ]/g, "'").toLowerCase();
 
-const DEBRIEF = /^\/(?:point|tour)\b|\b(?:debrief\w*|quoi de neuf|du nouveau|tiens[- ]moi au courant|remets?[- ]moi dans le bain|fais[- ]moi (?:un|le) (?:point|resume)|ou (?:j'en suis|on en est|en est[- ]on)|ce que j'ai (?:rate|loupe|manque)|s'est passe quoi)\b|\b(?:qu'est[- ]ce qu\w*|quoi|ce que|c'est quoi)\b[^.?!]{0,25}\b(?:je (?:dois|peux) faire|j'ai a faire|il me reste|j'ai (?:rate|loupe|manque)|s'est passe)\b/;
+const DEBRIEF = /^\/(?:point|tour)\b|\b(?:debrief\w*|quoi de neuf|du nouveau|tiens[- ]moi au courant|remets?[- ]moi dans le bain|fais[- ]moi (?:un|le) (?:point|resume)|ou (?:j'en suis|on en est|en est[- ]on)|ce que j'ai (?:rate|loupe|manque)|j'ai (?:rate|loupe|manque) quoi|s'est passe quoi)\b|\b(?:qu'est[- ]ce qu\w*|quoi|ce que|c'est quoi)\b[^.?!]{0,25}\b(?:je (?:dois|peux) faire|j'ai a faire|il me reste|j'ai (?:rate|loupe|manque)|s'est passe)\b/;
 /** Il demande lui même où il en est : Alfred répond, le programme n'ajoute rien. */
 export const demandeDebrief = (texte) => DEBRIEF.test(plat(texte).trim());
 

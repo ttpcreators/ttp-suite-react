@@ -36,7 +36,7 @@ const CLES_BLOB = [
   "folderTabTones", "gianniCommission", "hiddenPages", "invoiceBankAccounts", "invoiceDetails", "invoiceIssuer", "invoiceReminders", "itemNotes",
   "mailIgnoredSenders", "mailModelFavorites", "mailSettings", "mailSignatures", "mailTemplates", "mediakitMailTemplates", "notes",
   "notifDismissed", "notifPrefs", "notifTexts", "objByMonth", "pinnedPages", "poolTracking", "pricingRates", "prospectIssue", "prospectMailTemplates",
-  "prospectPerte", "prospectRelais", "prospectSettings", "prospectSuivi", "quotes", "rdvMarc", "representationConfigs", "sourcingRejects", "statsSnapshots",
+  "prospectPerte", "prospectRelais", "prospectSettings", "prospectSuivi", "quotes", "rdvListes", "rdvMarc", "representationConfigs", "sourcingRejects", "statsSnapshots",
   "trashBin", "ugcRoster", "usageRights", "widgetKey",
 ];
 

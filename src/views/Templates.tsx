@@ -1,3 +1,4 @@
+import { useIsPhone } from "@/lib/iosUi";
 import { useState, useEffect } from "react";
 import { Copy, Search, Eye, X, LayoutGrid, List as ListIcon, Pencil, Trash2 } from "@/components/icons";
 import { useSearch, matchQuery } from "@/lib/search";
@@ -59,6 +60,7 @@ export function Templates() {
   // Vue des modèles (mémorisée) + aperçu plein texte (le corps est tronqué en carte).
   // Défaut = LISTE ; on ne retombe sur « cartes » que si c'est le choix explicite mémorisé.
   // localStorage protégé : peut lever (navigation privée, stockage bloqué).
+  const telephone = useIsPhone();
   const [viewT, setViewT] = useState<"cards" | "list">(() => {
     try {
       return localStorage.getItem("ttp:tpl-view") === "cards" ? "cards" : "list";
@@ -215,13 +217,6 @@ export function Templates() {
           />
         )}
       </PageHeaderRow>
-      <p className="mb-4 text-sm text-muted-foreground">
-        Copie un modèle, puis remplace{" "}
-        <code className="rounded bg-rowhover px-1 py-0.5 text-xs text-foreground">{"{marque}"}</code> et{" "}
-        <code className="rounded bg-rowhover px-1 py-0.5 text-xs text-foreground">{"{créateur}"}</code> avant
-        d'envoyer.
-      </p>
-
       <InlineForm
         open={showForm}
         title={editing ? "Modifier le modèle" : "Nouveau modèle"}
@@ -247,27 +242,27 @@ export function Templates() {
       </InlineForm>
 
       {!loading && (
-        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-6 flex items-center gap-2 sm:justify-between sm:gap-3">
           <Tabs
-            className="min-w-0"
+            className="min-w-0 max-sm:shrink-0"
             label="Filtrer par catégorie"
             items={[{ value: "Tous", label: "Tous" }, ...allCategories.map((cat) => ({ value: cat, label: cat }))]}
             value={activeCategory}
             onValueChange={setActiveCategory}
           />
-          <div className="flex items-center gap-2 sm:contents">
+          <div className="flex items-center gap-2 max-sm:min-w-0 max-sm:flex-1 sm:contents">
           <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
             <input
               type="text"
               value={localQuery}
               onChange={(e) => setLocalQuery(e.target.value)}
-              placeholder="Rechercher un modèle…"
+              placeholder="Rechercher"
               className="w-full rounded-md border border-border bg-surface py-2 pl-9 pr-3 text-xs text-foreground placeholder:text-faint outline-none transition-colors focus:border-primary"
             />
           </div>
           <Tabs
-            className="shrink-0"
+            className="shrink-0 max-md:hidden"
             label="Affichage"
             items={[
               { value: "cards", label: "Cartes", icon: <LayoutGrid className="h-4 w-4" />, hideLabel: "mobile" },
@@ -303,7 +298,7 @@ export function Templates() {
                   {items.length} {items.length > 1 ? "modèles" : "modèle"}
                 </span>
               </div>
-              {viewT === "cards" ? (
+              {viewT === "cards" && !telephone ? (
                 <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
                   {items.map((t, i) => (
                     <article
@@ -339,7 +334,7 @@ export function Templates() {
                         <button
                           type="button"
                           onClick={() => copy(t.body)}
-                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-foreground py-2.5 text-[12px] font-medium text-background transition-opacity hover:opacity-90"
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary py-2.5 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
                         >
                           <Copy className="h-3.5 w-3.5" /> Copier
                         </button>
@@ -359,8 +354,8 @@ export function Templates() {
                       )}
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-[13px] font-semibold text-foreground">{t.title}</div>
-                        <div className="mt-0.5 truncate text-[11px] text-faint">{t.body.replace(/\s+/g, " ")}</div>
+                        <div className="truncate text-[13px] font-semibold text-foreground max-md:text-[15px] max-md:font-medium">{t.title}</div>
+                        <div className="mt-0.5 truncate text-[11px] text-faint max-md:text-[13px] max-md:text-muted-foreground">{t.body.replace(/\s+/g, " ")}</div>
                       </div>
                       <span
                         className={cn(

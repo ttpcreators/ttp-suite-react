@@ -27,7 +27,7 @@ type AlfredRow = { id: string; nom: string; vu_le: string | null; passage: strin
 type Demande = { id: string; texte: string; contexte: string | null; lien: string | null; auteur: string | null; statut: string; reponse: string | null; cree_le: string; repondu_le: string | null };
 
 const heure = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).replace(":", " h ") : "";
+  iso ? new Date(iso).toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "numeric", minute: "2-digit" }).replace(/^0(?=\d)/, "").replace(":", " h ").replace(/ h 00$/, " h") : "";
 const jourHeure = (iso: string) =>
   new Date(iso).toLocaleString("fr-FR", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 

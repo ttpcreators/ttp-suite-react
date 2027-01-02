@@ -225,7 +225,7 @@ export function DoubleAuthSettings({ variant = "card", className }: { variant?: 
          
           icon={ShieldCheck}
           label={t("Double authentification")}
-          detail={open ? undefined : active == null ? undefined : active ? t("Activée") : t("Désactivée")}
+          detail={open ? undefined : active == null ? undefined : active ? t("Active") : t("Inactive")}
           chevron
           onClick={() => setOpen((v) => !v)}
         />
