@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aReprendre, detailClos, detailRendu, ditReprise, ditSuivi, estSuivi, MARQUE_SUIVI, OUVERTE_OU_SUIVIE, parReprise, reprise } from "./suiviClaude.ts";
+import { aReprendre, detailClos, detailRendu, ditReprise, ditSuivi, duJour, estSuivi, MARQUE_SUIVI, OUVERTE_OU_SUIVIE, parReprise, reprise } from "./suiviClaude.ts";
 
 const NOTE = `${MARQUE_SUIVI} Sortie de la to-do le 2 janvier 2027. Pas encore faite : Claude la reprend à son échéance.`;
 const suivi = { done: true, descr: `Mail envoyé à Julie le 4/12.\n${NOTE}`, due: "2027-01-12" };
@@ -28,6 +28,7 @@ describe("les suivis sortis de la to-do", () => {
     expect(aReprendre(l, "2027-01-04")).toBe(1);
     expect(aReprendre(l, "2027-01-03")).toBe(0);
     expect(aReprendre(l, "2027-01-31")).toBe(2);
+    expect(duJour(l, "2027-01-31").map((t) => t.id)).toEqual(["a", "b"]);
   });
 
   it("clore ou rendre garde tout le détail, seule la marque change", () => {

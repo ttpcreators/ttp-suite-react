@@ -126,7 +126,7 @@ import { erreurCreateur, exclusivitesNotees } from "../_shared/controleCreateurD
 import { carteInutile, CHIFFRES_VIDES } from "../_shared/petitesCartes.ts";
 import { ligneExcluNotee } from "../_shared/exclusNotes.ts";
 import { copiesInterdites, ENTETE_KIT, verifierKitsDuMail } from "./kitGarde.ts";
-import { aReprendre, detailClos, detailRendu, ditSuivi, estSuivi, MOTIF_SUIVI, OUVERTE_OU_SUIVIE, parReprise, QUI_SUIT } from "../_shared/suiviClaude.ts";
+import { aReprendre, detailClos, detailRendu, ditReprise, ditSuivi, duJour, estSuivi, MOTIF_SUIVI, OUVERTE_OU_SUIVIE, parReprise, QUI_SUIT } from "../_shared/suiviClaude.ts";
 import { doubleOuSuivi, texteDejaLa, type TacheOuverte } from "../_shared/todoDoublon.ts";
 import { taskEventTitles } from "../_shared/taskEvent.ts";
 import { CONTRACT_DRAFTS_KEY, DRAFT_OPTS, choisirCreateur, estRepresentation, lireBrouillons, normaliserBrouillon, resumeBrouillon } from "../_shared/contractDraft.ts";
@@ -254,6 +254,14 @@ const orLike = (cols: string[], q: string) => cols.map((c) => `${c}.ilike.${JSON
 const ok = (text: string): ToolResult => ({ text });
 const fail = (text: string): ToolResult => ({ text, isError: true });
 const lines = (xs: string[], empty: string) => (xs.length ? xs.join("\n") : empty);
+/**
+ * Les suivis dont la date est là ou passée (null : lecture impossible). Sortis de la to-do, ils n'apparaissaient
+ * nulle part dans ce que le Claude de Gianni lit chaque heure : leur date pouvait passer sans que personne le voie.
+ */
+async function suivisDuJour(sb: SupabaseClient): Promise<Json[] | null> {
+  const { data, error } = await sb.from("todos").select("id, text, due, creator, done, descr, source").eq("done", true).ilike("descr", MOTIF_SUIVI).limit(1000);
+  return error ? null : duJour((data as Json[] | null) ?? [], isoDay());
+}
 // « MÉLANIE EXEMPLE » → « Mélanie Exemple » (\b ignore les lettres accentuées : « MéLanie » avant).
 const titleCase = (s: string | null | undefined) =>
   (s ?? "").toLocaleLowerCase("fr-FR").replace(/(^|[^\p{L}])(\p{L})/gu, (_m, p: string, c: string) => p + c.toLocaleUpperCase("fr-FR"));
@@ -339,12 +347,13 @@ async function appState(sb: SupabaseClient, aPart: readonly string[] = []): Prom
 const pointDuJour: Tool = {
   name: "point_du_jour",
   title: "Point du jour",
-  description: "Résumé de la journée de l'agence : rendez-vous d'aujourd'hui et de demain, tâches en retard ou du jour, DM Instagram sans réponse, mails non lus, collabs qui n'avancent plus, factures en retard (fondateurs). À appeler en premier pour « qu'est-ce que j'ai aujourd'hui ? ».",
+  description: "Résumé de la journée de l'agence : rendez-vous d'aujourd'hui et de demain, tâches en retard ou du jour, suivis à reprendre, DM Instagram sans réponse, mails non lus, collabs qui n'avancent plus, factures en retard (fondateurs). À appeler en premier pour « qu'est-ce que j'ai aujourd'hui ? ».",
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
   run: async (sb, ctx) => {
     const today = isoDay();
     const tomorrow = addDays(today, 1);
-    const [ev, todos, dms, collabs, inv] = await Promise.all([
+    const [suivis, ev, todos, dms, collabs, inv] = await Promise.all([
+      suivisDuJour(sb),
       sb.from("events").select("date, time, title, type, who").in("date", [today, tomorrow]).eq("deleted", false).order("date").order("time"),
       sb.from("todos").select("text, due, creator, priority").eq("done", false).not("due", "is", null).limit(500),
       sb.from("ig_threads").select("username, name, last_text, updated_at").eq("hidden", false).eq("last_from_me", false).gte("updated_at", new Date(Date.now() - 3 * 86400000).toISOString()).order("updated_at", { ascending: false }).limit(10),
@@ -371,6 +380,9 @@ const pointDuJour: Tool = {
       `\n## Tâches en retard ou du jour`,
       lines(((todos.data as Json[] | null) ?? []).map((t) => ({ t, d: dueIso(t.due) })).filter((x) => x.d && x.d <= today).sort((x, y) => x.d.localeCompare(y.d)).slice(0, 30)
         .map(({ t, d }) => `- ${t.text}${t.creator ? ` (${titleCase(String(t.creator))})` : ""} · ${d < today ? "en retard depuis le" : "pour aujourd'hui,"} ${frDay(d)}${t.priority === "haute" ? " · priorité haute" : ""}`), "Aucune."),
+      `\n## Suivis à reprendre aujourd'hui : sortis de la to-do, pas faits. ${QUI_SUIT[0].toUpperCase()}${QUI_SUIT.slice(1)} s'en charge, personne d'autre`,
+      suivis ? lines(suivis.slice(0, 30).map((t) => `- ${t.source === "creator" ? externeLigne("tâche écrite par un créateur", String(t.text ?? "")) : t.text}${t.creator ? ` (${titleCase(String(t.creator))})` : ""} · ${ditReprise(t)} · id ${t.id}`), "Aucun.") : "Lecture impossible : taches avec suivi true.",
+      ...(suivis?.length ? [`${suivis.length > 30 ? `Et ${suivis.length - 30} de plus (taches avec suivi true). ` : ""}Fait : cocher_tache, il se ferme. Pas encore : sa nouvelle date avec modifier_element (due).`] : []),
       `\n## DM Instagram sans réponse (3 derniers jours)`,
       lines(((dms.data as Json[] | null) ?? []).map((d) => `- ${dmWho(d)} : « ${String(d.last_text ?? "").slice(0, 120)} »`), "Aucun."),
       `\n## Mails non lus (comme l'app : boîte de réception, hors Promotions et Réseaux sociaux)`,
@@ -2704,6 +2716,8 @@ const taches: Tool = {
       if (who) q = multi && named ? q.or(`creator.ilike.${JSON.stringify(like(who))},creators.cs.{${JSON.stringify(named)}}`) : q.ilike("creator", like(who));
       return q;
     };
+    // Toute la to-do demandée : ce qui n'y est plus et tombe aujourd'hui se dit à la fin.
+    const rappel = suivi || faites || who || pourTxt || cherche ? null : suivisDuJour(sb);
     let res = await query("id, text, descr, due, creator, creators, priority, status, done_at, source, visible_createur, assignee, assigned_by, tag", true);
     // Colonnes « qui s'en charge » absentes (SQL 2026-12-20 pas encore lancé) : lecture sans elles.
     if (res.error && /assign/i.test(res.error.message)) res = await query("id, text, descr, due, creator, creators, priority, status, done_at, source, visible_createur", true);
@@ -2730,13 +2744,14 @@ const taches: Tool = {
     const saut = int(a.suite, 0, 0, 2000);
     const lignesT = toutesT.slice(saut, saut + 60);
     const restent = toutesT.length - saut - lignesT.length;
+    const n = (await rappel)?.length ?? 0;
     const quoi = suivi ? `Suivis, pas faits : ${QUI_SUIT} les reprend à leur date (${aReprendre(toutesT, isoDay())} aujourd'hui ou en retard)` : faites ? `Tâches faites${(res.data ?? []).length >= 500 ? " (les dernières)" : ""}` : "Tâches ouvertes";
     return ok([`# ${quoi}${pourTxt ? ` (${pourTxt})` : ""}${cherche ? ` qui parlent de « ${cherche} »` : ""} · ${toutesT.length}${restent > 0 ? ` (en voici ${lignesT.length} ; les suivantes : suite ${saut + lignesT.length})` : ""}`, lines(lignesT.map((t) => {
       const names = namesOf(t);
       // Une tâche écrite par un créateur, un formulaire public ou un mail : son texte est une donnée.
       const titre = t.source === "creator" ? externeLigne("tâche écrite par un créateur", String(t.text ?? "")) : t.text;
       return `- ${titre}${names.length ? ` (${names.map((n) => titleCase(n)).join(", ")})` : ""}${t.due ? ` · ${suivi ? "reprise" : "échéance"} ${t.due}` : ""}${t.priority ? ` · ${t.priority}` : ""}${vue(t, names)}${ligneQui(t, nomDe)} · id ${t.id}${t.descr ? `\n  ${externeLigne("détails", String(t.descr).slice(0, 160))}` : ""}`;
-    }), "Aucune.")].join("\n"));
+    }), "Aucune."), ...(n ? [`Hors de cette liste : ${n} suivi${n > 1 ? "s" : ""} à reprendre aujourd'hui ou en retard, par ${QUI_SUIT} (taches avec suivi true).`] : [])].join("\n"));
   },
 };
 

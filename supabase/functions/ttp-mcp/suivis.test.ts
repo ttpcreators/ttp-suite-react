@@ -1,7 +1,7 @@
 // Les suivis sortis de la to-do (_shared/suiviClaude.ts) : cochés dans la base, mais pas faits. Alfred et
 // le Claude de Gianni les lisent, ne les recréent pas, et les closent pour de bon.
 import { createClient } from "@supabase/supabase-js";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { filtrer } from "../../../src/lib/demo/serveur.ts";
 
 vi.stubGlobal("Deno", { env: { get: (k: string) => (/^(SUPABASE_|GOOGLE_|CRON_)/.test(k) ? "https://base.test" : undefined) } });
@@ -64,6 +64,23 @@ describe("lire", () => {
     const d = (await outil("dossier_createur", { createur: "Zoé Test" })).texte;
     expect(d).toMatch(/## Tâches ouvertes\nAucune\.\n\n## Suivis en cours, pas faits : rien à recréer\n- Relancer Nova pour Zoé · suivi par le Claude de Gianni, reprise le 12\/01/);
     expect((await outil("fiche_createur", { nom: "Zoé Test" })).texte).toContain("Relancer Nova pour Zoé · suivi par le Claude de Gianni, reprise le 12/01");
+  });
+});
+
+describe("rappeler", () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-05T08:00:00Z") }));
+  afterEach(() => void vi.useRealTimers());
+  it("un suivi dont la date est là se dit dans le point du jour et au bas de la to-do ; pas celui de la semaine d'après", async () => {
+    const p = (await outil("point_du_jour", {})).texte;
+    expect(p).toMatch(new RegExp(`## Suivis à reprendre aujourd'hui : sortis de la to-do, pas faits\\. Le Claude de Gianni s'en charge, personne d'autre\\n- Recontacter Velta · reprise le 04/01 · id ${ID(3)}\\nFait : cocher_tache`));
+    expect(p).not.toContain("Nova");
+    expect((await outil("taches", {})).texte).toMatch(/- Appeler Lumio.*\nHors de cette liste : 1 suivi à reprendre aujourd'hui ou en retard, par le Claude de Gianni \(taches avec suivi true\)\.$/);
+  });
+  it("rien à reprendre : une seule ligne dans le point, aucune dans la to-do ni dans une recherche", async () => {
+    expect((await outil("taches", { recherche: "Lumio" })).texte).not.toContain("Hors de cette liste");
+    await outil("cocher_tache", { tache: ID(3), preuve: "mail parti le 4 janvier, fil f1" });
+    expect((await outil("point_du_jour", {})).texte).toMatch(/personne d'autre\nAucun\.\n\n## DM/);
+    expect((await outil("taches", {})).texte).not.toContain("Hors de cette liste");
   });
 });
 

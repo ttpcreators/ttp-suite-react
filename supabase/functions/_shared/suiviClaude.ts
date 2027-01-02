@@ -41,8 +41,9 @@ export function parReprise<T extends Tache>(l: readonly T[]): T[] {
   return [...l].sort((a, b) => (reprise(a) || "9999").localeCompare(reprise(b) || "9999"));
 }
 
-/** Combien sont à reprendre ce jour-là ou l'étaient déjà. */
-export const aReprendre = (l: readonly Tache[], jour: string): number => l.filter((t) => reprise(t) && reprise(t) <= jour).length;
+/** Ceux à reprendre ce jour-là, ou qui l'étaient déjà, le plus ancien d'abord. */
+export const duJour = <T extends Tache>(l: readonly T[], jour: string): T[] => parReprise(l.filter((t) => reprise(t) && reprise(t) <= jour));
+export const aReprendre = (l: readonly Tache[], jour: string): number => duJour(l, jour).length;
 
 /** Le détail d'un suivi fait pour de bon. */
 export const detailClos = (descr: unknown): string => String(descr ?? "").split(MARQUE_SUIVI).join(MARQUE_TERMINE);
