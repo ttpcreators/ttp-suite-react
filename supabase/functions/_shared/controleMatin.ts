@@ -86,13 +86,11 @@ export function sauvegardeDuMois(valeur: unknown, now: Date): { verif: Verif; re
   const mois = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: "Europe/Paris" }).format(now);
   const pourquoi = !duMois ? "pas partie le 1er" : backupErrorText(s.running ? "interrompue" : s.error);
   const dejaRelancee = duMois && s.source === "relance";
-  // Un réglage à corriger : une relance n'y change rien, et chacune recopie tout vers Drive.
-  const reglage = ["destinataires_inconnus", "aucun_destinataire"].includes(s.error ?? "");
   return {
     verif: dejaRelancee
       ? verif("sauvegarde", "panne", `pas faite en ${mois} malgré une relance, ${pourquoi}`)
       : verif("sauvegarde", "non_regle", `pas faite en ${mois} (${pourquoi}), relance au contrôle de 8 h`),
-    relancer: !(dejaRelancee && reglage),
+    relancer: true,
   };
 }
 

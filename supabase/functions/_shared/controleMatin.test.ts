@@ -81,12 +81,6 @@ describe("contrôle du matin", () => {
       expect(messageControle([v])).toContain("pas faite en février malgré une relance, interrompue avant la fin");
       expect(relancer).toBe(true);
     });
-    it("un réglage à corriger : une seule relance, puis l'alerte sans tout recopier chaque matin", () => {
-      const s = (source: string, error: string) => sauvegardeDuMois({ at: "2027-01-02T07:00:10Z", source, error, drive: "ok" }, a("2027-01-03T07:00:00Z"));
-      expect(s("cron", "destinataires_inconnus").relancer).toBe(true);
-      for (const code of ["destinataires_inconnus", "aucun_destinataire"]) expect([s("relance", code).verif.etat, s("relance", code).relancer], code).toEqual(["panne", false]);
-      expect(s("relance", "envoi_echoue").relancer).toBe(true);
-    });
     it("le 1er en été, elle part à la même minute que le contrôle : pas de double", () => {
       expect(juger({ at: "2027-06-01T06:00:05Z", source: "cron", ok: true }, a("2027-07-01T06:00:05Z"))).toEqual(["non_regle", "prévue ce matin", false]);
       // L'hiver, le contrôle passe une heure après : il juge.
