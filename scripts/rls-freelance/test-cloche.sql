@@ -13,6 +13,8 @@ insert into public.creators (id, name) values ('00000000-0000-4000-8000-00000000
 update public.profiles set role = 'agency', agency_role = 'founder', display_name = 'ZZZ A' where user_id = '00000000-0000-4000-8000-0000000007a1';
 update public.profiles set role = 'creator', creator_name = 'ZZZ-Cloche' where user_id = '00000000-0000-4000-8000-0000000007c1';
 insert into public.collabs (id, brand, creator, step) values ('00000000-0000-4000-8000-000000007b01', 'ZZZ-Marque', 'ZZZ-Cloche', 5);
+insert into public.briefs (id, brand, creator, collab_id, status) values ('00000000-0000-4000-8000-000000007d01', 'ZZZ-Marque', 'ZZZ-Cloche', '00000000-0000-4000-8000-000000007b01', 'Brouillon');
+insert into public.todos (id, text, creator, source, visible_createur, pour_createur) values ('00000000-0000-4000-8000-000000007f01', 'ZZZ tâche', 'ZZZ-Cloche', 'agency', true, true);
 insert into public.events (id, title, date, time, who, source) values
   ('00000000-0000-4000-8000-000000007e01', 'Tournage ZZZ', '2027-02-01', '14:00', 'ZZZ-Cloche', 'agency'),
   ('00000000-0000-4000-8000-000000007e02', 'Essayage ZZZ', '2027-02-02', '10:00', 'ZZZ-Cloche', 'agency');
@@ -45,6 +47,11 @@ update public.contacts set email = 'zzz@exemple.test' where brand = 'ZZZ-Contact
 insert into r (ok, test) values (pg_temp.trace('contact', 'new') = 1 and pg_temp.trace('contact', 'update') = 1, 'contact ajouté, puis modifié');
 insert into public.collab_posts (collab_id, creator, url) values ('00000000-0000-4000-8000-000000007b01', 'ZZZ-Cloche', 'https://exemple.test/post');
 insert into r (ok, test) values (pg_temp.trace('post', 'new') = 1 and pg_temp.trace('post', 'stats') = 0, 'post publié');
+insert into r (ok, test) select step >= 6 and pg_temp.trace('brief', 'update') = 0, 'le lien fait avancer la collab, sans « nouveau sur un brief »' from public.collabs where id = '00000000-0000-4000-8000-000000007b01';
+update public.briefs set read_at = now() where id = '00000000-0000-4000-8000-000000007d01';
+insert into r (ok, test) values (pg_temp.trace('brief', 'update') = 1, 'le brief changé par le créateur lui-même');
+update public.todos set attachments = '[{"name":"zzz.pdf","path":"todo-attachments/00000000-0000-4000-8000-000000007f01/zzz.pdf"}]'::jsonb where id = '00000000-0000-4000-8000-000000007f01';
+insert into r (ok, test) values (pg_temp.trace('todo', 'file') = 1, 'un fichier déposé sur une tâche');
 update public.collab_posts set views = 1200 where creator = 'ZZZ-Cloche';
 update public.collab_posts set views = 1300 where creator = 'ZZZ-Cloche';
 insert into r (ok, test) values (pg_temp.trace('post', 'stats') = 1, 'chiffres du post, corrigés deux fois : une trace');
